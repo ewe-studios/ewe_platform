@@ -206,6 +206,42 @@ pub struct WorkloadPreflight {
 pub struct WorkloadReceipt {
     /// The one-use key. The host also checks the original authenticated caller.
     pub id: String,
+    /// The verified provider destination for a Worker workload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_destination: Option<crate::shared::worker_workload::WorkerPublicationDestination>,
+    /// The local publication result supplied during Worker activation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_publication: Option<crate::shared::worker_workload::WorkerPublication>,
+}
+
+impl WorkloadReceipt {
+    /// Create a receipt without Worker publication data.
+    #[must_use]
+    pub fn new(id: String) -> Self {
+        Self {
+            id,
+            worker_destination: None,
+            worker_publication: None,
+        }
+    }
+}
+
+/// The current state of a receipt owned by the authenticated caller.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkloadStatus {
+    /// The host can still accept an activation.
+    Pending,
+    /// The host can no longer accept an activation.
+    Expired,
+    /// The host accepted the request and has no final result yet.
+    Activating,
+    /// The activation failed.
+    Failed,
+    /// The exact published deployment is ready.
+    Ready(WorkloadResult),
+    /// The exact published deployment is no longer ready.
+    Inactive(WorkloadResult),
 }
 
 /// A progress point or the final result of workload activation.

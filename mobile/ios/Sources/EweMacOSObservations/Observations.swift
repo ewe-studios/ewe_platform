@@ -208,7 +208,8 @@ public struct WindowObservation {
         var visited = Set<AXUIElement>()
         while let item = pending.popLast() {
             guard visited.insert(item).inserted else { continue }
-            if attribute(item, kAXRoleAttribute) as? String == role,
+            if let actual = attribute(item, kAXRoleAttribute) as? String,
+               matchesAccessibilityRole(actual, expected: role),
                attribute(item, kAXIdentifierAttribute) as? String == id {
                 return ElementObservation(element: item)
             }
@@ -292,12 +293,14 @@ private extension DesktopObservationRequest {
                 )
             }
             if selector.requireBounds && bounds == nil { return nil }
-            let state = selector.role == .checkbox ? element.checkboxState : nil
-            if selector.role == .checkbox && state == nil { return nil }
+            let hasSelection = selector.role == .checkbox || selector.role == .radioButton
+            let state = hasSelection ? element.checkboxState : nil
+            if hasSelection && state == nil { return nil }
             elements[selector.id] = ObservedElement(
                 text: text,
                 bounds: bounds,
-                state: state
+                state: state,
+                enabled: attribute(element.element, kAXEnabledAttribute) as? Bool
             )
         }
         if let textChange,
@@ -335,7 +338,8 @@ private extension DesktopObservationRequest {
                 text: element.text,
                 bounds: element.bounds,
                 border: color,
-                state: element.state
+                state: element.state,
+                enabled: element.enabled
             )
         }
         return DesktopObservation(window: observation.window, elements: elements)
@@ -366,6 +370,11 @@ private func sampleColor(image: CGImage, x: Int, y: Int) -> [UInt8]? {
     }
 }
 
+// AccessKit returns Heading for a named title. Other applications can return AXHeading.
+private func matchesAccessibilityRole(_ actual: String, expected: String) -> Bool {
+    actual == expected || (expected == kAXStaticTextRole && (actual == "Heading" || actual == "AXHeading"))
+}
+
 private extension ElementRole {
     var accessibilityRole: String {
         switch self {
@@ -374,6 +383,7 @@ private extension ElementRole {
         case .textField: kAXTextFieldRole
         case .button: kAXButtonRole
         case .checkbox: kAXCheckBoxRole
+        case .radioButton: kAXRadioButtonRole
         }
     }
 }

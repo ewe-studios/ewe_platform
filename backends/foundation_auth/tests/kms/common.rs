@@ -144,3 +144,92 @@ impl Drop for RetainLiveState {
         }
     }
 }
+
+/// Reopen one private recovery directory and remove its empty layout after cleanup.
+#[cfg(unix)]
+pub async fn retry_live_cleanup(
+    directory: std::path::PathBuf,
+    prefixes: &[&str],
+    cleanup: impl std::ops::AsyncFnOnce(std::path::PathBuf) -> Result<(), String>,
+) -> Result<(), String> {
+    use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+
+    let io = |error: std::io::Error| error.to_string();
+    let name = directory
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    if !directory.is_absolute() || !prefixes.iter().any(|prefix| name.starts_with(prefix)) {
+        return Err("select an original private key cleanup directory".into());
+    }
+    let root = std::fs::symlink_metadata(&directory).map_err(io)?;
+    if !root.is_dir() || root.permissions().mode() & 0o7777 != 0o700 {
+        return Err(
+            "the recovery directory must be private and must not be a symbolic link".into(),
+        );
+    }
+    let state = directory.join("kms-state");
+    let resources = state.join("resources-v1");
+    for path in [&state, &resources] {
+        let metadata = std::fs::symlink_metadata(path).map_err(io)?;
+        if !metadata.is_dir()
+            || metadata.uid() != root.uid()
+            || metadata.permissions().mode() & 0o022 != 0
+        {
+            return Err("the recovery state directories must belong to the owner".into());
+        }
+    }
+    let lock_file = state.join(".state.lock");
+    for entry in std::fs::read_dir(&state).map_err(io)? {
+        let entry = entry.map_err(io)?;
+        if entry.file_name() == "resources-v1" {
+            continue;
+        }
+        let metadata = std::fs::symlink_metadata(entry.path()).map_err(io)?;
+        if entry.file_name() != ".state.lock"
+            || !metadata.is_file()
+            || metadata.uid() != root.uid()
+            || metadata.len() != 0
+            || metadata.permissions().mode() & 0o022 != 0
+        {
+            return Err("the state directory contains an unexpected entry".into());
+        }
+    }
+    let mut records = std::fs::read_dir(&resources).map_err(io)?;
+    let entry = records
+        .next()
+        .ok_or("the retained resource record is absent")?
+        .map_err(io)?;
+    if records.next().is_some()
+        || !entry.file_type().map_err(io)?.is_file()
+        || entry.metadata().map_err(io)?.uid() != root.uid()
+    {
+        return Err("the original directory must hold exactly one private resource record".into());
+    }
+    let name = entry
+        .file_name()
+        .into_string()
+        .map_err(|_| "invalid resource record name")?;
+    let files = foundation_nativeapis::native::vfs::NativeFs::new(&resources)
+        .map_err(|error| error.to_string())?;
+    drop(
+        files
+            .open_owned_read_async(format!("/{name}"))
+            .await
+            .map_err(|error| error.to_string())?,
+    );
+    cleanup(directory.clone()).await?;
+    match std::fs::remove_file(lock_file) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.to_string()),
+    }
+    for path in [&resources, &state, &directory] {
+        match std::fs::remove_dir(path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(())
+}

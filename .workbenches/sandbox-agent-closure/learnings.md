@@ -1,5 +1,41 @@
 # Verification findings
 
+## Closure evidence on 15 December 2026
+
+GitHub confirms that 14 issue rows changed from open to closed. No tracked row changed to open.
+The register contains 238 issues. Its 70 open issues exclude the separate personal owner issue #2462.
+A closed agent lifecycle issue can still have a separate hosted acceptance gate.
+The approved cancellation cases still need a complete set of controlled test receipts.
+[Issue inventory](../../.agentbench/sandbox-agent-closure/workers/issue_inventory.md) · [Lifecycle evidence](../../.agentbench/sandbox-agent-closure/workers/agent_lifecycle.md)
+
+A version 3 rehearsal verifies installation and guest startup for its staged artifacts.
+Version 6 requires same-revision private inputs and a signed catalog.
+The focused preset tests use simulated commands.
+[Preset catalog evidence](../../.agentbench/sandbox-agent-closure/workers/preset_catalog.md)
+
+Local named routing and signed publication verify separate owners in the fixtures.
+Hosted acceptance requires two approved users to sign in through the account's Access configuration.
+The last recorded preflight returned HTTP 403. The account had no configured identity provider in that readback.
+[Named workload evidence](../../.agentbench/sandbox-agent-closure/workers/named_workloads.md)
+
+The integration locks and master locks select different authentication and cryptography versions.
+The integration lock review can confirm the package selection. The master audit must confirm the target advisory result.
+[Dependency evidence](../../.agentbench/sandbox-agent-closure/workers/dependency_status.md)
+
+## Sandbox checkout and delivery on 15 December 2026
+
+Local branch `sandbox-workstream` matches the checkout directory name.
+Its upstream, `origin/integration/sandbox-agent-closure`, provides the head branch for [pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
+The restart check verifies both names.
+Use `git push origin HEAD:refs/heads/integration/sandbox-agent-closure` to select the pull request branch explicitly.
+
+## Task 06 preset archives for #2076
+
+The pattern `agent-rpc-*.tar.gz` also selects `agent-rpc-worker.tar.gz`.
+The catalog job downloads that archive separately. A second link to the same name fails.
+Select each disk by driver and architecture. Use the same selection during assembly and verification.
+A successful manual package run can omit the private image references. It cannot prove complete preset production.
+
 ## Task 04 local Cloudflare acceptance
 
 Read List after the client drops the accepted response and before it retries.
@@ -12,13 +48,6 @@ A process number can repeat. A random suffix separates the image tags, guest nam
 The Kiri fixture confirms cleanup of the run inventory. [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
 The pinned macOS WebAssembly linker needs its installed LLVM library in the library search path.
 A test-local linker launcher sets that path without changing the Rust installation or shared compiler cache.
-
-## Task 06 preset archives for #2076
-
-The pattern `agent-rpc-*.tar.gz` also selects `agent-rpc-worker.tar.gz`.
-The catalog job downloads that archive separately. A second link to the same name fails.
-Select each disk by driver and architecture. Use the same selection during assembly and verification.
-A successful manual package run can omit the private image references. It cannot prove complete preset production.
 
 ## Task 06 sandbox dependency review
 
@@ -511,3 +540,20 @@ The fourth hosted attempt passes the named recovery test at source `dc27cde5182d
 The guest now confirms each expected reply before the helper announces readiness.
 The host retries empty or failed probes only during startup.
 An unexpected non-empty identity remains fatal. The hosted log confirms both guests reattach after operator exit.
+
+### Authentication integration for issue 2317
+
+Cargo checks the interface runtime test dependency even when it selects only the authentication package.
+The runtime requires version 0.0.19. Cargo rejects the local 0.0.20 package until both versions change together.
+The isolated integration check confirms that the existing one-line update from `0c58bb8e7` resolves this conflict.
+
+## Recovery after an interrupted upload
+
+A missing client response leaves the provider outcome unknown. Recovery must verify the candidate before it repeats a write.
+[Task 08](tasks/08-operation-history/task.md) connects operation history to this recovery decision.
+
+## Separate checks for deployment and recovery
+
+An authenticated workload list confirms access to the control plane.
+The provider can still fail during the account check before an update.
+Record each check separately. Keep a saved registration when a browser callback times out.

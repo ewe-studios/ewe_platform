@@ -20,6 +20,8 @@ use crate::shared::BoxFuture;
 pub struct FileRecordStore {
     ctx: Ctx,
     files: NativeFs,
+    #[cfg(feature = "workload-delivery")]
+    receipt_root: NativeFs,
     max_record_bytes: usize,
 }
 
@@ -33,22 +35,77 @@ impl std::fmt::Debug for FileRecordStore {
 }
 
 impl FileRecordStore {
-    /// Opens a store under `<state_dir>/records/` through the host filesystem.
-    ///
-    /// # Errors
-    /// Returns an error if the directory cannot be opened or created.
-    pub async fn new(ctx: &Ctx, host_files: &NativeFs, state_dir: &Path) -> SandboxResult<Self> {
-        let directory = state_dir.join("records");
-        let files = host_files
-            .open_owned_directory_async(directory, true, 0o022)
+    pub(crate) async fn from_bound_state(ctx: &Ctx, state: &NativeFs) -> SandboxResult<Self> {
+        let files = state
+            .open_owned_directory_async("records", true, 0o022)
             .await
             .map_err(|error| storage_error("open record directory", error))?
             .ok_or_else(|| storage_error("open record directory", "the directory is missing"))?;
         Ok(Self {
             ctx: ctx.clone(),
             files,
+            #[cfg(feature = "workload-delivery")]
+            receipt_root: state.clone(),
             max_record_bytes: 1024 * 1024,
         })
+    }
+
+    /// Reserve a receipt identifier for the lifetime of this repository.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid or previously reserved identifier, or a storage failure.
+    #[cfg(feature = "workload-delivery")]
+    pub async fn reserve_workload_receipt(&self, id: &str) -> SandboxResult<()> {
+        if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(storage_error(
+                "reserve workload receipt",
+                "invalid identifier",
+            ));
+        }
+        self.workload_receipt_files(true).await?;
+        // An incomplete reservation still burns the identifier.
+        self.create_receipt_file(&workload_receipt_key(&id.to_ascii_lowercase()), Vec::new())
+            .await
+    }
+
+    #[cfg(feature = "workload-delivery")]
+    pub(crate) async fn create_receipt_file(
+        &self,
+        name: &str,
+        bytes: Vec<u8>,
+    ) -> SandboxResult<()> {
+        use foundation_nativeapis::shared::vfs::VfsError;
+
+        self.receipt_root
+            .create_owned_durable_async(
+                PathBuf::from(format!("/records/workload-receipts-v1/{name}")),
+                bytes,
+            )
+            .await
+            .map_err(|error| {
+                if matches!(error.current_context(), VfsError::Io { source }
+                    if source.kind() == std::io::ErrorKind::AlreadyExists)
+                {
+                    SandboxError::InvalidSpec {
+                        field: "workload".to_string(),
+                        reason: "cannot reserve another workload activation receipt".to_string(),
+                    }
+                    .into()
+                } else {
+                    storage_error("reserve workload receipt", error)
+                }
+            })
+    }
+
+    #[cfg(feature = "workload-delivery")]
+    pub(crate) async fn workload_receipt_files(
+        &self,
+        create: bool,
+    ) -> SandboxResult<Option<NativeFs>> {
+        self.files
+            .open_owned_directory_async("workload-receipts-v1", create, 0o077)
+            .await
+            .map_err(|error| storage_error("open workload receipt history", error))
     }
 
     /// Replaces the largest record that the store reads.
@@ -209,4 +266,9 @@ fn storage_error(
         message: error.to_string(),
     }
     .into()
+}
+
+#[cfg(feature = "workload-delivery")]
+pub(crate) fn workload_receipt_key(id: &str) -> String {
+    crate::native::artifacts::sha256_hex(id.as_bytes())
 }

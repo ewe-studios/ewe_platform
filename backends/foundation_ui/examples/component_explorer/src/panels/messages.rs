@@ -4,10 +4,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui::{
     components::{
-        messages::{
-            Attachment, Bubble, Clipboard, Diff, DiffLine, Editor, EditorDiff, Message,
-            MessageScroller,
-        },
+        messages::{Attachment, Bubble, Clipboard, Diff, DiffLine, Message, MessageScroller},
         TextInput,
     },
     shared::attachment::AttachmentAttempt,
@@ -21,7 +18,7 @@ use foundation_ui_runtime::{
         typed_action_reference, RenderPlatform,
     },
 };
-use foundation_ui_wire::{MountSurface, Platform};
+use foundation_ui_wire::MountSurface;
 
 use crate::document::{input_error, with_state, Document};
 
@@ -30,13 +27,15 @@ use super::{
     Category, Panel, Site,
 };
 
+mod attachment_gallery;
+mod editor;
+mod editor_diff;
+
 const ATTACHMENT: &str = "attachment-file";
-const EDITOR: &str = "editor-content";
 const CLIPBOARD: &str = "clipboard-input";
 const REPLY: &str = "message-scroller-reply";
 const DRAFT: &str = "message-sample-draft";
 const INITIAL_DRAFT: &str = "I will review the brief.";
-const INITIAL_DOCUMENT: &str = "Project brief\nAdd one review note.";
 
 #[derive(Debug, Default)]
 #[expect(
@@ -45,15 +44,15 @@ const INITIAL_DOCUMENT: &str = "Project brief\nAdd one review note.";
 )]
 pub(super) struct State {
     attachment: Option<Attachment>,
+    attachment_notice: Option<&'static str>,
     held: Option<AttachmentAttempt>,
     reaction: bool,
     copied: Option<String>,
     copy_source: Option<String>,
     diff: Option<Diff>,
     unchanged: bool,
-    gutters: bool,
-    editor_content: Option<String>,
-    larger_text: bool,
+    editor_diff: editor_diff::State,
+    editor: editor::State,
     message_retried: bool,
     message_draft: Option<String>,
     conversation: Option<MessageScroller>,
@@ -94,6 +93,13 @@ impl<const SERVER: bool> Family for Samples<SERVER> {
                 state.attachment = None;
                 state.held = None;
             }
+            ("Attachment", command) if command.ends_with("-remove") => return Ok(Update::None),
+            ("Attachment", command) => {
+                let Some(message) = attachment_gallery::feedback(command) else {
+                    return Err(input_error("Choose a visible attachment action"));
+                };
+                state.attachment_notice = Some(message);
+            }
             ("Bubble", "react") => state.reaction = !state.reaction,
             ("Bubble", "reset") => state.reaction = false,
             ("Clipboard", "reset") => {
@@ -118,16 +124,8 @@ impl<const SERVER: bool> Family for Samples<SERVER> {
                 state.unchanged = false;
                 state.diff = None;
             }
-            ("EditorDiff", "gutters") => state.gutters = !state.gutters,
-            ("EditorDiff", "reset") => state.gutters = false,
-            ("Editor", "larger") => {
-                state.larger_text = !state.larger_text;
-                return Ok(Update::Refresh(&[EDITOR]));
-            }
-            ("Editor", "reset") => {
-                state.editor_content = None;
-                state.larger_text = false;
-            }
+            ("EditorDiff", _) => return editor_diff::change(&mut state.editor_diff, command),
+            ("Editor", _) => return editor::change(&mut state.editor, command),
             ("Message", "retry-file") => state.message_retried = true,
             ("Message", "reset") => {
                 state.message_retried = false;
@@ -214,11 +212,8 @@ fn field<const SERVER: bool, T>(
                 return site.refresh::<SERVER>(ctx, document, "Message", &[DRAFT]);
             }
         }
-        if let Ok(site) = Site::for_panel(document, "Editor") {
-            if event.event_name == "submit" && site.owns(document, EDITOR, event) {
-                document.panel_state.messages.editor_content = Some(event.input_value.clone());
-                return site.refresh::<SERVER>(ctx, document, "Editor", &[EDITOR]);
-            }
+        if let Some(result) = editor::field::<SERVER, _>(ctx, document, event) {
+            return result;
         }
         let site = Site::for_panel(document, "Clipboard")?;
         if event.event_name == "tap" && site.owns(document, "clipboard-copy", event) {
@@ -366,58 +361,6 @@ fn diff<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     foundation_ui_runtime::html! { <Stack>{changes}{unchanged}</Stack> }
 }
 
-fn editor_diff<const SERVER: bool>(state: &State, ctx: &Ctx, desktop_detail: bool) -> Html {
-    let original = (1..=20).map(|n| format!("Original sample line {n}"));
-    let modified = (1..=20).map(|n| format!("Modified sample line {n}"));
-    let revisions = EditorDiff::new("editor-diff-revision", original, modified);
-    let rows = if desktop_detail {
-        revisions.render_labeled_scroll(
-            state.gutters,
-            foundation_i18n::text!(ctx, "Original"),
-            foundation_i18n::text!(ctx, "Modified"),
-        )
-    } else {
-        revisions.render_scroll(state.gutters)
-    };
-    let gutters = control::<SERVER>(
-        "EditorDiff",
-        "gutters",
-        foundation_i18n::text!(ctx, "Toggle line numbers"),
-    );
-    let status = if state.gutters {
-        foundation_i18n::text!(ctx, "Line numbers shown")
-    } else {
-        foundation_i18n::text!(ctx, "Line numbers hidden")
-    };
-    foundation_ui_runtime::html! {
-        <Stack>{gutters}<Text id="editor-diff-gutters-status">{status}</Text><Stack class="explorer-collection-rail" height="156">{rows}</Stack></Stack>
-    }
-}
-
-fn editor<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let label = foundation_i18n::text!(ctx, "Project brief");
-    let content = state.editor_content.as_deref().unwrap_or(INITIAL_DOCUMENT);
-    let mut editor = sample_actions::with_class(
-        Editor::new(EDITOR, label, content, field_action::<SERVER>()).render(),
-        "explorer-detail-field explorer-detail-textarea",
-    );
-    if state.larger_text {
-        if let Some((_, class)) = editor
-            .attributes
-            .iter_mut()
-            .find(|(name, _)| name.name() == Some("class"))
-        {
-            *class = format!("{} explorer-editor-large", class.as_ref()).into();
-        }
-    }
-    let size = control::<SERVER>(
-        "Editor",
-        "larger",
-        foundation_i18n::text!(ctx, "Change text size"),
-    );
-    foundation_ui_runtime::html! { <Stack>{editor}{size}</Stack> }
-}
-
 fn message<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let bubble = Bubble::new(
         "message-bubble",
@@ -493,24 +436,28 @@ fn render<const SERVER: bool>(
 ) -> Html {
     let state = &document.panel_state.messages;
     let content = match key {
+        "Attachment"
+            if surface == MountSurface::Native
+                && matches!(site, Site::Detail)
+                && ctx
+                    .get::<foundation_ui_wire::Platform>()
+                    .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop) =>
+        {
+            return attachment_gallery::render::<SERVER>(state.attachment_notice);
+        }
         "Attachment" => attachment_sample::<SERVER>(state, ctx),
         "Bubble" => bubble::<SERVER>(state, ctx),
         "Clipboard" => clipboard::<SERVER>(state, ctx),
         "Diff" => diff::<SERVER>(state, ctx),
-        "EditorDiff" => editor_diff::<SERVER>(
-            state,
-            ctx,
-            surface == MountSurface::Native
-                && ctx
-                    .get::<Platform>()
-                    .is_some_and(|platform| *platform == Platform::Desktop)
-                && matches!(site, Site::Detail),
-        ),
-        "Editor" => editor::<SERVER>(state, ctx),
+        "EditorDiff" => editor_diff::view::<SERVER>(&state.editor_diff, ctx, site),
+        "Editor" => editor::view::<SERVER>(&state.editor, ctx, site),
         "Message" => message::<SERVER>(state, ctx),
         "MessageScroller" => message_scroller::<SERVER>(state, ctx),
         _ => unreachable!("Render a registered message sample"),
     };
+    if matches!(key, "Editor" | "EditorDiff") && matches!(site, Site::Detail) {
+        return content;
+    }
     let reset = control::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset sample"));
     foundation_ui_runtime::html! { <Stack spacing="8">{content}{reset}</Stack> }
 }
@@ -519,7 +466,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Attachment",
         |ctx| foundation_i18n::text!(ctx, "Attachment"),
-        |ctx| foundation_i18n::text!(ctx, "Retry and remove a failed sample file."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Composable file and media attachments with lifecycle states and actions."
+            )
+        },
         "message-held-retry",
         Category::Messages,
         [render::<false>, render::<true>],
@@ -555,8 +507,13 @@ pub(super) const PANELS: &[Panel] = &[
     ),
     Panel::new(
         "EditorDiff",
-        |ctx| foundation_i18n::text!(ctx, "EditorDiff"),
-        |ctx| foundation_i18n::text!(ctx, "Scroll paired revisions and toggle line numbers."),
+        |ctx| foundation_i18n::text!(ctx, "Editor Diff"),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Compare two source versions with ordinary or center-facing gutters."
+            )
+        },
         "message-remove",
         Category::Messages,
         [render::<false>, render::<true>],
@@ -564,7 +521,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Editor",
         |ctx| foundation_i18n::text!(ctx, "Editor"),
-        |ctx| foundation_i18n::text!(ctx, "Edit and undo in the sample brief."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Code editor with theme-aware syntax highlighting and folding."
+            )
+        },
         "message-retry",
         Category::Messages,
         [render::<false>, render::<true>],

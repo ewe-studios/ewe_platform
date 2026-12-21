@@ -15,3 +15,7 @@ mobile/ios/Tests/EweUITests/Fixtures/*.expected.json text eol=lf
 
 # Retain the original bytes covered by the Cloud KMS checksum manifest.
 backends/foundation_gcp_kms_types/proto/**/*.proto -text
+
+# Container image digests cover these exact manifest bytes.
+backends/foundation_sandbox/tests/cloudflare/fixtures/alpine.json text eol=lf
+backends/foundation_sandbox/tests/cloudflare/fixtures/product.json text eol=lf

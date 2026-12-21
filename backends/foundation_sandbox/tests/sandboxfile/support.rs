@@ -174,6 +174,7 @@ impl Harness {
         let config = HostConfig {
             state_dir: directory.join("state"),
             cache_dir: cache.clone(),
+            registry_dir: directory.join("registry"),
             slave_path: Some(PathBuf::from("/bin/agent_sandbox")),
             firecracker_path: None,
             firecracker_net_path: None,

@@ -1361,7 +1361,7 @@ impl Selector {
                     }
                 }
                 // Cancelled by deregistration.
-                libc::ECANCELED => {},
+                libc::ECANCELED => {}
                 _ => {
                     self.push_completion(
                         token,

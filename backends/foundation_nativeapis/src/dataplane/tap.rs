@@ -22,9 +22,9 @@
 //! the unit test needs no TAP descriptor.
 
 use std::io;
-use std::time::Instant;
 
 use foundation_context::Ctx;
+use foundation_core::valtron::ReadinessInstant;
 
 use super::netstack::{NetStack, NetStackConfig, ETHERNET_HEADER_LEN};
 use super::DataPlane;
@@ -365,7 +365,7 @@ mod imp {
 
         /// The kernel-facing interface name (empty on a stub target).
         #[must_use]
-        pub fn name(&self) -> &str {
+        pub fn name(&self) -> &'static str {
             ""
         }
 
@@ -475,7 +475,7 @@ impl<D: FrameIo> TapDataPlane<D> {
     /// # Errors
     /// [`io::Error`] from the wire, except [`io::ErrorKind::WouldBlock`], which means
     /// that the queue is empty or full and is not an error.
-    pub fn service(&mut self, now: Instant) -> io::Result<Option<Instant>> {
+    pub fn service(&mut self, now: ReadinessInstant) -> io::Result<Option<ReadinessInstant>> {
         for _ in 0..self.max_frames_per_service {
             match self.io.read_frame(&mut self.buffer) {
                 Ok(0) => break,

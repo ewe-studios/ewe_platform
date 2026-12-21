@@ -59,6 +59,17 @@ pub struct HostsArgs {
     probe_parallelism: u16,
 }
 
+impl HostsArgs {
+    pub(super) fn task_operation(&self) -> crate::shared::task_history::TaskOperation {
+        use crate::shared::task_history::TaskOperation;
+        if self.command.is_some() {
+            TaskOperation::Register
+        } else {
+            TaskOperation::List
+        }
+    }
+}
+
 #[derive(Debug, Subcommand)]
 enum HostsCommand {
     /// Issue a signed invitation from the saved `WireGuard` host identity.
@@ -202,14 +213,12 @@ pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32
 
 #[cfg(all(unix, feature = "native-wireguard"))]
 async fn wireguard_state_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
-    let host = SandboxHost::from_ctx(ctx)?;
-    let files = ctx
-        .get::<NativeFs>()
-        .ok_or(NamedHostError::ServicesMissing)?;
-    files
-        .scope_directory_async(host.config.state_dir.clone())
-        .await
-        .map_err(|_| NamedHostError::RegistryFailure)
+    crate::cli::storage::open(ctx).await?;
+    Ok(
+        crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?
+            .state_files()
+            .clone(),
+    )
 }
 
 #[cfg(all(unix, feature = "native-wireguard"))]
@@ -309,7 +318,9 @@ fn endpoint_label(endpoint: &HostEndpoint) -> String {
         HostEndpoint::CloudflareAccess { url } | HostEndpoint::CloudflarePersonal { url, .. } => {
             (url, "Access Managed OAuth")
         }
-        HostEndpoint::Cloudflare { url } | HostEndpoint::Https { url, .. } => (url, "HTTPS bearer"),
+        HostEndpoint::Cloudflare { url }
+        | HostEndpoint::CloudflareToken { url, .. }
+        | HostEndpoint::Https { url, .. } => (url, "HTTPS bearer"),
         HostEndpoint::HttpsMtls { url, .. } => (url, "HTTPS mTLS"),
         HostEndpoint::WireGuard { address, port } => return format!("{address}:{port} WireGuard"),
         HostEndpoint::WireGuardTls { route, trust } => {
@@ -456,18 +467,7 @@ pub async fn register(
             eprintln!("WireGuard device public key: {peer_key}");
             Ok(host)
         }
-        AddHost::Cloudflare(args) => {
-            register_cloudflare(
-                ctx,
-                args.name,
-                args.endpoint,
-                args.with_cf_access,
-                args.token_file,
-                args.login_timeout,
-                limits,
-            )
-            .await
-        }
+        AddHost::Cloudflare(args) => args.run(ctx, limits).await,
         #[cfg(feature = "native-lan")]
         AddHost::Https {
             name,
@@ -560,13 +560,17 @@ async fn read_enrollment_stdin(
 #[allow(clippy::unused_async)]
 pub(super) async fn register_cloudflare(
     ctx: Ctx,
-    name: HostName,
-    endpoint: String,
-    with_cf_access: bool,
-    token_file: Option<PathBuf>,
-    login_timeout: u64,
+    args: CloudflareRegistration,
+    expected_host: Option<&crate::shared::personal_host::PersonalHostKey>,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
+    let CloudflareRegistration {
+        name,
+        endpoint,
+        with_cf_access,
+        token_file,
+        login_timeout,
+    } = args;
     crate::host_client::https::verify_https_endpoint(&endpoint)?;
     if name.is_local() {
         return Err(NamedHostError::ReservedName);
@@ -583,7 +587,13 @@ pub(super) async fn register_cloudflare(
             let token = load_token(&ctx, &token_file, &limits).await?;
             let files = host_files(&ctx).await?;
             return crate::host_client::https::register_cloudflare_token_host(
-                ctx, files, name, endpoint, token, limits,
+                ctx,
+                files,
+                name,
+                endpoint,
+                token,
+                expected_host,
+                limits,
             )
             .await;
         }
@@ -603,14 +613,46 @@ pub(super) async fn register_cloudflare(
             .build();
         let session =
             connect_cloudflare_host(ctx.clone(), http, &endpoint, grant.access(), limits.clone())
-                .await?;
+                .await
+                .map_err(|error| {
+                    crate::host_client::https::cloudflare_registration_error(
+                        &name,
+                        expected_host,
+                        error,
+                    )
+                })?;
+        let observed = session
+            .probe
+            .personal_host
+            .as_ref()
+            .ok_or(NamedHostError::HostIdentityMissing)?;
+        if expected_host.is_some_and(|expected| expected != observed) {
+            return Err(NamedHostError::HostIdentityChanged { name });
+        }
         ManagedAccessCredentials::native(&ctx, files, &limits)
-            .register(&registry, name, endpoint, session.identity, grant)
+            .register_personal(
+                &registry,
+                crate::host_client::personal_access::PersonalAccessRegistration {
+                    name,
+                    url: endpoint,
+                    identity: session.identity,
+                    expected_host: observed,
+                    require_owner: expected_host.is_some(),
+                    grant,
+                },
+            )
             .await
     }
     #[cfg(not(feature = "native-lan"))]
     {
-        let _ = (ctx, with_cf_access, token_file, login_timeout, limits);
+        let _ = (
+            ctx,
+            with_cf_access,
+            token_file,
+            login_timeout,
+            expected_host,
+            limits,
+        );
         Err(NamedHostError::AccessEnrollmentRequired)
     }
 }
@@ -631,39 +673,48 @@ pub(super) async fn register_cloudflare_with_token(
     name: HostName,
     endpoint: String,
     token: crate::shared::Secret,
+    host: &crate::shared::personal_host::PersonalHostKey,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
     #[cfg(feature = "native-lan")]
     {
         let files = host_files(&ctx).await?;
         crate::host_client::https::register_cloudflare_token_host(
-            ctx, files, name, endpoint, token, limits,
+            ctx,
+            files,
+            name,
+            endpoint,
+            token,
+            Some(host),
+            limits,
         )
         .await
     }
     #[cfg(not(feature = "native-lan"))]
     {
-        let _ = (ctx, name, endpoint, token, limits);
+        let _ = (ctx, name, endpoint, token, host, limits);
         Err(NamedHostError::AccessEnrollmentRequired)
     }
 }
 
 impl CloudflareRegistration {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(super) fn access(name: HostName, endpoint: String, login_timeout: u64) -> Self {
+        Self {
+            name,
+            endpoint,
+            with_cf_access: true,
+            token_file: None,
+            login_timeout,
+        }
+    }
+
     pub(super) async fn run(
         self,
         ctx: Ctx,
         limits: SandboxLimits,
     ) -> Result<RegisteredHost, NamedHostError> {
-        register_cloudflare(
-            ctx,
-            self.name,
-            self.endpoint,
-            self.with_cf_access,
-            self.token_file,
-            self.login_timeout,
-            limits,
-        )
-        .await
+        register_cloudflare(ctx, self, None, limits).await
     }
 }
 
@@ -987,21 +1038,48 @@ impl HostTransport for NativeHostTransport {
         match endpoint {
             HostEndpoint::Cloudflare { .. } => Err(NamedHostError::AccessEnrollmentRequired),
             HostEndpoint::CloudflareAccess { .. } => Err(NamedHostError::PersonalSignInRequired),
-            HostEndpoint::CloudflarePersonal { url, .. } => {
+            HostEndpoint::CloudflareToken { url, host } => {
                 let http = HttpClientBuilder::new()
                     .expect_continue(false)
                     .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
                     .max_redirects(0)
                     .read_timeout(self.limits.rpc_timeout)
                     .build();
-                connect_cloudflare_host(
+                let session = crate::host_client::https::connect_https_host(
                     self.ctx.clone(),
                     http,
                     url,
                     credential,
                     self.limits.clone(),
                 )
-                .await
+                .await?;
+                if session.probe.personal_host.as_ref() != Some(host) {
+                    return Err(NamedHostError::HostIdentityMissing);
+                }
+                Ok(session)
+            }
+            HostEndpoint::CloudflarePersonal {
+                url,
+                session: expected,
+            } => {
+                let http = HttpClientBuilder::new()
+                    .expect_continue(false)
+                    .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
+                    .max_redirects(0)
+                    .read_timeout(self.limits.rpc_timeout)
+                    .build();
+                let session = connect_cloudflare_host(
+                    self.ctx.clone(),
+                    http,
+                    url,
+                    credential,
+                    self.limits.clone(),
+                )
+                .await?;
+                if session.probe.personal_host.as_ref() != Some(&expected.host) {
+                    return Err(NamedHostError::HostIdentityMissing);
+                }
+                Ok(session)
             }
             #[cfg(feature = "native-lan")]
             HostEndpoint::Https { url, ca_pem } => {

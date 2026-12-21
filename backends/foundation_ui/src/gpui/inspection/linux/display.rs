@@ -1,5 +1,6 @@
 use std::{env, ffi::OsStr, io, time::Duration};
 
+use super::ElementBounds;
 use async_io::Timer;
 use async_process::Command;
 use serde::Deserialize;
@@ -15,6 +16,23 @@ pub(super) struct Window {
     pub title: String,
     pub region: Option<String>,
     pub focused: bool,
+    pub bounds: ElementBounds,
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "The pointer command needs a whole pixel after rounding"
+)]
+fn pointer_pixel(position: f64) -> i64 {
+    position.round() as i64
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "The display reports integer dimensions and the window model uses floating point bounds"
+)]
+fn display_extent(pixels: i64) -> f64 {
+    pixels as f64
 }
 
 impl Display {
@@ -52,18 +70,18 @@ impl Display {
         Ok(())
     }
 
-    /// Click one point relative to the selected window with the primary mouse button.
-    pub async fn click(
+    /// Send one mouse button or wheel event relative to the selected window.
+    pub async fn pointer(
         self,
         id: u64,
         origin: Option<(f64, f64)>,
-        x: f64,
-        y: f64,
+        (x, y): (f64, f64),
+        button: &str,
         timeout: Duration,
     ) -> io::Result<()> {
         let id = id.to_string();
-        let x_relative = (x.round() as i64).to_string();
-        let y_relative = (y.round() as i64).to_string();
+        let x_relative = pointer_pixel(x).to_string();
+        let y_relative = pointer_pixel(y).to_string();
         match self {
             Self::X11 => {
                 tool(
@@ -75,7 +93,7 @@ impl Display {
                         x_relative.as_str(),
                         y_relative.as_str(),
                         "click",
-                        "1",
+                        button,
                     ],
                     timeout,
                 )
@@ -92,15 +110,16 @@ impl Display {
                     timeout,
                 )
                 .await?;
+                let button = format!("button{button}");
                 tool(
                     "swaymsg",
-                    ["seat", "-", "cursor", "press", "button1"],
+                    ["seat", "-", "cursor", "press", &button],
                     timeout,
                 )
                 .await?;
                 tool(
                     "swaymsg",
-                    ["seat", "-", "cursor", "release", "button1"],
+                    ["seat", "-", "cursor", "release", &button],
                     timeout,
                 )
                 .await?;
@@ -189,8 +208,31 @@ async fn x11_windows(pid: u32, timeout: Duration) -> io::Result<Vec<Window>> {
             .and_then(|value| value.strip_prefix('"')?.strip_suffix('"'))
             .unwrap_or_default()
             .to_owned();
+        let geometry = tool(
+            "xdotool",
+            ["getwindowgeometry", "--shell", address],
+            timeout,
+        )
+        .await?;
+        let geometry = std::str::from_utf8(&geometry)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        let dimension = |key: &str| {
+            geometry
+                .lines()
+                .find_map(|line| line.strip_prefix(key))
+                .and_then(|value| value.parse::<u32>().ok())
+                .filter(|value| *value > 0)
+                .map(f64::from)
+                .ok_or_else(|| io::Error::other(format!("Invalid {key} for X11 window {address}")))
+        };
         windows.push(Window {
             id,
+            bounds: ElementBounds {
+                x: 0.0,
+                y: 0.0,
+                width: dimension("WIDTH=")?,
+                height: dimension("HEIGHT=")?,
+            },
             title,
             region: None,
             focused: true,
@@ -247,6 +289,12 @@ fn sway_windows(root: SwayNode, pid: u32) -> Vec<Window> {
             let y = node.rect.y + client.y;
             windows.push(Window {
                 id: node.id,
+                bounds: ElementBounds {
+                    x: 0.0,
+                    y: 0.0,
+                    width: display_extent(client.width),
+                    height: display_extent(client.height),
+                },
                 title: node.name.unwrap_or_default(),
                 region: Some(format!("{x},{y} {}x{}", client.width, client.height)),
                 focused: node.focused,

@@ -23,9 +23,6 @@ mod overlap;
 #[cfg(feature = "overlap-acceptance")]
 mod local_overlap;
 
-#[cfg(feature = "overlap-acceptance")]
-mod native_server_overlap;
-
 #[cfg(feature = "server")]
 mod interrupt;
 

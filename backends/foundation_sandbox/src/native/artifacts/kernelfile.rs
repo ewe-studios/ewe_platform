@@ -2,6 +2,7 @@
 
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::OpenMode;
@@ -549,9 +550,21 @@ impl ArtifactStore {
         driver: KernelDriver,
         arch: GuestArch,
     ) -> SandboxResult<Option<(PathBuf, KernelRecord)>> {
+        #[cfg(feature = "control")]
+        let verified = self.verified_cache_files().await?;
+        #[cfg(not(feature = "control"))]
+        let verified: Option<NativeFs> = None;
+        let files = match &verified {
+            Some(cache) => Arc::new(cache.clone()),
+            None => self.native_files()?,
+        };
         let profile = KernelProfile::for_target(driver, arch);
         let release = ReleaseKernelName::parse(name);
-        let cache = self.root.join("kernel-build");
+        let cache = if verified.is_some() {
+            PathBuf::from("kernel-build")
+        } else {
+            self.root.join("kernel-build")
+        };
         let tag = if let Some(release) = release {
             release_target_tag(&cache, release, profile)
         } else if valid_tag(name) {
@@ -562,7 +575,6 @@ impl ArtifactStore {
                 "use a plain local tag or a versioned release kernel name",
             ));
         };
-        let files = self.native_files()?;
         if !super::artifact_path_exists(&files, &tag).await? {
             return Ok(None);
         }
@@ -590,6 +602,10 @@ impl ArtifactStore {
         }
         let kernel = entry.join(profile.artifact());
         verify_digest(&record.kernel_sha256, &digest(&files, &kernel).await?)?;
+        let kernel = match verified {
+            Some(cache) => cache.root().join(kernel),
+            None => kernel,
+        };
         Ok(Some((kernel, record)))
     }
 
@@ -702,6 +718,8 @@ impl ArtifactStore {
         if options.jobs == 0 {
             return Err(invalid("kernel build", "use at least one job"));
         }
+        #[cfg(feature = "control")]
+        self.verified_cache_files().await?;
         let cache = self.root.join("kernel-build");
         let stage = self.temp_beside(&cache.join("build"))?;
         let files = self.native_files()?;

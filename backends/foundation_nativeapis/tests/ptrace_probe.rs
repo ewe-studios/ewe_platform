@@ -64,13 +64,14 @@ fn errno_cause(errno: i32) -> &'static str {
 }
 
 #[cfg(all(target_os = "linux", feature = "vfs-ptrace-nix"))]
-mod common;
+#[path = "common/ptrace.rs"]
+mod ptrace;
 
 #[cfg(all(target_os = "linux", feature = "vfs-ptrace-nix"))]
 #[test]
 fn probe_ptrace() {
     let required = std::env::var("EWE_REQUIRE_PTRACE").as_deref() == Ok("1");
-    match ptrace_requirement(common::ptrace_available(), required) {
+    match ptrace_requirement(ptrace::ptrace_available(), required) {
         ProbeOutcome::Available => println!("ptrace probe: available"),
         ProbeOutcome::Unavailable { errno, required } => {
             let line = format!(

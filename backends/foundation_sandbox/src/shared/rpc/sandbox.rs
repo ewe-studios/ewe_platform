@@ -7,6 +7,7 @@
 
 use foundation_connectrpc::{service, ConnectResult, Request, Response, RpcCtx};
 
+use super::image_build::{ImageBuildEvent, ImageBuildOperation, ImageBuildUpload};
 use super::messages::{
     ContainerFetchEvent, CreateEvent, CreateRequest, Empty, ExecEventMsg, ExecInputRequest,
     ExecInputResponse, ExecRequest, ExecSignalRequest, FileChunk, FileReadRequest,
@@ -20,8 +21,14 @@ use crate::shared::container::PortRequest;
 use crate::shared::control::ExitReport;
 use crate::shared::guest_deploy::{
     WorkloadActivationEvent, WorkloadPreflight, WorkloadReceipt, WorkloadRequirements,
-    WorkloadResult, WorkloadUpload,
+    WorkloadResult, WorkloadStatus, WorkloadUpload,
 };
+
+use crate::shared::task_history::{
+    TaskHistoryPage, TaskHistoryQuery, TaskHistoryRecoverRequest, TaskHistoryReleaseRequest,
+    TaskHistorySnapshot, TaskHistorySyncRequest, TaskHistorySyncResponse,
+};
+use crate::shared::worker_workload::{WorkerCleanupAck, WorkerCleanupBatch, WorkerCleanupRequest};
 
 /// The service that runs in the control plane.
 #[service(package = "ewe.sandbox.control.v1", codecs(json))]
@@ -68,6 +75,76 @@ pub trait SandboxService {
         req: Request<WorkloadReceipt>,
     ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<WorkloadActivationEvent>>>;
 
+    /// Reads receipt status without starting or resuming an activation.
+    async fn workload_status(
+        &self,
+        ctx: RpcCtx,
+        req: Request<WorkloadReceipt>,
+    ) -> ConnectResult<Response<WorkloadStatus>>;
+
+    /// Claims cleanup of retired provider candidates owned by the caller.
+    async fn worker_cleanup_claim(
+        &self,
+        ctx: RpcCtx,
+        req: Request<WorkerCleanupRequest>,
+    ) -> ConnectResult<Response<WorkerCleanupBatch>>;
+
+    /// Records that the local Deployer removes an inactive candidate.
+    async fn worker_cleanup_ack(
+        &self,
+        ctx: RpcCtx,
+        req: Request<WorkerCleanupAck>,
+    ) -> ConnectResult<Response<Empty>>;
+
+    /// Synchronizes one task and returns confirmed control plane events.
+    async fn task_history_sync(
+        &self,
+        ctx: RpcCtx,
+        req: Request<TaskHistorySyncRequest>,
+    ) -> ConnectResult<Response<TaskHistorySyncResponse>>;
+
+    /// Lists tasks visible to the authenticated caller.
+    async fn task_history_list(
+        &self,
+        ctx: RpcCtx,
+        req: Request<TaskHistoryQuery>,
+    ) -> ConnectResult<Response<TaskHistoryPage>>;
+
+    /// Claims recovery at the expected task revision.
+    async fn task_history_recover(
+        &self,
+        ctx: RpcCtx,
+        req: Request<TaskHistoryRecoverRequest>,
+    ) -> ConnectResult<Response<TaskHistorySnapshot>>;
+
+    /// Releases the current recovery claim after reconciliation.
+    async fn task_history_release(
+        &self,
+        ctx: RpcCtx,
+        req: Request<TaskHistoryReleaseRequest>,
+    ) -> ConnectResult<Response<TaskHistorySnapshot>>;
+
+    /// Accepts one complete build context for service-owned execution.
+    async fn image_build(
+        &self,
+        ctx: RpcCtx,
+        requests: impl futures::Stream<Item = ConnectResult<ImageBuildUpload>> + Send,
+    ) -> ConnectResult<Response<ImageBuildOperation>>;
+
+    /// Streams the current state and the final result for the build owner.
+    async fn image_build_result(
+        &self,
+        ctx: RpcCtx,
+        req: Request<ImageBuildOperation>,
+    ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<ImageBuildEvent>>>;
+
+    /// Requests cancellation of one accepted build owned by the caller.
+    async fn image_build_cancel(
+        &self,
+        ctx: RpcCtx,
+        req: Request<ImageBuildOperation>,
+    ) -> ConnectResult<Response<ImageBuildEvent>>;
+
     /// Streams an HTTP reply from the sandbox's published workload service.
     async fn workload_fetch(
         &self,
@@ -106,6 +183,13 @@ pub trait SandboxService {
         ctx: RpcCtx,
         req: Request<Scoped<ExecRequest>>,
     ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<ExecEventMsg>>>;
+
+    /// Streams retained output and the exit result of an accepted command.
+    async fn exec_result(
+        &self,
+        ctx: RpcCtx,
+        req: Request<Scoped<super::messages::ExecResultRequest>>,
+    ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<super::messages::ExecResultEvent>>>;
 
     /// Writes one chunk of input to a running program.
     async fn exec_input(

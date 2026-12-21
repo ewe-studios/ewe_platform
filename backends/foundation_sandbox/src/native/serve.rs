@@ -568,6 +568,7 @@ pub fn start_bound(
     let (complete, done) = futures::channel::oneshot::channel();
     foundation_core::valtron::run_background_job(move || {
         serve_bound(ctx, control, &bound, auth, &limits);
+        drop(bound);
         let _ = complete.send(());
     })
     .map_err(|error| ServeError::Start(error.to_string()))?;
@@ -643,6 +644,13 @@ pub fn serve_bound(
     auth: Option<Secret>,
     limits: &SandboxLimits,
 ) {
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    let ctx = {
+        let listener = ctx.fork();
+        drop(ctx);
+        drop(listener.insert(bound.shutdown()));
+        listener
+    };
     #[cfg(feature = "native-lan")]
     if let Some(tls) = &bound.tls {
         let app = tls_app(ctx, control, tls, limits);
@@ -663,20 +671,22 @@ pub fn serve_bound(
         .get::<crate::host_client::HostIdentity>()
         .map(|identity| identity.as_ref().clone());
     let auth = auth.map(|token| bearer(token, limits));
+    #[cfg(unix)]
+    let unix_socket = bound.socket_path.is_some();
+    #[cfg(not(unix))]
+    let unix_socket = false;
     #[cfg(all(
         any(target_os = "linux", target_os = "macos"),
         feature = "workload-delivery"
     ))]
-    let ctx = if bound.socket_path.is_some() {
+    let ctx = if unix_socket {
         let local = ctx.fork();
-        drop(local.insert(Arc::new(
-            crate::native::workload_receive::WorkloadCaller::Local,
-        )));
+        local.store(crate::native::workload_receive::WorkloadCaller::Local);
         local
     } else {
         ctx
     };
-    let app = control_app(ctx, control, auth, host_identity, limits);
+    let app = control_app(&ctx, control, auth, host_identity, limits, unix_socket);
     let mut config = ServerConfig::defaults()
         // `Shutdown` can arrive while a server-streaming response is parked
         // between two chunks. The default drain rule drops the response and
@@ -736,7 +746,14 @@ fn tls_app(
     let mut app = if tls.surface == TlsSurface::Enrollment {
         HttpApp::<Arc<dyn Serve>>::with_ctx(ctx)
     } else {
-        control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits)
+        control_app(
+            &ctx,
+            control,
+            Some(auth),
+            Some(tls.identity.clone()),
+            limits,
+            false,
+        )
     };
     if tls.surface != TlsSurface::Control {
         let TlsAccess::Managed(server) = &tls.access else {
@@ -766,18 +783,19 @@ fn tls_app(
 }
 
 fn control_app(
-    ctx: Ctx,
+    ctx: &Ctx,
     control: Arc<dyn SandboxProvider>,
     auth: Option<Arc<dyn Interceptor>>,
     host_identity: Option<crate::host_client::HostIdentity>,
     limits: &SandboxLimits,
+    unix_socket: bool,
 ) -> HttpApp<Arc<dyn Serve>> {
     let service = ControlService::new(control, limits.clone())
-        .with_log(&ctx)
+        .with_log(ctx)
         .with_host_identity(host_identity)
         .with_guest_arch(crate::shared::spec::GuestArch::host());
     #[cfg(feature = "workload-delivery")]
-    let service = service.with_workloads(&ctx);
+    let service = service.with_workloads(ctx);
     let service = Arc::new(service);
     let mut router = Router::new();
     if let Some(auth) = auth {
@@ -786,7 +804,17 @@ fn control_app(
     register_sandbox_service(&mut router, service);
     let serve: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
 
-    let mut app = HttpApp::<Arc<dyn Serve>>::with_ctx(ctx);
+    // Pass only the verified host store and listener caller to RPC requests.
+    let request_ctx = ctx.with_empty_map();
+    if let Ok(store) = super::storage::NativeDeploymentStore::from_ctx(ctx) {
+        drop(request_ctx.insert(store));
+    }
+    if unix_socket {
+        request_ctx.store(crate::shared::control::BackgroundExecCaller::verified(
+            "native-local".into(),
+        ));
+    }
+    let mut app = HttpApp::<Arc<dyn Serve>>::with_context(request_ctx);
     for path in [
         procedure::PROBE,
         procedure::CREATE,
@@ -794,12 +822,21 @@ fn control_app(
         procedure::WORKLOAD_UPLOAD,
         procedure::WORKLOAD_STAGE,
         procedure::WORKLOAD_ACTIVATE,
+        procedure::WORKLOAD_STATUS,
+        procedure::TASK_HISTORY_SYNC,
+        procedure::TASK_HISTORY_LIST,
+        procedure::TASK_HISTORY_RECOVER,
+        procedure::TASK_HISTORY_RELEASE,
         procedure::WORKLOAD_FETCH,
+        procedure::IMAGE_BUILD,
+        procedure::IMAGE_BUILD_RESULT,
+        procedure::IMAGE_BUILD_CANCEL,
         procedure::GET,
         procedure::LIST,
         procedure::STOP,
         procedure::KILL,
         procedure::EXEC,
+        procedure::EXEC_RESULT,
         procedure::EXEC_INPUT,
         procedure::EXEC_SIGNAL,
         procedure::FILE_WRITE_BEGIN,

@@ -1,0 +1,146 @@
+//! Register each scenario for both desktop delivery paths.
+
+use foundation_core::valtron::{block_on_future_scoped, valtron_test};
+
+use super::{
+    infra::drivers::desktop::{SimulatedChart, Viewport},
+    protocol::{AnnualReport, Example, Flow, Input},
+    spec,
+};
+
+macro_rules! register_case {
+    ($server:literal, $viewport:ident, $name:ident, $scenario:ident $(, $arg:expr)*) => {
+        #[valtron_test]
+        fn $name() {
+            block_on_future_scoped(async {
+                let mut fixture = SimulatedChart::setup($server, Viewport::$viewport).await;
+                spec::$scenario(&mut fixture $(, $arg)*).await;
+            });
+        }
+    };
+}
+
+macro_rules! chart_guides {
+    ($server:literal, $name:ident, $example:expr) => {
+        mod $name {
+            use super::*;
+
+            register_case!($server, Narrow, home, home_reads_the_first_guide, $example);
+            register_case!($server, Narrow, right, right_changes_the_guide, $example);
+            register_case!($server, Narrow, escape, escape_clears_the_guide, $example);
+            register_case!(
+                $server,
+                Narrow,
+                hover,
+                hover_restores_the_first_guide,
+                $example
+            );
+        }
+    };
+}
+
+macro_rules! annual_report {
+    ($server:literal, $name:ident, $report:ident, $($case:ident => $flow:ident),+ $(,)?) => {
+        mod $name {
+            use super::*;
+
+            register_case!(
+                $server, Default, home_reads_report, home_reads_annual_revenue_and_summary,
+                AnnualReport::$report
+            );
+            $(register_case!(
+                $server, Default, $case, right_reads_the_next_revenue_flow,
+                AnnualReport::$report, Flow::$flow
+            );)+
+            register_case!(
+                $server, Default, right_reads_automotive_node, right_after_the_last_flow_reads_automotive,
+                AnnualReport::$report
+            );
+        }
+    };
+}
+
+macro_rules! annual_reports {
+    ($server:literal, $($case:ident => $flow:ident),+ $(,)?) => {
+        annual_report!($server, annual_2025, Year2025, $($case => $flow),+);
+        annual_report!($server, annual_2024, Year2024, $($case => $flow),+);
+    };
+}
+
+macro_rules! chart_examples {
+    ($server:literal) => {
+        chart_guides!($server, stacked_area, Example::StackedArea);
+        chart_guides!($server, pie, Example::Pie);
+        chart_guides!($server, donut, Example::Donut);
+        chart_guides!($server, padded_donut, Example::PaddedDonut);
+        chart_guides!($server, pie_with_labels, Example::PieWithLabels);
+        chart_guides!($server, radar, Example::Radar);
+        chart_guides!($server, two_week_radar, Example::TwoWeekRadar);
+        chart_guides!($server, radar_with_dots, Example::RadarWithDots);
+        chart_guides!($server, radar_with_lines, Example::RadarWithLines);
+        chart_guides!($server, bar, Example::Bar);
+        chart_guides!($server, signed_bar, Example::SignedBar);
+        chart_guides!($server, stacked_bar, Example::StackedBar);
+        chart_guides!($server, rounded_bar, Example::RoundedBar);
+        chart_guides!($server, bar_from_bottom, Example::BarFromBottom);
+        chart_guides!($server, bar_from_top, Example::BarFromTop);
+        chart_guides!($server, bar_from_left, Example::BarFromLeft);
+        chart_guides!($server, bar_from_right, Example::BarFromRight);
+        chart_guides!($server, negative_bar, Example::NegativeBar);
+        chart_guides!($server, gradient_bar_from_bottom, Example::GradientBarFromBottom);
+        chart_guides!($server, gradient_bar_from_top, Example::GradientBarFromTop);
+        chart_guides!($server, gradient_bar_from_left, Example::GradientBarFromLeft);
+        chart_guides!($server, gradient_bar_from_right, Example::GradientBarFromRight);
+        chart_guides!($server, per_bar_gradient, Example::PerBarGradient);
+        chart_guides!($server, diagonal_gradient, Example::DiagonalGradient);
+        chart_guides!($server, smooth_line, Example::SmoothLine);
+        chart_guides!($server, straight_line, Example::StraightLine);
+        chart_guides!($server, stepped_line, Example::SteppedLine);
+        chart_guides!($server, line_with_dots, Example::LineWithDots);
+        chart_guides!($server, smooth_area, Example::SmoothArea);
+        chart_guides!($server, linear_area, Example::LinearArea);
+        chart_guides!($server, gradient_area, Example::GradientArea);
+        chart_guides!($server, partial_area, Example::PartialArea);
+        chart_guides!($server, candles, Example::Candles);
+        chart_guides!($server, narrow_candles, Example::NarrowCandles);
+        chart_guides!($server, wide_candles, Example::WideCandles);
+        chart_guides!($server, inset_candles, Example::InsetCandles);
+        chart_guides!($server, flows_2025, Example::Annual(AnnualReport::Year2025));
+        chart_guides!($server, flows_2024, Example::Annual(AnnualReport::Year2024));
+
+        register_case!($server, Default, signed_adjustment, signed_bar_reports_the_negative_adjustment);
+        register_case!($server, Default, radar_week_names, radar_summary_names_both_weeks);
+        register_case!($server, Default, update_with_pointer, update_changes_four_summaries, Input::Pointer);
+        register_case!($server, Default, update_with_keyboard, update_changes_four_summaries, Input::Keyboard);
+        register_case!($server, Default, reset_after_pointer_update, reset_restores_tuesday, Input::Pointer);
+        register_case!($server, Default, reset_after_keyboard_update, reset_restores_tuesday, Input::Keyboard);
+        register_case!($server, Default, back_after_reset, back_shows_the_reset_gallery_preview);
+
+        annual_reports!(
+            $server,
+            right_reads_energy_revenue => EnergyRevenue,
+            right_reads_revenue_to_gross_profit => RevenueToGrossProfit,
+            right_reads_revenue_to_cost => RevenueToCost,
+            right_reads_profit_to_operating_income => ProfitToOperatingIncome,
+            right_reads_profit_to_expenses => ProfitToExpenses,
+            right_reads_other_to_net_income => OtherToNetIncome,
+            right_reads_operating_to_net_income => OperatingToNetIncome,
+            right_reads_operating_to_tax => OperatingToTax,
+            right_reads_expenses_to_sales => ExpensesToSales,
+            right_reads_expenses_to_research => ExpensesToResearch,
+            right_reads_expenses_to_other => ExpensesToOther,
+        );
+    };
+}
+
+mod desktop_local {
+    use super::*;
+
+    chart_examples!(false);
+}
+
+mod desktop_in_process_server {
+    use super::*;
+
+    chart_examples!(true);
+}

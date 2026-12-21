@@ -1,6 +1,5 @@
 //! A Todo server and a fresh Chromium instance for one integration test.
 use foundation_browser::{BrowserDriver, LaunchConfig};
-use foundation_context::Ctx;
 use foundation_http::ShutdownSignal;
 use foundation_ui_wire::writer::WriterConfig;
 use foundation_wasm_ui::server::{BacklogConfig, LiveChannel};
@@ -37,7 +36,7 @@ pub fn with_browser_flags(
                 "--disable-renderer-backgrounding".into(),
                 "--disable-backgrounding-occluded-windows".into(),
             ],
-            ..LaunchConfig::default().ctx(Ctx::host())
+            ..LaunchConfig::default().ctx(foundation_core::env::host())
         };
         config
             .extra_args

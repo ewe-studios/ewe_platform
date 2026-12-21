@@ -56,8 +56,8 @@ fn test_condvar_non_poisoning_wait_timeout() {
 }
 
 // RwLockCondVar tests (TDD - tests written first)
-// These tests are only valid in no_std mode as RwLockCondVar is a foundation-specific type
-#[cfg(not(feature = "std"))]
+// The JavaScript event loop uses the same spin locks as the build without the standard library.
+#[cfg(any(not(feature = "std"), feature = "js-event-loop"))]
 mod rwlock_condvar_tests {
     use foundation_nostd::primitives::condvar::*;
     use foundation_nostd::primitives::SpinRwLock;
@@ -210,8 +210,7 @@ fn test_condvar_wait_timeout_medium_duration() {
     }
 }
 
-/// WHY: Tests `wait_timeout` with long duration (100ms) but immediate notification
-/// WHAT: Should NOT timeout when notified before duration expires
+/// A notification wakes the waiter before its timeout.
 #[cfg(feature = "std")]
 #[test]
 fn test_condvar_wait_timeout_long_with_notification() {
@@ -225,22 +224,20 @@ fn test_condvar_wait_timeout_long_with_notification() {
     let mutex_clone = Arc::clone(&mutex);
     let condvar_clone = Arc::clone(&condvar);
 
-    // Spawn thread to notify after 10ms
-    thread::spawn(move || {
-        thread::sleep(Duration::from_millis(10));
+    // Hold the lock until the waiter releases it. The notification cannot arrive early.
+    let guard = mutex.lock().unwrap();
+    let notifier = thread::spawn(move || {
         let mut guard = mutex_clone.lock().unwrap();
         *guard = true;
-        drop(guard);
         condvar_clone.notify_one();
     });
-
-    // Wait for up to 100ms
-    let guard = mutex.lock().unwrap();
-    let result = condvar.wait_timeout(guard, Duration::from_millis(100));
-    if let Ok((_guard, timeout_result)) = result {
-        // Should NOT timeout as we were notified
-        assert!(!timeout_result.timed_out());
-    }
+    let (guard, timeout) = condvar
+        .wait_timeout_while(guard, Duration::from_secs(10), |ready| !*ready)
+        .expect("the notifier does not panic");
+    assert!(!timeout.timed_out());
+    assert!(*guard);
+    drop(guard);
+    notifier.join().unwrap();
 }
 
 /// WHY: Tests actual timeout behavior verification
@@ -321,10 +318,25 @@ fn test_condvar_spurious_wakeup_predicate_reevaluation() {
 }
 
 // ------------------------------------------------------------------------
-// CondVar poisoning tests (std feature only)
+// The standard mutex reports a panic. The spin mutex remains usable.
 // ------------------------------------------------------------------------
 
-#[cfg(feature = "std")]
+#[cfg(any(not(feature = "std"), feature = "js-event-loop"))]
+#[test]
+fn spin_mutex_remains_usable_after_panic() {
+    let mutex = std::sync::Arc::new(CondVarMutex::new(false));
+    let shared = mutex.clone();
+    let writer = std::thread::spawn(move || {
+        let mut guard = shared.lock().unwrap();
+        *guard = true;
+        panic!("panic while holding the spin mutex");
+    });
+
+    assert!(writer.join().is_err());
+    assert!(*mutex.lock().expect("the spin mutex does not poison"));
+}
+
+#[cfg(all(feature = "std", not(feature = "js-event-loop")))]
 mod poisoning_tests {
     use foundation_nostd::primitives::condvar::*;
     use std::sync::Arc;
@@ -443,9 +455,9 @@ mod poisoning_tests {
 // ------------------------------------------------------------------------
 // RwLockCondVar comprehensive unit tests (no_std only)
 // ------------------------------------------------------------------------
-#[cfg(not(feature = "std"))]
+#[cfg(any(not(feature = "std"), feature = "js-event-loop"))]
 mod rwlock_condvar_comprehensive_tests {
-    use foundation_nostd::primitives::SpinRwLock;
+    use foundation_nostd::primitives::{condvar::RwLockCondVar, SpinRwLock};
 
     /// WHY: Tests `notify_one` with mixed readers and writers
     /// WHAT: Should wake up one waiting thread (either reader or writer)

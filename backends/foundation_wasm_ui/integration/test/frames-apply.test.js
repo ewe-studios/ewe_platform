@@ -107,6 +107,55 @@ test("a full view replaces only the receiving mount and disposes its old scope",
   assert.deepEqual(doc.body.children, [mount, sibling]);
   assert.deepEqual(reports, []);
 });
+test("full views expose expanded and collapsed controls to assistive technology", () => {
+  const {apply, doc, reader, registry, reports} = setup();
+  const mount = doc.createElement("section");
+  doc.body.appendChild(mount);
+  const expanded = (id, value) =>
+    operation("SetProp", id, wire.PropId.EXPANDED, wire.PropValue.Bool, new wire.BoolValueT(value));
+  const view = frame([
+    operation("Place", wire.PlacementKind.FullView, null, null, 20, [
+      operation("CreateNode", 20, wire.NodeKind.STACK),
+      operation("CreateNode", 21, wire.NodeKind.SELECT),
+      expanded(21, true),
+      operation("AppendChild", 20, 21),
+      operation("CreateNode", 22, wire.NodeKind.SELECT),
+      expanded(22, false),
+      operation("AppendChild", 20, 22),
+    ]),
+  ]);
+
+  reader.receive(view, {viewMount: mount});
+
+  assert.equal(mount.children[0], registry.get(20));
+  assert.equal(registry.get(21).getAttribute("aria-expanded"), "true");
+  assert.equal(registry.get(22).getAttribute("aria-expanded"), "false");
+  apply(expanded(21, false));
+  assert.equal(registry.get(21).getAttribute("aria-expanded"), "false");
+  assert.deepEqual(reports, []);
+});
+test("slider frames map the declared range to browser attributes", () => {
+  const {apply, registry, reports} = setup();
+  const property = (id, value) =>
+    operation("SetProp", 42, id, wire.PropValue.Text, new wire.TextValueT(value));
+  apply(
+    operation("CreateNode", 42, wire.NodeKind.SLIDER),
+    property(wire.PropId.RANGE_MIN, "25"),
+    property(wire.PropId.RANGE_MAX, "500"),
+    property(wire.PropId.RANGE_STEP, "5"),
+    property(wire.PropId.SLIDER_SCALE, "logarithmic"),
+    property(wire.PropId.VALUE, "50"),
+  );
+
+  const slider = registry.get(42);
+  assert.equal(slider.getAttribute("type"), "range");
+  assert.equal(slider.getAttribute("min"), "25");
+  assert.equal(slider.getAttribute("max"), "500");
+  assert.equal(slider.getAttribute("step"), "5");
+  assert.equal(slider.getAttribute("data-slider-scale"), "logarithmic");
+  assert.equal(slider.value, "50");
+  assert.deepEqual(reports, []);
+});
 test("selector placement resolves first and disposes removed scopes", () => {
   const {apply,registry,reports} = setup();
   const node = id=> operation("CreateNode",id,wire.NodeKind.TEXT);
@@ -681,4 +730,100 @@ test("a named form gives its submit button the one sibling field", async () => {
   };
   form.children = [input, button];
   assert.equal(sheetSubmitField(button), input);
+});
+
+test("portable drawings preserve fit, cubic curves and stroke width on resize", () => {
+  const {apply, registry, doc, reports} = setup();
+  let resize, width = 80, disposed = false;
+  doc.defaultView = {devicePixelRatio: 2, ResizeObserver: class {
+    constructor(fn) { resize = fn; }
+    observe() {}
+    disconnect() { disposed = true; }
+  }};
+  apply(operation("CreateNode", 42, wire.NodeKind.DRAWING_SURFACE), operation("AppendChild", 1, 42));
+  const canvas = registry.get(42), calls = [];
+  const ctx = {clearRect() {}, beginPath() {}, moveTo(...p) { calls.push(p); },
+    bezierCurveTo(...p) { calls.push(p); }, closePath() {}, stroke() { calls.push([this.strokeStyle, this.lineWidth]); }};
+  Object.assign(canvas, {ownerDocument: doc, tagName: "CANVAS", getContext: () => ctx,
+    getBoundingClientRect: () => ({width, height: 40})});
+  const command = (verb, ...points) => new wire.DrawingCommandT(wire.DrawingVerb[verb], ...points);
+  const path = new wire.DrawingMarkT("curve", 0x123456ff, 0.125, [
+    command("Move", 0, 0), command("Cubic", 1, 1, 0.5, 0, 1, 0.5), command("Close")]);
+  const draw = fit => operation("SetProp", 42, wire.PropId.DRAWING, wire.PropValue.Drawing, new wire.DrawingValueT(fit, [path]));
+  apply(draw(wire.DrawingFit.Contain));
+  assert.deepEqual(reports, []);
+  resize();
+  assert.deepEqual(calls.splice(0), [[40, 0], [80, 0, 120, 40, 120, 80], ["#123456ff", 10]]);
+  width = 20;
+  resize();
+  assert.deepEqual(calls.splice(0), [[0, 20], [20, 20, 40, 40, 40, 60], ["#123456ff", 5]]);
+  apply(draw(wire.DrawingFit.Stretch));
+  assert.equal(disposed, true);
+  resize();
+  assert.deepEqual(calls.splice(0), [[0, 0], [20, 0, 40, 40, 40, 80], ["#123456ff", 5]]);
+  disposed = false;
+  apply(operation("Remove", 42));
+  assert.equal(disposed, true);
+});
+
+test("a scroll viewport sends changed half-open row ranges until unbound", () => {
+  const {apply, registry, doc, reports} = setup();
+  let resize;
+  doc.defaultView = {CustomEvent, ResizeObserver: class {
+    constructor(fn) { resize = fn; }
+    observe() {}
+    disconnect() { resize = undefined; }
+  }};
+  apply(operation("CreateNode", 42, wire.NodeKind.SCROLL), operation("AppendChild", 1, 42));
+  const list = registry.get(42), ranges = [];
+  const fire = list.dispatchEvent.bind(list);
+  Object.assign(list, {ownerDocument: doc, clientHeight: 60, scrollTop: 0,
+    style: { setProperty(key, value) { this[key] = value; }, removeProperty(key) { delete this[key]; } },
+    hasAttribute: key => list.attributes.has(key),
+    classList: ["virtual-viewport-20-100-0-3-5"],
+    dispatchEvent: event => ranges.push(event.detail)});
+  apply(operation("BindAction", 42, wire.EventId.SCROLL_VIEWPORT, "server:rows"));
+  assert.deepEqual(reports, []);
+  assert.equal(list.getAttribute("primal:onviewport"), "server:rows");
+  resize();
+  assert.equal(list.style["--ewe-after"], "1940px");
+  list.scrollTop = 55;
+  fire("scroll");
+  fire("scroll");
+  list.scrollTop = 1960;
+  fire("scroll");
+  assert.deepEqual(ranges, ["2:6", "98:100"]);
+  apply(operation("UnbindAction", 42, wire.EventId.SCROLL_VIEWPORT));
+  assert.equal(resize, undefined);
+  list.scrollTop = 0;
+  fire("scroll");
+  assert.deepEqual(ranges, ["2:6", "98:100"]);
+});
+
+test("detached snapshots can bind drawings and viewport actions before adoption", t => {
+  const {apply, registry, doc, reports} = setup();
+  doc.defaultView = null;
+  const original = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "ResizeObserver", original);
+    else delete globalThis.ResizeObserver;
+  });
+  const observed = new Set();
+  globalThis.ResizeObserver = class {
+    observe(node) { observed.add(node); }
+    disconnect() {}
+  };
+  apply(operation("CreateNode", 42, wire.NodeKind.DRAWING_SURFACE),
+    operation("CreateNode", 43, wire.NodeKind.SCROLL));
+  const canvas = registry.get(42), list = registry.get(43);
+  Object.assign(canvas, {ownerDocument: doc, tagName: "CANVAS"});
+  list.ownerDocument = doc;
+  const path = new wire.DrawingMarkT("edge", 0xffffffff, 0.1, [
+    new wire.DrawingCommandT(wire.DrawingVerb.Move, 0, 0),
+    new wire.DrawingCommandT(wire.DrawingVerb.Line, 1, 1)]);
+  apply(operation("SetProp", 42, wire.PropId.DRAWING, wire.PropValue.Drawing,
+    new wire.DrawingValueT(wire.DrawingFit.Contain, [path])),
+    operation("BindAction", 43, wire.EventId.SCROLL_VIEWPORT, "server:rows"));
+  assert.deepEqual(reports, []);
+  assert.deepEqual(observed, new Set([canvas, list]));
 });

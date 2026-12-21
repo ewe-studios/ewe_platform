@@ -1,6 +1,6 @@
 /// Throughput benchmark — sends messages of varying sizes and reports messages/sec.
 ///
-/// Run: cargo run -p foundation_nativeapis --features ipc --example ipc_bench --release
+/// Run `cargo run -p foundation_nativeapis --features ipc --example ipc_bench --release`.
 #[cfg(all(target_os = "linux", feature = "ipc"))]
 fn main() {
     use foundation_nativeapis::ipc::{
@@ -55,12 +55,12 @@ fn main() {
         });
 
         let start = Instant::now();
-        let mut received = 0;
-        while received < count {
+        let mut delivered = 0;
+        while delivered < count {
             match receiver.recv(Some(Duration::from_secs(10))) {
-                Ok(_) => received += 1,
+                Ok(_) => delivered += 1,
                 Err(e) => {
-                    eprintln!("recv error after {received}/{count}: {e:?}");
+                    eprintln!("recv error after {delivered}/{count}: {e:?}");
                     break;
                 }
             }
@@ -68,26 +68,27 @@ fn main() {
         let elapsed = start.elapsed().as_secs_f64();
         send_handle.join().expect("send thread");
 
-        let msgs_sec = received as f64 / elapsed;
-        let bytes_sec = msgs_sec * msg_size as f64;
+        let msgs_sec = f64::from(delivered) / elapsed;
+        let size = f64::from(u32::try_from(msg_size).expect("Benchmark sizes fit in u32"));
+        let bytes_sec = msgs_sec * size;
 
         println!(
             "{:>10} {:>12.0} {:>12}/s",
-            format_size(msg_size),
+            format_size(size),
             msgs_sec,
-            format_size(bytes_sec as usize),
+            format_size(bytes_sec.trunc()),
         );
     }
 }
 
 #[cfg(all(target_os = "linux", feature = "ipc"))]
-fn format_size(bytes: usize) -> String {
-    if bytes >= 1 << 20 {
-        format!("{:.1}MB", bytes as f64 / (1 << 20) as f64)
-    } else if bytes >= 1 << 10 {
-        format!("{:.1}KB", bytes as f64 / (1 << 10) as f64)
+fn format_size(bytes: f64) -> String {
+    if bytes >= 1_048_576.0 {
+        format!("{:.1}MB", bytes / 1_048_576.0)
+    } else if bytes >= 1024.0 {
+        format!("{:.1}KB", bytes / 1024.0)
     } else {
-        format!("{}B", bytes)
+        format!("{bytes}B")
     }
 }
 

@@ -743,6 +743,7 @@ fn apply(
             match (node.kind, row.event) {
                 (
                     NodeKind::BUTTON
+                    | NodeKind::STACK
                     | NodeKind::SUBMIT_BUTTON
                     | NodeKind::CANCEL_BUTTON
                     | NodeKind::RADIO,
@@ -777,9 +778,16 @@ fn apply(
             }
         }
         UiOperationT::AppendChild(row) => {
-            find(nodes, row.child_id)?;
+            let kind = find(nodes, row.child_id)?.node.kind;
             let parent = find(nodes, row.parent_id)?;
-            if !is_container(parent.node.kind) {
+            if parent.node.kind == NodeKind::RADIO {
+                if !matches!(kind, NodeKind::TEXT | NodeKind::IMAGE) || !parent.children.is_empty()
+                {
+                    return Err(malformed(
+                        "A radio accepts only one text description or one icon",
+                    ));
+                }
+            } else if !is_container(parent.node.kind) {
                 return Err(malformed("Only a container can contain child controls"));
             }
             parent.children.push(row.child_id);
@@ -940,6 +948,7 @@ fn set_property(
             if matches!(
                 node.kind,
                 NodeKind::BUTTON
+                    | NodeKind::STACK
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::TEXTAREA
@@ -1018,6 +1027,17 @@ impl DesktopView {
 }
 
 impl DesktopNode {
+    /// Keep the last painted content while the closing disclosure leaves the live tree.
+    pub(super) fn detach_actions(&mut self) {
+        self.tap = None;
+        self.change = None;
+        self.submit = None;
+        self.viewport_action = None;
+        for child in &mut self.children {
+            child.detach_actions();
+        }
+    }
+
     pub(super) fn drawing(&self) -> Option<&Arc<Drawing>> {
         self.drawing.as_ref()
     }
@@ -1226,13 +1246,15 @@ impl DesktopNode {
         self.hidden
     }
 
-    /// The registered tap action and its event input for an enabled button.
+    /// The registered tap action and its event input for an enabled control.
     #[must_use]
     pub fn tap_action(&self) -> Option<(&str, EventInput)> {
-        let reference = self
-            .tap
-            .as_deref()
-            .filter(|_| self.enabled && (self.kind != NodeKind::RADIO || !self.checked))?;
+        let reference = self.tap.as_deref().filter(|_| {
+            self.enabled
+                && (self.kind != NodeKind::RADIO
+                    || !self.checked
+                    || super::keyboard::has_class(self, "rating-star"))
+        })?;
         Some((
             reference,
             EventInput {

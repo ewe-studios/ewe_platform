@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Component Explorer · Design sample</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --paper:#fff;--rail:#f7f8fa;--ink:#20222c;--sub:#636779;--line:#e2e4eb;--hover:#eceef4;
+  --brand:#5844cc;--button:#5c48d8;--tint:#eeebff;--track:#a0a6b9;--green:#087552;
+  --dots:#dee1ea;--preview:#f7f8fc;--shade:0 1px 3px #171c380b;--top:66px;
+  color-scheme:light;font:14px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+:root.dark{
+  color-scheme:dark;--paper:#191b21;--rail:#14161b;--ink:#f0f1f6;--sub:#b1b4c5;--line:#323640;--hover:#262934;
+  --brand:#b7aaff;--button:#6954dc;--tint:#322b54;--track:#626a80;--green:#52daad;
+  --dots:#303540;--preview:#1e212a;--shade:0 2px 5px #0002;
+}
+body{margin:0;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit;accent-color:var(--button)}
+button,select,input[type=checkbox],input[type=radio],input[type=range]{cursor:pointer}
+button{border:0;background:none;padding:0;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;min-height:34px}
+button:hover{background:var(--hover)}
+button,select{transition:background .14s,color .14s}
+svg{width:18px;height:18px;flex:none;vertical-align:middle}
+:focus-visible,.find:focus-within{outline:3px solid var(--brand);outline-offset:2px}
+header{display:flex;align-items:center;height:var(--top);border-bottom:1px solid var(--line);padding:0 24px;gap:20px;background:var(--paper)}
+.brand,.tools,.bar,.pair,.trail,.between,.group,.sectionTitle{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-size:16px;letter-spacing:-.45px;font-weight:650;width:221px;flex-wrap:nowrap}
+.brand svg{width:31px;height:31px;color:var(--brand)}
+nav{display:flex;align-self:stretch;gap:24px}
+nav button{border-radius:0;position:relative;color:var(--sub);font-weight:600;padding:0 3px}
+nav button:hover{background:none;color:var(--ink)}
+nav button[aria-pressed=true]{color:var(--brand)}
+nav button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;border-radius:3px;background:currentColor}
+.tools{margin-left:auto;color:var(--sub);font-size:12px;flex-wrap:nowrap}
+.tools span{padding-right:16px;border-right:1px solid var(--line)}
+.icon{min-width:35px}
+#menu,#closeRail,#scrim{display:none}
+.layout{height:calc(100dvh - var(--top));display:grid;grid-template-columns:245px minmax(0,1fr)}
+aside{padding:22px 15px 16px;background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}
+.find{border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:8px 10px;flex-wrap:nowrap;color:var(--sub);box-shadow:var(--shade)}
+.find input{border:0;outline:none;background:none;min-width:0;width:100%;color:var(--ink)}
+kbd{font:12px/17px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;min-width:18px;text-align:center;background:var(--rail)}
+#links{margin:17px 0;flex:1}
+#links button{width:100%;justify-content:flex-start;padding:7px 12px;min-height:36px;gap:11px;text-align:left;margin:1px 0}
+#links button svg{color:var(--sub)}
+#links small{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
+#links button[aria-current=true],.seg button[aria-pressed=true]{color:var(--brand);background:var(--tint);font-weight:600}
+#links button[aria-current=true] :is(svg,small){color:inherit}
+#links .groupLabel{font-size:11px;color:var(--sub);font-weight:650;text-transform:uppercase;letter-spacing:1.1px;margin:17px 0 2px;min-height:28px}
+#links .groupLabel:hover{color:var(--ink)}
+.note{padding:15px 10px 0;color:var(--sub);font-size:12px;border-top:1px solid var(--line)}
+.note b{color:var(--ink);display:block;margin-bottom:5px}
+main{overflow:auto;scrollbar-gutter:stable;min-width:0;scroll-padding:20px}
+#content{margin:auto;max-width:1450px;padding:34px clamp(22px,3.4vw,54px) 60px}
+h1,h2,h3,p{margin:0}
+h1{font-size:31px;line-height:1.22;font-weight:650;letter-spacing:-1px}
+h2{font-size:18px;letter-spacing:-.4px;font-weight:620}
+p,.muted{color:var(--sub)}
+h1+p,.intro{margin-top:7px;font-size:15px}
+.between,.bar{justify-content:space-between}
+.bar{gap:14px;margin-bottom:26px}
+.count{font-size:13px;color:var(--sub);font-weight:500;letter-spacing:0;white-space:nowrap}
+.grid,.variants{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr))}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+.card,.panel{overflow:hidden;border-radius:16px;border:1px solid var(--line);background:var(--paper);box-shadow:var(--shade)}
+.card{display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
+.card:hover,.card:focus-within{border-color:color-mix(in srgb,var(--brand) 58%,var(--line));box-shadow:0 5px 16px #3433670e}
+.tile,.canvas{background-color:var(--preview);background-image:radial-gradient(var(--dots) .8px,transparent 1px);background-size:14px 14px;background-position:center}
+.tile{display:grid;place-items:center;min-height:159px;padding:18px;border-bottom:1px solid var(--line)}
+.open{width:100%;flex:1;text-align:left;justify-content:space-between;align-items:flex-start;padding:16px 18px 19px;gap:11px;border-radius:0}
+.open:hover{background:none}
+.open:focus-visible{outline-offset:-4px}
+.open b{display:block;font-size:16px;font-weight:610;letter-spacing:-.3px}
+.open small{display:block;color:var(--sub);font-size:13px;font-weight:400;margin-top:4px;line-height:1.5}
+.arrow{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--sub);background:var(--rail)}
+.open:hover .arrow,.open:focus-visible .arrow{background:var(--button);color:white}
+.demo,.field,.chip,.seg,dialog{background:var(--paper);border:1px solid var(--line);box-shadow:var(--shade);border-radius:10px}
+.demo{padding:12px 15px;max-width:100%}
+.demo .between{flex-wrap:nowrap;gap:18px}
+.chip,.field,.solid{padding:7px 13px;font-size:13px;min-height:36px;border-radius:8px}
+.solid{color:white;background:var(--button);box-shadow:inset 0 1px 1px #ffffff36,0 1px 2px #0002;font-weight:580}
+.solid:hover{background:#4733b7}
+.field{width:100%;min-width:0;font-size:14px}
+.stack{display:grid;gap:9px}
+.seg{display:inline-flex;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{font-size:13px;padding:5px 10px;min-height:28px;border-radius:6px}
+.seg button[aria-pressed=true]{font-weight:550}
+input:is([type=checkbox],[type=radio]){margin:0;width:16px;height:16px;flex:none}
+label{cursor:pointer}
+.track{position:relative;display:inline-flex;flex:none;align-items:center;border-radius:99px;width:1.8em;height:1em;background:var(--track);font-size:var(--size,22px);transition:background .15s}
+.track input{position:absolute;inset:0;opacity:0;width:100%;height:100%;z-index:1}
+.track:before{content:"";width:.78em;height:.78em;background:white;box-shadow:0 1px 3px #17143140;border-radius:50%;margin-left:.11em;transition:transform .17s}
+.track:has(:checked){background:var(--tone,var(--button))}
+.track:has(:checked):before{transform:translateX(.8em)}
+.track:has(:focus-visible){outline:3px solid var(--brand);outline-offset:3px}
+.track:has(:disabled){opacity:.47}.track input:disabled{cursor:not-allowed}
+.pill{border-radius:20px;background:#ce365c;color:#fff;min-width:23px;padding:2px 6px;font-size:12px;font-weight:600}
+.trail{font-size:13px;color:var(--sub);margin-bottom:19px}
+.trail button{color:var(--brand);padding-right:5px}
+.trail button:hover{background:none;text-decoration:underline}
+.canvas{display:grid;place-items:center;padding:clamp(12px,2vw,30px);min-height:166px}
+.variant{padding:16px 20px;border-bottom:1px solid var(--line)}
+.variant p{font-size:13px;margin-top:3px}
+.variants{grid-template-columns:repeat(2,minmax(0,1fr))}
+.variants .panel{display:flex;flex-direction:column}
+.variants .canvas{flex:1}
+.settings{width:min(100%,480px);padding:0 17px}
+.settings label{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px 0;font-weight:550}
+.settings label+label{border-top:1px solid var(--line)}
+.settings small{display:block;margin-top:3px;font-weight:400;color:var(--sub);font-size:13px}
+.long{max-width:300px}
+.long label{flex-direction:row-reverse;font-weight:450;gap:12px}
+.caption{font-size:12px;color:var(--sub);margin-top:19px}
+.step{display:flex;gap:10px;padding:14px 0;align-items:center;border-bottom:1px solid var(--line)}
+.step span{display:grid;place-items:center;width:24px;height:24px;background:var(--rail);color:var(--sub);border:1px solid var(--line);border-radius:50%;font-size:12px;flex:none}
+.step.done span{background:var(--green);color:var(--paper);border-color:transparent}
+.steps{padding:12px 22px 22px}
+.result{margin-top:22px;background:var(--rail);padding:14px;border-left:3px solid var(--brand);border-radius:0 8px 8px 0}
+.result.done{border-color:var(--green)}
+.result b{display:block;margin-bottom:3px}
+dialog{max-width:min(410px,90%);padding:23px;color:inherit;box-shadow:0 16px 48px #0003}
+dialog p{margin:8px 0 20px}
+dialog::backdrop{background:#11132770}
+@media(min-width:1580px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:990px){.variants{grid-template-columns:1fr}.layout{grid-template-columns:217px minmax(0,1fr)}.brand{width:182px}.tools span{display:none}}
+@media(max-width:840px){
+  #menu,#closeRail{display:inline-flex}header{gap:12px;padding:0 12px}
+  .brand{width:auto}.brand span{display:none}nav{gap:15px}.layout{display:block}main{height:100%}
+  aside{display:none;position:fixed;inset:0 auto 0 0;z-index:3;width:min(300px,90vw)}
+  body.show aside{display:flex}body.show #scrim{display:block;position:fixed;inset:0;z-index:2;background:#11132760}
+  #closeRail{align-self:flex-end;margin-bottom:9px}
+}
+@media(max-width:550px){.brand,nav svg{display:none}nav{gap:9px}#content{padding:22px 16px 38px}h1{font-size:26px}.tile{min-height:145px}.tools{gap:4px}.grid{gap:14px}.bar{margin-bottom:18px}.demo{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<button class="icon" id="menu" aria-label="Show navigation" aria-expanded="false" aria-controls="rail" data-do="menu"></button>
+<div class="brand"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M2 7a5 5 0 0 1 5-5h7v12H2Z"/><circle cx="23" cy="8" r="6" opacity=".67"/><path d="M2 18h12v12H7a5 5 0 0 1-5-5Z" opacity=".68"/><path d="M18 18h12v7a5 5 0 0 1-5 5h-7Z"/></svg><span>Foundation</span></div>
+<nav aria-label="Explorer"><button id="components" data-do="components">Components</button><button id="stories" data-do="stories">Stories</button></nav>
+<div class="tools"><span>Design sample</span><button class="icon" id="theme" data-do="theme"></button></div>
+</header>
+<div class="layout">
+<div id="scrim" data-do="closeRail"></div>
+<aside id="rail" aria-label="Browse examples">
+<button class="icon" id="closeRail" data-do="closeRail" aria-label="Hide navigation"></button>
+<label class="find pair"><span id="glass"></span><input id="search" type="search" aria-label="Search samples" placeholder="Search samples"><kbd>/</kbd></label>
+<div id="links"></div>
+<div class="note"><b>Design sample</b><span id="scope"></span></div>
+</aside>
+<main id="main"><div id="content"></div></main>
+</div>
+<dialog id="share"><h2>Share a file</h2><p>Send the project notes to the design team?</p><div class="pair"><button class="chip" data-do="cancel">Cancel</button><button class="solid" data-do="send">Share notes</button></div></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const icons={
+  menu:'M3 5h18M3 12h18M3 19h18',close:'M5 5l14 14M19 5 5 19',
+  book:'M12 6Q7 2 2 5v14q5-3 10 1 5-4 10-1V5q-5-3-10 1v14',
+  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  search:'M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
+  moon:'M20.9 14A9.3 9.3 0 0 1 10 3 9.4 9.4 0 1 0 20.9 14Z',
+  sun:'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2m0-16-2 2M6 18l-2 2M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+  next:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7-7-7 7 7 7',reset:'M3 4v6h6M3 10a9 9 0 1 1 2 9',
+  Switch:'M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6ZM18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  Checkbox:'M4 4h16v16H4ZM8 12l3 3 5-6',Radio:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  Slider:'M3 8h4m6 0h8M3 16h10m6 0h2M13 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0M19 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  Input:'M8 6H3v12h5m8 0h5V6h-5M10 3h4m-2 0v18m-2 0h4',
+  Button:'M6 5h12q4 0 4 4v6q0 4-4 4H6q-4 0-4-4V9q0-4 4-4ZM8 12h8',
+  Tabs:'M3 4h18v16H3ZM3 10h18M11 4v6',
+  Badge:'M12 4H4v16h16v-8M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  Dialog:'M3 4h18v16H3ZM3 9h18M7 14h5',check:'M4 12l5 5L20 6',plus:'M12 5v14M5 12h14'
+};
+const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[name]+'"/></svg>';
+const escapeText = s => String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+$('menu').innerHTML=icon('menu');$('closeRail').innerHTML=icon('close');$('glass').innerHTML=icon('search');
+$('components').insertAdjacentHTML('afterbegin',icon('grid'));
+$('stories').insertAdjacentHTML('afterbegin',icon('book'));
+const data={
+  Switch:['Settings','Turn a preference on or off.'],
+  Checkbox:['Settings','Select one file or both files.'],
+  Radio:['Settings','Choose one delivery option.'],
+  Slider:['Settings','Set the volume with a slider.'],
+  Input:['Forms','Edit a draft and keep your changes.'],
+  Button:['Actions','Add a task with a single click.'],
+  Tabs:['Navigation','Switch views without losing your place.'],
+  Badge:['Visuals','Show the number of unread messages.'],
+  Dialog:['Dialogs','Ask before you share a file.']
+};
+const stories={
+  updates:['02 · Settings','Turn on updates and check the new value.','Change product updates'],
+  locked:['02 · Settings','Check a setting that you cannot change.','Product updates locked off'],
+  notes:['04 · Workspaces','Open Photos and return to your notes.','Return to Notes']
+};
+const defaults={
+  Switch:{updates:false,alerts:false,transcribe:false,success:true,danger:false,size:'Medium',count:0},
+  Checkbox:{notes:true,photos:false},Radio:{delivery:'Standard'},Slider:{level:64},Input:{text:'Project notes'},
+  Button:{count:0},Tabs:{tab:'Notes'},Badge:{count:3},Dialog:{sent:false},
+  updates:{on:false,verified:false},locked:{verified:false},notes:{tab:'Notes',visited:false,text:'Review the new icons.'}
+};
+const state=structuredClone(defaults);
+let section='components',item='',dark=false;
+const memory={components:{query:'',group:'',scroll:0},stories:{query:'',group:'',scroll:0}};
+const mem=()=>memory[section],catalog=()=>section==='components'?data:stories;
+const title=k=>catalog()[k][2]||k;
+const press=(act,label,active)=>'<button data-do="'+act+'" aria-pressed="'+active+'">'+label+'</button>';
+const toggle=(name,label,on,locked=false,tone='')=>'<span class="track" style="'+(tone?'--tone:'+tone:'')+'"><input type="checkbox" role="switch" data-key="'+name+'" aria-label="'+label+'" '+(on?'checked ':'')+(locked?'disabled':'')+'></span>';
+function tabs(k){
+  const s=state[k];
+  return '<div class="stack"><div class="seg">'+['Notes','Photos'].map(tab=>press('tab/'+tab,tab,s.tab===tab)).join('')+'</div>'+
+    (s.tab==='Notes'?(k==='notes'?'<textarea aria-label="Notes draft" class="field" data-key="text">'+escapeText(s.text)+'</textarea>':'<small>Project notes</small>'):
+    '<div class="pair" aria-label="Two photo samples"><svg viewBox="0 0 50 26" style="width:58px;height:30px"><rect width="50" height="26" rx="4" fill="#e3e4ff"/><circle cx="37" cy="8" r="5" fill="#f99c59"/><path d="M0 23L16 7 35 26H0" fill="#9481dc"/><path d="M20 26 38 13 50 24V26Z" fill="#6555ad"/></svg>Photos</div>')+'</div>';
+}
+function preview(k){
+  const s=state[k];
+  switch(k){
+  case 'Switch':return '<label class="between">Product updates '+toggle('updates','Product updates',s.updates)+'</label>';
+  case 'Checkbox':return '<div class="stack">'+['Notes','Photos'].map(x=>'<label class="pair"><input type="checkbox" data-key="'+x.toLowerCase()+'" '+(s[x.toLowerCase()]?'checked':'')+'>'+x+'</label>').join('')+'</div>';
+  case 'Radio':return '<div class="stack">'+['Standard','Express'].map(x=>'<label class="pair"><input type="radio" name="delivery" data-key="delivery" value="'+x+'" '+(s.delivery===x?'checked':'')+'>'+x+' delivery</label>').join('')+'</div>';
+  case 'Slider':return '<label class="stack"><span class="between">Volume <output>'+s.level+'%</output></span><input type="range" data-key="level" value="'+s.level+'" aria-label="Volume"></label>';
+  case 'Input':return '<label class="stack">Title<input class="field" data-key="text" value="'+escapeText(s.text)+'"></label>';
+  case 'Button':return '<button class="solid" data-do="add">'+icon('plus')+' Add task</button><small aria-live="polite" style="margin-left:12px">'+s.count+' '+(s.count===1?'task':'tasks')+'</small>';
+  case 'Tabs':case 'notes':return tabs(k);
+  case 'Badge':return '<button class="chip" data-do="badge">'+icon('Badge')+' Inbox <span class="pill">'+(s.count>99?'99+':s.count)+'</span></button>';
+  case 'Dialog':return '<button class="solid" data-do="share">'+(s.sent?icon('check')+' Shared':'Share a file')+'</button>';
+  case 'updates':case 'locked':return '<label class="between">Product updates '+toggle('on','Product updates',s.on,k==='locked')+'</label>';
+  }
+}
+const sample=k=>'<div data-sample="'+k+'" class="'+(['Button','Dialog','Badge','Input'].includes(k)?'':'demo')+'">'+preview(k)+'</div>';
+function side(){
+  const all=Object.keys(catalog()),q=mem().query.trim().toLowerCase();
+  const found=all.filter(k=>[title(k),...catalog()[k]].join(' ').toLowerCase().includes(q));
+  let buttons='<button data-do="all" aria-current="'+(!mem().group&&!item)+'">'+icon('grid')+'All '+section+'<small>'+found.length+'</small></button>';
+  for(const name of new Set(found.map(k=>catalog()[k][0]))){
+    buttons+='<button class="groupLabel" data-do="group/'+name+'" aria-current="'+(mem().group===name&&!item)+'">'+name+'</button>';
+    buttons+=found.filter(k=>catalog()[k][0]===name).map(k=>'<button aria-current="'+(item===k)+'" data-do="open/'+k+'">'+icon(data[k]?k:'book')+title(k)+'</button>').join('');
+  }
+  $('links').innerHTML=buttons;
+  $('scope').textContent=section==='components'?'Try 9 of 84 components. Open Switch to compare all four groups.':'Try 3 of 28 cases. The full Explorer groups these cases into eight stories.';
+  $('search').placeholder='Search';
+  if(!item)gallery(found.filter(k=>!mem().group||catalog()[k][0]===mem().group));
+}
+function gallery(list){
+  const isC=section==='components';
+  $('content').innerHTML='<div class="bar"><div><h1>'+(mem().group||(isC?'Components':'Stories'))+'</h1><p>'+(isC?'Try a control here, or open a card to explore its behavior.':'Try a workflow, then check the result.')+'</p></div><span class="count">'+list.length+' of '+(isC?84:28)+' '+(isC?'components':'cases')+' · Design sample</span></div>'+
+  '<div class="grid">'+list.map(k=>'<article class="card"><div class="tile">'+sample(k)+'</div><button class="open" id="card-'+k+'" data-do="open/'+k+'"><span>'+(isC?'':'<small>'+stories[k][0]+'</small>')+'<b>'+title(k)+'</b><small>'+catalog()[k][1]+'</small></span><span class="arrow">'+icon('next')+'</span></button></article>').join('')+'</div>'+
+  (list.length?'':'<h2>No matching samples</h2><button class="chip" data-do="all">Clear filters</button>');
+}
+function panel(name,desc,body){
+  return '<section class="panel"><div class="variant"><h2>'+name+'</h2><p>'+desc+'</p></div><div class="canvas">'+body+'</div></section>';
+}
+function switches(){
+  const s=state.Switch;
+  const row=(key,label,note='',lock=false,on=false,tone='')=>'<label><span>'+label+(note?'<small>'+note+'</small>':'')+'</span>'+toggle(key,label,lock?on:s[key],lock,tone)+'</label>';
+  const box=(html,long=false)=>'<div class="demo settings '+(long?'long':'')+'">'+html+'</div>';
+  return '<div data-sample="Switch" class="variants" style="--size:'+({Tiny:16,Small:19,Medium:22,Large:27}[s.size])+'px">'+
+    panel('Default','Each setting has its own value.',box(row('updates','Product updates','New features and release notes.')+row('alerts','Security alerts','Important account activity.')))+
+    panel('Long labels','The label wraps and the switch keeps its size.',box(row('transcribe','Automatically transcribe downloaded episodes')+row('download','Automatically download new episodes','',true,true),true))+
+    panel('Disabled','Locked settings keep their values.',box(row('airplane','Airplane mode','',true,true)+row('blocked','Product updates','',true,false)))+
+    panel('Color','The label explains what each color means.',box(row('success','Success','',false,false,'#13895b')+row('danger','Destructive','',false,false,'#d63f54')+row('disabled','Disabled','',true,true,'#13895b')))+
+    '</div><p class="caption" aria-live="polite" id="changes">Changes · '+s.count+'</p>';
+}
+function guide(k){
+  const s=state[k],n=k==='notes',lock=k==='locked';
+  const steps=n?['Open Photos.','Select Notes again.']:lock?['Try the locked switch.','Confirm that it stays off.']:['Turn on Product updates.','Check the value.'];
+  const done=n?[s.visited,s.visited&&s.tab==='Notes']:[lock?s.verified:s.on,s.verified&&(lock||s.on)];
+  const expect=n?'Notes keeps your text.':lock?'Product updates stays off.':'Product updates is on.';
+  return '<div class="steps"><h2>Steps</h2>'+steps.map((t,i)=>'<div class="step '+(done[i]?'done':'')+'"><span>'+(done[i]?icon('check'):i+1)+'</span>'+t+'</div>').join('')+
+   '<div class="result '+(done[1]?'done':'')+'" aria-live="polite"><b>'+(done[1]?'Complete':'Expected result')+'</b>'+expect+(s.verified&&!done[1]?'<p>Product updates is still off.</p>':'')+'</div>'+
+   (n?'':'<button class="solid" style="margin-top:15px" data-do="verify">Check result</button>')+'</div>';
+}
+function detail(){
+  const size=state.Switch.size;
+  $('content').innerHTML='<div class="trail"><button data-do="back">'+icon('back')+' Back</button> / '+catalog()[item][0]+'</div>'+
+   '<div class="bar"><div><h1 tabindex="-1" id="heading">'+title(item)+'</h1><p>'+catalog()[item][1]+'</p></div><div class="pair">'+
+   (item==='Switch'?'<label class="pair muted">Size<select id="sizes" class="chip">'+['Tiny','Small','Medium','Large'].map(x=>'<option value="'+x+'" '+(size===x?'selected':'')+'>'+(x==='Tiny'?'Extra small':x)+'</option>').join('')+'</select></label>':'')+
+   '<button class="chip" data-do="reset">'+icon('reset')+' Reset</button></div></div>'+
+   (item==='Switch'?switches():stories[item]?'<div class="variants">'+panel('Try it','Use the controls below.',sample(item))+'<section id="guide" class="panel">'+guide(item)+'</section></div>':panel('Interactive example','Your changes stay in the gallery.',sample(item)))+
+   '<p class="caption">Design sample · '+(stories[item]?'Each case keeps its own values.':'Select Back to keep your changes.')+'</p>';
+}
+function drawer(visible){
+  document.body.classList.toggle('show',visible);
+  $('menu').setAttribute('aria-expanded',visible);
+  $('main').inert=visible;
+  if(visible)$('search').focus();
+}
+function render(){
+  ['components','stories'].forEach(k=>$(k).setAttribute('aria-pressed',k===section));
+  $('search').value=mem().query;
+  side();
+  if(item)detail();
+}
+function theme(){
+  document.documentElement.classList.toggle('dark',dark);
+  $('theme').innerHTML=icon(dark?'sun':'moon');
+  $('theme').title='Use '+(dark?'light':'dark')+' theme';
+  $('theme').setAttribute('aria-label',$('theme').title);
+}
+function update(k,source){
+  const act=source?.closest('[data-do]')?.dataset.do;
+  const area=document.querySelector('[data-sample="'+k+'"]');
+  if(area)area.innerHTML=preview(k);
+  if($('guide'))$('guide').innerHTML=guide(k);
+  if(act)document.querySelector('[data-sample="'+k+'"] [data-do="'+act+'"]')?.focus({preventScroll:true});
+}
+function back(){
+  const previous=item;
+  item=''; render();
+  $('main').scrollTop=mem().scroll;
+  $('card-'+previous)?.focus({preventScroll:true});
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-do]');
+  if(!b)return;
+  const [action,key]=b.dataset.do.split('/');
+  const k=b.closest('[data-sample]')?.dataset.sample;
+  if(action==='menu')return drawer(true);
+  if(action==='closeRail'){drawer(false);$('menu').focus();return}
+  if(action==='theme'){dark=!dark;theme();return}
+  if(action==='back')return back();
+  if(action==='open'){
+    if(!item)mem().scroll=$('main').scrollTop;
+    item=key;drawer(false);render();$('main').scrollTop=0;$('heading').focus({preventScroll:true});return;
+  }
+  if(['components','stories','group','all'].includes(action)){
+    if(!item)mem().scroll=$('main').scrollTop;
+    item='';drawer(false);
+    if(action==='group'||action==='all'){
+      mem().group=key||'';mem().scroll=0;
+      if(action==='all')mem().query='';
+    }else section=action;
+    render();$('main').scrollTop=mem().scroll;
+    if(['group','all'].includes(action))document.querySelector('.open')?.focus({preventScroll:true});
+    return;
+  }
+  if(action==='reset'){
+    state[item]=structuredClone(defaults[item]);detail();document.querySelector('[data-do=reset]').focus({preventScroll:true});return;
+  }
+  if(action==='verify'){
+    state[item].verified=true;$('guide').innerHTML=guide(item);document.querySelector('[data-do=verify]').focus({preventScroll:true});return;
+  }
+  if(action==='share')return $('share').showModal();
+  if(action==='cancel'||action==='send'){
+    $('share').close();
+    if(action==='send'){state.Dialog.sent=true;update('Dialog');document.querySelector('[data-do=share]').focus({preventScroll:true})}
+    return;
+  }
+  if(action==='badge')state.Badge.count=state.Badge.count===3?103:3;
+  if(action==='add')state.Button.count++;
+  if(action==='tab'){
+    state[k].tab=key;
+    if(k==='notes'&&key==='Photos')state.notes.visited=true;
+  }
+  if(k)update(k,b);
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='search'){mem().query=t.value;mem().group='';item='';render();$('main').scrollTop=0;return}
+  if(t.id==='sizes'){state.Switch.size=t.value;detail();$('sizes').focus({preventScroll:true});return}
+  const k=t.closest('[data-sample]')?.dataset.sample;
+  if(!k||!t.dataset.key)return;
+  state[k][t.dataset.key]=t.type==='checkbox'?t.checked:t.value;
+  if(k==='Switch'){state.Switch.count++;if($('changes'))$('changes').textContent='Changes · '+state.Switch.count}
+  if(k==='Slider')t.parentElement.querySelector('output').value=t.value+'%';
+  if(k==='updates'){state.updates.verified=false;if($('guide'))$('guide').innerHTML=guide(k)}
+});
+document.addEventListener('keydown',e=>{
+  if($('share').open)return;
+  if(e.key==='Escape'){
+    if(document.body.classList.contains('show')){drawer(false);$('menu').focus()}
+    else if(item)back();
+    return;
+  }
+  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){
+    if(e.target.id==='search'&&e.key==='Enter'){drawer(false);document.querySelector('.open')?.focus()}
+    return;
+  }
+  if(e.key==='/'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    e.preventDefault();
+    if(matchMedia('(max-width:840px)').matches)drawer(true);
+    $('search').focus();$('search').select();
+  }
+});
+matchMedia('(max-width:840px)').addEventListener('change',()=>drawer(false));
+theme();render();
+</script>
+</body>
+</html>

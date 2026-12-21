@@ -23,11 +23,13 @@ use foundation_netio::shared::http::{SendSafeBody, SimpleHeaders, SimpleOutgoing
 use futures::future::{select, Either};
 use futures::StreamExt;
 
+use super::storage::{WorkerBinding, WorkerDeploymentStore};
 use crate::shared::cloudflare::container_service::ContainerControlService;
 use crate::shared::cloudflare::driver::CloudflareContainerDriver;
 use crate::shared::cloudflare::exec::{DirectCallsFactory, DirectExecFileCalls};
 use crate::shared::cloudflare::transport::PortConnector;
 use foundation_db::core::storage_provider::BlobStore;
+use foundation_storage::DeploymentStore;
 
 use crate::shared::cloudflare::{blob_error, CloudflareConfig, CloudflareHost, DoSlaveConnector};
 use crate::shared::cloudflare::{CloudflareContainerControl, DoRecordStore};
@@ -481,6 +483,7 @@ pub enum StopReason {
 
 /// The shared state of one DO control plane.
 struct Inner {
+    deployment: Option<Arc<WorkerDeploymentStore>>,
     ctx: Ctx,
     host: CloudflareHost,
     manager: Arc<SandboxManager>,
@@ -755,17 +758,49 @@ impl DoControlPlane {
         id: Option<SandboxId>,
         limits: SandboxLimits,
     ) -> SandboxResult<Option<Self>> {
-        let id = match id {
-            Some(id) => {
-                host.storage
-                    .put_blob(SANDBOX_ID_KEY, id.to_string().as_bytes())
-                    .await
-                    .map_err(|error| blob_error(&error))?;
-                Some(id)
+        Self::open_bound(ctx, host, id, limits, None).await
+    }
+
+    /// Open the sandbox and its files under the verified Worker binding.
+    ///
+    /// # Errors
+    /// Fail before recovery if either view of the object cannot open.
+    pub async fn open_personal(
+        ctx: Ctx,
+        host: CloudflareHost,
+        id: Option<SandboxId>,
+        limits: SandboxLimits,
+        binding: &WorkerBinding,
+        deployment: Arc<WorkerDeploymentStore>,
+    ) -> SandboxResult<Option<Self>> {
+        deployment.verify_host(&host, binding)?;
+        if let Some(requested) = &id {
+            let saved = host
+                .storage
+                .get_blob(SANDBOX_ID_KEY)
+                .await
+                .map_err(|error| blob_error(&error))?;
+            if saved.is_some_and(|bytes| bytes != requested.as_str().as_bytes()) {
+                return Err(SandboxError::Unauthorized.into());
             }
-            None => stored_sandbox_id(&*host.storage).await?,
-        };
-        let Some(id) = id else {
+        }
+        Self::open_bound(ctx, host, id, limits, Some(deployment)).await
+    }
+
+    /// Borrow the pair that the personal control plane uses for recovery.
+    #[must_use]
+    pub fn deployment(&self) -> Option<&WorkerDeploymentStore> {
+        self.inner.deployment.as_deref()
+    }
+
+    async fn open_bound(
+        ctx: Ctx,
+        host: CloudflareHost,
+        id: Option<SandboxId>,
+        limits: SandboxLimits,
+        deployment: Option<Arc<WorkerDeploymentStore>>,
+    ) -> SandboxResult<Option<Self>> {
+        let Some(id) = resolve_sandbox_id(&*host.storage, id).await? else {
             if let Err(error) = host.alarm.clear().await {
                 tracing::warn!(error = %error, "the idle alarm was not cleared");
             }
@@ -791,11 +826,14 @@ impl DoControlPlane {
                 host.clone(),
                 Arc::clone(&connector) as Arc<dyn crate::shared::host::SlaveConnector>,
             ))];
-        let store = Arc::new(DoRecordStore::new(
-            Arc::clone(&host.storage),
-            Arc::clone(&host.index),
-            Arc::clone(&host.alarm),
-        ));
+        let store = Arc::new(match &deployment {
+            Some(pair) => pair.repository().clone(),
+            None => DoRecordStore::new(
+                Arc::clone(&host.storage),
+                Arc::clone(&host.index),
+                Arc::clone(&host.alarm),
+            ),
+        });
         if store
             .list()
             .await?
@@ -843,53 +881,13 @@ impl DoControlPlane {
         ));
         manager.set_slave_probe(Arc::clone(&probe) as Arc<dyn crate::shared::control::SlaveProbe>);
 
-        let provider: Arc<dyn SandboxProvider> = manager.clone();
-        let sandbox_service = Arc::new(ControlService::new(Arc::clone(&provider), limits.clone()));
-        let control: Arc<dyn ContainerControl> = Arc::new(
-            CloudflareContainerControl::new(
-                host.clone(),
-                Arc::clone(&connector) as Arc<dyn crate::shared::host::SlaveConnector>,
-            )
-            .with_limits(limits.clone()),
-        );
-        // The exec and file calls await the container fetch in this Durable
-        // Object's own handler. The typed client would drive that fetch
-        // through the isolate-wide valtron pool, and the local runtime then
-        // refuses the port as cross-Durable-Object input/output (issue #1515).
-        // The direct caller awaits `ContainerApi::fetch` here, so the fetch
-        // stays in the Durable Object that owns it.
-        let endpoint = crate::shared::driver::SlaveEndpoint::CloudflarePort {
-            port: host.config.slave_port,
-        };
-        let calls: Arc<dyn crate::shared::handles::ExecFileCalls> =
-            Arc::new(DirectExecFileCalls::new(
-                Arc::clone(&host.container),
-                host.service.clone(),
-                endpoint.clone(),
-                host.config.max_error_message,
-            ));
-        // The create task builds the ready record's calls through this factory,
-        // so a handle kept by the control plane also uses the direct caller.
-        manager.set_calls_factory(Arc::new(DirectCallsFactory::new(
-            Arc::clone(&host.container),
-            host.service.clone(),
-            endpoint,
-            host.config.max_error_message,
-        )));
-        let container_service = Arc::new(
-            ContainerControlService::new(ctx.clone(), control, limits.clone(), calls)
-                .with_host_spawn(host.host_spawn.clone())
-                .with_guest_route(id.clone(), provider, Arc::clone(&host.config)),
-        );
-        let mut router = foundation_connectrpc::Router::new();
-        register_sandbox_service(&mut router, sandbox_service);
-        register_container_service(&mut router, container_service);
-        let handler = router.into_handler();
+        let handler = sandbox_router(&ctx, &host, &id, &limits, &connector, &manager);
 
         #[cfg(any(target_family = "wasm", feature = "testing"))]
         let accepted_create = super::accepted_create::AcceptedCreateSlot::new(host.storage.clone());
         Ok(Some(Self {
             inner: Arc::new(Inner {
+                deployment,
                 ctx,
                 host,
                 manager,
@@ -939,12 +937,14 @@ impl DoControlPlane {
         &self,
         limits: SandboxLimits,
         cancel: CancelSignal,
+        receipt_expiry: u64,
     ) -> SandboxResult<crate::shared::control::SandboxHandle> {
         use crate::shared::rpc::messages::CreateEvent;
         use crate::shared::spec::{RootFs, SandboxSpec};
 
         self.restore().await;
-        self.arm_create_expiry(cancel).await?;
+        self.arm_workload_create_expiry(cancel, receipt_expiry)
+            .await?;
         let sandbox = self.sandboxes();
         let service = ControlService::new(Arc::clone(&sandbox), limits);
         let mut spec = SandboxSpec::new(RootFs::ContainerImage(self.config().image_name.clone()));
@@ -1122,6 +1122,27 @@ impl DoControlPlane {
     /// # Errors
     /// Returns an error if the pending record or its alarm cannot be written.
     pub async fn arm_create_expiry(&self, cancel: CancelSignal) -> SandboxResult<()> {
+        self.arm_create_alarm(cancel, None).await
+    }
+
+    /// Arm the shared alarm without delaying disposal of the workload receipt.
+    ///
+    /// # Errors
+    /// Reports a failure to write the pending container deadline or alarm.
+    #[cfg(any(target_family = "wasm", feature = "testing"))]
+    pub async fn arm_workload_create_expiry(
+        &self,
+        cancel: CancelSignal,
+        receipt_expiry: u64,
+    ) -> SandboxResult<()> {
+        self.arm_create_alarm(cancel, Some(receipt_expiry)).await
+    }
+
+    async fn arm_create_alarm(
+        &self,
+        cancel: CancelSignal,
+        receipt_expiry: Option<u64>,
+    ) -> SandboxResult<()> {
         use super::store::PENDING_CREATE_KEY;
 
         let host = &self.inner.host;
@@ -1131,7 +1152,9 @@ impl DoControlPlane {
             .put_blob(PENDING_CREATE_KEY, &deadline.to_le_bytes())
             .await
             .map_err(|error| blob_error(&error))?;
-        host.alarm.set(deadline).await?;
+        host.alarm
+            .set(deadline.min(receipt_expiry.unwrap_or(deadline)))
+            .await?;
         *self
             .inner
             .create_cancel
@@ -1209,6 +1232,19 @@ impl DoControlPlane {
     ) -> HttpResponseParts {
         self.handle_with_context(self.inner.ctx.clone(), request, cancel)
             .await
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn handle_exec_caller(
+        &self,
+        mut request: HttpRequestParts,
+        caller: crate::shared::control::BackgroundExecCaller,
+    ) -> HttpResponseParts {
+        request
+            .extensions
+            .get_or_insert_with(Default::default)
+            .insert(caller);
+        self.handle(request).await
     }
 
     #[cfg(target_family = "wasm")]
@@ -1518,6 +1554,72 @@ impl Drop for StreamGuard {
     fn drop(&mut self) {
         self.alive.store(false, Ordering::SeqCst);
     }
+}
+
+fn sandbox_router(
+    ctx: &Ctx,
+    host: &CloudflareHost,
+    id: &SandboxId,
+    limits: &SandboxLimits,
+    connector: &Arc<PortConnector>,
+    manager: &Arc<SandboxManager>,
+) -> ConnectRpcHandler {
+    let provider: Arc<dyn SandboxProvider> = Arc::clone(manager) as Arc<dyn SandboxProvider>;
+    let sandbox_service = Arc::new(ControlService::new(Arc::clone(&provider), limits.clone()));
+    let control: Arc<dyn ContainerControl> = Arc::new(
+        CloudflareContainerControl::new(
+            host.clone(),
+            Arc::clone(connector) as Arc<dyn crate::shared::host::SlaveConnector>,
+        )
+        .with_limits(limits.clone()),
+    );
+    // The exec and file calls await the container fetch in this Durable
+    // Object's own handler. The typed client would drive that fetch
+    // through the isolate-wide valtron pool, and the local runtime then
+    // refuses the port as cross-Durable-Object input/output (issue #1515).
+    // The direct caller awaits `ContainerApi::fetch` here, so the fetch
+    // stays in the Durable Object that owns it.
+    let endpoint = crate::shared::driver::SlaveEndpoint::CloudflarePort {
+        port: host.config.slave_port,
+    };
+    let calls: Arc<dyn crate::shared::handles::ExecFileCalls> = Arc::new(DirectExecFileCalls::new(
+        Arc::clone(&host.container),
+        host.service.clone(),
+        endpoint.clone(),
+        host.config.max_error_message,
+    ));
+    // The create task builds the ready record's calls through this factory,
+    // so a handle kept by the control plane also uses the direct caller.
+    manager.set_calls_factory(Arc::new(DirectCallsFactory::new(
+        Arc::clone(&host.container),
+        host.service.clone(),
+        endpoint,
+        host.config.max_error_message,
+    )));
+    let container_service = Arc::new(
+        ContainerControlService::new(ctx.clone(), control, limits.clone(), calls)
+            .with_host_spawn(host.host_spawn.clone())
+            .with_guest_route(id.clone(), provider, Arc::clone(&host.config)),
+    );
+    let mut router = foundation_connectrpc::Router::new();
+    register_sandbox_service(&mut router, sandbox_service);
+    register_container_service(&mut router, container_service);
+    router.into_handler()
+}
+
+/// Store the requested sandbox identifier or read the saved identifier.
+async fn resolve_sandbox_id(
+    storage: &dyn BlobStore,
+    requested: Option<SandboxId>,
+) -> SandboxResult<Option<SandboxId>> {
+    let Some(id) = requested else {
+        return stored_sandbox_id(storage).await;
+    };
+    storage
+        .put_blob(SANDBOX_ID_KEY, id.to_string().as_bytes())
+        .await
+        .map_err(|error| blob_error(&error))?;
+    Ok(Some(id))
 }
 
 /// The stored sandbox identifier.

@@ -8,7 +8,7 @@ use foundation_sandbox::shared::control::testing::{FakeProcessSpawner, ScriptedS
 use foundation_sandbox::shared::control::{
     DropPolicy, ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
 };
-use foundation_sandbox::shared::guest_deploy::{GuestBundleTarget, WorkloadBegin, WorkloadKind};
+use foundation_sandbox::shared::guest_deploy::WorkloadBegin;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::{ArtifactLimits, SandboxLimits};
@@ -27,6 +27,7 @@ fn configure(ctx: &Ctx, root: &Path) {
         config: Arc::new(HostConfig {
             state_dir: root.join("state"),
             cache_dir: root.join("cache"),
+            registry_dir: root.join("registry"),
             slave_path: None,
             firecracker_path: None,
             firecracker_net_path: None,
@@ -58,20 +59,10 @@ fn new_manager(ctx: &Ctx, policy: DropPolicy) -> SandboxManager {
 }
 
 fn changed_bundle(revision: u8) -> (WorkloadBegin, Vec<u8>) {
-    let (mut disk, mut kernel) = image();
-    disk[512] = revision;
     let arch = GuestArch::host();
-    if arch == GuestArch::Aarch64 {
-        kernel[18..20].copy_from_slice(&[183, 0]);
-    }
-    let (mut begin, bytes) = make_bundle(&disk, &kernel, member(&kernel));
-    begin.requirements.kind = WorkloadKind::Guest {
-        target: GuestBundleTarget {
-            driver: DriverId::Firecracker,
-            arch,
-        },
-    };
-    (begin, bytes)
+    let (mut disk, kernel) = image(arch);
+    disk[512] = revision;
+    make_bundle(arch, &disk, &kernel, member(&kernel))
 }
 
 #[test]
@@ -83,6 +74,7 @@ fn selected_guest_follows_restart_policy_and_explicit_stop() {
     configure(&ctx, fixture.root());
     let cache = fixture.root().join("cache");
     crate::pool::block_on(async move {
+        crate::native_storage::bind_fixture(&ctx).await;
         let limits = SandboxLimits::default();
         let open =
             || NativeWorkloads::open(&cache, ArtifactLimits::default()).expect("workload store");

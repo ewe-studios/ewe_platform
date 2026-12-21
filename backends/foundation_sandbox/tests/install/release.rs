@@ -129,6 +129,8 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
     let (catalog, kernel_archive) = release_fixture(&directory.0, b"fixture kernel", "6.1.155");
     let host = SandboxHost::native(HostConfig {
         cache_dir: directory.0.join("cache"),
+        state_dir: directory.0.join("state"),
+        registry_dir: directory.0.join("registry"),
         ..HostConfig::default()
     });
     ctx.store(host.clone());
@@ -136,11 +138,13 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
         foundation_sandbox::native::host::native_host_file_system()
             .expect("open fixture filesystem"),
     );
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    let store = crate::pool::block_on(ArtifactStore::for_host(ctx.clone()))
+        .expect("open the verified artifact store");
     let source = ReleaseSource::Staged(catalog);
     let drivers = [KernelDriver::Firecracker];
     let install = || store.install_release(&source, Some("agent_sandbox-v99.0.0"), &drivers);
-    let images = ImageStore::new(ctx, host);
+    let images =
+        crate::pool::block_on(ImageStore::open(ctx)).expect("open the verified image store");
     crate::pool::block_on(images.initialize()).expect("the image store opens");
     let image = ImageRef::Tag(RELEASE_GUEST_NAME.into());
     let local_tag = directory.0.join("cache/images/tags/alpine=3.22.8");
@@ -383,6 +387,8 @@ mod embedded_catalog {
         let bytes = std::fs::read(catalog).expect("read the embedded catalog");
         let host = SandboxHost::native(HostConfig {
             cache_dir: directory.0.join("cache"),
+            state_dir: directory.0.join("state"),
+            registry_dir: directory.0.join("registry"),
             ..HostConfig::default()
         });
         ctx.store(host.clone());
@@ -396,11 +402,13 @@ mod embedded_catalog {
     #[test]
     fn embedded_catalog_caches_and_installs_the_matching_archives() {
         let (directory, bytes, host, ctx) = fixture();
-        let images = ImageStore::new(ctx.clone(), host.clone());
+        let images = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         crate::pool::block_on(images.initialize()).expect("the image store opens");
         let server = Server::start(directory.0.clone(), TAG);
-        let store =
-            ArtifactStore::new(ctx, host.config.cache_dir.clone()).with_release_root(server.root());
+        let store = crate::pool::block_on(ArtifactStore::for_host(ctx))
+            .expect("open the verified artifact store")
+            .with_release_root(server.root());
         let source = ReleaseSource::EmbeddedCatalog {
             tag: TAG.into(),
             bytes: bytes.clone(),
@@ -476,12 +484,14 @@ mod embedded_catalog {
 
     #[test]
     fn embedded_catalog_rejects_a_corrupted_archive() {
-        let (directory, bytes, host, ctx) = fixture();
-        let images = ImageStore::new(ctx.clone(), host.clone());
+        let (directory, bytes, _host, ctx) = fixture();
+        let images = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         crate::pool::block_on(images.initialize()).expect("the image store opens");
         let server = Server::start(directory.0.clone(), TAG);
-        let store =
-            ArtifactStore::new(ctx, host.config.cache_dir.clone()).with_release_root(server.root());
+        let store = crate::pool::block_on(ArtifactStore::for_host(ctx))
+            .expect("open the verified artifact store")
+            .with_release_root(server.root());
         let guest = format!("linux-build-{TAG}-{}.tar.gz", GuestArch::host().as_str());
         std::fs::write(directory.0.join(guest), b"corrupted").expect("corrupt the guest archive");
         let source = ReleaseSource::EmbeddedCatalog {
@@ -501,8 +511,9 @@ mod embedded_catalog {
 
     #[test]
     fn release_catalog_uses_embedded_bytes_before_the_first_installation() {
-        let (_directory, bytes, host, ctx) = fixture();
-        let store = ArtifactStore::new(ctx, host.config.cache_dir.clone());
+        let (_directory, bytes, _host, ctx) = fixture();
+        let store = crate::pool::block_on(ArtifactStore::for_host(ctx))
+            .expect("open the verified artifact store");
         let catalog =
             crate::pool::block_on(store.release_catalog(Some(TAG), Some(bytes.as_slice())))
                 .expect("read the embedded catalog");
@@ -772,6 +783,8 @@ fn write_preset_catalog(directory: &Path, tag: &str) {
 fn install_libkrun_fixture(ctx: &Ctx, directory: &Path, tag: &str) -> ImageStore {
     let host = SandboxHost::native(HostConfig {
         cache_dir: directory.join("cache"),
+        state_dir: directory.join("state"),
+        registry_dir: directory.join("registry"),
         ..HostConfig::default()
     });
     ctx.store(host.clone());
@@ -779,9 +792,11 @@ fn install_libkrun_fixture(ctx: &Ctx, directory: &Path, tag: &str) -> ImageStore
         foundation_sandbox::native::host::native_host_file_system()
             .expect("open fixture filesystem"),
     );
-    let images = ImageStore::new(ctx.clone(), host.clone());
+    let images = crate::pool::block_on(ImageStore::open(ctx.clone()))
+        .expect("open the verified image store");
     crate::pool::block_on(images.initialize()).expect("the image store opens");
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    let store = crate::pool::block_on(ArtifactStore::for_host(ctx.clone()))
+        .expect("open the verified artifact store");
     crate::pool::block_on(store.install_release(
         &ReleaseSource::Staged(directory.join("sandbox-release-catalog.json")),
         Some(tag),
@@ -842,6 +857,8 @@ fn the_docker_install_caches_the_release_catalog() {
     write_preset_catalog(&directory.0, PRESET_TAG);
     let host = SandboxHost::native(HostConfig {
         cache_dir: directory.0.join("cache"),
+        state_dir: directory.0.join("state"),
+        registry_dir: directory.0.join("registry"),
         ..HostConfig::default()
     });
     ctx.store(host.clone());
@@ -849,7 +866,8 @@ fn the_docker_install_caches_the_release_catalog() {
         foundation_sandbox::native::host::native_host_file_system()
             .expect("open the fixture filesystem"),
     );
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    let store = crate::pool::block_on(ArtifactStore::for_host(ctx.clone()))
+        .expect("open the verified artifact store");
     crate::pool::block_on(store.cache_release_catalog(
         &ReleaseSource::Staged(directory.0.join(CATALOG_FILE)),
         Some(PRESET_TAG),

@@ -452,10 +452,8 @@ impl SandboxDriver for FirecrackerDriver {
     ) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(async move {
             // Resolve the default before the manager starts the VM boot deadline.
-            let host = SandboxHost::from_ctx(&ctx)?;
             let files = files(&ctx)?;
-            let store = ArtifactStore::new(ctx, host.config.cache_dir.clone())
-                .with_limits(host.config.artifact_limits.clone());
+            let store = ArtifactStore::for_host(ctx).await?;
             resolve_kernel(&store, &files, kernel.as_ref()).await?;
             Ok(())
         })
@@ -474,9 +472,7 @@ impl SandboxDriver for FirecrackerDriver {
             use crate::native::artifacts::{manifest, prepare_firecracker_artifact};
             use crate::shared::driver::CreateArtifact;
 
-            let host = SandboxHost::from_ctx(&ctx)?;
-            let store = ArtifactStore::new(ctx, host.config.cache_dir.clone())
-                .with_limits(host.config.artifact_limits.clone());
+            let store = ArtifactStore::for_host(ctx).await?;
             prepare_firecracker_artifact(
                 &store,
                 manifest::firecracker_kernel(GuestArch::host()).spec(),
@@ -1143,7 +1139,7 @@ async fn spawn(
             {
                 Ok(process) => Some(process),
                 Err(error) => {
-                    return fail(guard, api_factory, error.current_context().clone(), &ctx).await
+                    return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
                 }
             }
         } else {
@@ -1717,7 +1713,7 @@ async fn prepare_plan(
         "agent_sandbox guest",
     )
     .await?;
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::for_host(ctx.clone()).await?;
     let (kernel, kernel_checksum) = resolve_kernel(&store, &files, spec.kernel.as_ref()).await?;
     let kernel = child_path(&files, kernel).await?;
     let initramfs = child_path(&files, store.slave_initramfs(&slave).await?).await?;

@@ -22,7 +22,9 @@ use crate::{
     settings, visuals, workspace,
 };
 
+mod live;
 pub use crate::document::sessions::SessionConfig;
+pub use live::LiveCatalog;
 
 const ASSETS: &str = "/assets/";
 const RUNTIME: &str = "foundation-ui-bootstrap.js";
@@ -102,7 +104,9 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
         let signer = HmacStateSigner::new(key, StateConfig::default())?;
         install_state_signer(&ctx, Arc::new(signer));
     }
+    let live = live::Announcements::new(&ctx)?;
     let mut app = HttpApp::with_context(ctx);
+    app.router.at("/live", get(live))?;
     let catalog = MediaHtmlRoute::new(|request: ViewRequest| async move {
         catalog::initial_catalog(&request.render_context())
             .map_err(|error| ViewError::Render(error.to_string()))
@@ -139,13 +143,14 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
     }
     mount_frame_cases(&mut app)?;
     for (path, content) in visuals::ASSETS {
-        let mime = if std::path::Path::new(path)
+        let mime = match std::path::Path::new(path)
             .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+            .and_then(std::ffi::OsStr::to_str)
         {
-            "image/svg+xml"
-        } else {
-            "image/png"
+            Some("svg") => "image/svg+xml",
+            Some("jpg" | "jpeg") => "image/jpeg",
+            Some("png") => "image/png",
+            _ => return Err(format!("Unsupported image type for {path}").into()),
         };
         app.router
             .at(path, get(StaticAssetHandler::new(*content, mime)))?;

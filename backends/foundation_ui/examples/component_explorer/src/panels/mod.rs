@@ -19,8 +19,10 @@ mod button;
 mod checkbox;
 mod collections;
 mod dialog;
+mod examples;
 mod forms_samples;
 mod input;
+mod inputs;
 mod language_samples;
 mod messages;
 mod navigation_samples;
@@ -286,7 +288,7 @@ pub(super) fn preview<const SERVER: bool>(
         Sample::Family { renders, .. } => {
             family_view::<SERVER>(renders, panel.key, document, ctx, surface, Site::Preview)
         }
-        _ => render::<SERVER>(panel, document, ctx, surface),
+        Sample::Switch => switch::preview::<SERVER>(&document.panel_state.switch, ctx, surface),
     };
     match panel.sample {
         Sample::Checkbox => {
@@ -306,8 +308,7 @@ pub(super) fn preview<const SERVER: bool>(
                 .attributes
                 .push(("class".into(), "explorer-preview-switch-container".into()));
         }
-        Sample::Input => {}
-        Sample::Button | Sample::Dialog | Sample::Tabs | Sample::Family { .. } => {}
+        Sample::Input | Sample::Button | Sample::Dialog | Sample::Tabs | Sample::Family { .. } => {}
     }
     namespace_preview(&mut view);
     view

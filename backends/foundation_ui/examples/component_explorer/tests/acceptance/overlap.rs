@@ -236,13 +236,11 @@ fn verify_overlap(order: ReplyOrder) {
 }
 
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn pending_file_refresh_arrives_after_the_new_language() {
     verify_overlap(ReplyOrder::LanguageFirst);
 }
 
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn pending_language_reply_arrives_after_the_file_refresh() {
     verify_overlap(ReplyOrder::FilesFirst);
 }

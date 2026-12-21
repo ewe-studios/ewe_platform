@@ -111,7 +111,7 @@ pub(super) fn apply<const SERVER: bool, T>(
         }
         (SAVE, "tap") if !state.disabled => state.saved = Some(state.draft.clone()),
         (RESTORE, "tap") if !state.locked && !state.disabled => {
-            state.draft = state.saved.clone()?
+            state.draft = state.saved.clone()?;
         }
         (LOCK, "tap") if !state.disabled => state.locked = !state.locked,
         (DISABLE, "tap") => state.disabled = !state.disabled,

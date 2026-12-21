@@ -12,9 +12,9 @@ use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_core::env;
-use foundation_sandbox::native::artifacts::{ArtifactStore, sha256_hex};
+use foundation_sandbox::native::artifacts::{sha256_hex, ArtifactStore};
+use foundation_sandbox::native::firecracker::driver::{boot_args, FirecrackerDriver};
 use foundation_sandbox::native::firecracker::GuestNetworkConfig;
-use foundation_sandbox::native::firecracker::driver::{FirecrackerDriver, boot_args};
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, RecordStore as _, SandboxHandle, SandboxManager,
@@ -26,7 +26,8 @@ use foundation_sandbox::shared::host::{
     ChildProcess, HostConfig, ProcessSpawner, ProcessSpec, SandboxHost,
 };
 use foundation_sandbox::shared::spec::{GuestArch, NetworkMode, RootFs, RootMode, SandboxSpec};
-use foundation_sandbox::shared::{BoxFuture, error::SandboxResult};
+use foundation_sandbox::shared::{error::SandboxResult, BoxFuture};
+use foundation_storage::DeploymentStore as _;
 
 /// A host that can run a microVM, or `None` with the reason.
 fn usable_host() -> Option<(Ctx, SandboxHost)> {
@@ -76,8 +77,9 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
 /// The kernel is fetched here too, outside the boot deadline. The driver then
 /// finds both files in the cache, so a cold network does not count as a boot
 /// time.
-fn ci_rootfs(ctx: &Ctx, host: &SandboxHost) -> PathBuf {
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+fn ci_rootfs(ctx: &Ctx) -> PathBuf {
+    let store = crate::pool::block_on(ArtifactStore::for_host(ctx.clone()))
+        .expect("open the bound artifact cache");
     let _ =
         crate::pool::block_on(store.firecracker_kernel(GuestArch::host())).expect("the CI kernel");
     crate::pool::block_on(store.firecracker_ci_rootfs(GuestArch::host()))
@@ -242,7 +244,7 @@ fn e2e_command() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let manager = manager(&ctx, &host);
     let sandbox = create(&host, &manager, &rootfs);
     let output = crate::pool::block_on(sandbox.run(Command::new(["echo", "hello"])))
@@ -257,7 +259,7 @@ fn e2e_slave_is_pid1() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     // Help and host commands must have no effect when the kernel starts the slave.
     let args = format!("{} -- --help serve", boot_args(GuestArch::host()));
     let driver = FirecrackerDriver::new().with_boot_args(args);
@@ -284,7 +286,7 @@ fn e2e_image_not_changed() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let before = sha256_hex(&std::fs::read(&rootfs).expect("the image"));
     let manager = manager(&ctx, &host);
     let sandbox = create(&host, &manager, &rootfs);
@@ -300,7 +302,7 @@ fn e2e_two_sandboxes_one_image() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let manager = manager(&ctx, &host);
     let first = create(&host, &manager, &rootfs);
     let second = create(&host, &manager, &rootfs);
@@ -322,7 +324,7 @@ fn e2e_readonly_mode() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let manager = manager(&ctx, &host);
     let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
     spec.root_mode = RootMode::ReadOnly;
@@ -350,7 +352,7 @@ fn e2e_no_network() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let manager = manager(&ctx, &host);
     let sandbox = create(&host, &manager, &rootfs);
     let output =
@@ -380,7 +382,7 @@ fn e2e_host_network() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
 
     // The link also needs the helper program, `/dev/net/tun`, and unprivileged user
     // namespaces. A host without them prints the reason; the continuous integration
@@ -517,7 +519,7 @@ fn e2e_bad_listen_arg() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let args = boot_args(GuestArch::host()).replace("ewe.listen=vsock:1024", "ewe.listen=bad");
     let driver = FirecrackerDriver::new().with_boot_args(args);
     let manager = Arc::new(SandboxManager::new(
@@ -557,7 +559,7 @@ fn e2e_stop_is_clean() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let manager = manager(&ctx, &host);
     let sandbox = create(&host, &manager, &rootfs);
     let id = sandbox.id().clone();
@@ -574,7 +576,7 @@ fn e2e_boot_time() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let manager = manager(&ctx, &host);
     let started = ctx.clock().now();
     let sandbox = create(&host, &manager, &rootfs);
@@ -600,10 +602,11 @@ fn e2e_ext4_root() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    let store = crate::pool::block_on(ArtifactStore::for_host(ctx.clone()))
+        .expect("open the bound artifact cache");
     let tree =
         crate::pool::block_on(store.alpine_rootfs_dir(GuestArch::host())).expect("the Alpine tree");
-    let image = host.config.cache_dir.join("test-root.ext4");
+    let image = store.cache_dir().join("test-root.ext4");
     let status = std::process::Command::new("mkfs.ext4")
         .args(["-q", "-F", "-d"])
         .arg(&tree)
@@ -668,7 +671,7 @@ fn kill_parent_helper() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let rootfs = ci_rootfs(&ctx, &host);
+    let rootfs = ci_rootfs(&ctx);
     let manager = manager(&ctx, &host);
     let sandbox = create(&host, &manager, &rootfs);
     let firecracker_pid = std::fs::read_to_string(
@@ -760,7 +763,7 @@ fn e2e_recover_surviving_guests_after_operator_exit() {
         std::thread::sleep(Duration::from_millis(100));
     }
 
-    let store = recovery_store(&ctx, &host);
+    let store = recovery_store(&ctx);
     let records = crate::pool::block_on(store.list()).expect("load both saved records");
     assert_eq!(records.len(), 2);
     let run_root = crate::pool::block_on(host.run_root(&ctx)).expect("run root");
@@ -791,12 +794,10 @@ fn e2e_recover_surviving_guests_after_operator_exit() {
         .expect("request the first operator to exit");
     drop(input);
     assert!(helper.wait().expect("collect operator exit").success());
-    assert!(
-        cleanup
-            .0
-            .iter()
-            .all(|process| process.try_wait().expect("monitor status").is_none())
-    );
+    assert!(cleanup
+        .0
+        .iter()
+        .all(|process| process.try_wait().expect("monitor status").is_none()));
 
     let replacement = recovery_manager(&ctx, &host, store);
     crate::pool::block_on(replacement.restore()).expect("reconnect to both guests");
@@ -806,18 +807,14 @@ fn e2e_recover_surviving_guests_after_operator_exit() {
     assert_recovery_marker(&first);
     assert_recovery_marker(&second);
     crate::pool::block_on(first.stop()).expect("stop the selected guest");
-    assert!(
-        cleanup.0[0]
-            .try_wait()
-            .expect("first monitor status")
-            .is_some()
-    );
-    assert!(
-        cleanup.0[1]
-            .try_wait()
-            .expect("second monitor status")
-            .is_none()
-    );
+    assert!(cleanup.0[0]
+        .try_wait()
+        .expect("first monitor status")
+        .is_some());
+    assert!(cleanup.0[1]
+        .try_wait()
+        .expect("second monitor status")
+        .is_none());
     assert_recovery_marker(&second);
     crate::pool::block_on(second.stop()).expect("stop the second test guest");
 }
@@ -984,7 +981,7 @@ fn recover_published_monitors(
     Vec<Arc<dyn ChildProcess>>,
 ) {
     let host = recovery_host(ctx, host, state);
-    let store = recovery_store(ctx, &host);
+    let store = recovery_store(ctx);
     let records = crate::pool::block_on(store.list()).expect("load both saved records");
     assert_eq!(records.len(), 2, "both original guests are recorded");
     let run_root = crate::pool::block_on(host.run_root(ctx)).expect("run root");
@@ -1070,11 +1067,12 @@ fn recovery_operator_helper() {
         return;
     };
     let (ctx, mut host) = usable_host().expect("the first operator can boot Firecracker");
-    host = recovery_host(&ctx, host, &PathBuf::from(state));
+    let state = PathBuf::from(state);
+    host = recovery_host(&ctx, host, &state);
     host.processes = Arc::new(SurvivingSpawner(Arc::clone(&host.processes)));
     ctx.store(host.clone());
-    let manager = recovery_manager(&ctx, &host, recovery_store(&ctx, &host));
-    let root = ci_rootfs(&ctx, &host);
+    let manager = recovery_manager(&ctx, &host, recovery_store(&ctx));
+    let root = ci_rootfs(&ctx);
     let mut guests = OperatorGuestCleanup(Vec::new());
     for _ in 0..2 {
         guests.0.push(create(&host, &manager, &root));
@@ -1089,7 +1087,7 @@ fn recovery_operator_helper() {
         .expect("write guest identity marker");
         assert_eq!(output.status.exit_code(), Some(0));
     }
-    std::fs::write(host.config.state_dir.join("ready"), []).expect("announce both guests");
+    std::fs::write(state.join("ready"), []).expect("announce both guests");
     let mut request = [0];
     let count = std::io::stdin()
         .read(&mut request)
@@ -1118,8 +1116,8 @@ fn recovery_published_operator_helper() {
 
     let (ctx, mut host) = usable_host().expect("the first operator can boot Firecracker");
     host = recovery_host(&ctx, host, &PathBuf::from(state));
-    let store = recovery_store(&ctx, &host);
-    let root = ci_rootfs(&ctx, &host);
+    let store = recovery_store(&ctx);
+    let root = ci_rootfs(&ctx);
     let mut managers = Vec::new();
     let mut guests = OperatorGuestCleanup(Vec::new());
     for (index, (host_port, guest_port)) in ports.iter().copied().zip([8081, 8082]).enumerate() {
@@ -1345,21 +1343,19 @@ fn assert_published_reply(ctx: &Ctx, port: u16, expected: &str, retry_during_sta
 }
 
 fn recovery_host(ctx: &Ctx, mut host: SandboxHost, state: &std::path::Path) -> SandboxHost {
-    Arc::make_mut(&mut host.config).state_dir = state.to_path_buf();
+    let config = Arc::make_mut(&mut host.config);
+    config.state_dir = state.join("state");
+    config.cache_dir = state.join("cache");
+    config.registry_dir = state.join("registry");
     ctx.store(host.clone());
     host
 }
 
-fn recovery_store(
-    ctx: &Ctx,
-    host: &SandboxHost,
-) -> Arc<foundation_sandbox::native::record::FileRecordStore> {
-    use foundation_sandbox::native::{host::native_host_file_system, record::FileRecordStore};
-    let fs = native_host_file_system().expect("open the record filesystem");
-    Arc::new(
-        crate::pool::block_on(FileRecordStore::new(ctx, &fs, &host.config.state_dir))
-            .expect("open the operator record store"),
-    )
+fn recovery_store(ctx: &Ctx) -> Arc<foundation_sandbox::native::record::FileRecordStore> {
+    let manager = foundation_sandbox::native::storage::NativeDeploymentManager::from_ctx(ctx)
+        .expect("configure recovery storage");
+    let storage = crate::pool::block_on(manager.open()).expect("open the recovery stores");
+    Arc::clone(storage.repository())
 }
 
 fn recovery_manager(

@@ -8,8 +8,6 @@ use std::sync::Arc;
 // Only the `server-native` build records a passkey timestamp.
 #[cfg(feature = "server-native")]
 use crate::shared::clock::now_millis;
-#[cfg(feature = "server-native")]
-use foundation_context::env::{EntropySource as _, IdSource as _};
 use foundation_context::Ctx;
 use foundation_db::{AuthStore, KeyValueStore, StoredPasskey};
 use futures_lite::StreamExt;
@@ -120,8 +118,8 @@ pub struct WebAuthnService<S: AuthStore + Send + Sync, KV: KeyValueStore> {
 }
 
 impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
-    /// Build the service. With `server-native`, the issuer URL becomes the
-    /// `WebAuthn` origin and relying-party id.
+    /// Build the service. Use the issuer domain as the `WebAuthn` relying party identifier.
+    /// Keep the configured issuer address as the allowed origin.
     ///
     /// # Panics
     ///
@@ -135,7 +133,10 @@ impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
         {
             let origin = url::Url::parse(&config.issuer_url)
                 .expect("Invalid issuer URL for WebAuthn origin");
-            let webauthn = WebauthnBuilder::new(&config.issuer_url, &origin)
+            let rp_id = origin
+                .domain()
+                .expect("The WebAuthn issuer must have a domain name");
+            let webauthn = WebauthnBuilder::new(rp_id, &origin)
                 .expect("Invalid WebAuthn builder config")
                 .build()
                 .expect("Invalid WebAuthn config");
@@ -181,17 +182,16 @@ impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
                 .map_err(|e| StorageOpError::Query(format!("effect environment: {e}")))?;
             // A user handle must stay the same for one user across registrations.
             // A UUID user id is its own handle; any other id gets a stable hash.
-            let uid = match uuid::Uuid::parse_str(user_id) {
-                Ok(uid) => uid,
-                Err(_) => {
-                    use sha2::{Digest as _, Sha256};
-                    let digest = Sha256::digest(user_id.as_bytes());
-                    let mut bytes = [0u8; 16];
-                    bytes.copy_from_slice(&digest[..16]);
-                    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-                    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-                    uuid::Uuid::from_bytes(bytes)
-                }
+            let uid = if let Ok(uid) = uuid::Uuid::parse_str(user_id) {
+                uid
+            } else {
+                use sha2::{Digest as _, Sha256};
+                let digest = Sha256::digest(user_id.as_bytes());
+                let mut bytes = [0u8; 16];
+                bytes.copy_from_slice(&digest[..16]);
+                bytes[6] = (bytes[6] & 0x0f) | 0x40;
+                bytes[8] = (bytes[8] & 0x3f) | 0x80;
+                uuid::Uuid::from_bytes(bytes)
             };
             let (challenge, reg) = self
                 .webauthn

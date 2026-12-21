@@ -1,0 +1,13 @@
+--- a/crates/component/src/carousel/state.rs
++++ b/crates/component/src/carousel/state.rs
+@@ -360,2 +360,10 @@
+         self.geometry.frame.map(|frame| frame.size)
++    }
++
++    #[cfg(feature = "test-support")]
++    pub fn proof_frame(&self) -> Option<Bounds<Pixels>> {
++        let frame = self.geometry.frame?;
++        let track = self.geometry.viewport?;
++        let origin = self.scroll_handle().bounds().origin - track.origin;
++        Some(Bounds::new(origin, frame.size))
+     }

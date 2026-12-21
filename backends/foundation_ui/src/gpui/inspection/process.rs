@@ -407,11 +407,13 @@ fn prepare_observer() -> Result<TempDir, DesktopError> {
     #[cfg(target_os = "macos")]
     {
         let shared = directory.path().join("ObservationModels.swift");
-        let library = directory.path().join("Observations.swift");
         let main = directory.path().join("main.swift");
         fs::write(&shared, ewe_mobile_ios::OBSERVATION_MODELS_SOURCE)?;
-        fs::write(&library, ewe_mobile_ios::MACOS_OBSERVATIONS_SOURCE)?;
-        fs::write(&main, ewe_mobile_ios::DESKTOP_OBSERVER_MAIN_SOURCE)?;
+        let mut source = fs::File::create(&main)?;
+        source.write_all(ewe_mobile_ios::MACOS_OBSERVATIONS_SOURCE.as_bytes())?;
+        source.write_all(b"\n")?;
+        source.write_all(include_bytes!("process/macos_observe.swift"))?;
+        source.flush()?;
         run(
             Command::new("/usr/bin/swiftc")
                 .args([
@@ -431,34 +433,12 @@ fn prepare_observer() -> Result<TempDir, DesktopError> {
         )?;
         run(
             Command::new("/usr/bin/swiftc")
-                .args([
-                    "-emit-library",
-                    "-emit-module",
-                    "-module-name",
-                    "EweMacOSObservations",
-                ])
-                .arg("-emit-module-path")
-                .arg(directory.path().join("EweMacOSObservations.swiftmodule"))
-                .arg("-I")
-                .arg(directory.path())
-                .arg("-L")
-                .arg(directory.path())
-                .arg("-lEweObservationSupport")
-                .arg(&library)
-                .arg("-o")
-                .arg(directory.path().join("libEweMacOSObservations.dylib"))
-                .args(["-Xlinker", "-rpath", "-Xlinker"])
-                .arg(directory.path()),
-            "Swift macOS observer library compiler",
-        )?;
-        run(
-            Command::new("/usr/bin/swiftc")
                 .arg("-I")
                 .arg(directory.path())
                 .arg("-L")
                 .arg(directory.path())
                 .arg(&main)
-                .args(["-lEweMacOSObservations", "-lEweObservationSupport", "-o"])
+                .args(["-lEweObservationSupport", "-o"])
                 .arg(directory.path().join("observe"))
                 .args(["-Xlinker", "-rpath", "-Xlinker"])
                 .arg(directory.path()),

@@ -220,12 +220,10 @@ fn local_d1() -> Option<(String, String)> {
             &format!("{base}/d1/database"),
         ])
         .output()
-        .ok()
-        .map(|o| {
+        .is_ok_and(|o| {
             let code = String::from_utf8_lossy(&o.stdout);
             code.trim() == "200"
-        })
-        .unwrap_or(false);
+        });
     if up {
         // A real D1 database does not create the delta's table on demand.
         let body = r#"{"sql":"CREATE TABLE IF NOT EXISTS vfs_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, created_at INTEGER DEFAULT (strftime('%s', 'now') * 1000), updated_at INTEGER DEFAULT (strftime('%s', 'now') * 1000))"}"#;
@@ -250,6 +248,10 @@ fn local_d1() -> Option<(String, String)> {
 #[cfg(feature = "vfs-d1")]
 #[test]
 fn shim_config_d1_uses_d1_delta() {
+    use foundation_nativeapis::native::vfs::d1_delta::D1Delta;
+    use foundation_nativeapis::shared::vfs::sync_bridge::SyncFs;
+    use foundation_nativeapis::shared::vfs::VfsFileSystem;
+
     let Some((base, db_id)) = local_d1() else {
         return;
     };
@@ -306,9 +308,6 @@ int main(int argc, char **argv) {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    use foundation_nativeapis::native::vfs::d1_delta::D1Delta;
-    use foundation_nativeapis::shared::vfs::sync_bridge::SyncFs;
-    use foundation_nativeapis::shared::vfs::VfsFileSystem;
     let delta = D1Delta::new_with_base_url(
         "test-token",
         "test-account",

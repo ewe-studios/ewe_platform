@@ -2,11 +2,12 @@
 
 # 04 Return to my workspace
 
-[Story](../../stories/04-navigate/STORY.md) · [Catalog outcomes](../../stories/04-navigate/catalog.md) · [Approved layouts](../../design/component-explorer.md)
+[Story](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/STORY.md) · [Catalog outcomes](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/catalog.md) · [Approved layouts](../../design/component-explorer.md)
 
-[Feature 01-outcome](../../stories/04-navigate/features/01-outcome.md) · [Plan 01-outcome-explorer](../../stories/04-navigate/plans/01-outcome-explorer.md) · [Plan 01-outcome-gallery](../../stories/04-navigate/plans/01-outcome-gallery.md) · [Plan 01-outcome](../../stories/04-navigate/plans/01-outcome.md)
+[Feature 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/features/01-outcome.md) · [Plan 01-outcome-explorer](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) · [Plan 01-outcome-gallery](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-gallery.md) · [Plan 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome.md)
 
-Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L40). Match each assertion to a row before closing it.
+The [Sample route migration](../explorer-test-migration/sample-routes.md) maps current evidence.
+The original evidence is in the [family headless checks](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L40). Match each assertion to a row before closing it.
 
 ## Panels
 
@@ -52,7 +53,11 @@ Catalog outcome. Open the rich item → its switch is reachable. Activate the di
 
 [Kit registration](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L74) · [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/breadcrumb_story.rs#L51) · [Explorer key](../../../../backends/foundation_ui/examples/component_explorer/src/panels/reference.rs#L39).
 
-Catalog outcome. Click Documents → the readout shows Selected: Documents. Activate a plain path label → no action.
+Compare the [two Kit paths](../../stories/53-breadcrumb/checks/04-acceptance/visuals.md) before selection.
+Default reads Home, Documents and Projects. Interactive adds Current.
+Only Interactive Documents, Projects and Current update the report. Home leaves the last report unchanged.
+Reject an initial report, a Reset button or a path that ends in Report.
+Use the [interaction cases](../../stories/53-breadcrumb/features/03-story.md#scenarios).
 
 **Needs audit.** Match current Explorer behavior to each matching reference case below.
 
@@ -333,7 +338,23 @@ Catalog outcome. Choose a feed → one feed panel becomes active. Re-select a fe
 
 Catalog outcome. Select a nested item → breadcrumb updates. Collapse and reopen → the same route stays active.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+**Desktop behavior, 15 December 2026.** All eight [Sidebar tests](https://github.com/ewe-studios/ewe_platform/blob/93f2661e11accb61c92ad84dbd4967e7f79b3470/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sidebar_review.rs) pass on macOS in local and signed server modes.
+The shared runner records seven passes in `reference-followup-sidebar-popover-focused.log`.
+The project check passes after the fix in `reference-followup-datatable-expanded-verification.log`.
+The focused repeat passes all eight tests together in 108.11 seconds. See `reference-followup-fresh-sidebar.log`, lines 3 to 222.
+See the [test results](../desktop-sidebar-review/progress.md) and [findings](../desktop-sidebar-review/learnings.md).
+The [migration record](../explorer-test-migration/sidebar.md) maps these checks to shared examples and desktop integration.
+
+- The disclosure control expands a group independently of selection until the user enables click to open.
+- Context commands preserve the current route.
+- Dynamic children and the notification switch keep independent states.
+- The selected nested route survives collapse, preview and return.
+- The active route stays reachable across placement and mode changes at both tested widths.
+- Platform routes respond to selection. Locked controls reject activation.
+- The workspace shows its summary and lets the user select a company.
+- The project prompt rejects an empty name. Create adds one named route. Reset removes it.
+
+Keep the [finish rule](README.md#finish-rule) open for light and dark captures at both widths.
 
 Directly composed examples and controls.
 
@@ -351,8 +372,14 @@ Directly composed examples and controls.
 - [ ] **Nested switch.** Operate this item and verify the local route, value, or created entry. [sidebar_story.rs:550](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
 - [ ] **New project.** Operate this item and verify the local route, value, or created entry. [sidebar_story.rs:550](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-  - 13 candidate sites. [sidebar_story.rs:95](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L95)
+- [x] **Panel-level source audit.** The [heading and options](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L75-L147) use the active group and six settings.
+- [x] The [cards and activity list](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L149-L251) each contain three records.
+- [x] The [generated routes](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L265-L404) include four groups, fourteen children and three project rows. Quantum and Travel are disabled.
+- [x] The [company menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L492-L544) lists three companies. The expanded header and footer contain text.
+- [x] The [first parent and first children](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550-L600) expose context actions. The first children share one switch value.
+- [x] The [project group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L605-L660) adds two optional children. The bell and settings symbols have no separate actions.
+- [x] The [breadcrumb](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L674-L710) has Home and parent actions. Fixed mode omits the collapse control.
+- [ ] Compare the header, footer, badge, context link, icons and active heading at both widths. Verify the About link destination separately.
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 

@@ -31,7 +31,9 @@ def load_ci():
 def settings_for(ci, name: str, **extra):
     config = tomllib.loads(CONFIG.read_text())
     package = {**config["packages"].get(name, {}), **extra}
-    return ci.settings_for(name, config.get("defaults", {}), package)
+    manifest = REPO / "backends" / name / "Cargo.toml"
+    graph = tomllib.loads(manifest.read_text()).get("features", {}) if manifest.is_file() else {}
+    return ci.settings_for(name, config.get("defaults", {}), package, graph)
 
 
 class WindowsRuns(unittest.TestCase):
@@ -55,7 +57,10 @@ class WindowsRuns(unittest.TestCase):
         # The deployment platform has a Linux-only `vms` recipe.
         # It opts out of Windows today (#531), so check the same default on macOS.
         s = settings_for(self.ci, "foundation_deployment_platform")
-        self.assertEqual(s.macos_runs, ["", "sandbox"])
+        self.assertEqual(len(s.macos_runs), 1)
+        selected = self.ci.run_features(s.macos_runs[0])
+        self.assertIn("sandbox", selected)
+        self.assertTrue(set(selected).isdisjoint({"all-providers", "cli", "vms"}))
         self.assertTrue(s.windows_opt_out.strip())
 
     def test_the_synthetic_packages_opt_out_with_a_reason(self):

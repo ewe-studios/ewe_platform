@@ -174,7 +174,8 @@ mod real {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, None);
         let options = ImportOptions {
@@ -283,7 +284,8 @@ mod real {
                     WORKDIR /opt/app\n\
                     ADD ./app /opt/app\n\
                     CMD [\"/bin/sh\", \"/opt/app/main.sh\"]\n";
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let image = build_file(&ctx, &host, &store, text, &directory, "e2e-build-app");
         assert_eq!(image, ImageRef::Tag("e2e-build-app".to_string()));
         let (stdout, code) = run_start_cmd(&ctx, &host, &store, "e2e-build-app");
@@ -311,7 +313,8 @@ mod real {
         let text = "FROM alpine:3.22\n\
                     ADD ./tool /usr/local/bin/tool\n\
                     CMD [\"/bin/sh\", \"-c\", \"stat -c '%u %a' /usr/local/bin/tool\"]\n";
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         build_file(&ctx, &host, &store, text, &directory, "e2e-build-owners");
         let (stdout, code) = run_start_cmd(&ctx, &host, &store, "e2e-build-owners");
         assert_eq!(stdout, "0 755\n");
@@ -341,7 +344,8 @@ mod real {
         let directory = super::temp_dir(&ctx, "build-network");
         let text = "FROM alpine:3.22\n\
                     RUN --network host wget -q -T 5 -O /dev/null http://127.0.0.1:9\n";
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = ImageImporter::new(
             ctx.clone(),
@@ -386,7 +390,8 @@ mod real {
                      RUN touch /a\n\
                      RUN touch /b\n\
                      CMD [\"/bin/sh\", \"-c\", \"ls /a /b\"]\n";
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         build_file(&ctx, &host, &store, first, &directory, "e2e-build-resume-1");
 
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
@@ -445,8 +450,14 @@ mod real {
         };
         let directory = crate::image_directory::TempDir::new("image-python");
         let mut image_host = host.clone();
-        Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
-        let store = ImageStore::new(ctx.clone(), image_host);
+        let config = Arc::make_mut(&mut image_host.config);
+        config.cache_dir = directory.path().join("cache");
+        config.state_dir = directory.path().join("state");
+        config.registry_dir = directory.path().join("registry");
+        let image_ctx = ctx.fork();
+        image_ctx.store(image_host);
+        let store = crate::pool::block_on(ImageStore::open(image_ctx))
+            .expect("open the private image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, Some(docker));
         let options = ImportOptions {
@@ -485,24 +496,33 @@ mod real {
         let Some(docker) = docker() else {
             return;
         };
-        if !build_owner_image(&ctx) {
+        let Some(mut owner_image) = build_owner_image(&ctx) else {
             return;
-        }
-        let store = ImageStore::new(ctx.clone(), host.clone());
-        let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
-        let importer = importer(&ctx, &host, &store, control, Some(docker));
+        };
+        let directory = crate::image_directory::TempDir::new("image-owners");
+        let mut image_host = host.clone();
+        let config = Arc::make_mut(&mut image_host.config);
+        config.cache_dir = directory.path().join("cache");
+        config.state_dir = directory.path().join("state");
+        config.registry_dir = directory.path().join("registry");
+        let image_ctx = ctx.fork();
+        image_ctx.store(image_host.clone());
+        let store = crate::pool::block_on(ImageStore::open(image_ctx.clone()))
+            .expect("open the private image store");
+        let control: Arc<dyn SandboxProvider> = manager(&image_ctx, &image_host, &store);
+        let importer = importer(&image_ctx, &image_host, &store, control, Some(docker));
         let options = ImportOptions {
             tag: Some("e2e-owners".to_string()),
             ..ImportOptions::default()
         };
         crate::pool::block_on(
-            importer.import(ImageSource::Docker(OWNER_IMAGE.to_string()), options),
+            importer.import(ImageSource::Docker(owner_image.tag.clone()), options),
         )
         .expect("the owners import succeeds");
 
         let (file, code) = run_in_image(
-            &ctx,
-            &host,
+            &image_ctx,
+            &image_host,
             &store,
             "e2e-owners",
             &["stat", "-c", "%a %u %g", "/data/f"],
@@ -510,14 +530,15 @@ mod real {
         assert_eq!(file.trim(), "640 1000 1000");
         assert_eq!(code, Some(0));
         let (setuid, code) = run_in_image(
-            &ctx,
-            &host,
+            &image_ctx,
+            &image_host,
             &store,
             "e2e-owners",
             &["stat", "-c", "%a", "/bin/suidtool"],
         );
         assert_eq!(setuid.trim(), "4755");
         assert_eq!(code, Some(0));
+        owner_image.remove().expect("remove the owned Docker tag");
     }
 
     /// `e2e_import_too_large`: an image larger than its size fails cleanly.
@@ -529,8 +550,14 @@ mod real {
         let tar = directory.path().join("big.tar");
         make_sparse_tar(&tar, 64 * 1024 * 1024);
         let mut image_host = host.clone();
-        Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
-        let store = ImageStore::new(ctx.clone(), image_host);
+        let config = Arc::make_mut(&mut image_host.config);
+        config.cache_dir = directory.path().join("cache");
+        config.state_dir = directory.path().join("state");
+        config.registry_dir = directory.path().join("registry");
+        let image_ctx = ctx.fork();
+        image_ctx.store(image_host);
+        let store = crate::pool::block_on(ImageStore::open(image_ctx))
+            .expect("open the private image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, None);
         let options = ImportOptions {
@@ -565,16 +592,81 @@ mod real {
         );
     }
 
-    /// The name of the image that the owner test builds.
-    const OWNER_IMAGE: &str = "ewe-e2e-owners:1";
+    const OWNER_LABEL: &str = "org.ewe-studios.sandbox.owner-fixture";
 
-    /// Builds the small owner image with the Docker command line.
-    ///
-    /// It returns false, with the printed reason, when the build fails (for
-    /// example because the base image cannot be pulled).
-    fn build_owner_image(ctx: &Ctx) -> bool {
-        let directory = super::temp_dir(ctx, "owners-build");
-        let dockerfile = directory.join("Dockerfile");
+    struct OwnerImage {
+        tag: String,
+        active: bool,
+    }
+
+    impl OwnerImage {
+        fn exists(&self) -> Result<bool, String> {
+            let output = std::process::Command::new("docker")
+                .args(["image", "ls", "--quiet", &self.tag])
+                .output()
+                .map_err(|error| error.to_string())?;
+            if !output.status.success() {
+                return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+            }
+            Ok(!output.stdout.is_empty())
+        }
+
+        fn remove(&mut self) -> Result<(), String> {
+            if !self.active || !self.exists()? {
+                return Ok(());
+            }
+            let label = format!("{{{{ index .Config.Labels \"{OWNER_LABEL}\" }}}}");
+            let owner = std::process::Command::new("docker")
+                .args(["image", "inspect", "--format", &label, &self.tag])
+                .output()
+                .map_err(|error| error.to_string())?;
+            if !owner.status.success() {
+                return Err(String::from_utf8_lossy(&owner.stderr).into_owned());
+            }
+            if String::from_utf8_lossy(&owner.stdout).trim() != self.tag {
+                return Err(format!(
+                    "Docker tag {} has a different owner label",
+                    self.tag
+                ));
+            }
+            let status = std::process::Command::new("docker")
+                .args(["image", "rm", &self.tag])
+                .status()
+                .map_err(|error| error.to_string())?;
+            if !status.success() {
+                return Err(format!("Docker could not remove {}: {status}", self.tag));
+            }
+            self.active = false;
+            Ok(())
+        }
+    }
+
+    impl Drop for OwnerImage {
+        fn drop(&mut self) {
+            if let Err(error) = self.remove() {
+                eprintln!("owner image cleanup failed: {error}");
+            }
+        }
+    }
+
+    /// Build an owner image and keep its exact temporary tag until the test ends.
+    fn build_owner_image(ctx: &Ctx) -> Option<OwnerImage> {
+        let directory = tempfile::tempdir().expect("create the owner build directory");
+        let mut image = OwnerImage {
+            tag: format!(
+                "ewe-e2e-owners:{}",
+                foundation_sandbox::shared::ids::SandboxId::generate(ctx)
+            ),
+            active: false,
+        };
+        match image.exists() {
+            Ok(false) => {}
+            Ok(true) => panic!("the owner image tag already exists: {}", image.tag),
+            Err(error) => {
+                eprintln!("skip: cannot check the owner image tag: {error}");
+                return None;
+            }
+        }
         let text = "FROM alpine:3.22\n\
                     RUN adduser -D -u 1000 app \\\n\
                         && mkdir -p /data \\\n\
@@ -583,26 +675,46 @@ mod real {
                         && chmod 0640 /data/f \\\n\
                         && cp /bin/busybox /bin/suidtool \\\n\
                         && chmod 4755 /bin/suidtool\n";
-        if std::fs::write(&dockerfile, text).is_err() {
-            eprintln!("skip: the owner Dockerfile cannot be written");
-            return false;
+        if let Err(error) = std::fs::write(directory.path().join("Dockerfile"), text) {
+            eprintln!("skip: the owner Dockerfile cannot be written: {error}");
+            return None;
         }
+        image.active = true;
         let status = std::process::Command::new("docker")
-            .args(["build", "-t", OWNER_IMAGE])
-            .arg(&directory)
+            .args([
+                "build",
+                "--tag",
+                &image.tag,
+                "--label",
+                &format!("{OWNER_LABEL}={}", image.tag),
+            ])
+            .arg(directory.path())
             .status();
-        let _ = std::fs::remove_dir_all(&directory);
         match status {
-            Ok(status) if status.success() => true,
+            Ok(status) if status.success() => Some(image),
             Ok(status) => {
                 eprintln!("skip: docker build failed with {status}; the base may be absent");
-                false
+                None
             }
             Err(error) => {
                 eprintln!("skip: the docker command line is not available: {error}");
-                false
+                None
             }
         }
+    }
+
+    /// [Check archive size and file ownership on Linux](../../docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux).
+    #[test]
+    #[ignore = "requires a Linux Docker engine and the Alpine base image"]
+    fn owner_image_fixture_removes_only_its_temporary_tag() {
+        docker().expect("the Docker engine must answer");
+        let mut image = build_owner_image(&Ctx::host()).expect("the Docker owner image must build");
+        assert_ne!(image.tag, "ewe-e2e-owners:1");
+        assert!(image.exists().expect("inspect the owner image tag"));
+        image.remove().expect("remove the owner image tag");
+        assert!(!image
+            .exists()
+            .expect("confirm the owner image tag is absent"));
     }
 
     /// Writes one sparse tar with the file `big` of `size` bytes.
@@ -676,7 +788,8 @@ find / -xdev \
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, None);
         let options = ImportOptions {
@@ -689,7 +802,9 @@ find / -xdev \
         )) {
             Ok(report) => report,
             Err(error) => {
-                eprintln!("skip: the Docker Hub pull failed, perhaps the network is not available: {error}");
+                eprintln!(
+                    "skip: the Docker Hub pull failed, perhaps the network is not available: {error}"
+                );
                 return;
             }
         };
@@ -726,7 +841,8 @@ find / -xdev \
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control = manager(&ctx, &host, &store);
         let importer =
             importer(&ctx, &host, &store, control, None).with_registry(RegistryOptions {
@@ -877,7 +993,8 @@ find / -xdev \
         let Some(source) = registry_source() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control = manager(&ctx, &host, &store);
         let importer =
             importer(&ctx, &host, &store, control, Some(docker)).with_registry(RegistryOptions {
@@ -1057,7 +1174,8 @@ mod krun {
         };
         let text =
             format!("FROM alpine:3.22\nRUN --network host wget -q -T 10 -O /dev/null {url}\n");
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let store = crate::pool::block_on(ImageStore::open(ctx.clone()))
+            .expect("open the verified image store");
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host);
         let importer = ImageImporter::new(
             ctx.clone(),
@@ -1167,11 +1285,10 @@ fn e2e_build_network() {
     {
         real::build_network();
     }
-    #[cfg(not(any(
-        feature = "libkrun",
-        all(target_os = "linux", feature = "firecracker")
-    )))]
-    skip("this test needs a libkrun host with block support, or a Linux host with the firecracker feature");
+    #[cfg(not(any(feature = "libkrun", all(target_os = "linux", feature = "firecracker"))))]
+    skip(
+        "this test needs a libkrun host with block support, or a Linux host with the firecracker feature",
+    );
 }
 
 e2e_test!(

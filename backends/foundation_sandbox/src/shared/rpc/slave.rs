@@ -8,13 +8,30 @@
 use foundation_connectrpc::{service, ConnectResult, Request, Response, RpcCtx};
 
 use super::messages::{
-    Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecSignalRequest,
-    FileChunk, FileReadRequest, FileWriteAbortRequest, FileWriteBeginRequest,
-    FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse, FileWriteCommitRequest,
-    FileWriteCommitResponse, InfoRequest, PrepareRequest, PrepareResponse, ShutdownRequest,
-    SlaveInfo, UnpackAbortRequest, UnpackBeginRequest, UnpackBeginResponse, UnpackChunkRequest,
-    UnpackChunkResponse, UnpackCommitRequest, UnpackCommitResponse,
+    Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecResultEvent,
+    ExecResultRequest, ExecSignalRequest, FileChunk, FileReadRequest, FileWriteAbortRequest,
+    FileWriteBeginRequest, FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse,
+    FileWriteCommitRequest, FileWriteCommitResponse, InfoRequest, PrepareRequest, PrepareResponse,
+    ShutdownRequest, SlaveInfo, UnpackAbortRequest, UnpackBeginRequest, UnpackBeginResponse,
+    UnpackChunkRequest, UnpackChunkResponse, UnpackCommitRequest, UnpackCommitResponse,
 };
+
+/// Invocation authority delivered over the authenticated host-to-guest channel.
+pub const BACKGROUND_OWNER_HEADER: &str = "ewe-background-owner";
+
+/// Encode caller identity as one header value even if the identity contains commas.
+#[cfg(feature = "control")]
+pub(crate) fn background_owner_header_value(identity: &str) -> String {
+    use sha2::{Digest, Sha256};
+
+    format!(
+        "{:x}",
+        Sha256::new()
+            .chain_update(b"ewe-background-invocation-owner-v1")
+            .chain_update(identity.as_bytes())
+            .finalize()
+    )
+}
 
 /// The service that runs in the sandbox.
 #[service(package = "ewe.sandbox.slave.v1", codecs(json))]
@@ -39,6 +56,13 @@ pub trait SlaveService {
         ctx: RpcCtx,
         req: Request<ExecRequest>,
     ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<ExecEventMsg>>>;
+
+    /// Streams the retained output and exit status of one background program.
+    async fn exec_result(
+        &self,
+        ctx: RpcCtx,
+        req: Request<ExecResultRequest>,
+    ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<ExecResultEvent>>>;
 
     /// Start a workload program whose lifetime belongs to the guest.
     async fn start_workload_program(

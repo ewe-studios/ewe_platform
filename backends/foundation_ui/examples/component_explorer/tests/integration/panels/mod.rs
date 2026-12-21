@@ -1,4 +1,5 @@
 mod button;
+mod chart_drawing;
 mod collections;
 mod dialog;
 mod image;
@@ -45,8 +46,8 @@ pub(super) const OWNED_DETAILS: [(&str, &str); 28] = [
     ("Table", "table-sample-grid"),
     ("Tree", "tree-rows"),
     ("VirtualList", "virtual-list-rows"),
-    ("Alert", "alert-warning"),
-    ("AlertDialog", "alert-dialog-open"),
+    ("Alert", "alert-reporting"),
+    ("AlertDialog", "alert-dialog-draft"),
     ("Dialog", "dialog-share-open"),
     ("HoverCard", "hover-card-toggle"),
     ("Notification", "notification-list"),
@@ -57,7 +58,7 @@ pub(super) const OWNED_DETAILS: [(&str, &str); 28] = [
     ("Skeleton", "skeleton-slot"),
     ("Spinner", "spinner-start"),
     ("Tooltip", "tooltip-remove"),
-    ("Attachment", "attachment-file"),
+    ("Attachment", "attachment-composer-row"),
     ("Bubble", "bubble-message"),
     ("Clipboard", "clipboard-input"),
     ("Diff", "diff-next"),

@@ -27,6 +27,7 @@ fn fake_store(directory: &support::TempDir, executable: Option<&str>) -> ImageSt
     let config = HostConfig {
         state_dir: directory.path().join("state"),
         cache_dir: directory.path().join("cache"),
+        registry_dir: directory.path().join("registry"),
         slave_path: None,
         firecracker_path: None,
         firecracker_net_path: None,

@@ -3486,6 +3486,264 @@
             return ColorToken.createColorToken(builder, this.id);
         }
     };
+    var DrawingFit = ((DrawingFit2)=>{
+        DrawingFit2[DrawingFit2["Stretch"] = 0] = "Stretch";
+        DrawingFit2[DrawingFit2["Contain"] = 1] = "Contain";
+        return DrawingFit2;
+    })(DrawingFit || {});
+    var DrawingVerb = ((DrawingVerb2)=>{
+        DrawingVerb2[DrawingVerb2["Move"] = 0] = "Move";
+        DrawingVerb2[DrawingVerb2["Line"] = 1] = "Line";
+        DrawingVerb2[DrawingVerb2["Cubic"] = 2] = "Cubic";
+        DrawingVerb2[DrawingVerb2["Close"] = 3] = "Close";
+        return DrawingVerb2;
+    })(DrawingVerb || {});
+    var DrawingCommand = class {
+        bb = null;
+        bb_pos = 0;
+        __init(i, bb) {
+            this.bb_pos = i;
+            this.bb = bb;
+            return this;
+        }
+        verb() {
+            return this.bb.readUint8(this.bb_pos);
+        }
+        x() {
+            return this.bb.readFloat32(this.bb_pos + 4);
+        }
+        y() {
+            return this.bb.readFloat32(this.bb_pos + 8);
+        }
+        controlX() {
+            return this.bb.readFloat32(this.bb_pos + 12);
+        }
+        controlY() {
+            return this.bb.readFloat32(this.bb_pos + 16);
+        }
+        nextControlX() {
+            return this.bb.readFloat32(this.bb_pos + 20);
+        }
+        nextControlY() {
+            return this.bb.readFloat32(this.bb_pos + 24);
+        }
+        static sizeOf() {
+            return 28;
+        }
+        static createDrawingCommand(builder, verb, x, y, control_x, control_y, next_control_x, next_control_y) {
+            builder.prep(4, 28);
+            builder.writeFloat32(next_control_y);
+            builder.writeFloat32(next_control_x);
+            builder.writeFloat32(control_y);
+            builder.writeFloat32(control_x);
+            builder.writeFloat32(y);
+            builder.writeFloat32(x);
+            builder.pad(3);
+            builder.writeInt8(verb);
+            return builder.offset();
+        }
+        unpack() {
+            return new DrawingCommandT(this.verb(), this.x(), this.y(), this.controlX(), this.controlY(), this.nextControlX(), this.nextControlY());
+        }
+        unpackTo(_o) {
+            _o.verb = this.verb();
+            _o.x = this.x();
+            _o.y = this.y();
+            _o.controlX = this.controlX();
+            _o.controlY = this.controlY();
+            _o.nextControlX = this.nextControlX();
+            _o.nextControlY = this.nextControlY();
+        }
+    };
+    var DrawingCommandT = class {
+        constructor(verb = 0, x = 0, y = 0, controlX = 0, controlY = 0, nextControlX = 0, nextControlY = 0){
+            this.verb = verb;
+            this.x = x;
+            this.y = y;
+            this.controlX = controlX;
+            this.controlY = controlY;
+            this.nextControlX = nextControlX;
+            this.nextControlY = nextControlY;
+        }
+        verb;
+        x;
+        y;
+        controlX;
+        controlY;
+        nextControlX;
+        nextControlY;
+        pack(builder) {
+            return DrawingCommand.createDrawingCommand(builder, this.verb, this.x, this.y, this.controlX, this.controlY, this.nextControlX, this.nextControlY);
+        }
+    };
+    var DrawingMark = class _DrawingMark {
+        bb = null;
+        bb_pos = 0;
+        __init(i, bb) {
+            this.bb_pos = i;
+            this.bb = bb;
+            return this;
+        }
+        static getRootAsDrawingMark(bb, obj) {
+            return (obj || new _DrawingMark).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+        }
+        static getSizePrefixedRootAsDrawingMark(bb, obj) {
+            bb.setPosition(bb.position() + SIZE_PREFIX_LENGTH);
+            return (obj || new _DrawingMark).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+        }
+        name(optionalEncoding) {
+            const offset = this.bb.__offset(this.bb_pos, 4);
+            return offset ? this.bb.__string(this.bb_pos + offset, optionalEncoding) : null;
+        }
+        color() {
+            const offset = this.bb.__offset(this.bb_pos, 6);
+            return offset ? this.bb.readUint32(this.bb_pos + offset) : 0;
+        }
+        strokeWidth() {
+            const offset = this.bb.__offset(this.bb_pos, 8);
+            return offset ? this.bb.readFloat32(this.bb_pos + offset) : 0;
+        }
+        commands(index, obj) {
+            const offset = this.bb.__offset(this.bb_pos, 10);
+            return offset ? (obj || new DrawingCommand).__init(this.bb.__vector(this.bb_pos + offset) + index * 28, this.bb) : null;
+        }
+        commandsLength() {
+            const offset = this.bb.__offset(this.bb_pos, 10);
+            return offset ? this.bb.__vector_len(this.bb_pos + offset) : 0;
+        }
+        static startDrawingMark(builder) {
+            builder.startObject(4);
+        }
+        static addName(builder, nameOffset) {
+            builder.addFieldOffset(0, nameOffset, 0);
+        }
+        static addColor(builder, color) {
+            builder.addFieldInt32(1, color, 0);
+        }
+        static addStrokeWidth(builder, strokeWidth) {
+            builder.addFieldFloat32(2, strokeWidth, 0);
+        }
+        static addCommands(builder, commandsOffset) {
+            builder.addFieldOffset(3, commandsOffset, 0);
+        }
+        static startCommandsVector(builder, numElems) {
+            builder.startVector(28, numElems, 4);
+        }
+        static endDrawingMark(builder) {
+            const offset = builder.endObject();
+            return offset;
+        }
+        static createDrawingMark(builder, nameOffset, color, strokeWidth, commandsOffset) {
+            _DrawingMark.startDrawingMark(builder);
+            _DrawingMark.addName(builder, nameOffset);
+            _DrawingMark.addColor(builder, color);
+            _DrawingMark.addStrokeWidth(builder, strokeWidth);
+            _DrawingMark.addCommands(builder, commandsOffset);
+            return _DrawingMark.endDrawingMark(builder);
+        }
+        unpack() {
+            return new DrawingMarkT(this.name(), this.color(), this.strokeWidth(), this.bb.createObjList(this.commands.bind(this), this.commandsLength()));
+        }
+        unpackTo(_o) {
+            _o.name = this.name();
+            _o.color = this.color();
+            _o.strokeWidth = this.strokeWidth();
+            _o.commands = this.bb.createObjList(this.commands.bind(this), this.commandsLength());
+        }
+    };
+    var DrawingMarkT = class {
+        constructor(name = null, color = 0, strokeWidth = 0, commands = []){
+            this.name = name;
+            this.color = color;
+            this.strokeWidth = strokeWidth;
+            this.commands = commands;
+        }
+        name;
+        color;
+        strokeWidth;
+        commands;
+        pack(builder) {
+            const name = this.name !== null ? builder.createString(this.name) : 0;
+            const commands = builder.createStructOffsetList(this.commands, DrawingMark.startCommandsVector);
+            return DrawingMark.createDrawingMark(builder, name, this.color, this.strokeWidth, commands);
+        }
+    };
+    var DrawingValue = class _DrawingValue {
+        bb = null;
+        bb_pos = 0;
+        __init(i, bb) {
+            this.bb_pos = i;
+            this.bb = bb;
+            return this;
+        }
+        static getRootAsDrawingValue(bb, obj) {
+            return (obj || new _DrawingValue).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+        }
+        static getSizePrefixedRootAsDrawingValue(bb, obj) {
+            bb.setPosition(bb.position() + SIZE_PREFIX_LENGTH);
+            return (obj || new _DrawingValue).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+        }
+        fit() {
+            const offset = this.bb.__offset(this.bb_pos, 4);
+            return offset ? this.bb.readUint8(this.bb_pos + offset) : 0;
+        }
+        marks(index, obj) {
+            const offset = this.bb.__offset(this.bb_pos, 6);
+            return offset ? (obj || new DrawingMark).__init(this.bb.__indirect(this.bb.__vector(this.bb_pos + offset) + index * 4), this.bb) : null;
+        }
+        marksLength() {
+            const offset = this.bb.__offset(this.bb_pos, 6);
+            return offset ? this.bb.__vector_len(this.bb_pos + offset) : 0;
+        }
+        static startDrawingValue(builder) {
+            builder.startObject(2);
+        }
+        static addFit(builder, fit) {
+            builder.addFieldInt8(0, fit, 0);
+        }
+        static addMarks(builder, marksOffset) {
+            builder.addFieldOffset(1, marksOffset, 0);
+        }
+        static createMarksVector(builder, data) {
+            builder.startVector(4, data.length, 4);
+            for(let i = data.length - 1; i >= 0; i--){
+                builder.addOffset(data[i]);
+            }
+            return builder.endVector();
+        }
+        static startMarksVector(builder, numElems) {
+            builder.startVector(4, numElems, 4);
+        }
+        static endDrawingValue(builder) {
+            const offset = builder.endObject();
+            return offset;
+        }
+        static createDrawingValue(builder, fit, marksOffset) {
+            _DrawingValue.startDrawingValue(builder);
+            _DrawingValue.addFit(builder, fit);
+            _DrawingValue.addMarks(builder, marksOffset);
+            return _DrawingValue.endDrawingValue(builder);
+        }
+        unpack() {
+            return new DrawingValueT(this.fit(), this.bb.createObjList(this.marks.bind(this), this.marksLength()));
+        }
+        unpackTo(_o) {
+            _o.fit = this.fit();
+            _o.marks = this.bb.createObjList(this.marks.bind(this), this.marksLength());
+        }
+    };
+    var DrawingValueT = class {
+        constructor(fit = 0, marks = []){
+            this.fit = fit;
+            this.marks = marks;
+        }
+        fit;
+        marks;
+        pack(builder) {
+            const marks = DrawingValue.createMarksVector(builder, builder.createObjectOffsetList(this.marks));
+            return DrawingValue.createDrawingValue(builder, this.fit, marks);
+        }
+    };
     var FontToken = class _FontToken {
         bb = null;
         bb_pos = 0;
@@ -3695,6 +3953,7 @@
         PropValue2[PropValue2["Axis"] = 5] = "Axis";
         PropValue2[PropValue2["Bool"] = 6] = "Bool";
         PropValue2[PropValue2["Text"] = 7] = "Text";
+        PropValue2[PropValue2["Drawing"] = 8] = "Drawing";
         return PropValue2;
     })(PropValue || {});
     function unionToPropValue(type, accessor) {
@@ -3715,6 +3974,8 @@
                 return accessor(new BoolValue);
             case "Text":
                 return accessor(new TextValue);
+            case "Drawing":
+                return accessor(new DrawingValue);
             default:
                 return null;
         }
@@ -3737,6 +3998,8 @@
                 return accessor(index, new BoolValue);
             case "Text":
                 return accessor(index, new TextValue);
+            case "Drawing":
+                return accessor(index, new DrawingValue);
             default:
                 return null;
         }
@@ -3842,6 +4105,7 @@
         EventId2[EventId2["SUBMIT"] = 3] = "SUBMIT";
         EventId2[EventId2["FOCUS"] = 4] = "FOCUS";
         EventId2[EventId2["BLUR"] = 5] = "BLUR";
+        EventId2[EventId2["SCROLL_VIEWPORT"] = 6] = "SCROLL_VIEWPORT";
         return EventId2;
     })(EventId || {});
     var BindAction = class _BindAction {
@@ -5294,6 +5558,15 @@
         NodeKind2[NodeKind2["DRAWING_SURFACE"] = 25] = "DRAWING_SURFACE";
         NodeKind2[NodeKind2["SEARCH_INPUT"] = 26] = "SEARCH_INPUT";
         NodeKind2[NodeKind2["CHECKBOX"] = 27] = "CHECKBOX";
+        NodeKind2[NodeKind2["RADIO"] = 28] = "RADIO";
+        NodeKind2[NodeKind2["TOGGLE_BUTTON"] = 29] = "TOGGLE_BUTTON";
+        NodeKind2[NodeKind2["TEXTAREA"] = 30] = "TEXTAREA";
+        NodeKind2[NodeKind2["TOOLBAR"] = 31] = "TOOLBAR";
+        NodeKind2[NodeKind2["SLIDER"] = 32] = "SLIDER";
+        NodeKind2[NodeKind2["SELECT"] = 33] = "SELECT";
+        NodeKind2[NodeKind2["COMBOBOX"] = 34] = "COMBOBOX";
+        NodeKind2[NodeKind2["COMMAND"] = 35] = "COMMAND";
+        NodeKind2[NodeKind2["RANGE_SLIDER"] = 36] = "RANGE_SLIDER";
         return NodeKind2;
     })(NodeKind || {});
     var CreateNode = class _CreateNode {
@@ -6549,6 +6822,12 @@
         PropId2[PropId2["LANG"] = 20] = "LANG";
         PropId2[PropId2["DIR"] = 21] = "DIR";
         PropId2[PropId2["INDETERMINATE"] = 22] = "INDETERMINATE";
+        PropId2[PropId2["RANGE_MIN"] = 23] = "RANGE_MIN";
+        PropId2[PropId2["RANGE_MAX"] = 24] = "RANGE_MAX";
+        PropId2[PropId2["RANGE_STEP"] = 25] = "RANGE_STEP";
+        PropId2[PropId2["EXPANDED"] = 26] = "EXPANDED";
+        PropId2[PropId2["SLIDER_SCALE"] = 27] = "SLIDER_SCALE";
+        PropId2[PropId2["DRAWING"] = 28] = "DRAWING";
         return PropId2;
     })(PropId || {});
     var SetProp = class _SetProp {
@@ -9149,6 +9428,14 @@
         DataT: DataT,
         DataTable: DataTable,
         DataTableT: DataTableT,
+        DrawingCommand: DrawingCommand,
+        DrawingCommandT: DrawingCommandT,
+        DrawingFit: DrawingFit,
+        DrawingMark: DrawingMark,
+        DrawingMarkT: DrawingMarkT,
+        DrawingValue: DrawingValue,
+        DrawingValueT: DrawingValueT,
+        DrawingVerb: DrawingVerb,
         ErrorCode: ErrorCode,
         EventId: EventId,
         F64s: F64s,
@@ -9286,7 +9573,7 @@
         unionToUiOperation: unionToUiOperation,
         unionToWebOperation: unionToWebOperation
     };
-    const VOCABULARY_VERSION = 15;
+    const VOCABULARY_VERSION = 18;
     const STRUCTURED_INPUT_VERSION = 9;
     const PROP_KIND = Object.freeze([
         null,
@@ -9311,7 +9598,13 @@
         "Text",
         "Text",
         "Text",
-        "Bool"
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Text",
+        "Drawing"
     ]);
     const WEB_KINDS = Object.freeze([
         null,
@@ -9523,6 +9816,91 @@
                     "checkbox"
                 ])
             ])
+        }),
+        Object.freeze({
+            tag: "input",
+            cls: "ewe-radio",
+            attrs: Object.freeze([
+                Object.freeze([
+                    "type",
+                    "radio"
+                ])
+            ])
+        }),
+        Object.freeze({
+            tag: "button",
+            cls: "ewe-toggle-button",
+            attrs: Object.freeze([
+                Object.freeze([
+                    "type",
+                    "button"
+                ])
+            ])
+        }),
+        Object.freeze({
+            tag: "textarea",
+            cls: "ewe-textarea",
+            attrs: Object.freeze([])
+        }),
+        Object.freeze({
+            tag: "div",
+            cls: "ewe-toolbar",
+            attrs: Object.freeze([
+                Object.freeze([
+                    "role",
+                    "toolbar"
+                ])
+            ])
+        }),
+        Object.freeze({
+            tag: "input",
+            cls: "ewe-slider",
+            attrs: Object.freeze([
+                Object.freeze([
+                    "type",
+                    "range"
+                ])
+            ])
+        }),
+        Object.freeze({
+            tag: "div",
+            cls: "ewe-select",
+            attrs: Object.freeze([
+                Object.freeze([
+                    "role",
+                    "combobox"
+                ])
+            ])
+        }),
+        Object.freeze({
+            tag: "div",
+            cls: "ewe-combobox",
+            attrs: Object.freeze([
+                Object.freeze([
+                    "role",
+                    "combobox"
+                ])
+            ])
+        }),
+        Object.freeze({
+            tag: "div",
+            cls: "ewe-command",
+            attrs: Object.freeze([
+                Object.freeze([
+                    "role",
+                    "group"
+                ])
+            ])
+        }),
+        Object.freeze({
+            tag: "div",
+            cls: "ewe-range-slider",
+            attrs: Object.freeze([
+                Object.freeze([
+                    "role",
+                    "group"
+                ])
+            ])
         })
     ]);
     const WEB_EVENTS = Object.freeze([
@@ -9531,7 +9909,8 @@
         "change",
         "submit",
         "focus",
-        "blur"
+        "blur",
+        "viewport"
     ]);
     const TAG_NAMES = Object.freeze([
         "div",
@@ -9732,7 +10111,7 @@
         "cite",
         "data"
     ]);
-    const CORE_CSS = "[primal-id][hidden]{display:none!important}\n.ewe-stack{display:flex;flex-direction:column}\n.ewe-list{display:flex;flex-direction:column}\n.ewe-scroll{overflow:auto}\n.ewe-spacer{flex:1 1 auto}\n.ewe-drawing-surface{width:300px;height:150px}\n.ewe-navigation-title,.ewe-sheet-title{font-family:system-ui,sans-serif;line-height:1.2;letter-spacing:-.025em;margin:.3em 0}\n.ewe-button,.ewe-toolbar-button,.ewe-submit-button,.ewe-cancel-button,.ewe-destructive-button,.ewe-checkmark-button,.ewe-segmented-control button{font:inherit;border:1px solid color-mix(in srgb,CanvasText 25%,Canvas);border-radius:.5em;padding:.45em .85em;cursor:pointer}\n.ewe-toolbar-button,.ewe-submit-button{align-self:flex-start;background:var(--color-primary,ButtonText);color:Canvas;color:contrast-color(var(--color-primary,ButtonText))}\n.ewe-button,.ewe-cancel-button,.ewe-checkmark-button,.ewe-segmented-control button{background:Canvas;color:CanvasText}\n.ewe-button:not(:where(.ewe-segmented-control button)){align-self:flex-start}\n.ewe-button:not(:where(.ewe-segmented-control button)):disabled{color:GrayText;cursor:not-allowed}\n.ewe-button:not(:where(.ewe-segmented-control button)):focus-visible{outline:2px solid Highlight;outline-offset:2px}\n.ewe-destructive-button{background:Canvas;color:var(--color-error,#a51f26)}\n.ewe-segmented-control,.ewe-checklist-row{display:flex;align-items:center;flex-wrap:wrap;gap:.45em}\n.ewe-segmented-control{margin-block:.75em}\n.ewe-checklist-row{padding-block:.6em;border-block-end:1px solid color-mix(in srgb,CanvasText 15%,Canvas)}\n.ewe-checklist-row>.ewe-text{flex:1 1 auto}\n.ewe-inset-list{padding-inline-start:0;list-style:none;margin-block:.5em}\n.ewe-list-footer{font-size:.9em}\n.ewe-segmented-control button[aria-pressed=true]{background:var(--color-primary,ButtonText);color:Canvas;color:contrast-color(var(--color-primary,ButtonText));font-weight:600}\n.ewe-confirmation-dialog,.ewe-modal{font:inherit;color:CanvasText;background:Canvas;border:1px solid ButtonBorder;border-radius:.75em}\n.ewe-confirmation-dialog::backdrop,.ewe-modal::backdrop{background:rgb(0 0 0 / .35)}\n.ewe-confirmation-dialog>.ewe-sheet-title{margin-block-end:.8em}\n.ewe-overlay{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;pointer-events:none}\n.ewe-overlay[popover]{margin:0;border:0;padding:0;inline-size:auto;block-size:auto;overflow:visible;background:transparent;color:inherit}\n.ewe-overlay[popover]:not(:popover-open){display:none}\n.ewe-overlay>*{pointer-events:auto}\n.ewe-modal{max-block-size:100dvh;box-sizing:border-box}\n.ewe-modal:has(>.ewe-bottom-sheet){inset:auto 0 0;margin:0;inline-size:100%;max-inline-size:none;padding:0;border:0}\n.ewe-bottom-sheet{display:flex;flex-direction:column;margin-block-start:auto;max-block-size:100dvh;overflow:auto;padding-block-end:env(safe-area-inset-bottom);box-sizing:border-box;background:Canvas;color:CanvasText}\n.ewe-bottom-sheet:has(>.ewe-submit-button){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.8em;padding:1.25em max(1.25em,calc((100% - 36em)/2)) max(1.25em,env(safe-area-inset-bottom))}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>*{grid-column:1/-1}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>.ewe-cancel-button{grid-column:1;justify-self:end}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>.ewe-submit-button{grid-column:2}\n.ewe-bottom-sheet>.ewe-text-input{font:inherit;padding:.65em .8em;border:1px solid GrayText;border-radius:.5em}\n";
+    const CORE_CSS = "[primal-id][hidden]{display:none!important}\n.ewe-stack{display:flex;flex-direction:column}\n.ewe-list{display:flex;flex-direction:column}\n.ewe-scroll{overflow:auto}\n.ewe-scroll[data-ewe-viewport]{display:flex;flex-direction:column;gap:0;max-height:var(--ewe-viewport-height);overflow-anchor:none}\n.ewe-scroll[data-ewe-viewport]>*{flex:0 0 var(--ewe-row-height);box-sizing:border-box;min-height:0}\n.ewe-scroll[data-ewe-viewport]::before{content:\'\';flex:0 0 var(--ewe-before)}\n.ewe-scroll[data-ewe-viewport]::after{content:\'\';flex:0 0 var(--ewe-after)}\n.ewe-spacer{flex:1 1 auto}\n.ewe-drawing-surface{width:300px;height:150px}\n.ewe-navigation-title,.ewe-sheet-title{font-family:system-ui,sans-serif;line-height:1.2;letter-spacing:-.025em;margin:.3em 0}\n.ewe-button,.ewe-toolbar-button,.ewe-submit-button,.ewe-cancel-button,.ewe-destructive-button,.ewe-checkmark-button,.ewe-segmented-control button{font:inherit;border:1px solid color-mix(in srgb,CanvasText 25%,Canvas);border-radius:.5em;padding:.45em .85em;cursor:pointer}\n.ewe-toolbar-button,.ewe-submit-button{align-self:flex-start;background:var(--color-primary,ButtonText);color:Canvas;color:contrast-color(var(--color-primary,ButtonText))}\n.ewe-button,.ewe-cancel-button,.ewe-checkmark-button,.ewe-segmented-control button{background:Canvas;color:CanvasText}\n.ewe-button:not(:where(.ewe-segmented-control button)){align-self:flex-start}\n.ewe-button:not(:where(.ewe-segmented-control button)):disabled{color:GrayText;cursor:not-allowed}\n.ewe-button:not(:where(.ewe-segmented-control button)):focus-visible{outline:2px solid Highlight;outline-offset:2px}\n.ewe-destructive-button{background:Canvas;color:var(--color-error,#a51f26)}\n.ewe-segmented-control,.ewe-checklist-row{display:flex;align-items:center;flex-wrap:wrap;gap:.45em}\n.ewe-segmented-control{margin-block:.75em}\n.ewe-checklist-row{padding-block:.6em;border-block-end:1px solid color-mix(in srgb,CanvasText 15%,Canvas)}\n.ewe-checklist-row>.ewe-text{flex:1 1 auto}\n.ewe-inset-list{padding-inline-start:0;list-style:none;margin-block:.5em}\n.ewe-list-footer{font-size:.9em}\n.ewe-segmented-control button[aria-pressed=true]{background:var(--color-primary,ButtonText);color:Canvas;color:contrast-color(var(--color-primary,ButtonText));font-weight:600}\n.ewe-confirmation-dialog,.ewe-modal{font:inherit;color:CanvasText;background:Canvas;border:1px solid ButtonBorder;border-radius:.75em}\n.ewe-confirmation-dialog::backdrop,.ewe-modal::backdrop{background:rgb(0 0 0 / .35)}\n.ewe-confirmation-dialog>.ewe-sheet-title{margin-block-end:.8em}\n.ewe-overlay{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;pointer-events:none}\n.ewe-overlay[popover]{margin:0;border:0;padding:0;inline-size:auto;block-size:auto;overflow:visible;background:transparent;color:inherit}\n.ewe-overlay[popover]:not(:popover-open){display:none}\n.ewe-overlay>*{pointer-events:auto}\n.ewe-modal{max-block-size:100dvh;box-sizing:border-box}\n.ewe-modal:has(>.ewe-bottom-sheet){inset:auto 0 0;margin:0;inline-size:100%;max-inline-size:none;padding:0;border:0}\n.ewe-bottom-sheet{display:flex;flex-direction:column;margin-block-start:auto;max-block-size:100dvh;overflow:auto;padding-block-end:env(safe-area-inset-bottom);box-sizing:border-box;background:Canvas;color:CanvasText}\n.ewe-bottom-sheet:has(>.ewe-submit-button){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.8em;padding:1.25em max(1.25em,calc((100% - 36em)/2)) max(1.25em,env(safe-area-inset-bottom))}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>*{grid-column:1/-1}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>.ewe-cancel-button{grid-column:1;justify-self:end}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>.ewe-submit-button{grid-column:2}\n.ewe-bottom-sheet>.ewe-text-input{font:inherit;padding:.65em .8em;border:1px solid GrayText;border-radius:.5em}\n";
     const RESERVED = Object.freeze({
         HEAD: 0,
         BODY: 1,
@@ -13265,6 +13644,135 @@
         }
         utilityClasses.set(node, applied);
     }
+    const portableDrawings = new WeakMap();
+    function bindPortableDrawing(canvas, drawing) {
+        const names = new Set();
+        const unit = (n)=>n >= 0 && n <= 1;
+        if (canvas.tagName !== "CANVAS" || ![
+            mod.DrawingFit.Contain,
+            mod.DrawingFit.Stretch
+        ].includes(drawing.fit)) {
+            throw problem("BadFrame");
+        }
+        for (const mark of drawing.marks){
+            if (!mark.name || !/^[a-z_][a-z0-9_-]*$/i.test(mark.name) || names.has(mark.name) || !unit(mark.strokeWidth)) throw problem("BadFrame");
+            names.add(mark.name);
+            let open = false, segment = false;
+            for (const c of mark.commands){
+                if (c.verb !== mod.DrawingVerb.Close && (!unit(c.x) || !unit(c.y))) throw problem("BadFrame");
+                if (c.verb === mod.DrawingVerb.Move) open = true;
+                else if (!open) throw problem("BadFrame");
+                else if (c.verb === mod.DrawingVerb.Close) open = false;
+                else if (c.verb === mod.DrawingVerb.Line) segment = true;
+                else if (c.verb === mod.DrawingVerb.Cubic && [
+                    c.controlX,
+                    c.controlY,
+                    c.nextControlX,
+                    c.nextControlY
+                ].every(unit)) segment = true;
+                else throw problem("BadFrame");
+            }
+            if (!segment) throw problem("BadFrame");
+        }
+        const host = canvas.ownerDocument.defaultView ?? globalThis;
+        const paint = ()=>{
+            const { width, height } = canvas.getBoundingClientRect();
+            if (!width || !height) return;
+            const scale = host.devicePixelRatio || 1;
+            const w = Math.round(width * scale), h = Math.round(height * scale);
+            if (canvas.width !== w) canvas.width = w;
+            if (canvas.height !== h) canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, w, h);
+            const side = Math.min(w, h);
+            const contain = drawing.fit === mod.DrawingFit.Contain;
+            const dx = contain ? side : w, dy = contain ? side : h;
+            const x = (v)=>(w - dx) / 2 + v * dx;
+            const y = (v)=>(h - dy) / 2 + v * dy;
+            for (const mark of drawing.marks){
+                ctx.beginPath();
+                for (const c of mark.commands){
+                    switch(c.verb){
+                        case mod.DrawingVerb.Move:
+                            ctx.moveTo(x(c.x), y(c.y));
+                            break;
+                        case mod.DrawingVerb.Line:
+                            ctx.lineTo(x(c.x), y(c.y));
+                            break;
+                        case mod.DrawingVerb.Cubic:
+                            ctx.bezierCurveTo(x(c.controlX), y(c.controlY), x(c.nextControlX), y(c.nextControlY), x(c.x), y(c.y));
+                            break;
+                        case mod.DrawingVerb.Close:
+                            ctx.closePath();
+                            break;
+                    }
+                }
+                const color = "#" + mark.color.toString(16).padStart(8, "0");
+                if (mark.strokeWidth) {
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = side * mark.strokeWidth;
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                }
+            }
+        };
+        portableDrawings.get(canvas)?.disconnect();
+        const observer = new host.ResizeObserver(paint);
+        portableDrawings.set(canvas, observer);
+        observer.observe(canvas);
+    }
+    const viewportBindings = new WeakMap();
+    function bindViewport(node) {
+        const host = node.ownerDocument.defaultView ?? globalThis;
+        let previous;
+        const update = ()=>{
+            const settings = Array.from(node.classList).find((word)=>word.startsWith("virtual-viewport-"));
+            if (!settings || !node.clientHeight || node.hasAttribute("disabled")) return;
+            const [height, total, start, end, limit] = settings.slice("virtual-viewport-".length).split("-").map(Number);
+            if (![
+                height,
+                total,
+                start,
+                end,
+                limit
+            ].every(Number.isSafeInteger) || !height || !total || !limit || start > end || end > total) return;
+            if (!previous) {
+                node.setAttribute("data-ewe-viewport", "");
+                node.style.setProperty("--ewe-row-height", height + "px");
+                node.style.setProperty("--ewe-viewport-height", limit * height + "px");
+                node.style.setProperty("--ewe-before", start * height + "px");
+                node.style.setProperty("--ewe-after", (total - end) * height + "px");
+                const jump = Array.from(node.classList).find((word)=>word.startsWith("virtual-jump-"));
+                node.scrollTop = (jump ? Number(jump.slice("virtual-jump-".length)) : start) * height;
+                previous = start + ":" + end;
+            }
+            const first = Math.min(total - 1, Math.floor(Math.max(0, node.scrollTop) / height));
+            const last = Math.min(total, first + limit, Math.ceil((node.scrollTop + node.clientHeight) / height));
+            const value = first + ":" + last;
+            if (first >= last || previous === value) return;
+            previous = value;
+            node.dispatchEvent(new host.CustomEvent("viewport", {
+                detail: value
+            }));
+        };
+        const observer = new host.ResizeObserver(update);
+        observer.observe(node);
+        node.addEventListener("scroll", update);
+        viewportBindings.set(node, ()=>{
+            observer.disconnect();
+            node.removeEventListener("scroll", update);
+            node.removeAttribute("data-ewe-viewport");
+            for (const key of [
+                "row-height",
+                "viewport-height",
+                "before",
+                "after"
+            ])node.style.removeProperty("--ewe-" + key);
+            viewportBindings.delete(node);
+        });
+    }
     const propStyles = {
         PADDING: "padding",
         SPACING: "gap",
@@ -13280,6 +13788,9 @@
             return;
         }
         switch(prop){
+            case "DRAWING":
+                bindPortableDrawing(node, value);
+                break;
             case "ID":
                 node.setAttribute("id", v);
                 break;
@@ -13336,6 +13847,21 @@
                 break;
             case "INDETERMINATE":
                 node.indeterminate = v;
+                break;
+            case "EXPANDED":
+                node.setAttribute("aria-expanded", String(v));
+                break;
+            case "RANGE_MIN":
+                node.setAttribute("min", v);
+                break;
+            case "RANGE_MAX":
+                node.setAttribute("max", v);
+                break;
+            case "RANGE_STEP":
+                node.setAttribute("step", v);
+                break;
+            case "SLIDER_SCALE":
+                node.setAttribute("data-slider-scale", v);
                 break;
             default:
                 throw problem("UnknownOp");
@@ -13453,7 +13979,7 @@
         }
         bindDrawing(canvas, nodeId) {
             const graphics = this.deps.graphics;
-            if (!graphics || !canvas.isConnected) return;
+            if (portableDrawings.has(canvas) || !graphics || !canvas.isConnected) return;
             const name = canvas.id || String(nodeId);
             const host = this.document.defaultView;
             let surface, removed = false, observer;
@@ -13751,6 +14277,9 @@
             return true;
         }
         discard(node) {
+            portableDrawings.get(node)?.disconnect();
+            portableDrawings.delete(node);
+            viewportBindings.get(node)?.();
             if (this.layers.delete(node)) {
                 if (node.tagName === "DIALOG" && node.open) node.close();
                 else if (node.hasAttribute("popover") && node.matches(":popover-open")) node.hidePopover();
@@ -14172,6 +14701,10 @@
                         ].includes(this.sharedKinds.get(el));
                         const event = liveEdit ? "input" : WEB_EVENTS[m.event];
                         if (!event) throw problem("UnknownOp");
+                        if (m.event === mod.EventId.SCROLL_VIEWPORT) {
+                            viewportBindings.get(el)?.();
+                            if (name === "BindAction") bindViewport(el);
+                        }
                         const attr = "primal:on" + event;
                         const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
                         if (name === "BindAction") {
@@ -14958,7 +15491,7 @@
         const id = (element)=>Number(element?.getAttribute("primal-id") ?? 0);
         const b = new Builder();
         const mods = Number(!!event.altKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.shiftKey) << 2 | Number(!!event.metaKey) << 3;
-        let value = clickValue ?? el?.value;
+        let value = type === "viewport" ? event.detail : clickValue ?? el?.value;
         if (event.type === "click") value = sheetSubmitField(el)?.value ?? value;
         if (isCheckedControlChange(el, type)) value = String(el.checked);
         const input = new ActionInputT(type, json === null ? String(value ?? "") : null, !!el?.checked, event.keyCode ?? 0, mods, id(el?.parentElement), json).pack(b);
@@ -15099,7 +15632,7 @@
         }
         hello() {
             const b = new Builder();
-            const hello = new ClientHelloT(15, Platform.Web, MountSurface.Web, 0n, true, this.deps.server?.requestTag ?? 0n);
+            const hello = new ClientHelloT(18, Platform.Web, MountSurface.Web, 0n, true, this.deps.server?.requestTag ?? 0n);
             return finishRequest(b, new FrameRequestT(null, hello).pack(b), 0n, 0n);
         }
         applyCaps(caps) {

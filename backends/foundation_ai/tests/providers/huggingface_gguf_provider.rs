@@ -192,7 +192,7 @@ fn gguf_provider_describes_itself() {
 mod live {
     use super::*;
     use foundation_ai::types::{
-        MessageRole, Messages, ModelInteraction, ModelParams, TextContent, ToolDeclarations,
+        MessageRole, Messages, Model, ModelInteraction, ModelParams, TextContent, ToolDeclarations,
         UserModelContent,
     };
 

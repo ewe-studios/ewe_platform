@@ -14,7 +14,7 @@ use foundation_ui_traits::{
     Html, HtmlText,
 };
 
-use super::{color, polygon, ChartCategory, Header, Reading};
+use super::{color, coordinate, drawing_index, polygon, ChartCategory, Header, Reading};
 
 /// A named stage in a flow chart.
 #[derive(Clone, Debug)]
@@ -96,12 +96,12 @@ impl SankeyChart {
         let mut marks = Vec::new();
         let mut readings = Vec::new();
         for (link, flow) in links.iter().zip(&flows) {
-            let width = (flow.weight * unit) as f32;
+            let width = coordinate(flow.weight * unit);
             let source = stages[flow.from];
             let target = stages[flow.to];
             marks.push(ribbon(
                 link.name.to_string(),
-                color(flow.from) & 0xffffff80,
+                color(flow.from) & 0xffff_ff80,
                 source,
                 target,
                 width,
@@ -200,24 +200,24 @@ fn arrange(levels: &[usize], flows: &[Flow]) -> Option<(Vec<Stage>, f64)> {
         counts[level] += 1;
     }
     let largest_layer = *counts.iter().max()?;
-    let gap = 0.1 / (largest_layer + 1) as f64;
+    let gap = 0.1 / f64::from(largest_layer + 1);
     let unit = 0.78 / totals.into_iter().fold(0.0, f64::max);
     let mut next = vec![0.06; last + 1];
     let stages = levels
         .iter()
         .zip(weight)
         .map(|(&level, weight)| {
-            let left = 0.05 + 0.86 * (level as f32 / last as f32);
+            let left = 0.05 + 0.86 * (drawing_index(level) / drawing_index(last));
             let top = next[level];
             let bottom = top + (unit * weight).max(gap);
             next[level] = bottom + gap;
             Stage {
                 left,
                 right: left + 0.04,
-                top: top as f32,
-                bottom: bottom as f32,
-                next_in: top as f32,
-                next_out: top as f32,
+                top: coordinate(top),
+                bottom: coordinate(bottom),
+                next_in: coordinate(top),
+                next_out: coordinate(top),
             }
         })
         .collect();
@@ -231,7 +231,7 @@ fn ribbon(
     to: Stage,
     width: f32,
 ) -> DrawingMark {
-    let mid = 0.5 * (from.right + to.left);
+    let mid = f32::midpoint(from.right, to.left);
     let source_lower = from.next_out + width;
     let target_lower = to.next_in + width;
     DrawingMark {

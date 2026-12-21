@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::shared::command::Command;
 use crate::shared::control::{ExitReport, SandboxHandle, SandboxInfo, SandboxProvider};
+use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecHandle;
 use crate::shared::ids::SlaveName;
 use crate::shared::rpc::messages::ProbeResponse;
 use crate::shared::spec::SandboxSpec;
+use crate::shared::task_history::{TaskCaller, TaskScope};
 use crate::shared::Secret;
 
 use super::{resolve_sandbox_route, HostIdentity, HostName, NamedHostError, SandboxRoute};
@@ -51,6 +53,13 @@ pub enum HostEndpoint {
     Cloudflare {
         /// The web address of the deployed control plane.
         url: String,
+    },
+    /// A personal Worker protected by its control-plane token.
+    CloudflareToken {
+        /// The verified service address.
+        url: String,
+        /// The immutable owner identity in the authenticated Worker response.
+        host: crate::shared::personal_host::PersonalHostKey,
     },
     /// A Cloudflare control plane protected by Access Managed OAuth.
     CloudflareAccess {
@@ -96,6 +105,59 @@ pub enum HostEndpoint {
     },
 }
 
+impl HostEndpoint {
+    /// Return the current identity and address of a personal plane.
+    #[must_use]
+    pub fn personal_plane(&self) -> Option<(&crate::shared::personal_host::PersonalHostKey, &str)> {
+        match self {
+            Self::CloudflarePersonal { session, url } => Some((&session.host, url)),
+            Self::CloudflareToken { host, url } => Some((host, url)),
+            _ => None,
+        }
+    }
+
+    #[cfg(any(
+        feature = "host-registry-db",
+        all(not(target_family = "wasm"), feature = "deployment-registry-files")
+    ))]
+    pub(super) fn personal_user(&self) -> Option<&str> {
+        match self {
+            Self::CloudflarePersonal { session, .. } => Some(&session.signed_in_email),
+            Self::CloudflareToken { .. } => Some(""),
+            _ => None,
+        }
+    }
+
+    #[cfg(any(
+        feature = "host-registry-db",
+        all(not(target_family = "wasm"), feature = "deployment-registry-files")
+    ))]
+    pub(super) fn same_personal_plane(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::CloudflarePersonal { session: left, .. },
+                Self::CloudflarePersonal { session: right, .. },
+            ) => {
+                left.application == right.application
+                    && left.audience == right.audience
+                    && self.personal_plane() == other.personal_plane()
+            }
+            (Self::CloudflareToken { .. }, Self::CloudflareToken { .. }) => {
+                self.personal_plane() == other.personal_plane()
+            }
+            _ => false,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct BoundPersonalToken {
+    pub(super) host: crate::shared::personal_host::PersonalHostKey,
+    pub(super) url: String,
+    pub(super) token: Secret,
+}
+
 /// Connection settings and a reference to the credentials for one host.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct HostRegistration {
@@ -133,9 +195,31 @@ impl RegisteredHost {
                     && signed_in
                         .is_none_or(|user| session.signed_in_email.eq_ignore_ascii_case(user))
             }
+            HostEndpoint::CloudflareToken { host, .. } => {
+                owner.is_none_or(|owner| host.owner().eq_ignore_ascii_case(owner))
+                    && signed_in.is_none()
+            }
             _ => owner.is_none() && signed_in.is_none(),
         }
     }
+}
+
+pub(super) fn select_registration(
+    candidates: Vec<RegisteredHost>,
+    name: &HostName,
+    owner: Option<&str>,
+    signed_in: Option<&str>,
+) -> Result<RegisteredHost, NamedHostError> {
+    let mut matches = candidates
+        .into_iter()
+        .filter(|host| &host.registration.name == name && host.matches_personal(owner, signed_in));
+    let first = matches
+        .next()
+        .ok_or_else(|| NamedHostError::UnknownHost { name: name.clone() })?;
+    if matches.next().is_some() {
+        return Err(NamedHostError::AmbiguousHost { name: name.clone() });
+    }
+    Ok(first)
 }
 
 /// Store host registrations and routes for one client or central control plane.
@@ -147,17 +231,26 @@ pub trait HostRegistry: Send + Sync {
     /// Returns a registry failure or an error when the name is already in use.
     async fn insert_host(&self, host: RegisteredHost) -> Result<(), NamedHostError>;
 
-    /// Replace one legacy host record after enrollment verifies its control-plane identity.
+    /// Read registrations bound to the complete current personal identity.
     ///
     /// # Errors
-    /// Returns an error if the store cannot perform a conditional migration or the previous value changed.
-    async fn migrate_personal_host(
+    /// Returns an error if the registry cannot verify its records.
+    async fn personal_hosts(
         &self,
-        previous: &RegisteredHost,
-        replacement: RegisteredHost,
-    ) -> Result<(), NamedHostError> {
-        let _ = (previous, replacement);
-        Err(NamedHostError::RegistryFailure)
+        key: &crate::shared::personal_host::PersonalHostKey,
+    ) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        Ok(self
+            .hosts()
+            .await?
+            .into_iter()
+            .filter(|record| {
+                record
+                    .registration
+                    .endpoint
+                    .personal_plane()
+                    .is_some_and(|(host, _)| host == key)
+            })
+            .collect())
     }
 
     /// Read the verified host with this name.
@@ -176,16 +269,7 @@ pub trait HostRegistry: Send + Sync {
         owner: Option<&str>,
         signed_in: Option<&str>,
     ) -> Result<RegisteredHost, NamedHostError> {
-        let mut matches = self.hosts().await?.into_iter().filter(|host| {
-            &host.registration.name == name && host.matches_personal(owner, signed_in)
-        });
-        let first = matches
-            .next()
-            .ok_or_else(|| NamedHostError::UnknownHost { name: name.clone() })?;
-        if matches.next().is_some() {
-            return Err(NamedHostError::AmbiguousHost { name: name.clone() });
-        }
-        Ok(first)
+        select_registration(self.hosts().await?, name, owner, signed_in)
     }
 
     /// Read all saved host registrations.
@@ -246,13 +330,21 @@ pub trait HostCredentials: Send + Sync {
         endpoint: &HostEndpoint,
         reference: &str,
     ) -> Result<Secret, NamedHostError> {
-        if matches!(
-            endpoint,
-            HostEndpoint::CloudflareAccess { .. } | HostEndpoint::CloudflarePersonal { .. }
-        ) {
-            return Err(NamedHostError::CredentialFailure);
+        match endpoint {
+            HostEndpoint::Cloudflare { .. }
+            | HostEndpoint::CloudflareAccess { .. }
+            | HostEndpoint::CloudflarePersonal { .. } => Err(NamedHostError::CredentialFailure),
+            HostEndpoint::CloudflareToken { host, url } => {
+                let stored = self.read(reference).await?;
+                let bound: BoundPersonalToken = serde_json::from_str(stored.expose())
+                    .map_err(|_| NamedHostError::CredentialFailure)?;
+                if &bound.host != host || &bound.url != url {
+                    return Err(NamedHostError::CredentialFailure);
+                }
+                Ok(bound.token)
+            }
+            _ => self.read(reference).await,
         }
-        self.read(reference).await
     }
 }
 
@@ -334,11 +426,23 @@ pub(crate) struct WorkloadRoute {
     pub(crate) host: HostName,
     pub(crate) session: HostSession,
     pub(crate) saved: Option<SandboxRoute>,
+    pub(crate) endpoint: Option<HostEndpoint>,
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+impl WorkloadRoute {
+    pub(crate) fn task_scope(&self) -> TaskScope {
+        task_scope(&self.session.identity, self.endpoint.as_ref())
+    }
 }
 
 /// Resolve names and send sandbox requests to verified control planes.
 #[derive(Clone)]
-pub struct NamedHostClient(Arc<NamedHostServices>, Option<Arc<PersonalHostSelection>>);
+pub struct NamedHostClient(
+    Arc<NamedHostServices>,
+    Option<Arc<PersonalHostSelection>>,
+    Option<Arc<TaskScope>>,
+);
 
 impl NamedHostClient {
     /// Open the client with the services installed by the host application.
@@ -348,6 +452,7 @@ impl NamedHostClient {
     pub fn from_ctx(ctx: &Ctx) -> Result<Self, NamedHostError> {
         Ok(Self(
             ctx.get().ok_or(NamedHostError::ServicesMissing)?,
+            ctx.get(),
             ctx.get(),
         ))
     }
@@ -491,6 +596,42 @@ impl NamedHostClient {
         Ok(hosts)
     }
 
+    /// Read one verified alias without opening its connection.
+    ///
+    /// # Errors
+    /// Returns an error if the alias is unknown, ambiguous, or invalid.
+    pub async fn registration(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError> {
+        self.0.registry.host(name).await
+    }
+
+    /// Read registered clients for the selected immutable personal plane.
+    ///
+    /// # Errors
+    /// Returns an error if the registry cannot verify the selected records.
+    pub async fn personal_hosts(
+        &self,
+        key: &crate::shared::personal_host::PersonalHostKey,
+    ) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        self.0.registry.personal_hosts(key).await
+    }
+
+    /// Verify a current record without resolving its alias again.
+    ///
+    /// # Errors
+    /// Returns an error if the host does not match its saved registration.
+    pub async fn inspect_registration(
+        &self,
+        record: &RegisteredHost,
+    ) -> Result<ProbeResponse, NamedHostError> {
+        let session = self.authenticate(&record.registration).await?;
+        if session.identity != record.identity {
+            return Err(NamedHostError::HostIdentityChanged {
+                name: record.registration.name.clone(),
+            });
+        }
+        Ok(session.probe)
+    }
+
     async fn matching_routes(&self, name: &SlaveName) -> Result<Vec<SandboxRoute>, NamedHostError> {
         let mut routes = self.0.registry.routes(name).await?;
         if self.1.is_some() {
@@ -565,13 +706,21 @@ impl NamedHostClient {
         host: Option<&HostName>,
         name: &SlaveName,
     ) -> Result<(HostSession, SandboxRoute), NamedHostError> {
+        let (session, route, _) = self.open_route_target(host, name).await?;
+        Ok((session, route))
+    }
+
+    async fn open_route_target(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<(HostSession, SandboxRoute, Option<HostEndpoint>), NamedHostError> {
         let routes = self.matching_routes(name).await?;
         let route = resolve_sandbox_route(&routes, name, host)?.clone();
-        let session = self.connect(&route.host).await?;
-        if session.identity != route.identity {
-            return Err(NamedHostError::HostIdentityChanged { name: route.host });
-        }
-        Ok((session, route))
+        let (session, endpoint) = self
+            .connect_target(&route.host, Some(&route.identity), None, false)
+            .await?;
+        Ok((session, route, endpoint))
     }
 
     /// Open the service published by a saved workload through its verified host.
@@ -596,11 +745,82 @@ impl NamedHostClient {
             .map_err(Into::into)
     }
 
+    /// Read the service root of the exact selected workload in this scope.
+    ///
+    /// # Errors
+    /// Rejects a changed selection or scope before issuing the read.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub async fn workload_fetch_root(
+        &self,
+        host: &HostName,
+        name: &SlaveName,
+        selected: &crate::shared::ids::SandboxId,
+        scope: &TaskScope,
+    ) -> Result<crate::shared::container::PortResponse, NamedHostError> {
+        let route = self.saved_workload_route(Some(host), name).await?;
+        if route.task_scope() != *scope
+            || route
+                .saved
+                .as_ref()
+                .is_none_or(|saved| &saved.id != selected)
+        {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+        route
+            .session
+            .provider
+            .workload_fetch(
+                selected.clone(),
+                crate::shared::container::PortRequest {
+                    method: "GET".to_owned(),
+                    path: "/".to_owned(),
+                    headers: Vec::new(),
+                    body: Vec::new(),
+                },
+            )
+            .await
+            .map_err(Into::into)
+    }
+
     #[cfg(feature = "workload-client")]
     pub(crate) async fn workload_route(
         &self,
         host: Option<&HostName>,
         name: &SlaveName,
+    ) -> Result<WorkloadRoute, NamedHostError> {
+        self.resolve_workload_route(host, name, false).await
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn worker_workload_route(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<WorkloadRoute, NamedHostError> {
+        self.resolve_workload_route(host, name, true).await
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn saved_workload_route(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<WorkloadRoute, NamedHostError> {
+        let (session, saved, endpoint) = self.open_route_target(host, name).await?;
+        Ok(WorkloadRoute {
+            host: saved.host.clone(),
+            session,
+            saved: Some(saved),
+            endpoint,
+        })
+    }
+
+    #[cfg(feature = "workload-client")]
+    async fn resolve_workload_route(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+        verify_worker: bool,
     ) -> Result<WorkloadRoute, NamedHostError> {
         let routes = self.matching_routes(name).await?;
         let saved = match resolve_sandbox_route(&routes, name, host) {
@@ -614,17 +834,15 @@ impl NamedHostClient {
             .or(host)
             .cloned()
             .unwrap_or_else(HostName::local);
-        let session = self.connect(&host).await?;
-        if saved
-            .as_ref()
-            .is_some_and(|route| route.identity != session.identity)
-        {
-            return Err(NamedHostError::HostIdentityChanged { name: host });
-        }
+        let expected = saved.as_ref().map(|route| &route.identity);
+        let (session, endpoint) = self
+            .connect_target(&host, expected, None, verify_worker)
+            .await?;
         Ok(WorkloadRoute {
             host,
             session,
             saved,
+            endpoint,
         })
     }
 
@@ -633,37 +851,100 @@ impl NamedHostClient {
         &self,
         route: &WorkloadRoute,
     ) -> Result<HostSession, NamedHostError> {
-        let session = self.connect(&route.host).await?;
-        if session.identity != route.session.identity {
-            return Err(NamedHostError::HostIdentityChanged {
-                name: route.host.clone(),
-            });
-        }
+        let (session, _) = self
+            .connect_target(
+                &route.host,
+                Some(&route.session.identity),
+                route.endpoint.as_ref(),
+                false,
+            )
+            .await?;
         Ok(session)
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn forget_workload_route(
+        &self,
+        route: &SandboxRoute,
+    ) -> Result<(), NamedHostError> {
+        self.0.registry.remove_route(route).await
     }
 
     #[cfg(feature = "workload-client")]
     pub(crate) async fn save_workload_route(
         &self,
-        route: WorkloadRoute,
+        route: &WorkloadRoute,
         name: SlaveName,
         id: crate::shared::ids::SandboxId,
     ) -> Result<(), NamedHostError> {
         let replacement = SandboxRoute {
-            host: route.host,
-            identity: route.session.identity,
+            host: route.host.clone(),
+            identity: route.session.identity.clone(),
             name,
             id,
         };
-        if let Some(previous) = route.saved {
-            return self.0.registry.replace_route(&previous, replacement).await;
+        if let Some(previous) = &route.saved {
+            return self.0.registry.replace_route(previous, replacement).await;
         }
         self.0.registry.insert_route(replacement).await
     }
 
     async fn connect(&self, host: &HostName) -> Result<HostSession, NamedHostError> {
+        self.connect_target(host, None, None, false)
+            .await
+            .map(|(session, _)| session)
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn task_host(
+        &self,
+        host: Option<&HostName>,
+        name: Option<&SlaveName>,
+    ) -> Result<(HostName, bool), NamedHostError> {
+        if let Some(name) = name {
+            let routes = self.matching_routes(name).await?;
+            match resolve_sandbox_route(&routes, name, host) {
+                Ok(route) => return Ok((route.host.clone(), true)),
+                Err(NamedHostError::UnknownSandbox { .. }) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok((host.cloned().unwrap_or_else(HostName::local), false))
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn task_session(
+        &self,
+        host: &HostName,
+    ) -> Result<(HostSession, TaskScope, Option<HostEndpoint>), NamedHostError> {
+        let (session, endpoint) = self.connect_target(host, None, None, false).await?;
+        let scope = task_scope(&session.identity, endpoint.as_ref());
+        Ok((session, scope, endpoint))
+    }
+
+    async fn connect_target(
+        &self,
+        host: &HostName,
+        expected_identity: Option<&HostIdentity>,
+        expected_endpoint: Option<&HostEndpoint>,
+        verify_worker: bool,
+    ) -> Result<(HostSession, Option<HostEndpoint>), NamedHostError> {
+        let changed = || NamedHostError::HostIdentityChanged { name: host.clone() };
         if host.is_local() {
-            return self.0.transport.local().await;
+            if verify_worker {
+                return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+            }
+            let session = self.0.transport.local().await?;
+            if expected_identity.is_some_and(|expected| expected != &session.identity)
+                || expected_endpoint.is_some()
+                || self
+                    .2
+                    .as_deref()
+                    .is_some_and(|scope| scope != &task_scope(&session.identity, None))
+            {
+                return Err(changed());
+            }
+            return Ok((session, None));
         }
         let record = match &self.1 {
             Some(selected) => {
@@ -681,11 +962,43 @@ impl NamedHostClient {
         if &record.registration.name != host {
             return Err(NamedHostError::RegistryFailure);
         }
+        if expected_identity.is_some_and(|expected| expected != &record.identity)
+            || expected_endpoint.is_some_and(|expected| expected != &record.registration.endpoint)
+            || self.2.as_deref().is_some_and(|scope| {
+                scope != &task_scope(&record.identity, Some(&record.registration.endpoint))
+            })
+        {
+            return Err(changed());
+        }
+        if verify_worker {
+            let endpoint = &record.registration.endpoint;
+            let (plane, url) = endpoint
+                .personal_plane()
+                .ok_or(NamedHostError::Sandbox(SandboxError::Unauthorized))?;
+            crate::shared::worker_workload::WorkerPublicationDestination::verify_plane(
+                plane,
+                &record.identity,
+                url,
+            )?;
+            if let HostEndpoint::CloudflarePersonal { session, .. } = endpoint {
+                if !session.signed_in_email.eq_ignore_ascii_case(plane.owner()) {
+                    return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+                }
+            }
+        }
         let session = self.authenticate(&record.registration).await?;
         if session.identity != record.identity {
-            return Err(NamedHostError::HostIdentityChanged { name: host.clone() });
+            return Err(changed());
         }
-        Ok(session)
+        if record
+            .registration
+            .endpoint
+            .personal_plane()
+            .is_some_and(|(host, _)| session.probe.personal_host.as_ref() != Some(host))
+        {
+            return Err(changed());
+        }
+        Ok((session, Some(record.registration.endpoint)))
     }
 
     async fn authenticate(
@@ -701,5 +1014,30 @@ impl NamedHostClient {
             .transport
             .connect(&registration.endpoint, secret)
             .await
+    }
+}
+
+fn task_scope(identity: &HostIdentity, endpoint: Option<&HostEndpoint>) -> TaskScope {
+    let (personal, caller) = match endpoint {
+        None => (None, TaskCaller::Local),
+        Some(HostEndpoint::CloudflareToken { host, .. }) => {
+            (Some(host.clone()), TaskCaller::TokenOwner)
+        }
+        Some(HostEndpoint::CloudflarePersonal { session, .. }) => (
+            Some(session.host.clone()),
+            TaskCaller::Access {
+                email: session.signed_in_email.clone(),
+            },
+        ),
+        Some(HostEndpoint::HttpsMtls { .. }) => (None, TaskCaller::Certificate),
+        Some(HostEndpoint::WireGuardTls { trust, .. }) if trust.client_cert_pem.is_some() => {
+            (None, TaskCaller::Certificate)
+        }
+        Some(_) => (None, TaskCaller::Bearer),
+    };
+    TaskScope {
+        plane: identity.clone(),
+        personal,
+        caller,
     }
 }

@@ -1,10 +1,13 @@
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap, VecDeque},
+    time::Duration,
+};
 
 use atspi::{
     object_ref::ObjectRefOwned,
     proxy::{
-        accessible::AccessibleProxy, action::ActionProxy, bus::BusProxy, component::ComponentProxy,
-        text::TextProxy,
+        accessible::AccessibleProxy, action::ActionProxy, bus::BusProxy, cache::CacheProxy,
+        component::ComponentProxy, text::TextProxy,
     },
     zbus::{
         connection::Builder, fdo::DBusProxy, names::BusName, proxy::CacheProperties, Connection,
@@ -90,31 +93,58 @@ impl Accessibility {
         &self,
         window: &AccessibleProxy<'_>,
         request: &WindowRequest,
+        frame: ElementBounds,
     ) -> Result<BTreeMap<(String, ElementRole), ElementObservation>, BoxError> {
         let mut elements = BTreeMap::new();
-        if request.required.is_empty() && request.absent.is_empty() {
+        if request.required.is_empty() && request.absent.is_empty() && request.collect.is_empty() {
             return Ok(elements);
         }
         let selectors = request.required.iter().chain(&request.absent);
-        let mut pending = window.get_children().await?;
-        while let Some(object) = pending.pop() {
-            let node = self.proxy(&object).await?;
-            pending.extend(node.get_children().await?);
-            let atspi_role = node.get_role().await?;
-            let id = node.accessible_id().await?;
+        let cache = CacheProxy::builder(&self.connection)
+            .destination(window.inner().destination())?
+            .build()
+            .await?;
+        let snapshot = cache.get_items().await?;
+        let descendants = window_descendants(window, &snapshot)?;
+        for item in descendants {
+            let atspi_role = item.role;
             let role = match atspi_role {
-                Role::Label => ElementRole::Text,
+                Role::Label | Role::Heading => ElementRole::Text,
                 Role::Image => ElementRole::Image,
                 Role::Entry => ElementRole::TextField,
                 Role::Button => ElementRole::Button,
                 Role::CheckBox => ElementRole::Checkbox,
+                Role::RadioButton => ElementRole::RadioButton,
                 _ => continue,
             };
-            if selectors
-                .clone()
-                .any(|selector| selector.id == id && selector.role == role)
+            if !selectors.clone().any(|selector| selector.role == role)
+                && !request.collect.iter().any(|group| group.role == role)
             {
+                continue;
+            }
+            // The cache has roles and names. Only the live node has the author identifier.
+            let node = self.proxy(&item.object).await?;
+            let id = node.accessible_id().await?;
+            let exact = selectors
+                .clone()
+                .any(|selector| selector.id == id && selector.role == role);
+            let collected = request.collect.iter().any(|group| group.matches(&id, role));
+            if exact || collected {
                 let observed = element(self, &node, role).await?;
+                if !exact {
+                    let states = node.get_state().await?;
+                    if !states.contains(State::Showing)
+                        || !states.contains(State::Visible)
+                        || !observed.bounds.is_some_and(|rect| {
+                            rect.x < frame.width
+                                && rect.y < frame.height
+                                && rect.x + rect.width > 0.0
+                                && rect.y + rect.height > 0.0
+                        })
+                    {
+                        continue;
+                    }
+                }
                 if elements.insert((id.clone(), role), observed).is_some() {
                     return Err(format!("More than one element has identifier {id:?}").into());
                 }
@@ -129,31 +159,14 @@ impl Accessibility {
         window: &AccessibleProxy<'_>,
         id: &str,
     ) -> Result<Option<ElementBounds>, BoxError> {
-        let mut pending = window.get_children().await?;
-        while let Some(object) = pending.pop() {
+        let mut pending = VecDeque::from(window.get_children().await?);
+        while let Some(object) = pending.pop_front() {
             let node = self.proxy(&object).await?;
             pending.extend(node.get_children().await?);
             if node.accessible_id().await? != id {
                 continue;
             }
-            let proxy = node.inner();
-            let interfaces = node.get_interfaces().await?;
-            if !interfaces.contains(Interface::Component) {
-                return Ok(None);
-            }
-            let source = ComponentProxy::builder(proxy.connection())
-                .destination(proxy.destination())?
-                .path(proxy.path())?
-                .cache_properties(CacheProperties::No)
-                .build()
-                .await?;
-            let (x, y, width, height) = source.get_extents(CoordType::Window).await?;
-            return Ok((width > 0 && height > 0).then_some(ElementBounds {
-                x: x.into(),
-                y: y.into(),
-                width: width.into(),
-                height: height.into(),
-            }));
+            return component_bounds(&node).await;
         }
         Ok(None)
     }
@@ -164,8 +177,8 @@ impl Accessibility {
         window: &AccessibleProxy<'_>,
         id: &str,
     ) -> Result<(), BoxError> {
-        let mut pending = window.get_children().await?;
-        while let Some(object) = pending.pop() {
+        let mut pending = VecDeque::from(window.get_children().await?);
+        while let Some(object) = pending.pop_front() {
             let node = self.proxy(&object).await?;
             pending.extend(node.get_children().await?);
             if node.accessible_id().await? != id {
@@ -191,12 +204,43 @@ impl Accessibility {
     }
 }
 
+/// Read a single window from the application snapshot. A partial tree cannot prove absence.
+fn window_descendants<'a>(
+    window: &AccessibleProxy<'_>,
+    snapshot: &'a [atspi::CacheItem],
+) -> Result<Vec<&'a atspi::CacheItem>, BoxError> {
+    let mut children = HashMap::<_, Vec<_>>::new();
+    let mut root = None;
+    let mut objects = std::collections::HashSet::new();
+    let destination = window.inner().destination().as_str();
+    for item in snapshot {
+        if item.object.name_as_str() != Some(destination) || !objects.insert(&item.object) {
+            return Err("Invalid object in the application accessibility cache".into());
+        }
+        if item.object.path() == window.inner().path() {
+            root = Some(item);
+        }
+        children.entry(&item.parent).or_default().push(item);
+    }
+    let root = root.ok_or("The accessibility snapshot does not contain the selected window")?;
+    let mut pending = vec![root];
+    let mut result = Vec::new();
+    while let Some(parent) = pending.pop() {
+        let descendants = children.remove(&parent.object).unwrap_or_default();
+        if usize::try_from(parent.children)? != descendants.len() {
+            return Err("The accessibility snapshot has missing or extra children".into());
+        }
+        result.extend_from_slice(&descendants);
+        pending.extend(descendants);
+    }
+    Ok(result)
+}
+
 async fn element(
     accessibility: &Accessibility,
     node: &AccessibleProxy<'_>,
     role: ElementRole,
 ) -> Result<ElementObservation, BoxError> {
-    let proxy = node.inner();
     let interfaces = node.get_interfaces().await?;
     let mut text = if role == ElementRole::TextField {
         text_content(node).await?
@@ -226,25 +270,9 @@ async fn element(
     if role != ElementRole::TextField && text.is_empty() && interfaces.contains(Interface::Text) {
         text = text_content(node).await?;
     }
-    let bounds = if interfaces.contains(Interface::Component) {
-        let source = ComponentProxy::builder(proxy.connection())
-            .destination(proxy.destination())?
-            .path(proxy.path())?
-            .cache_properties(CacheProperties::No)
-            .build()
-            .await?;
-        let (x, y, width, height) = source.get_extents(CoordType::Window).await?;
-        (width > 0 && height > 0).then_some(ElementBounds {
-            x: x.into(),
-            y: y.into(),
-            width: width.into(),
-            height: height.into(),
-        })
-    } else {
-        None
-    };
-    let state = if role == ElementRole::Checkbox {
-        let states = node.get_state().await?;
+    let bounds = component_bounds(node).await?;
+    let states = node.get_state().await?;
+    let state = if matches!(role, ElementRole::Checkbox | ElementRole::RadioButton) {
         Some(if states.contains(State::Indeterminate) {
             CheckboxState::Indeterminate
         } else if states.contains(State::Checked) {
@@ -256,11 +284,33 @@ async fn element(
         None
     };
     Ok(ElementObservation {
+        role: Some(role),
         text,
         bounds,
         border: None,
         state,
+        enabled: Some(states.contains(State::Enabled)),
     })
+}
+
+async fn component_bounds(node: &AccessibleProxy<'_>) -> Result<Option<ElementBounds>, BoxError> {
+    let proxy = node.inner();
+    if !node.get_interfaces().await?.contains(Interface::Component) {
+        return Ok(None);
+    }
+    let source = ComponentProxy::builder(proxy.connection())
+        .destination(proxy.destination())?
+        .path(proxy.path())?
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?;
+    let (x, y, width, height) = source.get_extents(CoordType::Window).await?;
+    Ok((width > 0 && height > 0).then_some(ElementBounds {
+        x: x.into(),
+        y: y.into(),
+        width: width.into(),
+        height: height.into(),
+    }))
 }
 
 async fn text_content(node: &AccessibleProxy<'_>) -> Result<String, BoxError> {

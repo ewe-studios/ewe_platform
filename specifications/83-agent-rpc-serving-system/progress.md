@@ -700,7 +700,9 @@ Explicit cancellation cleans the pending sandbox and preserves the independent s
 A third run checks the caller-owned path. Closing its response during preparation stops its container.
 All three passing runs leave zero containers and image tags for their test identifiers.
 The proxy removal guard matches run-owned names with and without a Workerd hash.
-Two Node.js regression tests pass. The Kiri fixture on Apple Silicon leaves zero containers and tags for its run.
+The earlier Kiri run on Apple Silicon left zero containers and tags.
+The updated fixture adds a random suffix for each run. Three Node.js tests pass, including repeated process numbers.
+The updated fixture passes the syntax check and the [Kiri rerun](#local-creation-recovery-on-16-december-2026).
 [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
 See [the local user guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
 
@@ -732,3 +734,124 @@ Seven current enrollment tests also pass, including client-key refresh, replay r
 Both locked, offline runs use [master ff0e58a2](https://github.com/ewe-studios/ewe_platform/commit/ff0e58a2bf2517a25d55b1ba5ebed52f6e0ee868).
 New client-key refresh uses the current host. The legacy host keeps certificate enrollment.
 See [#802](https://github.com/ewe-studios/ewe_platform/issues/802) and the [AgentRPC guide](../../backends/foundation_ai_agentrpc/README.md).
+
+### Model generation disconnect
+
+A new regression test on Apple Silicon macOS reproduced continued generation after a response disconnect.
+The client received one model token and then closed its Hypertext Transfer Protocol version 2 (HTTP/2) stream.
+The active model iterator remained live after the five-second test limit.
+The change adds an abort check to active generation and an abort wake source for waiting models.
+A second regression reproduced an empty result after an immediate reconnect.
+The change gives each turn a separate abort signal.
+The reconnect test checks that the first model stops before its timer expires and that the second turn completes.
+All seven Connect streaming tests and 343 agent loop tests pass on Apple Silicon with macOS 27.2.1.
+The agent loop suite includes shell cancellation and priority steering.
+
+Task 07 uses the verified personal control-plane key for both services. Five agent storage tests and the local Worker restart check pass.
+
+[Issue #2501](https://github.com/ewe-studios/ewe_platform/issues/2501)
+[Issue #2504](https://github.com/ewe-studios/ewe_platform/issues/2504)
+
+At `786ecc19f`, Dark Tower Linux passes all five native agent storage tests.
+The tests check restart and isolation on disk. The hosted two-owner check remains open.
+
+### Optional model turn continuation
+
+The service cancels an unfinished turn on disconnect by default.
+An operator can allow an accepted turn to finish in its existing conversation.
+The host registers a continuation task before model execution starts.
+The response transfers its existing turn stream to this task when the caller disconnects.
+The task keeps the original execution limits and instance claim.
+
+On Apple Silicon, nine Connect streaming checks pass.
+The following turn reads one complete answer from the first disconnected turn.
+The checks cover default cancellation, reconnect, execution timeout, explicit destruction, and native shutdown.
+The default native store keeps conversation history in process memory.
+The Worker uses its existing Durable Object store and lifetime controls.
+The locked WebAssembly Worker check passes on Apple Silicon.
+The local Worker proof uses a fixture credential and model response.
+The client disconnects after the first text. The next turn reads one complete answer from the original turn.
+The client destroys the fixture instance after the check.
+The [Worker test guide](../../backends/foundation_ai_agentrpc/examples/cf-agent-rpc/README.md#verify-model-continuation-after-disconnect) gives the local invocation.
+
+[Model continuation issue #2547](https://github.com/ewe-studios/ewe_platform/issues/2547)
+and [session teardown issue #2549](https://github.com/ewe-studios/ewe_platform/issues/2549) track the changes.
+[Agent service guide](../../backends/foundation_ai_agentrpc/README.md#continue-a-model-turn-after-disconnect)
+
+## Personal Agent storage on 16 December 2026
+
+Both [migration checks](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) pass on Apple Silicon with Wrangler 4.170.0.
+The test removes the pair metadata from a disposable current session. The original session survives pairing and restart.
+A changed owner at the same object receives status 503. Restoring the owner restores access to the same session.
+This test checks the session and the file table. The service has no deployment file command.
+
+## Local creation recovery on 16 December 2026
+
+The [two-class test](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) passes on macOS with Kiri and Wrangler 4.170.0.
+The Worker uses source `f5e4090d2`. The WebAssembly digest is `9328e6e6ebc09946f6b2f7638013d5c078a2a7974b4b1ad459dadfef8fff2095`.
+Both classes return the expected replies. The Worker rejects an unknown image and a retry with the wrong class.
+The original sandbox identifier survives a lost response, two retries and cancellation of a different request.
+All three cleanup tests pass. No containers or image tags remain for run `67574-324be855b323ad56`.
+
+## Native listener checks on 16 December 2026
+
+The host checks its listener configuration before startup. All five strict lint profiles pass on macOS for #2619.
+Nine stream tests, five native configuration tests and five terminal response tests pass.
+
+## Hosted personal agent prerequisites on 20 December 2026
+
+Both saved personal registrations authenticate and pass the paired hosted named workload check.
+The deployed project plans contain only the sandbox and index Durable Object bindings.
+They have no agent runtime binding or separate deterministic model routes.
+Keep the two sandbox projects and their bindings intact.
+
+The local agent migration fixture passes on macOS with the current Worker and Wrangler 4.170.0.
+It checks session pairing, restart and foreign binding rejection.
+[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks the owner check before agent dispatch.
+
+The positive-only runner checks two personal AgentService Workers and two model Workers on Apple M5 with macOS 27.2.1.
+The Workers use Wrangler 4.170.0. The local build starts from `1816157fd` in the closure worktree.
+The WebAssembly digest is `9ecc4088a672d157dca03463839b0df2c6f1fa3c218cd18f0d4ac32aec335ae8`.
+Both services create the same agent name. Three turns return the exact owner replies and one completion each.
+The first model sees its original prompt and answer on the repeat turn. The second model sees only its own prompt.
+Both agent lists are empty after teardown. All four local Workers close.
+
+The hosted check uses two disposable agent-enabled projects, two approved owner sign-ins, and two independent model routes.
+Keep the binding configurations of the existing sandbox projects intact.
+
+[Personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md) · [Named workload proof](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026)
+
+### Hosted owner sign-in attempt on 20 December 2026
+
+Both disposable model routes return their expected streams.
+The first agent Worker's owner sign-in expires before the client saves a registration.
+The second agent Worker stays unprovisioned. The native paired test waits for both verified registrations.
+The operator removes all first-run resources. Provider readback confirms that the temporary Worker and model resources are absent.
+
+### Hosted positive agent check on 20 December 2026
+
+Both owner sign-ins complete on retry. The two personal registrations and their separate Access applications pass verification.
+The native runner on Apple Silicon macOS creates the same new agent name on both Workers.
+The first model returns `first fixture reply` twice. The second model returns `second fixture reply` once.
+Each turn sends one completion and a successful final status.
+The first model accepts its own prior prompt and reply on the second turn. The second model accepts only its own prompt.
+Both destroy calls succeed and both agent lists are empty. The positive check takes 17.74 seconds.
+An unauthenticated HEAD request to each disposable public origin returns status 401 with its own Access challenge.
+The owner excludes cross-owner sign-ins from the hosted check.
+The local synthetic authorization fixture checks rejection before agent dispatch.
+Provider readback confirms removal of four Workers, two Access applications, two container applications, six Durable Object namespaces, and two image tags.
+The operator removes both temporary registries and both model secret files. The original sandbox projects pass their inventory comparison.
+[Local synthetic authorization](../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs)
+
+## Personal agent owner authorization on 20 December 2026
+
+The Access entry checks the verified owner before it forwards an agent request.
+Token-mode callers still use the configured bearer check.
+The grant handler keeps its own approved sandbox permissions.
+
+On Apple silicon macOS, the local owner fixture passes with Wrangler 4.170.0 and the locked Worker build.
+A synthetic owner reads agent capabilities. A synthetic grantee receives status 401.
+Token mode accepts the valid bearer and rejects an invalid bearer.
+The committed Access workload fixture also passes.
+[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records this check.
+The [local agent guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-agent-owner-authorization-locally) gives the command.

@@ -35,7 +35,7 @@ flowchart TD
 
 The arrows show view delivery and input flow for the planned switch. They do not show package imports.
 
-1. Give Product updates a name, a value and a locked flag in the [setting plan](stories/02-choose/plans/01-outcome.md).
+1. Give Product updates a name, a value and a locked flag in the [setting plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/plans/01-outcome.md).
 2. Map the control through the existing [switch vocabulary](../../backends/foundation_ui_wire/src/vocab/web.rs).
 3. Let the host display one focusable control and keep its focus across a named update.
 4. Send one named action for accepted input. Reject changes when the setting is locked.

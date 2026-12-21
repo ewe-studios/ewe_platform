@@ -33,6 +33,12 @@ use foundation_wireguard::native::overlay_connector::OverlayConnector;
 use foundation_wireguard::native::{WgConfig, WgHandle, WgNode};
 use foundation_wireguard::WgSeed;
 
+#[cfg(all(feature = "native-wireguard", feature = "deploy-cloudflare-cli"))]
+#[path = "wireguard_saved.rs"]
+mod saved;
+#[path = "wireguard_terminal.rs"]
+mod terminal;
+
 const CERT: &[u8] = include_bytes!("../../../foundation_netio/tests/fixtures/quic_cert.pem");
 const KEY: &[u8] = include_bytes!("../../../foundation_netio/tests/fixtures/quic_key.pem");
 const CA: &str = include_str!("../../../foundation_netio/tests/fixtures/quic_ca.pem");
@@ -187,6 +193,7 @@ async fn tls_control(
 ) -> (Running, TlsControl) {
     let files = NativeFs::new(state).expect("open the test registry");
     if enroll {
+        super::enrollment::bind_enrollment_storage(ctx, state).await;
         let server = Arc::new(
             EnrollmentServer::open(ctx.clone(), state, endpoint, EnrollmentConfig::default())
                 .await

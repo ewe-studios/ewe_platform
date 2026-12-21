@@ -42,6 +42,10 @@ custom = "measure"
 web = "machinery/position.rs"
 custom = "position"
 
+[behaviours.reveal_inline]
+web = "../foundation_wasm_jsruntime/runtimes/foundation-ui-behaviours.js"
+custom = "reveal_inline"
+
 [behaviours.scroll_lock]
 web = "machinery/scroll_lock.rs"
 id = 3

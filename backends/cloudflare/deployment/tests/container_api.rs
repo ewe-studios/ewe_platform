@@ -61,6 +61,228 @@ fn envelope(result: &str) -> String {
     format!(r#"{{"success":true,"errors":[],"messages":[],"result":{result}}}"#)
 }
 
+#[test]
+fn namespace_list_reads_null_diagnostics_from_cloudflare() {
+    let (address, server) = mock_server(vec![
+        (
+            403,
+            r#"{"success":true,"errors":null,"messages":null}"#.to_owned(),
+        ),
+        (
+            200,
+            r#"{"success":false,"errors":null,"messages":null}"#.to_owned(),
+        ),
+        (
+            200,
+            r#"{
+                "success": true,
+                "errors": null,
+                "messages": null,
+                "result": [{
+                    "id": "namespace-1",
+                    "name": "ewe-sandbox-SandboxDo",
+                    "script": "ewe-sandbox",
+                    "class": "SandboxDo",
+                    "use_sqlite": true
+                }],
+                "result_info": {"count": 1, "page": 1, "per_page": 100, "total_pages": 1}
+            }"#
+            .to_owned(),
+        ),
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(17, Some(3));
+    let application = container();
+    block_on_future(async move {
+        for status in [403, 200] {
+            let rejection = api
+                .verify_container_owner("ewe-sandbox", &application, "app-1")
+                .await
+                .expect_err("the failed namespace lookup");
+            assert!(
+                matches!(rejection, foundation_deployment_cloudflare::DeployError::Api {
+                status: actual_status,
+                ..
+            } if actual_status == status)
+            );
+        }
+        api.verify_container_owner("ewe-sandbox", &application, "app-1")
+            .await
+    })
+    .expect("the application binds to the listed namespace");
+
+    let requests = server.join().expect("the server thread");
+    assert_eq!(requests.len(), 4);
+    for request in &requests[..3] {
+        assert!(
+            request.starts_with("GET /accounts/account/workers/durable_objects/namespaces?page=1 ")
+        );
+    }
+    assert!(
+        requests[3].starts_with("GET /accounts/account/containers/applications?name=ewe-sandbox")
+    );
+}
+
+#[test]
+fn namespace_list_follows_reported_counts_across_pages() {
+    let first = r#"{
+        "success":true,"errors":null,"messages":null,
+        "result":[{"id":"other-namespace","script":"other-worker","class":"SandboxDo"}],
+        "result_info":{"page":1,"per_page":1,"count":1,"total_count":2}
+    }"#;
+    let second = r#"{
+        "success":true,"errors":null,"messages":null,
+        "result":[{"id":"namespace-1","script":"ewe-sandbox","class":"SandboxDo"}],
+        "result_info":{"page":2,"per_page":1,"count":1,"total_count":2}
+    }"#;
+    let repeated = second.replace("namespace-1", "other-namespace");
+    let (address, server) = mock_server(vec![
+        (200, first.to_owned()),
+        (200, second.to_owned()),
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+        (200, first.to_owned()),
+        (200, repeated),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(28, Some(3));
+    block_on_future(async move {
+        api.verify_container_owner("ewe-sandbox", &container(), "app-1")
+            .await
+            .expect("the application binds to the namespace on page two");
+        let error = api
+            .verify_container_owner("ewe-sandbox", &container(), "app-1")
+            .await
+            .expect_err("a repeated namespace identifier");
+        assert!(
+            matches!(error, foundation_deployment_cloudflare::DeployError::Conflict {
+            message,
+        } if message.contains("repeated a namespace identifier"))
+        );
+    });
+
+    let requests = server.join().expect("the server thread");
+    assert_eq!(requests.len(), 5);
+    assert!(
+        requests[0].starts_with("GET /accounts/account/workers/durable_objects/namespaces?page=1 ")
+    );
+    assert!(
+        requests[1].starts_with("GET /accounts/account/workers/durable_objects/namespaces?page=2 ")
+    );
+}
+
+#[test]
+fn namespace_list_rejects_invalid_counts_and_stops_on_empty_lists() {
+    use foundation_deployment_cloudflare::DeployError;
+
+    let cases = [
+        (
+            r#"{"page":1,"per_page":20,"count":0,"total_count":0}"#,
+            "namespace is missing",
+        ),
+        (
+            r#"{"page":1,"per_page":20,"count":0}"#,
+            "omitted namespace pagination",
+        ),
+        (
+            r#"{"page":2,"per_page":20,"count":0,"total_count":0}"#,
+            "inconsistent namespace pagination",
+        ),
+        (
+            r#"{"page":1,"per_page":0,"count":0,"total_count":0}"#,
+            "inconsistent namespace pagination",
+        ),
+        (
+            r#"{"page":1,"per_page":20,"count":1,"total_count":0}"#,
+            "inconsistent namespace pagination",
+        ),
+        (
+            r#"{"page":1,"per_page":20,"count":0,"total_count":1.5}"#,
+            "inconsistent namespace pagination",
+        ),
+        (
+            r#"{"page":1,"per_page":20,"count":0,"total_count":1}"#,
+            "inconsistent namespace pagination",
+        ),
+    ];
+    let responses = cases.iter().map(|(info, _)| {
+        (200, format!(r#"{{"success":true,"errors":null,"messages":null,"result":[],"result_info":{info}}}"#))
+    }).collect();
+    let (address, server) = mock_server(responses);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(29, Some(3));
+    block_on_future(async move {
+        for (_, expected) in cases {
+            let error = api
+                .verify_container_owner("ewe-sandbox", &container(), "app-1")
+                .await
+                .expect_err("the lookup must fail");
+            assert!(
+                matches!(error, DeployError::Conflict { message } if message.contains(expected))
+            );
+        }
+    });
+    let requests = server.join().expect("the server thread");
+    assert_eq!(requests.len(), cases.len());
+    for request in requests {
+        assert!(
+            request.starts_with("GET /accounts/account/workers/durable_objects/namespaces?page=1 ")
+        );
+    }
+}
+
+#[test]
+fn namespace_list_preserves_diagnostic_arrays_and_rejects_invalid_shapes() {
+    use foundation_deployment_cloudflare::generated::workers::{
+        DurableObjectsNamespaceListNamespacesResponse, DurableObjectsNamespaceListObjectsResponse,
+    };
+
+    let failed = r#"{
+        "success": false, "errors": [{"code": 7003, "message": "No route"}],
+        "messages": [{"code": 1000, "message": "Details"}], "result": null
+    }"#;
+    let response: DurableObjectsNamespaceListNamespacesResponse =
+        serde_json::from_str(failed).expect("diagnostic arrays");
+    assert!(!response.success);
+    assert_eq!(response.errors.expect("errors")[0]["code"], 7003);
+    assert_eq!(response.messages.expect("messages")[0]["code"], 1000);
+
+    for invalid in [
+        r#"{"success":true,"errors":{},"messages":null,"result":[]}"#,
+        r#"{"success":true,"errors":null,"messages":[1],"result":[]}"#,
+        r#"{"errors":null,"messages":null,"result":[]}"#,
+        r#"{"success":true,"errors":null,"messages":null,"result":{}}"#,
+        r#"{"success":true,"errors":null,"messages":null,"result":[],"result_info":[]}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<DurableObjectsNamespaceListNamespacesResponse>(invalid).is_err()
+        );
+    }
+    let null_diagnostics = r#"{"success":true,"errors":null,"messages":null,"result":[]}"#;
+    assert!(
+        serde_json::from_str::<DurableObjectsNamespaceListObjectsResponse>(null_diagnostics)
+            .is_err()
+    );
+}
+
 /// The full JSON of one container application.
 fn application(name: &str, image: &str) -> String {
     format!(
@@ -149,6 +371,16 @@ fn rollout(state: &str, image: &str) -> String {
 }
 
 fn update_image(responses: Vec<(u16, String)>) -> (bool, Vec<String>) {
+    let (result, requests) = update_image_result(responses);
+    (result.is_ok(), requests)
+}
+
+fn update_image_result(
+    responses: Vec<(u16, String)>,
+) -> (
+    Result<(), foundation_deployment_cloudflare::DeployError>,
+    Vec<String>,
+) {
     let (address, server) = mock_server(responses);
     let api = GeneratedCloudflareApi::new(
         HttpClientBuilder::new().build(),
@@ -166,7 +398,7 @@ fn update_image(responses: Vec<(u16, String)>) -> (bool, Vec<String>) {
         api.ensure_container_in(&ctx, "ewe-sandbox", &container(), "tag-2")
             .await
     });
-    (result.is_ok(), server.join().expect("the server thread"))
+    (result, server.join().expect("the server thread"))
 }
 
 #[test]
@@ -363,6 +595,52 @@ fn set_route_creates_the_route() {
     assert!(requests[0].starts_with("POST /zones/zone-1/workers/routes "));
     assert!(requests[0].contains(r#""pattern":"sandbox.example.com/*""#));
     assert!(requests[0].contains(r#""script":"ewe-sandbox""#));
+}
+
+#[test]
+fn route_read_denial_occurs_before_any_route_write() {
+    use foundation_deployment_cloudflare::deploy::DeployError;
+
+    let (address, server) = mock_server(vec![
+        (403, failed_envelope("[]")),
+        (200, envelope("[]")),
+        (
+            200,
+            envelope(
+                r#"{"id":"route-1","pattern":"sandbox.example.com/*","script":"ewe-sandbox"}"#,
+            ),
+        ),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(20, Some(3));
+    let route = Route {
+        pattern: "sandbox.example.com/*".into(),
+        zone: Some("zone-1".into()),
+    };
+    block_on_future(async move {
+        let denial = api
+            .set_route_tracked("ewe-sandbox", &route, None)
+            .await
+            .unwrap_err();
+        assert!(matches!(denial, DeployError::MutationRejected { source }
+            if matches!(*source, DeployError::Api { status: 403, .. })));
+        assert_eq!(
+            api.set_route_tracked("ewe-sandbox", &route, None)
+                .await
+                .unwrap(),
+            "route-1"
+        );
+    });
+    let requests = server.join().expect("the server thread");
+    assert!(requests[0].starts_with("GET /zones/zone-1/workers/routes "));
+    assert!(requests[1].starts_with("GET /zones/zone-1/workers/routes "));
+    assert!(requests[2].starts_with("POST /zones/zone-1/workers/routes "));
 }
 
 /// The traffic switch posts the version at 100 percent, then reads the account
@@ -640,4 +918,277 @@ fn delete_only_the_configured_script_and_accept_its_absence() {
             "DELETE /accounts/project-account/workers/scripts/owned-candidate-0123456789ab "
         ));
     }
+}
+
+#[test]
+fn provider_denials_keep_codes_and_hide_response_details() {
+    use foundation_deployment_cloudflare::generated::workers::CcImageRegistryCredentialsConfiguration;
+
+    let _pool = initialize_pool(25, Some(3));
+    let sensitive = "fixture-secret-in-provider-response";
+    let denial =
+        format!(r#"{{"success":false,"errors":[{{"code":10000,"message":"{sensitive}"}}]}}"#);
+    let (address, server) = mock_server(vec![
+        (403, denial.clone()),
+        (403, denial.clone()),
+        (401, denial),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new(sensitive),
+    );
+    let cases = block_on_future(async move {
+        [
+            (
+                api.put_secret("ewe-sandbox", "version", "EXAMPLE", &Secret::new(sensitive))
+                    .await
+                    .expect_err("the Worker secret write is denied"),
+                "write a Worker secret",
+                "ewe-sandbox",
+                403,
+            ),
+            (
+                api.ensure_container("ewe-sandbox", &container(), "tag")
+                    .await
+                    .expect_err("the container list is denied before create"),
+                "list container applications",
+                "ewe-sandbox",
+                403,
+            ),
+            (
+                api.registry_credentials(
+                    "registry.cloudflare.com",
+                    CcImageRegistryCredentialsConfiguration::default(),
+                )
+                .await
+                .expect_err("the registry credential request is denied"),
+                "generate container registry credentials",
+                "registry.cloudflare.com",
+                401,
+            ),
+        ]
+    });
+    for (error, operation, resource, status) in cases {
+        let text = error.to_string();
+        assert!(text.contains(&status.to_string()));
+        assert!(text.contains(operation));
+        assert!(text.contains("account account, Worker ewe-sandbox"));
+        assert!(text.contains(resource));
+        assert!(text.contains("10000"));
+        assert!(text.contains("then retry"));
+        assert!(!format!("{error:?}").contains(sensitive));
+    }
+    let requests = server.join().expect("join the API test server");
+    assert!(requests[0].starts_with("PUT /accounts/account/workers/scripts/ewe-sandbox/secrets "));
+    assert!(requests[1].starts_with("GET /accounts/account/containers/applications?"));
+    assert!(requests[2].starts_with(
+        "POST /accounts/account/containers/registries/registry.cloudflare.com/credentials "
+    ));
+}
+
+fn failed_envelope(result: &str) -> String {
+    format!(
+        r#"{{"success":false,"errors":[{{"code":10000,"message":"fake-sensitive-provider-field"}}],"messages":[],"result":{result}}}"#
+    )
+}
+
+#[test]
+fn confirmed_deployments_keep_their_ids_after_address_denial() {
+    use foundation_deployment_cloudflare::deploy::host::StagedWorker;
+    use foundation_deployment_cloudflare::deploy::DeployError;
+
+    let (address, server) = mock_server(vec![
+        (200, envelope(r#"{"id":"promoted-id"}"#)),
+        (403, failed_envelope(r#"{"subdomain":"example"}"#)),
+        (200, envelope(r#"{"subdomain":"example"}"#)),
+        (
+            200,
+            failed_envelope(r#"{"enabled":true,"previews_enabled":false}"#),
+        ),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(25, Some(3));
+    let (promotion_error, first_error) = block_on_future(async move {
+        let promotion_error = api
+            .promote("ewe-sandbox", "v1", None)
+            .await
+            .expect_err("the provider denied the address read after promotion");
+        let first_error = api
+            .activate_worker(
+                "ewe-sandbox",
+                StagedWorker::FirstDeployment(DeploymentId::new("first-id")),
+                None,
+            )
+            .await
+            .expect_err("the address enable response reports a failure");
+        (promotion_error, first_error)
+    });
+    for (error, expected, status) in [
+        (promotion_error, "promoted-id", 403),
+        (first_error, "first-id", 200),
+    ] {
+        let DeployError::PartialDeployment { deployment, source } = error else {
+            panic!("the error must preserve the confirmed deployment");
+        };
+        assert_eq!(deployment.as_str(), expected);
+        assert!(matches!(*source, DeployError::Api { status: value, .. } if value == status));
+        assert!(source.to_string().contains("10000"));
+        assert!(!format!("{source:?}").contains("fake-sensitive-provider-field"));
+    }
+    let requests = server.join().expect("join the API test server");
+    assert!(
+        requests[0].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/deployments ")
+    );
+    assert!(requests[1].starts_with("GET /accounts/account/workers/subdomain "));
+    assert!(requests[2].starts_with("GET /accounts/account/workers/subdomain "));
+    assert!(
+        requests[3].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/subdomain ")
+    );
+}
+
+#[test]
+fn failed_envelopes_stop_promotion_and_report_cleanup_failure() {
+    let (address, server) = mock_server(vec![
+        (200, failed_envelope(r#"{"id":"unconfirmed"}"#)),
+        (200, failed_envelope("null")),
+        (200, failed_envelope("null")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(25, Some(3));
+    let errors = block_on_future(async move {
+        [
+            api.promote("ewe-sandbox", "v1", None)
+                .await
+                .expect_err("promotion failed"),
+            api.delete_configured_script()
+                .await
+                .expect_err("candidate cleanup failed"),
+            api.rollback(&DeploymentId::new("owned"))
+                .await
+                .expect_err("rollback failed"),
+        ]
+    });
+    for (error, operation) in errors.iter().zip([
+        "promote the Worker version",
+        "delete a Worker candidate",
+        "delete the Worker deployment",
+    ]) {
+        assert!(error.to_string().contains(operation));
+        assert!(error.to_string().contains("10000"));
+        assert!(!format!("{error:?}").contains("fake-sensitive-provider-field"));
+    }
+    let requests = server.join().expect("join the API test server");
+    assert!(
+        requests[0].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/deployments ")
+    );
+    assert!(requests[1].starts_with("DELETE /accounts/account/workers/scripts/ewe-sandbox "));
+    assert!(requests[2]
+        .starts_with("DELETE /accounts/account/workers/scripts/ewe-sandbox/deployments/owned "));
+}
+
+#[test]
+fn explicit_rollout_rejections_fail_even_when_a_result_is_present() {
+    let active = rollout("progressing", "tag-2");
+    let list = format!("[{active}]");
+    let histories = [
+        (
+            vec![(200, failed_envelope(&list))],
+            "read the container rollouts",
+        ),
+        (
+            vec![(200, envelope("[]")), (201, failed_envelope(&active))],
+            "start the container rollout",
+        ),
+        (
+            vec![(200, envelope(&list)), (200, failed_envelope(&active))],
+            "check the container rollout",
+        ),
+    ];
+    for (history, operation) in histories {
+        let expected_requests = history.len() + 1;
+        let mut responses = vec![(200, list_with_application("ewe-sandbox", "tag-1"))];
+        responses.extend(history);
+        let (result, requests) = update_image_result(responses);
+        let error = result.expect_err("failed envelope must prevent using its result");
+        assert!(error.to_string().contains(operation), "{error}");
+        assert!(error.to_string().contains("10000"));
+        assert!(!format!("{error:?}").contains("fake-sensitive-provider-field"));
+        assert_eq!(requests.len(), expected_requests);
+    }
+}
+
+#[test]
+fn rollout_tracking_accepts_result_only_list_and_detail_responses() {
+    let list = format!(r#"{{"result":[{}]}}"#, rollout("progressing", "tag-2"));
+    let detail = format!(r#"{{"result":{}}}"#, rollout("completed", "tag-2"));
+    let (ok, requests) = update_image(vec![
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+        (200, list),
+        (200, detail),
+        (
+            200,
+            list_with_application("ewe-sandbox", "tag-2")
+                .replace(r#""healthy":0"#, r#""healthy":1"#),
+        ),
+    ]);
+    assert!(ok);
+    assert_eq!(requests.len(), 4);
+    assert!(requests.iter().all(|request| request.starts_with("GET ")));
+}
+
+#[test]
+fn worker_edit_and_response_use_the_published_shared_shape() {
+    use foundation_deployment_cloudflare::generated::shared::CreateWorkerRequestShape;
+    use foundation_deployment_cloudflare::generated::workers::{
+        EditWorkerRequest, UpdateWorkerRequest, WorkersWorker,
+    };
+
+    let published = CreateWorkerRequestShape::default();
+    let edit: EditWorkerRequest = published;
+    let update: UpdateWorkerRequest = edit;
+    let response: WorkersWorker = update;
+    assert_eq!(response.id, "");
+}
+
+#[test]
+fn create_worker_only_sends_address_controls_when_supplied() {
+    use foundation_deployment_cloudflare::generated::workers::{
+        CreateWorkerRequest, WorkersSandboxCreateSubdomain,
+    };
+    use serde_json::json;
+
+    let mut request = CreateWorkerRequest {
+        name: "fixture".into(),
+        subdomain: None,
+    };
+    assert_eq!(
+        serde_json::to_value(&request).unwrap(),
+        json!({ "name": "fixture" })
+    );
+    request.subdomain = Some(WorkersSandboxCreateSubdomain {
+        enabled: Some(false),
+        previews_enabled: Some(false),
+    });
+    assert_eq!(
+        serde_json::to_value(&request).unwrap(),
+        json!({
+            "name": "fixture",
+            "subdomain": { "enabled": false, "previews_enabled": false }
+        })
+    );
 }

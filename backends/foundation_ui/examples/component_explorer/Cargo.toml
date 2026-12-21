@@ -19,6 +19,7 @@ desktop-headless-acceptance = ["desktop", "server", "foundation_ui_native/deskto
 overlap-acceptance = ["server", "foundation_ui_native/test-infrastructure"]
 
 [dependencies]
+num-traits = "0.2.19"
 foundation_context.workspace = true
 foundation_errstacks.workspace = true
 foundation_i18n = { workspace = true, features = ["context"] }
@@ -40,6 +41,7 @@ foundation_ui_native = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+ewe_specs.workspace = true
 foundation_browser.workspace = true
 foundation_tasks.workspace = true
 foundation_core.workspace = true
@@ -65,6 +67,11 @@ name = "acceptance"
 path = "tests/acceptance/mod.rs"
 
 [[test]]
+name = "native_overlap"
+path = "tests/acceptance/native_overlap.rs"
+required-features = ["overlap-acceptance"]
+
+[[test]]
 name = "integration"
 path = "tests/integration/mod.rs"
 
@@ -79,6 +86,10 @@ required-features = ["desktop-acceptance"]
 name = "desktop_headless"
 path = "tests/desktop_headless/mod.rs"
 required-features = ["desktop-headless-acceptance"]
+
+[[test]]
+name = "controls_spec"
+path = "tests/controls_spec.rs"
 
 [lints]
 workspace = true

@@ -14,8 +14,8 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll};
 
 use foundation_compact::rng::Rng as _;
@@ -27,7 +27,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
 use futures::channel::{mpsc::UnboundedSender, oneshot};
-use futures::future::{BoxFuture, Either, Shared, select};
+use futures::future::{select, BoxFuture, Either, Shared};
 use futures::{FutureExt as _, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -39,17 +39,16 @@ use crate::shared::control::SandboxProvider;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
-use crate::shared::images::{IMAGE_SCHEMA, ImageManifest};
-use crate::shared::limits::ImageLimits;
+use crate::shared::images::{ImageManifest, IMAGE_SCHEMA};
 use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::unpack::UnpackOptions;
 
 use crate::native::artifacts::ArtifactStore;
-use crate::native::docker::api::{DockerApi, LABEL_IMPORT, create_body, is_not_found, map_error};
-use crate::native::images::ImageStore;
+use crate::native::docker::api::{create_body, is_not_found, map_error, DockerApi, LABEL_IMPORT};
 use crate::native::images::registry::{
-    LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions, digest_hex, layer_kind,
+    digest_hex, layer_kind, LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions,
 };
+use crate::native::images::ImageStore;
 use foundation_diskimage::{
     BuildRequest, Cancellation as DiskCancellation, Capacity, Compression, Layer, Limits,
 };
@@ -126,8 +125,7 @@ impl ImageSource {
 pub struct ImportOptions {
     /// The tag that the image gets, when the caller wants one.
     pub tag: Option<String>,
-    /// The size of the work image in mebibytes. `0` uses
-    /// [`ImageLimits::default_size_mib`].
+    /// The exact disk capacity in mebibytes. Use zero for automatic capacity.
     pub size_mib: u32,
     /// A start command that replaces the source's command.
     ///
@@ -143,7 +141,7 @@ impl Default for ImportOptions {
     fn default() -> Self {
         Self {
             tag: None,
-            size_mib: ImageLimits::default().default_size_mib,
+            size_mib: 0,
             cmd: None,
             env: Vec::new(),
             pull: true,
@@ -173,6 +171,8 @@ pub enum ImportProgress {
         /// The export bytes sent so far.
         bytes: u64,
     },
+    /// All required input is available. The importer can build the disk.
+    InputComplete,
     /// The importer writes the manifest and commits the image.
     Committing,
 }
@@ -202,12 +202,14 @@ pub struct ImportReport {
 /// The progress stream of one import.
 ///
 /// It ends after one [`ImportEvent::Done`]. The import itself runs on the
-/// valtron pool to its end, so dropping the stream stops the progress reports
-/// but never strands the temporary container (invariant I4).
+/// valtron pool. Dropping the stream rejects incomplete input and starts cleanup.
+/// An import with complete input continues without an observer.
 pub struct ImportStream {
     /// The events that the import sends.
     events: futures::channel::mpsc::UnboundedReceiver<ImportEvent>,
     cancel: Option<oneshot::Sender<()>>,
+    /// Closing this sender signals that the caller stopped observing.
+    _observer: oneshot::Sender<()>,
 }
 
 impl std::fmt::Debug for ImportStream {
@@ -300,9 +302,8 @@ impl ImageImporter {
 
     /// Imports one source and returns its report.
     ///
-    /// The import runs on the valtron pool, so a caller that drops this future
-    /// still lets the import finish and remove its temporary container
-    /// (invariant I4). The result is then lost.
+    /// After the importer receives all required input, dropping this future
+    /// ends the wait and lets the importer finish.
     ///
     /// # Errors
     /// The typed error of the failed step (feature 13, section 6.2).
@@ -322,9 +323,8 @@ impl ImageImporter {
 
     /// Imports one source and reports its progress.
     ///
-    /// The import runs on the valtron pool. A caller that drops the stream
-    /// loses the progress values; the import still finishes and removes its
-    /// temporary container.
+    /// The import runs on the valtron pool. Dropping the stream rejects
+    /// incomplete input. After input is complete, the import continues.
     #[must_use]
     pub fn import_with_progress(
         &self,
@@ -336,6 +336,8 @@ impl ImageImporter {
         // error instead of a stream that ends with no result.
         let on_failure = sender.clone();
         let (cancel, cancelled) = oneshot::channel();
+        let (observer, disconnected) = oneshot::channel();
+        let disconnected = disconnected.map(|_| ()).boxed().shared();
         let cancelled = async move {
             if cancelled.await.is_err() {
                 std::future::pending::<()>().await;
@@ -345,7 +347,11 @@ impl ImageImporter {
         .shared();
         let importer = self.clone();
         let future = async move {
-            let sink = ProgressSink(sender.clone(), cancelled);
+            let sink = ProgressSink {
+                events: sender.clone(),
+                cancelled,
+                disconnected,
+            };
             let result = importer.import_inner(source, options, sink).await;
             let _ = sender.unbounded_send(ImportEvent::Done(Box::new(result)));
         };
@@ -362,6 +368,7 @@ impl ImageImporter {
         ImportStream {
             events,
             cancel: Some(cancel),
+            _observer: observer,
         }
     }
 
@@ -374,41 +381,83 @@ impl ImageImporter {
     ) -> SandboxResult<ImportReport> {
         let native_files = files(&self.ctx)?;
         progress.progress(ImportProgress::Identifying);
-        let identified = self.identify(source, &options, &progress).await?;
+        let identified = if matches!(source, ImageSource::Tar(_)) {
+            self.identify(source, &options, &progress).await?
+        } else {
+            progress
+                .wait_for_observer(self.identify(source, &options, &progress))
+                .await??
+        };
 
-        let size_mib = self.size_mib(&options);
-        let key = image_key(&identified.identity, identified.arch, size_mib);
+        let image_limits = &self.host.config.image_limits;
+        let key = if options.size_mib == 0 {
+            key_with_capacity(
+                &identified.identity,
+                identified.arch,
+                &format!(
+                    "auto:{}:{}",
+                    image_limits.default_size_mib, image_limits.auto_reserve_bytes
+                ),
+            )
+        } else {
+            image_key(&identified.identity, identified.arch, options.size_mib)
+        };
 
-        // Step 2: the cache. A hit sets the tag and starts nothing.
-        if let Some(manifest) = self.store.manifest_of(&key).await {
+        let tag_record = options
+            .tag
+            .as_deref()
+            .map(|tag| {
+                self.store
+                    .import_tag_bytes(&key, tag, options.cmd.as_deref())
+                    .map(|record| (tag, record))
+            })
+            .transpose()?;
+        // A cache hit never opens an export stream.
+        let mut report = if let Some(manifest) = self.store.manifest_of(&key).await {
             progress.check_cancelled()?;
             progress.progress(ImportProgress::CacheHit);
-            if let Some(tag) = &options.tag {
-                self.store.set_tag(&key, tag).await?;
-            }
-            return Ok(ImportReport {
-                image: reference_for(&key, options.tag.as_deref()),
+            ImportReport {
+                image: ImageRef::Key(key.clone()),
                 manifest,
                 dropped_config: identified.dropped,
                 cached: true,
-            });
-        }
+            }
+        } else {
+            // The temporary container comes first so every later failure removes it.
+            let mut fill = Fill::new();
+            let outcome = self
+                .run_fill(&identified, &options, &key, &mut fill, &progress)
+                .await;
+            fill.remove_container().await;
+            if outcome.is_err() {
+                fill.discard(&native_files).await;
+            } else if let SourcePlan::Oci(plan) = &identified.plan {
+                self.prune_registry_cache(plan).await;
+            }
+            outcome?
+        };
 
-        // Step 3: open the export stream. The temporary container comes first,
-        // so a failure in a later step still removes it.
-        let mut fill = Fill::new();
-        let outcome = self
-            .run_fill(&identified, &options, size_mib, &key, &mut fill, &progress)
-            .await;
-
-        // Step 6: remove the temporary container on every path.
-        fill.remove_container().await;
-        if outcome.is_err() {
-            fill.discard(&native_files).await;
-        } else if let SourcePlan::Oci(plan) = &identified.plan {
-            self.prune_registry_cache(plan).await;
+        match (tag_record, options.cmd) {
+            (Some((tag, record)), command) => {
+                let command = self
+                    .store
+                    .publish_import_tag(&key, tag, record, command)
+                    .await?;
+                report.image = ImageRef::Tag(tag.to_owned());
+                if let Some(command) = command {
+                    report.manifest.cmd = Some(command);
+                }
+            }
+            (None, Some(command)) if report.manifest.cmd.as_ref() != Some(&command) => {
+                return Err(SandboxError::InvalidSpec {
+                    field: "tag".into(),
+                    reason: "a different command on a cached image requires an explicit tag".into(),
+                }
+                .into());
+            }
+            _ => {}
         }
-        outcome
+        Ok(report)
     }
 
     /// Steps 3 to 5: open the source, fill the work image, commit it.
@@ -416,18 +465,17 @@ impl ImageImporter {
         &self,
         identified: &Identified,
         options: &ImportOptions,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
     ) -> SandboxResult<ImportReport> {
         if let SourcePlan::Oci(plan) = &identified.plan {
             return self
-                .fill_oci(identified, plan, size_mib, key, fill, progress, options)
+                .fill_oci(identified, plan, key, fill, progress, options)
                 .await;
         }
         let layers = self.open_layers(identified, fill, progress).await?;
-        self.build_and_commit(layers, identified, options, size_mib, key, fill, progress)
+        self.build_and_commit(layers, identified, options, key, fill, progress)
             .await
     }
 
@@ -441,7 +489,6 @@ impl ImageImporter {
         &self,
         identified: &Identified,
         plan: &OciPlan,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
@@ -451,20 +498,23 @@ impl ImageImporter {
         let max_archive = self.host.config.image_limits.max_archive_bytes;
         for (descriptor, kind) in &plan.layers {
             let mut reported = 0_u64;
-            let path = plan
-                .client
-                .fetch_blob(&plan.reference, descriptor, &mut |done| {
-                    // One progress value per MiB, so a large layer does not
-                    // fill the stream with one value for each chunk.
-                    if done.saturating_sub(reported) >= PROGRESS_STEP {
-                        reported = done;
-                        progress.progress(ImportProgress::Pulling {
-                            done,
-                            total: Some(descriptor.size),
-                        });
-                    }
-                })
-                .await?;
+            let mut on_progress = |done: u64| {
+                // Report each mebibyte to keep the event queue small.
+                if done.saturating_sub(reported) >= PROGRESS_STEP {
+                    reported = done;
+                    progress.progress(ImportProgress::Pulling {
+                        done,
+                        total: Some(descriptor.size),
+                    });
+                }
+            };
+            let path = progress
+                .wait_for_observer(plan.client.fetch_blob(
+                    &plan.reference,
+                    descriptor,
+                    &mut on_progress,
+                ))
+                .await??;
             progress.progress(ImportProgress::Pulling {
                 done: descriptor.size,
                 total: Some(descriptor.size),
@@ -486,7 +536,7 @@ impl ImageImporter {
                 compression,
             ));
         }
-        self.build_and_commit(layers, identified, options, size_mib, key, fill, progress)
+        self.build_and_commit(layers, identified, options, key, fill, progress)
             .await
     }
 
@@ -501,10 +551,15 @@ impl ImageImporter {
                 let (reader, compression) = self.file_layer(path).await?;
                 Ok(vec![Layer::new(reader, compression)])
             }
-            SourcePlan::Docker { name } => {
+            SourcePlan::Docker {
+                name,
+                needs_export_command,
+            } => {
                 let api = self.docker()?;
                 let container = ContainerConfig {
                     image: Some(name.clone()),
+                    // Docker requires a command even when the export container stays stopped.
+                    cmd: needs_export_command.then(|| vec!["/bin/false".to_string()]),
                     labels: Some(json!({ LABEL_IMPORT: "1" })),
                     ..ContainerConfig::default()
                 };
@@ -515,12 +570,17 @@ impl ImageImporter {
                 };
                 let body = create_body(container, host);
                 let container_name = format!("ewe-import-{}", self.random_name()?);
+                progress.check_observer()?;
+                // Wait for the identifier so cleanup can remove the container.
                 let created = api
                     .create_container(&body, Some(&container_name))
                     .await
                     .map_err(map_error)?;
                 fill.container = Some((Arc::clone(api), created.id.clone()));
-                let export = api.container_export(&created.id).await.map_err(map_error)?;
+                let export = progress
+                    .wait_for_observer(api.container_export(&created.id))
+                    .await?
+                    .map_err(map_error)?;
                 let (path, stage) = self.store.create_builder_output().await?;
                 fill.stages.push(stage);
                 let spool = path.with_file_name("layer.tar");
@@ -556,23 +616,29 @@ impl ImageImporter {
         layers: Vec<Layer>,
         identified: &Identified,
         options: &ImportOptions,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
     ) -> SandboxResult<ImportReport> {
+        progress.progress(ImportProgress::InputComplete);
         let (output, stage) = self.store.create_builder_output().await?;
         fill.stages.push(stage);
         fill.work = Some(output.clone());
-        let capacity_bytes = u64::from(size_mib)
-            .checked_mul(1024 * 1024)
-            .ok_or_else(|| SandboxError::InvalidSpec {
-                field: "size_mib".into(),
-                reason: "the requested image capacity overflows bytes".into(),
-            })?;
+        let image_limits = &self.host.config.image_limits;
+        let (capacity, capacity_bytes) = if options.size_mib == 0 {
+            (
+                Capacity::Automatic {
+                    reserve_bytes: image_limits.auto_reserve_bytes,
+                },
+                u64::from(image_limits.default_size_mib) * 1024 * 1024,
+            )
+        } else {
+            let bytes = u64::from(options.size_mib) * 1024 * 1024;
+            (Capacity::Exact { bytes }, bytes)
+        };
         let limits = Limits::default()
             .with_capacity_bytes(capacity_bytes)
-            .with_expanded_bytes(self.host.config.image_limits.max_archive_bytes);
+            .with_expanded_bytes(image_limits.max_archive_bytes);
         let cancellation = DiskCancellation::default();
         let verify_cancelled = Arc::new(AtomicBool::new(false));
         let verifier_cancelled = Arc::clone(&verify_cancelled);
@@ -583,9 +649,7 @@ impl ImageImporter {
             BuildRequest {
                 layers,
                 output: output.clone(),
-                capacity: Capacity::Exact {
-                    bytes: capacity_bytes,
-                },
+                capacity,
                 limits: limits.clone(),
                 cancellation: cancellation.clone(),
             },
@@ -605,19 +669,15 @@ impl ImageImporter {
         result.map_err(|error| {
             map_diskimage_error(
                 error,
-                size_mib,
-                self.host.config.image_limits.max_archive_bytes,
+                options.size_mib,
+                capacity_bytes,
+                image_limits.max_archive_bytes,
             )
         })?;
         progress.progress(ImportProgress::Committing);
         let image = self
             .store
-            .commit_keyed(
-                output,
-                identified.manifest.clone(),
-                options.tag.as_deref(),
-                key.into(),
-            )
+            .commit_keyed(output, identified.manifest.clone(), None, key.into())
             .await?;
         fill.work = None;
         let manifest = self
@@ -714,11 +774,16 @@ impl ImageImporter {
                 let image_id = inspect.id.clone().unwrap_or_default();
                 let identity = format!("docker:{name}@{image_id}");
                 let config = inspect.config.clone().unwrap_or_default();
+                let needs_export_command = config.entrypoint.as_ref().is_none_or(Vec::is_empty)
+                    && config.cmd.as_ref().is_none_or(Vec::is_empty);
                 let (manifest, dropped) = config_to_manifest(&config, options, arch, &identity);
                 Ok(Identified {
                     identity,
                     arch,
-                    plan: SourcePlan::Docker { name },
+                    plan: SourcePlan::Docker {
+                        name,
+                        needs_export_command,
+                    },
                     manifest,
                     dropped,
                 })
@@ -739,8 +804,7 @@ impl ImageImporter {
             ImageSource::Alpine(version) => {
                 check_alpine_version(&version)?;
                 let arch = GuestArch::host();
-                let artifacts =
-                    ArtifactStore::new(self.ctx.clone(), self.host.config.cache_dir.clone());
+                let artifacts = ArtifactStore::new(self.ctx.clone(), self.store.cache_dir().into());
                 let path = artifacts.alpine_rootfs_archive(arch).await?;
                 let hash = hash_output(files(&self.ctx)?.as_ref(), &path).await?.0;
                 let identity = format!("alpine:{hash}");
@@ -766,7 +830,7 @@ impl ImageImporter {
         size_mib: u32,
     ) -> SandboxResult<ImageManifest> {
         use crate::shared::release_catalog::{
-            RELEASE_PYTHON_OCI, ReleaseGuest, release_python_platform_digest,
+            release_python_platform_digest, ReleaseGuest, RELEASE_PYTHON_OCI,
         };
 
         let options = ImportOptions {
@@ -832,7 +896,7 @@ impl ImageImporter {
         let client = RegistryClient::new(
             self.ctx.clone(),
             files(&self.ctx)?,
-            self.host.config.cache_dir.clone(),
+            self.store.cache_dir().into(),
             self.registry.clone(),
         );
         let resolved = client.resolve_manifest(&reference).await?;
@@ -898,15 +962,6 @@ impl ImageImporter {
         })
     }
 
-    /// The resolved image size in mebibytes.
-    fn size_mib(&self, options: &ImportOptions) -> u32 {
-        if options.size_mib == 0 {
-            self.host.config.image_limits.default_size_mib
-        } else {
-            options.size_mib
-        }
-    }
-
     /// A fresh random name for one temporary container.
     fn random_name(&self) -> SandboxResult<String> {
         let rng = self.ctx.rng();
@@ -961,7 +1016,10 @@ struct Identified {
 /// How one source gives its file tree.
 enum SourcePlan {
     /// A container of the local Docker daemon.
-    Docker { name: String },
+    Docker {
+        name: String,
+        needs_export_command: bool,
+    },
     /// A tar file on the host.
     File { path: PathBuf },
     /// A container image in a registry (feature 15).
@@ -1036,15 +1094,19 @@ impl Fill {
 
 /// The import reports progress and accepts an explicit cancellation request.
 #[derive(Clone)]
-struct ProgressSink(UnboundedSender<ImportEvent>, Shared<BoxFuture<'static, ()>>);
+struct ProgressSink {
+    events: UnboundedSender<ImportEvent>,
+    cancelled: Shared<BoxFuture<'static, ()>>,
+    disconnected: Shared<BoxFuture<'static, ()>>,
+}
 
 impl ProgressSink {
     fn progress(&self, progress: ImportProgress) {
-        let _ = self.0.unbounded_send(ImportEvent::Progress(progress));
+        let _ = self.events.unbounded_send(ImportEvent::Progress(progress));
     }
 
     fn check_cancelled(&self) -> SandboxResult<()> {
-        if self.1.clone().now_or_never().is_some() {
+        if self.cancelled.clone().now_or_never().is_some() {
             return Err(import_cancelled());
         }
         Ok(())
@@ -1057,7 +1119,7 @@ impl ProgressSink {
         verify_cancelled: Arc<AtomicBool>,
     ) -> SandboxResult<Result<T, foundation_diskimage::BuildError>> {
         let operation = Box::pin(operation);
-        match select(self.1.clone(), operation).await {
+        match select(self.cancelled.clone(), operation).await {
             Either::Left(((), operation)) => {
                 cancellation.cancel();
                 verify_cancelled.store(true, Ordering::Release);
@@ -1072,15 +1134,43 @@ impl ProgressSink {
         }
     }
 
+    fn check_observer(&self) -> SandboxResult<()> {
+        if self.disconnected.clone().now_or_never().is_some() {
+            return Err(import_disconnected());
+        }
+        Ok(())
+    }
+
+    async fn wait_for_observer<T>(
+        &self,
+        operation: impl std::future::Future<Output = T>,
+    ) -> SandboxResult<T> {
+        match select(self.disconnected.clone(), Box::pin(operation)).await {
+            Either::Left(_) => Err(import_disconnected()),
+            Either::Right((result, _)) => Ok(result),
+        }
+    }
+
     async fn wait_for_source<T>(
         &self,
         operation: impl std::future::Future<Output = T>,
     ) -> SandboxResult<T> {
-        match select(self.1.clone(), Box::pin(operation)).await {
-            Either::Left(_) => Err(import_cancelled()),
-            Either::Right((result, _)) => Ok(result),
-        }
+        self.wait_for_observer(async {
+            match select(self.cancelled.clone(), Box::pin(operation)).await {
+                Either::Left(_) => Err(import_cancelled()),
+                Either::Right((result, _)) => Ok(result),
+            }
+        })
+        .await?
     }
+}
+
+fn import_disconnected() -> ErrorTrace<SandboxError> {
+    SandboxError::Io {
+        op: "import image".into(),
+        message: "the observer disconnected before the import received all input".into(),
+    }
+    .into()
 }
 
 fn import_cancelled() -> ErrorTrace<SandboxError> {
@@ -1094,6 +1184,7 @@ fn import_cancelled() -> ErrorTrace<SandboxError> {
 fn map_diskimage_error(
     error: foundation_diskimage::BuildError,
     size_mib: u32,
+    capacity_bytes: u64,
     max_archive_bytes: u64,
 ) -> ErrorTrace<SandboxError> {
     match error {
@@ -1115,8 +1206,12 @@ fn map_diskimage_error(
             .into()
         }
         foundation_diskimage::BuildError::Space => SandboxError::ArtifactTooLarge {
-            limit: u64::from(size_mib) * 1024 * 1024,
-            message: format!("the image needs more than size_mib = {size_mib}; pass a larger size"),
+            limit: capacity_bytes,
+            message: if size_mib == 0 {
+                format!("the automatically sized image exceeds the configured limit of {capacity_bytes} bytes")
+            } else {
+                format!("the image needs more than size_mib = {size_mib}; pass a larger size")
+            },
         }
         .into(),
         foundation_diskimage::BuildError::Cancelled => import_cancelled(),
@@ -1314,6 +1409,10 @@ async fn spool_docker_export(
 /// first 32 hexadecimal characters.
 #[must_use]
 pub fn image_key(identity: &str, arch: GuestArch, size_mib: u32) -> String {
+    key_with_capacity(identity, arch, &size_mib.to_string())
+}
+
+fn key_with_capacity(identity: &str, arch: GuestArch, capacity: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(KEY_PREFIX.as_bytes());
     hasher.update(b"\n");
@@ -1321,7 +1420,7 @@ pub fn image_key(identity: &str, arch: GuestArch, size_mib: u32) -> String {
     hasher.update(b"\n");
     hasher.update(arch.as_str().as_bytes());
     hasher.update(b"\n");
-    hasher.update(size_mib.to_string().as_bytes());
+    hasher.update(capacity.as_bytes());
     hex_lower(&hasher.finalize())[..32].to_string()
 }
 
@@ -1499,14 +1598,6 @@ fn check_alpine_version(version: &str) -> SandboxResult<()> {
             reason: format!("Alpine {version} is unavailable. Use {pinned} or {short}."),
         }
         .into())
-    }
-}
-
-/// The reference that one import returns.
-fn reference_for(key: &str, tag: Option<&str>) -> ImageRef {
-    match tag {
-        Some(tag) => ImageRef::Tag(tag.to_string()),
-        None => ImageRef::Key(key.to_string()),
     }
 }
 

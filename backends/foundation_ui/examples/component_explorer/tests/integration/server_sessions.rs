@@ -27,6 +27,54 @@ use foundation_ui_wire::{
 
 use super::named;
 
+mod attachment;
+mod editors;
+mod live;
+
+struct Panel {
+    server: SessionServer,
+    connection: Connection,
+    view: RefStore,
+    frame: Vec<u8>,
+}
+
+impl Panel {
+    async fn open(name: &str) -> Self {
+        let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+        let connection = Connection::stateless(
+            ClientCaps::native_current(Platform::Desktop),
+            MountSurface::Native,
+            7,
+        );
+        let mut view = RefStore::new();
+        assert!(view.receive(
+            &server
+                .dispatch(&connection, "server:component_catalog", None)
+                .await
+        ));
+        let frame = named_action_at(&server, &connection, &view, name).await;
+        assert!(view.receive(&frame));
+        Self {
+            server,
+            connection,
+            view,
+            frame,
+        }
+    }
+
+    async fn tap(&mut self, name: &str) {
+        self.frame = signed_panel_tap(
+            &self.server,
+            &self.connection,
+            &self.frame,
+            &self.view,
+            name,
+        )
+        .await;
+        assert!(self.view.receive(&self.frame), "Apply {name}");
+    }
+}
+
 struct SessionServer {
     ctx: Ctx,
     dispatcher: Dispatcher,
@@ -230,6 +278,63 @@ async fn a_browser_catalog_replaces_the_mounted_settings_view() {
     assert_eq!(error_code(&reply), ErrorCode::InvalidInput);
 }
 
+#[valtron_test]
+async fn direct_native_language_route_returns_to_stories() {
+    use component_explorer::{language, server as explorer};
+    use foundation_ui_http::{
+        http::{SimpleHeader, SimpleHeaders, SimpleIncomingRequest, Status},
+        MediaHtmlRoute, ViewRequest,
+    };
+
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let mut startup = RefStore::new();
+    assert!(startup.receive(&server.action("server:component_catalog", None).await));
+    assert_eq!(
+        named(&startup, "catalog-components")["props"]["CHECKED"],
+        "true"
+    );
+
+    let case = language::CASES[0];
+    let route = MediaHtmlRoute::new(move |request: ViewRequest| async move {
+        explorer::case_content(&request, case)
+    })
+    .with_mounted_view(explorer::capture_native_mount);
+    let ctx = server.ctx.fork();
+    ctx.store(ClientCaps::native_current(Platform::Ios));
+    let request = SimpleIncomingRequest::builder()
+        .with_parsed_url("/language/focused-command")
+        .with_headers(SimpleHeaders::from([(
+            SimpleHeader::ACCEPT,
+            vec!["application/vnd.ewe.frame".into()],
+        )]))
+        .build()
+        .unwrap();
+    let (status, _, body) = route.respond(&ctx, request).await.unwrap().into_parts();
+    assert_eq!(status, Status::OK);
+    let mut frame = Vec::new();
+    body.unwrap().write_body(&mut frame).unwrap();
+    let mut view = RefStore::new();
+    assert!(view.receive(&frame));
+    assert_eq!(named(&view, "file-command")["text"], "File");
+
+    let ios = Connection::stateless(
+        ClientCaps::native_current(Platform::Ios),
+        MountSurface::Native,
+        7,
+    );
+    let french = named_action_at(&server, &ios, &view, "language-fr").await;
+    assert!(view.receive(&french));
+    assert_eq!(named(&view, "file-command")["text"], "Fichier");
+
+    let returned = named_action_at(&server, &ios, &view, "show-catalog").await;
+    assert!(view.receive(&returned));
+    assert_eq!(named(&view, "catalog-stories")["props"]["CHECKED"], "true");
+    let next = named_action_at(&server, &ios, &view, "missing-command").await;
+    assert!(view.receive(&next));
+    assert_eq!(named(&view, "file-command")["text"], "File");
+    assert_eq!(named(&view, "photo-counter")["text"], "Photo 2 sur 5");
+}
+
 #[cfg(feature = "desktop")]
 #[valtron_test]
 async fn desktop_forwards_signed_switch_state_after_a_named_update() {
@@ -420,6 +525,75 @@ async fn a_token_collision_never_evicts_the_existing_document() {
     let collision = server.action("server:component_catalog", None).await;
     assert_eq!(error_code(&collision), ErrorCode::InvalidInput);
     server.expect_open(&first).await;
+}
+
+#[valtron_test]
+async fn catalog_panel_availability_follows_the_receiving_client() {
+    use foundation_ui_wire::vocab::VOCABULARY_VERSION;
+
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    for (surface, platform, version, slider_available, drawing_available) in [
+        (
+            MountSurface::Web,
+            Platform::Web,
+            VOCABULARY_VERSION,
+            true,
+            true,
+        ),
+        (MountSurface::Web, Platform::Web, 16, false, false),
+        (
+            MountSurface::Native,
+            Platform::Desktop,
+            VOCABULARY_VERSION,
+            true,
+            true,
+        ),
+        (MountSurface::Native, Platform::Desktop, 16, false, false),
+    ] {
+        let caps = ClientCaps {
+            vocabulary_version: version,
+            ..ClientCaps::native_current(platform)
+        };
+        let connection = Connection::stateless(caps, surface, 7);
+        let reply = server
+            .dispatch(&connection, "server:component_catalog", None)
+            .await;
+        let mut view = RefStore::new();
+        assert!(view.receive(&reply));
+        let snapshot: serde_json::Value = serde_json::from_str(&view.snapshot_json()).unwrap();
+        let nodes = snapshot["nodes"].as_array().unwrap();
+        let menu = nodes
+            .iter()
+            .find(|node| node["props"]["ID"] == "Menu")
+            .unwrap();
+        assert_eq!(menu["actions"]["TAP"], "server:select_explorer_panel");
+        for (panel, available) in [("Slider", slider_available), ("Icon", drawing_available)] {
+            let control = nodes.iter().find(|node| node["props"]["ID"] == panel);
+            let notice_id = format!("gallery-client-notice-{panel}");
+            let notice = nodes.iter().find(|node| node["props"]["ID"] == notice_id);
+            if available {
+                let control = control.unwrap_or_else(|| panic!("{panel} on {surface:?} {version}"));
+                assert_eq!(control["actions"]["TAP"], "server:select_explorer_panel");
+                assert!(notice.is_none(), "{panel} on {surface:?} {version}");
+            } else {
+                let notice = notice.unwrap_or_else(|| panic!("{panel} on {surface:?} {version}"));
+                assert_eq!(notice["text"], "Update this client to try this component.");
+                assert!(control.is_none(), "{panel} on {surface:?} {version}");
+            }
+        }
+        if slider_available {
+            assert!(
+                nodes.iter().any(|node| {
+                    node["props"]["ID"] == "gallery-slider-logarithmic"
+                        && node["props"]["RANGE_MAX"] == "400"
+                        && node["props"]["RANGE_MIN"] == "25"
+                        && node["props"]["RANGE_STEP"] == "5"
+                        && node["props"]["SLIDER_SCALE"] == "logarithmic"
+                }),
+                "Slider range on {surface:?} {version}"
+            );
+        }
+    }
 }
 
 #[valtron_test]
@@ -660,5 +834,51 @@ async fn server_collection_interrupt_and_message_panels_open_all_twenty_eight_de
         let restored = named_action(&server, &view, "panel-back").await;
         assert!(view.receive(&restored), "Return from {key}");
         named(&view, &format!("gallery-card-{key}"));
+    }
+}
+
+// The Info example has no command. Loading changes only its visual content.
+#[valtron_test]
+async fn signed_info_icon_restores_after_loading() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    let mut frame = named_action(&server, &view, "Button").await;
+    assert!(view.receive(&frame));
+    let connection = Connection::stateless(
+        ClientCaps::native_current(Platform::Desktop),
+        MountSurface::Native,
+        7,
+    );
+    for (step, loading) in [false, true, false].into_iter().enumerate() {
+        if step > 0 {
+            let option = named(&view, "button-option-loading");
+            let action = option["actions"]["TAP"]
+                .as_str()
+                .expect("Loading accepts a tap");
+            assert_eq!(action, "server:activate_explorer_button");
+            let mut event = signed_field_input(&frame, &view, "button-option-loading");
+            event.event_name = "tap".into();
+            event.value = option["props"]["VALUE"].as_str().unwrap().into();
+            frame = server
+                .dispatch_request(&connection, signed_action(action, event))
+                .await;
+            assert!(view.receive(&frame));
+        }
+        let info = named(&view, "icon-button-secondary");
+        assert_eq!(info["kind"], "BUTTON");
+        assert_eq!(info["props"]["ENABLED"], "true");
+        assert_eq!(info["props"]["A11Y_LABEL"], "Info");
+        assert!(info["actions"]["TAP"].is_null(), "Info has no command");
+        let snapshot: serde_json::Value = serde_json::from_str(&view.snapshot_json()).unwrap();
+        let nodes = snapshot["nodes"].as_array().unwrap();
+        let count = |name: &str| {
+            nodes
+                .iter()
+                .filter(|node| node["props"]["ID"] == name)
+                .count()
+        };
+        assert_eq!(count("icon-button-secondary-glyph"), usize::from(!loading));
+        assert_eq!(count("icon-button-secondary-busy"), usize::from(loading));
     }
 }

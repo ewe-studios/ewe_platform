@@ -1,6 +1,4 @@
-use std::future::poll_fn;
 use std::sync::Arc;
-use std::task::Poll;
 
 use foundation_core::valtron::valtron_test;
 use foundation_ui_runtime::action::{
@@ -22,13 +20,13 @@ use super::support::{test_ctx, WALL};
 #[foundation_ui_runtime::action(host)]
 async fn toggle(ctx: &Context, event: Interaction<bool>) -> ActionResult {
     let mut waiting = true;
-    poll_fn(|task| {
+    std::future::poll_fn(|task| {
         if waiting {
             waiting = false;
             task.waker().wake_by_ref();
-            Poll::Pending
+            std::task::Poll::Pending
         } else {
-            Poll::Ready(())
+            std::task::Poll::Ready(())
         }
     })
     .await;

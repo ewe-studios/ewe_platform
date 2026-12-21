@@ -37,6 +37,7 @@ pub struct ContainerControlService {
     /// Runs the exec input and timeout futures on the host coroutine (#1404).
     spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
     guest_route: Option<GuestRoute>,
+    guest_port: Option<u16>,
 }
 
 impl ContainerControlService {
@@ -55,6 +56,7 @@ impl ContainerControlService {
             calls,
             spawn: None,
             guest_route: None,
+            guest_port: None,
         }
     }
 
@@ -76,6 +78,7 @@ impl ContainerControlService {
         provider: Arc<dyn SandboxProvider>,
         config: Arc<CloudflareConfig>,
     ) -> Self {
+        self.guest_port = Some(config.slave_port);
         if config.guest_service.is_some() {
             self.guest_route = Some(GuestRoute {
                 sandbox,
@@ -205,6 +208,9 @@ impl ContainerService for ContainerControlService {
         req: Request<ContainerFetchRequest>,
     ) -> ConnectResult<Pin<Box<dyn Stream<Item = ConnectResult<ContainerFetchEvent>> + Send>>> {
         let mut request = req.into_message();
+        request.request.headers.retain(|(key, _)| {
+            !key.eq_ignore_ascii_case(crate::shared::rpc::slave::BACKGROUND_OWNER_HEADER)
+        });
         if request.request.path == crate::shared::rpc::guest_services::procedure::FETCH {
             let route = self
                 .guest_route
@@ -214,6 +220,8 @@ impl ContainerService for ContainerControlService {
                 .authorize(&mut request)
                 .await
                 .map_err(|error| self.connect_error(&error))?;
+        } else if self.guest_port == Some(request.port) {
+            return Err(self.connect_error(&SandboxError::Unauthorized.into()));
         }
         let handle = self.handle(&request.container_id).await?;
         let response = handle

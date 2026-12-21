@@ -45,7 +45,7 @@ Build the image and give the runtime manifest to the project provisioning comman
 
 ```sh
 docker build --platform linux/amd64 -t ewe-python-project:local .
-ewe_sandbox deploy cloudflare --name ewe-python-project \
+ewe_sandbox deploy cloudflare --name ewe-python-project --email alice@example.com \
   --worker-main /path/to/sandbox_worker/build/index.js \
   --guest-image ewe-python-project:local \
   --token-file /path/to/private/control-token \
@@ -53,7 +53,20 @@ ewe_sandbox deploy cloudflare --name ewe-python-project \
 ```
 
 The deployment command publishes the prepared container and records its base and approved commands.
-This command verifies the bearer control plane. The current named client requires Cloudflare Access.
+The command reserves the Worker name before the upload. A competing creation stops before it publishes an image or script.
+After a failure, the command checks its new Worker by identifier and releases it only if it has no deployment.
+If the name is occupied, check the account with its administrator. Do not delete a Worker by name.
+The creation email binds the owner to the plane. The command verifies that identity through the bearer control plane.
+Set `CLOUDFLARE_ACCOUNT_ID` for the deployment account. Use `--account-id ID` to override it for this creation.
+Use the returned address and the private bearer file for direct commands.
+To use a local alias, register that same address and token file on your client.
+
+```sh
+ewe_sandbox cloudflare add edge --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev --token-file /path/to/private/control-token
+ewe_sandbox list --host edge
+```
+
+Use a client and Worker build that support the current account, owner, and plane identity.
 
 ### Register an Access control plane
 
@@ -71,7 +84,8 @@ Run the commands below on the client that holds this Access session.
 
 For two-owner validation, use two approved identities and separate personal Worker projects.
 Use separate client registries and browser profiles. Deploy the same name with a distinct response in each project.
-Check that one identity cannot open the other owner's endpoint or change its deployment.
+Verify each client rejects the other project’s alias. Check the exact-email allow policy for each project.
+Use the local signed fixture to verify the Worker rejects a foreign caller.
 Stop both workloads, verify both saved lists are empty, and remove the disposable projects.
 The provider operator verifies that the test Workers, container applications, and Access policies are gone.
 
@@ -123,7 +137,34 @@ The last list has no row for the stopped sandbox.
 Keep the token file private. Remove local credentials for a disposable endpoint after the test.
 The preflight rejects a different base digest or an unapproved startup command before upload.
 The active name continues to serve its previous program after a rejection.
-Worker module publication through a configured project authority remains pending.
+Hosted Worker module publication through the local Deployer remains pending.
+
+### Check Access email delivery
+
+Use the Mac with the preview operator. Ask the provider operator to check the application's exact-email allow policy.
+Use the project that lists the test owner's email. Create a private client directory for this check.
+Set `plane` and `endpoint` to the permitted project's logical name and protected address before you run the command.
+
+```sh
+(
+  umask 077
+  client_dir=$(mktemp -d) || exit 1
+  printf 'Temporary client directory: %s\n' "$client_dir"
+  EWE_SANDBOX_CONFIG_DIR="$client_dir" EWE_SANDBOX_REGISTRY_DIR="$client_dir/registry" \
+    ewe_sandbox hosts add cloudflare "$plane" --endpoint "$endpoint" --with-cf-access
+)
+```
+
+Enter the permitted owner's email in the browser. Enter the received code in the same prompt.
+Expect the command to complete registration. Remove the temporary client directory and its saved sign-in after the check.
+Keep both permanent client directories and Access policies in place.
+
+Cloudflare sends codes only to addresses that an Access policy allows. The browser shows the same delivery message for blocked addresses.
+An owner outside the policy cannot complete this email sign-in or send a signed request through it.
+A callback timeout alone does not establish an Access denial. [Cloudflare one-time code behavior](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)
+
+The 20 December 2026 check verifies sign-in for the permitted owner on the second project on macOS.
+The operator saves the temporary registration. The check removes that client directory and keeps both permanent registrations.
 
 ## Deploy a project directory
 
@@ -221,6 +262,60 @@ driver and permission to start it.
 Rust applications can call the [async deploy operation](../../src/native/workload.rs).
 Provide the client input filesystem and private staging filesystem to this call.
 
+## Check an activation after the client stops waiting
+
+After the native host accepts activation of a verified upload, it can finish without the original connection.
+The client timeout stops the wait. The host enforces its own execution and artifact idle limits.
+If the host deadline expires before publication starts, the host rejects the candidate.
+The host completes a publication already in progress and reports its actual result to a connected client.
+The client can also disconnect before the host accepts activation. An interrupted upload does not start activation.
+
+Reconnect to the same registered native host and run this command.
+
+```sh
+ewe_sandbox list --host baremetal
+```
+
+Look for a ready entry with the workload name. Record its sandbox identifier.
+For a replacement, compare the identifier with the one from before the deployment.
+If the host lists the previous identifier or no entry, the new activation is not confirmed.
+The host accepts each upload receipt once. Use the list to check success after a lost response.
+Stop the workload by its listed identifier when you finish.
+
+```sh
+ewe_sandbox stop --host baremetal <sandbox-id>
+```
+
+The [native activation tests](../../tests/serve/create_progress.rs) pass on Apple Silicon macOS.
+They cover a lost connection and a caller deadline through a native socket.
+The fresh client verifies the name, sandbox identifier, and deployment digest in its list response.
+A second client cannot reuse the receipt during startup or after activation fails.
+Each test counts one attempt. After failure, start a new upload to try again.
+
+The restart check runs on macOS and Linux with a simulated guest driver.
+It starts a second host process with the same identity and storage directories.
+The second process rejects the original receipt before the next upload.
+A new upload receives a different receipt and starts successfully.
+
+### Read a native upload receipt
+
+Use matching preview client and host builds with the native receipt status method.
+A client that saves a stage receipt can call `SandboxRpcClient::workload_status` on the same host.
+Use the same authenticated identity that staged the upload.
+The method reports whether the receipt is pending, expired, activating, failed, ready, or inactive.
+After a successful activation, it reports the exact sandbox identifier. It never starts a workload.
+An unclaimed receipt expires when the listener restarts. A used receipt cannot start another activation.
+After an interruption, the host checks the saved guest identifier against its deployment records.
+If an interrupted request did not publish a guest, the host reports failure.
+The command-line procedure above uses `ewe_sandbox list` after a lost response.
+
+The [native receipt test](../../tests/serve/workload_staging.rs) uses a simulated guest driver.
+It checks repeated owner reads, foreign rejection, and a stopped workload after listener restart.
+It also checks recovery when the host saved the guest selection without a final receipt response.
+On macOS, the test also replaces one program with another in the same guest.
+The first receipt reports inactive. The second reports ready. Neither lookup runs a command.
+The [repository test](../../tests/native_storage/mod.rs) checks concurrent reservation and storage reopen.
+
 ## Replace a named workload
 
 Run the same command with the same name and the new input.
@@ -247,6 +342,21 @@ A guest disk and kernel get native paths only when the driver needs them.
 The [native listener test](../../tests/serve/workload_staging.rs) sends an upload to an in-memory host filesystem.
 It checks the staged digests and verifies that native files appear during activation.
 It also checks cleanup after an interrupted upload and a failed driver launch.
+
+The [paired native staging test](../../tests/project_deploy/storage.rs)
+uses separate client and host storage directories for one verified identity.
+It uploads a compressed bundle larger than one mebibyte in 32-kibibyte chunks.
+The receiver writes each chunk before it requests the next one.
+The test checks cleanup after a complete upload and an interrupted upload.
+It passes on Apple Silicon macOS and on Dark Tower Linux.
+
+The paired storage rejection check uses a valid archive larger than the configured host limit.
+The host rejects the archive before it reads the body or creates a staging directory.
+Both stores retain their saved deployment records and files after reopening.
+The Windows checks on Dark Tower also verify owner-only access to the staging directory and its child files.
+A second creation request leaves the existing directory unchanged.
+Both paired transfer checks pass on Windows, including the 32-kilobyte chunk limit.
+The rejection check passes on Apple Silicon macOS and Dark Tower Linux.
 
 A physical Firecracker check on Dark Tower used independent client and host
 directories and a Linux release disk and kernel. It reported Linux 6.1.155
@@ -280,9 +390,36 @@ The Apple Silicon check builds the Worker and verifies its stage endpoint in Min
 Two separate fixture applications stage the same name with independently signed assertions.
 Missing, malformed, expired, and foreign assertions fail. A supplied private header cannot change the owner.
 Neither fixture can activate the other fixture's receipt. Both local Workers stop after the check.
-The provider still requires an authorized Access team and two approved sign-ins to verify hosted Python.
+Both approved owners sign in and register their personal Workers on macOS.
+See the [live provisioning check](how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+The live macOS check uses two isolated clients to deploy the same Python service name to their registered hosts.
+Each client fetches `/version` and receives its own distinct reply.
+Each client rejects the other host's unsaved alias.
+An anonymous list request to the second host fails.
+After the first client stops its workload, the second service still returns its own reply.
+After cleanup, both workload lists are empty.
+The first project’s exact-email allow policy excludes the second owner. That owner receives no code for the first project.
+The same owner completes sign-in to the second project. Cloudflare enforces code delivery before the Worker receives a signed request.
+The hosted check sends no signed cross-owner request. The local signed fixture verifies Worker authorization.
 
 [Local Worker check](../../../../infrastructure/sandbox_worker/README.md#verify-personal-workload-authority-locally)
+
+### Check Worker publication authorization locally
+
+Use the Mac with Node.js, Wrangler 4.170.0, and a release Worker build.
+Build the Worker with `worker-build --release --no-opt` in `infrastructure/sandbox_worker`.
+Set `EWE_WRANGLER_BIN` to the Wrangler JavaScript entry file.
+Set `EWE_WORKER_MODULE_DIR` to the directory with the built Worker.
+Run the check from the repository root.
+
+```sh
+node infrastructure/sandbox_worker/test/local-worker-publication.mjs
+```
+
+The check simulates the provider route. Use no provider account or credentials.
+Expect a successful exit after it verifies receipt ownership, destination checks, and cleanup authorization.
+The macOS check passes with Wrangler 4.170.0. It verifies that cleanup protects the selected Worker.
+The check stops its local Worker on exit. [Publication fixture](../../../../infrastructure/sandbox_worker/test/local-worker-publication.mjs)
 
 ### Two-machine preview
 

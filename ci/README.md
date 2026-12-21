@@ -41,10 +41,36 @@ can't hold up your PR.
 
 ## Per-package settings
 
-`ci/packages.toml` holds only what differs from the defaults: features a
-crate's tests need, extra test runs, timeouts, and whether `fmt`, `build`,
-`clippy` or `test` failures fail CI (`enforce`), only warn (`report`), or don't run
-(`off`). A package can also be skipped with a reason. New crates need no entry.
+The native runner builds, lints and tests each package with `--all-features`.
+A new package needs no entry in `ci/packages.toml`.
+List only features that must run alone. For example, use this entry when the
+`model` feature replaces the normal synchronization code.
+
+```toml
+[packages.example]
+separate-features = ["model"]
+```
+
+Suppose `example` has `model`, `network` and `default = ["model"]`.
+Each step uses these two sets of Cargo flags.
+
+```text
+--no-default-features --features network
+--no-default-features --features model
+```
+
+The runner omits `default` from the first run because it enables `model`.
+The same rule covers indirect aliases. An empty list selects `--all-features`.
+The planner rejects unknown names, duplicate names and separate features that enable each other.
+It skips an empty combined group. A package with only isolated features runs each one once.
+
+The macOS and Windows test jobs also omit Linux features and their aliases.
+Desktop targets, WebAssembly checks and hosts that need special tools or runtime roles
+keep explicit profiles. Use `runs` and `clippy-runs` only for these exceptions or a
+required test without default features. Do not mix these profiles with `separate-features`.
+
+A package can set timeouts and set checks to `enforce`, `report` or `off`.
+A package that skips all checks must state a reason.
 
 A package can also set environment variables for its cargo commands with an
 `env` table, e.g. `env = { CARGO_BUILD_JOBS = "1" }` for a crate whose rustc

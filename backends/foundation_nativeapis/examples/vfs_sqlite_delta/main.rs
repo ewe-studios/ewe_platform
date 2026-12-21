@@ -1,11 +1,10 @@
-/// Example: LD_PRELOAD VFS Shim with SQLite Delta Store.
-///
-/// Demonstrates persistent virtual filesystem backed by SQLite,
-/// loaded via LD_PRELOAD. Writes survive process restart.
-///
-/// ```bash
-/// cargo run -p foundation_nativeapis --features "vfs-preload,vfs-sqlite" --example vfs_sqlite_delta
-/// ```
+//! Load a SQLite virtual file system through `LD_PRELOAD`.
+//! Write files in one process and read them in another.
+//!
+//! ```bash
+//! cargo run -p foundation_nativeapis --features "vfs-preload,vfs-sqlite" --example vfs_sqlite_delta
+//! ```
+
 use std::process::Command;
 
 const TEST_C: &str = r#"
@@ -62,7 +61,7 @@ int main(int argc, char *argv[]) {
 fn find_shim() -> String {
     let target = std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
         .expect("could not find target directory");
 
     for dir in [&target] {
@@ -107,11 +106,11 @@ fn run(shim: &str, db: &str, args: &[&str]) {
         .expect("command failed");
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    print!("{}", stdout);
+    print!("{stdout}");
     let stderr = String::from_utf8_lossy(&output.stderr);
     for line in stderr.lines() {
         if line.contains("[vfs-shim]") {
-            eprintln!("{}", line);
+            eprintln!("{line}");
         }
     }
 }
@@ -179,9 +178,12 @@ fn main() {
     println!("│ SQLite database on disk                                 │");
     println!("└─────────────────────────────────────────────────────────┘\n");
     if db.exists() {
-        let size = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
+        let size = std::fs::metadata(&db)
+            .expect("Read the SQLite database size")
+            .len();
         let display = if size > 1024 {
-            format!("{:.1} KB", size as f64 / 1024.0)
+            let tenths = (u128::from(size) * 10 + 512) / 1024;
+            format!("{}.{} KiB", tenths / 10, tenths % 10)
         } else {
             format!("{size} bytes")
         };

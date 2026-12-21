@@ -62,6 +62,45 @@ fn given_offset_values_when_parsed_then_sentinels_are_recognised() {
 }
 
 #[test]
+fn reference_offsets_require_decimal_digits_on_both_sides() {
+    for value in [
+        " _0",
+        "0_ ",
+        "a_0",
+        "+1_0",
+        "0_+1",
+        "_0",
+        "0_",
+        "0_0_1",
+        "0_18446744073709551616",
+    ] {
+        assert!(
+            matches!(
+                parse_offset(value),
+                Err(StoreError::BadRequest(BadRequestKind::Offset))
+            ),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn reference_offsets_use_the_byte_position() {
+    for (value, position) in [
+        ("0000000000000000_0000000000000000", 0_u64),
+        ("0000000000000002_0000000000000042", 42),
+        ("1_18446744073709551615", u64::MAX),
+    ] {
+        assert_eq!(
+            decode_offset(value)
+                .expect("valid reference offset")
+                .as_bytes(),
+            position.to_be_bytes()
+        );
+    }
+}
+
+#[test]
 fn given_an_offset_when_encoded_then_the_text_decodes_back_to_the_same_bytes() {
     let offset = StreamOffset::from_bytes(vec![0x00, 0x01, 0xfe, 0xff]);
     let text = encode_offset(&offset);

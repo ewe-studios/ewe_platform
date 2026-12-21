@@ -7,7 +7,7 @@ use foundation_ui::{
 };
 use gpui::{App, ClipboardItem, KeyDownEvent};
 
-use super::DesktopNode;
+use super::{comparison::Search, DesktopNode};
 use crate::desktop::keyboard::has_class;
 
 #[derive(Clone, Copy, Default)]
@@ -44,6 +44,8 @@ pub(super) struct Draft {
     tokens: Vec<Range<usize>>,
     undo: Vec<Edit>,
     redo: Vec<Edit>,
+    pub(super) find: Option<Search>,
+    typing: bool,
 }
 
 pub(super) fn accepts_selection(node: &DesktopNode) -> bool {
@@ -52,7 +54,12 @@ pub(super) fn accepts_selection(node: &DesktopNode) -> bool {
 }
 
 pub(super) fn contains_editor(node: &DesktopNode, name: &str) -> bool {
-    if node.name() == Some(name) && accepts_selection(node) {
+    if node
+        .classes()
+        .split_ascii_whitespace()
+        .any(|class| class.strip_prefix("editor-retain-") == Some(name))
+        || (node.name() == Some(name) && accepts_selection(node))
+    {
         return true;
     }
     node.children()
@@ -72,6 +79,75 @@ impl Draft {
         (self.text == text && !selected.is_empty()).then_some(selected)
     }
 
+    pub(super) fn caret(&self, text: &str) -> Option<usize> {
+        (self.text == text).then_some(self.selection.caret)
+    }
+
+    pub(super) fn point(&mut self, current: &str, index: usize, extend: bool) {
+        self.sync(current);
+        self.typing = false;
+        if current.is_char_boundary(index) {
+            if extend {
+                self.selection.caret = index;
+            } else {
+                self.selection = Selection::at(index);
+            }
+        }
+    }
+
+    pub(super) fn select_word(&mut self, current: &str, at: usize) {
+        self.point(current, at, false);
+        let separator = |ch: char| !ch.is_alphanumeric() && ch != '_';
+        self.selection.anchor = current[..at]
+            .rmatch_indices(separator)
+            .next()
+            .map_or(0, |(index, ch)| index + ch.len());
+        self.selection.caret = current[at..]
+            .find(separator)
+            .map_or(current.len(), |len| at + len);
+    }
+
+    pub(super) fn find_action(&mut self, action: &str) {
+        let Some(find) = self.find.as_mut() else {
+            return;
+        };
+        match action {
+            "Close Find" => {
+                self.find = None;
+                return;
+            }
+            "Previous match" | "Next match" => find.step(action == "Previous match"),
+            _ => {
+                if action == "Match case" {
+                    find.sensitive = !find.sensitive;
+                } else if action == "Whole word" {
+                    find.words = !find.words;
+                }
+                find.refresh(&self.text);
+            }
+        }
+        self.selection = find.matches.get(find.active).map_or_else(
+            || Selection::at(self.selection.caret),
+            |range| Selection {
+                anchor: range.start,
+                caret: range.end,
+            },
+        );
+    }
+
+    pub(super) fn lock(&mut self) {
+        self.undo.clear();
+        self.redo.clear();
+        self.typing = false;
+    }
+
+    pub(super) fn accept_completion(&mut self, current: &str) {
+        self.typing = false;
+        if self.text != current {
+            self.replace(0..self.text.len(), current);
+        }
+    }
+
     fn sync(&mut self, current: &str) {
         if self.text != current {
             current.clone_into(&mut self.text);
@@ -89,6 +165,70 @@ impl Draft {
         };
     }
 
+    fn search_key(
+        &mut self,
+        current: &str,
+        source: bool,
+        event: &KeyDownEvent,
+        cx: &mut App,
+    ) -> bool {
+        let key = event.keystroke.key.as_str();
+        let modifiers = event.keystroke.modifiers;
+        if source && modifiers.secondary(cx) && key == "f" {
+            let mut find = Search::default();
+            if let Some(range) = self.visible_selection(current) {
+                current[range].clone_into(&mut find.query);
+                find.selected = true;
+            }
+            self.find = Some(find);
+            self.find_action("Refresh");
+            return true;
+        }
+        if let Some(find) = self.find.as_mut() {
+            match key {
+                "escape" => self.find_action("Close Find"),
+                "enter" => self.find_action(if modifiers.shift {
+                    "Previous match"
+                } else {
+                    "Next match"
+                }),
+                "a" if modifiers.secondary(cx) => find.selected = true,
+                "c" if modifiers.secondary(cx) => {
+                    if find.selected {
+                        cx.write_to_clipboard(ClipboardItem::new_string(find.query.clone()));
+                    }
+                }
+                _ => {
+                    let input = match key {
+                        "backspace" => Some(String::new()),
+                        "space" => Some(" ".to_owned()),
+                        "v" if modifiers.secondary(cx) => {
+                            cx.read_from_clipboard().and_then(|item| item.text())
+                        }
+                        _ if !modifiers.secondary(cx) => event
+                            .keystroke
+                            .key_char
+                            .clone()
+                            .or_else(|| (key.chars().count() == 1).then(|| key.to_owned())),
+                        _ => None,
+                    };
+                    if let Some(input) = input {
+                        if find.selected {
+                            find.query.clear();
+                            find.selected = false;
+                        } else if key == "backspace" {
+                            find.query.pop();
+                        }
+                        find.query.push_str(&input);
+                        self.find_action("Refresh");
+                    }
+                }
+            }
+            return true;
+        }
+        false
+    }
+
     pub(super) fn key(
         &mut self,
         current: &str,
@@ -98,9 +238,28 @@ impl Draft {
     ) -> KeyResult {
         self.tokens =
             foundation_ui::shared::input_format::atomic_ranges(classes, current).collect();
+        let fresh = self.text != current;
         self.sync(current);
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
+        let source = classes
+            .split_ascii_whitespace()
+            .any(|class| class == "editor-code-surface");
+        if source
+            && fresh
+            && classes
+                .split_ascii_whitespace()
+                .any(|class| class == foundation_ui::components::editor::CODE_EDITOR_CLASS)
+        {
+            self.selection = Selection::at(0);
+        }
+        if self.search_key(current, source, event, cx) {
+            return KeyResult::Handled;
+        }
+        let typing = source && !modifiers.secondary(cx) && key.chars().count() == 1;
+        if !typing {
+            self.typing = false;
+        }
         let changed = if modifiers.secondary(cx) && !modifiers.alt {
             match key {
                 "a" if !modifiers.shift => {
@@ -110,8 +269,8 @@ impl Draft {
                     };
                     false
                 }
-                "z" => self.apply_history(modifiers.shift),
-                "y" if !modifiers.shift => self.apply_history(true),
+                "z" => self.apply_history(modifiers.shift, source),
+                "y" if !modifiers.shift => self.apply_history(true, source),
                 "c" | "x" if !modifiers.shift => {
                     let selected = self.selection.bounds();
                     if selected.is_empty() {
@@ -132,6 +291,10 @@ impl Draft {
             return KeyResult::Unhandled;
         } else {
             match key {
+                "up" | "down" if source => {
+                    self.move_vertical(key == "up", modifiers.shift);
+                    false
+                }
                 "left" | "right" | "home" | "end" => {
                     self.move_caret(key, modifiers.shift);
                     false
@@ -147,6 +310,7 @@ impl Draft {
                     }
                     self.replace(selected, "")
                 }
+                "tab" if source => self.indent(current, modifiers.shift),
                 "enter" => self.replace(self.selection.bounds(), "\n"),
                 "space" => self.replace(self.selection.bounds(), " "),
                 _ => {
@@ -164,6 +328,7 @@ impl Draft {
             }
         };
 
+        self.typing = typing && changed;
         if changed {
             KeyResult::Changed(self.text.clone())
         } else {
@@ -171,25 +336,52 @@ impl Draft {
         }
     }
 
+    pub(super) fn indent(&mut self, current: &str, backwards: bool) -> bool {
+        self.sync(current);
+        self.typing = false;
+        if !backwards {
+            return self.replace(self.selection.bounds(), "    ");
+        }
+        let caret = self.selection.bounds().start;
+        let count = self.text[..caret]
+            .chars()
+            .rev()
+            .take(4)
+            .take_while(|ch| *ch == ' ')
+            .count();
+        count != 0 && self.replace(caret - count..caret, "")
+    }
+
+    pub(super) fn text(&self) -> String {
+        self.text.clone()
+    }
+
     fn replace(&mut self, selected: Range<usize>, inserted: &str) -> bool {
         if self.text[selected.clone()] == *inserted {
             return false;
         }
         let after = Selection::at(selected.start + inserted.len());
-        self.undo.push(Edit {
-            start: selected.start,
-            removed: self.text[selected.clone()].to_owned(),
-            inserted: inserted.to_owned(),
-            before: self.selection,
-            after,
-        });
+        if let Some(previous) = self.undo.last_mut().filter(|previous| {
+            self.typing && selected.is_empty() && previous.after.caret == selected.start
+        }) {
+            previous.inserted.push_str(inserted);
+            previous.after = after;
+        } else {
+            self.undo.push(Edit {
+                start: selected.start,
+                removed: self.text[selected.clone()].to_owned(),
+                inserted: inserted.to_owned(),
+                before: self.selection,
+                after,
+            });
+        }
         self.text.replace_range(selected, inserted);
         self.selection = after;
         self.redo.clear();
         true
     }
 
-    fn apply_history(&mut self, forward: bool) -> bool {
+    fn apply_history(&mut self, forward: bool, collapse: bool) -> bool {
         let (source, target) = if forward {
             (&mut self.redo, &mut self.undo)
         } else {
@@ -201,7 +393,15 @@ impl Draft {
         let (remove, insert, selection) = if forward {
             (&edit.removed, &edit.inserted, edit.after)
         } else {
-            (&edit.inserted, &edit.removed, edit.before)
+            (
+                &edit.inserted,
+                &edit.removed,
+                if collapse {
+                    Selection::at(edit.before.bounds().start)
+                } else {
+                    edit.before
+                },
+            )
         };
         self.text
             .replace_range(edit.start..edit.start + remove.len(), insert);
@@ -228,6 +428,33 @@ impl Draft {
             .chars()
             .next()
             .map_or(from, |c| from + c.len_utf8())
+    }
+
+    fn move_vertical(&mut self, up: bool, extend: bool) {
+        let caret = self.selection.caret;
+        let start = self.text[..caret].rfind('\n').map_or(0, |pos| pos + 1);
+        let column = self.text[start..caret].chars().count();
+        let target = if up {
+            let Some(end) = start.checked_sub(1) else {
+                return;
+            };
+            self.text[..end].rfind('\n').map_or(0, |pos| pos + 1)
+        } else {
+            let Some(end) = self.text[caret..].find('\n') else {
+                return;
+            };
+            caret + end + 1
+        };
+        let line = self.text[target..].split('\n').next().unwrap_or_default();
+        let offset = line
+            .char_indices()
+            .nth(column)
+            .map_or(line.len(), |(at, _)| at);
+        if extend {
+            self.selection.caret = target + offset;
+        } else {
+            self.selection = Selection::at(target + offset);
+        }
     }
 
     fn move_caret(&mut self, key: &str, extend: bool) {

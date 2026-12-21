@@ -266,3 +266,134 @@ fn prepared_deploy_rejects_invalid_entry_names_types_and_files_before_upload() {
         );
     }
 }
+
+#[cfg(feature = "cloudflare_access")]
+#[test]
+fn empty_reservation_keeps_initial_migrations_and_rejects_a_replaced_worker() {
+    use super::personal_access::worker_state;
+    let _pool = initialize_pool(4, None);
+    let directory = fixture_dir();
+    let bundle = bundle(&directory);
+    let (address, server) = mock_server_with(
+        vec![
+            (200, worker_state(WORKER, "new-id", false)),
+            (200, envelope(r#"[{"id":"edge-web","tag":"new-id"}]"#)),
+            (200, worker_state(WORKER, "new-id", false)),
+            (
+                200,
+                envelope(
+                    r#"{"id":"edge-web","tag":"new-id","deployment_id":"first","startup_time_ms":1}"#,
+                ),
+            ),
+            (
+                200,
+                envelope(
+                    r#"[{"id":"edge-web","tag":"new-id","migration_tag":"v1","deployment_id":"first"}]"#,
+                ),
+            ),
+            (200, worker_state(WORKER, "new-id", true)),
+            (200, envelope(r#"{"id":"version-2","resources":{}}"#)),
+            (200, envelope(r#"[{"id":"edge-web","tag":"other-id"}]"#)),
+        ],
+        |request| request,
+    );
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        WORKER,
+        format!("http://{address}"),
+        Secret::new("test-api-token"),
+    );
+    let ctx = Ctx::fixed(Arc::new(SimulatedClock::new(Duration::ZERO)));
+    block_on_future(async move {
+        let reservation = api.reserve_personal_worker().await.unwrap();
+        let bound = api.with_personal_worker(reservation.id().to_owned());
+        let mut plan = plan();
+        plan.migrations
+            .push(foundation_deployment_cloudflare::DoMigration {
+                tag: "v1".into(),
+                new_sqlite_classes: vec!["SandboxDo".into()],
+                renamed_classes: vec![],
+            });
+        bound
+            .stage_prepared_worker(&ctx, &plan, &bundle, &[])
+            .await
+            .unwrap();
+        bound
+            .stage_prepared_worker(&ctx, &plan, &bundle, &[])
+            .await
+            .expect("reuse the same Worker for an update");
+        assert!(matches!(
+            bound.stage_prepared_worker(&ctx, &plan, &bundle, &[]).await,
+            Err(DeployError::Conflict { .. })
+        ));
+    });
+    let requests = server.join().unwrap();
+    fs::remove_dir_all(directory).unwrap();
+    assert!(requests[2].starts_with(b"GET /accounts/account/workers/workers/new-id "));
+    assert!(requests[3].starts_with(b"PUT /accounts/account/workers/scripts/edge-web "));
+    assert_eq!(metadata(&requests[3])["migrations"]["new_tag"], "v1");
+    assert!(requests[6].starts_with(b"POST /accounts/account/workers/scripts/edge-web/versions "));
+    assert!(metadata(&requests[6]).get("migrations").is_none());
+    assert_eq!(requests.len(), 8);
+}
+
+#[test]
+fn first_deployment_id_survives_container_create_denial() {
+    let directory = fixture_dir();
+    let bundle = bundle(&directory);
+    let mut plan = plan();
+    let mut container = super::container();
+    container.image = super::ContainerImage::Registry {
+        tag: "registry.example.test/fixture:latest".into(),
+        digest: None,
+    };
+    plan.bindings.push(Binding::DurableObject {
+        name: "SANDBOX".into(),
+        class_name: container.class_name.clone(),
+    });
+    plan.migrations.push(super::DoMigration {
+        tag: "v1".into(),
+        new_sqlite_classes: vec![container.class_name.clone()],
+        renamed_classes: Vec::new(),
+    });
+    plan.containers.push(container);
+    let (address, server) = super::mock_server(vec![
+        (200, envelope("[]")),
+        (
+            200,
+            envelope(r#"{"id":"edge-web","deployment_id":"first","startup_time_ms":1}"#),
+        ),
+        (200, super::no_applications()),
+        (403, super::failed_envelope("null")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        WORKER,
+        format!("http://{address}"),
+        Secret::new("test-api-token"),
+    );
+    let ctx = Ctx::fixed(Arc::new(SimulatedClock::new(Duration::ZERO)));
+    ctx.store(CloudflareDeployHost::new().with_api(Arc::new(api)));
+    let _pool = initialize_pool(15, Some(3));
+    let error = block_on_future(async move {
+        FoundationCloudflareDeployer::new()
+            .deploy_prepared(ctx, plan, bundle)
+            .await
+    })
+    .expect_err("the provider denied container creation");
+    fs::remove_dir_all(directory).expect("remove the prepared build");
+    let DeployError::PartialDeployment { deployment, source } = error else {
+        panic!("the failure must preserve the first deployment identifier: {error}");
+    };
+    assert_eq!(deployment.as_str(), "first");
+    assert!(matches!(*source, DeployError::Api { status: 403, .. }));
+    assert!(source
+        .to_string()
+        .contains("create the container application"));
+    assert!(source.to_string().contains("10000"));
+    let requests = server.join().expect("join the local API server");
+    assert!(requests[1].starts_with("PUT /accounts/account/workers/scripts/edge-web "));
+    assert!(requests[3].starts_with("POST /accounts/account/containers/applications "));
+}

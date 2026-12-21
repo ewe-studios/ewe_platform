@@ -1,9 +1,9 @@
 # Operate sandbox hosts and clients
 
 Use `ewe_sandbox` to run a command in an isolated Linux environment. The control
-plane creates the sandbox through a driver. Inside the sandbox,
-`agent_sandbox slave` serves commands and files. A microVM starts the slave as
-process identifier 1.
+plane creates the sandbox through a driver. The separate Linux guest command
+`ewe_sandbox_slave` serves commands and files inside the sandbox. A micro virtual
+machine (microVM) starts the guest command as process identifier 1.
 
 ## Choose an execution host
 
@@ -18,50 +18,44 @@ process identifier 1.
 The native release packages cover Linux x86-64 and Arm64, Apple Silicon macOS,
 and Windows x86-64. Intel macOS is outside this release matrix. Match the guest
 command and the Linux kernel and image to the execution host architecture.
-Use `agent_sandbox doctor` to see the drivers built into the command and the
+Use `ewe_sandbox doctor` to see the drivers built into the command and the
 checks for each. Install a driver or prepare its prerequisites on the machine
 that runs it.
 
 ## Install the host command
 
-On Linux, Apple Silicon macOS, or Windows with Git Bash, use Bash, curl, and Python 3.
-Run the installer from the repository checkout or a release download.
+Install the command on your client and each Linux execution host.
+Use Bash, curl, Python 3 and OpenSSL 3.5 or later. On Windows, use Git Bash.
 
 ```bash
-bash scripts/sandbox/install-release.sh --download-only
-ewe_sandbox install
+curl -fsSL https://ewe-studios.github.io/ewe-sandbox/install.sh | bash
 ```
 
-If your current shell cannot find the command, open a new shell.
-You can also use `~/.local/bin/ewe_sandbox install` in the current shell.
-Pass `--tag RELEASE_TAG` or `--bin-dir DIRECTORY` to select a release or installation directory.
-The published installer follows the command names and options of the [project site](https://ewe-studios.github.io/agent-sandbox/).
+Open a new terminal and check the command.
 
-The installer downloads `operator-release.json` and its signature first.
-It verifies the ML-DSA-65 signature with the public key beside the installer.
-The release attaches `release-key.pub` and `release-key.pub.sha256` in the same
-directory as `install-release.sh`. Keep the key beside the installer.
-The installer stops before any download when the key is absent or is not
-ML-DSA-65.
-It then verifies the archive SHA-256 and every archive member.
-It stops when a check fails. It needs OpenSSL 3.5 or later.
-It adds the binary directory to the Bash, Zsh, or Fish search path.
-It makes the same verified executable available as `ewe_sandbox` and `agent_sandbox`.
-Without `--download-only`, it also runs local runtime setup on Linux and Apple Silicon macOS.
-On Windows, run the download command locally. Run the install command on the remote execution host.
-If no stable release has the required assets, use the source build or continuous integration artifact path below.
+```bash
+ewe_sandbox --help
+```
+
+The installer verifies the release signature, the archive and its contents automatically.
+It prepares the local runtime on Linux and Apple Silicon macOS.
+Windows uses the command as a remote client.
+See the [project site](https://ewe-studios.github.io/ewe-sandbox/) for examples.
+
+### Optional release verification and advanced installation
+
+For an independent check, follow [Release signing](release-signing.md#install-order).
+For a specific version, download the installer and public key from the [signed release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10).
+Keep `release-key.pub` beside `install-release.sh`.
+Use `--tag RELEASE_TAG` to select the release and `--bin-dir DIRECTORY` to select the command directory.
+Use `--download-only` to skip runtime setup. Run `ewe_sandbox install` later on the execution host.
 
 On Linux, the installer keeps each version in a separate directory.
-It records `install.json` in each version. It moves one `current` link with an
-atomic replace. Use `--rollback` to return to the previous verified version.
+It records `install.json` in each version and replaces the `current` link in one operation.
+Use `--rollback` to return to the previous verified version.
 Use `--prune --keep N` to remove old versions.
-See [Release signing](release-signing.md#install-order) for the check order and
-the limit options.
 
-
-Get the archive and its `.sha256` file from the same trusted
-[release](https://github.com/ewe-studios/ewe_platform/releases) or
-[release workflow run](../.github/workflows/release.yaml). Choose the target that matches the machine.
+The signed installer selects the archive for the host.
 
 | Host | Archive target |
 | --- | --- |
@@ -70,81 +64,11 @@ Get the archive and its `.sha256` file from the same trusted
 | Apple Silicon macOS | `aarch64-apple-darwin` |
 | Windows x86-64 | `x86_64-pc-windows-msvc` |
 
-The release job also uploads the archive as a workflow artifact.
-The archive name without `.tar.gz` is the name of its top-level directory.
-
-On Linux or macOS, run from the directory that holds the two downloaded files.
-Replace the example archive name with the one you downloaded. On macOS choose
-the `aarch64-apple-darwin` archive.
-
-```bash
-set -e
-archive=agent_sandbox-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz
-if [ "$(uname -s)" = Darwin ]; then
-  shasum -a 256 -c "$archive.sha256"
-else
-  sha256sum -c "$archive.sha256"
-fi
-stage=$(mktemp -d)
-tar -xzf "$archive" -C "$stage"
-host="$stage/${archive%.tar.gz}/agent_sandbox"
-if [ "$(uname -s)" = Darwin ]; then
-  codesign --verify --strict "$host"
-fi
-install -d "$HOME/.local/bin"
-install -m 0755 "$host" "$HOME/.local/bin/agent_sandbox"
-export PATH="$HOME/.local/bin:$PATH"
-agent_sandbox --help
-```
-
-Add the local bin directory to your login PATH if needed.
-On macOS, the verified signature carries the hypervisor entitlement.
-
-To build the Linux host command from a clean checkout, install Rust through
-rustup. The repository selects its toolchain. Install the Protocol Buffers
-compiler at the pin in [mise.lock](../mise.lock) and add it to PATH. The
-[demo build](../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md#build-the-host-and-guest-programs)
-shows the checked compiler download for x86-64 Linux. With the repository's
-mise setup, `mise exec protoc --` selects it for the command.
-
-```bash
-rustup component add rustfmt
-mise exec protoc -- cargo build --locked -p foundation_sandbox --profile uat \
-  --no-default-features --features installer,firecracker,slave,images,libkrun-runner \
-  --bin agent_sandbox
-cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | \
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-install -d "$HOME/.local/bin"
-install -m 0755 "$cargo_target/uat/agent_sandbox" "$HOME/.local/bin/agent_sandbox"
-export PATH="$HOME/.local/bin:$PATH"
-agent_sandbox --help
-```
-
-Build the matching Linux guest separately on the source path. The release build embeds it.
-
-On Windows, use PowerShell and the `x86_64-pc-windows-msvc` archive. Run from
-the directory with the downloaded archive and checksum. Replace the example
-release name.
-
-```powershell
-$archive = 'agent_sandbox-vX.Y.Z-x86_64-pc-windows-msvc.tar.gz'
-$expected = (Get-Content -LiteralPath "$archive.sha256" -TotalCount 1).Split()[0]
-$actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
-if ($actual -ne $expected) { throw 'Sandbox archive checksum mismatch' }
-$stage = Join-Path $env:TEMP ("sandbox-" + [guid]::NewGuid())
-New-Item -Type Directory -Path $stage | Out-Null
-tar.exe -xzf $archive -C $stage
-if ($LASTEXITCODE -ne 0) { throw 'Sandbox archive extraction failed' }
-$package = $archive -replace '\.tar\.gz$', ''
-$bin = Join-Path $env:LOCALAPPDATA 'ewe-sandbox\bin'
-New-Item -Type Directory -Force -Path $bin | Out-Null
-Copy-Item -LiteralPath (Join-Path $stage "$package\agent_sandbox.exe") -Destination $bin
-$env:Path = "$bin;$env:Path"
-agent_sandbox.exe --help
-```
-
-This PATH change applies to the current PowerShell session. For future
-sessions, add that directory to your user PATH.
+Use the signed installer to keep the verified package and its runtime files
+together. For a preview package from a workflow run, follow the
+[staged release guide](../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
+To build the Linux operator from source, follow the
+[linked Firecracker guide](../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md).
 
 ## Prepare a Linux KVM host
 
@@ -171,8 +95,9 @@ agent_sandbox doctor
 agent_sandbox fc_net --probe
 ```
 
-The installer downloads and verifies the pinned Firecracker release. A release
-package also contains the static Linux guest and installs it into the cache.
+The release operator links Firecracker. Its runtime installer downloads and
+verifies the pinned jailer. The operator contains the static Linux guest and
+installs it into the cache.
 On a source build without that embedded guest, build the guest as shown below.
 The installer checks the network setup with the same helper the runtime uses.
 On AMD64 Ubuntu, run `agent_sandbox install --driver firecracker --build-tools`
@@ -195,14 +120,14 @@ target="$arch-unknown-linux-musl"
 rustup target add "$target"
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
   cargo build --locked -p foundation_sandbox --profile agent \
-  --target "$target" --no-default-features --features cli,slave --bin agent_sandbox
+  --target "$target" --no-default-features --features slave-cli --bin ewe_sandbox_slave
 cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | \
   python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 guest_dir="$PWD/target/sandbox"
 mkdir -p "$guest_dir"
-install -m 0755 "$cargo_target/$target/agent/agent_sandbox" "$guest_dir/agent_sandbox-$arch"
-python3 ci/verify_sandbox_guest.py "$arch" "$guest_dir/agent_sandbox-$arch"
-export EWE_SANDBOX_SLAVE="$guest_dir/agent_sandbox-$arch"
+install -m 0755 "$cargo_target/$target/agent/ewe_sandbox_slave" "$guest_dir/ewe_sandbox_slave"
+python3 ci/verify_sandbox_guest.py "$arch" "$guest_dir/ewe_sandbox_slave"
+export EWE_SANDBOX_SLAVE="$guest_dir/ewe_sandbox_slave"
 ```
 
 The execution host discovers a guest beside the host command as
@@ -255,7 +180,7 @@ The host can call a standalone slave through a private Unix domain socket.
 The slave provides the guest remote procedure call service.
 The management service started by `agent_sandbox serve` has no standalone attach option.
 The example starts the slave, prepares its work directory, runs a program, and stops the process.
-[Same-host slave example](https://ewe-studios.github.io/agent-sandbox/local.html#same-host)
+[Version 0.0.8 same-host slave example](https://ewe-studios.github.io/ewe-sandbox/release-v0.0.8.html#same-host)
 
 A plain root uses the host file system. It does not isolate programs from the host.
 Unix socket access permits commands with the slave user's privileges.
@@ -297,7 +222,7 @@ only on host loopback. Its Docker socket access grants full control of the
 Engine and can grant host access. Keep the control plane trusted and use a
 dedicated Engine for workloads that need stronger isolation.
 
-The [Docker control example](https://ewe-studios.github.io/agent-sandbox/local.html#docker) starts a private control plane, runs a guest command, and cleans up.
+The [version 0.0.8 Docker control example](https://ewe-studios.github.io/ewe-sandbox/release-v0.0.8.html#docker) starts a private control plane, runs a guest command, and cleans up.
 
 ## Serve a control plane and keep a sandbox
 
@@ -386,7 +311,7 @@ user if the service must run after logout.
 #### Enroll with one invitation
 
 Use a matching operator build with native host enrollment on the Linux server and the client.
-The stable v0.0.8 release uses the [published release guide](https://ewe-studios.github.io/agent-sandbox/release-v0.0.8.html).
+For version 0.0.8, use the [archived release guide](https://ewe-studios.github.io/ewe-sandbox/release-v0.0.8.html).
 
 On a fresh installation, `$HOME/config/ewe_sandbox` contains the state, cache, and registry.
 The installer selects the guest for the execution host.
@@ -649,7 +574,7 @@ remove the client token copy when you finish a disposable test.
 
 ## Deploy a Cloudflare control plane
 
-Use the [Cloudflare model guide](https://ewe-studios.github.io/agent-sandbox/cloudflare.html)
+Use the [version 0.0.8 Cloudflare model guide](https://ewe-studios.github.io/ewe-sandbox/release-v0.0.8.html#cloudflare)
 to deploy the private interactive demo and send a turn to a selected llama.cpp container.
 Its caller uses Cloudflare Access. The standalone command service below uses `SANDBOX_TOKEN`.
 The selected Durable Object generates its own guest service credential.
@@ -871,7 +796,7 @@ The prepared directory recipe above is the verified v0.0.8 path.
 
 ## Build and transfer the two-service Firecracker example
 
-The [kernel and image guide](https://ewe-studios.github.io/agent-sandbox/build.html)
+The [version 0.0.8 kernel and image guide](https://ewe-studios.github.io/ewe-sandbox/release-v0.0.8.html#build)
 shows the two portable Kernelfile builds and a custom program in an ext4 guest.
 It marks the kernel commands that require the source preview.
 Use matching preview host and guest binaries for the Sandboxfile ADD example.

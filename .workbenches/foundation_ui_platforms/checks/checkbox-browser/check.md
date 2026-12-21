@@ -28,7 +28,7 @@ Run the Checkbox navigation and state check after the Explorer catalog registers
 
 ```sh
 CARGO_BUILD_JOBS=1 cargo test --locked -p component_explorer --test acceptance catalog:: \
-  -- --ignored --test-threads=1
+  -- --test-threads=1
 ```
 
 The browser check selects Notes and expects All files to expose a mixed state.

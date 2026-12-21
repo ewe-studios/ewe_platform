@@ -1,4 +1,342 @@
 {
+  "accordion-wide": {"fill-width": ["true", "true"], "min-width": ["0", "0"]},
+  "accordion-end": {"fill-width": ["true", "true"], "justify-content": ["end", "end"], "flex-wrap": ["wrap", "wrap"]},
+  "accordion-tool": {"keep-button-palette": ["true", "true"], "border-width": ["1", "1"], "border-color": ["#E5E5E5", "#404040"], "background": ["#FFFFFF", "#171717"], "color": ["#171717", "#FAFAFA"], "padding-horizontal": ["10", "10"], "padding-vertical": ["2", "2"], "font-size": ["13", "13"], "border-radius": ["4", "4"]},
+  "accordion-tool-open": {"padding-horizontal": ["9", "9"], "padding-vertical": ["1", "1"]},
+  "accordion-menu": {"width": ["155", "155"], "background": ["#FFFFFF", "#171717"]},
+  "accordion-option": {"padding-horizontal": ["10", "10"], "padding-vertical": ["4", "4"], "keep-button-palette": ["true", "true"], "fill-width": ["true", "true"], "border-width": ["0", "0"], "background": ["#FFFFFF", "#171717"], "color": ["#171717", "#FAFAFA"], "font-size": ["14", "14"]},
+  "accordion-selected": {"padding-horizontal": ["8", "8"], "padding-vertical": ["2", "2"], "background": ["#E5E5E5", "#404040"], "font-weight": ["600", "600"]},
+  "accordion-group": {"fill-width": ["true", "true"], "max-width": ["480px", "480px"], "min-width": ["0", "0"], "background": ["#FFFFFF", "#171717"]},
+  "accordion-border": {"border-width": ["1", "1"], "border-color": ["#E5E5E5", "#404040"], "border-radius": ["10", "10"], "background": ["#FFFFFF", "#171717"]},
+  "accordion-rim": {"border-width": ["1", "1"], "border-color": ["#E5E5E580", "#40404080"], "border-radius": ["16", "16"], "padding-vertical": ["4", "4"], "padding-horizontal": ["4", "4"], "background": ["#E5E5E580", "#40404080"]},
+  "accordion-glyph": {"width": ["16", "16"], "height": ["16", "16"], "min-width": ["16", "16"], "min-height": ["16", "16"]},
+  "accordion-tile": {"width": ["32", "32"], "height": ["32", "32"], "min-width": ["32", "32"], "min-height": ["32", "32"], "background": ["#F5F5F5", "#303030"], "border-radius": ["6", "6"], "align-items": ["center", "center"], "justify-content": ["center", "center"]},
+  "accordion-face": {"fill-width": ["true", "true"], "min-width": ["0", "0"], "align-items": ["center", "center"]},
+  "accordion-grow": {"flex-grow": ["1", "1"], "min-width": ["0", "0"]},
+  "accordion-controls": {"align-items": ["center", "center"]},
+  "accordion-section-title": {"font-size": ["16", "16"], "font-weight": ["500", "500"], "line-height": ["20", "20"], "color": ["#525252", "#D4D4D4"]},
+  "accordion-caption": {"font-size": ["12", "12"], "line-height": ["17", "17"], "color": ["#737373", "#A3A3A3"]},
+  "accordion-heading": {"font-size": ["14", "14"], "line-height": ["23", "23"], "font-weight": ["500", "500"], "color": ["#171717", "#FAFAFA"]},
+  "accordion-bold": {"font-weight": ["600", "600"]},
+  "accordion-tag": {"border-width": ["1", "1"], "border-color": ["#22C55E", "#22C55E"], "color": ["#22C55E", "#22C55E"], "font-size": ["11", "11"], "line-height": ["16", "16"], "border-radius": ["3", "3"], "padding-horizontal": ["5", "5"]},
+  "accordion-answer": {"fill-width": ["true", "true"], "font-size": ["14", "14"], "line-height": ["23", "23"], "color": ["#171717", "#FAFAFA"]},
+  "accordion-muted": {"color": ["#737373", "#A3A3A3"]},
+  "accordion-divider": {"fill-width": ["true", "true"], "height": ["1", "1"], "background": ["#E5E5E5", "#404040"]},
+  "accordion-header": {"keep-button-palette": ["true", "true"], "fill-width": ["true", "true"], "min-width": ["0", "0"], "border-width": ["0", "0"], "background": ["#00000000", "#00000000"], "border-radius": ["0", "0"]},
+  "accordion-header-XSmall": {"padding-horizontal": ["6", "6"], "padding-vertical": ["4", "4"]},
+  "accordion-body-XSmall": {"padding-left": ["6", "6"], "padding-right": ["6", "6"], "padding-bottom": ["4", "4"]},
+  "accordion-header-Small": {"padding-horizontal": ["8", "8"], "padding-vertical": ["6", "6"]},
+  "accordion-body-Small": {"padding-left": ["8", "8"], "padding-right": ["8", "8"], "padding-bottom": ["6", "6"]},
+  "accordion-header-Medium": {"padding-horizontal": ["12", "12"], "padding-vertical": ["8", "8"]},
+  "accordion-body-Medium": {"padding-left": ["12", "12"], "padding-right": ["12", "12"], "padding-bottom": ["8", "8"]},
+  "accordion-header-Large": {"padding-horizontal": ["16", "16"], "padding-vertical": ["12", "12"]},
+  "accordion-body-Large": {"padding-left": ["16", "16"], "padding-right": ["16", "16"], "padding-bottom": ["12", "12"]},
+  "accordion-header-Custom": {"padding-horizontal": ["12", "12"], "padding-vertical": ["8", "8"]},
+  "accordion-body-Custom": {"padding-left": ["52", "52"], "padding-right": ["12", "12"], "padding-bottom": ["12", "12"]},
+  "gallery-menu": {
+    "compact-max-width": ["840", "840"],
+    "hide-wide": ["true", "true"]
+  },
+  "gallery-menu-button": {
+    "width": ["36", "36"],
+    "height": ["36", "36"],
+    "padding-horizontal": ["4", "4"],
+    "padding-vertical": ["4", "4"],
+    "background": ["#00000000", "#00000000"],
+    "color": ["#20222c", "#f0f1f6"],
+    "font-size": ["20", "20"],
+    "border-width": ["0", "0"]
+  },
+  "gallery-close": {
+    "focus-on-dismiss": ["catalog-menu", "catalog-menu"]
+  },
+  "gallery-overlay": {
+    "dismiss-action": ["catalog-close-rail", "catalog-close-rail"],
+    "focus-on-hide": ["catalog-components", "catalog-components"],
+    "compact-max-width": ["840", "840"],
+    "hide-wide": ["true", "true"],
+    "position": ["absolute-fill", "absolute-fill"]
+  },
+  "gallery-scrim": {
+    "position": ["absolute-fill", "absolute-fill"],
+    "background": ["#11132760", "#11132780"],
+    "border-width": ["0", "0"],
+    "border-radius": ["0", "0"]
+  },
+  "gallery-drawer": {
+    "position": ["absolute-start", "absolute-start"],
+    "width": ["300", "300"],
+    "max-width": ["90%", "90%"],
+    "background": ["#f7f8fa", "#14161b"],
+    "padding": ["15", "15"],
+    "gap": ["9", "9"]
+  },
+  "gallery-filter": {
+    "compact-max-width": ["840", "840"],
+    "width-wide": ["245", "245"],
+    "min-width-wide": ["245", "245"],
+    "background": ["#f7f8fa", "#14161b"],
+    "padding": ["15", "15"],
+    "gap": ["10", "10"]
+  },
+  "gallery-overview": {
+    "compact-max-width": ["840", "840"],
+    "fill-width": ["true", "true"],
+    "layout-below-wide": ["vertical", "vertical"],
+    "min-width": ["0", "0"]
+  },
+  "gallery-summary": {
+    "padding": ["32", "32"],
+    "padding-narrow": ["12", "12"],
+    "min-width": ["0", "0"],
+    "flex-grow": ["1", "1"]
+  },
+  "gallery-theme": {
+    "button-symbol": ["☾", "☀"],
+    "background": ["#00000000", "#00000000"],
+    "color": ["#5844cc", "#b7aaff"],
+    "font-size": ["21", "21"],
+    "width": ["40", "40"],
+    "height": ["40", "40"],
+    "border-width": ["1", "1"],
+    "border-color": ["#00000000", "#00000000"],
+    "padding-horizontal": ["6", "6"],
+    "padding-vertical": ["4", "4"],
+    "text-align": ["center", "center"],
+    "hover-background": ["#eceef4", "#262934"]
+  },
+  "gallery-tools": {
+    "min-width": ["0", "0"],
+    "flex-grow": ["1", "1"],
+    "align-items": ["center", "center"],
+    "gap": ["6", "6"]
+  },
+  "gallery-opposite": {
+    "window-appearance": ["opposite", "opposite"]
+  },
+  "gallery-shell": {
+    "fill-width": ["true", "true"],
+    "fill-height": ["true", "true"],
+    "min-width": ["0", "0"],
+    "background": ["#ffffff", "#191b21"],
+    "color": ["#20222c", "#f0f1f6"],
+    "accent-color": ["#5844cc", "#b7aaff"],
+    "window-appearance": ["system", "system"]
+  },
+  "live-toolbar": {
+    "align-items": ["center", "center"]
+  },
+  "live-story-toolbar": {
+    "fill-width": ["true", "true"],
+    "padding-horizontal": ["16", "16"],
+    "justify-content": ["end", "end"]
+  },
+  "gallery-header": {
+    "fill-width": ["true", "true"],
+    "height": ["66", "66"],
+    "min-height": ["66", "66"],
+    "padding-horizontal": ["24", "24"],
+    "align-items": ["center", "center"],
+    "gap": ["20", "20"],
+    "border-bottom-width": ["1", "1"],
+    "border-color": ["#e2e4eb", "#323640"]
+  },
+  "gallery-app-title": {
+    "navigation-title": ["inline", "inline"],
+    "font-size": ["13", "13"],
+    "color": ["#636779", "#b1b4c5"],
+    "text-align": ["right", "right"],
+    "flex-grow": ["1", "1"]
+  },
+  "gallery-brand": {
+    "compact-max-width": ["840", "840"],
+    "width-wide": ["221", "221"],
+    "align-items": ["center", "center"],
+    "gap": ["10", "10"]
+  },
+  "gallery-mark": {
+    "gap": ["4", "4"]
+  },
+  "gallery-tile": {
+    "width": ["12", "12"],
+    "height": ["12", "12"],
+    "border-radius": ["3", "3"],
+    "background": ["#5844cc", "#b7aaff"]
+  },
+  "gallery-muted-tile": {
+    "background": ["#8e80dc", "#887cc9"]
+  },
+  "gallery-disc": {
+    "border-radius": ["6", "6"]
+  },
+  "gallery-brand-name": {
+    "compact-max-width": ["840", "840"],
+    "font-weight": ["700", "700"],
+    "font-size": ["17", "17"],
+    "color": ["#20222c", "#f0f1f6"],
+    "hide-below-wide": ["true", "true"]
+  },
+  "gallery-tabs": {
+    "gap": ["24", "24"],
+    "align-items": ["center", "center"]
+  },
+  "gallery-tab": {
+    "height": ["66", "66"],
+    "font-size": ["15", "15"],
+    "font-weight": ["600", "600"],
+    "color": ["#636779", "#b1b4c5"],
+    "accent-color": ["#5844cc", "#b7aaff"]
+  },
+  "gallery-layout": {
+    "compact-max-width": ["840", "840"],
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "min-height": ["0", "0"],
+    "flex-grow": ["1", "1"],
+    "layout-below-wide": ["vertical", "vertical"]
+  },
+  "gallery-controls": {
+    "compact-max-width": ["840", "840"],
+    "width-wide": ["245", "245"],
+    "min-width-wide": ["245", "245"],
+    "fill-height-wide": ["true", "true"],
+    "min-height": ["0", "0"],
+    "padding": ["15", "15"],
+    "gap": ["10", "10"],
+    "background": ["#f7f8fa", "#14161b"],
+    "hide-below-wide": ["true", "true"],
+    "focus-on-hide": ["component-search", "component-search"],
+    "padding-top": ["0", "0"]
+  },
+  "gallery-search": {
+    "height": ["40", "40"],
+    "min-height": ["40", "40"],
+    "font-size": ["14", "14"],
+    "background": ["#ffffff", "#191b21"],
+    "color": ["#20222c", "#f0f1f6"],
+    "border-radius": ["9", "9"],
+    "border-color": ["#e2e4eb", "#323640"]
+  },
+  "gallery-category": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"]
+  },
+  "gallery-navigation": {
+    "compact-max-width": ["840", "840"],
+    "hide-below-wide": ["true", "true"],
+    "focus-on-hide": ["component-search", "component-search"],
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "gap": ["2", "2"]
+  },
+  "gallery-category-heading": {
+    "margin-top": ["16", "16"],
+    "margin-bottom": ["5", "5"],
+    "padding-horizontal": ["10", "10"],
+    "font-size": ["13", "13"],
+    "font-weight": ["650", "650"],
+    "color": ["#636779", "#b1b4c5"]
+  },
+  "gallery-category-row": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "min-height": ["34", "34"],
+    "padding-horizontal": ["11", "11"],
+    "padding-vertical": ["6", "6"],
+    "background": ["#00000000", "#00000000"],
+    "hover-background": ["#eceef4", "#262934"],
+    "color": ["#20222c", "#f0f1f6"],
+    "border-width": ["1", "1"],
+    "border-color": ["#00000000", "#00000000"],
+    "border-radius": ["8", "8"],
+    "font-size": ["14", "14"]
+  },
+  "gallery-main": {
+    "min-height": ["0", "0"],
+    "min-width": ["0", "0"],
+    "flex-grow": ["1", "1"],
+    "flex-basis": ["0", "0"],
+    "padding": ["32", "32"],
+    "padding-narrow": ["16", "16"],
+    "padding-top": ["0", "0"]
+  },
+  "gallery-story-body": {
+    "padding": ["24", "24"],
+    "padding-narrow": ["16", "16"]
+  },
+  "gallery-heading": {
+    "font-size": ["30", "30"],
+    "font-weight": ["750", "750"],
+    "color": ["#20222c", "#f0f1f6"],
+    "margin-bottom": ["5", "5"],
+    "navigation-title": ["inline", "inline"]
+  },
+  "gallery-intro": {
+    "font-size": ["15", "15"],
+    "color": ["#636779", "#b1b4c5"],
+    "margin-bottom": ["0", "0"]
+  },
+  "gallery-card": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "background": ["#ffffff", "#191b21"],
+    "border-width": ["1", "1"],
+    "border-color": ["#e2e4eb", "#323640"],
+    "border-radius": ["18", "18"],
+    "box-shadow": ["small", "small"]
+  },
+  "gallery-preview": {
+    "flex-grow": ["1", "1"],
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "min-height": ["160", "160"],
+    "padding": ["17", "17"],
+    "justify-content": ["center", "center"],
+    "background": ["#f7f8fc", "#1e212a"],
+    "border-radius": ["16", "16"],
+    "preview": ["true", "true"],
+    "dot-color": ["#dee1ea", "#303540"],
+    "dot-radius": ["0.8", "0.8"],
+    "dot-spacing": ["14", "14"]
+  },
+  "gallery-link": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "border-width": ["1", "1"],
+    "border-color": ["#00000000", "#00000000"],
+    "border-radius": ["14", "14"],
+    "background": ["#ffffff", "#191b21"],
+    "hover-background": ["#eceef4", "#262934"],
+    "padding-horizontal": ["16", "16"],
+    "padding-vertical": ["14", "14"]
+  },
+  "gallery-link-face": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "min-height": ["84", "84"],
+    "gap": ["8", "8"]
+  },
+  "gallery-link-arrow": {
+    "width": ["30", "30"],
+    "height": ["30", "30"],
+    "font-size": ["20", "20"],
+    "text-align": ["center", "center"],
+    "color": ["#636779", "#b1b4c5"],
+    "background": ["#f7f8fa", "#14161b"],
+    "border-radius": ["15", "15"]
+  },
+  "gallery-card-title": {
+    "line-height": ["22", "22"],
+    "font-size": ["16", "16"],
+    "font-weight": ["650", "650"],
+    "color": ["#20222c", "#f0f1f6"]
+  },
+  "gallery-card-description": {
+    "line-height": ["19", "19"],
+    "font-size": ["14", "14"],
+    "margin-top": ["4", "4"],
+    "color": ["#636779", "#b1b4c5"]
+  },
   "explorer-shell": {
     "fill-width": ["true", "true"],
     "min-width": ["0", "0"],
@@ -336,6 +674,13 @@
     "border-width": ["1", "1"],
     "padding": ["12", "12"]
   },
+  "editor-diff-fit": {
+    "fill-width": ["true", "true"],
+    "min-height": ["0", "0"],
+    "min-width": ["0", "0"],
+    "flex-basis": ["0", "0"],
+    "flex-grow": ["1", "1"]
+  },
   "editor-diff-comparison": {
     "fill-width": ["true", "true"],
     "fill-height": ["true", "true"],
@@ -343,14 +688,73 @@
     "min-height": ["0", "0"],
     "gap": ["4", "4"]
   },
+  "editor-diff-body": {
+    "padding-horizontal": ["16", "16"],
+    "padding-top": ["5", "5"],
+    "gap": ["1", "1"]
+  },
+  "editor-diff-menu": {
+    "layout": ["vertical", "vertical"],
+    "padding": ["6", "6"],
+    "gap": ["4", "4"],
+    "border-width": ["1", "1"],
+    "border-color": ["#e5e5e5", "#44444a"]
+  },
+  "editor-diff-rule": {
+    "fill-width": ["true", "true"],
+    "height": ["1", "1"],
+    "background": ["#dedede", "#414149"]
+  },
+  "editor-diff-options": {
+    "padding-horizontal": ["4", "4"],
+    "padding-vertical": ["0", "0"],
+    "line-height": ["18", "18"],
+    "text-align": ["center", "center"],
+    "align-items": ["center", "center"],
+    "justify-content": ["center", "center"],
+    "width": ["69", "69"],
+    "height": ["24", "24"],
+    "min-height": ["24", "24"],
+    "font-size": ["13", "13"],
+    "border-width": ["1", "1"],
+    "border-radius": ["6", "6"],
+    "border-color": ["#dedede", "#414149"],
+    "background": ["#ffffff", "#232329"]
+  },
+  "editor-diff-sample": {
+    "gap": ["12", "12"]
+  },
+  "editor-diff-toolbar": {
+    "fill-width": ["true", "true"],
+    "justify-content": ["end", "end"]
+  },
+  "editor-diff-marker": {
+    "width": ["20", "20"],
+    "min-width": ["20", "20"],
+    "height": ["20", "20"]
+  },
+  "editor-diff-frame": {
+    "border-width": ["1", "1"],
+    "border-color": ["#dedede", "#55555f"],
+    "gap": ["1", "1"],
+    "background": ["#dedede", "#55555f"]
+  },
+  "editor-diff-caption": {
+    "flex-grow": ["1", "1"],
+    "flex-basis": ["0", "0"],
+    "min-width": ["0", "0"],
+    "height": ["40", "40"],
+    "padding-horizontal": ["12", "12"],
+    "padding-vertical": ["8", "8"],
+    "background": ["#ffffff", "#232329"],
+    "color": ["#666666", "#bdbdc3"],
+    "font-size": ["14", "14"]
+  },
   "editor-diff-row": {
     "fill-width": ["true", "true"],
     "min-width": ["0", "0"],
-    "gap": ["12", "12"]
-  },
-  "editor-diff-heading": {
-    "font-size": ["14", "14"],
-    "font-weight": ["700", "700"]
+    "gap": ["1", "1"],
+    "background": ["#dedede", "#55555f"]
   },
   "editor-diff-gutter": {
     "width": ["22", "22"],
@@ -358,24 +762,40 @@
     "font-size": ["13", "13"],
     "color": ["#536580", "#B2BDD0"],
     "text-align": ["center", "center"],
-    "padding-vertical": ["3", "3"]
+    "height": ["20", "20"]
   },
   "editor-diff-cell": {
+    "gap": ["5", "5"],
     "flex-basis": ["0", "0"],
     "flex-grow": ["1", "1"],
     "min-width": ["0", "0"],
-    "padding-horizontal": ["8", "8"],
-    "padding-vertical": ["3", "3"]
+    "padding-horizontal": ["20", "20"],
+    "height": ["20", "20"]
   },
   "editor-diff-original": {
-    "background": ["#F1EFF4", "#302C3B"]
+    "background": ["#ffffff", "#232329"]
   },
   "editor-diff-modified": {
-    "background": ["#EAF1FC", "#263650"]
+    "background": ["#ffffff", "#232329"]
   },
   "editor-diff-viewport": {
     "fill-width": ["true", "true"],
     "scroll-axis-only": ["true", "true"]
+  },
+  "editor-diff-code": {
+    "flex-basis": ["0", "0"],
+    "flex-grow": ["1", "1"],
+    "min-width": ["0", "0"],
+    "min-height": ["20", "20"],
+    "font-family": ["Menlo", "Menlo"],
+    "font-size": ["13", "13"],
+    "line-height": ["20", "20"]
+  },
+  "editor-diff-removed": {
+    "background": ["#fce8e8", "#482b33"]
+  },
+  "editor-diff-added": {
+    "background": ["#e2f6eb", "#1f3c30"]
   },
   "explorer-editor-large": {
     "font-size": ["20", "20"]
@@ -394,6 +814,7 @@
     "gap": ["24", "24"]
   },
   "explorer-detail-rail": {
+    "compact-max-width": ["840", "840"],
     "hide-below-wide": ["true", "true"],
     "focus-on-hide": ["panel-back", "panel-back"],
     "width": ["232", "232"],
@@ -949,16 +1370,133 @@
     "font-weight": ["700", "700"],
     "border-radius": ["9", "9"]
   },
+  "badge-size-options": {"flex-wrap": ["wrap", "wrap"]},
+  "badge-avatar-xs": {"width": ["32", "32"], "height": ["32", "32"]},
+  "badge-avatar-sm": {"width": ["36", "36"], "height": ["36", "36"]},
+  "badge-avatar-md": {"width": ["44", "44"], "height": ["44", "44"]},
+  "badge-avatar-lg": {"width": ["52", "52"], "height": ["52", "52"]},
+  "badge-symbol-sm": {"width": ["8", "8"], "height": ["8", "8"]},
+  "badge-symbol-md": {"width": ["12", "12"], "height": ["12", "12"]},
+  "badge-symbol-lg": {"width": ["18", "18"], "height": ["18", "18"]},
+  "badge-host-xs": {"width": ["24", "24"], "height": ["24", "24"]},
+  "badge-host-sm": {"width": ["28", "28"], "height": ["28", "28"]},
+  "badge-host-md": {"width": ["32", "32"], "height": ["32", "32"]},
+  "badge-host-lg": {"width": ["40", "40"], "height": ["40", "40"]},
   "avatar": {
     "width": ["52", "52"],
     "height": ["52", "52"],
-    "border-radius": ["26", "26"]
+    "border-radius": ["26", "26"],
+    "background": ["#e5e5e5", "#343434"],
+    "border-width": ["1", "1"],
+    "border-color": ["#e5e5e5", "#404040"]
   },
   "avatar-fallback": {
     "background": ["#dfeafb", "#344363"],
     "color": ["#244579", "#dce8ff"],
     "align-items": ["center", "center"],
     "justify-content": ["center", "center"]
+  },
+  "avatar-row": {
+    "flex-wrap": ["wrap", "wrap"],
+    "max-width": ["100%", "100%"]
+  },
+  "avatar-xs": {
+    "width": ["16", "16"],
+    "height": ["16", "16"],
+    "border-radius": ["8", "8"],
+    "font-size": ["10", "10"]
+  },
+  "avatar-sm": {
+    "width": ["24", "24"],
+    "height": ["24", "24"],
+    "border-radius": ["12", "12"],
+    "font-size": ["12", "12"]
+  },
+  "avatar-md": {
+    "width": ["48", "48"],
+    "height": ["48", "48"],
+    "border-radius": ["24", "24"],
+    "font-size": ["14", "14"]
+  },
+  "avatar-lg": {
+    "width": ["80", "80"],
+    "height": ["80", "80"],
+    "border-radius": ["40", "40"],
+    "font-size": ["30", "30"]
+  },
+  "avatar-shape": {
+    "width": ["100", "100"],
+    "height": ["100", "100"],
+    "background": ["#dfeafb", "#344363"],
+    "border-radius": ["20", "20"]
+  },
+  "avatar-style": {
+    "width": ["100", "100"],
+    "height": ["100", "100"],
+    "border-radius": ["50", "50"],
+    "border-color": ["#0a0a0a", "#fafafa"],
+    "border-width": ["3", "3"],
+    "box-shadow": ["small", "small"]
+  },
+  "avatar-placeholder": {
+    "background": ["#e5e5e5", "#424242"]
+  },
+  "avatar-initials": {
+    "background": ["#f4f0ff", "#31254a"],
+    "color": ["#452e6e", "#e9deff"],
+    "border-color": ["#e5dbfa", "#614881"]
+  },
+  "avatar-dots": {
+    "background": ["#e1faf6", "#153e39"],
+    "color": ["#267469", "#99e3d9"],
+    "border-color": ["#c8f5ed", "#266b62"],
+    "margin-inline-start": ["4", "4"]
+  },
+  "avatar-portraits": {
+    "gap": ["0", "0"],
+    "flex-direction": ["row-reverse", "row-reverse"]
+  },
+  "avatar-examples": {
+    "width": ["512", "512"],
+    "max-width": ["100%", "100%"],
+    "align-items": ["center", "center"]
+  },
+  "avatar-portrait-frame": {
+    "fill-width": ["true", "true"],
+    "justify-content": ["center", "center"],
+    "align-items": ["center", "center"],
+    "padding-vertical": ["16", "16"],
+    "border-width": ["1", "1"],
+    "border-radius": ["8", "8"],
+    "border-color": ["#e5e5e5", "#404040"]
+  },
+  "avatar-overlap-xs": {
+    "margin-inline-start": ["-4.8", "-4.8"]
+  },
+  "avatar-overlap-sm": {
+    "margin-inline-start": ["-7.2", "-7.2"]
+  },
+  "avatar-overlap-md": {
+    "margin-inline-start": ["-14.4", "-14.4"]
+  },
+  "avatar-overlap-lg": {
+    "margin-inline-start": ["-24", "-24"]
+  },
+  "avatar-heading": {
+    "font-weight": ["500", "500"],
+    "fill-width": ["true", "true"]
+  },
+  "avatar-description": {
+    "font-size": ["12", "12"],
+    "fill-width": ["true", "true"],
+    "color": ["#737373", "#a3a3a3"]
+  },
+  "avatar-preview": {
+    "max-width": ["100%", "100%"]
+  },
+  "avatar-toolbar": {
+    "fill-width": ["true", "true"],
+    "justify-content": ["end", "end"]
   },
   "avatar-group": {
     "gap": ["8", "8"]
@@ -1046,6 +1584,21 @@
     "border-color": ["#C7D3E7", "#46546C"],
     "border-radius": ["11", "11"],
     "padding": ["8", "8"]
+  },
+  "data-table-stripe": {
+    "background": ["#E7F0FE", "#2E4058"]
+  },
+  "stock-compact": {
+    "font-size": ["13", "13"],
+    "min-height": ["24", "24"],
+    "padding-horizontal": ["4", "4"],
+    "padding-vertical": ["2", "2"],
+    "border-radius": ["4", "4"]
+  },
+  "stock-heading": {
+    "background": ["#E3EBFA", "#303E56"],
+    "color": ["#152F5A", "#E0EDFF"],
+    "font-weight": ["650", "650"]
   },
   "static-table-row": {
     "fill-width": ["true", "true"]
@@ -1272,6 +1825,54 @@
     "background": ["#ffffff", "#232c3e"],
     "color": ["#17243c", "#f6f8fc"]
   },
+  "explorer-input-layout": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"]
+  },
+  "explorer-input-column": {
+    "fill-width": ["true", "true"],
+    "max-width": ["512px", "512px"],
+    "min-width": ["0", "0"],
+    "gap": ["18", "18"]
+  },
+  "explorer-input-toolbar": {
+    "flex-wrap": ["wrap", "wrap"],
+    "gap": ["8", "8"],
+    "justify-content": ["center", "center"]
+  },
+  "explorer-input-row": {
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"],
+    "gap": ["5", "5"]
+  },
+  "explorer-input-xs": {
+    "max-width": ["512px", "512px"],
+    "height": ["32", "32"],
+    "min-height": ["32", "32"],
+    "font-size": ["13", "13"],
+    "padding-vertical": ["5", "5"]
+  },
+  "explorer-input-sm": {
+    "max-width": ["512px", "512px"],
+    "height": ["38", "38"],
+    "min-height": ["38", "38"],
+    "font-size": ["14", "14"],
+    "padding-vertical": ["7", "7"]
+  },
+  "explorer-input-md": {
+    "max-width": ["512px", "512px"],
+    "height": ["44", "44"],
+    "min-height": ["44", "44"],
+    "font-size": ["15", "15"],
+    "padding-vertical": ["9", "9"]
+  },
+  "explorer-input-lg": {
+    "max-width": ["512px", "512px"],
+    "height": ["52", "52"],
+    "min-height": ["52", "52"],
+    "font-size": ["17", "17"],
+    "padding-vertical": ["12", "12"]
+  },
   "explorer-input-center": {
     "text-align": ["center", "center"]
   },
@@ -1295,13 +1896,280 @@
     "min-width": ["0", "0"],
     "max-width": ["400px", "400px"]
   },
+  "gallery-control-sample": {"fill-width": ["true", "true"], "min-width": ["0", "0"], "padding-left": ["15", "15"], "padding-right": ["16", "16"], "padding-vertical": ["5", "5"], "background": ["#ffffff", "#151a21"], "color": ["#0a0a0a", "#fafafa"]},
+  "input-gallery-title": {"line-height": ["20", "20"], "font-size": ["16", "16"], "font-weight": ["500", "500"], "color": ["#71717a", "#a1a1aa"]},
+  "input-gallery-description": {"line-height": ["15", "15"], "font-size": ["14", "14"], "margin-top": ["4", "4"], "color": ["#71717a", "#a1a1aa"]},
+  "input-gallery-frame": {"fill-width": ["true", "true"], "padding-vertical": ["16", "16"], "padding-horizontal": ["12", "12"], "margin-top": ["12", "12"], "border-width": ["1", "1"], "border-radius": ["8", "8"], "border-color": ["#e1e1e1", "#334155"], "background": ["#ffffff", "#151a21"]},
+  "input-gallery-toolbar": {"fill-width": ["true", "true"], "gap": ["0", "0"]},
+  "input-gallery-size": {"height": ["24", "24"], "width": ["105", "105"], "min-height": ["24", "24"], "padding-horizontal": ["8", "8"], "padding-vertical": ["0", "0"], "font-size": ["13", "13"], "line-height": ["18", "18"], "border-radius": ["6", "6"], "border-width": ["1", "1"], "border-color": ["#e1e1e1", "#334155"], "background": ["#ffffff", "#151a21"], "color": ["#0a0a0a", "#fafafa"]},
+  "input-gallery-options": {"width": ["68", "68"]},
+  "input-gallery-status": {"visually-hidden": ["true", "true"]},
+  "input-gallery-choice": {"min-height": ["0", "0"], "padding-vertical": ["0", "0"], "padding-horizontal": ["10", "10"], "font-size": ["14", "14"], "line-height": ["18", "18"], "border-width": ["1", "1"], "border-radius": ["6", "6"], "border-color": ["#e1e1e1", "#334155"], "background": ["#ffffff", "#151a21"], "color": ["#0a0a0a", "#fafafa"]},
+  "input-gallery-clear": {"min-height": ["0", "0"], "width": ["32", "32"], "padding-horizontal": ["0", "0"], "padding-vertical": ["0", "0"], "font-size": ["16", "16"], "border-width": ["0", "0"], "background": ["#ffffff", "#151a21"], "color": ["#0a0a0a", "#fafafa"]},
+  "input-gallery-pages": {"padding-vertical": ["24", "24"]},
+  "input-gallery-page": {"min-height": ["0", "0"], "padding-vertical": ["0", "0"], "padding-horizontal": ["0", "0"], "font-size": ["14", "14"], "line-height": ["18", "18"], "border-width": ["0", "0"], "border-radius": ["6", "6"], "background": ["#ffffff", "#151a21"], "color": ["#0a0a0a", "#fafafa"]},
+  "input-gallery-current": {"border-width": ["1", "1"], "border-color": ["#e1e1e1", "#334155"]},
+  "input-gallery-region": {"width": ["280", "280"], "height": ["50", "50"], "padding-horizontal": ["8", "8"], "padding-vertical": ["8", "8"], "background": ["#ffffff", "#151a21"], "border-width": ["1", "1"], "border-color": ["#e1e1e1", "#334155"], "border-radius": ["6", "6"], "gap": ["4", "4"]},
+  "input-gallery-phone": {"width": ["86", "86"], "min-width": ["0", "0"], "height": ["32", "32"], "padding-vertical": ["0", "0"], "font-size": ["14", "14"], "line-height": ["18", "18"], "border-width": ["0", "0"]},
+  "input-gallery-send": {"width": ["66", "66"], "height": ["32", "32"], "padding-vertical": ["0", "0"], "padding-horizontal": ["8", "8"], "font-size": ["14", "14"], "line-height": ["18", "18"], "background": ["#0a0a0a", "#fafafa"], "color": ["#ffffff", "#151a21"], "border-radius": ["6", "6"]},
+  "input-gallery-lines": {"gap": ["12", "12"], "font-size": ["16", "16"], "line-height": ["26", "26"]},
+  "input-gallery-muted": {"background": ["#f5f5f5", "#242b36"], "color": ["#71717a", "#a1a1aa"]},
+  "kit-confirm-header": {"padding-left": ["15", "15"], "padding-right": ["16", "16"]},
+  "kit-confirm-page-title": {"line-height": ["33", "33"], "font-size": ["24", "24"], "font-weight": ["700", "700"], "color": ["#171717", "#FAFAFA"]},
+  "kit-confirm-wide": {"fill-width": ["true", "true"], "min-width": ["0", "0"]},
+  "kit-confirm-section-title": {"font-size": ["16", "16"], "font-weight": ["500", "500"], "line-height": ["20", "20"], "color": ["#525252", "#D4D4D4"]},
+  "kit-confirm-section-description": {"font-size": ["12", "12"], "line-height": ["15", "15"], "margin-top": ["4", "4"], "color": ["#737373", "#A3A3A3"]},
+  "kit-confirm-frame": {"margin-top": ["12", "12"], "fill-width": ["true", "true"], "min-width": ["0", "0"], "padding": ["16", "16"], "border-width": ["1", "1"], "border-radius": ["8", "8"], "border-color": ["#E5E5E5", "#404040"]},
+  "kit-confirm-button": {"keep-button-palette": ["true", "true"], "font-size": ["14", "14"], "line-height": ["20", "20"], "height": ["32", "32"], "min-height": ["32", "32"], "padding-horizontal": ["11", "11"], "padding-vertical": ["5", "5"], "border-width": ["1", "1"], "border-radius": ["6", "6"], "text-align": ["center", "center"]},
+  "kit-confirm-outline": {"color": ["#171717", "#FAFAFA"], "background": ["#FFFFFF", "#171717"], "border-color": ["#E5E5E5", "#404040"]},
+  "kit-confirm-danger-outline": {"color": ["#EF4444", "#EF4444"], "background": ["#FDECEC", "#301C1C"], "border-color": ["#FAC7C7", "#743838"]},
+  "kit-confirm-primary": {"color": ["#FFFFFF", "#171717"], "background": ["#171717", "#FAFAFA"], "border-color": ["#171717", "#FAFAFA"]},
+  "kit-confirm-danger": {"color": ["#EF4444", "#FCA5A5"], "background": ["#FCDADA", "#451D1D"], "border-width": ["0", "0"]},
+  "kit-confirm-discard": {"background": ["#F4D2D2", "#451D1D"]},
+  "kit-confirm-deny": {"color": ["#171717", "#FAFAFA"], "background": ["#F2F2F2", "#262626"], "border-color": ["#E5E5E5", "#404040"]},
+  "kit-confirm-question": {"font-size": ["16", "16"], "line-height": ["26", "26"], "color": ["#171717", "#FAFAFA"]},
+  "kit-confirm-trigger-draft": {"width": ["108", "108"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-file": {"width": ["90", "90"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-permission": {"width": ["150", "150"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-account": {"width": ["121", "121"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-untitled": {"width": ["164", "164"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-session": {"width": ["156", "156"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-update": {"width": ["112", "112"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-notice": {"width": ["124", "124"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-confirmation": {"width": ["153", "153"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-trigger-sync": {"width": ["149", "149"], "padding-horizontal": ["2", "2"]},
+  "kit-confirm-modal": {"width": ["448", "448"], "modal-overlay": ["#0000000D", "#0000000D"], "modal-top-share": ["0.1", "0.1"], "modal-margin": ["16", "16"], "padding": ["16", "16"], "border-width": ["1", "1"], "border-radius": ["8", "8"], "box-shadow": ["small", "small"], "border-color": ["#E5E5E5", "#404040"], "background": ["#FFFFFF", "#171717"], "color": ["#171717", "#FAFAFA"]},
+  "kit-confirm-flush": {"padding": ["0", "0"]},
+  "kit-confirm-body": {"scroll-sizing": ["content", "content"], "fill-width": ["true", "true"], "min-height": ["0", "0"], "min-width": ["0", "0"]},
+  "kit-confirm-copy": {"min-width": ["0", "0"], "flex-grow": ["1", "1"]},
+  "kit-confirm-padded": {"padding": ["16", "16"]},
+  "kit-confirm-title": {"font-size": ["16", "16"], "line-height": ["20", "20"], "font-weight": ["600", "600"], "color": ["#171717", "#FAFAFA"]},
+  "kit-confirm-description": {"font-size": ["14", "14"], "line-height": ["22.5", "22.5"], "color": ["#737373", "#A3A3A3"], "min-width": ["0", "0"]},
+  "kit-confirm-center": {"text-align": ["center", "center"]},
+  "kit-confirm-cross": {"keep-button-palette": ["true", "true"], "height": ["24", "24"], "width": ["24", "24"], "border-width": ["0", "0"], "padding": ["4", "4"], "background": ["#00000000", "#00000000"], "color": ["#171717", "#FAFAFA"]},
+  "kit-confirm-cross-icon": {"width": ["16", "16"], "height": ["16", "16"], "color": ["#171717", "#FAFAFA"]},
+  "kit-confirm-warning": {"width": ["40", "40"], "height": ["40", "40"], "color": ["#EAB308", "#EAB308"]},
+  "kit-confirm-info": {"width": ["20", "20"], "min-width": ["20", "20"], "height": ["20", "20"], "color": ["#EF4444", "#EF4444"]},
+  "kit-confirm-actions": {"justify-content": ["end", "end"], "margin-top": ["16", "16"]},
+  "kit-confirm-muted": {"justify-content": ["end", "end"], "background": ["#F5F5F5", "#262626"]},
+  "kit-confirm-separator": {"top-rule-width": ["1", "1"], "border-color": ["#E5E5E5", "#404040"]},
+  "kit-confirm-share": {"flex-basis": ["0", "0"], "flex-grow": ["1", "1"], "min-width": ["0", "0"]},
+  "kit-confirm-toast": {"position": ["toast", "toast"], "padding": ["12", "12"], "max-width": ["288px", "288px"], "background": ["#FFFFFF", "#171717"], "color": ["#171717", "#FAFAFA"], "border-width": ["1", "1"], "border-radius": ["8", "8"], "border-color": ["#E5E5E5", "#404040"], "box-shadow": ["small", "small"]},
+  "kit-confirm-result": {"font-size": ["14", "14"], "line-height": ["21", "21"], "color": ["#171717", "#FAFAFA"]},
+  "att-heading": {"font-size": ["16", "16"], "line-height": ["20", "20"], "font-weight": ["500", "500"], "color": ["#525252", "#d4d4d4"]},
+  "att-caption": {"font-size": ["12", "12"], "line-height": ["15", "15"], "margin-top": ["4", "4"], "color": ["#737373", "#a3a3a3"]},
+  "att-frame": {"fill-width": ["true", "true"], "border-width": ["1", "1"], "border-color": ["#e5e5e5", "#272727"], "border-radius": ["8", "8"], "padding": ["16", "16"], "margin-top": ["12", "12"], "min-width": ["0", "0"]},
+  "att-wide": {"fill-width": ["true", "true"], "min-width": ["0", "0"]},
+  "att-column": {"fill-width": ["true", "true"], "max-width": ["680px", "680px"], "min-width": ["0", "0"]},
+  "att-row": {"fill-width": ["true", "true"], "height": ["70", "70"], "scroll-direction": ["horizontal", "horizontal"], "scroll-fade": ["24", "24"], "scroll-sizing": ["content", "content"], "scroll-fade-color": ["#ffffff", "#0d0d0d"]},
+  "att-scroll-content": {"flex-shrink": ["0", "0"], "padding-vertical": ["4", "4"]},
+  "att-wrapper": {"flex-shrink": ["0", "0"], "padding-top": ["6", "6"], "padding-right": ["6", "6"]},
+  "att-tile": {"width": ["56", "56"], "height": ["56", "56"], "min-width": ["56", "56"], "border-radius": ["6", "6"], "overflow": ["hidden", "hidden"]},
+  "att-cover": {"border-radius": ["5", "5"], "object-fit": ["cover", "cover"]},
+  "att-layer": {"border-radius": ["5", "5"], "position": ["absolute-fill", "absolute-fill"], "justify-content": ["center", "center"]},
+  "att-upload": {"background": ["#00000059", "#00000059"]},
+  "att-failure": {"background": ["#0000008c", "#0000008c"]},
+  "att-ring": {"height": ["20", "20"], "width": ["20", "20"]},
+  "att-bar": {"position": ["absolute-bottom", "absolute-bottom"], "width-percent": ["62", "62"], "height": ["2", "2"], "background": ["#171717", "#fafafa"]},
+  "att-button": {"keep-button-palette": ["true", "true"], "padding": ["0", "0"], "border-width": ["0", "0"], "background": ["#00000000", "#00000000"], "color": ["#171717", "#fafafa"]},
+  "att-remove-anchor": {"position": ["absolute-end", "absolute-end"], "top": ["0", "0"], "right": ["0", "0"]},
+  "att-remove": {"width": ["20", "20"], "height": ["20", "20"], "padding": ["4", "4"], "border-radius": ["10", "10"], "border-width": ["1", "1"], "border-color": ["#e5e5e5", "#272727"], "background": ["#ffffff", "#0d0d0d"], "box-shadow": ["small", "small"]},
+  "att-retry-image": {"width": ["24", "24"], "height": ["24", "24"], "padding": ["6", "6"], "border-radius": ["12", "12"], "background": ["#ffffff", "#0d0d0d"]},
+  "att-retry-file": {"width": ["20", "20"], "height": ["20", "20"]},
+  "att-link": {"height": ["15", "15"], "font-size": ["12", "12"], "line-height": ["15", "15"]},
+  "att-open": {"position": ["absolute-end", "absolute-end"], "right": ["12", "12"], "top": ["12", "12"], "height": ["20", "20"], "padding-horizontal": ["4", "4"], "font-size": ["12", "12"], "line-height": ["18", "18"]},
+  "att-preview": {"width": ["120", "120"], "padding": ["8", "8"], "border-width": ["1", "1"], "border-color": ["#e5e5e5", "#272727"], "border-radius": ["8", "8"], "background": ["#ffffff", "#0d0d0d"]},
+  "att-file": {"flex-shrink": ["0", "0"], "border-width": ["1", "1"], "border-color": ["#e5e5e5", "#272727"], "border-radius": ["6", "6"], "background": ["#ffffff", "#0d0d0d"], "overflow": ["hidden", "hidden"]},
+  "att-content": {"flex-grow": ["1", "1"], "flex-basis": ["0", "0"], "min-width": ["0", "0"]},
+  "att-line": {"text-overflow": ["ellipsis", "ellipsis"], "min-width": ["0", "0"]},
+  "att-media": {"justify-content": ["center", "center"], "border-radius": ["4", "4"]},
+  "att-file-large": {"width": ["272", "272"], "height": ["64", "64"], "padding-left": ["10", "10"], "padding-right": ["16", "16"], "gap": ["12", "12"]},
+  "att-media-large": {"width": ["44", "44"], "height": ["44", "44"], "min-width": ["44", "44"]},
+  "att-title-large": {"font-weight": ["500", "500"], "font-size": ["14", "14"], "line-height": ["17.5", "17.5"]},
+  "att-detail-large": {"font-size": ["13", "13"], "line-height": ["16.25", "16.25"]},
+  "att-file-medium": {"width": ["232", "232"], "height": ["56", "56"], "padding-left": ["8", "8"], "padding-right": ["12", "12"], "gap": ["10", "10"]},
+  "att-media-medium": {"width": ["38", "38"], "height": ["38", "38"], "min-width": ["38", "38"]},
+  "att-title-medium": {"font-weight": ["500", "500"], "font-size": ["13", "13"], "line-height": ["16.25", "16.25"]},
+  "att-detail-medium": {"font-size": ["12", "12"], "line-height": ["15.0", "15.0"]},
+  "att-file-small": {"width": ["200", "200"], "height": ["48", "48"], "padding-left": ["6", "6"], "padding-right": ["8", "8"], "gap": ["8", "8"]},
+  "att-media-small": {"width": ["32", "32"], "height": ["32", "32"], "min-width": ["32", "32"]},
+  "att-title-small": {"font-weight": ["500", "500"], "font-size": ["12", "12"], "line-height": ["15.0", "15.0"]},
+  "att-detail-small": {"font-size": ["11", "11"], "line-height": ["13.75", "13.75"]},
+  "att-file-xsmall": {"width": ["176", "176"], "height": ["40", "40"], "padding-left": ["4", "4"], "padding-right": ["6", "6"], "gap": ["6", "6"]},
+  "att-media-xsmall": {"width": ["28", "28"], "height": ["28", "28"], "min-width": ["28", "28"]},
+  "att-title-xsmall": {"font-weight": ["500", "500"], "font-size": ["11", "11"], "line-height": ["13.75", "13.75"]},
+  "att-detail-xsmall": {"font-size": ["10", "10"], "line-height": ["12.5", "12.5"]},
+  "att-ink": {"color": ["#171717", "#fafafa"]},
+  "att-white": {"color": ["#ffffff", "#ffffff"]},
+  "att-muted": {"color": ["#737373", "#a3a3a3"]},
+  "att-error": {"color": ["#ef4444", "#ef4444"]},
+  "att-success": {"color": ["#22c55e", "#22c55e"]},
+  "att-subtle": {"background": ["#f5f5f5", "#222222"]},
+  "att-pending": {"border-style": ["dashed", "dashed"]},
+  "att-invalid": {"border-color": ["#ef4444", "#ef4444"]},
+  "att-custom": {"fill-width": ["true", "true"], "border-color": ["#e5e5e580", "#40404080"], "background": ["#f5f5f5", "#222222"]},
+  "att-accent": {"background": ["#1717171f", "#fafafa1f"]},
+  "att-shimmer": {"shimmer-direction": ["reverse", "reverse"], "shimmer-spread": ["0.45", "0.45"], "shimmer-color": ["#171717", "#fafafa"]},
+  "att-tooltip": {"font-size": ["12", "12"], "padding": ["6", "6"], "color": ["#ffffff", "#0d0d0d"], "background": ["#171717", "#fafafa"], "border-radius": ["4", "4"]},
+  "att-toast": {"position": ["toast", "toast"], "padding": ["12", "12"], "max-width": ["288px", "288px"], "background": ["#ffffff", "#0d0d0d"], "color": ["#171717", "#fafafa"], "border-width": ["1", "1"], "border-radius": ["8", "8"], "border-color": ["#e5e5e5", "#272727"], "box-shadow": ["small", "small"]},
+  "kit-alert-intro": {"font-size": ["13", "13"]},
+  "kit-section": {"fill-width": ["true", "true"], "min-width": ["0", "0"], "gap": ["6", "6"]},
+  "kit-tag-section": {"fill-width": ["true", "true"], "min-width": ["0", "0"], "gap": ["8", "8"]},
+  "kit-title": {"font-size": ["16", "16"], "font-weight": ["600", "600"], "line-height": ["20", "20"]},
+  "kit-caption": {"font-size": ["13", "13"], "line-height": ["19", "19"]},
+  "example-block": {"fill-width": ["true", "true"], "min-width": ["0", "0"]},
+  "kit-rows": {"fill-width": ["true", "true"], "min-width": ["0", "0"], "gap": ["40", "40"]},
+  "kit-size-choice": {"font-size": ["14", "14"], "height": ["32", "32"], "min-height": ["32", "32"], "padding-horizontal": ["10", "10"], "padding-vertical": ["4", "4"], "line-height": ["22", "22"]},
+  "kit-search-hint": {"width": ["65", "65"]},
+  "kit-info-hint": {"width": ["47", "47"]},
+  "kit-hover-hint": {"width": ["84", "84"]},
+  "kit-immediate-hint": {"width": ["90", "90"]},
+  "kit-default-hint": {"width": ["69", "69"]},
+  "kit-slow-hint": {"width": ["53", "53"]},
+  "kit-hint-button": {"font-size": ["13", "13"], "height": ["32", "32"], "min-height": ["32", "32"], "padding-horizontal": ["8", "8"], "padding-vertical": ["4", "4"], "line-height": ["22", "22"], "text-align": ["center", "center"]},
+  "kit-dismiss": {"button-symbol": ["×", "×"], "keep-button-palette": ["true", "true"], "color": ["#171717", "#FAFAFA"], "background": ["#00000000", "#00000000"], "border-width": ["0", "0"], "font-size": ["15", "15"], "width": ["20", "20"], "min-width": ["20", "20"], "height": ["20", "20"], "min-height": ["20", "20"], "line-height": ["18", "18"], "padding-horizontal": ["0", "0"], "padding-vertical": ["0", "0"]},
+  "kit-alert-choice": {"radio-checked-symbol": ["✓", "✓"], "font-size": ["14", "14"]},
+  "kit-alert-trigger": {"keep-button-palette": ["true", "true"], "border-width": ["1", "1"], "border-color": ["#E5E5E5", "#404040"], "background": ["#FFFFFF", "#171717"], "color": ["#171717", "#FAFAFA"], "padding-horizontal": ["10", "10"], "padding-vertical": ["2", "2"], "font-size": ["13", "13"], "height": ["24", "24"], "min-height": ["24", "24"], "border-radius": ["4", "4"]},
+  "kit-alert-menu": {"width": ["155", "155"], "background": ["#FFFFFF", "#171717"]},
+  "kit-alert-section-title": {"font-size": ["16", "16"], "font-weight": ["500", "500"], "line-height": ["20", "20"], "color": ["#525252", "#D4D4D4"]},
+  "kit-alert-caption": {"font-size": ["12", "12"], "line-height": ["19", "19"], "color": ["#737373", "#A3A3A3"]},
+  "kit-alert-frame": {"fill-width": ["true", "true"], "padding-vertical": ["16", "16"], "padding-horizontal": ["16", "16"], "border-width": ["1", "1"], "border-radius": ["8", "8"], "border-color": ["#e1e1e1", "#222222"]},
+  "kit-alert-column": {"fill-width": ["true", "true"], "max-width": ["66.66667%", "66.66667%"], "min-width": ["0", "0"]},
+  "kit-alert-list": {"fill-width": ["true", "true"], "min-width": ["0", "0"]},
+  "kit-alert-icon": {"width": ["15", "15"], "height": ["15", "15"], "min-width": ["15", "15"]},
+  "kit-alert-offset": {"margin-top": ["5", "5"]},
+  "kit-alert-truncate": {"text-overflow": ["ellipsis", "ellipsis"], "min-width": ["0", "0"], "fill-width": ["true", "true"]},
+  "kit-alert-members": {"min-width": ["0", "0"], "flex-grow": ["1", "1"], "flex-basis": ["0", "0"], "flex-wrap": ["wrap", "wrap"]},
+  "kit-alert-heading": {"font-size": ["14", "14"], "font-weight": ["600", "600"], "line-height": ["23", "23"]},
+  "kit-alert-copy": {"font-size": ["14", "14"], "line-height": ["23", "23"], "min-width": ["0", "0"]},
+  "kit-alert-bullet": {"padding-left": ["5", "5"], "margin-top": ["3", "3"]},
+  "kit-alert-xsmall": {"padding-horizontal": ["12", "12"], "padding-vertical": ["6", "6"]},
+  "kit-alert-small": {"padding-horizontal": ["12", "12"], "padding-vertical": ["8", "8"]},
+  "kit-alert-medium": {"padding-horizontal": ["16", "16"], "padding-vertical": ["10", "10"]},
+  "kit-alert-large": {"padding-horizontal": ["20", "20"], "padding-vertical": ["14", "14"]},
+  "kit-alert-card-large": {"border-radius": ["8", "8"]},
+  "kit-alert-card": {"border-radius": ["6", "6"]},
+  "kit-alert-banner": {"border-radius": ["0", "0"]},
+  "kit-hint-option": {"border-width": ["0", "0"], "font-size": ["13", "13"], "height": ["17", "17"], "line-height": ["17", "17"], "min-height": ["17", "17"], "padding-vertical": ["0", "0"]},
+  "kit-hint-switch": {"padding-vertical": ["0", "0"], "border-width": ["0", "0"], "height": ["20", "20"], "min-height": ["20", "20"], "width": ["36", "36"], "padding-horizontal": ["0", "0"]},
+  "kit-hint-copy": {"height": ["20", "20"], "min-height": ["20", "20"], "padding-vertical": ["0", "0"], "line-height": ["18", "18"]},
+  "kit-hint-custom": {"height": ["26", "26"], "min-height": ["26", "26"], "padding-vertical": ["1", "1"]},
+  "example-frame": {"fill-width": ["true", "true"], "padding-vertical": ["16", "16"], "padding-horizontal": ["12", "12"], "border-width": ["1", "1"], "border-radius": ["7", "7"], "border-color": ["#e4e4e7", "#334155"]},
+  "remove-trigger": {"background": ["#dc2626", "#b91c1c"], "color": ["#ffffff", "#ffffff"]},
+  "restore-trigger": {"background": ["#ffffff", "#18181b"], "color": ["#18181b", "#ffffff"]},
+  "example-toolbar": {"justify-content": ["end", "end"], "fill-width": ["true", "true"]},
+  "example-bullet": {"width": ["9", "9"], "text-align": ["center", "center"]},
+  "example-notice-body": {"flex-basis": ["0", "0"], "flex-grow": ["1", "1"], "min-width": ["0", "0"]},
+  "example-pad-small": {"padding-horizontal": ["10", "10"]},
+  "example-tag-small-primary": {"width": ["36", "36"]},
+  "example-tag-small-secondary": {"width": ["72", "72"]},
+  "example-tag-small-danger": {"width": ["55", "55"]},
+  "example-tag-small-success": {"width": ["62", "62"]},
+  "example-tag-small-warning": {"width": ["60", "60"]},
+  "example-tag-small-info": {"width": ["38", "38"]},
+  "example-tag-small-custom": {"width": ["58", "58"]},
+  "example-pad-medium": {"padding-horizontal": ["14", "14"]},
+  "example-tag-medium-primary": {"width": ["43", "43"]},
+  "example-tag-medium-secondary": {"width": ["83", "83"]},
+  "example-tag-medium-danger": {"width": ["64", "64"]},
+  "example-tag-medium-success": {"width": ["70", "70"]},
+  "example-tag-medium-warning": {"width": ["69", "69"]},
+  "example-tag-medium-info": {"width": ["44", "44"]},
+  "example-tag-medium-custom": {"width": ["66", "66"]},
+  "example-pad-large": {"padding-horizontal": ["18", "18"]},
+  "example-tag-large-primary": {"width": ["48", "48"]},
+  "example-tag-large-secondary": {"width": ["93", "93"]},
+  "example-tag-large-danger": {"width": ["74", "74"]},
+  "example-tag-large-success": {"width": ["80", "80"]},
+  "example-tag-large-warning": {"width": ["79", "79"]},
+  "example-tag-large-info": {"width": ["54", "54"]},
+  "example-tag-large-custom": {"width": ["76", "76"]},
+  "example-wrap": {"flex-wrap": ["wrap", "wrap"], "align-items": ["center", "center"]},
+  "keycap-plain": {"border-width": ["0", "0"], "height": ["16", "16"]},
+  "kbd-shift-p-width": {"width": ["39", "39"]},
+  "kbd-control-t-width": {"width": ["38", "38"]},
+  "kbd-minus-width": {"width": ["25", "25"]},
+  "kbd-plus-width": {"width": ["27", "27"]},
+  "kbd-escape-width": {"width": ["20", "20"]},
+  "kbd-backspace-width": {"width": ["21", "21"]},
+  "kbd-slash-width": {"width": ["20", "20"]},
+  "kbd-enter-width": {"width": ["21", "21"]},
+  "kbd-outlined-shift-p-width": {"width": ["41", "41"]},
+  "kbd-outlined-control-t-width": {"width": ["40", "40"]},
+  "kbd-outlined-enter-width": {"width": ["23", "23"]},
+  "kbd-label-esc-width": {"width": ["29", "29"]},
+  "kbd-label-range-width": {"width": ["40", "40"]},
+  "kbd-label-arrows-width": {"width": ["27", "27"]},
+  "kbd-label-choice-width": {"width": ["71", "71"]},
+  "example-colors": {"flex-wrap": ["wrap", "wrap"], "width": ["640", "640"], "max-width": ["640", "640"]},
+  "example-tag-small": {"height": ["18.5", "18.5"], "font-size": ["11", "11"], "padding-horizontal": ["6", "6"], "text-align": ["center", "center"]},
+  "example-tag-medium": {"height": ["25", "25"], "font-size": ["12", "12"], "padding-horizontal": ["6", "6"], "text-align": ["center", "center"]},
+  "example-tag-large": {"height": ["27.5", "27.5"], "font-size": ["14", "14"], "padding-horizontal": ["6", "6"], "text-align": ["center", "center"]},
+  "example-pill": {"border-radius": ["18", "18"]},
+  "example-soft": {"border-radius": ["5", "5"]},
+  "example-square": {"border-radius": ["0", "0"]},
+  "example-filled-primary": {"background": ["#171717", "#171717"], "color": ["#ffffff", "#ffffff"]},
+  "example-outline-primary": {"color": ["#171717", "#ffffff"], "border-width": ["1", "1"], "border-color": ["#171717", "#171717"]},
+  "example-filled-secondary": {"background": ["#e5e5e5", "#e5e5e5"], "color": ["#171717", "#171717"]},
+  "example-outline-secondary": {"color": ["#171717", "#ffffff"], "border-width": ["1", "1"], "border-color": ["#e5e5e5", "#e5e5e5"]},
+  "example-filled-danger": {"background": ["#ef4444", "#ef4444"], "color": ["#ffffff", "#ffffff"]},
+  "example-outline-danger": {"color": ["#ef4444", "#ef4444"], "border-width": ["1", "1"], "border-color": ["#ef4444", "#ef4444"]},
+  "example-filled-success": {"background": ["#22c55e", "#22c55e"], "color": ["#ffffff", "#ffffff"]},
+  "example-outline-success": {"color": ["#22c55e", "#22c55e"], "border-width": ["1", "1"], "border-color": ["#22c55e", "#22c55e"]},
+  "example-filled-warning": {"background": ["#eab308", "#eab308"], "color": ["#171717", "#171717"]},
+  "example-outline-warning": {"color": ["#eab308", "#eab308"], "border-width": ["1", "1"], "border-color": ["#eab308", "#eab308"]},
+  "example-filled-info": {"background": ["#06b6d4", "#06b6d4"], "color": ["#ffffff", "#ffffff"]},
+  "example-outline-info": {"color": ["#06b6d4", "#06b6d4"], "border-width": ["1", "1"], "border-color": ["#06b6d4", "#06b6d4"]},
+  "example-filled-custom": {"background": ["#6366f1", "#6366f1"], "color": ["#ffffff", "#ffffff"]},
+  "example-outline-custom": {"color": ["#6366f1", "#6366f1"], "border-width": ["1", "1"], "border-color": ["#6366f1", "#6366f1"]},
+  "example-color-neutral": {"background": ["#eeeeee", "#202838"], "color": ["#525252", "#b6b6b6"]},
+  "example-color-red": {"background": ["#f8e8e8", "#202838"], "color": ["#b91c1c", "#e2a0a0"]},
+  "example-color-orange": {"background": ["#f9ece7", "#202838"], "color": ["#c2410c", "#e5af99"]},
+  "example-color-amber": {"background": ["#f8eee6", "#202838"], "color": ["#b45309", "#e0b798"]},
+  "example-color-yellow": {"background": ["#f6efe6", "#202838"], "color": ["#a16207", "#d8bd97"]},
+  "example-color-lime": {"background": ["#edf2e7", "#202838"], "color": ["#4d7c0f", "#b4c89a"]},
+  "example-color-green": {"background": ["#e8f2ec", "#202838"], "color": ["#15803d", "#9dcaae"]},
+  "example-color-emerald": {"background": ["#e6f2ee", "#202838"], "color": ["#047857", "#96c6b8"]},
+  "example-color-teal": {"background": ["#e7f1f0", "#202838"], "color": ["#0f766e", "#9ac5c2"]},
+  "example-color-cyan": {"background": ["#e7f1f4", "#202838"], "color": ["#0e7490", "#9ac5d0"]},
+  "example-color-sky": {"background": ["#e6f0f6", "#202838"], "color": ["#0369a1", "#95c0d8"]},
+  "example-color-blue": {"background": ["#e8edfb", "#202838"], "color": ["#1d4ed8", "#a0b5ef"]},
+  "example-color-indigo": {"background": ["#ecebfa", "#202838"], "color": ["#4338ca", "#b0abe9"]},
+  "example-color-violet": {"background": ["#f0eafb", "#202838"], "color": ["#6d28d9", "#c2a5ef"]},
+  "example-color-purple": {"background": ["#f2e9fa", "#202838"], "color": ["#7e22ce", "#c9a2ea"]},
+  "example-color-fuchsia": {"background": ["#f6e8f7", "#202838"], "color": ["#a21caf", "#d8a0dd"]},
+  "example-color-pink": {"background": ["#f8e8ef", "#202838"], "color": ["#be185d", "#e49ebb"]},
+  "example-color-rose": {"background": ["#f8e7ec", "#202838"], "color": ["#be123c", "#e49bad"]},
+  "rating-gold": {"color": ["#ca8a04", "#ca8a04"]},
+  "rating-green": {"color": ["#16a34a", "#16a34a"]},
+  "rating-outline": {"color": ["#0a0a0a", "#0a0a0a"]},
+  "example-notice": {"border-width": ["1", "1"], "fill-width": ["true", "true"], "min-width": ["0", "0"]},
+  "kit-alert-neutral": {"color": ["#171717", "#fafafa"]},
+  "example-notice-reporting": {"background": ["#ffffff", "#0d0d0d"], "border-color": ["#e1e1e1", "#222222"]},
+  "example-notice-workspace": {"background": ["#ffffff", "#0d0d0d"], "border-color": ["#e1e1e1", "#222222"]},
+  "example-notice-overlap": {"background": ["#ffffff", "#0d0d0d"], "border-color": ["#e1e1e1", "#222222"]},
+  "kit-alert-info": {"color": ["#0876a5", "#69c3e6"]},
+  "example-notice-maintenance": {"background": ["#f5fafd", "#0f1314"], "border-color": ["#c5d8df", "#2c3b42"]},
+  "example-notice-update": {"background": ["#f5fafd", "#0f1314"], "border-color": ["#c5d8df", "#2c3b42"]},
+  "kit-alert-success": {"color": ["#15783d", "#67c68a"]},
+  "example-notice-transfer": {"background": ["#f6fcf8", "#0f1312"], "border-color": ["#c7ddd0", "#2f3c35"]},
+  "example-notice-import": {"background": ["#f6fcf8", "#0f1312"], "border-color": ["#c7ddd0", "#2f3c35"]},
+  "kit-alert-warning": {"color": ["#985809", "#e7b953"]},
+  "example-notice-recovery": {"background": ["#fefbf4", "#16130e"], "border-color": ["#ece1cd", "#46412e"]},
+  "example-notice-expiry": {"background": ["#fefbf4", "#16130e"], "border-color": ["#ece1cd", "#46412e"]},
+  "kit-alert-error": {"color": ["#bd2626", "#ef7777"]},
+  "example-notice-payment": {"background": ["#fdf7f7", "#14100f"], "border-color": ["#dac6c5", "#3e2e2e"]},
+  "example-notice-disconnected": {"background": ["#fdf7f7", "#14100f"], "border-color": ["#dac6c5", "#3e2e2e"]},
   "explorer-keycap": {
-    "padding-horizontal": ["9", "9"],
-    "padding-vertical": ["4", "4"],
+    "height": ["18", "18"],
+    "font-size": ["12", "12"],
+    "line-height": ["16", "16"],
+    "text-align": ["center", "center"],
+    "padding-horizontal": ["2", "2"],
     "border-width": ["1", "1"],
-    "border-radius": ["6", "6"],
-    "border-color": ["#ccd6e5", "#52617a"],
-    "background": ["#edf2fb", "#303d53"],
+    "border-radius": ["4", "4"],
+    "border-color": ["#e5e5e5", "#52617a"],
+    "background": ["#f5f5f5", "#303d53"],
     "color": ["#17243c", "#f6f8fc"]
   },
   "explorer-reveal-sample": {
@@ -1334,5 +2202,87 @@
     "color": ["#17243b", "#f1f4fb"],
     "width": ["320", "320"],
     "max-width": ["100%", "100%"]
+  },
+  "editor-sample": {
+    "padding-top": ["6", "6"],
+    "gap": ["18", "18"]
+  },
+  "editor-gutter-actions": {
+    "visually-hidden": ["true", "true"]
+  },
+  "editor-tabs": {
+    "gap": ["17", "17"],
+    "height": ["24", "24"]
+  },
+  "editor-tab": {
+    "section-style": ["underline", "underline"],
+    "accent-color": ["#202023", "#eeeeef"],
+    "color": ["#606067", "#bcbcc4"],
+    "border-width": ["0", "0"],
+    "border-radius": ["0", "0"],
+    "height": ["24", "24"],
+    "font-size": ["14", "14"],
+    "padding": ["0", "0"]
+  },
+  "editor-options": {
+    "border-width": ["1", "1"],
+    "border-color": ["#dedede", "#414149"],
+    "border-radius": ["5", "5"],
+    "width": ["69", "69"],
+    "height": ["24", "24"],
+    "padding-horizontal": ["9", "9"],
+    "padding-vertical": ["1", "1"],
+    "font-size": ["13", "13"]
+  },
+  "editor-toolbar": {
+    "height": ["24", "24"],
+    "fill-width": ["true", "true"],
+    "align-items": ["center", "center"],
+    "justify-content": ["space-between", "space-between"]
+  },
+  "editor-code-surface": {
+    "padding": ["10", "10"],
+    "flex-grow": ["1", "1"],
+    "flex-basis": ["0", "0"],
+    "min-height": ["0", "0"],
+    "fill-width": ["true", "true"],
+    "fill-height": ["true", "true"],
+    "min-width": ["0", "0"],
+    "font-family": ["Menlo", "Menlo"],
+    "font-size": ["13", "13"],
+    "line-height": ["20", "20"],
+    "border-width": ["1", "1"],
+    "border-color": ["#dedede", "#414149"],
+    "background": ["#ffffff", "#232329"]
+  },
+  "editor-options-menu": {
+    "fill-width": ["true", "true"],
+    "flex-wrap": ["wrap", "wrap"],
+    "padding": ["6", "6"],
+    "gap": ["4", "4"],
+    "border-width": ["1", "1"],
+    "border-color": ["#e5e5e5", "#44444a"]
+  },
+  "editor-font-menlo": {
+    "font-family": ["Menlo", "Menlo"]
+  },
+  "editor-font-consolas": {
+    "font-family": ["Consolas", "Consolas"]
+  },
+  "editor-font-monaco": {
+    "font-family": ["Monaco", "Monaco"]
+  },
+  "editor-font-11": {
+    "font-size": ["11", "11"]
+  },
+  "editor-font-13": {
+    "font-size": ["13", "13"]
+  },
+  "editor-font-16": {
+    "font-size": ["16", "16"]
+  },
+  "editor-font-20": {
+    "font-size": ["20", "20"],
+    "line-height": ["28", "28"]
   }
 }

@@ -4,11 +4,11 @@
 
 [Issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435) tracks desktop coverage.
 The [navigation checklist](../explorer-coverage/04-navigation.md#tabs) lists the eight examples.
-The [approved plan](../../stories/04-navigate/plans/01-outcome-explorer.md#extend-desktop-coverage-in-parallel) requires behavior tests before implementation.
+The [approved plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#extend-desktop-coverage-in-parallel) requires behavior tests before implementation.
 
 The shared macOS runner uses a simulated desktop window.
 Local mode runs actions on the device. Signed Server mode sends actions with signed view state to the host.
-The [Tabs tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs) cover both modes.
+The [Tabs tests](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs) cover both modes.
 
 ## First run before the pinned source audit
 
@@ -20,7 +20,7 @@ The logs are in `/Volumes/MacSSD/worktrees/ui-component-coverage/artefacts/revie
 - `reference-followup-managed-final.log` records 73 passing desktop checks. The filter excludes 46 checks.
 - The same log records six passing integration checks. The filter excludes 40 checks, including the separate Tabs integration test.
 
-The [gallery preview](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs) keeps Overview and Details on one line.
+The [gallery preview](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs) keeps Overview and Details on one line.
 The preview selection and assigned navigation checks pass.
 The Tree file and folder checks also pass with the shared secondary pointer action.
 

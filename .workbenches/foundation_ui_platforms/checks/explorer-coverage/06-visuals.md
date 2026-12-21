@@ -2,11 +2,12 @@
 
 # 06 Browse visual information
 
-[Story](../../stories/06-understand/STORY.md) · [Catalog outcomes](../../stories/06-understand/catalog.md) · [Approved layouts](../../design/component-explorer.md)
+[Story](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/STORY.md) · [Catalog outcomes](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/catalog.md) · [Approved layouts](../../design/component-explorer.md)
 
-[Feature 01-outcome](../../stories/06-understand/features/01-outcome.md) · [Plan 01-outcome](../../stories/06-understand/plans/01-outcome.md)
+[Feature 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/features/01-outcome.md) · [Plan 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/plans/01-outcome.md)
 
-Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59). Match each assertion to a row before closing it.
+The [Sample route migration](../explorer-test-migration/sample-routes.md) maps current evidence.
+The original evidence is in the [family headless checks](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59). Match each assertion to a row before closing it.
 
 ## Panels
 
@@ -16,63 +17,43 @@ Existing evidence is available in the [family headless checks](../../../../backe
 
 [Kit registration](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L72) · [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L70) · [Explorer key](../../../../backends/foundation_ui/examples/component_explorer/src/panels/reference.rs#L60).
 
-Catalog outcome. Remove the image and see JL. Enable ellipsis on the over-limit group and see it.
+Compare the [Kit portraits and groups](../../stories/99-avatar/checks/04-acceptance/visuals.md).
+The application preview owns image replacement and removal. The Kit gallery shows the two portrait groups together.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+The [desktop checks](../desktop-avatar-review/progress.md) cover Local and signed Server modes.
+The [source audit](../desktop-avatar-review/learnings.md) lists the settings and the remaining visual differences.
 
-- [ ] **Image** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [avatar_story.rs:80](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (2 sites). [avatar_story.rs:87](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L87)
-- [ ] **Fallback** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [avatar_story.rs:92](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L92-L101)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (3 sites). [avatar_story.rs:95](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L95)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - dynamic-label-or-id (1) [avatar_story.rs:99](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L99)
-- [ ] **Group** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [avatar_story.rs:104](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L104-L121)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(self.size)` (2 sites). [avatar_story.rs:112](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L112)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - option-or-generator (2) [avatar_story.rs:113](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L113)
-- [ ] **Custom shape** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [avatar_story.rs:124](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L124-L131)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(px(100.))`. [avatar_story.rs:129](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L129)
-    - `rounded(px(20.))`. [avatar_story.rs:130](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L130)
-- [ ] **Custom style** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [avatar_story.rs:134](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L134-L143)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `with_size(px(100.))`. [avatar_story.rs:139](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L139)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-  - 1 candidate sites. [avatar_story.rs:14](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L14)
-
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] [Image](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89) Compare both portraits before input. Check removal and restoration separately in the application preview.
+- [ ] [Fallback](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L92-L101) Compare JL, the user icon and the building icon. Check the separate image failure path.
+- [ ] [Group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L104-L121) Show three overlapping portraits above five. Only the lower row ends with an ellipsis. Reject numeric overflow and a toggle.
+- [ ] [Limited group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L115-L121) Show five of eleven and retain the ellipsis. Check spacing and reading order.
+- [ ] [Custom shape](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L124-L131) Check the 100-pixel portrait and 20-pixel corners.
+- [ ] [Custom style](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L134-L143) Check the 100-pixel portrait, 3-pixel border and shadow.
+- [ ] [Toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580-L610) Check 16, 24, 48 and 80 pixels. Keep the custom sizes fixed.
+- [ ] Compare preview and detail in both modes. Use the [finish rule](README.md#finish-rule).
 
 ### Badge
 
 [Kit registration](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L73) · [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L54) · [Explorer key](../../../../backends/foundation_ui/examples/component_explorer/src/panels/reference.rs#L61).
 
-Catalog outcome. Compare counts 3 and 103. Verify the second caps and the dot has no visible number.
+Compare [Badge placement](../../stories/100-badge/checks/04-acceptance/visuals.md) at each size. Read 3 and 103. Verify the visible cap and numberless dot.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Seven desktop checks pass on macOS](../desktop-badge-review/progress.md) in Local and signed Server modes.
+The [source audit](../desktop-badge-review/learnings.md) lists the size settings and remaining differences. Visual review stays open.
 
-- [ ] **Icon** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:64](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L64-L77)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Icon** Compare the bell and inbox. Read 3 and 103 while the second shows 99+. [badge_story.rs:64](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L64-L77)
     - `with_size(self.size)` (4 sites). [badge_story.rs:68](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L68)
-- [ ] **Count** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:80](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L80-L95)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Count** Compare the same counts on two avatars. [badge_story.rs:80](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L80-L95)
     - `with_size(self.size)` (4 sites). [badge_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L83)
-- [ ] **Badge icon** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:98](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L98-L121)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Badge icon** Check the cyan check and yellow star on separate avatars. [badge_story.rs:98](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L98-L121)
     - `with_size(self.size)` (4 sites). [badge_story.rs:102](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L102)
     - `icon(IconName::Check)`. [badge_story.rs:103](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L103)
     - `icon(IconName::Star)`. [badge_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L114)
-- [ ] **Dot** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:124](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Dot** Verify the numberless dot on its portrait at each size. [badge_story.rs:124](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130)
     - `with_size(self.size)` (2 sites). [badge_story.rs:125](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L125)
-- [ ] **Color** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [badge_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Color** Compare a blue count of 3 with a green dot. [badge_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157)
     - `with_size(self.size)` (4 sites). [badge_story.rs:137](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L137)
-- [ ] **Nested** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [badge_story.rs:160](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L160-L218)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Nested** Check 212, 2, 3 and a dot above the check, star, asterisk and sun. [badge_story.rs:160](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L160-L218)
     - `with_size(self.size)` (12 sites). [badge_story.rs:163](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L163)
     - `large()` (3 sites). [badge_story.rs:163](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L163)
     - `icon(IconName::Check)`. [badge_story.rs:166](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L166)
@@ -80,9 +61,10 @@ Catalog outcome. Compare counts 3 and 103. Verify the second caps and the dot ha
     - `icon(IconName::Asterisk)`. [badge_story.rs:199](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L199)
     - `icon(IconName::Sun)`. [badge_story.rs:210](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L210)
     - `small()`. [badge_story.rs:213](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L213)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-
+- [x] Check XSmall, Small, Medium and Large. Start at Medium.
+- [x] Clear the unread count. Keep the dot and Inbox available.
+- [x] Use Enter and the pointer. Reset the count and check focus after Back.
+- [ ] Compare local initials and size buttons with the reference portraits and menu.
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 
 ### Carousel
@@ -345,29 +327,31 @@ Catalog outcome. Compare loading and idle markers and verify the busy label stay
 
 Catalog outcome. Compare filled and outline Danger tags and verify both expose the same text.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Desktop checks and open observations](../desktop-tag-review/progress.md) · [Reference audit](../desktop-tag-review/learnings.md)
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:59](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L59-L73)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+The five groups contain 44 tags. The shared size starts at Medium.
+
+- [ ] **Default** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:59](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L59-L73)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)` (7 sites). [tag_story.rs:62](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L62)
-- [ ] **Outline** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:76](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L76-L106)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Outline** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:76](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L76-L106)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)` (7 sites). [tag_story.rs:79](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L79)
     - `outline()` (7 sites). [tag_story.rs:79](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L79)
-- [ ] **Rounded** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:109](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L109-L148)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Rounded** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:109](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L109-L148)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)` (6 sites). [tag_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L114)
-- [ ] **Square** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:151](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L151-L190)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Square** (Desktop verification open). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [tag_story.rs:151](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L151-L190)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)` (6 sites). [tag_story.rs:156](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L156)
     - `rounded(px(0.))` (6 sites). [tag_story.rs:157](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L157)
-- [ ] **Colors** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [tag_story.rs:193](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L193-L206)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
+- [ ] **Colors** (Desktop verification open). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [tag_story.rs:193](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L193-L206)
+  - [x] **Source settings.** See the [size and shape choices](../desktop-tag-review/learnings.md).
     - `with_size(self.size)`. [tag_story.rs:201](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L201)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
+  - [x] **Color list.** The [helper](../desktop-tag-review/learnings.md) supplies 19 colors. The story excludes Gray.
     - option-or-generator (1) [tag_story.rs:199](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L199)
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [x] **Panel settings.** The [toolbar](../desktop-tag-review/learnings.md) applies XSmall, Small, Medium or Large to every group.
 
 - [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
 

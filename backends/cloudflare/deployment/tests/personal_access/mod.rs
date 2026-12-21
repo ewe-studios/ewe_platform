@@ -177,3 +177,619 @@ fn refuses_a_reusable_or_replaced_policy_before_it_can_grant_access() {
         .iter()
         .all(|request| request.starts_with("GET ")));
 }
+
+fn worker_response(name: &str, id: &str) -> String {
+    worker_state(name, id, false)
+}
+
+pub(super) fn worker_state(name: &str, id: &str, deployed: bool) -> String {
+    envelope(
+        &json!({
+            "id": id, "name": name, "created_on": "2026-12-15T00:00:00Z",
+            "updated_on": "2026-12-15T00:00:00Z", "deployed_on": deployed.then_some("2026-12-15T00:00:00Z"),
+            "logpush": false, "observability": {}, "references": {}, "subdomain": {},
+            "tags": [], "tail_consumers": []
+        })
+        .to_string(),
+    )
+}
+
+#[test]
+fn concurrent_personal_creators_cannot_adopt_the_winning_worker() {
+    let _pool = initialize_pool(4, None);
+    let (address, server) = mock_server(vec![
+        (200, worker_response("dev", "winning-id")),
+        (
+            409,
+            r#"{"success":false,"errors":[{"code":10040,"message":"conflict"}]}"#.into(),
+        ),
+    ]);
+    let create = || {
+        GeneratedCloudflareApi::new(
+            HttpClientBuilder::new().build(),
+            "account",
+            "dev",
+            format!("http://{address}"),
+            Secret::new("test-token"),
+        )
+    };
+    let (one, two) = (create(), create());
+    let (left, right) = block_on_future(async move {
+        let (one, two) =
+            futures_lite::future::zip(one.reserve_personal_worker(), two.reserve_personal_worker())
+                .await;
+        (
+            one.map(|claim| claim.id().to_owned()),
+            two.map(|claim| claim.id().to_owned()),
+        )
+    });
+    let (winner, loser) = if left.is_ok() {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    assert_eq!(winner.unwrap(), "winning-id");
+    assert!(matches!(
+        loser,
+        Err(foundation_deployment_cloudflare::DeployError::Conflict { .. })
+    ));
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 2);
+    for request in requests {
+        assert!(request.starts_with("POST /accounts/account/workers/workers "));
+        let body: Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+        assert_eq!(body, json!({"name": "dev"}));
+    }
+}
+
+#[test]
+fn reject_a_different_worker_before_staging() {
+    let _pool = initialize_pool(4, None);
+    let (address, server) = mock_server(vec![
+        (200, worker_response("other", "expected-id")),
+        (200, worker_response("dev", "other-id")),
+        (200, worker_response("other", "expected-id")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "dev",
+        format!("http://{address}"),
+        Secret::new("test-token"),
+    );
+    block_on_future(async move {
+        assert!(api.reserve_personal_worker().await.is_err());
+        assert!(api.personal_worker_deployed("expected-id").await.is_err());
+        assert!(api.personal_worker_deployed("expected-id").await.is_err());
+    });
+    let requests = server.join().unwrap();
+    assert!(requests[1..]
+        .iter()
+        .all(|request| request.starts_with("GET /accounts/account/workers/workers/expected-id ")));
+}
+
+#[test]
+fn release_only_the_new_empty_worker_by_immutable_identifier() {
+    let _pool = initialize_pool(4, None);
+    let created = worker_response("dev", "new-id");
+    let deployed = worker_state("dev", "new-id", true);
+    let (address, server) = mock_server(vec![
+        (200, created.clone()),
+        (200, created.clone()),
+        (200, envelope("null")),
+        (200, created.clone()),
+        (200, deployed),
+        (200, created),
+        (200, worker_response("dev", "foreign-id")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "dev",
+        format!("http://{address}"),
+        Secret::new("test-token"),
+    );
+    block_on_future(async move {
+        api.reserve_personal_worker()
+            .await
+            .unwrap()
+            .release_if_empty()
+            .await
+            .unwrap();
+        api.reserve_personal_worker()
+            .await
+            .unwrap()
+            .release_if_empty()
+            .await
+            .unwrap();
+        assert!(api
+            .reserve_personal_worker()
+            .await
+            .unwrap()
+            .release_if_empty()
+            .await
+            .is_err());
+    });
+    let requests = server.join().unwrap();
+    assert!(requests[2].starts_with("DELETE /accounts/account/workers/workers/new-id "));
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|request| request.starts_with("DELETE "))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn access_preflight_denial_keeps_status_and_code_without_provider_text() {
+    let _pool = initialize_pool(4, None);
+    let sensitive = "fixture-access-secret";
+    let denial = format!(
+        r#"{{"success":false,"errors":[{{"code":10000,"message":"{sensitive}"}}],"messages":[],"result":null}}"#
+    );
+    let (address, server) = mock_server(vec![
+        (403, denial.clone()),
+        (200, denial.clone()),
+        (403, denial),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "fixture-account",
+        "personal-fixture",
+        format!("http://{address}"),
+        Secret::new(sensitive),
+    );
+    let cases = block_on_future(async move {
+        [
+            (
+                api.check_personal_access("personal-fixture")
+                    .await
+                    .expect_err("the Access read is denied"),
+                403,
+                "list Access applications",
+            ),
+            (
+                api.check_personal_access("personal-fixture")
+                    .await
+                    .expect_err("a failed envelope cannot authorize the Access read"),
+                200,
+                "list Access applications",
+            ),
+            (
+                api.create_personal_access("personal-fixture", "worker-tag", "owner@example.test")
+                    .await
+                    .expect_err("the Access write is denied"),
+                403,
+                "create the Access application",
+            ),
+        ]
+    });
+    for (error, status, operation) in cases {
+        let text = error.to_string();
+        assert!(text.contains(operation));
+        assert!(text.contains("fixture-account"));
+        assert!(text.contains("personal-fixture"));
+        assert!(text.contains(&status.to_string()));
+        assert!(text.contains("10000"));
+        if status == 403 {
+            assert!(text.contains("then retry"));
+        }
+        assert!(!format!("{error:?}").contains(sensitive));
+    }
+    let requests = server.join().expect("mock API completed");
+    assert_eq!(requests.len(), 3);
+    for request in &requests[..2] {
+        assert!(request.starts_with("GET /accounts/fixture-account/access/apps?"));
+    }
+    assert!(requests[2].starts_with("POST /accounts/fixture-account/access/apps "));
+}
+
+#[test]
+fn exact_access_name_preflight_detects_an_occupied_name() {
+    let _pool = initialize_pool(4, None);
+    let (address, server) = mock_server(vec![
+        (200, envelope("[]")),
+        (
+            200,
+            envelope(r#"[{"type":"self_hosted","name":"personal-fixture"}]"#),
+        ),
+        (
+            200,
+            envelope(
+                r#"[{"type":"self_hosted","name":"personal-fixture","id":"app","aud":"aud","destinations":[{"type":"worker","worker_id":"other-worker"}],"oauth_configuration":{"enabled":true}}]"#,
+            ),
+        ),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "personal-fixture",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let (error, foreign) = block_on_future(async move {
+        api.check_personal_access_name("personal-fixture")
+            .await
+            .expect("the name is free");
+        let error = api
+            .check_personal_access_name("personal-fixture")
+            .await
+            .expect_err("the name is occupied");
+        let foreign = api
+            .recover_personal_access("personal-fixture", "owned-worker")
+            .await
+            .expect_err("the exact application protects a different Worker");
+        (error, foreign)
+    });
+    assert!(matches!(
+        error,
+        foundation_deployment_cloudflare::deploy::DeployError::Conflict { .. }
+    ));
+    assert!(foreign.to_string().contains("protects a different Worker"));
+    let requests = server.join().expect("mock API completed");
+    for request in requests {
+        let line = request.lines().next().expect("request line");
+        assert!(line.starts_with("GET /accounts/account/access/apps?"));
+        assert!(line.contains("name=personal-fixture"));
+        assert!(line.contains("exact=true"));
+    }
+}
+
+#[test]
+fn protected_reservation_requests_both_addresses_disabled() {
+    let _pool = initialize_pool(4, None);
+    let mut result: Value =
+        serde_json::from_str(&worker_response("protected", "reserved-id")).unwrap();
+    result["result"]["subdomain"] = json!({ "enabled": false, "previews_enabled": false });
+    let (address, server) = mock_server(vec![(200, result.to_string())]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "protected",
+        format!("http://{address}"),
+        Secret::new("test-token"),
+    );
+    let id = block_on_future(async move {
+        api.reserve_protected_personal_worker()
+            .await
+            .unwrap()
+            .id()
+            .to_owned()
+    });
+    assert_eq!(id, "reserved-id");
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].starts_with("POST /accounts/account/workers/workers "));
+    let body: Value = serde_json::from_str(requests[0].split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(
+        body,
+        json!({
+            "name": "protected",
+            "subdomain": { "enabled": false, "previews_enabled": false }
+        })
+    );
+}
+
+#[test]
+fn bootstrap_requires_the_saved_version_to_keep_all_traffic() {
+    let _pool = initialize_pool(4, None);
+    let version = "12345678-9abc-def0-1234-56789abcdef0";
+    let deployment = |id, versions| {
+        json!({"id":id,"created_on":"2026-12-15T00:00:00Z","source":"upload",
+               "strategy":"percentage","versions":versions})
+    };
+    let full = deployment(
+        "deployment-id",
+        json!([{"version_id":version,"percentage":100}]),
+    );
+    let split = deployment(
+        "deployment-id",
+        json!([
+            {"version_id":version,"percentage":90},
+            {"version_id":"other","percentage":10},
+        ]),
+    );
+    let other = deployment(
+        "other-deployment",
+        json!([{"version_id":"other","percentage":100}]),
+    );
+    let listing = |deployments| envelope(&json!({"deployments":deployments}).to_string());
+    let active = listing(vec![full.clone()]);
+    let details = envelope(&full.to_string());
+    for (case, reads) in [
+        (
+            "success",
+            vec![
+                (200, active.clone()),
+                (200, details.clone()),
+                (200, active.clone()),
+                (
+                    200,
+                    envelope(r#"{"enabled":false,"previews_enabled":false}"#),
+                ),
+            ],
+        ),
+        (
+            "stale",
+            vec![(200, listing(vec![other.clone(), full.clone()]))],
+        ),
+        ("split", vec![(200, listing(vec![split.clone()]))]),
+        (
+            "ambiguous",
+            vec![(200, listing(vec![full.clone(), full.clone()]))],
+        ),
+        (
+            "changed detail",
+            vec![(200, active.clone()), (200, envelope(&split.to_string()))],
+        ),
+        (
+            "wrong detail",
+            vec![(200, active.clone()), (200, envelope(&other.to_string()))],
+        ),
+        (
+            "changed active",
+            vec![
+                (200, active.clone()),
+                (200, details),
+                (200, listing(vec![other])),
+            ],
+        ),
+    ] {
+        assert_bootstrap_resolution(case, reads);
+    }
+}
+
+fn assert_bootstrap_resolution(case: &str, reads: Vec<(u16, String)>) {
+    use foundation_deployment_cloudflare::deploy::DeployError;
+    use foundation_deployment_cloudflare::DeploymentId;
+
+    let succeeds = case == "success";
+    let receipt = "123456789abcdef0123456789abcdef0";
+    let mut responses = vec![(200, worker_state("personal-fixture", "worker-tag", true))];
+    if succeeds {
+        responses.extend([reads[0].clone(), (503, "{}".into())]);
+        responses.push((200, worker_state("personal-fixture", "worker-tag", true)));
+    }
+    responses.extend(reads);
+    let (address, server) = mock_server(responses);
+    let result = block_on_future(async move {
+        let api = GeneratedCloudflareApi::new(
+            HttpClientBuilder::new().build(),
+            "account",
+            "personal-fixture",
+            format!("http://{address}"),
+            Secret::new("fixture-provider-secret"),
+        )
+        .with_personal_worker("worker-tag".into());
+        let id = DeploymentId::new(receipt);
+        if succeeds {
+            assert!(api
+                .close_personal_bootstrap("personal-fixture", &id)
+                .await
+                .is_err());
+        }
+        api.close_personal_bootstrap("personal-fixture", &id).await
+    });
+    if succeeds {
+        result.expect("verify the same receipt after the provider recovers");
+    } else {
+        assert!(
+            matches!(result, Err(DeployError::Conflict { .. })),
+            "{case}: {result:?}"
+        );
+    }
+    let requests = server.join().expect("mock API completed");
+    assert!(requests[0].starts_with("GET /accounts/account/workers/workers/worker-tag "));
+    assert!(requests
+        .iter()
+        .all(|request| request.starts_with("GET ") && !request.contains(receipt)));
+    assert_eq!(
+        requests
+            .iter()
+            .any(|request| request.contains("/subdomain ")),
+        succeeds
+    );
+}
+
+#[test]
+fn bootstrap_promotion_and_address_use_the_verified_traffic_deployment() {
+    use foundation_deployment_cloudflare::deploy::host::StagedWorker;
+    use foundation_deployment_cloudflare::{DeploymentApi, DeploymentId};
+
+    let _pool = initialize_pool(4, None);
+    let deployment = json!({
+        "id":"deployment-id","created_on":"2026-12-15T00:00:00Z",
+        "source":"upload","strategy":"percentage","versions":[
+            {"version_id":"12345678-9abc-def0-1234-56789abcdef0","percentage":100}
+        ]
+    });
+    let mut detail = deployment.clone();
+    detail["versions"][0]["extra"] = json!("detail metadata");
+    let listing = envelope(&json!({"deployments":[deployment]}).to_string());
+    let proof = [
+        (200, listing.clone()),
+        (200, envelope(&detail.to_string())),
+        (200, listing),
+    ];
+    let responses = proof
+        .clone()
+        .into_iter()
+        .chain(proof)
+        .chain([(200, envelope(r#"{"subdomain":"example"}"#))])
+        .collect();
+    let (address, server) = mock_server(responses);
+    block_on_future(async move {
+        let api = GeneratedCloudflareApi::new(
+            HttpClientBuilder::new().build(),
+            "account",
+            "personal-fixture",
+            format!("http://{address}"),
+            Secret::new("fixture-provider-secret"),
+        )
+        .defer_public_address();
+        let upload =
+            StagedWorker::FirstDeployment(DeploymentId::new("123456789abcdef0123456789abcdef0"));
+        let selected = api
+            .promote_tracked("personal-fixture", &upload, None)
+            .await
+            .expect("read the deployment that already receives traffic");
+        assert_eq!(selected.as_str(), "deployment-id");
+        assert_eq!(
+            api.address_tracked("personal-fixture", &upload, &selected, None, None)
+                .await
+                .expect("read the address without publishing it"),
+            "https://personal-fixture.example.workers.dev"
+        );
+    });
+    let requests = server.join().expect("mock API completed");
+    assert!(requests[1].contains("/deployments/deployment-id "));
+    assert!(requests[4].contains("/deployments/deployment-id "));
+    assert!(requests.iter().all(|request| request.starts_with("GET ")));
+}
+
+#[test]
+fn container_read_failure_can_retry_but_a_lost_write_cannot() {
+    use std::sync::Arc;
+
+    use foundation_context::Ctx;
+    use foundation_deployment_cloudflare::deploy::{
+        DeployError, DeployFuture, DeploymentPending, DeploymentProgress, DeploymentRecorder,
+        DeploymentResume,
+    };
+    use foundation_deployment_cloudflare::{DeploymentApi, DeploymentPlan};
+
+    struct Recorder;
+    impl DeploymentRecorder for Recorder {
+        fn save<'a>(
+            &'a self,
+            _: &'a DeploymentProgress,
+        ) -> DeployFuture<'a, Result<(), DeployError>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    let _pool = initialize_pool(4, None);
+    let (address, server) = mock_server(vec![
+        (503, "{}".into()),
+        (
+            200,
+            json!({
+                "success":true,"errors":[],"messages":[],
+                "result":[{"id":"namespace","script":"ewe-sandbox","class":"SandboxDo"}],
+                "result_info":{"page":1,"per_page":20,"count":1,"total_count":1}
+            })
+            .to_string(),
+        ),
+        (200, envelope("[]")),
+        (503, "{}".into()),
+    ]);
+    block_on_future(async move {
+        let ctx = Ctx::host();
+        ctx.store(DeploymentResume::new(
+            DeploymentProgress::default(),
+            Arc::new(Recorder),
+        ));
+        let progress = ctx.get::<DeploymentResume>().unwrap();
+        let api = GeneratedCloudflareApi::new(
+            HttpClientBuilder::new().build(),
+            "account",
+            "ewe-sandbox",
+            format!("http://{address}"),
+            Secret::new("fixture-provider-secret"),
+        );
+        let plan = DeploymentPlan::sandbox_worker();
+        let container = &plan.containers[0];
+        let apply =
+            || api.apply_container_tracked(&ctx, &progress, "ewe-sandbox", container, "image");
+        assert!(apply().await.is_err());
+        assert!(progress.snapshot().pending.is_none());
+        assert!(apply().await.is_err());
+        assert_eq!(
+            progress.snapshot().pending,
+            Some(DeploymentPending::ContainerWrite(container.name.clone()))
+        );
+        assert!(matches!(
+            apply().await,
+            Err(DeployError::PendingMutation {
+                step: DeploymentPending::ContainerWrite(_)
+            })
+        ));
+    });
+    let requests = server.join().expect("mock API completed");
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|request| request.starts_with("POST "))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn recovery_requires_matching_active_deployment_and_application_absence() {
+    use foundation_deployment_cloudflare::{DeploymentApi, DeploymentId, DeploymentPlan};
+
+    let _pool = initialize_pool(4, None);
+    let name = &DeploymentPlan::sandbox_worker().containers[0].name;
+    let deployment = json!({
+        "id":"deployment-id","created_on":"2026-12-15T00:00:00Z",
+        "source":"upload","strategy":"percentage","versions":[]
+    });
+    let listing = envelope(&json!({"deployments":[deployment.clone()]}).to_string());
+    let namespaces = json!({
+        "success":true,"errors":[],"messages":[],
+        "result":[{"id":"namespace-1","script":"ewe-sandbox","class":"SandboxDo"}],
+        "result_info":{"page":1,"per_page":20,"count":1,"total_count":1}
+    })
+    .to_string();
+    for (expected, present) in [
+        ("deployment-id", false),
+        ("deployment-id", true),
+        ("different-deployment", false),
+    ] {
+        let mut responses = vec![(200, namespaces.clone()), (200, listing.clone())];
+        if expected == "deployment-id" {
+            responses.extend([
+                (200, envelope(&deployment.to_string())),
+                (200, listing.clone()),
+                (
+                    200,
+                    if present {
+                        super::list_with_application(name, "image")
+                    } else {
+                        envelope("[]")
+                    },
+                ),
+            ]);
+        }
+        let (address, server) = mock_server(responses);
+        let result = block_on_future(async move {
+            GeneratedCloudflareApi::new(
+                HttpClientBuilder::new().build(),
+                "account",
+                "ewe-sandbox",
+                format!("http://{address}"),
+                Secret::new("fixture-provider-secret"),
+            )
+            .verify_container_prewrite_recovery(
+                "ewe-sandbox",
+                &DeploymentId::new(expected),
+                &DeploymentPlan::sandbox_worker().containers[0],
+            )
+            .await
+        });
+        if expected == "deployment-id" && !present {
+            let (id, namespace) = result.expect("verify the deployment and absent application");
+            assert_eq!(id.as_str(), expected);
+            assert_eq!(namespace, "namespace-1");
+        } else {
+            assert!(result.is_err());
+        }
+        assert!(server
+            .join()
+            .unwrap()
+            .iter()
+            .all(|request| request.starts_with("GET ")));
+    }
+}

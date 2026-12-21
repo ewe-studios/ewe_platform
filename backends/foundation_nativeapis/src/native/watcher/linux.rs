@@ -18,6 +18,34 @@ use crate::shared::watcher::NativeWatcher;
 /// Maximum inotify buffer size for a single read.
 const INOTIFY_BUF_LEN: usize = 4096;
 
+/// Read one complete event and its padded name from an inotify buffer.
+///
+/// # Errors
+/// Returns `InvalidData` for an incomplete header or name. The input then stays unchanged.
+pub fn read_inotify_record<'a>(buf: &mut &'a [u8]) -> io::Result<(libc::inotify_event, &'a [u8])> {
+    let (header, tail) = buf
+        .split_first_chunk::<{ mem::size_of::<libc::inotify_event>() }>()
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "incomplete inotify event header",
+            )
+        })?;
+    // SAFETY: The header has the full record size and contains only integer fields.
+    // The buffer can start at any byte address.
+    let event = unsafe {
+        header
+            .as_ptr()
+            .cast::<libc::inotify_event>()
+            .read_unaligned()
+    };
+    let (bytes, rest) = tail.split_at_checked(event.len as usize).ok_or_else(|| {
+        io::Error::new(io::ErrorKind::InvalidData, "incomplete inotify event name")
+    })?;
+    *buf = rest;
+    Ok((event, bytes))
+}
+
 /// Linux inotify-based file watcher.
 pub struct InotifyWatcher {
     /// The raw inotify fd.
@@ -33,7 +61,10 @@ pub struct InotifyWatcher {
 }
 
 impl InotifyWatcher {
-    /// Create a new InotifyWatcher.
+    /// Create a new `InotifyWatcher`.
+    ///
+    /// # Errors
+    /// Returns the operating system error if creation, configuration or registration fails.
     pub fn new() -> Result<Self> {
         let inotify_fd = unsafe {
             let fd = libc::inotify_init1(libc::IN_CLOEXEC);
@@ -75,7 +106,7 @@ impl InotifyWatcher {
     }
 
     /// Decode inotify events from the raw buffer.
-    /// Takes the wd→path map as a mutable reference to handle DELETE_SELF,
+    /// Takes the wd→path map as a mutable reference to handle `DELETE_SELF`,
     /// and the inotify fd for removing watches when paths are deleted.
     ///
     /// Returns `(events, error)` — successfully decoded events, and an optional
@@ -85,54 +116,36 @@ impl InotifyWatcher {
         wd_to_path: &mut HashMap<i32, PathBuf>,
         path_to_wd: &mut HashMap<PathBuf, i32>,
         inotify_fd: std::os::fd::RawFd,
-        buf: &[u8],
+        mut buf: &[u8],
     ) -> (Vec<WatchEvent>, Option<WatchError>) {
         let mut events = Vec::new();
-        let mut offset = 0;
         let mut decode_error = None;
 
         // Track renamed-from events for cookie matching
         let mut cookie_from: HashMap<u32, PathBuf> = HashMap::new();
 
-        while offset + mem::size_of::<libc::inotify_event>() <= buf.len() {
-            let event_ptr = buf[offset..].as_ptr() as *const libc::inotify_event;
-            let event = unsafe { &*event_ptr };
-
-            let name = if event.len > 0 {
-                let name_ptr = unsafe {
-                    (event_ptr as *const u8).offset(mem::size_of::<libc::inotify_event>() as isize)
-                };
-                let name_bytes =
-                    unsafe { std::slice::from_raw_parts(name_ptr, event.len as usize) };
-                // Find the null terminator — if none found, treat all bytes as the name
-                let null_pos = name_bytes
-                    .iter()
-                    .position(|&b| b == 0)
-                    .unwrap_or(name_bytes.len());
-                String::from_utf8_lossy(&name_bytes[..null_pos]).to_string()
-            } else {
-                String::new()
-            };
-
-            let dir_path = match wd_to_path.get(&event.wd).cloned() {
-                Some(p) => p,
-                None => {
-                    // The watch descriptor is not in our map — this shouldn't happen
-                    // unless there's a bug or the watch was removed without us knowing.
-                    // Skip this event but record the error so the caller can log it.
-                    decode_error = Some(WatchError::Io(io::Error::new(
-                        io::ErrorKind::InvalidData,
-                        format!("inotify event for unknown watch descriptor {}", event.wd),
-                    )));
-                    offset += mem::size_of::<libc::inotify_event>() + event.len as usize;
-                    continue;
+        while !buf.is_empty() {
+            let (event, bytes) = match read_inotify_record(&mut buf) {
+                Ok(record) => record,
+                Err(error) => {
+                    decode_error = Some(WatchError::Io(error));
+                    break;
                 }
             };
+            let Some(dir_path) = wd_to_path.get(&event.wd).cloned() else {
+                decode_error = Some(WatchError::Io(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("inotify event for unknown watch descriptor {}", event.wd),
+                )));
+                continue;
+            };
 
+            let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+            let name = String::from_utf8_lossy(&bytes[..end]);
             let full_path = if name.is_empty() {
                 dir_path.clone()
             } else {
-                dir_path.join(&name)
+                dir_path.join(name.as_ref())
             };
 
             let mask = event.mask;
@@ -140,18 +153,15 @@ impl InotifyWatcher {
             if mask & libc::IN_IGNORED != 0 {
                 // Watch was removed by kernel — this is expected when the user
                 // calls unwatch() or when the watched file is deleted.
-                offset += mem::size_of::<libc::inotify_event>() + event.len as usize;
                 continue;
             }
 
             if mask & libc::IN_Q_OVERFLOW != 0 {
                 // Queue overflow — inotify's buffer was full and some events were lost.
                 // We cannot recover the lost events, so return an error to the caller.
-                decode_error = Some(WatchError::Io(io::Error::new(
-                    io::ErrorKind::Other,
+                decode_error = Some(WatchError::Io(io::Error::other(
                     "inotify queue overflow — some events may have been lost",
                 )));
-                offset += mem::size_of::<libc::inotify_event>() + event.len as usize;
                 continue;
             }
 
@@ -201,8 +211,6 @@ impl InotifyWatcher {
                     });
                 }
             }
-
-            offset += mem::size_of::<libc::inotify_event>() + event.len as usize;
         }
 
         // Any unmatched MOVED_FROM events are treated as Removed
@@ -344,7 +352,7 @@ impl NativeWatcher for InotifyWatcher {
 
     fn clear(&mut self) -> Result<()> {
         // inotify_rm_watch all watches
-        for (&wd, _path) in &self.wd_to_path {
+        for &wd in self.wd_to_path.keys() {
             unsafe {
                 libc::inotify_rm_watch(self.inotify_fd.as_raw_fd(), wd);
             }
@@ -395,10 +403,10 @@ impl InotifyWatcher {
         // `inotify_fd` is an open descriptor owned by `self`.
         let rc =
             unsafe { libc::ioctl(self.inotify_fd.as_raw_fd(), libc::FIONREAD, &mut available) };
-        if rc < 0 || available < 0 {
+        if rc < 0 {
             return 0;
         }
-        available as usize
+        usize::try_from(available).unwrap_or_default()
     }
 
     /// Read one batch of inotify records.
@@ -430,6 +438,6 @@ impl InotifyWatcher {
         if n == 0 {
             return Ok(None);
         }
-        Ok(Some(n as usize))
+        usize::try_from(n).map(Some).map_err(io::Error::other)
     }
 }

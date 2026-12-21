@@ -346,12 +346,10 @@ fn build_concurrent_same_key() {
     let text = Harness::file(&base_name(), "RUN one\n");
     let file = Sandboxfile::parse(&text).expect("the file parses");
     let context = first.cache.parent().expect("the context").to_path_buf();
-    let one = first
-        .builder
-        .build(&file, &context, BuildOptions::default());
-    let two = second
-        .builder
-        .build(&file, &context, BuildOptions::default());
+    let options = BuildOptions::default();
+    let size_mib = options.size_mib;
+    let one = first.builder.build(&file, &context, options.clone());
+    let two = second.builder.build(&file, &context, options);
     let (first_result, second_result) =
         crate::pool::block_on(async { futures::future::join(one, two).await });
     let first_image = first_result.expect("the first build succeeds");
@@ -366,7 +364,7 @@ fn build_concurrent_same_key() {
     let previous = foundation_sandbox::native::images::build::keys::base_key(
         &"a".repeat(32),
         foundation_sandbox::shared::spec::GuestArch::host(),
-        4096,
+        size_mib,
     );
     let step = step_key(&previous, "RUN one", None);
     let snapshot = directory

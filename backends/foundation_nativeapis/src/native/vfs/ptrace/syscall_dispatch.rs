@@ -12,7 +12,15 @@ use std::sync::{Arc, Mutex};
 use foundation_errstacks::ErrorTrace;
 
 use super::memory;
-use super::{syscall_nr::*, DynFs, MountTable, VirtualFdEntry, VirtualFdTable, FD_VIRTUAL_BASE};
+use super::{
+    syscall_nr::{
+        ACCESS, CHMOD, CLOSE, CREAT, DUP, DUP2, DUP3, FACCESSAT, FCHMOD, FCHMODAT, FSTAT,
+        FTRUNCATE, GETDENTS64, LSEEK, LSTAT, MKDIR, MKDIRAT, NEWFSTATAT, OPEN, OPENAT, PREAD64,
+        PWRITE64, READ, READLINK, READLINKAT, RENAME, RENAMEAT, RENAMEAT2, RMDIR, STAT, STATX,
+        SYMLINK, SYMLINKAT, TRUNCATE, UNLINK, UNLINKAT, WRITE,
+    },
+    DynFs, MountTable, VirtualFdEntry, VirtualFdTable, FD_VIRTUAL_BASE,
+};
 use crate::shared::vfs::error::VfsError;
 use crate::shared::vfs::types::OpenMode;
 
@@ -76,6 +84,10 @@ impl SyscallAction {
 /// For intercepted syscalls that need tracee memory access (e.g., reading path strings),
 /// the entry handler does the reading. For syscalls that write to tracee memory (e.g., stat),
 /// the exit handler handles the writing.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Keep system call dispatch and its path guards together"
+)]
 pub fn on_syscall_entry(
     pid: nix::unistd::Pid,
     args: &SyscallArgs,
@@ -128,10 +140,7 @@ pub fn on_syscall_entry(
         }
 
         // ── Path operations (virtual path only) ──
-        STAT if resolve_tracee_path(pid, args.arg0)
-            .map(|p| mount_table.is_virtual(&p))
-            .unwrap_or(false) =>
-        {
+        STAT if resolve_tracee_path(pid, args.arg0).is_some_and(|p| mount_table.is_virtual(&p)) => {
             handle_path_stat(pid, args, mount_table)
         }
         LSTAT
@@ -154,7 +163,7 @@ pub fn on_syscall_entry(
         {
             handle_path_access(pid, args, mount_table)
         }
-        UNLINK
+        UNLINK | RMDIR
             if {
                 match memory::read_tracee_string(pid, args.arg0, 4096) {
                     Ok(s) => mount_table.is_virtual(&s),
@@ -173,16 +182,6 @@ pub fn on_syscall_entry(
             } =>
         {
             handle_path_mkdir(pid, args, mount_table)
-        }
-        RMDIR
-            if {
-                match memory::read_tracee_string(pid, args.arg0, 4096) {
-                    Ok(s) => mount_table.is_virtual(&s),
-                    Err(_) => false,
-                }
-            } =>
-        {
-            handle_path_remove(pid, args, mount_table)
         }
         RENAME
             if {
@@ -273,15 +272,15 @@ fn resolve_tracee_path(pid: nix::unistd::Pid, addr: u64) -> Option<String> {
 /// virtual fd, which moves the entry to a low number (fd 1, for example), so
 /// the `FD_VIRTUAL_BASE` range alone does not find it.
 fn is_tracked_virtual_fd(pid: nix::unistd::Pid, fd: u64, fd_table: &VirtualFdTable) -> bool {
-    VirtualFdTable::is_virtual_fd(fd) || fd_table.get(pid.as_raw() as u32, fd).is_some()
+    VirtualFdTable::is_virtual_fd(fd) || fd_table.get(pid.as_raw().cast_unsigned(), fd).is_some()
 }
 
-/// Resolve a path from tracee memory, handling AT_FDCWD for relative paths.
+/// Resolve a path from tracee memory, handling `AT_FDCWD` for relative paths.
 fn resolve_tracee_path_at(pid: nix::unistd::Pid, dirfd: i64, addr: u64) -> Option<String> {
     let path = memory::read_tracee_string(pid, addr, 4096).ok()?;
     if path.starts_with('/') {
         Some(path)
-    } else if dirfd == libc::AT_FDCWD as i64 {
+    } else if dirfd == i64::from(libc::AT_FDCWD) {
         // Read cwd from /proc/<pid>/cwd
         let cwd_path = format!("/proc/{}/cwd", pid.as_raw());
         match std::fs::read_link(&cwd_path) {
@@ -319,7 +318,7 @@ fn open_virtual_path(
         // way. Check first, because `open(2)` must report `EEXIST` and not
         // open the file.
         match fs.exists(&path) {
-            Ok(true) => return SyscallAction::skip_error(libc::EEXIST as i64),
+            Ok(true) => return SyscallAction::skip_error(i64::from(libc::EEXIST)),
             Ok(false) => {}
             Err(e) => return SyscallAction::skip_error(vfs_error_to_errno(&e)),
         }
@@ -349,7 +348,7 @@ fn open_virtual_path(
 
     let vfd = fd_table.alloc_fd();
     fd_table.insert(
-        pid.as_raw() as u32,
+        pid.as_raw().cast_unsigned(),
         vfd,
         VirtualFdEntry::File {
             handle: file,
@@ -359,7 +358,13 @@ fn open_virtual_path(
             flags,
         },
     );
-    SyscallAction::skip(vfd as i64)
+    SyscallAction::skip(vfd.cast_signed())
+}
+
+// Linux reads flags and permissions from the low 32 bits of a register.
+fn low_word(register: u64) -> u32 {
+    let [a, b, c, d, ..] = register.to_le_bytes();
+    u32::from_le_bytes([a, b, c, d])
 }
 
 fn handle_open(
@@ -368,25 +373,23 @@ fn handle_open(
     mount_table: &MountTable,
     fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
-    let flags = args.arg1 as i32;
+    let flags = low_word(args.arg1).cast_signed();
     // `open(2)` takes the mode as its third argument. The kernel reads it
     // only with `O_CREAT`, but pass the register through either way.
-    let perm = args.arg2 as u32;
+    let perm = low_word(args.arg2);
 
     if !mount_table.is_virtual(&path) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     open_virtual_path(pid, fs, path, flags, perm, fd_table)
@@ -398,23 +401,21 @@ fn handle_openat(
     mount_table: &MountTable,
     fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let dirfd = args.arg0 as i64;
-    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    let dirfd = args.arg0.cast_signed();
+    let Some(path) = resolve_tracee_path_at(pid, dirfd, args.arg1) else {
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
-    let flags = args.arg2 as i32;
+    let flags = low_word(args.arg2).cast_signed();
     // `openat(2)` takes the mode as its fourth argument, after `dirfd`,
     // `path` and `flags`.
-    let perm = args.arg3 as u32;
+    let perm = low_word(args.arg3);
 
     if !mount_table.is_virtual(&path) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     open_virtual_path(pid, fs, path, flags, perm, fd_table)
@@ -426,22 +427,20 @@ fn handle_creat(
     mount_table: &MountTable,
     fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
-    let perm = args.arg1 as u32;
+    let perm = low_word(args.arg1);
 
     if !mount_table.is_virtual(&path) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     // `creat(2)` is `open(2)` with these flags: it truncates an existing file.
@@ -464,11 +463,10 @@ fn handle_vfs_read(
 ) -> SyscallAction {
     let fd = args.arg0;
     let buf_addr = args.arg1;
-    let count = args.arg2 as usize;
+    let count = usize::from_ne_bytes(args.arg2.to_ne_bytes());
 
-    let entry = match fd_table.get(pid.as_raw() as u32, fd) {
-        Some(e) => e,
-        None => return SyscallAction::skip_error(libc::EBADF as i64),
+    let Some(entry) = fd_table.get(pid.as_raw().cast_unsigned(), fd) else {
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     };
 
     match entry {
@@ -479,14 +477,14 @@ fn handle_vfs_read(
                 Ok(n) => {
                     *offset.lock().unwrap() += n as u64;
                     match memory::write_tracee_buf(pid, buf_addr, &buf[..n]) {
-                        Ok(()) => SyscallAction::skip(n as i64),
-                        Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+                        Ok(()) => SyscallAction::skip((n as u64).cast_signed()),
+                        Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
                     }
                 }
                 Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
             }
         }
-        _ => SyscallAction::skip_error(libc::EBADF as i64),
+        VirtualFdEntry::Directory { .. } => SyscallAction::skip_error(i64::from(libc::EBADF)),
     }
 }
 
@@ -497,11 +495,10 @@ fn handle_vfs_write(
 ) -> SyscallAction {
     let fd = args.arg0;
     let buf_addr = args.arg1;
-    let count = args.arg2 as usize;
+    let count = usize::from_ne_bytes(args.arg2.to_ne_bytes());
 
-    let entry = match fd_table.get(pid.as_raw() as u32, fd) {
-        Some(e) => e,
-        None => return SyscallAction::skip_error(libc::EBADF as i64),
+    let Some(entry) = fd_table.get(pid.as_raw().cast_unsigned(), fd) else {
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     };
 
     match entry {
@@ -511,9 +508,8 @@ fn handle_vfs_write(
             flags,
             ..
         } => {
-            let buf = match memory::read_tracee_buf(pid, buf_addr, count) {
-                Ok(b) => b,
-                Err(_) => return SyscallAction::skip_error(libc::EFAULT as i64),
+            let Ok(buf) = memory::read_tracee_buf(pid, buf_addr, count) else {
+                return SyscallAction::skip_error(i64::from(libc::EFAULT));
             };
             // `O_APPEND` writes at the end of the file and moves the file
             // offset there, as `write(2)` does.
@@ -528,12 +524,12 @@ fn handle_vfs_write(
             match handle.write_at(&buf, write_offset) {
                 Ok(n) => {
                     *offset.lock().unwrap() = write_offset + n as u64;
-                    SyscallAction::skip(n as i64)
+                    SyscallAction::skip((n as u64).cast_signed())
                 }
                 Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
             }
         }
-        _ => SyscallAction::skip_error(libc::EBADF as i64),
+        VirtualFdEntry::Directory { .. } => SyscallAction::skip_error(i64::from(libc::EBADF)),
     }
 }
 
@@ -544,12 +540,11 @@ fn handle_vfs_pread(
 ) -> SyscallAction {
     let fd = args.arg0;
     let buf_addr = args.arg1;
-    let count = args.arg2 as usize;
+    let count = usize::from_ne_bytes(args.arg2.to_ne_bytes());
     let offset = args.arg3;
 
-    let entry = match fd_table.get(pid.as_raw() as u32, fd) {
-        Some(e) => e,
-        None => return SyscallAction::skip_error(libc::EBADF as i64),
+    let Some(entry) = fd_table.get(pid.as_raw().cast_unsigned(), fd) else {
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     };
 
     match entry {
@@ -557,13 +552,13 @@ fn handle_vfs_pread(
             let mut buf = vec![0u8; count];
             match handle.read_at(&mut buf, offset) {
                 Ok(n) => match memory::write_tracee_buf(pid, buf_addr, &buf[..n]) {
-                    Ok(()) => SyscallAction::skip(n as i64),
-                    Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+                    Ok(()) => SyscallAction::skip((n as u64).cast_signed()),
+                    Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
                 },
                 Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
             }
         }
-        _ => SyscallAction::skip_error(libc::EBADF as i64),
+        VirtualFdEntry::Directory { .. } => SyscallAction::skip_error(i64::from(libc::EBADF)),
     }
 }
 
@@ -574,26 +569,24 @@ fn handle_vfs_pwrite(
 ) -> SyscallAction {
     let fd = args.arg0;
     let buf_addr = args.arg1;
-    let count = args.arg2 as usize;
+    let count = usize::from_ne_bytes(args.arg2.to_ne_bytes());
     let offset = args.arg3;
 
-    let entry = match fd_table.get(pid.as_raw() as u32, fd) {
-        Some(e) => e,
-        None => return SyscallAction::skip_error(libc::EBADF as i64),
+    let Some(entry) = fd_table.get(pid.as_raw().cast_unsigned(), fd) else {
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     };
 
     match entry {
         VirtualFdEntry::File { handle, .. } => {
-            let buf = match memory::read_tracee_buf(pid, buf_addr, count) {
-                Ok(b) => b,
-                Err(_) => return SyscallAction::skip_error(libc::EFAULT as i64),
+            let Ok(buf) = memory::read_tracee_buf(pid, buf_addr, count) else {
+                return SyscallAction::skip_error(i64::from(libc::EFAULT));
             };
             match handle.write_at(&buf, offset) {
-                Ok(n) => SyscallAction::skip(n as i64),
+                Ok(n) => SyscallAction::skip((n as u64).cast_signed()),
                 Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
             }
         }
-        _ => SyscallAction::skip_error(libc::EBADF as i64),
+        VirtualFdEntry::Directory { .. } => SyscallAction::skip_error(i64::from(libc::EBADF)),
     }
 }
 
@@ -603,12 +596,11 @@ fn handle_vfs_lseek(
     fd_table: &VirtualFdTable,
 ) -> SyscallAction {
     let fd = args.arg0;
-    let offset = args.arg1 as i64;
-    let whence = args.arg2 as i32;
+    let offset = args.arg1.cast_signed();
+    let whence = low_word(args.arg2).cast_signed();
 
-    let entry = match fd_table.get(pid.as_raw() as u32, fd) {
-        Some(e) => e,
-        None => return SyscallAction::skip_error(libc::EBADF as i64),
+    let Some(entry) = fd_table.get(pid.as_raw().cast_unsigned(), fd) else {
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     };
 
     match entry {
@@ -619,22 +611,22 @@ fn handle_vfs_lseek(
         } => {
             let current = *file_offset.lock().unwrap();
             let file_size = match handle.size() {
-                Ok(s) => s as i64,
+                Ok(s) => s.cast_signed(),
                 Err(e) => return SyscallAction::skip_error(vfs_error_to_errno(&e)),
             };
             let new_pos = match whence {
                 libc::SEEK_SET => offset,
-                libc::SEEK_CUR => current as i64 + offset,
+                libc::SEEK_CUR => current.cast_signed() + offset,
                 libc::SEEK_END => file_size + offset,
-                _ => return SyscallAction::skip_error(libc::EINVAL as i64),
+                _ => return SyscallAction::skip_error(i64::from(libc::EINVAL)),
             };
             if new_pos < 0 {
-                return SyscallAction::skip_error(libc::EINVAL as i64);
+                return SyscallAction::skip_error(i64::from(libc::EINVAL));
             }
-            *file_offset.lock().unwrap() = new_pos as u64;
+            *file_offset.lock().unwrap() = new_pos.cast_unsigned();
             SyscallAction::skip(new_pos)
         }
-        _ => SyscallAction::skip_error(libc::EBADF as i64),
+        VirtualFdEntry::Directory { .. } => SyscallAction::skip_error(i64::from(libc::EBADF)),
     }
 }
 
@@ -644,10 +636,10 @@ fn handle_vfs_close(
     fd_table: &VirtualFdTable,
 ) -> SyscallAction {
     let fd = args.arg0;
-    if fd_table.remove(pid.as_raw() as u32, fd).is_some() {
+    if fd_table.remove(pid.as_raw().cast_unsigned(), fd).is_some() {
         SyscallAction::skip(0)
     } else {
-        SyscallAction::skip_error(libc::EBADF as i64)
+        SyscallAction::skip_error(i64::from(libc::EBADF))
     }
 }
 
@@ -659,23 +651,22 @@ fn handle_vfs_fstat(
     let fd = args.arg0;
     let buf_addr = args.arg1;
 
-    let entry = match fd_table.get(pid.as_raw() as u32, fd) {
-        Some(e) => e,
-        None => return SyscallAction::skip_error(libc::EBADF as i64),
+    let Some(entry) = fd_table.get(pid.as_raw().cast_unsigned(), fd) else {
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     };
 
     match entry {
         VirtualFdEntry::File { handle, .. } => match handle.metadata() {
             Ok(meta) => match memory::write_tracee_stat(pid, buf_addr, &meta) {
                 Ok(()) => SyscallAction::skip(0),
-                Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+                Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
             },
             Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
         },
         VirtualFdEntry::Directory { handle, .. } => match handle.metadata() {
             Ok(meta) => match memory::write_tracee_stat(pid, buf_addr, &meta) {
                 Ok(()) => SyscallAction::skip(0),
-                Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+                Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
             },
             Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
         },
@@ -690,9 +681,8 @@ fn handle_vfs_ftruncate(
     let fd = args.arg0;
     let length = args.arg1;
 
-    let entry = match fd_table.get(pid.as_raw() as u32, fd) {
-        Some(e) => e,
-        None => return SyscallAction::skip_error(libc::EBADF as i64),
+    let Some(entry) = fd_table.get(pid.as_raw().cast_unsigned(), fd) else {
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     };
 
     match entry {
@@ -700,18 +690,16 @@ fn handle_vfs_ftruncate(
             Ok(()) => SyscallAction::skip(0),
             Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
         },
-        _ => SyscallAction::skip_error(libc::EBADF as i64),
+        VirtualFdEntry::Directory { .. } => SyscallAction::skip_error(i64::from(libc::EBADF)),
     }
 }
 
 fn handle_vfs_fchmod(
     _pid: nix::unistd::Pid,
-    args: &SyscallArgs,
+    _args: &SyscallArgs,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
     // fchmod on a virtual FD — we don't track the path, so we skip
-    let _fd = args.arg0;
-    let _mode = args.arg1;
     SyscallAction::skip(0) // best effort: don't fail
 }
 
@@ -721,12 +709,9 @@ fn handle_vfs_getdents64(
     fd_table: &VirtualFdTable,
 ) -> SyscallAction {
     let fd = args.arg0;
-    let _buf_addr = args.arg1;
-    let _count = args.arg2 as usize;
 
-    let entry = match fd_table.get(pid.as_raw() as u32, fd) {
-        Some(e) => e,
-        None => return SyscallAction::skip_error(libc::EBADF as i64),
+    let Some(entry) = fd_table.get(pid.as_raw().cast_unsigned(), fd) else {
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     };
 
     match entry {
@@ -736,7 +721,7 @@ fn handle_vfs_getdents64(
             // A full implementation would call handle.list() and format dirent structs.
             SyscallAction::passthrough()
         }
-        _ => SyscallAction::skip_error(libc::ENOTDIR as i64),
+        VirtualFdEntry::File { .. } => SyscallAction::skip_error(i64::from(libc::ENOTDIR)),
     }
 }
 
@@ -747,24 +732,22 @@ fn handle_path_stat(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
     let buf_addr = args.arg1;
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.stat(&path) {
         Ok(meta) => match memory::write_tracee_stat(pid, buf_addr, &meta) {
             Ok(()) => SyscallAction::skip(0),
-            Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+            Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
         },
         Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
     }
@@ -775,22 +758,20 @@ fn handle_path_access(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.exists(&path) {
         Ok(true) => SyscallAction::skip(0),
-        Ok(false) => SyscallAction::skip_error(libc::ENOENT as i64),
+        Ok(false) => SyscallAction::skip_error(i64::from(libc::ENOENT)),
         Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
     }
 }
@@ -800,17 +781,15 @@ fn handle_path_remove(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.remove(&path) {
@@ -824,17 +803,15 @@ fn handle_path_mkdir(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.mkdir(&path) {
@@ -848,18 +825,15 @@ fn handle_path_rename(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let from = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
-        None => return SyscallAction::passthrough(),
+    let Some(from) = resolve_tracee_path(pid, args.arg0) else {
+        return SyscallAction::passthrough();
     };
-    let to = match resolve_tracee_path(pid, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::passthrough(),
+    let Some(to) = resolve_tracee_path(pid, args.arg1) else {
+        return SyscallAction::passthrough();
     };
 
-    let fs = match mount_table.resolve(&from) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&from) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.rename(&from, &to) {
@@ -873,18 +847,15 @@ fn handle_path_symlink(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let target = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
-        None => return SyscallAction::passthrough(),
+    let Some(target) = resolve_tracee_path(pid, args.arg0) else {
+        return SyscallAction::passthrough();
     };
-    let link = match resolve_tracee_path(pid, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::passthrough(),
+    let Some(link) = resolve_tracee_path(pid, args.arg1) else {
+        return SyscallAction::passthrough();
     };
 
-    let fs = match mount_table.resolve(&link) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&link) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.symlink(&target, &link) {
@@ -898,29 +869,27 @@ fn handle_path_readlink(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
     let buf_addr = args.arg1;
-    let buf_size = args.arg2 as usize;
+    let buf_size = usize::from_ne_bytes(args.arg2.to_ne_bytes());
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.readlink(&path) {
         Ok(target) => {
             if target.len() >= buf_size {
-                return SyscallAction::skip_error(libc::ENAMETOOLONG as i64);
+                return SyscallAction::skip_error(i64::from(libc::ENAMETOOLONG));
             }
             match memory::write_tracee_buf(pid, buf_addr, target.as_bytes()) {
-                Ok(()) => SyscallAction::skip(target.len() as i64),
-                Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+                Ok(()) => SyscallAction::skip((target.len() as u64).cast_signed()),
+                Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
             }
         }
         Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
@@ -932,18 +901,16 @@ fn handle_path_chmod(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
-    let mode = args.arg1 as u32;
+    let mode = low_word(args.arg1);
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.chmod(&path, mode) {
@@ -957,18 +924,16 @@ fn handle_path_truncate(
     args: &SyscallArgs,
     mount_table: &MountTable,
 ) -> SyscallAction {
-    let path = match resolve_tracee_path(pid, args.arg0) {
-        Some(p) => p,
+    let Some(path) = resolve_tracee_path(pid, args.arg0) else {
         // The path read failed, so the tracer cannot tell a virtual path from
         // a real one. Fail the call instead of letting the kernel open the
         // real path: a lost read must not change the filesystem view.
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
     let length = args.arg1;
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.open_file(&path, OpenMode::Write) {
@@ -988,10 +953,9 @@ fn handle_newfstatat(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let dirfd = args.arg0 as i64;
-    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    let dirfd = args.arg0.cast_signed();
+    let Some(path) = resolve_tracee_path_at(pid, dirfd, args.arg1) else {
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
     let buf_addr = args.arg2;
     // args.arg3 = flags (AT_SYMLINK_NOFOLLOW etc.)
@@ -1000,15 +964,14 @@ fn handle_newfstatat(
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.stat(&path) {
         Ok(meta) => match memory::write_tracee_stat(pid, buf_addr, &meta) {
             Ok(()) => SyscallAction::skip(0),
-            Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+            Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
         },
         Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
     }
@@ -1024,26 +987,24 @@ fn handle_statx(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let dirfd = args.arg0 as i64;
-    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    let dirfd = args.arg0.cast_signed();
+    let Some(path) = resolve_tracee_path_at(pid, dirfd, args.arg1) else {
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
-    let requested_mask = args.arg3 as u32;
+    let requested_mask = low_word(args.arg3);
     let buf_addr = args.arg4;
 
     if !mount_table.is_virtual(&path) {
         return SyscallAction::passthrough();
     }
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.stat(&path) {
         Ok(meta) => match memory::write_tracee_statx(pid, buf_addr, &meta, requested_mask) {
             Ok(()) => SyscallAction::skip(0),
-            Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+            Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
         },
         Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
     }
@@ -1055,24 +1016,22 @@ fn handle_faccessat(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let dirfd = args.arg0 as i64;
-    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    let dirfd = args.arg0.cast_signed();
+    let Some(path) = resolve_tracee_path_at(pid, dirfd, args.arg1) else {
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
 
     if !mount_table.is_virtual(&path) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.exists(&path) {
         Ok(true) => SyscallAction::skip(0),
-        Ok(false) => SyscallAction::skip_error(libc::ENOENT as i64),
+        Ok(false) => SyscallAction::skip_error(i64::from(libc::ENOENT)),
         Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
     }
 }
@@ -1083,10 +1042,9 @@ fn handle_unlinkat(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let dirfd = args.arg0 as i64;
-    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    let dirfd = args.arg0.cast_signed();
+    let Some(path) = resolve_tracee_path_at(pid, dirfd, args.arg1) else {
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
     // args.arg2 = flags (AT_REMOVEDIR)
 
@@ -1094,9 +1052,8 @@ fn handle_unlinkat(
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.remove(&path) {
@@ -1111,19 +1068,17 @@ fn handle_mkdirat(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let dirfd = args.arg0 as i64;
-    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    let dirfd = args.arg0.cast_signed();
+    let Some(path) = resolve_tracee_path_at(pid, dirfd, args.arg1) else {
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
 
     if !mount_table.is_virtual(&path) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.mkdir(&path) {
@@ -1138,24 +1093,21 @@ fn handle_renameat(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let olddirfd = args.arg0 as i64;
-    let newdirfd = args.arg2 as i64;
-    let from = match resolve_tracee_path_at(pid, olddirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::passthrough(),
+    let olddirfd = args.arg0.cast_signed();
+    let newdirfd = args.arg2.cast_signed();
+    let Some(from) = resolve_tracee_path_at(pid, olddirfd, args.arg1) else {
+        return SyscallAction::passthrough();
     };
-    let to = match resolve_tracee_path_at(pid, newdirfd, args.arg3) {
-        Some(p) => p,
-        None => return SyscallAction::passthrough(),
+    let Some(to) = resolve_tracee_path_at(pid, newdirfd, args.arg3) else {
+        return SyscallAction::passthrough();
     };
 
     if !mount_table.is_virtual(&from) && !mount_table.is_virtual(&to) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&from) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&from) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.rename(&from, &to) {
@@ -1170,31 +1122,29 @@ fn handle_readlinkat(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let dirfd = args.arg0 as i64;
-    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    let dirfd = args.arg0.cast_signed();
+    let Some(path) = resolve_tracee_path_at(pid, dirfd, args.arg1) else {
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
     let buf_addr = args.arg2;
-    let buf_size = args.arg3 as usize;
+    let buf_size = usize::from_ne_bytes(args.arg3.to_ne_bytes());
 
     if !mount_table.is_virtual(&path) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.readlink(&path) {
         Ok(target) => {
             if target.len() >= buf_size {
-                return SyscallAction::skip_error(libc::ENAMETOOLONG as i64);
+                return SyscallAction::skip_error(i64::from(libc::ENAMETOOLONG));
             }
             match memory::write_tracee_buf(pid, buf_addr, target.as_bytes()) {
-                Ok(()) => SyscallAction::skip(target.len() as i64),
-                Err(_) => SyscallAction::skip_error(libc::EFAULT as i64),
+                Ok(()) => SyscallAction::skip((target.len() as u64).cast_signed()),
+                Err(_) => SyscallAction::skip_error(i64::from(libc::EFAULT)),
             }
         }
         Err(e) => SyscallAction::skip_error(vfs_error_to_errno(&e)),
@@ -1207,22 +1157,19 @@ fn handle_symlinkat(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let link = match resolve_tracee_path_at(pid, args.arg1 as i64, args.arg2) {
-        Some(p) => p,
-        None => return SyscallAction::passthrough(),
+    let Some(link) = resolve_tracee_path_at(pid, args.arg1.cast_signed(), args.arg2) else {
+        return SyscallAction::passthrough();
     };
-    let target = match memory::read_tracee_string(pid, args.arg0, 4096).ok() {
-        Some(p) => p,
-        None => return SyscallAction::passthrough(),
+    let Some(target) = memory::read_tracee_string(pid, args.arg0, 4096).ok() else {
+        return SyscallAction::passthrough();
     };
 
     if !mount_table.is_virtual(&link) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&link) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&link) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.symlink(&target, &link) {
@@ -1237,20 +1184,18 @@ fn handle_fchmodat(
     mount_table: &MountTable,
     _fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let dirfd = args.arg0 as i64;
-    let path = match resolve_tracee_path_at(pid, dirfd, args.arg1) {
-        Some(p) => p,
-        None => return SyscallAction::skip_error(libc::EFAULT as i64),
+    let dirfd = args.arg0.cast_signed();
+    let Some(path) = resolve_tracee_path_at(pid, dirfd, args.arg1) else {
+        return SyscallAction::skip_error(i64::from(libc::EFAULT));
     };
-    let mode = args.arg2 as u32;
+    let mode = low_word(args.arg2);
 
     if !mount_table.is_virtual(&path) {
         return SyscallAction::passthrough();
     }
 
-    let fs = match mount_table.resolve(&path) {
-        Some(f) => f,
-        None => return SyscallAction::passthrough(),
+    let Some(fs) = mount_table.resolve(&path) else {
+        return SyscallAction::passthrough();
     };
 
     match fs.chmod(&path, mode) {
@@ -1266,7 +1211,7 @@ fn handle_dup(
     args: &SyscallArgs,
     fd_table: &VirtualFdTable,
 ) -> SyscallAction {
-    let pid_raw = pid.as_raw() as u32;
+    let pid_raw = pid.as_raw().cast_unsigned();
     let old_fd = args.arg0;
     let explicit_new_fd = args.nr == DUP2 || args.nr == DUP3;
     let new_fd = if explicit_new_fd {
@@ -1285,8 +1230,8 @@ fn handle_dup(
         // `dup3(2)` rejects it. A real source passes through: the kernel then
         // reports `EBADF` for a missing source, as it does for `dup3(2)`.
         return match source {
-            Some(_) if args.nr == DUP3 => SyscallAction::skip_error(libc::EINVAL as i64),
-            Some(_) => SyscallAction::skip(new_fd as i64),
+            Some(_) if args.nr == DUP3 => SyscallAction::skip_error(i64::from(libc::EINVAL)),
+            Some(_) => SyscallAction::skip(new_fd.cast_signed()),
             None => SyscallAction::passthrough(),
         };
     }
@@ -1295,7 +1240,7 @@ fn handle_dup(
     // with `EBADF`. Check it before any table change: the real-source branch
     // below removes the entry at `new_fd`.
     if explicit_new_fd && !fd_number_in_range(pid, new_fd) {
-        return SyscallAction::skip_error(libc::EBADF as i64);
+        return SyscallAction::skip_error(i64::from(libc::EBADF));
     }
 
     let Some(entry) = source else {
@@ -1308,7 +1253,7 @@ fn handle_dup(
 
     // `dup(2)` and `dup2(2)` clear `O_CLOEXEC` on the new descriptor.
     // `dup3(2)` sets it from its `flags` argument (`arg2`).
-    let cloexec = args.nr == DUP3 && (args.arg2 as i32 & libc::O_CLOEXEC) != 0;
+    let cloexec = args.nr == DUP3 && (low_word(args.arg2).cast_signed() & libc::O_CLOEXEC) != 0;
     let entry = with_cloexec(entry, cloexec);
 
     // A number below `FD_VIRTUAL_BASE` and not in the table may hold a real
@@ -1322,9 +1267,9 @@ fn handle_dup(
     fd_table.insert(pid_raw, new_fd, entry);
 
     if replaces_kernel_fd {
-        SyscallAction::close_then_skip(new_fd, new_fd as i64)
+        SyscallAction::close_then_skip(new_fd, new_fd.cast_signed())
     } else {
-        SyscallAction::skip(new_fd as i64)
+        SyscallAction::skip(new_fd.cast_signed())
     }
 }
 
@@ -1352,7 +1297,7 @@ fn with_cloexec(mut entry: VirtualFdEntry, cloexec: bool) -> VirtualFdEntry {
 /// `EBADF`. A number at or above the limit the kernel will enforce is rejected
 /// by the kernel for the real syscalls the tracee runs.
 fn fd_number_in_range(pid: nix::unistd::Pid, fd: u64) -> bool {
-    if (fd as i64) < 0 {
+    if fd.cast_signed() < 0 {
         return false;
     }
     match tracee_nofile_limit(pid).or_else(tracer_nofile_limit) {
@@ -1369,9 +1314,9 @@ fn tracer_nofile_limit() -> Option<u64> {
         rlim_max: 0,
     };
     // SAFETY: `getrlimit` writes one `rlimit` to the pointer.
-    let rc = unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) };
+    let rc = unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut limit) };
     if rc == 0 {
-        Some(limit.rlim_cur as u64)
+        Some(limit.rlim_cur)
     } else {
         None
     }
@@ -1419,18 +1364,17 @@ fn is_not_found(e: &ErrorTrace<VfsError>) -> bool {
 
 fn vfs_error_to_errno(e: &ErrorTrace<VfsError>) -> i64 {
     match e.current_context() {
-        VfsError::NotFound { .. } => libc::ENOENT as i64,
-        VfsError::AlreadyExists { .. } => libc::EEXIST as i64,
-        VfsError::PermissionDenied { .. } => libc::EACCES as i64,
-        VfsError::NotAFile { .. } => libc::EISDIR as i64,
-        VfsError::NotADirectory { .. } => libc::ENOTDIR as i64,
-        VfsError::Unsupported { .. } => libc::ENOSYS as i64,
-        VfsError::InvalidPath { .. } => libc::EINVAL as i64,
-        VfsError::ReadOnly => libc::EROFS as i64,
-        VfsError::EntryPending { .. } => libc::EAGAIN as i64,
-        VfsError::SymlinkLoop { .. } => libc::ELOOP as i64,
-        VfsError::DirectoryNotEmpty { .. } => libc::ENOTEMPTY as i64,
-        VfsError::NotASymlink { .. } => libc::EINVAL as i64,
-        _ => libc::EIO as i64,
+        VfsError::NotFound { .. } => i64::from(libc::ENOENT),
+        VfsError::AlreadyExists { .. } => i64::from(libc::EEXIST),
+        VfsError::PermissionDenied { .. } => i64::from(libc::EACCES),
+        VfsError::NotAFile { .. } => i64::from(libc::EISDIR),
+        VfsError::NotADirectory { .. } => i64::from(libc::ENOTDIR),
+        VfsError::Unsupported { .. } => i64::from(libc::ENOSYS),
+        VfsError::InvalidPath { .. } | VfsError::NotASymlink { .. } => i64::from(libc::EINVAL),
+        VfsError::ReadOnly => i64::from(libc::EROFS),
+        VfsError::EntryPending { .. } => i64::from(libc::EAGAIN),
+        VfsError::SymlinkLoop { .. } => i64::from(libc::ELOOP),
+        VfsError::DirectoryNotEmpty { .. } => i64::from(libc::ENOTEMPTY),
+        _ => i64::from(libc::EIO),
     }
 }

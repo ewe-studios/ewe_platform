@@ -3,13 +3,12 @@
 use std::io::Read as _;
 use std::path::Path;
 
-use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::native::vfs::native_fs::NativeFileStamp;
+use foundation_nativeapis::native::vfs::NativeFs;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
 use super::ImageStore;
-use crate::native::driver_files::files;
 use crate::native::publication::file_error;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::images::ImageManifest;
@@ -51,7 +50,8 @@ impl ImageStore {
         manifest: &ImageManifest,
         mode: ImageVerification,
     ) -> SandboxResult<()> {
-        let files = files(&self.ctx)?;
+        let files = self.cache_files()?;
+        let disk = self.cache_path(disk);
         let current = disk_stamp(&files, disk).await?;
         if current.size != manifest.rootfs_size {
             return Err(SandboxError::InvalidSpec {

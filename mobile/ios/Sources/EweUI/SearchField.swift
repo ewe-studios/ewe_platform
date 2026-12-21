@@ -26,24 +26,48 @@
       bar.placeholder = node.props[.placeholder]?.description
       bar.searchTextField.accessibilityLabel = node.props[.a11yLabel]?.description
       bar.searchTextField.isEnabled = node.isEnabled
-      if coordinator.modelValue != node.value {
-        coordinator.modelValue = node.value
-        if bar.text != node.value { bar.text = node.value }
+      if coordinator.edits.apply(node.value, editing: bar.searchTextField.isFirstResponder),
+        bar.text != node.value
+      {
+        bar.text = node.value
       }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISearchBar, context: Context) -> CGSize? {
-      guard let width = proposal.width else { return nil }
-      let size = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-      return CGSize(width: width, height: size.height)
+      Self.fittingSize(for: proposal.width, in: uiView)
+    }
+
+    static func fittingSize(for proposedWidth: CGFloat?, in bar: UISearchBar) -> CGSize {
+      let finiteWidth = proposedWidth.flatMap { $0.isFinite ? $0 : nil }
+      // UIKit uses finite fitting widths for the ideal size and the largest size.
+      let fittingWidth = finiteWidth ?? (proposedWidth == nil
+        ? UIView.layoutFittingCompressedSize.width
+        : UIView.layoutFittingExpandedSize.width)
+      let fitted = bar.sizeThatFits(CGSize(width: fittingWidth, height: .greatestFiniteMagnitude))
+      return CGSize(width: finiteWidth ?? fitted.width, height: fitted.height)
+    }
+
+    /// Keep a newer local edit when the model returns an earlier query.
+    struct Edits {
+      private var model: String?
+      var pending: String?
+
+      mutating func apply(_ value: String, editing: Bool) -> Bool {
+        if editing, let pending, pending != value { return false }
+        pending = nil
+        guard value != model else { return false }
+        model = value
+        return true
+      }
     }
 
     @MainActor final class Coordinator: NSObject, UISearchBarDelegate {
       var field: EweSearchField
-      var modelValue: String?
+      var edits = Edits()
       init(_ field: EweSearchField) { self.field = field }
 
       func searchBar(_ searchBar: UISearchBar, textDidChange text: String) {
+        edits.pending = text
         field.bridge.send(.change, node: field.node.id, value: text)
       }
 

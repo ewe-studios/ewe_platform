@@ -62,6 +62,24 @@ impl BearerAuth {
         Ok(())
     }
 
+    #[cfg(feature = "control")]
+    fn authenticated_context(
+        &self,
+        ctx: foundation_connectrpc::RpcCtx,
+    ) -> foundation_connectrpc::RpcCtx {
+        use sha2::{Digest as _, Sha256};
+        let fingerprint = format!(
+            "native-bearer:{:x}",
+            Sha256::digest(self.token.expose().as_bytes())
+        );
+        let ctx = ctx.with_extension(crate::shared::control::BackgroundExecCaller::verified(
+            fingerprint.clone(),
+        ));
+        #[cfg(feature = "workload-delivery")]
+        let ctx = ctx.with_extension(super::workload_receive::WorkloadCaller::Bearer(fingerprint));
+        ctx
+    }
+
     /// The error that a refused call returns.
     fn error(&self) -> ErrorTrace<foundation_connectrpc::ConnectError> {
         ErrorTrace::new(SandboxError::Unauthorized.to_connect(self.max_error_message))
@@ -76,8 +94,8 @@ impl Interceptor for BearerAuth {
             let next = next.clone();
             Box::pin(async move {
                 this.check(&ctx).map_err(|_| this.error())?;
-                #[cfg(feature = "workload-delivery")]
-                let ctx = ctx.with_extension(super::workload_receive::WorkloadCaller::Bearer);
+                #[cfg(feature = "control")]
+                let ctx = this.authenticated_context(ctx);
                 next(ctx, call).await
             })
         })
@@ -95,8 +113,8 @@ impl Interceptor for BearerAuth {
                 let next = next.clone();
                 Box::pin(async move {
                     this.check(&ctx).map_err(|_| this.error())?;
-                    #[cfg(feature = "workload-delivery")]
-                    let ctx = ctx.with_extension(super::workload_receive::WorkloadCaller::Bearer);
+                    #[cfg(feature = "control")]
+                    let ctx = this.authenticated_context(ctx);
                     next(ctx, call).await
                 })
             },

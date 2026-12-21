@@ -213,6 +213,12 @@ impl TestEnvironmentBuilder {
         self
     }
 
+    /// Read the selected connection method before opening a container.
+    #[must_use]
+    pub fn connection_mode(&self) -> &ConnectionMode {
+        &self.mode
+    }
+
     /// Override the default 60s readiness timeout.
     #[must_use]
     pub fn with_ready_timeout(mut self, d: Duration) -> Self {

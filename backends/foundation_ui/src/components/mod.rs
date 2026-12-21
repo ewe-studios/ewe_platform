@@ -2,7 +2,7 @@
 
 mod switch;
 
-pub use switch::Switch;
+pub use switch::{Switch, SwitchColor, SwitchSize};
 
 mod checkbox;
 pub use checkbox::{Checkbox, CheckboxSize};
@@ -27,6 +27,8 @@ pub use picture::Picture;
 
 pub mod charts;
 pub mod dock;
+pub mod editor;
+pub mod editor_diff;
 pub mod language;
 pub mod menus;
 pub mod navigation;
@@ -36,7 +38,7 @@ mod forms;
 pub use forms::{InputGroup, NumberInput, NumberInputRange, Textarea};
 
 mod choices;
-pub use choices::{Radio, RadioGroup, Rating, Step, Stepper, Toggle, Toolbar};
+pub use choices::{Radio, RadioGroup, RadioSize, Rating, Step, Stepper, Toggle, Toolbar};
 
 pub mod collections;
 pub mod messages;

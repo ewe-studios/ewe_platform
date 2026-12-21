@@ -15,6 +15,9 @@
 use std::sync::Arc;
 
 use ed25519_compact::{KeyPair, Seed};
+use foundation_ai::agentic::testing::{mock_text, MockModelProvider};
+use foundation_ai::agentic::KvMemoryStore;
+use foundation_ai::types::SessionId;
 use foundation_ai_agentrpc::core::config::{EnrollConfig, RegistryConfig, TurnLimits};
 use foundation_ai_agentrpc::core::enroll::EnrollmentService;
 use foundation_ai_agentrpc::core::model::{
@@ -26,27 +29,26 @@ use foundation_ai_agentrpc::core::registry::{
 };
 use foundation_ai_agentrpc::core::service::AgentRpcService;
 use foundation_ai_agentrpc::proto::v1::__buffa::oneof::turn_event::Event;
-use foundation_ai_agentrpc::proto::v1::agent_service::{register_agent_service, AgentServiceClient};
+use foundation_ai_agentrpc::proto::v1::agent_service::{
+    register_agent_service, AgentServiceClient,
+};
 use foundation_ai_agentrpc::proto::v1::{
     ChatRequest, CreateInstanceRequest, DestroyInstanceRequest, EnrollRequest, EnrollResponse,
     HealthRequest, HealthResponse, InstanceInfo as WireInstanceInfo, ListInstancesRequest,
     ListInstancesResponse, TurnEvent,
 };
 use foundation_ai_agentrpc::{AgentRpcError, AgentRpcResult};
-use foundation_ai::agentic::testing::{mock_text, MockModelProvider};
-use foundation_ai::agentic::KvMemoryStore;
-use foundation_ai::types::SessionId;
 use foundation_auth::client_auth::{AccessPolicy, ClientAuth, SignedSecretAuth};
 use foundation_auth::secret::{
     SecretDomain, SecretIssuer, SecretVerifier, SigningKey, VerifyPolicy,
 };
 use foundation_auth::trust::{MemoryTrustStore, TrustConfig, TrustStore, TrustedClients};
 use foundation_compact::Duration;
-use foundation_connectrpc_auth::ClientAuthInterceptor;
 use foundation_connectrpc::testing::{MemNetwork, MemTransport};
 use foundation_connectrpc::{
     ClientOptions, ConnectResult, Interceptor, Request, Router, RpcCtx, Transport,
 };
+use foundation_connectrpc_auth::ClientAuthInterceptor;
 use foundation_context::Ctx;
 use foundation_core::valtron::sim::SimRuntime;
 use foundation_db::testing::FaultStep;

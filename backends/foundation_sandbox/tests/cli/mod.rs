@@ -4,6 +4,7 @@
 //! `agent_sandbox slave` program; they need Linux and the `slave` feature.
 
 mod entry;
+mod storage;
 
 use clap::Parser as _;
 
@@ -46,21 +47,24 @@ fn image_build_exports_under_relative_and_absolute_contexts() {
     let working = temporary.path();
     let ctx = foundation_context::Ctx::host();
     ctx.store(NativeFs::for_host(working).expect("the working file system opens"));
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_task_registry(&ctx, working);
     let config = HostConfig {
         state_dir: working.join("state"),
         cache_dir: working.join("cache"),
+        registry_dir: working.join("registry"),
         driver_order: Vec::new(),
         ..HostConfig::default()
     };
-    let host = SandboxHost::native(config);
-    ctx.store(host.clone());
+    ctx.store(SandboxHost::native(config));
 
     let base_path = working.join("base.ext4");
     let mut base = vec![0_u8; 2048];
     base[1080] = 0x53;
     base[1081] = 0xef;
     std::fs::write(&base_path, base).expect("the base image is written");
-    let store = ImageStore::new(ctx.clone(), host);
+    let store =
+        crate::pool::block_on(ImageStore::open(ctx.clone())).expect("open the paired image cache");
     crate::pool::block_on(store.commit(
         base_path,
         ImageManifest::new(String::new(), GuestArch::host(), String::new(), 0),
@@ -92,12 +96,79 @@ fn image_build_exports_under_relative_and_absolute_contexts() {
         .expect("the build command parses");
 
         assert_eq!(crate::pool::block_on(run(ctx.clone(), cli)), 0);
-        assert!(context.join("builds/guest.ext4").is_file());
+        let disk = context.join("builds/guest.ext4");
+        assert_eq!(std::fs::metadata(disk).expect("the build disk").len(), 2048);
         assert!(context.join("builds/guest.json").is_file());
         assert!(
             !working.join("builds").exists(),
             "the export stays out of the process working directory"
         );
+    }
+}
+
+/// See the [guest disk options](../../docs/guides/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image).
+#[cfg(all(unix, feature = "images"))]
+#[test]
+fn image_build_sizes_a_fresh_tar_base() {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+
+    let directory = tempfile::tempdir().expect("create the image build fixture");
+    let root = directory.path();
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(NativeFs::for_host(root).expect("open the fixture filesystem"));
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_task_registry(&ctx, root);
+    ctx.store(SandboxHost::native(HostConfig {
+        state_dir: root.join("state"),
+        cache_dir: root.join("cache"),
+        registry_dir: root.join("registry"),
+        driver_order: Vec::new(),
+        ..HostConfig::default()
+    }));
+    let archive_path = root.join("base.tar");
+    let mut archive = tar::Builder::new(std::fs::File::create(&archive_path).unwrap());
+    let content = b"image capacity fixture";
+    let mut header = tar::Header::new_gnu();
+    header.set_mode(0o644);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_size(content.len() as u64);
+    archive
+        .append_data(&mut header, "hello", &content[..])
+        .unwrap();
+    archive.into_inner().expect("finish the tar archive");
+
+    for (name, size) in [("automatic", None), ("explicit", Some("32"))] {
+        let build_dir = root.join(name);
+        std::fs::create_dir(&build_dir).expect("create the build context");
+        std::fs::write(
+            build_dir.join("Sandboxfile"),
+            format!(
+                "FROM tar:{}\nENV CAPACITY=fixture\n",
+                archive_path.display()
+            ),
+        )
+        .expect("write the Sandboxfile");
+        let mut args = vec!["ewe_sandbox", "image", "build", name];
+        if let Some(mib) = size {
+            args.extend(["--guest-disk-size-mib", mib]);
+        }
+        let cli = SandboxCli::try_parse_from(args).expect("parse the image build");
+        assert_eq!(crate::pool::block_on(run(ctx.clone(), cli)), 0);
+        let bytes = std::fs::metadata(build_dir.join("builds/guest.ext4"))
+            .expect("read the exported disk size")
+            .len();
+        let mib = 1024 * 1024;
+        if size.is_some() {
+            assert_eq!(bytes, 32 * mib);
+        } else {
+            assert!(
+                (8 * mib..32 * mib).contains(&bytes),
+                "automatic size: {bytes} bytes"
+            );
+        }
     }
 }
 
@@ -141,10 +212,7 @@ fn run_dispatches_explicit_remote_addresses_to_the_connector() {
         "true",
     ])
     .expect("the arguments parse");
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        64
-    );
+    assert_eq!(dispatch_run(cli), 64);
 }
 
 #[test]
@@ -156,10 +224,35 @@ fn run_dispatches_without_a_remote_address_to_the_local_manager() {
         .expect("the arguments parse");
     // This context has no sandbox host. The local manager must report that
     // error instead of a missing remote address.
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        125
-    );
+    assert_eq!(dispatch_run(cli), 125);
+}
+
+fn dispatch_run(cli: SandboxCli) -> i32 {
+    let ctx = foundation_context::Ctx::host();
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    let _root = {
+        use foundation_nativeapis::native::vfs::NativeFs;
+
+        let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        install_task_registry(&ctx, root.path());
+        root
+    };
+    crate::pool::block_on(run(ctx, cli))
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(super) fn install_task_registry(ctx: &foundation_context::Ctx, root: &std::path::Path) {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_nativeapis::shared::vfs::dynfs::DynFs;
+    use foundation_sandbox::cli::hosts::HostRegistryRoot;
+
+    let files = ctx.get::<NativeFs>().expect("the fixture filesystem");
+    let filesystem = DynFs::from_async((*files).clone());
+    ctx.store(HostRegistryRoot::discover(&filesystem, |name| {
+        (name == "EWE_SANDBOX_REGISTRY_DIR")
+            .then(|| root.join("registry").to_string_lossy().into_owned())
+    }));
 }
 
 #[test]
@@ -454,7 +547,7 @@ fn cli_image_commands_parse() {
         "docker:alpine:3.22",
         "--tag",
         "base",
-        "--size-mib",
+        "--guest-disk-size-mib",
         "256",
         "--cmd",
         "[\"/bin/sh\"]",
@@ -493,7 +586,7 @@ fn cli_image_commands_parse() {
         "/tmp/Sandboxfile",
         "--tag",
         "app",
-        "--size-mib",
+        "--guest-disk-size-mib",
         "512",
         "--no-cache",
         "/tmp/context",
@@ -551,15 +644,8 @@ fn cli_image_command_exit_codes() {
     use foundation_sandbox::cli::sandbox::{run, SandboxCli};
     use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 
-    // A source that no image source parses is a usage error.
-    let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "import", "nonsense"])
+    let invalid = SandboxCli::try_parse_from(["agent_sandbox", "image", "import", "nonsense"])
         .expect("the import command parses");
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        64
-    );
-
-    // `image list` over an empty cache prints nothing and exits with 0.
     crate::pool::pool();
     let directory = std::env::temp_dir().join(format!(
         "ewe-images-list-{}-{}",
@@ -572,6 +658,7 @@ fn cli_image_command_exit_codes() {
     let config = HostConfig {
         cache_dir: directory.join("cache"),
         state_dir: directory.join("state"),
+        registry_dir: directory.join("registry"),
         ..HostConfig::default()
     };
     ctx.store(
@@ -579,6 +666,12 @@ fn cli_image_command_exit_codes() {
             .expect("open the test filesystem"),
     );
     ctx.store(SandboxHost::native(config));
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_task_registry(&ctx, &directory);
+
+    // A source that no image source parses is a usage error.
+    assert_eq!(crate::pool::block_on(run(ctx.clone(), invalid)), 64);
+    // `image list` over an empty cache prints nothing and exits with 0.
     let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "list"])
         .expect("the list command parses");
     assert_eq!(crate::pool::block_on(run(ctx, cli)), 0);
@@ -598,6 +691,11 @@ fn cli_image_build_flow() {
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).expect("the test directory is made");
 
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_nativeapis::native::vfs::NativeFs::for_host(&directory).unwrap());
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_task_registry(&ctx, &directory);
+
     // A syntax error names its line and exits with 125.
     let file = directory.join("Sandboxfile");
     std::fs::write(&file, "FROM alpine:3.22\nADD onlyone\n").expect("the file is written");
@@ -610,10 +708,7 @@ fn cli_image_build_flow() {
         directory.to_str().expect("the directory path is text"),
     ])
     .expect("the command parses");
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        125
-    );
+    assert_eq!(crate::pool::block_on(run(ctx.clone(), cli)), 125);
 
     // A missing file exits with 125.
     let cli = SandboxCli::try_parse_from([
@@ -625,10 +720,7 @@ fn cli_image_build_flow() {
         directory.to_str().expect("the directory path is text"),
     ])
     .expect("the command parses");
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        125
-    );
+    assert_eq!(crate::pool::block_on(run(ctx, cli)), 125);
     let _ = std::fs::remove_dir_all(&directory);
 }
 
@@ -792,7 +884,7 @@ fn image_create_accepts_a_staging_directory_without_a_build_file() {
         "create",
         "--from-dir",
         "/staging/root",
-        "--size-mib",
+        "--guest-disk-size-mib",
         "512",
     ])
     .expect("the image creation options");
@@ -804,4 +896,36 @@ fn image_create_accepts_a_staging_directory_without_a_build_file() {
     };
     assert_eq!(args.from_dir, std::path::Path::new("/staging/root"));
     assert_eq!(args.size_mib, 512);
+}
+
+#[cfg(feature = "images")]
+#[test]
+fn image_guest_disk_size_accepts_the_alias_and_preserves_omitted_values() {
+    use foundation_sandbox::cli::sandbox::ImageCommand;
+
+    for (args, omitted) in [
+        (&["create", "--from-dir", "rootfs"][..], Some(0)),
+        (&["import", "tar:rootfs.tar"][..], None),
+        (&["build"][..], None),
+    ] {
+        for (options, expected) in [(&[][..], omitted), (&["--size-mib", "128"][..], Some(128))] {
+            let cli = SandboxCli::try_parse_from(
+                ["ewe_sandbox", "image"]
+                    .into_iter()
+                    .chain(args.iter().copied())
+                    .chain(options.iter().copied()),
+            )
+            .expect("image command parses");
+            let SandboxCommand::Image(image) = cli.command else {
+                panic!("the command is not image");
+            };
+            let size = match image.command {
+                ImageCommand::Create(args) => Some(args.size_mib),
+                ImageCommand::Import(args) => args.size_mib,
+                ImageCommand::Build(args) => args.size_mib,
+                _ => panic!("the command does not size an image"),
+            };
+            assert_eq!(size, expected, "{args:?} {options:?}");
+        }
+    }
 }

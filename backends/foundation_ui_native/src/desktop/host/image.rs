@@ -2,8 +2,8 @@
 
 use foundation_ui::shared::avatar::avatar_initials;
 use gpui::{
-    div, img, AnyElement, Div, IntoElement, ObjectFit, ParentElement, Role, Stateful,
-    StatefulInteractiveElement, Styled, StyledImage,
+    div, img, AnyElement, Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, Role,
+    Stateful, StatefulInteractiveElement, Styled, StyledImage,
 };
 
 use super::{find_node_id, image_path, style, DesktopNode, Surface};
@@ -17,6 +17,7 @@ pub(super) fn render(
     node: &DesktopNode,
     surface: &Surface,
     viewport: style::Viewport,
+    reduced: bool,
 ) -> AnyElement {
     let mut image = style::apply(view.role(Role::Image), node, &surface.utilities, viewport);
     if let Some(label) = node.label() {
@@ -30,17 +31,7 @@ pub(super) fn render(
             .justify_center()
             .overflow_hidden();
     }
-    let text = if avatar {
-        Some(avatar_initials(node.label().unwrap_or_default()))
-    } else if find_node_id(surface.view.root(), node.parent())
-        .is_some_and(|parent| has_class(parent, "picture-with-description"))
-    {
-        None
-    } else {
-        node.label()
-            .filter(|label| !label.is_empty())
-            .map(str::to_owned)
-    };
+    let text = fallback_text(node, surface, avatar);
     let fallback = ImageFallback {
         text,
         #[cfg(feature = "desktop-headless-tests")]
@@ -49,20 +40,74 @@ pub(super) fn render(
         observed: surface.image_fallbacks.clone(),
     };
     if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
-        let portrait = img(path)
-            .size_full()
-            .object_fit(ObjectFit::Cover)
-            .with_fallback(move || fallback.render());
-        let portrait = if avatar {
-            portrait.rounded_full()
+        if let Some(icon) = tinted_icon(&path, node, surface, viewport.dark, reduced) {
+            return image.child(icon).into_any_element();
+        }
+        let fit = if style::value(node, &surface.utilities, "object-fit", viewport.dark)
+            == Some("contain")
+        {
+            ObjectFit::Contain
         } else {
+            ObjectFit::Cover
+        };
+        let portrait = img(path).size_full().object_fit(fit);
+        let portrait = if avatar {
+            // A stable child identifier lets the image loader schedule a redraw during loading.
+            let loading = fallback.text.clone();
+            let portrait = portrait
+                .id("avatar-image")
+                .aspect_square()
+                .with_loading(move || centered_fallback(loading.clone()));
+            // Match the image corners to the frame, including custom portrait shapes.
+            match style::value(node, &surface.utilities, "border-radius", viewport.dark)
+                .and_then(style::points)
+            {
+                Some(radius) => portrait.rounded(radius),
+                None => portrait.rounded_full(),
+            }
+            .with_fallback(move || fallback.render())
+            .into_any_element()
+        } else {
+            // The loader tracks pending images by child identity and schedules a redraw.
+            let portrait = portrait.id(("content-image", node.id() as usize));
+            let portrait =
+                match style::value(node, &surface.utilities, "border-radius", viewport.dark)
+                    .and_then(style::points)
+                {
+                    Some(radius) => portrait.rounded(radius),
+                    None => portrait,
+                };
             portrait
+                .with_fallback(move || fallback.render())
+                .into_any_element()
         };
         image = image.child(portrait);
     } else {
         image = image.child(fallback.render());
     }
     image.into_any_element()
+}
+
+pub(super) fn color<'a>(node: &DesktopNode, surface: &'a Surface, dark: bool) -> Option<&'a str> {
+    let source = surface
+        .rating_hover
+        .and_then(|id| {
+            let root = surface.view.root();
+            let hovered = find_node_id(root, id)?;
+            let group = find_node_id(root, hovered.parent())?;
+            group
+                .children()
+                .iter()
+                .take_while(|item| item.id() != id)
+                .chain(std::iter::once(hovered))
+                .find(|item| {
+                    item.id() == node.parent()
+                        && item.is_enabled()
+                        && has_class(item, "rating-star")
+                })
+        })
+        .unwrap_or(node);
+    style::value(source, &surface.utilities, "color", dark)
 }
 
 fn has_class(node: &DesktopNode, name: &str) -> bool {
@@ -85,11 +130,77 @@ impl ImageFallback {
                 .borrow_mut()
                 .insert(name.clone(), text.clone());
         }
-        div()
-            .flex()
-            .justify_center()
-            .items_center()
-            .children(self.text.clone())
-            .into_any_element()
+        centered_fallback(self.text.clone())
     }
+}
+
+fn centered_fallback(text: Option<String>) -> AnyElement {
+    div()
+        .flex()
+        .justify_center()
+        .items_center()
+        .children(text)
+        .into_any_element()
+}
+
+fn fallback_text(node: &DesktopNode, surface: &Surface, avatar: bool) -> Option<String> {
+    if avatar {
+        Some(avatar_initials(node.label().unwrap_or_default()))
+    } else if find_node_id(surface.view.root(), node.parent())
+        .is_some_and(|parent| has_class(parent, "picture-with-description"))
+    {
+        None
+    } else {
+        node.label()
+            .filter(|label| !label.is_empty())
+            .map(str::to_owned)
+    }
+}
+
+fn tinted_icon(
+    path: &std::path::Path,
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+    reduced: bool,
+) -> Option<AnyElement> {
+    if has_class(node, "icon-tint") && path.extension().is_some_and(|extension| extension == "svg")
+    {
+        let tone = color(node, surface, dark).and_then(|value| gpui::Rgba::try_from(value).ok());
+        if let (Some(color), Some(file)) = (tone, path.to_str()) {
+            let glyph = gpui::svg()
+                .external_path(file.to_owned())
+                .size_full()
+                .text_color(color);
+            let glyph = if let Some(angle) = node
+                .name()
+                .filter(|_| has_class(node, "accordion-chevron"))
+                .and_then(|name| surface.disclosures.render_angle(name))
+            {
+                let base = if node.image_source() == Some("chevron-up") {
+                    std::f32::consts::PI
+                } else {
+                    0.
+                };
+                glyph.with_transformation(gpui::Transformation::rotate(gpui::Radians(angle - base)))
+            } else {
+                glyph
+            };
+            if !reduced && has_class(node, "spinner-ring") {
+                use gpui::AnimationExt as _;
+                let icon = glyph.with_animation(
+                    ("spinner-ring", node.id() as usize),
+                    gpui::Animation::new(std::time::Duration::from_millis(800)).repeat(),
+                    |glyph, t| {
+                        glyph.with_transformation(gpui::Transformation::rotate(gpui::Radians(
+                            t * std::f32::consts::TAU,
+                        )))
+                    },
+                );
+                return Some(icon.into_any_element());
+            }
+            return Some(glyph.into_any_element());
+        }
+    }
+    None
 }

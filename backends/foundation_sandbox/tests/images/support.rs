@@ -50,6 +50,7 @@ pub fn host(dir: &TempDir, limits: ImageLimits) -> SandboxHost {
         config: Arc::new(HostConfig {
             state_dir: dir.path().join("state"),
             cache_dir: dir.path().join("cache"),
+            registry_dir: dir.path().join("registry"),
             slave_path: None,
             firecracker_path: None,
             firecracker_net_path: None,

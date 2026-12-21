@@ -22,15 +22,19 @@ pub fn offset_text(offset: &StreamOffset) -> String {
 /// Decode wire text into an offset.
 ///
 /// The decoder accepts this module's hexadecimal form and the reference
-/// server's `<sequence>_<byte>` form. It returns `None` for malformed text.
+/// server's `<sequence>_<byte>` form. Both fields require decimal digits.
+/// The byte field gives the position. The decoder returns `None` for malformed text.
 #[must_use]
 pub fn parse_offset(value: &str) -> Option<StreamOffset> {
     if let Some((sequence, position)) = value.split_once('_') {
-        if sequence.is_empty() || position.is_empty() {
+        if sequence.is_empty()
+            || position.is_empty()
+            || !sequence
+                .bytes()
+                .chain(position.bytes())
+                .all(|byte| byte.is_ascii_digit())
+        {
             return None;
-        }
-        if sequence.bytes().all(|byte| byte == b'0') && position.bytes().all(|byte| byte == b'0') {
-            return Some(StreamOffset::from_bytes(vec![0; 8]));
         }
         let byte = position.parse::<u64>().ok()?;
         return Some(StreamOffset::from_bytes(byte.to_be_bytes().to_vec()));

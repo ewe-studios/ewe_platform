@@ -223,34 +223,49 @@ async fn perform_steps(
                 let origin = window.origin();
                 for step in &request.steps {
                     match step {
-                        WindowStep::Press { id } => {
+                        WindowStep::Press { id } | WindowStep::Scroll { id, .. } => {
                             let bounds = accessibility
                                 .element_window_bounds(&target, id)
                                 .await
                                 .map_err(LinuxInspectionError::Setup)?;
-                            match bounds {
-                                Some(bounds) => match display {
-                                    Display::X11 => display
-                                        .click(
-                                            window.id,
-                                            origin,
-                                            bounds.x + bounds.width / 2.0,
-                                            bounds.y + bounds.height / 2.0,
-                                            timing.display_command,
-                                        )
-                                        .await
-                                        .map_err(|error| {
+                            let Some(bounds) = bounds else {
+                                ready = false;
+                                break;
+                            };
+                            let point = (
+                                bounds.x + bounds.width / 2.0,
+                                bounds.y + bounds.height / 2.0,
+                            );
+                            let send = |button| {
+                                display.pointer(
+                                    window.id,
+                                    origin,
+                                    point,
+                                    button,
+                                    timing.display_command,
+                                )
+                            };
+                            match (display, step) {
+                                (_, WindowStep::Scroll { notches, .. }) => {
+                                    let button = if *notches > 0 { "5" } else { "4" };
+                                    for _ in 0..notches.unsigned_abs() {
+                                        if ctx.clock().now() >= deadline {
+                                            return Err(LinuxInspectionError::TimedOut {
+                                                detail: format!("Scroll at {id:?}"),
+                                            });
+                                        }
+                                        send(button).await.map_err(|error| {
                                             LinuxInspectionError::Setup(error.into())
-                                        })?,
-                                    Display::Sway => accessibility
-                                        .activate_element(&target, id)
-                                        .await
-                                        .map_err(LinuxInspectionError::Setup)?,
-                                },
-                                None => {
-                                    ready = false;
-                                    break;
+                                        })?;
+                                    }
                                 }
+                                (Display::X11, _) => send("1")
+                                    .await
+                                    .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
+                                (Display::Sway, _) => accessibility
+                                    .activate_element(&target, id)
+                                    .await
+                                    .map_err(LinuxInspectionError::Setup)?,
                             }
                         }
                         WindowStep::TypeText { text } => display
@@ -301,7 +316,9 @@ async fn observe_once(
                 window.id, window.title
             )
         })?;
-    let found = accessibility.elements(&target, request).await?;
+    let found = accessibility
+        .elements(&target, request, window.bounds)
+        .await?;
     for selector in &request.absent {
         if found.contains_key(&(selector.id.clone(), selector.role)) {
             return Err(format!("Window {} still exposes {:?}", window.id, selector.id).into());
@@ -323,6 +340,18 @@ async fn observe_once(
         };
         elements.insert(selector.id.clone(), observed.clone());
     }
+    for ((id, role), observed) in found {
+        if request
+            .required
+            .iter()
+            .any(|selector| selector.id == id && selector.role == role)
+        {
+            continue;
+        }
+        if elements.insert(id.clone(), observed).is_some() {
+            return Err(format!("More than one element has identifier {id:?}").into());
+        }
+    }
     if let Some(change) = &request.text_change {
         if elements
             .get(&change.id)
@@ -336,6 +365,22 @@ async fn observe_once(
         }
     }
 
+    check_capture(display, &window, request, &mut elements, command_timeout).await?;
+
+    Ok(WindowObservation {
+        window: window.id,
+        window_bounds: Some(window.bounds),
+        elements,
+    })
+}
+
+async fn check_capture(
+    display: Display,
+    window: &display::Window,
+    request: &WindowRequest,
+    elements: &mut std::collections::BTreeMap<String, ElementObservation>,
+    command_timeout: Duration,
+) -> Result<(), BoxError> {
     let border_requested = request
         .required
         .iter()
@@ -379,7 +424,7 @@ async fn observe_once(
             }
         }
         if border_requested {
-            sample_borders(request, &mut elements, &pixels)?;
+            sample_borders(request, elements, &pixels)?;
         }
         if let Some(path) = &request.capture {
             let path = path.clone();
@@ -387,10 +432,7 @@ async fn observe_once(
         }
     }
 
-    Ok(WindowObservation {
-        window: window.id,
-        elements,
-    })
+    Ok(())
 }
 
 fn is_uniform(image: &image::RgbImage) -> bool {
@@ -449,6 +491,7 @@ fn sample_borders(
 /// Convert a logical coordinate to a nonnegative pixel index.
 #[allow(
     clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
     reason = "The value is clamped to the unsigned integer range before conversion"
 )]
 fn coordinate(value: f64) -> u32 {

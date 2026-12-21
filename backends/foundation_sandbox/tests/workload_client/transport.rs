@@ -25,12 +25,27 @@ use foundation_sandbox::shared::spec::{GuestArch, SandboxSpec};
 use foundation_sandbox::shared::{BoxFuture, Secret};
 use futures::StreamExt as _;
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod personal;
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(super) use personal::personal_client;
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(super) use personal::program_client;
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(super) use personal::{worker_client, WorkerState};
+
 pub(super) struct Receiver {
     ctx: Ctx,
     filesystem: Arc<MemoryFs>,
     limits: SandboxLimits,
     receipt: Mutex<Option<WorkloadResult>>,
     pub(super) digests: Mutex<Option<[String; 2]>>,
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    cleanup: Vec<foundation_sandbox::shared::worker_workload::WorkerCleanupCandidate>,
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    worker: Option<Arc<WorkerState>>,
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    program: Option<Arc<personal::ProgramStop>>,
 }
 
 pub(super) fn client(
@@ -57,6 +72,12 @@ pub(super) fn client_with_arch(
         limits: limits.clone(),
         receipt: Mutex::new(None),
         digests: Mutex::new(None),
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        cleanup: Vec::new(),
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        worker: None,
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        program: None,
     });
     let owned = ctx.fork();
     owned.store(NamedHostServices {
@@ -75,7 +96,10 @@ pub(super) fn client_with_arch(
 }
 
 #[derive(Default)]
-struct Registry(Mutex<Vec<SandboxRoute>>);
+struct Registry(
+    Mutex<Vec<SandboxRoute>>,
+    #[cfg(feature = "deploy-cloudflare-cli")] Option<RegisteredHost>,
+);
 
 #[async_trait::async_trait]
 impl HostRegistry for Registry {
@@ -83,11 +107,22 @@ impl HostRegistry for Registry {
         panic!("the fixture uses the implicit local host");
     }
 
-    async fn host(&self, _: &HostName) -> Result<RegisteredHost, NamedHostError> {
+    async fn host(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if let Some(registration) = &self.1 {
+            assert_eq!(&registration.registration.name, name);
+            return Ok(registration.clone());
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = name;
         panic!("the fixture uses the implicit local host");
     }
 
     async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if let Some(registration) = &self.1 {
+            return Ok(vec![registration.clone()]);
+        }
         Ok(Vec::new())
     }
 
@@ -107,7 +142,30 @@ impl HostRegistry for Registry {
         Ok(())
     }
 
-    async fn remove_route(&self, _: &SandboxRoute) -> Result<(), NamedHostError> {
+    async fn replace_route(
+        &self,
+        previous: &SandboxRoute,
+        replacement: SandboxRoute,
+    ) -> Result<(), NamedHostError> {
+        let mut routes = self.0.lock().unwrap();
+        let saved = routes
+            .iter_mut()
+            .find(|saved| *saved == previous)
+            .ok_or(NamedHostError::RegistryFailure)?;
+        *saved = replacement;
+        Ok(())
+    }
+
+    async fn remove_route(&self, route: &SandboxRoute) -> Result<(), NamedHostError> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if self.1.is_some() {
+            let mut routes = self.0.lock().unwrap();
+            let index = routes.iter().position(|saved| saved == route).unwrap();
+            routes.remove(index);
+            return Ok(());
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = route;
         panic!("initial deployment must preserve existing route records");
     }
 }
@@ -126,7 +184,9 @@ impl HostTransport for Transport {
             probe: ProbeResponse {
                 reports: vec![Receiver::report()],
                 host_identity: Some(identity),
+                personal_host: None,
                 guest_arch: self.arch,
+                workload_capabilities: None,
             },
             provider: self.receiver.clone(),
         })
@@ -152,6 +212,76 @@ impl Receiver {
 }
 
 impl SandboxProvider for Receiver {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    fn worker_cleanup_claim(
+        &self,
+        request: foundation_sandbox::shared::worker_workload::WorkerCleanupRequest,
+    ) -> BoxFuture<'_, SandboxResult<foundation_sandbox::shared::worker_workload::WorkerCleanupBatch>>
+    {
+        assert!(
+            self.program.is_none(),
+            "a program stop must skip Worker cleanup"
+        );
+        if let Some(worker) = &self.worker {
+            return Box::pin(std::future::ready(Ok(worker.claim(request))));
+        }
+        Box::pin(std::future::ready(Ok(
+            foundation_sandbox::shared::worker_workload::WorkerCleanupBatch {
+                candidates: self.cleanup.clone(),
+                pending: Vec::new(),
+            },
+        )))
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    fn worker_cleanup_ack(
+        &self,
+        request: foundation_sandbox::shared::worker_workload::WorkerCleanupAck,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        self.worker.as_ref().unwrap().ack(request);
+        Box::pin(std::future::ready(Ok(())))
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    fn workload_status(
+        &self,
+        receipt: WorkloadReceipt,
+    ) -> BoxFuture<'_, SandboxResult<foundation_sandbox::shared::guest_deploy::WorkloadStatus>>
+    {
+        Box::pin(std::future::ready(Ok(self
+            .worker
+            .as_ref()
+            .unwrap()
+            .status(&receipt))))
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    fn workload_fetch(
+        &self,
+        id: SandboxId,
+        request: foundation_sandbox::shared::container::PortRequest,
+    ) -> BoxFuture<'_, SandboxResult<foundation_sandbox::shared::container::PortResponse>> {
+        let program = self
+            .program
+            .as_ref()
+            .expect("pass the verified program selection");
+        assert_eq!(id, program.id);
+        assert_eq!(request.method, "GET");
+        assert_eq!(request.path, "/");
+        assert_eq!(request.headers, Vec::new());
+        assert_eq!(request.body, Vec::<u8>::new());
+        Box::pin(std::future::ready(Ok(
+            foundation_sandbox::shared::container::PortResponse {
+                status: 200,
+                headers: Vec::new(),
+                body: Box::pin(futures::stream::iter([
+                    Ok(b"same ".to_vec()),
+                    Ok(b"selection".to_vec()),
+                ])),
+            },
+        )))
+    }
+
     fn probe(&self) -> BoxFuture<'_, SandboxResult<Vec<HostReport>>> {
         Box::pin(std::future::ready(Ok(vec![Self::report()])))
     }
@@ -160,12 +290,24 @@ impl SandboxProvider for Receiver {
         &self,
         requirements: WorkloadRequirements,
     ) -> BoxFuture<'_, SandboxResult<WorkloadPreflight>> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        let existing_id = match self
+            .worker
+            .as_ref()
+            .map(|worker| worker.preflight())
+            .transpose()
+        {
+            Ok(existing) => existing.flatten(),
+            Err(error) => return Box::pin(std::future::ready(Err(error))),
+        };
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let existing_id = None;
         Box::pin(std::future::ready(Ok(WorkloadPreflight {
             guest_arch: match requirements.kind {
                 foundation_sandbox::shared::guest_deploy::WorkloadKind::Worker { .. } => None,
                 _ => Some(GuestArch::X86_64),
             },
-            existing_id: None,
+            existing_id,
             replaces_expected: false,
         })))
     }
@@ -178,8 +320,12 @@ impl SandboxProvider for Receiver {
         Box::pin(async move {
             let result = self.workload_upload(input).await?;
             let id = result.id.to_string();
+            #[cfg(feature = "deploy-cloudflare-cli")]
+            if let Some(worker) = &self.worker {
+                return Ok(worker.stage(&result.id));
+            }
             *self.receipt.lock().unwrap() = Some(result);
-            Ok(WorkloadReceipt { id })
+            Ok(WorkloadReceipt::new(id))
         })
     }
 
@@ -189,8 +335,7 @@ impl SandboxProvider for Receiver {
         _: Option<std::time::Duration>,
     ) -> BoxFuture<'_, SandboxResult<WorkloadActivationStream>> {
         Box::pin(async move {
-            let result = self.receipt.lock().unwrap().take().unwrap();
-            assert_eq!(receipt.id, result.id.to_string());
+            let result = self.select(receipt);
             Ok(
                 Box::pin(futures::stream::iter([Ok(WorkloadActivationEvent::Ready(
                     result,
@@ -212,8 +357,7 @@ impl SandboxProvider for Receiver {
                 }
                 .into());
             };
-            if let Some(worker) = begin.manifest.worker {
-                assert_eq!(worker.project, HostIdentity::new([47; 32]));
+            if let Some(workload) = begin.manifest.worker {
                 let mut bytes = Vec::new();
                 while let Some(chunk) = input.next().await {
                     let WorkloadUpload::Chunk(chunk) = chunk else {
@@ -222,11 +366,11 @@ impl SandboxProvider for Receiver {
                     bytes.extend(chunk);
                 }
                 assert_eq!(bytes.len() as u64, begin.length);
-                assert_eq!(format!("{:x}", Sha256::digest(bytes)), begin.sha256);
-                return Ok(WorkloadResult {
-                    id: SandboxId::generate(&self.ctx),
-                    service_address: Some("https://worker.example.invalid".into()),
-                });
+                assert_eq!(format!("{:x}", Sha256::digest(&bytes)), begin.sha256);
+                #[cfg(feature = "deploy-cloudflare-cli")]
+                return Ok(self.worker.as_ref().unwrap().receive(workload, &bytes));
+                #[cfg(not(feature = "deploy-cloudflare-cli"))]
+                panic!("unexpected Worker: {workload:?}");
             }
             let stage = stage_workload(
                 &self.ctx,
@@ -259,7 +403,17 @@ impl SandboxProvider for Receiver {
         panic!("deployment must use the workload upload method");
     }
 
-    fn get(&self, _: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
+    fn get(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if let Some(program) = &self.program {
+            assert_eq!(id, program.id);
+            return Box::pin(std::future::ready(Ok(SandboxHandle::new(
+                id,
+                program.clone(),
+            ))));
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = id;
         panic!("deployment must not open a separate sandbox connection");
     }
 
@@ -267,11 +421,33 @@ impl SandboxProvider for Receiver {
         panic!("deployment must use the workload preflight method");
     }
 
-    fn stop(&self, _: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
+    fn stop(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if let Some(program) = &self.program {
+            assert_eq!(id, program.id);
+            return Box::pin(std::future::ready(Ok(ExitReport {
+                substrate_exit_code: Some(0),
+                killed: false,
+            })));
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = id;
         panic!("deployment must not stop a sandbox directly");
     }
 
     fn kill(&self, _: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
         panic!("deployment must not kill a sandbox directly");
+    }
+}
+
+impl Receiver {
+    fn select(&self, receipt: WorkloadReceipt) -> WorkloadResult {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if let Some(worker) = &self.worker {
+            return worker.select(receipt);
+        }
+        let result = self.receipt.lock().unwrap().take().unwrap();
+        assert_eq!(receipt.id, result.id.to_string());
+        result
     }
 }

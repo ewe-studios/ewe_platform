@@ -1,5 +1,79 @@
 # Design evidence
 
+## Reopen the same storage after restart
+
+The control-plane key selects the storage scope. A saved agent instance identifies a record inside that scope.
+A second service identity would duplicate the existing selection.
+The host restart policy determines whether a stopped process starts again.
+The native tests expose two fixture errors. The Arm64 test kernel needs the correct header ([#2503](https://github.com/ewe-studios/ewe_platform/issues/2503)).
+The staging check must compare canonical paths on macOS ([#2507](https://github.com/ewe-studios/ewe_platform/issues/2507)).
+
+## Personal Worker creation and recovery for #2462
+
+A project lock covers one local store. Two clients with separate stores can both observe an unused Worker name.
+The [Cloudflare creation example](https://developers.cloudflare.com/terraform/additional-configurations/link-workers/) sends only the Worker name.
+The [pinned provider definition](../../artefacts/cloud_providers/cloudflare/openapi.json) gives `createWorker` conflict status 409 and code 10040 for an occupied name.
+The generated request previously required the identifier and timestamps that Cloudflare assigns.
+The first build compiled the old dependency before the build script regenerated it.
+The next build reads the corrected generated source. Keep both generated files with the correction.
+The [request correction](../../artefacts/cloud_providers/cloudflare/overlays/worker-create.json) separates the request from the Worker response.
+
+An empty Worker may appear in the script list before its first deployment.
+Check the immutable identifier and deployment state before choosing the upload operation.
+The first upload must include the initial Durable Object migrations.
+A project saves its receipt before the first upload. A retry checks the same identifier and name.
+Only a successful creation gives the caller a handle to release a new empty Worker.
+If the creation response is lost, the client has no identifier for safe cleanup. The administrator must check the account.
+
+## Personal deployment readiness
+
+The first readiness test dropped the request body reader while the client sent its request.
+The corrected fixture retains that reader until the exchange finishes.
+Check the personal key and host identifier before listing guests. A matching address alone cannot prove ownership.
+Resolve the complete secret set after checking the receipt. The provider otherwise pushes images before it notices a missing secret.
+An occupied-name check and a later upload are separate operations. A concurrent creator can claim the name between them.
+
+## Independent Worker lockfiles
+
+A new optional dependency affects each nested package that enables its feature.
+The Worker reader enabled `web-sys` through `wasm-bindgen-storage`.
+The original wrapper check did not exercise every nested consumer.
+Compare the affected dependency lists and run locked metadata after combining the branches.
+
+## Native storage bindings
+
+One directory name cannot detect an exchanged repository or filesystem.
+The first marker stored only the digest as identity evidence. It could not distinguish two identities with the same digest.
+Each half now binds the exact serialized personal key, its digest, the role, the project and the half name.
+The personal key includes the version, account, normalized owner email and plane name.
+A digest selects a directory. A matching digest and byte count cannot replace full key equality.
+A new manager compares both markers before it releases either handle.
+It reads only the expected marker length and rejects a different size.
+Provisioning stages both halves under one lock and publishes them with one rename.
+Reopening never creates a missing half or repairs a revoked marker.
+
+## Store pairing checks
+
+A shared Rust key type cannot prove that two handles belong to the same key value.
+The service adapter must verify both values and current authorization before returning a pair.
+The test adapter initially reopened a revoked binding. Checking authorization on every open fixes the fixture.
+
+## Database wrapper verification
+
+The old wrapper returned no tag after a write. It pulled the next upload byte before the backend consumed the first.
+A range or stream could trigger a whole read. Native R2 listing returned an unsupported error through the wrapper.
+The recording store rejects whole-object operations. A separate loopback R2 test exercises production backend selection.
+The first two-way progress fixture mistook the chunk length for body bytes. Its server now acknowledges decoded chunks.
+The caller withholds the upload tail until the server reads data. The server withholds the download tail until the caller reads data.
+
+## Personal Cloudflare plane identity (2026-12-15)
+
+A client alias can differ from the provider plane name. The complete identity selects the plane record before credential access.
+The digest alone does not establish ownership. Compare the complete saved key and the returned Worker identity.
+A readable Worker subdomain verifies account reachability. The read does not prove permission to create a container or change an Access policy.
+Cloudflare requires additional token metadata permission to read token policies. The owner has not selected that permission.
+[Cloudflare token details](https://developers.cloudflare.com/api/accounts/tokens/methods/get/)
+
 ## Deployment storage architecture (2026-12-15)
 
 Issue #2465 identifies wrapper defaults that collect uploads and read whole objects. Check each transfer direction separately.
@@ -29,8 +103,8 @@ They reuse `foundation_vfs` traits and extend reusable foundation capabilities w
 Keep concrete dependencies outside the generic core to prevent cycles.
 Apply the same identity isolation tests to service adapters.
 Do not claim that every adapter streams. Test bounded streaming for selected streaming adapters.
-Sandbox and AgentRPC can use the generic contract with separate keys, repositories, and orchestration.
-AgentRPC's precise key and exact Rust signatures remain open.
+Sandbox and AgentRPC use one verified personal plane key with separate repositories and files.
+Task 07 now defines the approved core signatures. Both services now use the existing personal control-plane key.
 
 ## Cloudflare owner key decision (2026-12-15)
 
@@ -1657,3 +1731,372 @@ The route supports signed enrollment and an authenticated request from a fresh W
 The result verifies the Windows operator in a virtual machine. The physical Windows client check remains open.
 A router mapping and a client-side send do not establish delivery to the target listener.
 The previous offsite capture ends before a WireGuard peer handshake can start at Tower.
+
+## Personal Worker restart on 15 December
+
+The verified plane selects both storage providers. The sandbox still needs the guest identifier to open the correct record.
+The agent still needs the principal and session identifiers. Changing those keys would hide existing data after restart.
+The local fixtures check that a wrong binding fails and that the correct binding can reopen the saved data.
+
+## Worker read limits on 16 December 2026
+
+A stalled source checks cancellation. A stalled consumer checks whether the reader requests too much data.
+The test subtracts consumed bytes from emitted bytes after each source request.
+The peak counts outstanding payload bytes. It excludes memory that the runtime uses for other purposes.
+
+## Paired native transfer on 16 December 2026
+
+The test reads the staged file length before the source sends each chunk.
+The difference between bytes sent and bytes written never exceeds one chunk.
+The measurement covers the staging interface. It does not measure the memory of the whole process.
+
+## Native directory validation on 16 December 2026
+
+Use absolute paths to select host directories. Use relative paths inside an already scoped filesystem.
+Passing the host path again adds the same directory twice and prevents workload recovery.
+The registry records the identity and both canonical directories before the manager writes the directory bindings.
+A pending record permits recovery for that exact pair. A complete record requires both directory bindings.
+An older enrollment can have its own trusted identity. Replacing that identity can break existing client registrations.
+
+### Native listener lifetime
+
+The background task owns the listener while it sends the completion signal.
+A waiting task can resume before the background task releases the listener.
+Release the listener first so a successful wait also confirms that the listener is closed.
+
+## Separate client registries on 16 December 2026
+
+A host name alone cannot select the client registry during cleanup.
+Each stop and list operation needs the same registry as its deployment.
+A failed list command can yield empty output. Check its exit status before accepting an empty list.
+
+## Enrollment and native storage
+
+The enrollment identity lets existing managed clients recognize the host.
+The registry identity selects the state and cache directories.
+Replacing either identity can disconnect clients or select the wrong data.
+Confirm both identities before binding different values. Verify the saved values again on restart.
+
+## Transfer limits and service coverage
+
+The chunk size controls how much data the receiver handles at once.
+The archive size limit determines whether the receiver can start the transfer.
+The personal agent service opens both stores and uses the repository.
+The service has no persistent file command. Provider tests exercise the filesystem.
+Encrypted history continues to use the separate archive service.
+
+## Private staging on Windows
+
+Windows rejects the Unix permission operation before the first read.
+Check the staging result before measuring the largest chunk. This reports the cause of a failed upload.
+Native stores now set owner access when they create the directory.
+The staging task keeps responsibility for cleanup when a caller cancels the request.
+
+## Test discovery on 16 December 2026
+
+Cargo also compiles a top-level test source as an independent target.
+The shared test pool only exists inside the registered target.
+Moving the source into a module directory preserves the tests and removes the extra target.
+
+## Deployment receipts and status
+
+A deployment receipt authorizes one activation. The owner permits read-only status checks with the same receipt.
+The native interface currently accepts the receipt only for activation. Use the deployment list for recovery.
+
+The caller's response stream previously drove native activation. Dropping that stream also dropped the activation future.
+The host now runs the activation independently. A slow client can miss progress updates without blocking the final result.
+The host logs the error code if execution fails after the client leaves.
+
+The Worker reads the caller deadline but needs a timer to end the response wait.
+A container creation limit alone does not cover program installation and service readiness.
+The upload lifetime controls admission. The host execution limit controls accepted work. The result lifetime starts at completion.
+One alarm serves the container and the receipt. Schedule the earlier deadline without changing the stored container expiry.
+
+Dropping the outer activation future cannot retract a selection write that another task already schedules.
+The host checks its deadline after it obtains the write lock and verifies the expected deployment.
+Once the write starts, the host must observe the actual result to avoid a false timeout.
+
+## Receipt replay on 16 December 2026
+
+A test can pause kernel preparation after the host claims a receipt.
+A second client then tests concurrent reuse without a timed sleep.
+After a forced failure, an empty deployment list alone cannot prove that only one attempt ran.
+The preparation counter verifies that condition.
+
+The Worker script already serializes termination with activation. Container termination used the generic control handler without that lock.
+The container path now holds the activation lock through the control response for that object.
+
+## Receipt storage checks on 16 December 2026
+
+The offline test gives each handler a separate lock and alarm.
+Only the simulated storage stays the same.
+The second handler reads the active claim from storage before it can start another activation.
+
+## Native receipt restart on 16 December 2026
+
+Reconnecting a client leaves the original host process alive.
+The new test waits for that process to exit before it starts a second listener.
+A successful upload after rejection shows that the second listener can still deploy a workload.
+
+## Transfer measurements on 16 December 2026
+
+A receiver can process the first chunk while the sender waits for an acknowledgment.
+This proves early delivery. The sender itself limits outstanding bytes in this test.
+Use an independent source counter to detect reads that continue when the consumer stops.
+
+## Worker upload cleanup on 16 December 2026
+
+Check the stored prefix before releasing the next part. Compare storage keys after rejection and after the cleanup alarm.
+A rejected request alone cannot prove that the service removed the partial file.
+
+## Native R2 source counters on 16 December 2026
+
+A counter at the application read boundary can detect a complete download before the first consumer poll.
+Subtract the response header and keep each chunk outstanding until the caller verifies its bytes.
+The parser can retain a partial batch across consumer polls. Include its fill size when checking the maximum.
+
+## Initial route errors on 16 December 2026
+
+The provider and the application can both return status 404.
+The provider can omit the error type header. Check the bounded provider message and ray header before retrying.
+
+## Verification scope on 16 December 2026
+
+Local route tests verify propagation retries. Task 05 also requires two independent owners on the hosted service.
+On Windows, the portable WireGuard tests exclude native mesh code. They cannot verify the default socket implementation.
+
+## Token selection on 16 December 2026
+
+The saved account, owner and plane select the database and file storage.
+The Worker checks a separately supplied credential. Separate storage does not guarantee separate credentials.
+The local check confirms that each plane needs its own token value.
+
+## Cloudflare errors on 16 December 2026
+
+An account read cannot establish write access. A successful transport status can carry a provider rejection.
+Check the provider result before the next operation. Keep the first confirmed deployment identifier when a later step fails.
+A diagnostic can report a partial deployment. Recovery after restart also requires the verified host record.
+
+## Receipt identity and deployment identity on 16 December 2026
+
+A receipt authorizes one activation. Its identifier can differ from the identifier of the selected deployment.
+An existing compatible deployment can satisfy a new request. Store both the receipt association and the exact result.
+Keep the reservation when the upload expires or the host removes temporary files.
+A read checks the authenticated owner and the stored deployment. It cannot start a workload.
+The status of a stopped deployment stays inactive even if another deployment uses its name.
+A host cannot reconstruct receipts that it discarded before the upgrade.
+Programs can share the same sandbox identifier. Use the receipt association to distinguish the current program from its predecessor.
+A shared replay check verifies status, activation rejection and reservation rejection for each terminal state.
+
+## WireGuard invitation and response timing on 16 December 2026
+
+Invitation expiry and a saved host connection have separate lifetimes.
+Use a fresh client process for each check before and after invitation expiry.
+A delayed final response and a silent connection require different checks. The client must accept the first and time out on the second.
+A test waiting for the shared pool cannot start its service. Start the service watchdog after the pool becomes available.
+
+## Docker push completion on 16 December 2026
+
+The local image identifier and the published manifest digest identify different objects.
+A Docker push can report its manifest digest in an auxiliary object or in a status message.
+The client must read through the last item because the daemon can report a later error.
+Check the registry against the confirmed digest. A tag alone can select another manifest later.
+
+## Personal provisioning recovery on 16 December 2026
+
+A denied read before a change and a missing reply after a change require different actions.
+A known refusal permits retry. A lost reply can leave an unknown resource. Stop until the operator can verify its identity.
+Save each confirmed identifier before another request. Keep the most recent verified release separate during recovery.
+A Worker address can serve successive deployments. A delayed sign-in must confirm only its original deployment identifier.
+
+## Shared builds on 16 December 2026
+
+A second build can replace the operator during invitation expiry. Keep a private copy for each replay.
+A readiness callback wakes the Create stream when progress arrives. Unsupported sources terminate without a polling fallback.
+
+## Personal Worker registration on 19 December 2026
+
+Both original Workers lack the account binding. Their physical names differ from the current identity format.
+Changing only the code cannot make the existing names valid. A new name selects separate storage.
+Each upload must match the final project bindings and container name.
+A successful Kiri version check does not prove that the engine can inspect the local guest image.
+
+## Cloudflare deployment identifiers
+
+The initial upload returns a compact version identifier in the deployment field.
+The deployment detail operation accepts a separate identifier. Adding dashes to the version identifier still returns status 404.
+The active deployment lists the exact uploaded version at 100 percent. Check that relationship before continuing.
+
+## Published guest verification
+
+The first Worker retry retains the upload receipt and checks the active version before continuing.
+Kiri returns the saved repository digest for the published tag and an empty list for the local image identifier.
+Both references select the same image. Check both the image identifier and repository digest on the published tag.
+
+The live retry confirms the published tag. Tests reject a moved tag, missing digests, and a digest from another repository.
+
+## Namespace diagnostics and container recovery
+
+Cloudflare can return null diagnostic lists for a successful namespace request. Only that operation needs a schema change.
+A failed preliminary read can leave a pending container step. An empty application list cannot prove that no write occurred.
+
+## Namespace page counts and pending writes
+
+Cloudflare returns the record total and page size without a page total. Validate the counts across all pages.
+The operator reserves each write after the preliminary reads. A lost write response blocks recovery.
+The recovery command requires evidence that a preliminary read failed before the original creation request.
+
+## Live registration after recovery
+
+The second Worker initially offers no managed sign-in challenge. Issue #2660 tracks the diagnostic.
+After the challenge appears, the original command completes registration without another recovery confirmation.
+An unknown alias tests local routing. It cannot prove how a remote endpoint handles a signed request from another owner.
+
+## Sign-in evidence
+
+A callback timeout cannot distinguish an incomplete sign-in from an Access denial.
+Use the verified exact-email policy and the permitted-owner delivery check for hosted acceptance.
+
+Use the permitted owner's own project to check email delivery. Verify the exact email in that project's allow policy first.
+Cloudflare sends a code only if the policy permits the address. The browser displays the same message for blocked addresses.
+The second project passes the delivery check in a temporary client on macOS. The first project's policy excludes the second owner.
+The owner reports no code for the first project. Cloudflare enforces this email policy before authentication.
+The hosted check sends no signed cross-owner request. Keep the local signed fixture for Worker authorization.
+[Cloudflare one-time code behavior](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)
+
+## Rust Worker selector version
+
+The native builder compares the recipe version with the deployment crate version before it builds the modules.
+The preview crate uses 0.4.0. The old 0.3.0 example fails this check.
+
+## Shared syntax types in the build
+
+The update to syn 3 changes the syntax types that the macros use. The formatter prettyplease 0.2.37 expects syn 2.
+The workspace needs the same syntax types at this boundary. Issue #2695 records the build failure.
+
+## Named Worker publication and interruption
+
+A lost upload response cannot establish whether the provider accepts a script.
+The control plane lists pending receipts separately from inactive scripts that the client can remove.
+The owner can abandon a pending receipt after the upload ends. The server protects the selected script.
+The client checks each destination before using its local provider credential. The server confirms readiness before selection.
+The WebAssembly fetch client needs the response event type and a wrapped stream to keep the response asynchronous.
+
+## Rust project isolation
+
+The shared output directory in a manual check gives two distinct projects the same compiled Worker.
+The normal builder uses private snapshots. Both examples return the correct reply when each snapshot uses its own default build directory.
+The test removes both temporary build directories after verification.
+
+## Stop and pending uploads
+
+A stop request cannot establish that a pending provider upload ends.
+The control plane rejects stop and kill for a pending candidate. Only explicit abandonment can retire that pending receipt.
+
+## Independent cleanup checks
+
+The client compares the cleanup list with its saved selection before it removes any resource.
+A valid provider destination can still refer to the active Worker. Issue #2706 covers this case.
+Check the driver before stop. A Python container does not need provider cleanup. Issue #2707 covers this case.
+
+## Simulated host identities
+
+The saved alias test omits the personal host key from the simulated response. The client correctly rejects that incomplete response.
+The fixture must report the account, owner and plane. The negative case changes only the reported owner.
+
+## Verified host routing
+
+The corrected fixture confirms Linux routing on the [rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604).
+Issue #2720 is closed. Use the complete account, owner and plane key for each registration.
+The [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) uses separate registered hosts.
+
+## Operation history and lost confirmations
+
+A client can send an event again after it loses the control plane response.
+The control plane accepts the same event and rejects changed details at the same sequence.
+Client evidence cannot mark a remote operation complete. A verified ready result can restore a missing selection event.
+Keep the original operation and workload on the task. A recovery claim cannot reopen a completed task.
+
+## Hosted update prerequisites
+
+The provider plane name comes from the verified owner binding. The local alias comes from the saved registration.
+The project template also contains a placeholder name. The operator rejects that name before a provider write.
+After the first session renewal, the operator reaches the account subdomain read and reports transport status zero.
+An authenticated native client reads the subdomain response with the same transport and redirect policy.
+The generated subdomain request also succeeds in a read-only check with the operator's compiled dependencies.
+The protected update succeeds on a retry with the same verified inputs. The transport status alone does not identify the earlier failure.
+The earlier second-owner callback ends without confirmation. A new approved prompt renews that saved session.
+A temporary Access error can interrupt a later workload request while the selected service stays ready.
+Read both saved aliases before retrying. The first Rust service stays active, and only the second service needs replacement.
+Check exact candidate scripts and pending receipts after stopping the workloads. An empty workload list checks selection only.
+
+
+## Verified remote command checkpoints
+
+The native service and the Worker index save intent before they report a
+remote step. They validate the original operation and the exact sandbox
+identifier before a write. This check prevents a task for one sandbox from
+changing another sandbox with the same caller.
+
+A completed fetch response head confirms its HTTP status. The client records
+stream completion separately. A root fetch can read the same verified
+generation through a linked task. History keeps the status.
+
+A Worker cleanup acknowledgment confirms an inactive receipt in the control
+plane ledger. The client records the separate provider result. Both facts
+describe complete cleanup.
+
+
+## Native image build task evidence
+
+The HTTP application constructor creates an empty request context. An
+in-process service test bypasses this step. The native listener must inject
+the verified state store into requests. Only the Unix socket carries the local
+caller. Network authentication supplies a separate verified caller.
+
+A caller can reuse an image build receipt with changed input. The service
+rejects that submission. Recovery must compare the original admission
+fingerprint before reading the accepted result or requesting cancellation.
+The input fingerprint identifies the verified build metadata. The receipt
+can remain stable across a lost response.
+
+Local command fixtures need the same task registry bundle as the operator.
+Without it, task intent fails before the image command reaches its assertions.
+
+## Named workload formats
+
+The sandbox Durable Object also stages Worker modules. Its presence alone cannot confirm a named Linux runtime.
+Use the configured program runtime for Linux support. Use the verified publication origin and project identity for Worker support.
+An older probe can omit the format field. Require acceptance of the exact request in the authenticated preflight.
+A Wrangler recipe can produce JavaScript alone or include a separate WebAssembly module.
+Check the prepared bundle against the refreshed host response before upload. Stop if the advertised formats disappear.
+[Named workload capability check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)
+
+
+## Task timing follows existing evidence
+
+Task sequence numbers give the order of events from each writer. A wall clock
+can change independently on either machine. Record times from the injected
+clock and use the event sequence to find the last step.
+
+A local retry updates its claim and timestamp together. The operation journal
+still ends at the previous checkpoint. This keeps a pending cleanup visible
+until the retry confirms the retired resource's outcome.
+
+A request deadline gives the time limit of one observed call. Provider write
+recovery still needs a verified receipt and provider state.
+
+
+## Hosted list history requires compatible builds
+
+The preview operator verifies the saved registration before it sends a named list.
+The previous hosted Worker version serves ordinary lists through the previous operator.
+The new operator reports a task synchronization failure against that older Worker.
+The matching `b701efb0d` update makes the list and its task record available through the saved alias.
+
+Compare the ordinary list result, the saved client record, and the confirmed control plane result.
+A repeat read advances the client revision when it saves the synchronized record.
+On both projects it advances from 10 to 11. Both event sequences, the remote revision, and the single server result stay the same.
+Keep timing separate for each writer. A writer reports the times that it observes.
+The hosted list check creates no workload and needs no recovery claim.
+[Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)

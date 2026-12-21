@@ -846,11 +846,31 @@ pub struct CcSandboxRollout {
     pub target_configuration: Option<CcSandboxApplicationConfiguration>,
 }
 
+/// `CcSandboxRolloutCreateResponse` type.
+///
+/// Same shape as `super::shared::ApiEnvelope<CcSandboxRollout>`.
+pub type CcSandboxRolloutCreateResponse = super::shared::ApiEnvelope<CcSandboxRollout>;
+
 /// `CcSandboxRolloutListResponse` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CcSandboxRolloutListResponse {
+    /// `errors` property.
+    pub errors: Option<Vec<CcSandboxRolloutReadError>>,
+    /// `messages` property.
+    pub messages: Option<Vec<std::collections::HashMap<String, serde_json::Value>>>,
     /// `result` property.
     pub result: Vec<CcSandboxRollout>,
+    /// `success` property.
+    pub success: Option<bool>,
+}
+
+/// `CcSandboxRolloutReadError` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcSandboxRolloutReadError {
+    /// `code` property.
+    pub code: Option<i64>,
+    /// `message` property.
+    pub message: Option<String>,
 }
 
 /// `CcSandboxRolloutRequest` type.
@@ -869,8 +889,14 @@ pub struct CcSandboxRolloutRequest {
 /// `CcSandboxRolloutResponse` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CcSandboxRolloutResponse {
+    /// `errors` property.
+    pub errors: Option<Vec<CcSandboxRolloutReadError>>,
+    /// `messages` property.
+    pub messages: Option<Vec<std::collections::HashMap<String, serde_json::Value>>>,
     /// `result` property.
     pub result: CcSandboxRollout,
+    /// `success` property.
+    pub success: Option<bool>,
 }
 
 /// `CcSandboxStoredConfiguration` type.
@@ -1085,9 +1111,14 @@ pub struct CreateTriggerResponse {
 }
 
 /// `CreateWorkerRequest` type.
-///
-/// Same shape as `super::shared::CreateWorkerRequestShape`.
-pub type CreateWorkerRequest = super::shared::CreateWorkerRequestShape;
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CreateWorkerRequest {
+    /// `name` property.
+    pub name: String,
+    /// `subdomain` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subdomain: Option<WorkersSandboxCreateSubdomain>,
+}
 
 /// `CreateWorkerResponse` type.
 ///
@@ -1683,10 +1714,19 @@ pub type DestinationsDeleteResponseResultConfiguration =
     super::shared::DestinationCreateResponseResultConfigurationShape;
 
 /// `DurableObjectsNamespaceListNamespacesResponse` type.
-///
-/// Same shape as `super::shared::ApiEnvelopeErrorsMessagesResultInfoSuccess<Option<Vec<WorkersNamespace>>>`.
-pub type DurableObjectsNamespaceListNamespacesResponse =
-    super::shared::ApiEnvelopeErrorsMessagesResultInfoSuccess<Option<Vec<WorkersNamespace>>>;
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct DurableObjectsNamespaceListNamespacesResponse {
+    /// `errors` property.
+    pub errors: Option<Vec<std::collections::HashMap<String, serde_json::Value>>>,
+    /// `messages` property.
+    pub messages: Option<Vec<std::collections::HashMap<String, serde_json::Value>>>,
+    /// `result` property.
+    pub result: Option<Vec<WorkersNamespace>>,
+    /// `result_info` property.
+    pub result_info: Option<std::collections::HashMap<String, serde_json::Value>>,
+    /// `success` property.
+    pub success: bool,
+}
 
 /// `DurableObjectsNamespaceListObjectsResponse` type.
 ///
@@ -4645,6 +4685,17 @@ pub struct WorkersRouteRequest {
     pub pattern: String,
     /// `script` property.
     pub script: Option<String>,
+}
+
+/// `WorkersSandboxCreateSubdomain` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct WorkersSandboxCreateSubdomain {
+    /// `enabled` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// `previews_enabled` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub previews_enabled: Option<bool>,
 }
 
 /// `WorkersSchedule` type.
@@ -8905,7 +8956,7 @@ pub async fn public_create_sandbox_rollout_request<F>(
     args: &PublicCreateSandboxRolloutArgs,
     base_url: &str,
     builder_mod: Option<F>,
-) -> Result<ApiResponse<CcSandboxRolloutResponse>, super::shared::ApiError>
+) -> Result<ApiResponse<CcSandboxRolloutCreateResponse>, super::shared::ApiError>
 where
     F: FnOnce(&mut PreparedRequestBuilder),
 {

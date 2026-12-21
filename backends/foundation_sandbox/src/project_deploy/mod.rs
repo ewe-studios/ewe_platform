@@ -10,6 +10,15 @@ pub use database::DatabaseRegistry;
 mod files;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
+pub mod storage;
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "deployment-registry-files",
+    feature = "deploy-cloudflare"
+))]
+pub(crate) use files::provisioning::{PersonalMutation, ProvisioningJournal};
+#[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 pub use files::{DeploymentFileLocks, FileRegistry};
 #[cfg(all(
     not(target_family = "wasm"),
@@ -462,11 +471,13 @@ pub struct PartialProviderResources {
 
 /// A provider failure with safe information about partial changes.
 #[derive(Clone, Debug, Display, Error, Eq, PartialEq)]
-#[display("deployment provider failed during {stage}")]
+#[display("deployment provider failed during {stage}{}{}", diagnostic.as_ref().map_or_else(String::new, |detail| format!(": {detail}")), if partial.is_some() { ". Inspect the registered resources before retrying" } else { "" })]
 pub struct ProviderFailure {
     /// The stage that failed, without credentials or provider response text.
     pub stage: &'static str,
-    /// The resources that the provider knows it changed.
+    /// The provider's sanitized operation and recovery diagnostic.
+    pub diagnostic: Option<String>,
+    /// The resources observed after the failure, with no claim of ownership.
     pub partial: Option<PartialProviderResources>,
 }
 
@@ -638,8 +649,11 @@ impl Drop for LocalWriteGuard {
     }
 }
 
-#[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
+#[cfg(all(not(target_family = "wasm"), feature = "worker-publication-service"))]
 pub mod workload_authority;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
 pub mod workload_build;
+
+#[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
+pub mod workload_provider;

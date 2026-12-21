@@ -10,16 +10,20 @@ pub mod backup;
 pub mod grants;
 mod http;
 mod index_do;
+pub(crate) use index_do::history::{WorkerActionContext, WorkerOperation};
 mod sandbox_do;
 
 use std::sync::Arc;
 
 use foundation_compact::SendWrapper;
-use foundation_db::core::storage_provider::{content_etag, BlobStore, StorageError};
+use foundation_db::core::storage_provider::{
+    content_etag, BlobPutCondition, BlobStore, StorageError,
+};
 use futures::{Stream, StreamExt};
 use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
 
+use crate::shared::cloudflare::storage::{WorkerBinding, WorkerDeploymentStore};
 use crate::shared::cloudflare::{
     bounded_port_error_message, port_error_from_text, CloudflareConfig, CloudflareHost,
     ContainerApi, ContainerStart, DoAlarm, DoRecordStore, SandboxIndex,
@@ -28,10 +32,56 @@ use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::{BoxByteStream, BoxFuture};
+use foundation_storage::DeploymentStore;
 
 pub use http::{connect_error_response, read_bounded_body, worker_error_from_sandbox};
 pub use index_do::{SandboxIndexObject, WorkerSandboxIndex};
 pub use sandbox_do::SandboxObject;
+
+/// Read the complete identity of a personal Worker in either authentication mode.
+/// A project Worker without personal bindings keeps its project identity.
+///
+/// # Errors
+/// Reject a missing field, a malformed binding or an inaccessible environment.
+pub fn personal_host_binding(
+    env: &worker::Env,
+) -> worker::Result<Option<crate::shared::personal_host::PersonalHostKey>> {
+    Ok(verified_worker_binding(env)?.map(|binding| binding.key().clone()))
+}
+
+fn verified_worker_binding(env: &worker::Env) -> worker::Result<Option<WorkerBinding>> {
+    let account = "EWE_SANDBOX_ACCOUNT_ID";
+    let owner = "EWE_SANDBOX_OWNER_EMAIL";
+    let plane = "EWE_SANDBOX_HOST_NAME";
+    let present = |name: &str| {
+        worker::js_sys::Reflect::has(env, &JsValue::from_str(name))
+            .map_err(|_| worker::Error::RustError("cannot check personal host bindings".into()))
+    };
+    if !present(account)?
+        && !present(owner)?
+        && !present(plane)?
+        && !sandbox_do::personal_access(env)
+        && !env
+            .var("AGENT_RPC_LOCAL_PRINCIPAL")
+            .is_ok_and(|principal| principal.to_string().starts_with("ewe-ph-"))
+    {
+        return Ok(None);
+    }
+    let key = crate::shared::personal_host::PersonalHostKey::new(
+        &env.var(account)?.to_string(),
+        &env.var(owner)?.to_string(),
+        &env.var(plane)?.to_string(),
+    )
+    .map_err(|_| worker::Error::RustError("invalid personal host bindings".into()))?;
+    let fingerprint = env
+        .var(crate::host_client::HOST_IDENTITY_BINDING)?
+        .to_string()
+        .parse()
+        .map_err(|_| worker::Error::RustError("invalid Worker fingerprint".into()))?;
+    WorkerBinding::verify(key, &fingerprint)
+        .map(Some)
+        .map_err(worker_error_from_sandbox)
+}
 
 /// The binding of the sandbox Durable Object.
 pub const SANDBOX_BINDING: &str = "SANDBOX";
@@ -475,6 +525,83 @@ async fn fetch_published_worker(
         .map_err(|error| crate::shared::cloudflare::port_fetch_error(&error))
 }
 
+async fn verify_worker_ready(
+    address: &str,
+    ctx: &foundation_context::Ctx,
+    call: &foundation_connectrpc::RpcCtx,
+    limits: &crate::shared::limits::SandboxLimits,
+) -> SandboxResult<()> {
+    use crate::shared::control::wait_until;
+    use futures::{FutureExt, StreamExt};
+
+    let clock = ctx.clock();
+    let deadline = clock.now()
+        + call
+            .remaining_timeout()
+            .unwrap_or_else(|| limits.create_deadline())
+            .min(limits.create_deadline());
+    let cancel = call.cancel_signal();
+    let expired = || SandboxError::ExecTimeout;
+    loop {
+        let request = crate::shared::container::PortRequest {
+            method: "GET".into(),
+            path: "/".into(),
+            headers: vec![("cache-control".into(), "no-cache".into())],
+            body: Vec::new(),
+        };
+        let response = futures::select! {
+            response = fetch_published_worker(address, request, limits.max_error_message).fuse() => response?,
+            timer = wait_until(deadline, ctx).fuse() => { timer?; return Err(expired().into()); },
+            () = cancel.cancelled().fuse() => return Err(SandboxError::StreamLost.into()),
+        };
+        let provider_error = response
+            .headers
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case("cf-error-type"))
+            .map(|(_, value)| value.as_str());
+        match provider_error {
+            Some("1022" | "1042") => {}
+            Some(_) => return Err(SandboxError::HostNotConfigured.into()),
+            None if response.status == 404
+                && response
+                    .headers
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case("cf-ray")) =>
+            {
+                let mut body = response.body;
+                let mut message = Vec::new();
+                loop {
+                    let chunk = futures::select! {
+                        chunk = body.next().fuse() => chunk,
+                        timer = wait_until(deadline, ctx).fuse() => { timer?; return Err(expired().into()); },
+                        () = cancel.cancelled().fuse() => return Err(SandboxError::StreamLost.into()),
+                    };
+                    let Some(chunk) = chunk else {
+                        break;
+                    };
+                    let chunk = chunk?;
+                    if chunk.len() > limits.max_error_message.saturating_sub(message.len()) {
+                        return Ok(());
+                    }
+                    message.extend_from_slice(&chunk);
+                }
+                if !matches!(
+                    String::from_utf8_lossy(&message).trim(),
+                    "error code: 1022" | "error code: 1042"
+                ) {
+                    return Ok(());
+                }
+            }
+            None => return Ok(()),
+        }
+        let retry = (clock.now() + limits.start_retry_backoff).min(deadline);
+        wait_until(retry, ctx).await?;
+        if clock.now() >= deadline {
+            return Err(expired().into());
+        }
+    }
+}
+
 fn worker_port_response(
     mut response: worker::Response,
     limit: usize,
@@ -528,47 +655,26 @@ pub fn program_runtime(
     })
 }
 
-fn worker_publisher(
+fn worker_destination(
     env: &worker::Env,
-    ctx: &foundation_context::Ctx,
-    timeout: std::time::Duration,
-) -> SandboxResult<crate::shared::worker_publication_client::WorkerPublisher> {
-    let address = env
-        .var("SANDBOX_WORKER_AUTHORITY")
-        .map_err(|_| SandboxError::HostNotConfigured)?;
-    let address =
-        worker::Url::parse(&address.to_string()).map_err(|_| SandboxError::HostNotConfigured)?;
-    if address.scheme() != "https"
-        || address.host().is_none()
-        || !address.username().is_empty()
-        || address.password().is_some()
-        || address.query().is_some()
-        || address.fragment().is_some()
-    {
-        return Err(SandboxError::HostNotConfigured.into());
-    }
-    let credential = env
-        .secret("SANDBOX_WORKER_AUTHORITY_TOKEN")
-        .map_err(|_| SandboxError::HostNotConfigured)?;
-    let credential = crate::shared::Secret::new(credential.to_string());
-    if credential.is_empty() {
-        return Err(SandboxError::HostNotConfigured.into());
-    }
-    let transport = Arc::new(foundation_connectrpc::H1Transport::new(
-        foundation_netio::HttpClientBuilder::new().build(),
-    ));
-    crate::shared::worker_publication_client::WorkerPublisher::new(
-        ctx.clone(),
-        transport,
-        address.as_str(),
-        &credential,
-        timeout,
+    project: &crate::host_client::HostIdentity,
+    receipt: &crate::shared::ids::SandboxId,
+) -> SandboxResult<crate::shared::worker_workload::WorkerPublicationDestination> {
+    let key = personal_host_binding(env)
+        .map_err(|_| SandboxError::HostNotConfigured)?
+        .ok_or(SandboxError::HostNotConfigured)?;
+    let endpoint = env
+        .var("AGENT_RPC_PUBLIC_URL")
+        .map_err(|_| SandboxError::HostNotConfigured)?
+        .to_string();
+    crate::shared::worker_workload::WorkerPublicationDestination::for_receipt(
+        &key, project, &endpoint, receipt,
     )
 }
 
 /// `BlobStore` over the Durable Object's `worker::Storage`.
 pub struct WorkerStorage {
-    inner: SendWrapper<worker::Storage>,
+    inner: Arc<SendWrapper<worker::Storage>>,
     tag: SendWrapper<String>,
 }
 
@@ -584,7 +690,7 @@ impl WorkerStorage {
     #[must_use]
     pub fn with_tag(storage: worker::Storage, tag: impl Into<String>) -> Self {
         Self {
-            inner: SendWrapper::new(storage),
+            inner: Arc::new(SendWrapper::new(storage)),
             tag: SendWrapper::new(tag.into()),
         }
     }
@@ -599,9 +705,75 @@ impl BlobStore for WorkerStorage {
     }
 
     async fn put_blob(&self, key: &str, value: &[u8]) -> Result<(), StorageError> {
-        SendWrapper::new(self.inner.put(key, value))
-            .await
-            .map_err(|error| StorageError::Backend(format!("cloudflare storage put: {error}")))
+        SendWrapper::new(async {
+            if key.starts_with("vfs/") {
+                // Keep each file block as bytes. A JavaScript number array expands every byte.
+                self.inner
+                    .put_raw(key, worker::js_sys::Uint8Array::from(value))
+                    .await
+            } else {
+                self.inner.put(key, value).await
+            }
+        })
+        .await
+        .map_err(|error| StorageError::Backend(format!("cloudflare storage put: {error}")))
+    }
+
+    async fn put_blob_conditionally(
+        &self,
+        key: &str,
+        value: &[u8],
+        condition: BlobPutCondition,
+    ) -> Result<(), StorageError> {
+        let reserved = SendWrapper::new(async {
+            use std::{cell::Cell, rc::Rc};
+            use worker::js_sys::{futures::future_to_promise, Array, Promise, Uint8Array};
+            use worker::wasm_bindgen::closure::Closure;
+            use worker::worker_sys::DurableObjectTransaction;
+
+            let result = Rc::new(Cell::new(false));
+            let completed = Rc::clone(&result);
+            let name = key.to_owned();
+            let data = value.to_vec();
+            // The platform can retry the transaction callback.
+            let transaction = Closure::<dyn FnMut(DurableObjectTransaction) -> Promise>::new(
+                move |transaction: DurableObjectTransaction| {
+                    let name = name.clone();
+                    let value = Uint8Array::from(data.as_slice());
+                    let completed = Rc::clone(&completed);
+                    let condition = condition.clone();
+                    future_to_promise(std::panic::AssertUnwindSafe(async move {
+                        let existing = JsFuture::from(transaction.get(&name)?).await?;
+                        let available = match condition {
+                            BlobPutCondition::IfNoneMatch => existing.is_undefined(),
+                            BlobPutCondition::IfMatch(expected) => {
+                                if !(Array::is_array(&existing)
+                                    || existing.is_instance_of::<Uint8Array>())
+                                {
+                                    false
+                                } else {
+                                    content_etag(&Uint8Array::new(&existing).to_vec()) == expected
+                                }
+                            }
+                        };
+                        if available {
+                            JsFuture::from(transaction.put(&name, value.into())?).await?;
+                        }
+                        completed.set(available);
+                        Ok(JsValue::UNDEFINED)
+                    }))
+                },
+            );
+            JsFuture::from(self.inner.as_raw().transaction(&transaction)?).await?;
+            Ok::<_, JsValue>(result.get())
+        })
+        .await
+        .map_err(|_| StorageError::Backend("cannot reserve a Durable Object storage key".into()))?;
+        if reserved {
+            Ok(())
+        } else {
+            Err(StorageError::PreconditionFailed(key.to_owned()))
+        }
     }
 
     async fn delete_blob(&self, key: &str) -> Result<(), StorageError> {
@@ -619,6 +791,57 @@ impl BlobStore for WorkerStorage {
 
     async fn blob_exists(&self, key: &str) -> Result<bool, StorageError> {
         self.get_blob(key).await.map(|value| value.is_some())
+    }
+
+    async fn list_blobs_after(
+        &self,
+        prefix: &str,
+        start_after: Option<&str>,
+        limit: Option<usize>,
+    ) -> Result<foundation_db::traits::BlobListStream, StorageError> {
+        let state = (
+            Arc::clone(&self.inner),
+            prefix.to_owned(),
+            start_after.map(str::to_owned),
+            limit.unwrap_or(usize::MAX),
+        );
+        Ok(Box::pin(futures::stream::try_unfold(
+            state,
+            |(storage, prefix, cursor, remaining)| {
+                SendWrapper::new(async move {
+                    if remaining == 0 {
+                        return Ok(None);
+                    }
+                    // The object returns values with the keys. Request only the next
+                    // entry so a directory scan never buffers all stored file blocks.
+                    let mut options = worker::ListOptions::new().prefix(&prefix).limit(1);
+                    let start;
+                    if let Some(cursor) = cursor.filter(|key| key >= &prefix) {
+                        // The start bound is inclusive. The zero byte follows this key.
+                        start = format!("{cursor}\0");
+                        options = options.start(&start);
+                    }
+                    let map = storage.list_with_options(options).await.map_err(|error| {
+                        StorageError::Backend(format!("list object keys: {error}"))
+                    })?;
+                    let next = map
+                        .keys()
+                        .next()
+                        .map_err(|_| StorageError::Backend("cannot read object key".into()))?;
+                    if next.done() {
+                        return Ok(None);
+                    }
+                    let key = next
+                        .value()
+                        .as_string()
+                        .ok_or_else(|| StorageError::Backend("invalid object key".into()))?;
+                    Ok(Some((
+                        key.clone(),
+                        (storage, prefix, Some(key), remaining - 1),
+                    )))
+                })
+            },
+        )))
     }
 
     /// Derive the `ETag` from the stored bytes. The Durable Object processes
@@ -680,18 +903,6 @@ impl CloudflareHost {
         index: Arc<dyn SandboxIndex>,
         config: CloudflareConfig,
     ) -> SandboxResult<Self> {
-        let container = Arc::new(WorkerContainer::new_with_max_error_message(
-            state,
-            config.max_error_message,
-        ));
-        // A container getter that throws reads as "no container". The typed
-        // error below names the missing binding; a throw here must not abort the
-        // wasm module.
-        if container.container().is_none() {
-            return Err(foundation_errstacks::ErrorTrace::new(
-                SandboxError::HostNotConfigured,
-            ));
-        }
         let tag = state.id().to_string();
         let storage: Arc<dyn BlobStore> =
             Arc::new(WorkerStorage::with_tag(state.storage(), tag.clone()));
@@ -705,6 +916,44 @@ impl CloudflareHost {
             Arc::clone(&index),
             Arc::clone(&alarm),
         ));
+        Self::with_ports(state, config, storage, alarm, index, store)
+    }
+
+    fn from_deployment(
+        state: &worker::State,
+        config: CloudflareConfig,
+        pair: &WorkerDeploymentStore,
+    ) -> SandboxResult<Self> {
+        Self::with_ports(
+            state,
+            config,
+            pair.storage(),
+            pair.alarm(),
+            pair.index(),
+            Arc::new(pair.repository().clone()),
+        )
+    }
+
+    fn with_ports(
+        state: &worker::State,
+        config: CloudflareConfig,
+        storage: Arc<dyn BlobStore>,
+        alarm: Arc<dyn DoAlarm>,
+        index: Arc<dyn SandboxIndex>,
+        store: Arc<dyn RecordStore>,
+    ) -> SandboxResult<Self> {
+        let container = Arc::new(WorkerContainer::new_with_max_error_message(
+            state,
+            config.max_error_message,
+        ));
+        // A container getter that throws reads as "no container". The typed
+        // error below names the missing binding; a throw here must not abort the
+        // wasm module.
+        if container.container().is_none() {
+            return Err(foundation_errstacks::ErrorTrace::new(
+                SandboxError::HostNotConfigured,
+            ));
+        }
         let record_writer: Arc<dyn RecordWriter> = Arc::new(WorkerRecordWriter::new(store));
         Ok(Self {
             container,

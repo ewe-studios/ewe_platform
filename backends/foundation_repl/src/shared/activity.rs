@@ -83,9 +83,13 @@ struct ActivityState {
 ///
 /// # Examples
 ///
+/// The `Repl` examples require the default `native` feature or the `wasm` feature.
+///
 /// Streaming a reply as it is generated:
 ///
 /// ```no_run
+/// # #[cfg(any(feature = "native", feature = "wasm"))]
+/// # {
 /// use foundation_context::Ctx;
 /// use foundation_repl::Repl;
 ///
@@ -98,11 +102,14 @@ struct ActivityState {
 ///     stream.finish();
 /// }
 /// # fn generate(input: &str) -> Vec<String> { vec![input.to_string()] }
+/// # }
 /// ```
 ///
 /// Reporting real progress turns the spinner into a bar:
 ///
 /// ```no_run
+/// # #[cfg(any(feature = "native", feature = "wasm"))]
+/// # {
 /// use foundation_context::Ctx;
 /// use foundation_repl::Repl;
 ///
@@ -112,6 +119,7 @@ struct ActivityState {
 ///     work.set_progress(Some(f64::from(step) / 10.0));
 /// }
 /// work.finish();
+/// # }
 /// ```
 pub struct Activity {
     state: Arc<Mutex<ActivityState>>,

@@ -10,7 +10,10 @@ mod verify;
 
 pub(crate) use activate::remember_selected_stop;
 pub use activate::NativeWorkloads;
-pub(crate) use pending::{activation_events, PendingWorkloads, WorkloadCaller};
+pub(crate) use pending::{
+    activation_events, observe_activation, save_receipt_status, ActivationBudget, PendingWorkloads,
+    WorkloadCaller,
+};
 pub use preset::WorkloadStartupSecrets;
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
@@ -21,6 +24,7 @@ use std::sync::Arc;
 
 use foundation_connectrpc::ConnectResult;
 use foundation_context::Ctx;
+use foundation_core::valtron::{from_future, send};
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, SyncFs, VfsFileSystem};
 use futures::{channel::oneshot, Stream};
 
@@ -98,7 +102,31 @@ pub async fn stage_workload<F: AsyncVfsFileSystem + 'static>(
     rpc_limits: &SandboxLimits,
     artifact_limits: &ArtifactLimits,
 ) -> SandboxResult<StagedWorkload<F>> {
-    verify::check_begin(begin, artifact_limits)?;
+    stage_archive(ctx, fs, begin, input, rpc_limits, artifact_limits, true).await
+}
+
+#[cfg(feature = "images")]
+pub(crate) async fn stage_image_context<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    fs: Arc<F>,
+    begin: &WorkloadBegin,
+    input: DecodedUpload<'_>,
+    rpc_limits: &SandboxLimits,
+    artifact_limits: &ArtifactLimits,
+) -> SandboxResult<StagedWorkload<F>> {
+    stage_archive(ctx, fs, begin, input, rpc_limits, artifact_limits, false).await
+}
+
+async fn stage_archive<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    fs: Arc<F>,
+    begin: &WorkloadBegin,
+    input: DecodedUpload<'_>,
+    rpc_limits: &SandboxLimits,
+    artifact_limits: &ArtifactLimits,
+    require_startup: bool,
+) -> SandboxResult<StagedWorkload<F>> {
+    verify::check_begin(begin, artifact_limits, require_startup)?;
     let directory = format!("/upload-{}", SandboxId::generate(ctx));
     let mut stage = start_stage(fs, directory).await?;
     receive_archive(ctx, &stage, begin, input, rpc_limits).await?;
@@ -124,25 +152,21 @@ async fn start_stage<F: AsyncVfsFileSystem + 'static>(
     fs: Arc<F>,
     directory: String,
 ) -> SandboxResult<StagedWorkload<F>> {
-    let (send, done) = oneshot::channel();
-    foundation_core::valtron::run_background_job(move || {
-        let vfs = SyncFs::from_arc(Arc::clone(&fs));
-        let result = vfs
-            .mkdir(&directory)
-            .map_err(|error| io("create workload directory", &error))
-            .and_then(|()| {
-                let stage = StagedWorkload {
-                    fs,
-                    directory,
-                    retained: false,
-                    base: None,
-                };
-                vfs.chmod(&stage.directory, 0o700)
-                    .map_err(|error| io("make workload directory private", &error))?;
-                Ok(stage)
+    let (completed, done) = oneshot::channel();
+    // Complete creation even if the request drops the result receiver.
+    send(from_future(async move {
+        let result = fs
+            .mkdir_private_async(directory.clone())
+            .await
+            .map_err(|error| io("create private workload directory", &error))
+            .map(|()| StagedWorkload {
+                fs,
+                directory,
+                retained: false,
+                base: None,
             });
-        let _ = send.send(result);
-    })
+        let _ = completed.send(result);
+    }))
     .map_err(|error| io("start workload staging", &error))?;
     done.await
         .map_err(|error| io("wait for workload staging", &error))?

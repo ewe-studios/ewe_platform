@@ -1,12 +1,18 @@
 # Foundation user interface components
 
-Use `foundation_ui::shared::ui_base` for component rules that run on any host.
-Enable the `web` feature and use `foundation_ui::web` to render browser controls.
+Enable `components` to use `foundation_ui::components` in Foundation application views.
+Render each component from application state. Connect its input to a named action.
+Use `foundation_ui::shared::ui_base` for portable component rules.
+See the [Component Explorer](examples/component_explorer/README.md) for runnable examples.
 Enable `gpui-inspection` to [inspect a desktop window](docs/gpui-inspection.md) in a test.
-Use `foundation_ui::web` with the `web` feature for browser compatibility imports.
+
+## Browser compatibility
+
+Enable `web` for applications that use `foundation_ui::web` and its signal bindings.
+The browser examples below use this module.
 See the [former browser package changelog](doc/browser-components-changelog.md) for release history.
 
-## Why
+### Control behavior
 
 When I put together a form or dialog, I start with controls whose behavior I can reuse.
 The component functions give me configurable slots, state, and rules for focus and keyboard input.

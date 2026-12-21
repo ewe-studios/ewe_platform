@@ -13,6 +13,7 @@
 pub mod container;
 
 pub mod guest_services;
+pub mod image_build;
 pub mod messages;
 pub mod sandbox;
 /// The slave service. The module is public so the server reads the generated
@@ -32,4 +33,5 @@ pub use slave::{
     UnimplementedSlaveServiceHandler,
 };
 
+#[cfg(all(not(target_family = "wasm"), feature = "worker-publication-service"))]
 pub mod worker_publication;

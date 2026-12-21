@@ -82,9 +82,22 @@ impl Default for RegistryConfig {
     }
 }
 
-/// Turn limits.
+/// What the service does when the caller disconnects from an accepted turn.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelDisconnectPolicy {
+    /// Stop the unfinished turn.
+    #[default]
+    Cancel,
+    /// Finish the accepted turn in its existing conversation.
+    Continue,
+}
+
+/// Turn limits and disconnect policy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnLimits {
+    /// How to handle a disconnected caller. Defaults to cancellation.
+    pub model_disconnect_policy: ModelDisconnectPolicy,
     /// End a turn when the model makes no event for this long. Default 60 s:
     /// nginx's default `proxy_read_timeout`.
     pub idle_timeout: Duration,
@@ -101,6 +114,13 @@ pub struct TurnLimits {
 }
 
 impl TurnLimits {
+    /// Select what the service does when the caller disconnects.
+    #[must_use]
+    pub fn with_model_disconnect_policy(mut self, policy: ModelDisconnectPolicy) -> Self {
+        self.model_disconnect_policy = policy;
+        self
+    }
+
     /// The idle timeout.
     #[must_use]
     pub fn with_idle_timeout(mut self, timeout: Duration) -> Self {
@@ -133,6 +153,7 @@ impl TurnLimits {
 impl Default for TurnLimits {
     fn default() -> Self {
         Self {
+            model_disconnect_policy: ModelDisconnectPolicy::Cancel,
             idle_timeout: Duration::from_secs(60),
             max_duration: None,
             max_prompt_bytes: 1024 * 1024,

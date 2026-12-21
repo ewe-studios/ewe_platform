@@ -99,15 +99,14 @@ Run the Chromium fixture with an installed browser.
 
 ```sh
 cargo test --locked --profile uat -p foundation_platform --no-default-features \
-  --test session_suite platform_test_runs_javascript_in_a_headless_page -- --ignored --exact
+  --test session_suite platform_test_runs_javascript_in_a_headless_page -- --exact
 ```
 
-On macOS or Linux, use the `false` executable to check the browser launch error.
+Check the launch error. The test gives a child process a file that cannot run as a browser.
 
 ```sh
-PRIMAL_TEST_CHROMIUM_BIN=/usr/bin/false \
-  cargo test --locked --profile uat -p foundation_platform --no-default-features \
-    --test session_suite platform_test_rejects_an_unavailable_browser_before_the_body -- --ignored --exact
+cargo test --locked --profile uat -p foundation_platform --no-default-features \
+  --test session_suite platform_test_rejects_an_unavailable_browser_before_the_body -- --exact
 ```
 
 [Platform host fixtures](../../../foundation_platform/tests/session_suite.rs)

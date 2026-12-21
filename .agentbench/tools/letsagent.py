@@ -12,9 +12,12 @@ sys.dont_write_bytecode = True
 
 import adoption
 import delivery
+import discovery
 import hooks
+import pointer
 import registry
 import reminders
+import routing
 
 
 def start(root: Path, args: argparse.Namespace) -> dict:
@@ -70,6 +73,14 @@ def commands() -> argparse.ArgumentParser:
             sub.add_argument("--reason")
         if command == "stop":
             sub.add_argument("--verified", action="store_true", help="Confirm all workbench checks pass")
+    lookup = group.add_parser("discover", help="Find the assigned checkout from master without changing files")
+    lookup.add_argument("--workbench")
+    lookup.add_argument("--begin", action="store_true", help="Locate a checkout for a new workbench")
+    lookup.set_defaults(handler=discovery.discover)
+    publication = group.add_parser("publish-pointer", help="Open or update a pointer pull request against master")
+    publication.add_argument("--workbench", required=True)
+    publication.add_argument("--session", required=True)
+    publication.set_defaults(handler=pointer.publish)
     hooks.add_commands(group)
     delivery.add_commands(group)
     reminders.add_commands(group)
@@ -84,9 +95,18 @@ def main() -> int:
             if not root.is_dir() or root.resolve() != root.absolute():
                 raise ValueError("Pass an existing project directory without symbolic links to --root.")
         else:
-            root = Path(registry.git(args.root or Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
+            # Scheduler jobs run outside the checkout. Session commands use the caller's worktree.
+            external = args.command == "reminder-tick"
+            directory = args.root if external and args.root else Path.cwd()
+            root = routing.checkout(directory)
             if args.root and args.root.resolve() != root:
-                raise ValueError("Pass the Git checkout root to --root.")
+                raise ValueError("Pass the Git checkout root of the current worktree to --root.")
+            args.caller = root
+            if args.command == "checkpoint":
+                owner = routing.locate(root, args.session, workbench=args.workbench)
+                if not owner:
+                    raise ValueError("No active session owns this workbench. Check the checkout and resume first.")
+                root, _ = owner
         result = args.handler(root, args)
         print(json.dumps(result, ensure_ascii=False))
         return 0

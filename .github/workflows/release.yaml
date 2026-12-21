@@ -515,10 +515,13 @@ jobs:
           cp "$binary" "$context/ai_agentrpc"
           image_tag="preset-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${ARCH}"
           local_image="agent-rpc-preset:$image_tag"
-          docker build --pull --platform "linux/$OCI_ARCH" \
+          # Push one platform manifest for the combined index to reference directly.
+          docker build --pull --provenance=false --platform "linux/$OCI_ARCH" \
             --build-arg "BASE_IMAGE=$(python3 -c 'import tomllib; print(tomllib.load(open("ci/sandbox.toml", "rb"))["product_base_image"])')" \
             --file backends/foundation_sandbox/examples/agent-rpc-preset/Dockerfile \
             --tag "$local_image" "$context"
+          docker run --rm --network none --read-only --tmpfs /tmp --entrypoint /bin/bash "$local_image" \
+            -c "$(cat ci/check_sandbox_preset_agent.sh)" release-agent-probe /usr/local/bin/ai_agentrpc 7443
           if [[ -n "$DOCKER_REPOSITORY" ]]; then
             if [[ -z "${DOCKERHUB_EWESTUDIO_TOKEN:-}" ]]; then
               echo '::error::Docker Hub staging needs the configured repository token.'
@@ -725,7 +728,7 @@ jobs:
             --tag "$DOCKER_REPOSITORY:$image_tag" "${images[@]}"
           docker buildx imagetools inspect --raw "$DOCKER_REPOSITORY:$image_tag" \
             > "$RUNNER_TEMP/docker-manifest.json"
-          python3 - "$RUNNER_TEMP/docker-manifest.json" "$DOCKER_REPOSITORY:$image_tag" \
+          python3 - "$RUNNER_TEMP/docker-manifest.json" "$DOCKER_REPOSITORY" "${images[@]}" \
             > "$RUNNER_TEMP/docker-image-ref.txt" <<'PYTHON'
           import hashlib
           import json
@@ -733,13 +736,20 @@ jobs:
           import sys
           raw = Path(sys.argv[1]).read_bytes()
           manifest = json.loads(raw)
-          platforms = {(item.get("platform", {}).get("os"), item.get("platform", {}).get("architecture"))
-                       for item in manifest.get("manifests", [])}
-          expected = {("linux", "amd64"), ("linux", "arm64")}
-          if platforms != expected:
-              raise SystemExit(f"Docker image does not cover both release architectures: {sorted(platforms)}")
+          descriptors = manifest.get("manifests", [])
+          observed = {
+              (item.get("platform", {}).get("os"), item.get("platform", {}).get("architecture"), item.get("digest"))
+              for item in descriptors
+          }
+          repository, x86_image, arm_image = sys.argv[2:]
+          expected = {
+              ("linux", "amd64", x86_image.split("@", 1)[1]),
+              ("linux", "arm64", arm_image.split("@", 1)[1]),
+          }
+          if len(descriptors) != len(expected) or observed != expected:
+              raise SystemExit("Docker index does not match both producer digests for their release architectures")
           digest = hashlib.sha256(raw).hexdigest()
-          print(f"{sys.argv[2].split(':')[0]}@sha256:{digest}")
+          print(f"{repository}@sha256:{digest}")
           PYTHON
           printf 'docker_image=%s\n' "$(cat "$RUNNER_TEMP/docker-image-ref.txt")" >> "$GITHUB_OUTPUT"
       - name: Validate and assemble the four native preset disks
@@ -970,6 +980,7 @@ jobs:
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
           SANDBOX_LINKED_PREVIEW: ${{ inputs.linked_firecracker_preview }}
+          SANDBOX_PRESET_INPUTS: ${{ needs.sandbox-preset-inputs.result }}
         run: |
           set -euo pipefail
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -1068,6 +1079,25 @@ jobs:
           }
           # Use the packaged runtime and the verified catalog assets.
           sandbox install --driver firecracker --release-catalog "$catalog"
+          # Verify the installed agent preset before libkrun can register the same image name.
+          if [[ "$SANDBOX_PRESET_INPUTS" == success ]]; then
+            agent_image=$(python3 - "$catalog" <<'PYTHON'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as file:
+              catalog = json.load(file)
+          rows = [row for row in catalog["presets"]["firecracker"]
+                  if row["arch"] == "x86_64"
+                  and row["artifacts"]["firecracker"]["disk"]["location"] == "agent-rpc-firecracker-x86_64.tar.gz"]
+          if catalog["version"] != 6 or len(rows) != 1:
+              raise SystemExit("Expected one AMD64 Firecracker agent preset in the version 6 catalog")
+          print(rows[0]["base"])
+          PYTHON
+            )
+            sandbox run --driver firecracker "${launch[@]}" --image "$agent_image" --read-only -- \
+              /bin/bash -c "$(cat ci/check_sandbox_preset_agent.sh)" release-agent-probe \
+              /usr/local/bin/ai_agentrpc 7443 </dev/null
+          fi
           if [[ -n "$jail_proof" ]]; then
             sandbox install --driver libkrun --release-catalog "$catalog"
           fi

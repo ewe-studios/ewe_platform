@@ -120,6 +120,7 @@ pub struct InodeFs {
 impl InodeFs {
     /// Creates a new empty in-memory file system whose entry times come from
     /// the clock of `ctx`.
+    #[must_use]
     pub fn new(ctx: Ctx) -> Self {
         Self {
             inner: InodeFsInner::new(&ctx),
@@ -169,7 +170,9 @@ impl VfsFile for InodeFile {
         let entry = entries.get(&ino).ok_or_else(|| VfsError::Backend {
             message: "inode not found".into(),
         })?;
-        let off = offset as usize;
+        let Ok(off) = usize::try_from(offset) else {
+            return Ok(0);
+        };
         if off >= entry.content.len() {
             return Ok(0);
         }
@@ -195,11 +198,24 @@ impl VfsFile for InodeFile {
         let entry = entries.get_mut(&ino).ok_or_else(|| VfsError::Backend {
             message: "inode not found".into(),
         })?;
-        let end = (offset as usize) + buf.len();
+        let start = usize::try_from(offset).map_err(|_| VfsError::Backend {
+            message: format!("write offset {offset} exceeds the address space"),
+        })?;
+        let end = start
+            .checked_add(buf.len())
+            .ok_or_else(|| VfsError::Backend {
+                message: "write extends beyond the address space".into(),
+            })?;
         if end > entry.content.len() {
+            entry
+                .content
+                .try_reserve(end - entry.content.len())
+                .map_err(|error| VfsError::Backend {
+                    message: error.to_string(),
+                })?;
             entry.content.resize(end, 0);
         }
-        entry.content[offset as usize..end].copy_from_slice(buf);
+        entry.content[start..end].copy_from_slice(buf);
         entry.size = entry.content.len() as u64;
         entry.updated_at = now_ms(&self.ctx);
         Ok(buf.len())
@@ -239,7 +255,9 @@ impl VfsFile for InodeFile {
                 message: format!("not found: {}", self.path),
             })?;
         if let Some(entry) = entries.get_mut(&ino) {
-            entry.content.truncate(size as usize);
+            if let Ok(limit) = usize::try_from(size) {
+                entry.content.truncate(limit);
+            }
             entry.size = entry.content.len() as u64;
             entry.updated_at = now_ms(&self.ctx);
         }
@@ -304,10 +322,16 @@ impl SeekableVfsFile for SeekableInodeFile {
         let cur = *self.pos.read().unwrap();
         let size = self.file.size()?;
         let new_pos = match pos {
-            std::io::SeekFrom::Start(p) => p,
-            std::io::SeekFrom::End(p) => (size as i64 + p) as u64,
-            std::io::SeekFrom::Current(p) => (cur as i64 + p) as u64,
-        };
+            std::io::SeekFrom::Start(p) => Some(p),
+            std::io::SeekFrom::End(p) => size.checked_add_signed(p),
+            std::io::SeekFrom::Current(p) => cur.checked_add_signed(p),
+        }
+        .ok_or_else(|| VfsError::Io {
+            source: std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "seek position outside the file offset range",
+            ),
+        })?;
         *self.pos.write().unwrap() = new_pos;
         Ok(new_pos)
     }
@@ -478,7 +502,7 @@ impl VfsDirectory for InodeDir {
         let mut paths = self.inner.paths.write().unwrap();
         if let Some(ino) = paths.remove(&from) {
             if let Some(e) = entries.get_mut(&ino) {
-                e.path = to.clone();
+                e.path.clone_from(&to);
                 e.updated_at = now_ms(&self.ctx);
             }
             paths.insert(to, ino);
@@ -496,7 +520,7 @@ impl VfsDirectory for InodeDir {
         let paths = self.inner.paths.read().unwrap();
         if !paths.contains_key(&full) {
             return Err(VfsError::Backend {
-                message: format!("not found: {}", full),
+                message: format!("not found: {full}"),
             }
             .into());
         }
@@ -544,7 +568,7 @@ impl VfsDirectory for InodeDir {
         let entries = self.inner.inodes.read().unwrap();
         let paths = self.inner.paths.read().unwrap();
         let ino = paths.get(&full).copied().ok_or_else(|| VfsError::Backend {
-            message: format!("not found: {}", full),
+            message: format!("not found: {full}"),
         })?;
         entries.get(&ino).map(inode_to_metadata).ok_or_else(|| {
             VfsError::Backend {
@@ -583,7 +607,7 @@ impl VfsFileSystem for InodeFs {
         let entries = self.inner.inodes.read().unwrap();
         let paths = self.inner.paths.read().unwrap();
         let ino = paths.get(path).copied().ok_or_else(|| VfsError::Backend {
-            message: format!("not found: {}", path),
+            message: format!("not found: {path}"),
         })?;
         entries.get(&ino).map(inode_to_metadata).ok_or_else(|| {
             VfsError::Backend {
@@ -599,7 +623,7 @@ impl VfsFileSystem for InodeFs {
         let mut entries = self.inner.inodes.write().unwrap();
         let paths = self.inner.paths.read().unwrap();
         let ino = paths.get(path).copied().ok_or_else(|| VfsError::Backend {
-            message: format!("not found: {}", path),
+            message: format!("not found: {path}"),
         })?;
         if let Some(e) = entries.get_mut(&ino) {
             e.permissions = mode;
@@ -635,7 +659,7 @@ impl VfsFileSystem for InodeFs {
         let entries = self.inner.inodes.read().unwrap();
         let paths = self.inner.paths.read().unwrap();
         let ino = paths.get(path).copied().ok_or_else(|| VfsError::Backend {
-            message: format!("not found: {}", path),
+            message: format!("not found: {path}"),
         })?;
         entries
             .get(&ino)
@@ -651,7 +675,7 @@ impl VfsFileSystem for InodeFs {
         let mut entries = self.inner.inodes.write().unwrap();
         let mut paths = self.inner.paths.write().unwrap();
         let ino = paths.remove(from).ok_or_else(|| VfsError::Backend {
-            message: format!("not found: {}", from),
+            message: format!("not found: {from}"),
         })?;
         if let Some(e) = entries.get_mut(&ino) {
             e.path = to.to_string();
@@ -664,7 +688,7 @@ impl VfsFileSystem for InodeFs {
         let mut entries = self.inner.inodes.write().unwrap();
         let mut paths = self.inner.paths.write().unwrap();
         let ino = paths.remove(path).ok_or_else(|| VfsError::Backend {
-            message: format!("not found: {}", path),
+            message: format!("not found: {path}"),
         })?;
         entries.remove(&ino);
         Ok(())
@@ -673,7 +697,7 @@ impl VfsFileSystem for InodeFs {
         let paths = self.inner.paths.read().unwrap();
         if !paths.contains_key(path) {
             return Err(VfsError::Backend {
-                message: format!("not found: {}", path),
+                message: format!("not found: {path}"),
             }
             .into());
         }
@@ -718,7 +742,7 @@ impl VfsFileSystem for InodeFs {
             let parent_path = if parent.0.is_empty() { "/" } else { parent.0 };
             if !self.inner.paths.read().unwrap().contains_key(parent_path) {
                 return Err(VfsError::Backend {
-                    message: format!("parent directory not found: {}", parent_path),
+                    message: format!("parent directory not found: {parent_path}"),
                 }
                 .into());
             }
@@ -777,7 +801,9 @@ impl VfsFileSystem for InodeFs {
     }
     fn read_file(&self, path: &str) -> VfsResult<Vec<u8>> {
         let file = self.open(path, OpenMode::Read)?;
-        let size = file.size()? as usize;
+        let size = usize::try_from(file.size()?).map_err(|_| VfsError::Backend {
+            message: "file size exceeds the address space".into(),
+        })?;
         let mut buf = vec![0u8; size];
         file.read_at(&mut buf, 0)?;
         Ok(buf)
@@ -814,7 +840,7 @@ impl VfsFileSystem for InodeFs {
             .copied()
             .ok_or_else(|| {
                 VfsError::Backend {
-                    message: format!("not found: {}", path),
+                    message: format!("not found: {path}"),
                 }
                 .into()
             })
@@ -857,6 +883,7 @@ pub struct InodeDelta {
 impl InodeDelta {
     /// Creates a new empty in-memory delta store whose entry times come from
     /// the clock of `ctx`.
+    #[must_use]
     pub fn new(ctx: Ctx) -> Self {
         Self {
             inner: InodeFs::new(ctx),

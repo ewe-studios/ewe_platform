@@ -2144,7 +2144,7 @@ pub struct AigConfigCreateEvaluationsResponseResultResultsItemEnvelope<T> {
     pub total_logs: f64,
 }
 
-/// Response envelope shared by 808 endpoints; `T` is the type of `result`.
+/// Response envelope shared by 809 endpoints; `T` is the type of `result`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct ApiEnvelope<T> {
     /// `errors` property.
@@ -2236,7 +2236,7 @@ pub struct ApiEnvelopeDescriptionTimeType<T> {
     pub r#type: Option<String>,
 }
 
-/// Response envelope shared by 115 endpoints; `T` is the type of `result`.
+/// Response envelope shared by 114 endpoints; `T` is the type of `result`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct ApiEnvelopeErrorsMessagesResultInfoSuccess<T> {
     /// `errors` property.
@@ -4289,7 +4289,7 @@ pub struct CpuMsObject {
     pub cpu_ms: Option<i64>,
 }
 
-/// A shape 4 generated types share.
+/// A shape 3 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CreateWorkerRequestShape {
     /// `created_on` property.

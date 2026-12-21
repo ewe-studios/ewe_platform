@@ -257,6 +257,7 @@ pub async fn register_cloudflare_token_host<F>(
     name: HostName,
     endpoint: String,
     token: Secret,
+    expected_host: Option<&crate::shared::personal_host::PersonalHostKey>,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError>
 where
@@ -264,25 +265,74 @@ where
 {
     let registry = FileHostRegistry::new(&ctx, files.clone());
     let credentials = FileHostCredentials::new(files, &limits);
-    require_new_host(&registry, &name).await?;
     let http = HttpClientBuilder::new()
         .expect_continue(false)
         .default_header("User-Agent", super::CLOUDFLARE_USER_AGENT)
         .max_redirects(0)
         .read_timeout(limits.rpc_timeout)
         .build();
-    let session =
-        connect_https_host(ctx.clone(), http, &endpoint, token.clone(), limits.clone()).await?;
+    let session = connect_https_host(ctx.clone(), http, &endpoint, token.clone(), limits.clone())
+        .await
+        .map_err(|error| cloudflare_registration_error(&name, expected_host, error))?;
+    let host = session
+        .probe
+        .personal_host
+        .clone()
+        .ok_or(NamedHostError::HostIdentityMissing)?;
+    if name.is_local() || expected_host.is_some_and(|expected| expected != &host) {
+        return Err(NamedHostError::HostIdentityChanged { name });
+    }
+    let scoped = serde_json::to_string(&super::operations::BoundPersonalToken {
+        host: host.clone(),
+        url: endpoint.clone(),
+        token,
+    })
+    .map(Secret::new)
+    .map_err(|_| NamedHostError::CredentialFailure)?;
     save_host(
         &ctx,
         &registry,
         &credentials,
         name,
-        HostEndpoint::Cloudflare { url: endpoint },
+        HostEndpoint::CloudflareToken {
+            url: endpoint,
+            host,
+        },
         session,
-        &token,
+        &scoped,
     )
     .await
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+pub(crate) fn cloudflare_registration_error(
+    name: &HostName,
+    expected_host: Option<&crate::shared::personal_host::PersonalHostKey>,
+    error: NamedHostError,
+) -> NamedHostError {
+    use crate::shared::error::SandboxError;
+
+    let reason = match &error {
+        NamedHostError::Sandbox(SandboxError::Unauthorized) => {
+            "the credential was rejected; supply the current credential for this control plane"
+        }
+        NamedHostError::Sandbox(SandboxError::Rpc { code, .. }) if code == "unauthenticated" => {
+            "the credential was rejected; supply the current credential for this control plane"
+        }
+        NamedHostError::Sandbox(SandboxError::Rpc { code, .. }) if code == "permission_denied" => {
+            "the probe was denied; verify this credential has access to the control plane and retry"
+        }
+        NamedHostError::Sandbox(_) => {
+            "the control-plane probe failed; verify the endpoint and retry"
+        }
+        _ => return error,
+    };
+    NamedHostError::CloudflareRegistrationRejected {
+        name: name.clone(),
+        scope: expected_host
+            .map(|host| format!(" in account {}, plane {}", host.account(), host.name())),
+        reason,
+    }
 }
 
 #[cfg(feature = "native-lan")]

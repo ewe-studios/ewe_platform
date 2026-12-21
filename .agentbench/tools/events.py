@@ -5,6 +5,19 @@ from __future__ import annotations
 import shlex
 
 
+CHECKLIST = (
+    "Check every worker. Tell the user who is doing what, what changed and what remains blocked. "
+    "Recheck paused, stopped or blocked tasks. Resume unfinished approved work as soon as blockers clear. "
+    "Respect owner holds and stops. "
+    "Verify the evidence and delivery upstream, in a merge or in a pull request. "
+    "Keep completed assignments closed. Assign ready approved work to idle workers first. "
+    "Start more workers for independent tasks. Discuss architecture with the owner. "
+    "Delegate worker tasks unless the owner asks otherwise. Choose the least costly capable model within budget. "
+    "Continue coordinating until all approved work finishes or needs owner input. "
+    "Never pause ongoing work because of a reminder."
+)
+
+
 def schedule(data: dict) -> dict:
     coordination = data.get("coordination", {})
     if not isinstance(coordination, dict) or not isinstance(coordination.get("schedule", {}), dict):
@@ -115,8 +128,7 @@ def message(data: dict) -> str:
     for event in reports:
         lines.append(f"{event['number']}. {event['name']} ({event['status']}): "
                      f"{event['outcome']} ({event['record']})")
-    lines.extend(["Check the evidence and pending tasks. Assign ready work to each idle agent now.",
-                  "Resolve blockers or ask the owner for direction. Record the review with",
+    lines.extend([CHECKLIST, "Record the review with",
                   f"python3 -B .agentbench/tools/letsagent.py checkpoint --workbench {data['workbench']} "
                   f"--session {session} --review-through {reports[-1]['number']} "
                   "--remaining-work <ready|blocked|none> --note 'review outcome'"])

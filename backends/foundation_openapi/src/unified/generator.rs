@@ -7,7 +7,7 @@
 //! HOW: String templates for each endpoint unit, grouped into modules.
 
 use crate::{EndpointInfo, ResponseType, sanitize_identifier, to_pascal_case, to_snake_case};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as FmtWrite;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -1308,6 +1308,7 @@ pub struct UnifiedGenerator {
     /// single right Rust shape, and turning every one into an enum would change
     /// the public types of every provider.
     typed_unions: std::collections::BTreeSet<String>,
+    shared_shape_names: BTreeMap<(String, String), String>,
     /// The opt-in rules that change the generated types.
     strict: StrictRules,
     /// Shared-types-only mode (see [`UnifiedGenerator::shared_types_only`]).
@@ -1511,12 +1512,20 @@ impl UnifiedGenerator {
             shared_crate_dir: None,
             sibling_crates_dir: None,
             typed_unions: std::collections::BTreeSet::new(),
+            shared_shape_names: BTreeMap::new(),
             strict: StrictRules::default(),
             group_features: true,
             shared_types_only: false,
             common_import_path: None,
             formatter: Formatter::Auto,
         }
+    }
+
+    /// Preserve a shared struct's published name by module path and original type name.
+    #[must_use]
+    pub fn with_shared_shape_names(mut self, names: BTreeMap<(String, String), String>) -> Self {
+        self.shared_shape_names = names;
+        self
     }
 
     /// Choose how the generator formats the Rust source that it writes.
@@ -1703,7 +1712,7 @@ impl UnifiedGenerator {
         }
 
         // Collapse the duplicates (see `emit`), then write and format.
-        emit::shrink(&mut modules, 0);
+        emit::shrink(&mut modules, 0, &self.shared_shape_names);
 
         // Split mode: one crate per group, plus a shared types crate and a thin
         // re-export shim in the umbrella crate. The single-crate layout below is

@@ -1,4 +1,6 @@
 //! Run one deployment contract on both native record backends.
+//!
+//! [Task recovery guide](../../docs/guides/how-to-recover-a-sandbox-task.md)
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -65,6 +67,7 @@ impl ProjectDeploymentProvider for Provider<'_> {
         if self.fail.swap(false, Ordering::SeqCst) {
             return Err(ProviderFailure {
                 stage: "verify Worker",
+                diagnostic: None,
                 partial: Some(PartialProviderResources {
                     worker_id: Some(resources.worker_id),
                     container_id: Some(resources.container_id),
@@ -334,4 +337,124 @@ fn deployment_keys_reject_unsafe_file_names() {
         assert!(DeploymentKey::new("project", bad).is_err(), "{bad}");
         assert!(DeploymentKey::new(bad, "preview").is_err(), "{bad}");
     }
+}
+
+#[cfg(feature = "deployment-registry-files")]
+mod storage;
+
+#[cfg(feature = "deployment-project-task")]
+#[test]
+fn generated_project_task_history_records_safe_intent_before_application() {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::host_client::FileHostRegistry;
+    use foundation_sandbox::native::task_history::TaskStore;
+    use foundation_sandbox::project_deploy::FileRegistry;
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use foundation_sandbox::shared::task_history::{
+        TaskCaller, TaskEvidence, TaskOperation, TaskScope, TaskState, TaskStep,
+    };
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let files = NativeFs::for_host(root.path()).unwrap();
+        let registry_root = root.path().join("registry");
+        let project_root = root.path().join("project");
+        std::fs::create_dir(&project_root).unwrap();
+        ctx.store(files);
+        ctx.store(SandboxHost::native(HostConfig {
+            registry_dir: registry_root.clone(),
+            ..HostConfig::default()
+        }));
+        let registry =
+            FileRegistry::new(&ctx, "project", NativeFs::new(&project_root).unwrap()).unwrap();
+        registry
+            .create(DeploymentDefinition {
+                plan_ref: "private-plan-reference".into(),
+                ..definition("preview")
+            })
+            .await
+            .unwrap();
+        run_project_with_rejected_plan(&ctx, &project_root).await;
+
+        let files = NativeFs::new(&registry_root).unwrap();
+        let local = FileHostRegistry::new(&ctx, files.clone())
+            .local_identity(&ctx)
+            .await
+            .unwrap();
+        let scope = TaskScope {
+            plane: local,
+            personal: None,
+            caller: TaskCaller::Local,
+        };
+        let store = TaskStore::new(&ctx, files, &SandboxLimits::default());
+        let records = store.list(&scope).await.unwrap();
+        let [record] = records.as_slice() else {
+            panic!("one project task is saved");
+        };
+        assert_eq!(record.descriptor.operation, TaskOperation::Provision);
+        assert_eq!(record.state, TaskState::Failed);
+        assert_eq!(record.client_events[0].step, TaskStep::RecordIntent);
+        assert_eq!(
+            record.client_events[1].evidence,
+            Some(TaskEvidence::ProjectRevision {
+                project: "project".into(),
+                deployment: "preview".into(),
+                account: ACCOUNT.into(),
+                revision: 1,
+            })
+        );
+        let text = serde_json::to_string(record).unwrap();
+        for private in [
+            "private-plan-reference",
+            "private project input",
+            "private-token-path",
+        ] {
+            assert!(!text.contains(private));
+        }
+    });
+}
+
+#[cfg(feature = "deployment-project-task")]
+async fn run_project_with_rejected_plan(ctx: &Ctx, project_root: &std::path::Path) {
+    use foundation_sandbox::project_deploy::tasks::project_task_set;
+    use foundation_tasks::{TaskError, TaskRunner};
+
+    let mut runner = TaskRunner::new(ctx.clone(), Vec::new());
+    runner
+        .register(
+            project_task_set("project", |_| {
+                Err(TaskError::operation(std::io::Error::other(
+                    "private project input",
+                )))
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let arguments = runner
+        .root_command()
+        .try_get_matches_from([
+            "project",
+            "tasks",
+            "deploy",
+            "preview",
+            "--project-root",
+            project_root.to_str().unwrap(),
+            "--guest-image",
+            "test-image",
+            "--token-file",
+            "private-token-path",
+        ])
+        .unwrap();
+    let parsed = arguments
+        .subcommand_matches("tasks")
+        .unwrap()
+        .subcommand_matches("deploy")
+        .unwrap()
+        .clone();
+    runner
+        .run_direct_matches(&["tasks", "deploy"], parsed)
+        .await
+        .unwrap_err();
 }

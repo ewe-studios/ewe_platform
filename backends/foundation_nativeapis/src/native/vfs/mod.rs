@@ -47,7 +47,7 @@ pub mod libsql_delta;
 pub mod turso_delta;
 
 #[cfg(all(feature = "vfs-native", any(feature = "vfs-d1", feature = "vfs-r2")))]
-pub mod blob_delta;
+pub use crate::shared::vfs::blob_delta;
 
 #[cfg(all(feature = "vfs-native", feature = "vfs-d1"))]
 pub mod d1_delta;

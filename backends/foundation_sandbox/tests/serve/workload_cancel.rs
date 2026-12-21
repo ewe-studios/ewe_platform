@@ -90,8 +90,19 @@ impl Fixture {
     fn start(seed: u64) -> Self {
         let ctx = super::ctx(seed);
         let directory = tempfile::tempdir().expect("create the workload directory");
+        let cache = directory.path().join("cache");
+        ctx.store(foundation_sandbox::native::host::native_host_file_system().unwrap());
+        ctx.store(foundation_sandbox::shared::host::SandboxHost::native(
+            foundation_sandbox::shared::host::HostConfig {
+                state_dir: directory.path().join("state"),
+                registry_dir: directory.path().join("registry"),
+                cache_dir: cache.clone(),
+                ..Default::default()
+            },
+        ));
+        crate::pool::block_on(crate::native_storage::bind_fixture(&ctx));
         let workloads = Arc::new(
-            NativeWorkloads::open(directory.path(), ArtifactLimits::default())
+            NativeWorkloads::open(&cache, ArtifactLimits::default())
                 .expect("open workload storage"),
         );
         drop(ctx.insert(Arc::clone(&workloads)));
@@ -154,8 +165,8 @@ impl Drop for Fixture {
 
 #[test]
 fn a_closed_workload_call_closes_its_service_connection() {
+    let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
-        let _serial = crate::control::support::serial();
         let fixture = Fixture::start(95);
         let (service, closed) = streaming_not_found_service();
         fixture.register(service);
@@ -174,8 +185,8 @@ fn a_closed_workload_call_closes_its_service_connection() {
 
 #[test]
 fn a_closed_streaming_call_closes_its_service_connection() {
+    let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
-        let _serial = crate::control::support::serial();
         let fixture = Fixture::start(96);
         let (service, closed) = streaming_ok_service();
         fixture.register(service);

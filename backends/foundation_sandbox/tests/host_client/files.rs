@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::host_client::{
-    FileHostCredentials, FileHostRegistry, HostCredentials, HostEndpoint, HostRegistration,
-    HostRegistry, RegisteredHost,
+    FileHostCredentials, FileHostRegistry, HostCredentialStore, HostCredentials, HostEndpoint,
+    HostRegistration, HostRegistry, RegisteredHost,
 };
 use foundation_sandbox::shared::{ids::SandboxId, limits::SandboxLimits, Secret};
 
@@ -82,7 +82,7 @@ fn a_new_file_registry_reopens_the_saved_route() {
             .read(&host.registration.credential)
             .await
             .expect("read the saved host credential");
-        assert_eq!(saved.expose(), token.expose());
+        assert_eq!(saved, token);
         let records = registry.routes(&route.name).await.expect("read routes");
         assert_eq!(registry.host(&route.host).await.expect("read host"), host);
         assert_eq!(records, vec![route]);
@@ -227,7 +227,7 @@ fn the_private_store_reopens_the_host_credential() {
             .read(&reference)
             .await
             .expect("read the credential");
-        assert_eq!(stored.expose(), token.expose());
+        assert_eq!(stored, token);
     });
 }
 
@@ -269,13 +269,13 @@ mod routing {
             token: Secret,
         ) -> Result<HostSession, NamedHostError> {
             self.attempts.fetch_add(1, Ordering::Relaxed);
-            let (HostEndpoint::Cloudflare { url } | HostEndpoint::CloudflarePersonal { url, .. }) =
-                endpoint
+            let (HostEndpoint::CloudflareToken { url, .. }
+            | HostEndpoint::CloudflarePersonal { url, .. }) = endpoint
             else {
                 panic!("the registered hosts use HTTPS");
             };
             let (expected_token, session) = &self.hosts[url];
-            assert_eq!(token.expose(), expected_token.as_str());
+            assert_eq!(token, Secret::new(expected_token.clone()));
             Ok(HostSession {
                 identity: session.identity.clone(),
                 probe: session.probe.clone(),
@@ -305,6 +305,12 @@ mod routing {
                 );
                 let url = format!("https://{name}.example.invalid");
                 let access_token = format!("{name}-token");
+                let key = foundation_sandbox::shared::personal_host::PersonalHostKey::new(
+                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "owner@example.test",
+                    name,
+                )
+                .unwrap();
                 let identity = HostIdentity::new([seed; 32]);
                 transport.hosts.insert(
                     url.clone(),
@@ -315,19 +321,24 @@ mod routing {
                             probe: ProbeResponse {
                                 reports: Vec::new(),
                                 host_identity: Some(identity),
+                                personal_host: Some(key.clone()),
                                 guest_arch: None,
+                                workload_capabilities: None,
                             },
                             provider: Arc::new(manager),
                         },
                     ),
                 );
+                let registered = Secret::new(
+                    serde_json::json!({"host":key,"url":url,"token":access_token}).to_string(),
+                );
                 let credential = credentials
-                    .store(&ctx, &Secret::new(access_token))
+                    .store(&ctx, &registered)
                     .await
                     .expect("save the host token");
                 registrations.push(HostRegistration {
                     name: name.parse().expect("valid host name"),
-                    endpoint: HostEndpoint::Cloudflare { url },
+                    endpoint: HostEndpoint::CloudflareToken { url, host: key },
                     credential,
                 });
             }
@@ -357,14 +368,7 @@ mod routing {
             };
             assert_ne!(first, second);
 
-            let restarted = Ctx::host();
-            let files = NativeFs::new(&directory.0).expect("reopen the registry");
-            restarted.store(NamedHostServices {
-                registry: Arc::new(FileHostRegistry::new(&restarted, files.clone())),
-                credentials: Arc::new(FileHostCredentials::new(files, &limits)),
-                transport: transport.clone(),
-            });
-            let client = NamedHostClient::from_ctx(&restarted).expect("restart the client");
+            let client = restart_named_client(&directory, &limits, transport.clone());
             let attempts = transport.attempts.load(Ordering::Relaxed);
             let result = client.lookup(None, &name).await;
             assert!(matches!(
@@ -380,6 +384,21 @@ mod routing {
             assert_eq!(transport.attempts.load(Ordering::Relaxed), attempts + 1);
         });
     }
+    fn restart_named_client(
+        directory: &TestDirectory,
+        limits: &SandboxLimits,
+        transport: Arc<Transport>,
+    ) -> NamedHostClient {
+        let restarted = Ctx::host();
+        let files = NativeFs::new(&directory.0).expect("reopen the registry");
+        restarted.store(NamedHostServices {
+            registry: Arc::new(FileHostRegistry::new(&restarted, files.clone())),
+            credentials: Arc::new(FileHostCredentials::new(files, limits)),
+            transport,
+        });
+        NamedHostClient::from_ctx(&restarted).expect("restart the client")
+    }
+
     struct SessionTokens;
     #[async_trait::async_trait]
     impl foundation_sandbox::host_client::HostCredentials for SessionTokens {
@@ -408,9 +427,20 @@ mod routing {
         NamedHostClient::from_ctx(&scope).unwrap()
     }
 
+    async fn create_named_sandbox(
+        client: &NamedHostClient,
+        host: &foundation_sandbox::host_client::HostName,
+        sandbox: &SlaveName,
+    ) -> foundation_sandbox::shared::control::SandboxHandle {
+        client
+            .create(host.clone(), sandbox.clone(), spec())
+            .await
+            .expect("create the named test sandbox")
+    }
+
     #[test]
-    fn owner_selection_routes_equal_sandbox_names_to_independent_workers() {
-        use foundation_sandbox::host_client::{HostRegistry, RegisteredHost};
+    fn saved_aliases_route_equal_sandbox_names_to_independent_workers() {
+        use foundation_sandbox::host_client::{HostName, HostRegistry, RegisteredHost};
         use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
         let _serial = support::serial();
         support::block_on(async {
@@ -421,11 +451,18 @@ mod routing {
                 NativeFs::new(&directory.0).unwrap(),
             ));
             let mut transport = Transport::default();
-            let alias = "lab"
-                .parse::<foundation_sandbox::host_client::HostName>()
-                .unwrap();
+            let alice_alias: HostName = "alice-lab".parse().unwrap();
+            let bob_alias: HostName = "bob-lab".parse().unwrap();
+            let mismatched_alias: HostName = "other-lab".parse().unwrap();
             let sandbox = "build".parse::<SlaveName>().unwrap();
-            for (owner, seed) in [("alice@example.test", 41u8), ("bob@example.test", 42)] {
+            let account = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            let alice_email = "alice@example.test";
+            let bob_email = "bob@example.test";
+            for (owner, reported_owner, plane, seed, alias) in [
+                (alice_email, alice_email, "lab", 41u8, &alice_alias),
+                (bob_email, bob_email, "lab", 42, &bob_alias),
+                (alice_email, bob_email, "other", 43, &mismatched_alias),
+            ] {
                 let (host_ctx, _clock) = support::ctx(seed.into());
                 let driver = Arc::new(SimDriver::new(DriverId::Docker));
                 let slave = Arc::new(ScriptedSlave::new());
@@ -436,7 +473,7 @@ mod routing {
                 let endpoint = HostEndpoint::CloudflarePersonal {
                     url: url.clone(),
                     session: PersonalHostSession {
-                        host: PersonalHostKey::new("lab", owner).unwrap(),
+                        host: PersonalHostKey::new(account, owner, plane).unwrap(),
                         signed_in_email: owner.into(),
                         audience: format!("aud-{seed}"),
                         application: format!("app-{seed}"),
@@ -462,7 +499,11 @@ mod routing {
                             probe: ProbeResponse {
                                 reports: vec![],
                                 host_identity: Some(identity),
+                                personal_host: Some(
+                                    PersonalHostKey::new(account, reported_owner, plane).unwrap(),
+                                ),
                                 guest_arch: None,
+                                workload_capabilities: None,
                             },
                             provider: Arc::new(manager),
                         },
@@ -474,28 +515,26 @@ mod routing {
                 transport: Arc::new(transport),
                 credentials: Arc::new(SessionTokens),
             });
-            let unscoped = NamedHostClient::from_ctx(&ctx).unwrap();
-            assert!(matches!(
-                unscoped.inspect(&alias).await,
-                Err(NamedHostError::AmbiguousHost { .. })
-            ));
-            let alice = owner_client(&ctx, "alice@example.test");
-            let bob = owner_client(&ctx, "bob@example.test");
-            let first = alice
-                .create(alias.clone(), sandbox.clone(), spec())
-                .await
-                .unwrap();
-            let second = bob
-                .create(alias.clone(), sandbox.clone(), spec())
-                .await
-                .unwrap();
+            let alice = owner_client(&ctx, alice_email);
+            let bob = owner_client(&ctx, bob_email);
+            let first = create_named_sandbox(&alice, &alice_alias, &sandbox).await;
+            let second = create_named_sandbox(&bob, &bob_alias, &sandbox).await;
             assert_ne!(first.id(), second.id());
-            assert_eq!(alice.list(&alias).await.unwrap().len(), 1);
-            assert_eq!(bob.list(&alias).await.unwrap().len(), 1);
+            assert!(matches!(
+                alice.inspect(&bob_alias).await,
+                Err(NamedHostError::UnknownHost { .. })
+            ));
+            assert!(matches!(
+                alice.create(mismatched_alias.clone(), sandbox.clone(), spec()).await,
+                Err(NamedHostError::HostIdentityChanged { name }) if name == mismatched_alias
+            ));
+
+            assert_eq!(alice.list(&alice_alias).await.unwrap().len(), 1);
+            assert_eq!(bob.list(&bob_alias).await.unwrap().len(), 1);
             assert_eq!(alice.lookup(None, &sandbox).await.unwrap().id(), first.id());
             assert_eq!(bob.lookup(None, &sandbox).await.unwrap().id(), second.id());
-            alice.stop(Some(&alias), &sandbox).await.unwrap();
-            assert_eq!(bob.list(&alias).await.unwrap().len(), 1);
+            alice.stop(Some(&alice_alias), &sandbox).await.unwrap();
+            assert_eq!(bob.list(&bob_alias).await.unwrap().len(), 1);
             assert!(matches!(
                 alice.lookup(None, &sandbox).await,
                 Err(NamedHostError::UnknownSandbox { .. })
@@ -570,10 +609,7 @@ fn stale_credential_updates_preserve_the_latest_native_sign_in() {
                 .await,
             Err(NamedHostError::CredentialChanged)
         ));
-        assert_eq!(
-            private.read(&reference).await.expect("read").expose(),
-            next.expose()
-        );
+        assert_eq!(private.read(&reference).await.expect("read"), next);
         private
             .remove_if_current(&ctx, &reference, &next)
             .await
@@ -583,124 +619,6 @@ fn stale_credential_updates_preserve_the_latest_native_sign_in() {
 }
 
 #[test]
-fn two_personal_owners_and_an_invited_identity_share_one_registry() {
-    use foundation_sandbox::host_client::{HostIdentity, NamedHostError};
-    use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
-    crate::pool::block_on(async {
-        let ctx = Ctx::host();
-        let directory = TestDirectory::new(&ctx);
-        let files = NativeFs::new(&directory.0).unwrap();
-        let registry = FileHostRegistry::new(&ctx, files);
-        let name = "lab".parse().unwrap();
-        let host = |owner: &str, user: &str, id: u8| {
-            let session = PersonalHostSession {
-                host: PersonalHostKey::new("lab", owner).unwrap(),
-                signed_in_email: user.to_owned(),
-                application: format!("application-{id}"),
-                audience: format!("audience-{id}"),
-            };
-            RegisteredHost {
-                registration: HostRegistration {
-                    name: "lab".parse().unwrap(),
-                    endpoint: HostEndpoint::CloudflarePersonal {
-                        url: format!("https://lab-{id}.example"),
-                        session,
-                    },
-                    credential: format!("private/{id}/{user}"),
-                },
-                identity: HostIdentity::new([id; 32]),
-            }
-        };
-        let a = host("alice@example.test", "alice@example.test", 1);
-        let b = host("bob@example.test", "bob@example.test", 2);
-        let guest = host("bob@example.test", "alice@example.test", 2);
-        for entry in [&a, &b, &guest] {
-            registry.insert_host(entry.clone()).await.unwrap();
-        }
-        assert!(matches!(
-            registry.host(&name).await,
-            Err(NamedHostError::AmbiguousHost { .. })
-        ));
-        assert_eq!(
-            registry
-                .select_host(&name, Some("Alice@example.test"), None)
-                .await
-                .unwrap(),
-            a
-        );
-        assert_eq!(
-            registry
-                .select_host(&name, Some("bob@example.test"), Some("alice@example.test"))
-                .await
-                .unwrap(),
-            guest
-        );
-        assert_eq!(
-            registry
-                .select_host(&name, Some("bob@example.test"), Some("bob@example.test"))
-                .await
-                .unwrap(),
-            b
-        );
-        let impostor = host("bob@example.test", "third@example.test", 3);
-        assert!(matches!(
-            registry.insert_host(impostor).await,
-            Err(NamedHostError::HostConflict { .. })
-        ));
-        assert_eq!(registry.hosts().await.unwrap().len(), 3);
-    });
-}
-
-#[test]
-fn migration_checks_the_old_worker_and_preserves_the_route() {
-    use foundation_sandbox::host_client::{HostIdentity, NamedHostError};
-    use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
-    crate::pool::block_on(async {
-        let ctx = Ctx::host();
-        let directory = TestDirectory::new(&ctx);
-        let registry = FileHostRegistry::new(&ctx, NativeFs::new(&directory.0).unwrap());
-        let route = super::route("legacy", "000000000001");
-        let url = String::from("https://original.example/");
-        let previous = RegisteredHost {
-            registration: HostRegistration {
-                name: route.host.clone(),
-                endpoint: HostEndpoint::Cloudflare { url: url.clone() },
-                credential: "old-reference".into(),
-            },
-            identity: route.identity.clone(),
-        };
-        registry.insert_host(previous.clone()).await.unwrap();
-        registry.insert_route(route.clone()).await.unwrap();
-        let mut enrolled = previous.clone();
-        enrolled.registration.credential = "new-reference".into();
-        enrolled.registration.endpoint = HostEndpoint::CloudflarePersonal {
-            url,
-            session: PersonalHostSession {
-                host: PersonalHostKey::new("legacy", "owner@example.test").unwrap(),
-                signed_in_email: "owner@example.test".into(),
-                application: "immutable-app".into(),
-                audience: "verified-audience".into(),
-            },
-        };
-        let mut other = enrolled.clone();
-        other.identity = HostIdentity::new([199; 32]);
-        assert!(matches!(
-            registry.migrate_personal_host(&previous, other).await,
-            Err(NamedHostError::HostIdentityChanged { .. })
-        ));
-        assert_eq!(registry.host(&route.host).await.unwrap(), previous);
-        registry
-            .migrate_personal_host(&previous, enrolled.clone())
-            .await
-            .unwrap();
-        assert_eq!(registry.host(&route.host).await.unwrap(), enrolled);
-        assert_eq!(registry.routes(&route.name).await.unwrap(), vec![route]);
-    });
-}
-
-// WHY: The file and database adapters must provide one storage contract.
-// WHAT: The same host, route, migration and credential checks pass on files.
-#[test]
 fn the_file_stores_match_the_shared_contract() {
     crate::pool::block_on(async {
         let ctx = Ctx::host();
@@ -709,5 +627,92 @@ fn the_file_stores_match_the_shared_contract() {
         let registry = FileHostRegistry::new(&ctx, files.clone());
         let credentials = FileHostCredentials::new(files, &SandboxLimits::default());
         super::contract::host_contract(&ctx, &registry, &credentials).await;
+    });
+}
+
+#[test]
+fn an_obsolete_digest_does_not_open_its_registration_file() {
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let registry_root = directory.0.join("sandbox-hosts");
+        let old_digest = "b".repeat(64);
+        let old_root = registry_root.join(&old_digest);
+        std::fs::create_dir_all(&old_root).unwrap();
+        let invalid = b"this registration must never be read";
+        std::fs::write(old_root.join("registrations.toml"), invalid).unwrap();
+        let old_index = format!("personal = [\"{old_digest}\"]\nhosts = []\nroutes = []\n");
+        std::fs::write(registry_root.join("registry.toml"), &old_index).unwrap();
+        let files = NativeFs::new(&directory.0).unwrap();
+        let registry = FileHostRegistry::new(&ctx, files);
+        let key = PersonalHostKey::new(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "alice@example.test",
+            "lab",
+        )
+        .unwrap();
+        assert_eq!(registry.personal_hosts(&key).await.unwrap().len(), 0);
+        assert_eq!(registry.hosts().await.unwrap().len(), 0);
+        assert_eq!(
+            std::fs::read_to_string(registry_root.join("registry.toml")).unwrap(),
+            old_index
+        );
+        assert_eq!(
+            std::fs::read(old_root.join("registrations.toml")).unwrap(),
+            invalid
+        );
+    });
+}
+
+#[test]
+fn personal_token_cannot_cross_account_or_endpoint() {
+    use foundation_sandbox::host_client::NamedHostError;
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).unwrap();
+        let credentials = FileHostCredentials::new(files, &SandboxLimits::default());
+        let host = PersonalHostKey::new(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "alice@example.test",
+            "dev",
+        )
+        .unwrap();
+        let other = PersonalHostKey::new(
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "alice@example.test",
+            "dev",
+        )
+        .unwrap();
+        let url = "https://dev.example.test";
+        let token = Secret::new("fixture-token");
+        let registered = Secret::new(
+            serde_json::json!({ "host": host, "url": url, "token": token }).to_string(),
+        );
+        let reference = credentials.insert(&ctx, &registered).await.unwrap();
+        let endpoint = |host, url: &str| HostEndpoint::CloudflareToken {
+            url: url.to_owned(),
+            host,
+        };
+        let selected = endpoint(host.clone(), url);
+        assert_eq!(
+            credentials.read_for(&selected, &reference).await.unwrap(),
+            token
+        );
+        for wrong in [
+            endpoint(other, url),
+            endpoint(host, "https://another.example.test"),
+            HostEndpoint::Cloudflare {
+                url: url.to_owned(),
+            },
+        ] {
+            assert!(matches!(
+                credentials.read_for(&wrong, &reference).await,
+                Err(NamedHostError::CredentialFailure)
+            ));
+        }
+        assert_eq!(credentials.read(&reference).await.unwrap(), registered);
     });
 }

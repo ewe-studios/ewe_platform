@@ -16,4 +16,4 @@ The frame contains a named Checkbox with a mixed state and a locked Checkbox wit
 The desktop host must load both controls and offer a change only for the mixed Checkbox.
 That change must request the checked state.
 
-The check starts no window. See the [Explorer plan](../../stories/04-navigate/plans/01-outcome-explorer.md) for the live workflow.
+The check starts no window. See the [Explorer plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md) for the live workflow.

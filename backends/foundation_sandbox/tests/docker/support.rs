@@ -6,7 +6,9 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 #[cfg(feature = "images")]
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::path::PathBuf;
+#[cfg(feature = "images")]
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use foundation_core::extensions::result_ext::BoxedError;
@@ -24,10 +26,14 @@ use foundation_deployment_docker::generated::json::{
 };
 use foundation_deployment_docker::generated::shared::IDResponse;
 use foundation_deployment_docker::generated::wait::ContainerWaitResponse;
+#[cfg(feature = "images")]
+use foundation_netio::shared::client::body_reader::AsyncSendSafeBody;
 use foundation_netio::shared::http::SendSafeBody;
 use foundation_sandbox::native::docker::api::DockerApi;
 use foundation_sandbox::shared::BoxFuture;
-use serde_json::{Value, json};
+#[cfg(feature = "images")]
+use futures::task::AtomicWaker;
+use serde_json::{json, Value};
 
 /// One call that the fake Engine received.
 #[derive(Clone, Debug, PartialEq)]
@@ -154,9 +160,18 @@ pub enum ExportBody {
         /// The bytes in each chunk.
         size: usize,
     },
+    /// Stream a tar archive and count the bytes that have yet to reach the spool.
+    #[cfg(feature = "images")]
+    CountedTar(Arc<CountedTar>),
     /// A body that stays pending until the image-import test cancels it.
     #[cfg(feature = "images")]
     Stalled(Arc<AtomicUsize>),
+    /// Send one chunk and wait for the test to permit end of input.
+    #[cfg(feature = "images")]
+    Gated {
+        bytes: Vec<u8>,
+        gate: Arc<ExportGate>,
+    },
 }
 
 impl Default for ExportBody {
@@ -359,9 +374,20 @@ impl DockerApi for FakeDockerApi {
             }
             let id = {
                 let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+                let image = config.config.image.clone().unwrap_or_default();
+                if state.image_configs.get(&image).is_some_and(|source| {
+                    source.cmd.as_ref().is_none_or(Vec::is_empty)
+                        && source.entrypoint.as_ref().is_none_or(Vec::is_empty)
+                        && config.config.cmd.as_ref().is_none_or(Vec::is_empty)
+                        && config.config.entrypoint.as_ref().is_none_or(Vec::is_empty)
+                }) {
+                    return Err(DockerError::Api {
+                        status: 400,
+                        message: "no command specified".to_string(),
+                    });
+                }
                 state.next_id += 1;
                 let id = format!("{:064x}", state.next_id);
-                let image = config.config.image.clone().unwrap_or_default();
                 let labels = config
                     .config
                     .labels
@@ -797,9 +823,29 @@ fn export_body(export: &ExportBody) -> ByteBody {
             })),
         ))),
         #[cfg(feature = "images")]
+        ExportBody::CountedTar(export) => ByteBody::new(ByteStream::new(SendSafeBody::Stream(
+            Some(Box::new(CountedTarIterator {
+                export: Arc::clone(export),
+                spool: None,
+            })),
+        ))),
+        #[cfg(feature = "images")]
         ExportBody::Stalled(polls) => ByteBody::new(ByteStream::new(SendSafeBody::Stream(Some(
             Box::new(StalledIterator(Arc::clone(polls))),
         )))),
+        #[cfg(feature = "images")]
+        ExportBody::Gated { bytes, gate } => {
+            let body = SendSafeBody::Stream(Some(Box::new(GatedExport {
+                bytes: Some(bytes.clone()),
+                gate: Arc::clone(gate),
+            })));
+            let gate = Arc::clone(gate);
+            let body = AsyncSendSafeBody::from(body).with_read_wake(Arc::new(move |waker| {
+                gate.waker.register(waker);
+                true
+            }));
+            ByteBody::new(ByteStream::new(body))
+        }
     }
 }
 
@@ -812,6 +858,51 @@ impl Iterator for StalledIterator {
 
     fn next(&mut self) -> Option<Self::Item> {
         self.0.fetch_add(1, Ordering::Relaxed);
+        Some(Err(Box::new(std::io::Error::from(
+            std::io::ErrorKind::WouldBlock,
+        ))))
+    }
+}
+
+/// Controls when a Docker export can return the end of the body.
+#[cfg(feature = "images")]
+#[derive(Debug, Default)]
+pub struct ExportGate {
+    waiting: AtomicBool,
+    finished: AtomicBool,
+    waker: AtomicWaker,
+}
+
+#[cfg(feature = "images")]
+impl ExportGate {
+    pub fn waiting(&self) -> bool {
+        self.waiting.load(Ordering::Acquire)
+    }
+
+    pub fn finish(&self) {
+        self.finished.store(true, Ordering::Release);
+        self.waker.wake();
+    }
+}
+
+#[cfg(feature = "images")]
+struct GatedExport {
+    bytes: Option<Vec<u8>>,
+    gate: Arc<ExportGate>,
+}
+
+#[cfg(feature = "images")]
+impl Iterator for GatedExport {
+    type Item = Result<Data, BoxedError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if let Some(bytes) = self.bytes.take() {
+            return Some(Ok(Data::Bytes(bytes)));
+        }
+        self.gate.waiting.store(true, Ordering::Release);
+        if self.gate.finished.load(Ordering::Acquire) {
+            return None;
+        }
         Some(Err(Box::new(std::io::Error::from(
             std::io::ErrorKind::WouldBlock,
         ))))
@@ -833,6 +924,87 @@ impl Iterator for ChunkIterator {
         }
         self.remaining -= 1;
         Some(Ok(Data::Bytes(vec![0_u8; self.size])))
+    }
+}
+
+/// Measurements from a generated, single-file Docker export.
+#[cfg(feature = "images")]
+#[derive(Debug)]
+pub struct CountedTar {
+    work: PathBuf,
+    header: [u8; 512],
+    archive_size: usize,
+    emitted: AtomicUsize,
+    persisted_at_end: AtomicUsize,
+    peak_unspooled: AtomicUsize,
+}
+
+#[cfg(feature = "images")]
+impl CountedTar {
+    pub fn new(work: PathBuf, header: &[u8; 512], archive_size: usize) -> Self {
+        Self {
+            work,
+            header: *header,
+            archive_size,
+            emitted: AtomicUsize::new(0),
+            persisted_at_end: AtomicUsize::new(0),
+            peak_unspooled: AtomicUsize::new(0),
+        }
+    }
+
+    pub fn counts(&self) -> (usize, usize, usize) {
+        (
+            self.emitted.load(Ordering::Relaxed),
+            self.persisted_at_end.load(Ordering::Relaxed),
+            self.peak_unspooled.load(Ordering::Relaxed),
+        )
+    }
+}
+
+#[cfg(feature = "images")]
+struct CountedTarIterator {
+    export: Arc<CountedTar>,
+    spool: Option<PathBuf>,
+}
+
+#[cfg(feature = "images")]
+impl Iterator for CountedTarIterator {
+    type Item = Result<Data, BoxedError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let export = &self.export;
+        if self.spool.is_none() {
+            self.spool = std::fs::read_dir(&export.work)
+                .expect("the import work directory exists")
+                .map(|entry| {
+                    entry
+                        .expect("read the staging entry")
+                        .path()
+                        .join("layer.tar")
+                })
+                .find(|path| path.is_file());
+        }
+        let persisted = self.spool.as_ref().map_or(0, |path| {
+            usize::try_from(path.metadata().expect("stat the live spool").len())
+                .expect("the spool size fits in this process")
+        });
+        let emitted = export.emitted.load(Ordering::Relaxed);
+        assert!(persisted <= emitted);
+        if emitted == export.archive_size {
+            export.persisted_at_end.store(persisted, Ordering::Relaxed);
+            return None;
+        }
+
+        let next = (emitted + 64 * 1024).min(export.archive_size);
+        export.emitted.store(next, Ordering::Relaxed);
+        export
+            .peak_unspooled
+            .fetch_max(next - persisted, Ordering::Relaxed);
+        let mut bytes = vec![0; next - emitted];
+        if emitted == 0 {
+            bytes[..export.header.len()].copy_from_slice(&export.header);
+        }
+        Some(Ok(Data::Bytes(bytes)))
     }
 }
 

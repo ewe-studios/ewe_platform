@@ -19,6 +19,9 @@ case "$*" in
   *) exit 11 ;;
 esac
 case "$*" in
+  *"retry_${provider}_live_cleanup"*) name="${provider}_live::retry_${provider}_live_cleanup"; recovery=yes ;;
+esac
+case "$*" in
   *"$name"*"--exact"*) ;;
   *) exit 12 ;;
 esac
@@ -32,6 +35,19 @@ case "$*" in
     fi
     ;;
   *)
+    if [ "${recovery:-}" = yes ]; then
+      [ -z "${EWE_KMS_RUN_LIVE:-}" ] || exit 14
+      [ -n "${EWE_KMS_RECOVERY_DIR:-}" ] || exit 15
+      case "$*" in *--ignored*) ;; *) exit 16 ;; esac
+      printf 'recover %s\n' "$provider" >> calls
+      if [ "$provider" = aws ]; then
+        printf 'AWS live key service cleanup passed.\n'
+      else
+        printf 'GCP live key service cleanup passed.\n'
+      fi
+      exit 0
+    fi
+    [ -z "${EWE_KMS_RECOVERY_DIR:-}" ] || exit 17
     printf 'run %s %s\n' "$provider" "${EWE_KMS_RUN_LIVE:-off}" >> calls
     [ "${EWE_KMS_RUN_LIVE:-}" = "$provider" ] || exit 13
     if [ "${SKIP_PROOF:-}" = "$provider" ]; then
@@ -115,7 +131,7 @@ fn missing_credentials_are_reported_before_cargo_runs() {
     let diagnostic = String::from_utf8_lossy(&output.stderr);
     assert!(diagnostic.contains("Google Cloud test did not run"));
     assert!(!diagnostic.contains("mock-aws-secret"));
-    assert!(fixture.calls().is_empty());
+    assert_eq!(fixture.calls(), "");
 }
 
 #[test]
@@ -155,4 +171,32 @@ fn a_combined_run_checks_both_names_and_runs_each_test_once() {
         fixture.calls(),
         "list aws off\nlist gcp off\nrun aws aws\nrun gcp gcp\n"
     );
+}
+
+#[test]
+fn recovery_selects_only_the_ignored_cleanup_and_never_enables_provisioning() {
+    let fixture = Fixture::new();
+    let original = fixture.0.path().join("ewe-live-gcp-kms-grpc-example");
+    let output = gcp(&mut fixture.command("gcp"))
+        .env("GCP_KEY_RING", "original-ring")
+        .env("GCP_LOCATION", "original-location")
+        .arg("--recover")
+        .arg(original)
+        .output()
+        .expect("run simulated recovery selector");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(fixture.calls(), "list gcp off\nrecover gcp\n");
+}
+
+#[test]
+fn recovery_requires_exactly_one_provider() {
+    let fixture = Fixture::new();
+    let output = fixture
+        .command("both")
+        .arg("--recover")
+        .arg(fixture.0.path())
+        .output()
+        .expect("run simulated recovery selector");
+    assert!(!output.status.success());
+    assert_eq!(fixture.calls(), "");
 }

@@ -7,14 +7,14 @@
 #   skip            = "why"   leave the package out of CI entirely
 #   fmt / build / clippy / test / wasm  "enforce" (failure fails CI) | "report"
 #                             (warning only) | "off" (don't run)
-#   runs            = [...]   one `cargo test` per entry; each entry is the
-#                             feature flags for that run: "" (defaults),
-#                             "a b" (--features a,b), or raw flags starting
-#                             with "-" (e.g. "--no-default-features")
-#   clippy-runs     = [...]   one `cargo clippy --all-targets` per entry, same
-#                             feature-flag syntax as `runs`. Default: only the
-#                             first entry of `runs`. Set it when a feature tree
-#                             (e.g. a server module) is not in the default build.
+#   separate-features = ["a"]  Build, lint and test all compatible features together.
+#                             Run each listed feature alone. Disable implicit defaults in every split run.
+#                             Example with features a, b and default = ["a"] gives two runs, b and a.
+#                             The default alias would enable a in the b run, so the runner omits it.
+#                             An empty list or no list selects --all-features.
+#   runs / clippy-runs        Dedicated host profiles for tools, displays and runtime roles only.
+#                             Use "" for Cargo defaults, feature names or explicit Cargo flags.
+#                             Do not combine host profiles with separate-features.
 #   wasm            = "enforce"|"report"|"off"  run the wasm32-unknown-unknown
 #                             compile gate (`cargo check --target wasm32`) for
 #                             this package; "off" (the default) skips it — most
@@ -32,37 +32,8 @@
 #                             package, so a clippy warning fails CI. Default
 #                             true. A package that still carries warnings sets
 #                             it to false with a `reason` until its list is
-#                             empty, and must keep every feature tree in
-#                             `clippy-runs` so the list stays complete.
-#   powerset        = true    run `cargo hack --feature-powerset` in the clippy
-#                             and test steps. Every feature combination runs.
-#                             Needs `cargo-hack` in the CI image. Default false.
-#   powerset-depth  = 1       the deepest feature combination the powerset
-#                             checks. Unset (the default) checks every
-#                             combination, the cargo-hack default. Cargo Hack
-#                             builds the complete combination list in memory
-#                             before the first check. A package with many
-#                             features must bound this, or the runner kills
-#                             Cargo with signal 9 (issue #1561). `1` checks each
-#                             feature alone. A bound also excludes the
-#                             all-features run, because that run enables more
-#                             features than the bound.
-#   powerset-steps  = ["clippy"]  the steps that run the powerset. The default
-#                             is ["build","clippy","test"], which is every step
-#                             that supports a powerset. Use it to keep an
-#                             expensive test suite on its named `runs`.
-#   powerset-exclude = ["a","b"]    omit these features from the powerset.
-#                             Plan checks each name against the package features.
-#   powerset-exclusive = ["a,b"]  feature groups that must not be enabled
-#                             together. Each entry skips those combinations.
-#                             Only used with powerset = true.
-#   powerset-require = ["a,b"]  feature groups where at least one must be
-#                             enabled. A single feature is always enabled.
-#                             Only used with powerset = true.
-#   linux-only-features (in [defaults]) = [...]  feature names that build only on
-#                             Linux. macOS and Windows test every package with
-#                             the entries of `runs`, minus each entry that
-#                             turns on one of these features.
+#                             empty.
+#   linux-only-features (in [defaults]) = [...]  Other hosts omit these names and their aliases.
 #   desktop-tests   = [{ target = "integration", features = ["desktop"] }]
 #                             Additional Cargo test targets that need a desktop
 #                             session. Set test = false on the Cargo targets
@@ -70,8 +41,7 @@
 #   macos-runs      = [...]   one `cargo test` per entry on the macOS runner (job
 #                             `macos-test` in check.yaml), same feature-flag
 #                             syntax as `runs`. Optional: it replaces the
-#                             default (the `runs` entries without a Linux-only
-#                             feature). Use it when macOS needs a feature set
+#                             default. Use it when macOS needs a feature set
 #                             that Linux does not run (for example `watcher-macos`).
 #                             Every name must be a feature of the package; the
 #                             guard in `plan` checks it. ci.py uses it on a macOS host.
@@ -183,20 +153,16 @@ test = "enforce"
 # Most crates are not wasm32 targets; only the foundation crates that must
 # compile for Cloudflare Workers opt in below.
 wasm = "off"
-runs = [""]
-# Run the feature powerset in the clippy and test steps.
-# A package with mutually exclusive features sets this to false and states why.
-# A package with many features sets `powerset-depth` so Cargo Hack does not
-# build an unbounded combination list in memory (#1561).
-powerset = true
+# Keep the default native profile on all features. Split only incompatible features.
+separate-features = []
 timeout-minutes = 60
 # A doc-test holds the Cargo build-unit locks while it reads its inputs, so a
 # concurrent build in another worktree cannot replace them. This is the longest
 # wait for those locks. 600 seconds matches nginx proxy_read_timeout; a healthy
 # lock wait is milliseconds, and the package timeout still bounds the job.
 rustdoc-lock-timeout-seconds = 600
-# Features that build only on Linux. Every package is also tested on macOS and
-# Windows; those jobs skip each `runs` entry that turns on one of these.
+# The other hosts omit these Linux features and all local aliases that enable them.
+# For explicit host profiles, omit a run that requests one of these features.
 #   uring                         io_uring (Linux kernel interface)
 #   native-linux                  bundle that includes `uring`
 #   watcher-linux                 inotify file watcher
@@ -207,6 +173,8 @@ rustdoc-lock-timeout-seconds = 600
 #   slave                         the sandbox guest program (fork, signalfd,
 #                                 mount and the process identifier 1 duties)
 linux-only-features = [
+  # Only Linux jobs prepare the two database browser guests.
+  "live-browser",
   "uring",
   "native-linux",
   "watcher-linux",
@@ -249,15 +217,6 @@ fmt = "enforce"
 [packages.ewe_platform_tests]
 fmt = "enforce"
 
-# Spec 71 feature 01 T4. This crate depends on `foundation_core` with
-# `default-features = false` and no `valtron` feature, so its build and test
-# prove that the durable protocol core has no valtron type, trait or executor.
-# It uses the default run and has no macOS or Windows opt-out: the test runs on
-# all three operating systems. `foundation_core`'s wasm run above
-# (`--no-default-features --features std`) covers wasm32 without valtron.
-[packages.durable_core_no_valtron]
-runs = [""]
-
 # Spec 71 handoff section 4.6. One Given/When/Then scenario suite runs on the
 # HTTP, WebSocket and ConnectRPC transports. Each driver is checked against the
 # model oracle, then against the other drivers. The crate's default feature set
@@ -268,9 +227,8 @@ runs = [""]
 # modules on `cfg(unix)`). macOS is Unix and runs them.
 [packages.durable_transport_matrix]
 # The Durable Object test needs `wrangler` and `worker-build`, which the
-# package job does not install. The feature powerset would enable it.
+# package job does not install.
 # Run the two meaningful feature sets explicitly instead.
-powerset = false
 runs = ["", "--no-default-features"]
 clippy-runs = ["", "--no-default-features"]
 windows-tests = "none"
@@ -305,6 +263,8 @@ fmt = "enforce"
 fmt = "enforce"
 
 [packages.infrastructure_llama_bindings]
+# The generic runner has no graphics compiler or system installation of the model library.
+runs = [""]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #526: the cmake configure step of the llama.cpp build fails. Remove this opt-out when the issue is fixed."
@@ -329,12 +289,7 @@ reason = "6 pedantic warnings; clear them and delete this override (#441)"
 clippy-deny-warnings = false
 reason = "4 pedantic warnings; clear them and delete this override (#441)"
 
-[packages.foundation_theme]
-runs = ["", "native-manifest"]
-
 [packages.foundation_ui]
-runs = ["", "web", "gpui-inspection"]
-clippy-runs = ["", "web", "gpui-inspection"]
 wasm = "enforce"
 wasm-runs = ["", "web"]
 
@@ -342,21 +297,13 @@ wasm-runs = ["", "web"]
 wasm = "enforce"
 
 [packages.foundation_resources]
-runs = ["mobile-launch,server", "browser-package,server"]
-clippy-runs = ["mobile-launch,server", "browser-package,server"]
 wasm = "enforce"
 wasm-runs = ["browser-bindings"]
 
-[packages.foundation_ci]
-runs = ["", "cloudflare-objects"]
-clippy-runs = ["", "cloudflare-objects"]
-
-[packages.foundation_tasks]
-runs = ["", "install,scripts"]
-clippy-runs = ["", "install,scripts"]
-
 [packages.foundation_ui_native]
-runs = ["", "app", "tasks", "android-device-host,tasks"]
+runs = ["app,android-device-host,tasks,test-infrastructure"]
+# Compile every display profile during linting. Execute them only in the desktop job.
+clippy-runs = ["--all-features"]
 desktop-tests = [
   # These frame and action tests do not open a window.
   { target = "desktop_language", features = ["desktop-headless-tests"] },
@@ -400,7 +347,6 @@ reason = "This integration package runs the catalog build proof on the Cargo bui
 fmt = "enforce"
 
 [packages.foundation_ui_wire]
-runs = ["", "reference"]
 wasm = "enforce"
 fmt = "enforce"
 
@@ -409,6 +355,8 @@ clippy-deny-warnings = false
 reason = "17 pedantic warnings; clear them and delete this override (#441)"
 
 [packages.infrastructure_llama_cpp]
+# The generic runner has no graphics compiler or system installation of the model library.
+runs = [""]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #526: the cmake configure step of the llama.cpp build fails. Remove this opt-out when the issue is fixed."
@@ -443,8 +391,7 @@ reason = "67 pedantic warnings; clear them and delete this override (#441)"
 # provider and catalog SSE turn suite.
 runs = ["testing", "--no-default-features --features testing"]
 clippy-runs = ["testing", "--no-default-features --features testing"]
-# The generic image has no CUDA compiler. The CUDA job checks those features.
-powerset-exclude = ["cuda", "cuda_static", "candle-cuda", "candle-gpu"]
+# The accelerator jobs supply the graphics toolchains that the generic image lacks.
 timeout-minutes = 90
 # Wasm gate (spec 83 00-foundation): the agentic layer + cloud providers must
 # compile to wasm32 with no local (llamacpp/candle) backends.
@@ -455,30 +402,10 @@ wasm-runs = ["--no-default-features"]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #522: timing tests fail on the slower runner (waits return early or late). Remove this opt-out when the issue is fixed."
-# valtron has two executors chosen at compile time: the single-threaded one
-# (default features) and the thread pool (`multi`). Many tests are gated on
-# `multi` or `not(multi)`, so test both executors. The `test-clock` run enables
-# the `SimulatedClock` and its six clock-injection tests. The default run used
-# to get `multi` anyway through a dev-dependency (foundation_testing ->
-# foundation_netio's default `multi`), which meant the single-threaded executor
-# was never tested.
-# The last run adds the VFS conformance kit (`vfs-testkit`), so
-# `tests/durable/vfs_conformance.rs` runs in CI. It uses the thread-pool
-# executor and the simulated clock, the same set the spec 71 handoff runs.
-# The `testing` run is the deterministic simulation runtime.
-runs = ["", "multi", "test-clock", "testing", "multi,test-clock,vfs-testkit"]
-# The executors differ by feature, so lint both trees: the `multi` tree compiles
-# `valtron/extensions/streams/sendable.rs` and the thread pool, the default tree
-# the single-threaded executor. `test-clock` compiles `SimulatedClock`, which
-# exists in no other tree. The kit tree lints `durable/shared/vfs_testkit.rs`,
-# which no other tree compiles.
-clippy-runs = ["", "multi", "test-clock", "testing", "multi,test-clock,vfs-testkit"]
-# At zero clippy warnings in both trees: a new one fails CI (spec 70 feature 116).
+# Run the thread pool separately. The simulation tests need the single-thread executor.
+# The two JavaScript backends cannot share one build.
+separate-features = ["multi", "js-foundation-wasm"]
 clippy-deny-warnings = true
-# The JS event loop backends are mutually exclusive.
-powerset-exclusive = ["js-wasmbindgen,js-foundation-wasm"]
-# The core refuses a build without `std`.
-powerset-require = ["std"]
 wasm = "enforce"
 # The plain wasm build plus both JS backends: `js-foundation-wasm` is the owned
 # path (foundation_compact's `host-abi` time/entropy, no wasm-bindgen glue),
@@ -513,100 +440,61 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 clippy-deny-warnings = true
 
 [packages.foundation_ai_agentrpc]
-# Default (candle) plus the llama.cpp GGUF backend: `gguf` runs
-# tests/gguf_share_tests.rs (one GGUF model shared by concurrent sessions)
-# against the CPU build of llama.cpp.
-runs = ["", "gguf"]
-# The `model` feature is the remote catalog with no host, local backend or
-# thread pool; the Cloudflare demo builds it on wasm. Lint that tree so it
-# cannot rot.
-clippy-runs = ["", "gguf", "--no-default-features", "--no-default-features --features model"]
+# Loom replaces the normal synchronization primitives. Run the shutdown model in isolation.
+separate-features = ["loom"]
 
 [packages.foundation_ai_agentrpc_dst]
 # The deterministic simulation tests open no socket, read no real clock and
 # use no SQLite, so they run on Linux, macOS and Windows.
-# The `""` run builds `foundation_ai` with `testing-mock` and no `multi`, so it
+# The isolated workspace builds `foundation_ai` with `testing-mock` and no `multi`. It
 # also checks that the Worker AI binding provider stays gated out of a native
 # build with no thread pool (issue #1383).
-runs = [""]
 clippy-deny-warnings = true
 
 [packages.foundation_jsonschema]
-# `no_std + alloc` is a supported configuration (`--no-default-features`):
-# test it as well so std-only items cannot creep back into that path
-# (ewe-studios/ewe_platform#49).
-runs = ["", "--no-default-features"]
+# The allocation-only library must also build without the standard library.
+runs = ["--all-features", "--no-default-features"]
 
 [packages.component_explorer]
-# Default Rust tests exercise the application frames on every operating system.
-# Live acceptance requires a prepared browser or an isolated desktop display.
-runs = [""]
-# Issue #2426: the full test powerset repeats the simulated desktop suite.
+# Prepare both web hosts before the browser tests. Each browser uses a separate profile.
+explorer-preparation = true
+runs = ["overlap-acceptance"]
+test-args = ["--test-threads=1"]
+# Compile every display profile during linting. Execute them only in the desktop job.
+clippy-runs = ["--all-features"]
+# Issue #2426 tracks the isolated desktop suite.
 timeout-minutes = 105
 desktop-tests = [
   { target = "desktop_acceptance", features = ["desktop-acceptance"] },
+  { target = "controls_spec", features = ["desktop-acceptance"] },
   { target = "desktop_headless", features = ["desktop-headless-acceptance"] },
 ]
 
 [packages.ui_todo]
 browser-preparation = true
-# The `actions` test needs the host role, which `browser-tests` enables.
-# The empty run keeps the non-host server path covered.
-runs = ["", "browser-tests"]
-clippy-runs = ["", "browser-tests"]
-# `web` compiles its module only on wasm32. On a native host it changes
-# dependency features but adds no module, so the powerset reports shared code
-# as dead. The native gate cannot exercise `web`.
-powerset-exclude = ["web"]
 
 [packages.ui_gallery]
-# Native service checks use the default run. The workflow prepares the
-# browser assets before the second run on each package runner.
+# The workflow prepares browser assets before running the host tests.
 browser-preparation = true
-runs = ["", "browser-tests"]
-clippy-runs = ["", "browser-tests"]
 test-args = ["--test-threads=1"]
 wasm = "enforce"
 wasm-runs = ["web"]
 
 [packages.foundation_signals]
-# The reactive graph is `no_std + alloc` (the wasm UI crates use it that way);
-# test that configuration too (ewe-studios/ewe_platform#51, #52).
-runs = [
-    "",
-    "--no-default-features --features single_threaded",
-    "--no-default-features --features thread_safe",
-    "--features thread_safe,valtron",
-]
-# The graph requires one runtime feature.
-powerset-require = ["single_threaded,thread_safe"]
+# The thread-safe runtime and the single-thread runtime select different graph implementations.
+separate-features = ["single_threaded"]
 
 [packages.foundation_deployment_platform]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
-# VM orchestration (QEMU/UTM) is behind the non-default `vms` feature; its
-# tests (moved here from foundation_testbed with the code, spec-53 F11) only
-# compile with it, so test that configuration as well. The `sandbox` run proves
-# the `Provider` facade that spec 77 feature 06 adds over the trait in this
-# crate.
-runs = ["", "vms", "sandbox"]
-# The `vms` run is in `linux-only-features`: macOS and Windows run the default set.
-# Lint both feature trees: a warning in `vms` code must fail CI too
-# (spec 70 feature 79).
-clippy-runs = ["", "vms", "sandbox"]
-# At zero clippy warnings in both feature trees: a new one fails CI.
 clippy-deny-warnings = true
+# The runner also drops aliases of the Linux virtual machine features on other hosts.
 
 [packages.foundation_testbed]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
-# `vms` re-exports foundation_deployment_platform (with its `vms` feature) as
-# `foundation_testbed::platform`; the VM e2e target (tests/e2e_tauri.rs, its
-# tests `#[ignore]`d — they need KVM and VM images) only compiles with it.
-# Test that configuration so the target cannot silently rot again.
-runs = ["", "vms"]
 
 [packages.foundation_deployment_docker]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
@@ -620,10 +508,9 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 # silently rot, but never run — daemon-backed runs stay manual.
 # `docker buildkit` also builds the generated BuildKit client (buffa-build
 # codegen must match the buffa runtime; a skew went unnoticed).
-runs = ["", "docker", "docker buildkit", "--no-run --features docker,integration-tests"]
-# Check the empty crate, Docker API, BuildKit, and every generated endpoint together.
-clippy-runs = ["", "docker", "docker buildkit", "--all-features"]
-powerset = false
+runs = ["docker buildkit", "--no-run --features docker,integration-tests"]
+# Check every generated endpoint together.
+clippy-runs = ["--all-features"]
 clippy-deny-warnings = true
 # ---------------------------------------------------------------------------
 # Packages that need more memory than the runner has to spare.
@@ -637,10 +524,7 @@ clippy-deny-warnings = true
 # at a time. Splitting the generated groups into their own crates is what
 # would remove this.
 env = { CARGO_BUILD_JOBS = "1" }
-# The native default enables every generated group. The Worker profile runs below.
-runs = ["", "--no-default-features --features zones"]
-clippy-runs = ["", "--no-default-features --features zones"]
-powerset = false
+# The native build enables every generated group. The Worker profile runs below.
 # The default-feature wasm32 build (Workers consumers get default features). It
 # broke unnoticed when the generated group crates pulled `foundation_core/multi`
 # into wasm32 (fixed 2026-11-03: group crates are native-only dependencies).
@@ -664,33 +548,11 @@ wasm-runs = ["", "--no-default-features --features workers"]
 # foundation_core's wasm gate lives in its table above (TOML allows one
 # [packages.foundation_core]).
 
-[packages.foundation_infracore]
-# A pure signer with no operating-system dependency: the same tests run on
-# Linux, macOS and Windows.
-runs = [""]
-clippy-runs = [""]
-
-[packages.foundation_deployment_aws]
-# The emulator test starts moto in Docker. A macOS runner has no Docker daemon,
-# so the test prints a skip reason and returns (rule 15).
-runs = [""]
-clippy-runs = [""]
-
-[packages.foundation_deployment_gcp]
-# The emulator test starts localgcp. The Windows localgcp release is a zip, so
-# the test prints a skip reason and returns (rule 15).
-runs = [""]
-clippy-runs = [""]
-
 [packages.foundation_auth]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
-# `server-test` runs the IdP server suite (handlers, storage, services).
-runs = ["", "server-test"]
-# Clippy covers the server tree too, so its lint count stays at zero.
-clippy-runs = ["", "server-test"]
-# At zero clippy warnings: a new one fails CI.
+# All features include the identity provider server suite.
 clippy-deny-warnings = true
 wasm = "enforce"
 wasm-runs = [
@@ -702,24 +564,17 @@ wasm-runs = [
 
 [packages.foundation_http]
 # Run the portable HTTP client fixtures on Windows. Server fixtures require Unix.
-# tests/integration_tests.rs (and the other server suites) are gated on
-# `multi`; without this run CI never compiled or ran them. `quic` adds the
-# HTTP/3 server suite (tests/http3_server_tests.rs).
-runs = ["", "multi quic"]
-# Clippy covers the default tree, the multi/quic server tests and the TLS
-# server feature consumers enable; all are at zero warnings (spec 70 feature
-# 63), so a new one fails CI.
-clippy-runs = ["", "multi quic ssl"]
+# All features include the server, encrypted transport and HTTP/3 fixtures.
 clippy-deny-warnings = true
 wasm = "enforce"
 wasm-runs = ["--no-default-features --features wasm"]
 
+[packages.foundation_storage]
+clippy-deny-warnings = true
+wasm = "enforce"
+
 [packages.foundation_db]
-# `libsql` adds the libsql KV/state/document-store and rate-limit tests.
-# `testing` adds the fault-injecting storage wrappers (spec 83 feature 04).
-runs = ["", "libsql", "testing", "rusqlite"]
-clippy-runs = ["", "libsql", "testing", "rusqlite"]
-# At zero clippy warnings in both feature trees (spec 70 feature 56): a new one fails CI.
+# Test the storage providers and fault injection helpers together.
 clippy-deny-warnings = true
 wasm = "enforce"
 # Plain wasm (no JS host), with the Cloudflare bindings
@@ -742,29 +597,16 @@ wasm = "enforce"
 [packages.foundation_db_browser_rusqlite_tests]
 # This compiles the browser contract guest. Its host needs a prepared guest and worker.
 # See backends/foundation_db/docs/rusqlite.md for the headless contract command.
-clippy-runs = ["live-browser"]
 wasm = "enforce"
 
 [packages.foundation_netio]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #521: socket timeouts and DNS block a worker (os error 10060 and 10053). Remove this opt-out when the issue is fixed."
-# `quic` adds the QUIC, HTTP/3 and WebTransport suites (tests/quic, tests/http3,
-# tests/webtransport), which no run compiled before.
-# The native SSE suite is in the default `foundation_netio_tests` target. The
-# browser SSE host-consumer case (`tests/wasm/sse_provider.rs`) runs in the
-# `wasm-tests` group's `bindgen-web` step, with the
-# `sse_coverage_host_consumer` filter; the `wasm-tests` build step compiles the
-# whole `tests/wasm` target. The parked-consumer wake cases are held out until
-# #1358 lands.
-runs = ["", "quic", "--no-default-features --features quic"]
-# Clippy must cover the quic-gated code, not only the default features.
-clippy-runs = ["", "quic", "--no-default-features --features quic"]
-# Each profile treats a lint warning as an error.
-clippy-deny-warnings = true
-# The named native and WebAssembly profiles cover the supported entry points.
-powerset = false
+# The two JavaScript event loops cannot run together.
+separate-features = ["js-foundation-wasm"]
 wasm = "enforce"
+clippy-deny-warnings = true
 # The default feature set (which includes `multi`) plus the wasm-only minimal
 # set. The default run is the regression guard for issue #1030: a consumer that
 # adds `wasm-fetch` to the default features must build for wasm32.
@@ -776,7 +618,6 @@ wasm-runs = [
 ]
 
 [packages.foundation_inspect]
-runs = ["", "browser-tests"]
 # The browser tests need the Unix-only foundation_browser::test module (#1999).
 windows-runs = [""]
 wasm = "enforce"
@@ -790,8 +631,6 @@ clippy-deny-warnings = true
 [packages.foundation_vectors]
 # `sql-store` adds the SQL / libsql vector stores and their tests; `code-graph`
 # adds the tree-sitter code-graph module and its tests.
-runs = ["", "sql-store", "code-graph"]
-clippy-runs = ["", "sql-store", "code-graph"]
 # At zero clippy warnings (spec 70 feature 56): a new one fails CI.
 clippy-deny-warnings = true
 wasm = "enforce"
@@ -810,33 +649,18 @@ wasm = "enforce"
 wasm-runs = [""]
 
 [packages.foundation_diskimage]
-runs = [""]
 wasm = "off"
 
 [packages.foundation_nativeapis]
-# The D1/R2 delta VFS tests skip without the local Cloudflare emulator; the
-# blob-delta and native VFS tests always run. `fd` adds the shared-reactor
-# readiness suite (tests/reactor_shared_selector_tests.rs), which is gated on
-# `feature = "fd"` and so runs in no other run. `netstack` adds the WireGuard
-# overlay data-plane suite (tests/dataplane), which no run compiled before.
-# `vfs-fuse` builds and runs the FUSE adapter tests (mount tests skip without
-# /dev/fuse). `vfs-preload` builds the `LD_PRELOAD` shim and its `vfs_shim_vfs`
-# suite (Linux); it did not compile for a while, so it gets its own run.
-# `fd,uring` compiles and runs the io_uring suites (`uring_completion_*` and
-# `completion_source_seam`); their code is Linux-only, and the run compiles to
-# empty test binaries elsewhere. `vfs-native,vfs-ptrace` is the ptrace spawn
-# suite (`tests/ptrace_vfs`), named on its own so a failure says "ptrace",
-# not "the full VFS set". It needs a native amd64 kernel: under emulation
-# `PTRACE_GETREGS` returns `EIO`. The last run compiles every remaining VFS
-# backend together so a backend that only breaks under a specific feature set is
-# caught in CI. `vfs-object-netio` compiles the native S3 transport and its
-# `TcpListener` tests; its live tests skip without `EWE_S3_ENDPOINT` and run in
-# the `durable-conformance` gate, which starts MinIO.
-runs = ["", "fd", "fd,uring", "vfs-native,vfs-d1,vfs-r2", "netstack", "netstack,tap", "vfs-fuse", "vfs-preload", "vfs-native,vfs-ptrace", "vfs-native,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow", "vfs-object-http", "vfs-object-netio"]
-# Check named feature profiles. The hosted runner cannot enumerate the full powerset.
-clippy-runs = ["", "vfs-native", "vfs-object-http", "vfs-object-netio", "vfs-preload", "ipc"]
+# The Linux host combines the file systems, network stack, descriptor and tracing checks.
+# The browser object store and local Wrangler service require separate hosts.
+# The preload adapter replaces system calls. Run its tests in a separate process.
+runs = [
+    "native-linux,tap,vfs-fuse,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow,vfs-object-netio",
+    "vfs-preload",
+]
+clippy-runs = ["--all-features"]
 clippy-deny-warnings = true
-powerset = false
 # The crate builds for wasm32 (issue #411): the native and signal modules are
 # gated at the crate root, and only the shared VFS tree compiles. The default
 # set, the `vfs,vfs-search` set that foundation_ai's wasm build enables, and the
@@ -856,12 +680,12 @@ container-options = "--security-opt seccomp=unconfined"
 # handler (default `signal`), the polling watcher (`watcher-macos`), the Mach
 # port IPC transport (`vfs-ipc`) and the userspace data plane (`netstack`). The
 # `tun` (needs root), `uring`, `ptrace`, FUSE and preload sets are Linux-only.
-macos-runs = ["", "fd", "watcher-macos", "netstack", "netstack,tap", "vfs-native,vfs-ipc", "vfs-object-http"]
+macos-runs = ["fd,watcher-macos,netstack,tap,vfs-native,vfs-ipc,vfs-object-http"]
 # Windows runs (job `windows-test`): the Windows signal handler (default
 # `signal`), the polling watcher (`watcher-windows`), the named-pipe IPC
 # transport (`ipc`) and native file offsets (`vfs-native`, #1734).
 # `fd`, `uring`, `ptrace`, FUSE and preload are Unix-only.
-windows-runs = ["", "watcher-windows", "ipc", "vfs-object-http", "vfs-native"]
+windows-runs = ["watcher-windows,ipc,vfs-object-http,vfs-native"]
 
 [packages.foundation_iogate]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
@@ -882,12 +706,7 @@ container-options = "--security-opt seccomp=unconfined"
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
-# `quic` adds the HTTP/3 front end (F19) and its suites (tests/h3_*). No run
-# compiled them before, so the H3 code was never built or linted in CI.
-runs = ["", "quic"]
-# Clippy covers the quic tree too, at zero warnings (clippy-deny-warnings is
-# the default), so a new H3 warning fails CI.
-clippy-runs = ["", "quic"]
+# The HTTP/3 front end and its integration suite run with all features.
 # The completion dial and splice tests need io_uring; fail instead of skipping.
 env = { EWE_REQUIRE_IO_URING = "1" }
 container-options = "--security-opt seccomp=unconfined"
@@ -904,8 +723,7 @@ wasm = "enforce"
 wasm-runs = [""]
 
 [packages.foundation_compact]
-runs = ["", "crypto-chacha"]
-# The default run covers the macOS entropy and errno backends and the Windows
+# The native run covers the macOS entropy and errno backends and the Windows
 # entropy backend (`BCryptGenRandom`).
 wasm = "enforce"
 # Defaults use the wasm-bindgen time/entropy backend; the second run is the
@@ -925,11 +743,6 @@ wasm-runs = [
 wasm = "enforce"
 wasm-runs = [""]
 
-[packages.foundation_installer]
-# The end-to-end target talks to a real Docker daemon and skips itself when no
-# daemon answers. The systemd end-to-end case runs only on a Linux host.
-runs = ["", "docker-tests"]
-
 [packages.foundation_registrar]
 # The Docker discovery and the end-to-end target need a Docker daemon; systemd
 # discovery needs `systemctl` and cgroup metrics need `/sys/fs/cgroup`. The
@@ -937,7 +750,6 @@ runs = ["", "docker-tests"]
 windows-tests = "none"
 windows-reason = "Docker discovery, systemd discovery and cgroup metrics need Linux tools: /var/run/docker.sock, systemctl and /sys/fs/cgroup."
 # The end-to-end run skips itself when no Docker daemon answers.
-runs = ["", "docker-tests"]
 
 [packages.foundation_connectrpc_auth]
 # The moved auth tests come from foundation_connectrpc. They open no socket and
@@ -955,10 +767,8 @@ clippy-deny-warnings = true
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows no cause. Remove this opt-out when the issue is fixed."
-# `h3` adds the HTTP/3 suites (tests/h3_*), which no run compiled before.
+# The native run includes the HTTP/3 suites in tests/h3_*.
 # `testing` adds the in-memory network and transport (spec 83 feature 04).
-runs = ["", "h3", "testing"]
-clippy-runs = ["", "testing"]
 wasm = "enforce"
 wasm-runs = ["--no-default-features --features rpc"]
 # Spec 70 feature 128: the rpc wasm build is at zero warnings, and the gate
@@ -969,6 +779,7 @@ wasm-deny-warnings = true
 # The `device` feature builds the kqueue poller and the utun device that only
 # exist on macOS. Without `device`, the macOS code is not compiled.
 macos-runs = ["", "device"]
+windows-runs = [""]
 # The default run covers the Windows `sleepyinstant` clock backend. `device`
 # builds the Unix tun and poller code only, so Windows runs the default set.
 
@@ -1003,7 +814,6 @@ wasm = "off"
 
 # The web feature enables the host calls used by both WebAssembly fixtures.
 [packages.foundation_wasm]
-clippy-runs = ["", "web"]
 clippy-deny-warnings = true
 
 [packages.wasm-tests]
@@ -1047,14 +857,6 @@ wasm = "off"
 [packages.foundation_openapi]
 clippy-deny-warnings = true
 
-[packages.foundation_codegen]
-runs = ["", "javascript"]
-clippy-runs = ["", "javascript"]
-
-[packages.foundation_wasm_ui]
-runs = ["", "tasks,build-hook"]
-clippy-runs = ["", "tasks,build-hook"]
-
 [packages.foundation_codegentools]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
@@ -1077,9 +879,6 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #529: Unix-only fd and socket code does not compile. Remove this opt-out when the issue is fixed."
 
-[packages.foundation_sandbox_release]
-runs = [""]
-
 [packages.foundation_sandbox]
 # The contract compiles on every target. `control` and `firecracker` are the
 # default features. The control-plane tests need the `testing` helpers and run
@@ -1089,26 +888,9 @@ runs = [""]
 # `Provider` facade (spec 77 feature 06).
 # The operator, guest, and Worker use distinct build profiles.
 # Test the supported combinations on their execution targets.
-# The generated Firecracker API groups give this package 38 features. An
-# unrestricted powerset needs about 2^38 combinations, and Cargo Hack builds
-# that complete list in memory before the first check. The 16 GB runner then
-# kills Cargo with signal 9 (#1561). Bound the depth to one: the powerset
-# checks each feature alone, and the named profiles below check the supported
-# feature interactions. The bound excludes the all-features run.
-#
-# `cli` only adds clap. A profile with `cli` and no command role has no
-# subcommands, so it does not compile. `native-lan` and `native-wireguard`
-# compile alone: their transport helpers are gated on the operator CLI role
-# that reads them. The named profiles check all three features with the roles
-# that use them.
-powerset = true
-powerset-depth = 1
-powerset-exclude = ["cli"]
-# The test step keeps its named runs. A depth-one test powerset would run the
-# suite for every feature and exceed the 60-minute package timeout.
-powerset-steps = ["clippy"]
 wasm = "enforce"
 wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql", "--no-default-features --features control,host-registry-do-sql"]
+# A bare command-line feature has no command role. Each run selects the matching role.
 runs = [
     "",
     "slave",
@@ -1116,6 +898,7 @@ runs = [
     "slave cli testing",
     "cli provider testing",
     "operator-cli testing",
+    "worker-publication-service native-lan testing",
     "installer",
     "control managed-oauth deployment-registry-files deployment-registry-db-tests host-registry-db-tests",
     "cloudflare testing",
@@ -1141,8 +924,8 @@ clippy-deny-warnings = true
 # no Firecracker program or no `mkfs.ext4` (issues #994 and #996). Windows keeps
 # the contract, control and CLI runs: the import needs Docker and the image store
 # is Unix only.
-macos-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli", "deployment-registry-files deployment-registry-db-tests"]
-windows-runs = ["", "testing", "cli testing", "operator-cli testing", "installer", "cloudflare testing", "deployment-registry-files deployment-registry-db-tests"]
+macos-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli", "deployment-registry-files deployment-registry-db-tests", "worker-publication-service native-lan testing"]
+windows-runs = ["", "testing", "cli testing", "operator-cli testing", "installer", "cloudflare testing", "deployment-registry-files deployment-registry-db-tests", "worker-publication-service native-lan testing"]
 
 [packages.foundation_event_stream]
 # The shared subscription core is the Cloudflare Worker surface, so it must

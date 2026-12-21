@@ -1,5 +1,7 @@
 use super::*;
-use foundation_sandbox::host_client::personal_access::ManagedAccessCredentials;
+use foundation_sandbox::host_client::personal_access::{
+    ManagedAccessCredentials, PersonalAccessRegistration,
+};
 use foundation_sandbox::host_client::{
     HostCredentialStore, HostCredentials, HostIdentity, HostName, HostRegistry, NamedHostError,
     RegisteredHost, SandboxRoute,
@@ -114,6 +116,8 @@ fn sign_in_and_renewal_use_the_supplied_host_registry_and_private_store() {
                 name.clone(),
                 ENDPOINT.to_owned(),
                 HostIdentity::new([6; 32]),
+                &personal_key(),
+                false,
                 grant,
             )
             .await
@@ -159,12 +163,16 @@ fn only_an_owner_uses_the_saved_access_grant_at_the_workers_grant_endpoint() {
             let registry = Registry::default();
             let name = "personal".parse::<HostName>().unwrap();
             private
-                .register(
+                .register_personal(
                     &registry,
-                    name.clone(),
-                    ENDPOINT.to_owned(),
-                    HostIdentity::new([6; 32]),
-                    grant,
+                    PersonalAccessRegistration {
+                        name: name.clone(),
+                        url: ENDPOINT.to_owned(),
+                        identity: HostIdentity::new([6; 32]),
+                        expected_host: &personal_key(),
+                        require_owner: false,
+                        grant,
+                    },
                 )
                 .await
                 .unwrap();
@@ -210,12 +218,16 @@ fn database_sign_in_and_renewal_replace_the_saved_credential_in_place() {
         let private = ManagedAccessCredentials::new(ctx.clone(), store.clone(), http);
         let name = "personal".parse::<HostName>().unwrap();
         let record = private
-            .register(
+            .register_personal(
                 &registry,
-                name.clone(),
-                ENDPOINT.to_owned(),
-                HostIdentity::new([6; 32]),
-                grant,
+                PersonalAccessRegistration {
+                    name: name.clone(),
+                    url: ENDPOINT.to_owned(),
+                    identity: HostIdentity::new([6; 32]),
+                    expected_host: &personal_key(),
+                    require_owner: false,
+                    grant,
+                },
             )
             .await
             .unwrap();
@@ -236,4 +248,13 @@ fn database_sign_in_and_renewal_replace_the_saved_credential_in_place() {
         assert_eq!(store.read(key).await.unwrap().expose(), refreshed.expose());
         assert_eq!(registry.host(&name).await.unwrap(), record);
     });
+}
+
+fn personal_key() -> foundation_sandbox::shared::personal_host::PersonalHostKey {
+    foundation_sandbox::shared::personal_host::PersonalHostKey::new(
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "owner@example.test",
+        "personal",
+    )
+    .unwrap()
 }

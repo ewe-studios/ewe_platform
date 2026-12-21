@@ -239,6 +239,7 @@ pub static WEB_EVENTS: &[(EventId, &str)] = &[
     (EventId::SUBMIT, "submit"),
     (EventId::FOCUS, "focus"),
     (EventId::BLUR, "blur"),
+    (EventId::SCROLL_VIEWPORT, "viewport"),
 ];
 
 /// Base stylesheet for shared node classes.
@@ -247,6 +248,10 @@ pub const CORE_CSS: &str = "\
 .ewe-stack{display:flex;flex-direction:column}
 .ewe-list{display:flex;flex-direction:column}
 .ewe-scroll{overflow:auto}
+.ewe-scroll[data-ewe-viewport]{display:flex;flex-direction:column;gap:0;max-height:var(--ewe-viewport-height);overflow-anchor:none}
+.ewe-scroll[data-ewe-viewport]>*{flex:0 0 var(--ewe-row-height);box-sizing:border-box;min-height:0}
+.ewe-scroll[data-ewe-viewport]::before{content:'';flex:0 0 var(--ewe-before)}
+.ewe-scroll[data-ewe-viewport]::after{content:'';flex:0 0 var(--ewe-after)}
 .ewe-spacer{flex:1 1 auto}
 .ewe-drawing-surface{width:300px;height:150px}
 .ewe-navigation-title,.ewe-sheet-title{font-family:system-ui,sans-serif;line-height:1.2;letter-spacing:-.025em;margin:.3em 0}

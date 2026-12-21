@@ -1,11 +1,20 @@
 # agent_specs progress
 
+Use `.worktrees/sandbox-workstream` on `integration/sandbox-agent-closure` for [#2492](https://github.com/ewe-studios/ewe_platform/pull/2492).
+
+## Direct and project deployment verification on 15 December 2026
+
+The [personal deployment checks](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass on Apple Silicon macOS.
+The first run passed 38 of 39 tests. The corrected request reader fixture passes the focused test and the full 39-test run.
+The demo checks the derived Worker name offline. Its cleanup accepts only a test plane with the expected random suffix.
+Live acceptance, simultaneous creation and separate bearer values remain open under #2462.
+
 13 December 2026 · 88 issues · 30 open · 58 closed · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `fix-personal-grants`. Integrate the current receipts through pull request 2177.
+The following evidence predates the shared checkout.
 The tables use original issue titles from GitHub.
 
-## Current work
+## Earlier work
 
 Apple Silicon installs signed firmware from an operator-only fixture.
 Repeat installation reuses the generation and Alpine boots.
@@ -178,7 +187,7 @@ The Apple Silicon run passes five native configuration checks and one connection
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | The job allows 90 minutes and uses a Cargo cache. Hosted Linux job 150512265136 passed in 24 minutes and 41 seconds. | Review closure against a passing hosted run. |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960), [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | The product test reads `/proc/1/cmdline` directly and the exact test target compiles. The donor proof and Spec 77 both inspect the saved image layer. | Verify the process assertion in the hosted product fixture. |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client documents the four unsupported methods. Its only consumer calls open_exchange. Four transport tests passed on Apple Silicon. | Closed. The documented private client has one consumer. |
-| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | The operator dispatch test imports, lists, runs, and removes an image with fake Docker and sandbox services. | Verify the combined candidate. Issue 2287 tracks manifest command fallback. |
+| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | The operator dispatch test imports, lists, runs, and removes an image with fake Docker and sandbox services. | The combined operator build passes all three command tests and importer cleanup. |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | The local Wrangler stub reproduced the persistent target with a supplied demo name. The patched task passes named, default, and failed-deploy cases. Each named call targets the separate Worker, container, and agent address. | Review closure after integration. |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924), [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | The Docker and Cloudflare driver identities map to their provider identities. Spec 77 names the generated deployment crate. | Review closure. |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | The independent examples use the `dev` feature-check profile. Workspace members still receive the workspace profile. | Closed after checking the standalone Cargo development profile on master. |
@@ -308,14 +317,14 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | --- | --- | --- | --- | --- |
 | [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Open | Authority handoff is on master #2172. Local two-project tests pass. Hosted Access returns HTTP 403 and has no identity providers. | Pass the verified Access principal to named Cloudflare workload handlers |
 | [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Open | Needs hosted proof | Connect named sandbox deploy to Cloudflare workload formats |
-| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Open | Check evidence | Handle initial Workers route propagation after named deployment |
+| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Open | Provider retry, timeout and cancellation pass. Task 05 still requires two hosted owners. | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Closed | GitHub closed the issue. See the linked report for its disposition. | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed | Closed on master | Report the registry stage when a Cloudflare image push times out |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Closed | Closed on master | Two-agent demo can call Create before its control socket accepts requests |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Closed | Closed on master | The Cloudflare demo buffers a control error before applying its limit |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Closed, retired | Closed as obsolete | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Closed | Closed on master | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
-| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Open | Operator flow verified on Apple Silicon | Verify the combined candidate before closure. |
+| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Closed | Operator flow verified on Apple Silicon | All three command tests and importer cleanup pass. |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
 | [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Closed | Closed on master | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
 
@@ -625,7 +634,7 @@ The signed assets are staged in private draft release 481109904. The updated wor
 
 | Issue | Owner | Current state |
 |---|---|---|
-| [#2286](https://github.com/ewe-studios/ewe_platform/issues/2286) | Agent specifications | Apply the pinned formatter to the reactor completion match in a separate change. |
+| [#2286](https://github.com/ewe-studios/ewe_platform/issues/2286) | Agent specifications | The reactor package passes with the fix in `1422e3ed4`. Await merge of #2544. |
 | [#2287](https://github.com/ewe-studios/ewe_platform/issues/2287) | Agent specifications | Verify local image command fallback and cleanup with the operator fixture. |
 | [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) | Tower checks | Verify the published disk packages and the public signed timestamp reader with the sandbox consumer. |
 | [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) | Agent specifications | Verify core and macros together at 0.0.28, and native APIs at 0.0.19. |
@@ -1056,3 +1065,15 @@ Three added regressions cover create ordering, failed reattachment, and cleanup 
 The test snapshot uses the matching driver interface.
 The recovery worker owns the Linux process, socket, and port-release proof.
 [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580)
+
+## Google Cloud recovery on 16 December 2026
+
+The [full suite](../../../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#google-cloud-ownership-recovery-on-16-december-2026) passes all eight tests on macOS at `640170dce`.
+The emulator stops both instances. The simulated provider retains confirmed ownership after a failed write and rollback.
+Issue #2363 awaits the merge of #2544. The separate live check in #2362 remains open.
+
+## Pinned formatter on 16 December 2026
+
+The pinned formatter from 20 September 2026 passes the package checks for #2273, #2283 and #2286 at `640170dce`.
+On master `8c1d9cbe6`, the reactor check rejects the completion match and test import order.
+The other checks reject the wire adapter and Worker storage imports outside the original reports.

@@ -18,6 +18,8 @@ use crate::host_client::HostName;
 use crate::native::deploy::{cloudflare_on_native_host, CloudflareAccount, CloudflareDeployment};
 use crate::native::workload::{DeployFiles, DeployInput, DeployProgress, DeployRequest};
 use crate::shared::ids::SlaveName;
+use crate::shared::personal_host::PersonalHostKey;
+use crate::shared::task_history::{TaskEvidence, TaskOperation, TaskStep};
 use crate::shared::{host::SandboxHost, Secret, CLOUDFLARE_SANDBOX_IMAGE};
 
 /// Deploy a local workload or select a control plane deployment operation.
@@ -57,6 +59,19 @@ pub struct DeployArgs {
 
 #[derive(Debug, Subcommand)]
 enum DeployTarget {
+    /// Remove inactive Worker resources through the registered host.
+    Cleanup {
+        /// The registered host for this workload.
+        #[arg(long)]
+        host: HostName,
+        /// The name of the workload with incomplete cleanup.
+        #[arg(long)]
+        name: SlaveName,
+        /// Abandon this pending receipt after its provider upload settles.
+        #[arg(long)]
+        abandon_receipt: Option<crate::shared::ids::SandboxId>,
+    },
+
     /// Read a published workload service through its saved host.
     Fetch {
         /// The registered host for this workload.
@@ -78,9 +93,15 @@ enum DeployTarget {
 
     /// Publish a Worker and a container from prepared artifacts.
     Cloudflare {
-        /// Worker and container application name.
+        /// Name of the personal control plane.
         #[arg(long, default_value = "ewe-sandbox")]
         name: String,
+        /// Exact owner email of the new control plane.
+        #[arg(long)]
+        email: String,
+        /// Override the configured Cloudflare account for this creation.
+        #[arg(long)]
+        account_id: Option<String>,
         /// JavaScript entry of the prebuilt Worker module bundle.
         #[arg(long)]
         worker_main: PathBuf,
@@ -137,79 +158,87 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
     }
-    let (name, worker_main, guest_image, token_file, program_runtime) = match args.target {
-        None => return deploy_workload(task, args).await,
-        Some(DeployTarget::Fetch { host, name, path }) => {
-            return fetch_workload(task, host.as_ref(), &name, path).await;
-        }
-        Some(DeployTarget::Cloudflare {
-            name,
-            worker_main,
-            guest_image,
-            token_file,
-            program_runtime,
-        }) => (name, worker_main, guest_image, token_file, program_runtime),
-        Some(DeployTarget::Project { command }) => return project::run(task, command).await,
+    let (name, email, account_id, worker_main, guest_image, token_file, program_runtime) =
+        match args.target {
+            None => return deploy_workload(task, args).await,
+            Some(DeployTarget::Fetch { host, name, path }) => {
+                return fetch_workload(task, host.as_ref(), &name, path).await;
+            }
+            Some(DeployTarget::Cleanup {
+                host,
+                name,
+                abandon_receipt,
+            }) => {
+                return cleanup_workload(&task, &host, &name, abandon_receipt).await;
+            }
+            Some(DeployTarget::Cloudflare {
+                name,
+                email,
+                account_id,
+                worker_main,
+                guest_image,
+                token_file,
+                program_runtime,
+            }) => (
+                name,
+                email,
+                account_id,
+                worker_main,
+                guest_image,
+                token_file,
+                program_runtime,
+            ),
+            Some(DeployTarget::Project { command }) => return deploy_project(task, command).await,
+        };
+    let account_id = match account_id {
+        Some(id) => id,
+        None => required_env("CLOUDFLARE_ACCOUNT_ID")?,
     };
+    let identity =
+        PersonalHostKey::new(&account_id, &email, &name).map_err(TaskError::operation)?;
     let account = CloudflareAccount {
-        id: required_env("CLOUDFLARE_ACCOUNT_ID")?,
+        id: identity.account().to_owned(),
         token: Secret::new(required_env("CLOUDFLARE_API_TOKEN")?),
     };
     let host = SandboxHost::from_ctx(task.context()).map_err(TaskError::operation)?;
     let files = task.require::<NativeFs>()?;
-    #[cfg(unix)]
-    {
-        use foundation_nativeapis::shared::vfs::VfsFileType;
-
-        let metadata = files
-            .stat_path_async(token_file.clone())
-            .await
-            .map_err(|_| input("cannot read the sandbox token file"))?;
-        if metadata.file_type != VfsFileType::Regular || metadata.permissions & 0o077 != 0 {
-            return Err(input("use a private sandbox token file with mode 0600"));
-        }
-    }
-    let bytes = files
-        .read_file_prefix_async(
-            token_file.clone(),
-            host.config.artifact_limits.max_error_message as u64,
-        )
-        .await
-        .map_err(|_| input("cannot read the sandbox token file"))?;
-    let sandbox_token = std::str::from_utf8(&bytes)
-        .map_err(|_| input("the sandbox token file is not UTF-8"))?
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .trim();
-    if sandbox_token.is_empty() {
-        return Err(input("the sandbox token file is empty"));
-    }
+    let sandbox_token = read_sandbox_token(
+        &files,
+        &token_file,
+        host.config.artifact_limits.max_error_message as u64,
+    )
+    .await?;
     let worker_main = files
         .canonicalize_path_async(worker_main)
         .await
         .map_err(|_| input("cannot open the Worker entry module"))?;
     let program_runtime = read_program_runtime(&files, program_runtime).await?;
     let env = task.require::<TaskEnv>()?;
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let ctx =
+        super::task_history::start_local(task.context(), &limits, None, TaskOperation::Provision)
+            .await?;
     let result = cloudflare_on_native_host(
-        task.context(),
+        &ctx,
         account,
         CloudflareDeployment {
-            name,
+            identity,
             worker_main,
             image: ContainerImage::LocalImage(guest_image),
-            sandbox_token: Secret::new(sandbox_token),
+            sandbox_token,
             program_runtime,
         },
     )
     .await
-    .map_err(TaskError::operation)?;
+    .map_err(TaskError::operation);
+    super::task_history::finish(&ctx, result.is_ok()).await?;
+    let result = result?;
     let image = result
         .container_tags
         .first()
         .ok_or_else(|| input("the deployment has no guest image"))?;
     let command = format!(
-        "agent_sandbox create cloudflare container --image {} --connect {} --token-file {}",
+        "ewe_sandbox create cloudflare container --image {} --connect {} --token-file {}",
         quote(CLOUDFLARE_SANDBOX_IMAGE),
         quote(&result.worker_url),
         quote_path(&token_file),
@@ -224,6 +253,50 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         .map_err(TaskError::operation)
 }
 
+async fn deploy_project(task: TaskContext, command: project::ProjectCommand) -> TaskResult {
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let operation = match command {
+        project::ProjectCommand::List { .. }
+        | project::ProjectCommand::Show(_)
+        | project::ProjectCommand::Address(_) => TaskOperation::List,
+        _ => TaskOperation::Register,
+    };
+    let ctx = super::task_history::start_local(task.context(), &limits, None, operation).await?;
+    let result = project::run(TaskContext::new(ctx.clone()), command).await;
+    super::task_history::complete_result(&ctx, result).await
+}
+
+async fn read_sandbox_token(
+    files: &NativeFs,
+    path: &Path,
+    maximum: u64,
+) -> Result<Secret, TaskError> {
+    #[cfg(unix)]
+    {
+        let metadata = files
+            .stat_path_async(path.to_path_buf())
+            .await
+            .map_err(|_| input("cannot read the sandbox token file"))?;
+        if metadata.file_type != VfsFileType::Regular || metadata.permissions & 0o077 != 0 {
+            return Err(input("use a private sandbox token file with mode 0600"));
+        }
+    }
+    let bytes = files
+        .read_file_prefix_async(path.to_path_buf(), maximum)
+        .await
+        .map_err(|_| input("cannot read the sandbox token file"))?;
+    let sandbox_token = std::str::from_utf8(&bytes)
+        .map_err(|_| input("the sandbox token file is not UTF-8"))?
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim();
+    if sandbox_token.is_empty() {
+        return Err(input("the sandbox token file is empty"));
+    }
+    Ok(Secret::new(sandbox_token))
+}
+
 async fn fetch_workload(
     task: TaskContext,
     host: Option<&HostName>,
@@ -234,19 +307,70 @@ async fn fetch_workload(
         return Err(input("supply a path within the workload service"));
     }
     let limits = crate::shared::limits::SandboxLimits::default();
-    let client = crate::cli::hosts::client(task.context(), &limits)
+    let ctx = super::task_history::start(
+        task.context(),
+        &limits,
+        host,
+        Some(name),
+        TaskOperation::Fetch,
+    )
+    .await?;
+    let result = fetch_tracked(&TaskContext::new(ctx.clone()), host, name, path, &limits).await;
+    super::task_history::complete_result(&ctx, result).await
+}
+
+async fn fetch_tracked(
+    task: &TaskContext,
+    host: Option<&HostName>,
+    name: &SlaveName,
+    path: String,
+    limits: &crate::shared::limits::SandboxLimits,
+) -> TaskResult {
+    let client = crate::cli::hosts::client(task.context(), limits)
         .await
         .map_err(TaskError::operation)?;
+    let route = client
+        .saved_workload_route(host, name)
+        .await
+        .map_err(TaskError::operation)?;
+    let selected = route
+        .saved
+        .as_ref()
+        .ok_or_else(|| input("the workload has no saved selection"))?;
+    crate::native::task_history::record_step(
+        task.context(),
+        TaskStep::Read,
+        Some(if path == "/" {
+            TaskEvidence::WorkloadRoot {
+                selected: selected.id.clone(),
+            }
+        } else {
+            TaskEvidence::SandboxTarget {
+                id: selected.id.clone(),
+            }
+        }),
+    )
+    .await
+    .map_err(TaskError::operation)?;
     let request = crate::shared::container::PortRequest {
         method: "GET".to_owned(),
         path,
         headers: Vec::new(),
         body: Vec::new(),
     };
-    let response = client
-        .workload_fetch(host, name, request)
+    let response = route
+        .session
+        .provider
+        .workload_fetch(selected.id.clone(), request)
         .await
         .map_err(TaskError::operation)?;
+    write_workload_response(task, response).await
+}
+
+pub(super) async fn write_workload_response(
+    task: &TaskContext,
+    response: crate::shared::container::PortResponse,
+) -> TaskResult {
     if !(200..300).contains(&response.status) {
         return Err(TaskError::operation(std::io::Error::other(format!(
             "the workload service returned HTTP {}",
@@ -259,6 +383,53 @@ async fn fetch_workload(
         let bytes = bytes.map_err(TaskError::operation)?;
         output
             .write(OutputStream::Stdout, &bytes)
+            .await
+            .map_err(TaskError::operation)?;
+    }
+    Ok(())
+}
+
+async fn cleanup_workload(
+    task: &TaskContext,
+    host: &HostName,
+    name: &SlaveName,
+    abandon_receipt: Option<crate::shared::ids::SandboxId>,
+) -> TaskResult {
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let ctx = super::task_history::start(
+        task.context(),
+        &limits,
+        Some(host),
+        Some(name),
+        TaskOperation::Cleanup,
+    )
+    .await?;
+    crate::native::task_history::record_step(
+        &ctx,
+        TaskStep::Cleanup,
+        abandon_receipt
+            .clone()
+            .map(|receipt| TaskEvidence::Receipt { receipt }),
+    )
+    .await
+    .map_err(TaskError::operation)?;
+    install_worker_deployer(&ctx, &limits);
+    let client = crate::cli::hosts::client(&ctx, &limits)
+        .await
+        .map_err(TaskError::operation)?;
+    let pending =
+        crate::native::workload::cleanup_worker(&ctx, &client, host, name, abandon_receipt)
+            .await
+            .map_err(TaskError::operation);
+    super::task_history::finish(&ctx, pending.is_ok()).await?;
+    let pending = pending?;
+    let output = &task.require::<TaskEnv>()?.output;
+    for receipt in pending {
+        output
+            .write(
+                OutputStream::Stdout,
+                format!("Pending Worker receipt {receipt}\n").as_bytes(),
+            )
             .await
             .map_err(TaskError::operation)?;
     }
@@ -315,11 +486,20 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         None,
         args.timeout,
     );
-    let client = crate::cli::hosts::client(task.context(), &limits)
+    let context = super::task_history::start(
+        task.context(),
+        &limits,
+        request.host.as_ref(),
+        Some(&request.name),
+        crate::shared::task_history::TaskOperation::Deploy,
+    )
+    .await?;
+    let client = crate::cli::hosts::client(&context, &limits)
         .await
         .map_err(TaskError::operation)?;
     let staging = task.require::<WorkloadStorage>()?.0.clone();
-    let context = task.context().fork();
+    context.store(task.cancellation().clone());
+    install_worker_deployer(&context, &limits);
     context.store(worker_builder(
         source.root().to_path_buf(),
         staging.root().to_path_buf(),
@@ -339,12 +519,17 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
             eprintln!("ewe_sandbox: sent {total} bytes, waiting for activation");
         }
         DeployProgress::Sending { .. } => {}
+        DeployProgress::WorkerReserved { receipt } => {
+            eprintln!("ewe_sandbox: reserved Worker receipt {receipt}");
+        }
         DeployProgress::Activating(step) => eprintln!("ewe_sandbox: activation {step:?}"),
     });
     let result =
         crate::native::workload::deploy(&context, &client, files, request, limits, progress)
             .await
-            .map_err(TaskError::operation)?;
+            .map_err(TaskError::operation);
+    super::task_history::finish(&context, result.is_ok()).await?;
+    let result = result?;
     let output = match result.service_address {
         Some(address) => format!("{}\n{address}\n", result.id),
         None => format!("{}\n", result.id),
@@ -354,6 +539,30 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         .write(OutputStream::Stdout, output.as_bytes())
         .await
         .map_err(TaskError::operation)
+}
+
+pub(super) fn install_worker_deployer(
+    ctx: &foundation_context::Ctx,
+    limits: &crate::shared::limits::SandboxLimits,
+) {
+    use crate::host_client::NamedHostError;
+    use crate::native::workload::WorkerLocalDeployment;
+    use crate::project_deploy::workload_provider::WorkerWorkloadDeployer;
+    use crate::shared::error::SandboxError;
+    use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
+
+    let http = crate::native::deploy::deployment_http_client(limits);
+    let deployer = WorkerWorkloadDeployer::new(http, WranglerOutputLimits::default());
+    ctx.store(WorkerLocalDeployment::new(deployer, |_| {
+        required_env("CLOUDFLARE_API_TOKEN")
+            .map(Secret::new)
+            .map_err(|_| {
+                NamedHostError::Sandbox(SandboxError::Io {
+                    op: "read the local Cloudflare credential".into(),
+                    message: "CLOUDFLARE_API_TOKEN is required".into(),
+                })
+            })
+    }));
 }
 
 fn worker_builder(
@@ -414,6 +623,12 @@ impl foundation_deployment_cloudflare::deploy::CommandRunner for WorkerCommands 
                 let mut command = Command::new(spec.program);
                 command
                     .args(spec.args)
+                    .env_remove("CLOUDFLARE_API_TOKEN")
+                    .env_remove("CLOUDFLARE_API_KEY")
+                    .env_remove("CLOUDFLARE_EMAIL")
+                    .env_remove("CF_API_TOKEN")
+                    .env_remove("CF_API_KEY")
+                    .env_remove("CF_API_EMAIL")
                     .stdin(Stdio::null())
                     .stdout(Stdio::piped())
                     .stderr(Stdio::null());

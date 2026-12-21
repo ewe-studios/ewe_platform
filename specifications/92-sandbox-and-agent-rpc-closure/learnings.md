@@ -1879,7 +1879,7 @@ At 30 days, the two versions cost approximately USD 0.1184 before test operation
 ## First ownership write in Google Cloud provisioning
 
 The test-state guard retains files that exist on failure.
-The Google Cloud provider first saves ownership after provisioning.
+Before the repair, the Google Cloud provider first saved ownership after provisioning.
 If this save and direct rollback both fail, the guard has no durable record to retain.
 [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks the provider fix.
 
@@ -1916,3 +1916,275 @@ Do not use an explicit destructor, because it can unload libkrun before its depe
 The private runtime test proves dynamic dependency loading with loader variables cleared.
 No static libkrun archive was available for the Apple Silicon static link path.
 The separate Dark Tower run verifies the same seven-file source patch on Linux x86_64.
+
+## Docker index verification for feature 17
+
+An index can contain both required architectures but refer to different images.
+Compare each index entry with the digest from the producer for that architecture.
+Hash the verified index bytes to get the digest for the release catalog.
+The producer disables provenance attestations so each upload supplies a single platform manifest.
+
+### Installed agent capability check
+
+A guest that runs a shell command does not prove that the installed agent can answer a request.
+Start the agent from the Firecracker catalog image before libkrun can register the same name.
+Use loopback and a simulated model credential to request capabilities without a model provider.
+The guest mounts writable temporary storage even when the root disk is read-only.
+Check the response status and body. A model name in a response header cannot satisfy the probe.
+
+## Release verification on master
+
+The index tests check that each image digest matches its producer.
+The tests use local data. A full installation check still needs a signed catalog and matching guest files.
+
+## Candidate inputs on 16 December 2026
+
+The old draft source takes external preset inputs. Its build has no preset disks or image records.
+The manual package workflow skips the protected Cloudflare upload and the combined preset catalog.
+A valid signing session cannot supply those files. All inputs must match one revision.
+
+## Docker Hub staging on 16 December 2026
+
+The existing build image uses a public repository.
+The preset needs a separate private repository. Verify its visibility before setting the release destination.
+Manual runs can push each native image when the destination exists.
+The protected release step combines both image references.
+
+## Runtime compatibility on 16 December 2026
+
+The Arch Linux build needs version 2.44 of the GNU C Library.
+The Ubuntu 24.04 image supplies version 2.39.
+Build with the pinned Ubuntu image and run the model check inside the target container before upload.
+An explicit empty array in the client test reports any unexpected database calls.
+
+## Provider test checks
+
+The live provider test needs the model trait in scope even when the test does not run.
+The Mac build uses a command-specific compiler cache version. This lets the native build find the installed compiler wrapper.
+
+## Image manifest checks
+
+The container image digest includes each line ending.
+The Windows checkout added a carriage return before each line feed.
+The test now uses the same bytes on all systems.
+
+## Native image verification
+
+The native Arm64 builder in Kiri uses a Linux compiler cache wrapper.
+The Mac wrapper cannot run inside that container. A command-specific setting preserves the shared host configuration.
+Check each child digest in the remote image index after upload.
+
+## Block range reads
+
+The Cloudflare object metadata does not carry the response body.
+Use the object body stream after checking for a missing object.
+Limit the stream to the requested length. Report a short range separately from a missing object.
+
+## Worker startup time
+
+The original timeout also measured the first optimized compilation.
+Prepare the Worker before the test starts. Keep the runtime readiness deadline unchanged.
+
+## Native cloud test selection
+
+The existing live workflow exercises the web service backend. The native client needs an independent selector and certificate bundle.
+A skipped test can exit successfully. Record the two owned key version states before accepting a live result.
+
+## Recovery from retained key service state
+
+The file store keeps a lock next to the resource directory.
+The first replay check rejects this valid layout before it reaches the fake provider.
+Check the lock type, owner, length and permissions. Reject unknown entries.
+Remove the lock only after the provider confirms that the original record is absent.
+
+## Rename checks
+
+The implementation commit changes the negative example in scenario B6 along with the package references.
+Compare negative examples with the original goal table after a package rename.
+
+The original files in both formatter reports already pass. Check each full package with the pinned formatter.
+A method chain in the wire adapter and imports in the Worker storage module still fail on the candidate.
+
+The public version 6 catalog and Worker archive come from the same signed release.
+The local capability check needs no model provider credential.
+
+A successful update of one unrelated package does not test the security update for the workspace.
+The linked operator requires the prepared Firecracker and utility crate paths before Cargo can resolve dependencies.
+The unmodified upstream source lacks the local patches.
+
+## Reactor formatting on 16 December 2026
+
+The pinned formatter orders the channel import before the shared pointer import in the lost-read test.
+It also removes the trailing comma after the empty cancellation arm.
+
+## Provider fixture on 16 December 2026
+
+A zero processor limit rejects the request before root validation. One virtual processor lets the test reach the expected root error.
+
+## Signed installation guide on 16 December 2026
+
+The installer needs a file path, a trusted public key and an explicit tag.
+Sending its contents directly to Bash loses the path to the public key.
+The former site path returns status 404. The current site still serves an earlier installer.
+A successful installation from a release archive alone does not verify the website.
+
+## Registry package verification on 16 December 2026
+
+The package dry run builds the archive against registry dependencies. Workspace tests alone can use a local method before its release.
+The nested example and test locks do not select packages for the signed Sandbox release.
+
+## Public website on 16 December 2026
+
+The privileged installer checks each parent of its package directory. The runtime home uses mode 0700.
+Use separate package and binary directories under the root-owned prefix. Keep the runtime home and jail private.
+
+The registry build verifies the published dependency versions together. The earlier grouped test results do not provide a separate count for each adapter version.
+
+## Cloudflare deployment archive on 16 December 2026
+
+The generated module requires the shared client feature. Each adapter also needs its own client group.
+A workspace build can use generated source that differs from the published archive at the same version.
+Check the generated request alias and the edit request type together before changing package versions.
+
+The registry build compiles the client crates before the deployment adapter. A later adapter failure can identify a separate request type mismatch.
+
+## Public Linux sample on 16 December 2026
+
+[Run 49704645862](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) verifies the released guest and kernel.
+Firecracker returns `Hello from the sandbox.`
+The privileged installer checks package directory ownership. Separate the package paths from the private home and keep its permissions.
+
+## Two-agent Firecracker check on 16 December 2026
+
+The [failed hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49700324346/job/153095795665) sent the example directory to Docker.
+Cargo needs the root workspace to resolve inherited settings. Export tracked workspace inputs from the selected commit.
+The disk builder starts a guest to add files. Configure the jail before building the disk.
+Bind the empty storage directories before installation writes assets.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+
+## Linux libkrun and stable Cargo on 16 December 2026
+
+The [hosted reader build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707480764) loads nightly compiler settings from mise.
+Stable Cargo rejects these settings before compilation. Install the checksum-verified protocol compiler separately.
+Use the release toolchain for the linked operator.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Registry compatibility on 16 December 2026
+
+Withdrawing a package prevents new selections. It leaves existing lockfiles unchanged.
+Check both the registry index and each tracked lockfile before closing a compatibility report.
+The strict catalog reader has a separate version line.
+
+The Worker creation request and the edit request previously shared a generated type.
+Changing the creation schema can rename the type used by edits and responses.
+Check the request bytes and assignments to existing public types in the same consumer.
+
+## Firecracker build libraries on 16 December 2026
+
+The build script links the shared system call filter library. The static operator needs the archive.
+Check both paths before compiling the linked operator.
+
+## Cloudflare package checks on 16 December 2026
+
+A workspace test uses the local generated clients. An extracted package resolves published dependencies.
+The same deployment source can pass all workspace tests and fail archive compilation.
+A consumer that passes a group object between two clients detects a split in their shared type versions.
+
+## Partial ownership on 16 December 2026
+
+A list of confirmed versions alone cannot distinguish a rejected second request from a lost response.
+The original provider also kept both versions in memory until the last write.
+When that write and cleanup failed, a new client found no record and sent no cleanup request.
+Reserve the record first. Record the next intent with the confirmed version.
+A persistent storage failure can prevent confirmation from reaching disk. Keep the earlier intent and report the errors.
+
+The hosted client job and the provider suite exercise different boundaries.
+The provider suite verifies that stopping one emulator leaves a second instance available.
+The hosted client job checks communication with the emulator.
+
+The linked operator needs generated manifests before Cargo can read its local dependencies.
+A prepared checkout can pass the locked dependency check while a clean update stops before resolution.
+
+## Published type names on 16 December 2026
+
+The first request in a group can change when one operation receives its own type.
+Keep the published name of the shared type for the remaining operations.
+Cargo needs the real source targets for dependency resolution. Copying only the manifests does not prepare a clean checkout.
+
+## Authentication profiles on 16 December 2026
+
+The native route fixture checks the relying party domain during startup. The standard server-test profile skips this initialization.
+
+## Compile conditions on 19 December 2026
+
+The Worker entry feature controls the only caller of the personal host helper.
+Runtime Access settings cannot remove an unused function from a build.
+The sandbox package also has distinct failures in test compilation, naming, function length and formatting.
+Run 50254630647 shows why a single profile cannot verify the package.
+
+## Worker build verification on 19 December 2026
+
+The no-default build reproduces the unused helper failure. The default build includes its caller.
+The Mac toolchain linker cannot load its compiler library. The Homebrew WebAssembly linker builds the offline fixture.
+Use the repository package recipe for strict Clippy. Its dependency exclusion keeps the separate drawing warning in #2557 outside this check.
+
+## Sandbox feature checks on 19 December 2026
+
+The status test dispatches an in-memory request. The same executor as the container contract keeps it available without the optional pool.
+Extracting the identifier logic alone leaves the opening function above the line limit.
+The router helper preserves the order of service registration and the direct container calls.
+The pinned formatter reproduces all 43 formatting-only changes. The package checks also require explicit conversion of a test index.
+
+## WebAssembly network clock
+
+The native clock uses the standard instant type. The WebAssembly clock uses a distinct instant type.
+Both the data plane and its callers must use the clock abstraction to keep the deadlines compatible.
+
+## Artifact cache feature selection
+
+The Firecracker feature can build without the control feature. The previous fallback method always returned an empty result.
+Selecting the lookup at compile time keeps the native path and removes the unused method receiver.
+
+## Deployment test dependencies
+
+The deployment features omit the optional control test module. A registry test can supply its own host interfaces.
+The Access setup helper needs the same feature condition as its only test.
+
+## Independent operator test
+
+The operator includes image verification without the optional image test module on macOS.
+A private directory inside the package keeps each corruption test independent of other feature selections.
+
+## Linux guest authentication
+
+The Mac excludes the native authentication module when only `guest-services` is active. Linux includes it.
+The old helper returns the input context without using its receiver. The guest can forward the context directly after authentication.
+
+## Cloudflare publisher naming
+
+The new recovery path uses a deployment object and a deployment state. Their old names differ by one letter.
+The strict lint check rejects the names in multiple profiles. The publisher name now identifies its role.
+
+## Provisioning test setup
+
+The command profile includes the interruption test. The narrower deployment profile excludes it.
+A separate helper prepares the upload steps and keeps the test below the function length limit.
+
+## Linux profile coverage
+
+The Linux guest build and the command profile expose different lint failures.
+The final Linux run includes the guest, operator, installer and Cloudflare profiles. It needs no warning exceptions.
+
+## Shared Cloudflare proof boundaries
+
+The same-name workload check verifies both saved owner routes and independent cleanup.
+Agent model completion needs a separate proof through the agent service.
+Use separate agent storage and deterministic model routes for both projects.
+See the [personal agent prerequisites](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
+
+The native paired runner uses each disposable Worker's saved owner profile and verifies its exact Access application.
+Distinct model replies check routing. The exact prompt and answer history check upstream state isolation.
+The local paired proof sends a second turn through one owner and checks that both sessions can be removed.
+[Paired personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)

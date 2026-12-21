@@ -3,7 +3,7 @@
 /// Creates and drops a sender/receiver pair, then joins again.
 /// Proves the bus survives endpoint churn.
 ///
-/// Run: cargo run -p foundation_nativeapis --features ipc --example ipc_rejoin
+/// Run `cargo run -p foundation_nativeapis --features ipc --example ipc_rejoin`.
 #[cfg(all(target_os = "linux", feature = "ipc"))]
 fn main() {
     use foundation_nativeapis::ipc::{

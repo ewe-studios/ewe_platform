@@ -160,13 +160,13 @@ impl DesktopControl {
 
     /// Invoke a named tap action when the owned surface can accept the request.
     ///
-    /// Returns false if the surface is waiting for another reply.
+    /// A local reload stays available while a remote action waits for a reply.
     ///
     /// # Errors
     /// The surface has no action registry or the named control cannot receive a tap.
     pub fn try_invoke(&mut self, name: &str) -> Result<bool, DesktopError> {
         self.with_surface(|surface, window, cx| {
-            if surface.pending {
+            if surface.pending && !is_reload(surface, name) {
                 return Ok(false);
             }
             let (reference, event) = named_tap(surface, name)?;
@@ -191,6 +191,9 @@ impl DesktopControl {
                 return Ok(None);
             }
             let (reference, event) = named_tap(surface, name)?;
+            if is_reload(surface, name) {
+                return Err(failure("A local reload has no remote action reply"));
+            }
             let held = arm_reply_hold(surface)?;
             surface.activate(reference, event, window, cx);
             Ok(Some(held))
@@ -309,7 +312,7 @@ impl DesktopControl {
     /// # Errors
     /// The owned window is closed.
     pub fn is_dark(&mut self) -> Result<bool, DesktopError> {
-        self.with_surface(|_, window, _| Ok(super::dark_appearance(window)))
+        self.with_surface(|surface, window, _| Ok(surface.is_dark(window)))
     }
 
     /// Send Enter to the current focus through the window event handler.
@@ -390,6 +393,50 @@ impl DesktopControl {
         })
     }
 
+    /// Request a new catalog from the current live server.
+    ///
+    /// # Errors
+    /// The window has no active live subscription.
+    pub fn reload_catalog(&mut self) -> Result<(), DesktopError> {
+        self.with_surface(|surface, _, _| {
+            surface
+                .live
+                .as_ref()
+                .ok_or_else(|| failure("No live subscription"))?
+                .reload()
+        })
+    }
+
+    /// Read the public destination from the mounted reload button.
+    ///
+    /// # Errors
+    /// The window has no active live subscription or no valid destination.
+    pub fn live_route(&mut self) -> Result<String, DesktopError> {
+        self.with_surface(|surface, _, _| {
+            let handle = surface
+                .live
+                .as_ref()
+                .ok_or_else(|| failure("No live subscription"))?;
+            super::LiveDesktopRoute::current(surface.view.root(), &handle.button)
+                .map(|route| route.as_str().to_owned())
+                .ok_or_else(|| failure("No public route on the reload button"))
+        })
+    }
+
+    /// Read the current live generation. The first catalog is generation one.
+    ///
+    /// # Errors
+    /// The window has no active live subscription.
+    pub fn live_generation(&mut self) -> Result<u64, DesktopError> {
+        self.with_surface(|surface, _, _| {
+            surface
+                .live
+                .as_ref()
+                .map(|handle| handle.generation)
+                .ok_or_else(|| failure("No live subscription"))
+        })
+    }
+
     fn with_surface<T>(
         &mut self,
         use_surface: impl FnOnce(
@@ -420,6 +467,13 @@ fn focus_handle<'a>(surface: &'a Surface, node: &DesktopNode) -> Option<&'a gpui
         .or_else(|| surface.focus.get(&node.id()))
 }
 
+fn is_reload(surface: &Surface, name: &str) -> bool {
+    surface
+        .live
+        .as_ref()
+        .is_some_and(|live| live.button == name)
+}
+
 fn named_tap(surface: &Surface, name: &str) -> Result<(String, EventInput), DesktopError> {
     if surface.core.is_none() {
         return Err(failure("The desktop surface has no action registry"));
@@ -427,7 +481,9 @@ fn named_tap(surface: &Surface, name: &str) -> Result<(String, EventInput), Desk
     let (reference, event) = named(surface, name)?
         .tap_action()
         .ok_or_else(|| failure("The named control has no tap action"))?;
-    if !surface.is_mounted() || !surface.modal_focus.allows(event.node_id) {
+    if (!surface.is_mounted() && !is_reload(surface, name))
+        || !surface.modal_focus.allows(event.node_id)
+    {
         return Err(failure(
             "The named tap action is outside the active surface",
         ));

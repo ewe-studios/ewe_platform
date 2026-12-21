@@ -346,7 +346,6 @@ fn split_click(
 }
 
 #[valtron_test]
-#[ignore = "Requires an installed Chromium browser"]
 async fn latest_input_follows_the_value_only_in_its_original_view() {
     let ctx = media_route::context();
     let server_ctx = ctx.clone();

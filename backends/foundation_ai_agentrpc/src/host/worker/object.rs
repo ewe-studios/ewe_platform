@@ -27,6 +27,7 @@ use crate::core::registry::{
 };
 use crate::core::service::AgentRpcService;
 use crate::error::{AgentRpcError, AgentRpcResult};
+use crate::host::storage::{AgentStoreProvider, DeploymentStore};
 use crate::host::worker::config::{ServeLimits, WorkerHostConfig};
 use crate::host::worker::do_client::FORWARDED_PRINCIPAL_HEADER;
 use crate::host::worker::serve::{
@@ -38,6 +39,7 @@ use foundation_ai::agentic::KvMemoryStore;
 use foundation_ai::types::SessionId;
 use foundation_auth::client_auth::{AuthMethod, ForwardedPrincipalAuth, Principal};
 use foundation_compact::ids::Id;
+use foundation_compact::SendWrapper;
 use foundation_connectrpc::{Interceptor, Router};
 use foundation_connectrpc_auth::ClientAuthInterceptor;
 use foundation_context::Ctx;
@@ -49,13 +51,15 @@ use foundation_errstacks::ErrorTrace;
 use foundation_http::shared::app::HttpApp;
 use foundation_http::wasm::bridge::cf::CfHttpApp;
 use foundation_http::wasm::serve_cf::CfServe;
+use foundation_sandbox::shared::personal_host::PersonalHostKey;
+use worker::wasm_bindgen::{JsCast, JsValue};
 
 /// The Durable Object binding of the history archive.
 pub const ARCHIVE_BINDING: &str = "AGENT_RPC_ARCHIVE";
 
 /// The table of the instance records. One DO holds one instance, but the scope
 /// key keeps two owners apart.
-pub const INSTANCE_TABLE: &str = "agent_instances";
+pub use crate::host::storage::INSTANCE_TABLE;
 
 /// The Worker var that enables the test-only reset endpoint.
 pub const TEST_RESET_VAR: &str = "AGENT_RPC_TEST_RESET";
@@ -83,6 +87,7 @@ impl SessionStores for DoStores {
 
 /// The built parts of the object, once per DO isolate.
 struct AgentInner {
+    ctx: Ctx,
     app: CfHttpApp,
     limits: ServeLimits,
     registry: Arc<LocalInstanceRegistry<DoStores>>,
@@ -96,6 +101,7 @@ pub struct AgentInstanceObject {
     env: worker::Env,
     ctx: Ctx,
     inner: Mutex<Option<Arc<AgentInner>>>,
+    plane: Option<PersonalHostKey>,
     /// Whether the instance records of this object are already restored.
     restored: AtomicBool,
     /// Whether the test-only reset endpoint is enabled.
@@ -115,9 +121,14 @@ impl AgentInstanceObject {
             env,
             ctx,
             inner: Mutex::new(None),
+            plane: None,
             restored: AtomicBool::new(false),
             test_reset,
         }
+    }
+
+    pub(super) fn bind_plane(&mut self, key: PersonalHostKey) {
+        self.plane = Some(key);
     }
 
     /// The Durable Object state that this object owns.
@@ -148,7 +159,8 @@ impl AgentInstanceObject {
         {
             return Ok(inner);
         }
-        let built = Arc::new(build(&self.state, &self.env, self.ctx.clone()).await?);
+        let built =
+            Arc::new(build(&self.state, &self.env, self.ctx.fork(), self.plane.as_ref()).await?);
         let mut slot = self
             .inner
             .lock()
@@ -227,7 +239,7 @@ impl AgentInstanceObject {
             .map_err(|error| worker::Error::RustError(format!("the request: {error:?}")))?;
         let response = inner
             .app
-            .dispatch(self.ctx.fork(), incoming)
+            .dispatch(inner.ctx.fork(), incoming)
             .await
             .map_err(|error| worker::Error::RustError(format!("dispatch failed: {error:?}")))?;
         // Connect already applies the encoding in the response headers.
@@ -252,54 +264,66 @@ impl AgentInstanceObject {
 }
 
 /// Build the parts of one Durable Object.
-async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcResult<AgentInner> {
+async fn build(
+    state: &worker::State,
+    env: &worker::Env,
+    ctx: Ctx,
+    plane: Option<&PersonalHostKey>,
+) -> AgentRpcResult<AgentInner> {
     let config = WorkerHostConfig::from_bindings(env)?;
     install_archive_sealer(env, &ctx, &config);
-    let sql = DoSqlStore::new(
-        Arc::new(WorkerDoSql::new(state.storage().sql())),
-        "agent_rpc",
-    );
-    sql.init_schema()
-        .await
-        .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-    sql.execute(
-        &format!(
-            "CREATE TABLE IF NOT EXISTS {INSTANCE_TABLE} (\
-             scope TEXT NOT NULL, \
-             name TEXT NOT NULL, \
-             model TEXT NOT NULL, \
-             session_id TEXT NOT NULL, \
-             system_prompt TEXT, \
-             max_tokens INTEGER, \
-             temperature REAL, \
-             created_ms INTEGER NOT NULL, \
-             turns INTEGER NOT NULL, \
-             text_delivery TEXT NOT NULL DEFAULT 'delta', \
-             PRIMARY KEY (scope, name))"
-        ),
-        &[],
-    )
-    .await
-    .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-    let columns = sql
-        .query(
-            &format!("SELECT name FROM pragma_table_info('{INSTANCE_TABLE}')"),
-            &[],
+    let sql = if let Some(key) = plane {
+        let principal = env
+            .var("AGENT_RPC_LOCAL_PRINCIPAL")
+            .map_err(|_| AgentRpcError::Config("missing agent principal".into()))?;
+        let provider = AgentStoreProvider::new(
+            ctx.fork(),
+            key.clone(),
+            &principal.to_string(),
+            Arc::new(WorkerDoSql::new(state.storage().sql())),
         )
-        .await
-        .map_err(|error| AgentRpcError::Storage(error.to_string()))?
-        .collect_all()
-        .await
         .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-    let mut has_delivery_column = false;
-    for column in columns {
-        let name = column
-            .get_by_name::<String>("name")
+        let pair = provider
+            .initialize()
+            .await
             .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-        has_delivery_column |= name == "text_delivery";
-    }
-    if !has_delivery_column {
-        sql.execute(
+        let records = pair.repository().clone();
+        ctx.store(pair);
+        records
+    } else {
+        let records = DoSqlStore::new(
+            Arc::new(WorkerDoSql::new(state.storage().sql())),
+            "agent_rpc",
+        );
+        records
+            .init_schema()
+            .await
+            .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+        records
+    };
+    if plane.is_none() {
+        crate::host::storage::create_instances(&sql)
+            .await
+            .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+        let columns = sql
+            .query(
+                &format!("SELECT name FROM pragma_table_info('{INSTANCE_TABLE}')"),
+                &[],
+            )
+            .await
+            .map_err(|error| AgentRpcError::Storage(error.to_string()))?
+            .collect_all()
+            .await
+            .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+        let mut has_delivery_column = false;
+        for column in columns {
+            let name = column
+                .get_by_name::<String>("name")
+                .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+            has_delivery_column |= name == "text_delivery";
+        }
+        if !has_delivery_column {
+            sql.execute(
             &format!(
                 "ALTER TABLE {INSTANCE_TABLE} ADD COLUMN text_delivery TEXT NOT NULL DEFAULT 'delta'"
             ),
@@ -307,8 +331,8 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
         )
         .await
         .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
+        }
     }
-
     let catalog = crate::host::worker::entry::build_catalog(env, &config, &ctx).await?;
 
     let mut registry_config = config.registry.clone();
@@ -330,7 +354,10 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
     let registry = Arc::new(registry);
     let registry_trait: Arc<dyn InstanceRegistry> = registry.clone();
 
-    let service = Arc::new(AgentRpcService::new(
+    let state = SendWrapper::new(
+        <worker::worker_sys::DurableObjectState as AsRef<JsValue>>::as_ref(state.as_raw()).clone(),
+    );
+    let service = AgentRpcService::new(
         registry_trait,
         Arc::clone(&catalog),
         registry_config,
@@ -338,7 +365,22 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
         vec!["connect".into(), "grpc-web".into()],
         vec!["forwarded-principal".into()],
         "worker-do",
-    ));
+    )
+    .with_turn_spawner(Arc::new(move |future| {
+        let state: worker::worker_sys::DurableObjectState = (*state).clone().unchecked_into();
+        let (start, registered) = futures::channel::oneshot::channel();
+        let promise =
+            wasm_bindgen_futures::future_to_promise(std::panic::AssertUnwindSafe(async move {
+                if registered.await.is_ok() {
+                    future.await;
+                }
+                Ok(JsValue::UNDEFINED)
+            }));
+        let rejected = || AgentRpcError::Inference("cannot schedule the accepted turn".into());
+        state.wait_until(&promise).map_err(|_| rejected())?;
+        start.send(()).map_err(|_| rejected().into())
+    }));
+    let service = Arc::new(service);
     let interceptor: Arc<dyn Interceptor> = Arc::new(ClientAuthInterceptor::new(Arc::new(
         ForwardedPrincipalAuth::new(),
     )));
@@ -356,6 +398,7 @@ async fn build(state: &worker::State, env: &worker::Env, ctx: Ctx) -> AgentRpcRe
         limits: limits.clone(),
     });
     Ok(AgentInner {
+        ctx,
         app: CfHttpApp::from_app(app),
         limits,
         registry,

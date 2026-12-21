@@ -68,9 +68,7 @@ pub(crate) async fn firecracker_default_root_with_progress(
 ) -> SandboxResult<PathBuf> {
     use crate::shared::driver::CreateArtifact;
 
-    let host = SandboxHost::from_ctx(ctx)?;
-    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone())
-        .with_limits(host.config.artifact_limits.clone());
+    let store = ArtifactStore::for_host(ctx.clone()).await?;
     let arch = GuestArch::host();
     let Some(progress) = progress else {
         store.firecracker_kernel(arch).await?;
@@ -143,7 +141,7 @@ pub(super) async fn prepare_firecracker_artifact(
             }
             ArtifactUpdate::Ready(path) => (CreateArtifactStage::Ready, Some(path)),
             ArtifactUpdate::Progress(ArtifactProgress::Unpacking | ArtifactProgress::Building) => {
-                continue
+                continue;
             }
         };
         progress
@@ -571,6 +569,34 @@ impl std::fmt::Debug for ArtifactStore {
 }
 
 impl ArtifactStore {
+    /// Select the artifact cache for this host.
+    ///
+    /// The native control plane uses the canonical cache of its verified pair.
+    ///
+    /// # Errors
+    /// Returns an error if the host or its required native binding is unavailable.
+    #[cfg(feature = "control")]
+    pub async fn for_host(ctx: Ctx) -> SandboxResult<Self> {
+        let root = crate::native::storage::NativeDeploymentManager::from_ctx(&ctx)?
+            .open()
+            .await?
+            .cache_files()
+            .root()
+            .to_owned();
+        Ok(Self::new(ctx, root))
+    }
+
+    /// Select the standalone artifact cache in an artifact-only build.
+    ///
+    /// # Errors
+    /// Returns an error if the standalone host configuration is unavailable.
+    #[cfg(not(feature = "control"))]
+    pub fn for_host(ctx: Ctx) -> std::future::Ready<SandboxResult<Self>> {
+        let store =
+            SandboxHost::from_ctx(&ctx).map(|host| Self::new(ctx, host.config.cache_dir.clone()));
+        std::future::ready(store)
+    }
+
     /// A store over `cache_dir`.
     ///
     /// The store uses the filesystem from `ctx` and the supplied cache path.
@@ -937,6 +963,24 @@ impl ArtifactStore {
         self.ctx
             .get::<NativeFs>()
             .ok_or_else(|| SandboxError::HostNotConfigured.into())
+    }
+
+    #[cfg(feature = "control")]
+    async fn verified_cache_files(&self) -> SandboxResult<Option<NativeFs>> {
+        if let Some(host) = self.ctx.get::<SandboxHost>() {
+            let pair = crate::native::storage::NativeDeploymentManager::from_ctx(&self.ctx)?
+                .open()
+                .await?;
+            let cache = pair.cache_files();
+            if cache.root() != self.root && host.config.cache_dir != self.root {
+                return Err(invalid(
+                    "cache directory",
+                    "the artifact store is outside the verified native cache",
+                ));
+            }
+            return Ok(Some(cache.clone()));
+        }
+        Ok(None)
     }
 
     /// The timer of the injected environment.

@@ -20,4 +20,4 @@ A missing native kind fails the contract for that control.
 The GPUI test platform dispatches keyboard, pointer, and accessibility actions without opening a desktop window.
 Live assistive technology and microphone input require separate checks.
 
-See the [Settings catalog](../../stories/02-choose/catalog.md) and the [Forms catalog](../../stories/03-enter/catalog.md).
+See the [Settings catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/catalog.md) and the [Forms catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/catalog.md).

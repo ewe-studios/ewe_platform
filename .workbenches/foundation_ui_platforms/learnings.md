@@ -1,5 +1,512 @@
 # Findings
 
+## Attachment behavior on 20 December 2026
+
+The Gallery keeps eight fixed Composer examples. Retry shows one notification. Remove shows none.
+The scroll overlay needs the width of its parent. A wider overlay moves the first file outside the visible row.
+The pointer can land on a tooltip target after horizontal scrolling. Move it to the heading before checking the hidden state.
+The Base workflow changes a real draft. Removal during retry must prevent a late result from restoring the file.
+The Composer row must scroll horizontally. Reducing chip widths to show every example would hide this behavior.
+
+## AlertDialog evidence on 20 December 2026
+
+The full Kit page shows seven groups and part of Keyboard. Separate captures show all ten open prompts.
+Each prompt measures 448 logical pixels across. The Update footer has a gray row inside a white margin.
+The permission message uses three lines. The 22.5 pixel line height and eight-pixel header gap reproduce the Kit height.
+The overlay and footer checks measure filled areas and individual border strips.
+The local drafts group four focus transitions in one test.
+Use a new prompt for each transition. Check its starting focus before sending the key.
+
+## Alert measurements on 20 December 2026
+
+Measure the clear space between banner edges separately from the distance between two lines of text.
+Vertical padding changes that text distance. The clear space stays at eight pixels.
+The native acceptance driver reads the controls. The simulated driver also measures frame bounds.
+At 390 points, long titles need an ellipsis. Wrap the membership line separately to keep it inside the card.
+The native app embeds its theme. A theme change requires a desktop rebuild.
+
+## Accordion behavior on 20 December 2026
+
+The first group opens one answer at a time. The second group keeps unrelated answers open.
+Check the settled layout with reduced motion. Test animation separately with a controlled clock.
+Opening the size menu with Enter must focus the selected item before an arrow key moves focus.
+
+## Kit coverage on 20 December 2026
+
+The review includes 33 rows that cite local test drafts. Confirm published tests before reporting coverage.
+A reference image establishes the expected appearance only. Compare the running example and record its state.
+The previous Accordion test checks three rows. It cannot prove that two groups keep separate answers open.
+
+## Browser test selection on 20 December 2026
+
+Rust skips each test with an ignore attribute even when Chrome is available.
+The Explorer harness starts its own local server and uses a separate browser profile for each test.
+Local mode also needs a web build. Prepare the normal application and the overlap fixture before the suite.
+The server joins its thread during cleanup. Move this operation off the executor so pending requests can finish.
+The browser tests retain their executor. The native overlap checks need a separate process.
+Open Stories before choosing the concurrent list. The initial catalog hides that entry.
+Build the browser runtime from the same sources as Explorer. The older builder lacks the portable drawing operation.
+The Settings catalog uses “Product updates”. The Settings page uses “Change product updates”.
+
+## Android bindings and strict Clippy checks
+
+The accessibility service returns 1505 nodes in 75 milliseconds. Filter the snapshot by window and role before reading individual control names.
+Preserve duplicate checks. A successful scroll request does not prove movement. The Alert driver measures displacement after wheel input.
+
+The first discovery pass can return an empty tree before the view is ready. Test recovery after a failed lookup.
+A successful native window lookup does not establish that the application exposes its controls.
+
+The ten local Tabs registrations each use a fresh browser session. The published grouped test checks the same outcomes in one session.
+The grouped test checks focus after every pointer action.
+
+The renderer draws a square center and clipped edges for a rounded portrait. Measure the full painted face and inspect each visible edge.
+The gallery uses a separate ellipsis. The shared component can show a numeric count when its caller requests one.
+
+Compare the same tracing cases on the original and changed sources. The same 18 cases fail on both builds.
+The local tracing probe reports an input or output error. A passing compiler check cannot prove runtime support.
+
+A watcher record can start at an unaligned address. Read the header only when the full record fits.
+Reject an incomplete name before advancing the buffer. Reject negative file offsets before conversion.
+
+The browser validates the frame before it attaches the document. At that time the document has no window.
+Use the host window for observation. Send viewport events only for a compatible browser surface.
+Leave space for the complete card footer when the browser scrolls to an action on a narrow screen.
+
+The field must ignore an older reply during editing. This change alone preserves the text but leaves incorrect results.
+Send the newest pending query after the previous response updates the action state.
+
+The mount example needs a Linux platform condition as well as a feature condition. Its setup does not mount a file system.
+Issue #2711 tracks the missing example operation.
+
+A single insert for all file chunks can exceed the database parameter limit. A failed insert after deletion can lose data.
+The writer now updates chunks and file metadata in one transaction. Each statement uses a fixed number of parameters.
+
+Some draft tests exist only in the local checkout. The component review identifies them without links to unpublished files.
+A shared example can need a sequence of actions. History needs undo and redo checks. Touch selection needs input on a touch surface.
+
+A seek before the start of the file can wrap to a large positive offset. Check signed addition before updating the position.
+Test the cursor and file content after the error.
+
+The older file watcher receives incompatible path types from notify 9. The new search package uses the compatible watcher.
+The updated host parser allows one git2 version. The search adapter preserves the existing case and time budget behavior.
+
+The compiler checks whether the storage operation can move between threads. This check exceeds the default depth in the key store tests.
+The test crate now matches the depth of the related tests. Production settings stay the same.
+
+The hosted jobs report formatting separately from build and lint failures. Check each package from the same revision as the proposed changes.
+
+The update to syn 3 mixes incompatible syntax types in foundation_macros. The workspace uses syn 2.0.119 again.
+Issue #2702 tracks the migration prerequisites. The Select test reaches the compiler limit through nested asynchronous operations.
+The protocol now uses the same return type for both observation methods.
+
+Web Authentication uses the issuer domain for the relying party identifier and keeps the full origin for validation.
+The rejection tests must initialize their own runtime. The acceptance profile optimizes only Argon2. This preserves password settings and test deadlines.
+The Kit examples use 15 pixels of left padding and 16 pixels of right padding. Equal padding adds one pixel to each frame.
+
+The native checkbox and switch bypassed the shared tooltip trigger. Bind hover events when the host builds each control.
+Check keyboard focus and pointer actions separately. A successful click does not prove correct placement.
+
+Authentication declares 19 features. Some features enable others. The old planner runs 47,600 combinations for each step.
+A separate feature can return through a default feature or another alias. Check all dependencies before building the combined group.
+
+A hidden browser tab can suspend animation callbacks. Check readiness from the test host.
+The software graphics test needs the same adapter for the renderer and the canvas.
+The stream offset needs decimal digits in both fields. The earlier parser checks only the byte position.
+A concurrent test can take a port between selection and use. Keep the listener open.
+
+The offline response can arrive between the pointer press and release.
+Replacing the entire gallery then removes the target of the click. Update only the named status and notification elements.
+
+The retry timer needs the clock that the task context provides. Store the context with the deadline.
+The peer certificate test needs a selected provider even when the package disables its default features.
+
+The sandbox removes its temporary container before it publishes the tag. Wait for the tag before verification.
+The browser needs an explicit lifetime only in its Mac constructor.
+The spin mutex remains usable after a panic. The standard mutex reports a poisoned lock.
+The Hetzner deployment operations require the generated client. Enable the client with the deployment tests.
+
+Cargo workspace data can exceed the size of one compiler message.
+Read the report in chunks. Check the command result before using the parsed data.
+The Todo test must create the parent directory before it requests a temporary directory.
+
+The web example has a separate lockfile. Changes to Explorer dependencies can require updates in both lockfiles.
+Run the Firecracker preparation step before the nested lockfile check.
+
+Git can skip patch paths inside a nested source copy. The first Explorer test run used the earlier renderer.
+Compare the source files with the staged files before testing. Rebuild the test binary with the verified sources.
+
+The input formatter uses two class helpers only when the components feature is active.
+Apply the same feature condition to these helpers. The default build alone misses this problem.
+The browser behavior check compares the manifest with the runtime. Both must include the inline reveal action.
+
+The Android generator finds the first mismatch in DrawingCommand.kt.
+Regenerate all nine files before you check the result.
+On this Mac, the template compiler cannot resolve the registry link for uniffi_bindgen.
+A local compiler wrapper resolves the package path. The project keeps its configured Cargo storage.
+The drawing serializer writes each mark before its commands. Both writes need the same error handling.
+The desktop editor shares the text layout with pointer and keyboard controls.
+Keep that layout when you split the row renderer into smaller functions.
+The native code keeps two local lint expectations. One converts a display position to the precision of the display.
+The other keeps the asynchronous greeting interface that the platforms share.
+
+## Read-only Find and Decorations
+
+The [Decorations reference](design/explorer-review/reference/states/kit-editor-decorations.png) measures 1600 by 1200 pixels.
+At this size, text starts at 350 and the first line has its center at 219.
+The marks start at 279 and 1569. The right mark follows the edge of the field.
+At 953 points, the description uses two lines. Its height changes from 21 to 42 points.
+The field moves down 21 points. The text stays 19 points below the top of the field.
+The first line therefore has its center at 240. Keep the description visible.
+The renderer draws a frame with four edges. Check each edge and its position.
+Compare the icon centers in points. The Mac capture uses two pixels per point.
+The search tests check the actual painted colors and the count for each filter.
+
+## Compare the editor with the reference
+
+A final line break creates an empty entry when the comparison splits text at every newline.
+The numbered source has 64 lines. Check the last number and the four changes separately.
+The first Editor run measures a width of 400 points. The reference width is 854 points.
+The detail view applies the ordinary field width limit to the code surface.
+Give each editor the available space and keep the toolbar outside the scrolling source.
+A drag to the end of 72 can select only 7 when the pointer position falls inside the last digit.
+Use the nearer edge of the character. Verify the selection and the position of the caret after typing.
+The signed field update changes the value in place. The Options control keeps its original signed action.
+
+## Desktop width and page layout
+
+The [prototype](design/gallery/desktop-review-proposal.html) defines the navigation. The Kit captures show the component examples.
+The native desktop host originally shares one width threshold between navigation and grid layout.
+A 728-point window hides the sidebar and wordmark. A detail view also replaces the card grid.
+Use a separate navigation threshold. Check the actual window width and route before comparing the result.
+
+## Button focus and activation
+
+The Button example shows Info in the second icon position. Loading changes the symbol and blocks activation.
+The [keyboard requirements](stories/02-button/features/03-story.md#pointer-and-keyboard-checks-that-still-need-live-evidence) keep Loading in the tab order.
+Only Disabled prevents a new focus request. A permanent spinner cannot represent all three states.
+The desktop host normally uses a tap handler to identify a button that accepts focus.
+
+## Related story checks
+
+The updated list example starts in French. The product updates example starts in English.
+One shared document carries the French label Bouton into the next case.
+Open a new document per panel. Check the same panel title before and after the related story.
+A correct route does not establish whether that story demonstrates the right control.
+
+## Feature examples and visual evidence
+
+A link from a feature to an acceptance file hides the complete example from the reader.
+Keep the example with its rule. Link the check back to that section.
+A screenshot of Settings shows the General page. It cannot establish where keyboard focus moves after Reveal Auto Update.
+A shared screenshot identifies the parent page. Check the named component before using that image as evidence.
+
+The Carousel reports a local origin for the viewport. The input driver needs window coordinates.
+Use the scroll handle to find the window position before comparing the border or clicking a projected control.
+
+## Headless input and rendering
+
+The Foundation desktop simulator can check named controls without a visible window.
+The Carousel example creates one configurable control named `carousel-items`. Its opening check expects six independent sections.
+Renaming one control cannot supply the required sections.
+
+Kit supports offscreen rendering through `HeadlessAppContext` and a Metal renderer.
+The cached story and test libraries require different Rust compilers. Build both with the same compiler and the `test-support` feature.
+A simulated key press checks application behavior. Use a native window to check operating system focus and input delivery.
+
+## Separate a reference image from an input check
+
+The archived Carousel image measures 1,600 by 1,200 pixels. The live window uses two pixels per point.
+Matching the pixel count alone changes the layout. Locate each control relative to the visible cards.
+The guard stops input when the window moves or loses focus. Record each successful action separately.
+
+The Foundation Date Picker example requires Confirm. Kit closes the range picker after the second valid selection.
+Separate fixtures preserve both expectations.
+
+## Check both example forms
+
+The original check detects a Scenario before the first Rule. It misses a Scenario Outline in the same position.
+The broader check finds ten more blocks in eight files. BarChart contains one such block.
+Use the same pattern for both the placement check and the example parser.
+A descriptive heading must match the action and outcome that the example actually checks.
+
+## Separate gallery captions from details
+
+Welcome stores the three theme frames in its feature directory. DataTable uses the same files.
+The two stories need all three links. Check the files once and verify both sets of links.
+Four stories repeat a gallery image to show a detail. A detail cannot replace the original captioned image.
+The Chart comparison already links two original frames. Repeating them in its reference list counts each frame twice.
+
+## Kit navigation and specification checks on 19 December 2026
+
+Start the existing KitGalleryReview executable with the exact story name as its first argument.
+Start a separate process for each page. Check the title before sending input.
+For example, Editor Diff opens directly. Selecting Both on left moves the original gutter and preserves the marks on line 10.
+
+The gallery compiler expands each row into a separate case. Include the input in the title to distinguish rows.
+Use a Gherkin document string for multiline tooltip text. The compiler expands the line breaks in the example values.
+
+The original visual inventory covers 138 light and dark captures. The state directory adds 41 files with separate dimensions.
+The 87 Kit icons describe shapes. Each screenshot supplies the placement and color.
+The lock check reports two differences per changed feature. Count distinct paths when reporting affected files.
+
+## Correct six Kit interaction records
+
+Folding hides only the inner lines. The closing brace stays visible. Import wrapping depends on the window width.
+The Replace shortcut opens Find in a read-only pane. It cannot enable replacement.
+Visitors shows independent values. Only Visitors by Device stacks the four device values.
+A mouse drag and a wheel gesture use different rules for equal distances.
+
+## Review forty gallery headings and the Editor tabs
+
+The first scan ignores state images and separate example files. Input Group alone has twelve more sections in examples.rs.
+A heading match cannot prove a user action. Reveal jump button exposes Latest. Only Latest returns to message 18.
+
+## Acceptance scenarios for three gallery pages
+
+A panel can point up while it sits below a button. Record the panel and pointer positions separately.
+
+## Popover placement and two dismissal examples
+
+The Popover message describes a preferred direction. The measured pane edges determine the visible result. Restore button also restores the original help text.
+
+## Open country list and lower gallery examples
+
+The Select menu omits country codes. The field retains the code. Scrolling reveals four Shimmer examples below Play once. Still images cannot establish timing.
+
+## Select size and keyboard observations
+
+The first framework supplies the reported value. The phone prefix can change independently while the regular fields stay disabled.
+
+## Combobox popup and keyboard observations
+
+A disabled choice can have a keyboard highlight. The pinned list can show three checks and one chosen name. Read the trigger and checks separately.
+
+## Editor matching and read-only controls
+
+Whole Word keeps both arrows visible at zero matches. The accessibility tree omits those buttons. Use the image for their dimmed appearance.
+
+## Kit chart captions and repeated data
+
+Kit uses Automotive for both statement footers. The annual revenue comparison uses all months. Its December tooltip uses one month.
+
+## Circular and radar chart details
+
+The first Chart image shows an unfinished sweep. Only Plan Mix keeps deliberate gaps. Review Grades keeps six dots after hover ends.
+
+## Live Editor and Editor Diff interactions
+
+Find changes the available height in one pane. Vertical scrolling still follows the same source line in both panes.
+Closing Find returns the two change marks to the same height.
+
+## Live Kit readings for the chart families
+
+A hidden axis label does not remove its candle. The June 6 candle remains readable between printed dates.
+Some tooltips use exact counts while their bar labels use rounded thousands.
+
+## Button and Icon at the same window width
+
+The custom button fixes the target width. The toolbar still determines the heart drawing size.
+A 24-pixel target alone gives no evidence of an 18-pixel drawing.
+
+## Observed right pane minimum
+
+Compact right moves the divider 100 pixels in the live Mac window. Reset restores the starting position.
+The Icons combobox uses single selection even though its renderer can describe a count.
+
+## Menu alternatives and example values
+
+A single menu can mix options, separators and commands. Read all alternatives in source order.
+Chart uses the unrounded monthly values to calculate the percentage.
+
+## Kit menus, chart names and live focus return
+
+Menu entries, chart series and portrait names can differ from visible headings.
+Read nested menus and distinguish the visible sender from the avatar name.
+
+## Nested layout and time boundaries
+
+Read the displayed label and measure the drag separately. Bottom grows to about 199 pixels in the recorded window.
+The focus walkthrough lost its desktop connection. The initial viewport is measured and later focus steps follow source order.
+
+## Kit display details and shared settings
+
+The Label mask hides three values together. The search text stays visible.
+Two privacy switches share the same wording but keep separate values.
+
+## Live Calendar, Pagination, Radio and Rating examples
+
+An unavailable date can hold the keyboard position while a different date stays selected.
+A star can change color on hover while its reported value stays off.
+
+## Kit data views and scrolling
+
+The visible range can include clipped rows. Record the range and a legible row together.
+The two invoice tables differ in both column count and row count.
+
+## Chart rows at four panel widths
+
+Each group starts on a new row. Count the six separators separately.
+At 608 pixels, the two Orders cards have different widths.
+
+## Desktop Inspector, window layers and shared editing examples
+
+Malformed JSON preserves the selected style. An unknown Rust method can coexist with valid changes.
+Issue #2610 tracks the stale Inspector diagnostic after Reset. Touch measurements come from Kit source only.
+
+## Color selection and shared control references
+
+The empty color field adds its hexadecimal preview after a color becomes available. This changes the panel height.
+A blue preview can coexist with a red selection until the user accepts a new color.
+
+## Shared controls and exact Command searches
+
+The stock query “a” returns nine matches. The initial visible rows omit the final two until scrolling.
+The speech button, compact level strip and full-width wave use separate scales. The active speech details come from source only.
+
+## Correct the LineChart reference images
+
+Monthly Revenue uses bars. Monthly Recurring Revenue uses a line and a separate data series.
+Use the plot, title and measure together when selecting an image.
+
+## Kit action results and initial values
+
+A stored value can exceed the number of visible cells. The custom code example supplies six digits and displays four.
+A message handler alone does not establish a visible menu choice. The delayed submenu exposes three numbered items.
+
+## Exact example text in 35 Kit features
+
+A screenshot of a populated field does not show its empty prompt. A custom command row can display a different label from its search key.
+The Kit story supplies both distinctions.
+
+## Chart card order and pointer results
+
+A repeated title can identify different plots. Page Views reverses direction between cards 17 and 21.
+The Visitors tooltip gives each series separately. The upper boundary shows their sum.
+
+## Live observations for all 84 Kit pages
+
+Scrolling changes screen coordinates. Compare centers within each row and record the window size and scroll position.
+On Button, the six horizontal centers stay fixed during loading. Only the two end controls use open rings.
+Avatar changes the distance between face centers when the size changes. Fixed examples retain their size.
+
+## Avatar groups, Bubble and Breadcrumb
+
+The upper portrait group takes six entries and displays three. The lower group takes eleven and displays five before the marker.
+The two groups have different total widths. Center each group separately.
+
+## Shell motion and theme filtering
+
+Kit uses different rules for displayed color digits and equality. Compare all four rounded channels for value filtering.
+The Shell motion card has a fixed example price. The two quote boards share changing prices.
+
+## Nested artwork and interaction sequences
+
+Some examples use additional files for their symbols. Read the shared composer and the nested examples before counting the drawings.
+A position shared by several tab strips can select different labels. Dynamic Tabs keeps a separate selection.
+
+## Gallery controls and drawn examples
+
+Radio exposes six controls. The earlier reading lost the controls after a secondary action.
+A click on Express delivery preserves Yearly. The keyboard labels have no separate actions.
+The calendar centers five-week months vertically beside a six-week month.
+
+## Live gallery review
+
+The named Menu preview restores access to the gallery. A Menu search can select NativeMenu. Read the selected row before recording results.
+The Edit buttons move left when the result appears. The first context region shares the new check position.
+
+## Original icon previews
+
+A drawing can occupy less space than its control. Measure the control, drawing box and visible strokes separately.
+The Button example uses two different moving shapes in the same row.
+
+## Menu choices and state
+
+The short scrollable menu shows the same total as the long one. Count its five choices independently.
+The two full native menus share Word Wrap. The smaller Share menu has no such choice.
+
+## Text boundaries and grouped data
+
+The visible letters occupy less space than the control. Use the image measurements for label placement and the control dimensions for activation.
+A partial text reading can lose the first letter of List. Direct image review preserves the correct title.
+Veum Group occurs twice in the same List image. The industry, price and percentage distinguish the rows.
+The country choices use consecutive letter groups. Åland Islands separates two groups with the heading A.
+
+## Check the visible state and the control value independently
+
+The Mac accessibility tree reports a boolean value for All files when the image shows a dash.
+The visible mark distinguishes a partial selection from a complete selection.
+For Editor Diff, both text areas expose all four changed lines. The plain Editor opens one text area under Code.
+Kit spring response times describe how movement feels. Fixed durations describe when an animation ends.
+
+## Search and destination
+
+A title search can select a longer title first. The sidebar preserves the gallery order.
+For example, searching for Editor first displays Editor Diff. Clicking Editor displays the standalone editor.
+The component picker clears the sidebar filter on confirmation. Clicking a sidebar row retains that filter.
+Theme selection previews the highlighted theme before confirmation. Escape restores the starting theme.
+
+## Kit gallery evidence on 16 December 2026
+
+The number of supplied items can differ from the number on screen.
+Avatar supplies six portraits to the upper group. Its default limit displays three.
+The lower row displays five portraits and a separate ellipsis.
+
+The Button example sets its Info loading state twice. The final toolbar value controls its appearance.
+The resting image shows Info. The Close drawing has two diagonal strokes. CircleX adds a surrounding circle.
+
+A selected navigation row alone cannot establish a visible frame.
+The Kit window reported Avatar after a click but returned a blank capture.
+Keep the original Kit images and distinguish source timing from measured motion.
+
+## Window bounds
+
+The Linux accessibility root can omit its dimensions. The window manager supplies client dimensions.
+Use one coordinate system for the target and the window. A positive rectangle alone can describe an offscreen element.
+
+## Desktop route verification
+
+A search field can display the final text while the gallery keeps the old list.
+The native driver needs evidence that the requested card enters the visible window before activation.
+Waiting for each edit helps diagnose the route. It cannot prove that rapid typing works.
+[Issue 2505](https://github.com/ewe-studios/ewe_platform/issues/2505) records the rapid typing failure.
+[Issue 2506](https://github.com/ewe-studios/ewe_platform/issues/2506) records missing examples separately.
+
+## Expected appearance
+
+A valid image link can point to the product under test. The original story check only verifies the path.
+The visual check requires a Kit path, the correct panel and a matching checksum.
+Keep product observations separate from the expected appearance. Mark missing evidence explicitly.
+
+## Story ownership
+
+A source module can provide several controls. A gallery example can use several controls.
+Group each control by its outcome. Keep all three features with that control.
+The Kit revision adds RevealTabFocus to the gallery and reveal_tab_focus to Base.
+
+## Component ownership
+
+The current forms module contains several controls. NumberInput already uses TextInput and two Button instances.
+Count public components separately from source files and demonstration panels.
+
+## Test evidence
+
+The Button check combines disabled behavior with desktop paint checks.
+The input check combines a formatting rule with field property decoding.
+Classify assertions separately. A simulated host can exercise the same user outcome as a phone.
+
+A search check can miss an extra choice when the driver only requests known results.
+Read the complete visible list before checking its contents.
+A display setting alone does not isolate keyboard input. Run one case at a time on an isolated display.
+A setup failure gives no evidence about component behavior.
+Separate displays can share an accessibility service. Give each session a private runtime directory.
+
+## Index
+
+| Identifier | Topic | Unit | Date |
+| --- | --- | --- | --- |
+| [L1](#l1) | Visible selection and locked state | Story 02, Select | 15 December 2026 |
+
 ## 13 December 2026
 
 A source module can export a control, several parts, state, and events.
@@ -374,3 +881,331 @@ Use `/catalog/frame` for the interactive native catalog. The published Android p
 A registered detail and a passing outcome test verify only the exercised behavior.
 A reference section can contain several examples. Dynamic rows can also share one behavior.
 The [coverage checklist](checks/explorer-coverage/README.md) links reference settings and source labels to the audit of each distinct result.
+
+## L1
+
+Checking the stored fruit alone → a wrong label or an open locked picker can pass unnoticed.
+Check both [visible outcomes](checks/explorer-coverage/02-settings.md#select) through the [domain language](WORKBENCH.md#skills).
+
+## Check the target position before desktop input
+
+The native tree includes offscreen cards. The Alert button center was 8,449 pixels down in a 935-pixel window.
+Check the search text and the button center before clicking. A matching name alone does not prove reachability.
+[Rapid typing](https://github.com/ewe-studios/ewe_platform/issues/2505) can still leave the draft and results out of sync.
+
+## Compare the query and visible rows in the same window
+
+Signed Server shows the draft `pear` with Apple and Pear after rapid typing.
+When the driver observes each edit, Apple disappears at `pe`. All four comparison cases pass.
+The default timeout message alone cannot establish that the window closes.
+
+## Separate field rendering from formatting rules
+
+The field integration check reads the decimal variant and precision from the rendered classes.
+The unit tests pass raw values directly to the formatter. They cover valid drafts and rejected inputs.
+
+## Keep the simulated window on its original thread
+
+The simulated desktop window cannot move between threads.
+The desktop registration runs the shared asynchronous Badge scenarios on the thread that owns the window.
+Local and in-process Server each use a fresh fixture.
+
+## Preserve the route before a keyboard action
+
+Avatar restores a portrait after the user returns to the gallery and reopens the panel.
+Check the initials after reopening. Press Enter once. Verify the restored image and the control that keeps focus.
+
+## Keep state changes observable across fresh scenarios
+
+Switch cases reproduce earlier changes during setup. They check the next accepted change against the cumulative count.
+A disabled choice must retain its value and the count after pointer or keyboard input.
+
+## Preserve the initial state across related examples
+
+The first Slider setup reopens Options after locking. All 28 affected cases stop before the intended action.
+The original path opens Options once. The corrected tests verify rejected focus and pointer input before Reset.
+Tabs examples share a selected index. Restore the first choice before checking the next row.
+A test can pass in isolation and still miss a state change from the previous action.
+
+## Compare test names before removing the original functions
+
+The count alone cannot detect an unrelated missing test. Compare the full registration sets.
+The final comparison removes only the 32 original functions. All 655 new checks remain.
+The [job timing review](checks/explorer-test-migration/headless.md#mac-discovery-and-job-budget) separates local execution time from hosted runner capacity.
+
+## Check destination creation before checking exported bytes
+
+An empty buffer can mean that a service creates an empty file. Count each destination creation call.
+An invalid export must return an error, make zero creation calls and write zero bytes.
+A valid export creates the output once and writes 100 data rows in the control case.
+The export service needs the desktop feature. The desktop job can run the service checks without opening a window.
+
+## Preserve test history after a split
+
+A relative link stops working when a migration removes its test file.
+Link historical results to the tested revision. Use a separate link for the current checks.
+
+## Identify the source of a pin label
+
+The desktop driver can find the document text and the visible pin by name.
+The accessibility snapshot lists labels separately. It cannot identify which named control supplies the Pinned label.
+[Issue 2523](https://github.com/ewe-studios/ewe_platform/issues/2523) tracks a lookup for the named control in the rendered tree.
+
+## Check GridLayout placement after a drag
+
+The dashboard shows Ready before a drag and after a drop on an occupied cell.
+That message alone cannot prove that the cards stay separate.
+The desktop driver also reads the positions of both cards. The shared scenario checks their order and separation.
+The renderer check measures the available and occupied targets at two window widths.
+
+## Check a rating change with Enter
+
+The original Rating sequence selects five stars with a pointer before it checks Enter.
+Both simulated delivery modes keep five selected when the driver omits Enter.
+A second case starts at four stars and focuses the fifth star.
+Both modes reject the missing action because the fifth star stays clear.
+[Issue 2524](https://github.com/ewe-studios/ewe_platform/issues/2524) records the gap in the original check.
+
+## Separate Image recovery from file resolution
+
+The Image panel can show the right description while it selects the wrong file.
+The shared scenarios read the visible position and description after each action.
+The renderer checks the source, file availability and accessible names throughout the original navigation sequence.
+The historical desktop fixture uses an in-process service. It cannot establish that signed delivery works.
+
+## Check all rejected Button inputs on one panel
+
+Separate input checks show which activation the control rejects.
+A second check must also preserve the accumulated count after the original sequence.
+The setup tries Enter on Locked and Finish. It then clicks Locked.
+The final click on Finish leaves the count at zero.
+The renderer measures each background after the same rejected inputs.
+
+## Keep the NumberInput setup with the example
+
+Each named action uses the preceding steps as setup. The shared example states the expected value beside the action.
+The desktop driver handles window sizes, redraws and pointer positions.
+For a disabled control, the driver captures the pointer target before it tries to focus the control.
+This preserves the original click position even if the focus attempt changes the layout.
+
+## Distinguish a date draft from the confirmed value
+
+The first endpoint changes the draft. The committed value stays unchanged until confirmation.
+The DatePicker scenarios check the draft, the availability of Confirm and the result after Escape separately.
+The renderer checks the accessible selection for the dates in the open calendar.
+
+## Check the Tree menu after each command
+
+A menu can open correctly the first time and keep state from an earlier command when it opens again.
+The shared setup checks the target and the closed Copy submenu after each reopen.
+The renderer checks the accessible roles after the same commands.
+
+## Keep the date and the event count distinct
+
+An unchanged date alone cannot prove that a disabled day emits no change event.
+The migrated tests preserve their original dates. The specific 4 March example and the event count need separate evidence.
+The Calendar weekday link now uses the revision that contains the original test at the recorded line.
+
+## Share boundary behavior between window sizes
+
+The same Escape action returns focus to the trigger at both widths.
+The desktop fixtures select the window size. The shared example defines the actions and expected focus once.
+The exact position of the bounded and free panes remains a renderer check.
+
+## Check the Sidebar state at the time of measurement
+
+A route can keep its selection when focus moves to another item.
+Check the route and focus independently. The renderer measures the expanded rail on each side.
+These measurements leave the collapsed right rail unchecked.
+
+## Check the opener after each Dialog closes
+
+Escape in the second dialog must return focus to its opener in the first dialog.
+Cancel in the first dialog must return focus to the original opener and keep the draft.
+The desktop integration test checks the host focus order separately.
+
+## Compare Input results in the same build
+
+The older executable confirms the starting behavior. A single build runs the originals with their replacements to establish parity.
+The unit tests keep the decimal and pattern rules. Desktop tests check editing, focus, masking and layout.
+
+## Check the selected record after a sort
+
+Sorting moves a row. Its position cannot identify the selected record.
+The shared checks follow the selected name and mark. The desktop checks read the accessible row.
+The export tests use a memory destination. Native file selection still needs a device check.
+
+## Keep Chart guide values tied to their report
+
+The same navigation steps apply to both years. Each year supplies its own expected values.
+The driver locates the first mark before dismissal. Hover must restore the label that the user first read.
+
+## Preserve the original Button window
+
+The Save fixture sets the window height to 760 pixels. The original Button options use the default height of 900 pixels.
+The fixtures now share the gallery opening steps. Only cases that require a specific size resize the window.
+
+## Distinguish action frames from keyboard input
+
+A frame check reads the file size and verifies that Cancel removes the Share dialog body.
+The simulated keyboard check observes focus after Cancel, Close and Escape.
+The Explorer plan owns the gallery navigation workflow. Story 108 describes market prices.
+
+## Inspect browser frame application after a successful response
+
+The browser removes the old story before it applies the new catalog.
+An unsupported property can stop the replacement after the network request succeeds.
+Check expanded and collapsed state separately. Keep the slider available on web clients that support its properties.
+
+## Compare card labels and story headings separately
+
+The card uses a short title. Opening the card displays a longer heading.
+The translation loop checks each string in its own location.
+
+## Preserve the browser session where state matters
+
+Each single action has its own setup. The translation traversal needs one session to verify state across all four languages.
+The isolation test needs two documents in the same service. A successful retry cannot prove reliable browser shutdown.
+
+## Count registrations by the test target
+
+An integration helper can run from the browser acceptance target. Its directory alone cannot establish which command runs it.
+The review separates the 142 frame registrations from simulated input. It checks the actual feature gates.
+
+## Choose search inputs that still match the intended rows
+
+The component catalog now matches several descriptions for `z`. The term `check` matches Checkbox and Spinner.
+The empty query example uses `~` so one Backspace clears it. The single result example uses `checkbox`.
+
+## Measure the native search field before returning its size
+
+The native search bar stops the application when it receives infinite width.
+The compressed fit gives 393 by 56 points. The expanded fit gives 10,000 by 56 points.
+An explicit width of 320 points stays at 320 points.
+
+## Preserve observations in one Explorer session
+
+A replay that checks input success alone can miss changed results after a related route.
+The Sample route integration tests use the shared steps to read observations after each input in the same session.
+The scoped executor keeps a native desktop session on its owning thread.
+The scroll tests read the restored query, focus and measured position.
+The mixed checkbox replay reads the accepted count, selected files, accessible state and returned focus.
+
+The original and replacement test names identify separate sets. Compare both sets to detect accidental removal of unrelated tests.
+
+## Match the simulator app to the source revision
+
+The installed Local app predates the Japanese label change. A test runner rebuild alone cannot update the app.
+The signed Server route verifies the focused command separately from the catalog return.
+
+## Keep the opening section with the document
+
+A direct language link starts in Stories. A normal catalog link starts in Components.
+The return action preserves the section and language of that document.
+
+## Separate discovery totals from execution totals
+
+Discovery checks the names that the test runner can execute. The last route run executes 624 of the 3,480 registered tests.
+The remaining tests need a full run to establish the total time for the desktop job.
+
+## Use the physical cache path for the fixture generator
+
+The fixture resolves the same cached generator source through its physical path.
+This avoids the relative template error without changing the shared registry link. The general build issue remains open.
+
+## Gallery assignment format
+
+The old table reader returns zero keys after the move to numbered stories.
+The Gallery table gives membership. The earlier Explorer table gives display order.
+Seven controlled changes fail the relevant checks. See [issue 2564](https://github.com/ewe-studios/ewe_platform/issues/2564).
+
+## Apple catalog layout
+
+The initial stack measures every interactive preview before it shows the catalog.
+The native Apple list places each of the 84 cards in its own row.
+One viewport handles scrolling. Search replaces the named list and keeps the field active.
+
+## Editor reference sources
+
+Kit uses a pull request patch for Diff. The two editor stories share a Rust project overview.
+A short project brief cannot verify syntax, line alignment or the navigation between changes.
+The Apple check also records rapid search text loss and the signed Checkbox limit.
+
+## Specify List, Editor, Editor Diff and Diff against Kit
+
+Editor Diff compares two read-only documents with changes on lines 10, 38, 44 and 51. Diff folds context independently of file disclosure. List hides three section indices.
+
+## Explorer design history
+
+Commit 780e694a2 adds the approved prototype. Commit f4220cd22 removes its navigation plan during story reorganization. The prototype survives under design/gallery.
+
+## Follow the rendered example
+
+Kit supplies six avatars to the first group. The default limit shows three.
+The second group shows five and an ellipsis. The Explorer repeats a single portrait and adds an unrelated third row.
+The visible result depends on both the example and the component defaults.
+A successful document check cannot verify the application. Test the running controls and compare each visible result separately.
+
+## Separate gallery controls from application examples
+
+Kit shows one illustration in Image. The application example supplies image navigation.
+Message places Retry under the failed response and Open beside the file.
+Speech keeps the temporary transcript separate until the user stops capture. Cancellation discards the pending words.
+A direct choice in Color changes that rating alone. A later change in Default updates both ratings.
+Check the motion setting before comparing a moving highlight. Check the stationary text separately with reduced motion.
+The List example starts with 100 companies. The last full batch brings the total to 6,100.
+
+## Desktop image and layout checks on 16 December 2026
+
+The Avatar checks can read the correct image files before the window draws the portraits.
+Check the first frame after loading and check again after a theme change.
+A correct dot count does not show where the dots appear. Check each dot against the preview bounds.
+A long source line can extend past the next column. Check both column widths and copy the last character after scrolling.
+
+## Gallery and application workflows
+
+The Breadcrumb workflow requires a Home selection before input. The Kit example starts without a selection.
+The Bubble workflow accepts a visible reaction after input. That observation cannot detect a wrong action or count.
+Read both the gallery specification and the executable workflow before accepting a component.
+
+### Check proportions separately from content
+
+Both Breadcrumb frames measure 854 by 57 image pixels. The two paths share a center but occupy different widths.
+Bubble uses 680 of the 854 image pixels for messages. Consecutive messages use smaller gaps than different groups.
+A check that counts messages alone misses both spacing errors.
+Measure image coordinates from the stated origin. Use the source for states outside the captured area.
+
+### Native observation and gallery scope
+
+The Dock driver can find the panel by its description and Back button.
+Collect the panel controls before checking each group. A missing group then has a specific failure message.
+Check the children of All files. A matching label can control a different group in the application preview.
+
+### Separate navigation, captions and layout
+
+Confirm the open panel with its description and Back button before checking the title.
+The Form and GroupBox recheck confirms navigation. The combined request alone cannot identify which selector fails.
+Record the window, action, expected roles and observed values. See [issue 2596](https://github.com/ewe-studios/ewe_platform/issues/2596).
+
+The earlier snapshot in `.artefacts/kit-spec-review/caption-audit.md` shows independent interaction cases in both modes.
+A failed caption can still stop later measurements in the same case.
+At that point, Badge and Collapsible lacked independent full layout checks. Badge now has separate checks.
+The snapshot also shows gaps in frame measurements for Calendar and ColorPicker.
+Check captions separately so each layout and action can report its own result.
+Registration alone cannot confirm a pass. See [issue 2597](https://github.com/ewe-studios/ewe_platform/issues/2597).
+
+### Isolate each gallery action
+
+Use one action in each `When` step. A single line can hide several actions.
+Put the starting state in `Given`. Use a separate example for each size change.
+
+Check that the Size menu opens before comparing colors at a different size.
+If the menu is absent, report the missing menu and leave the color comparison untested.
+
+## Live desktop connections on 20 December 2026
+
+A new service cannot reuse the document signature from the previous service.
+Send the public page name without a signature on first contact. The server validates the page and creates a session.
+An empty signature still requests verification. This caused three test failures until the fixture omitted the signature.
+The restart check delays an old reply. The new page stays visible after that reply arrives.
+The desktop binary contains its native theme. Restart the desktop when that theme changes.

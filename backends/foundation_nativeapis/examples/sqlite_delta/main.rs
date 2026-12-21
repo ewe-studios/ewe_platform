@@ -18,7 +18,7 @@ fn main() {
     let async_delta =
         exec_async(async move { LibsqlDelta::new(path, foundation_context::Ctx::host()).await })
             .unwrap();
-    println!("Created LibsqlDelta at {:?}", db_path);
+    println!("Created LibsqlDelta at {}", db_path.display());
 
     // Wrap in SyncFs for the sync API
     let delta = SyncFs::new(async_delta);
@@ -50,10 +50,10 @@ fn main() {
     println!("Added whiteout for /deleted_file.txt");
 
     let wo = delta.is_whiteout("/deleted_file.txt").unwrap();
-    println!("is_whiteout: {:?}", wo);
+    println!("is_whiteout: {wo:?}");
 
     let whiteouts = delta.list_whiteouts("/").unwrap();
-    println!("Whiteouts in /: {:?}", whiteouts);
+    println!("Whiteouts in /: {whiteouts:?}");
 
     delta.remove_whiteout("/deleted_file.txt").unwrap();
     println!("Removed whiteout");

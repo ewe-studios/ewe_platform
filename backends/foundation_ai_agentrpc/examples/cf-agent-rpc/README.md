@@ -113,6 +113,21 @@ Both failures reach the caller. The test checks that the original reservation or
 It restarts the Worker with the same local storage. A registered client remains valid and a revoked credential stays rejected.
 The fixture removes the local database and object storage on exit.
 
+## Verify model continuation after disconnect
+
+Run this check from the example directory on the local test machine.
+Set `EWE_WRANGLER_BIN` to the pinned Wrangler JavaScript entry file.
+
+```sh
+worker-build --release --no-opt -- --locked
+node test/model-continuation.mjs
+```
+
+To use an existing Worker build, set `EWE_AGENT_WORKER_BUILD` to its directory.
+The fixture enables continuation and uses a local model response and a generated test credential.
+It disconnects after the first text and checks that the next turn receives one complete answer in its history.
+The fixture destroys the instance and removes its local storage.
+
 ## Verify Workers AI over Connect and gRPC-Web
 
 Use a disposable Worker with a Workers AI model and its own instance store.

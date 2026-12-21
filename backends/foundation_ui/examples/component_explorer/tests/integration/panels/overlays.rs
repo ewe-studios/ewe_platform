@@ -20,16 +20,25 @@ fn has_node(store: &foundation_ui_wire::reference::RefStore, name: &str) -> bool
 #[valtron_test]
 async fn interrupt_details_preserve_work_across_dismissal() {
     let (core, mut alert) = open("Alert").await;
-    assert!(has_node(&alert, "alert-warning"));
-    tap(&core, &mut alert, "alert-warning-dismiss").await;
-    assert!(!has_node(&alert, "alert-warning"));
+    assert!(has_node(&alert, "alert-reporting"));
+    tap(&core, &mut alert, "alert-reporting-dismiss").await;
+    assert!(!has_node(&alert, "alert-reporting"));
 
     let (core, mut confirm) = open("AlertDialog").await;
-    tap(&core, &mut confirm, "alert-dialog-open").await;
-    tap(&core, &mut confirm, "alert-dialog-confirm").await;
-    assert!(has_node(&confirm, "alert-dialog-modal"));
+    tap(&core, &mut confirm, "alert-dialog-draft").await;
     tap(&core, &mut confirm, "alert-dialog-cancel").await;
     assert!(!has_node(&confirm, "alert-dialog-modal"));
+    assert_eq!(
+        named(&confirm, "alert-dialog-result")["text"],
+        "Continuing to edit"
+    );
+    tap(&core, &mut confirm, "alert-dialog-sync").await;
+    tap(&core, &mut confirm, "alert-dialog-confirm").await;
+    assert!(has_node(&confirm, "alert-dialog-modal"));
+    assert_eq!(
+        named(&confirm, "alert-dialog-result")["text"],
+        "Cannot close: Process still running"
+    );
 
     let (core, mut notices) = open("Notification").await;
     tap(&core, &mut notices, "notification-first").await;

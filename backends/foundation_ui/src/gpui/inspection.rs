@@ -18,7 +18,7 @@ pub use inspector::{WindowCapture, WindowInspector};
 pub use process::{CurrentApplicationInspector, DesktopApplication, DesktopError};
 
 /// An accessibility role supported by all desktop observers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ElementRole {
     /// A visible text element.
@@ -31,9 +31,11 @@ pub enum ElementRole {
     Button,
     /// A checkbox with an accessible checked state.
     Checkbox,
+    /// One option in a radio group.
+    RadioButton,
 }
 
-/// A checkbox value reported by the host accessibility service.
+/// A checkbox or radio value reported by the host accessibility service.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckboxState {
@@ -68,6 +70,23 @@ pub struct ElementSelector {
     pub border: Option<BorderSample>,
 }
 
+/// Select every visible element with this identifier prefix and role.
+#[derive(Clone, Debug, Serialize)]
+pub struct ElementCollection {
+    /// Case-sensitive prefix of the accessibility identifier.
+    pub id_prefix: String,
+    /// The role to match.
+    pub role: ElementRole,
+}
+
+impl ElementCollection {
+    /// Check the identifier and role of a visible element.
+    #[must_use]
+    pub fn matches(&self, id: &str, role: ElementRole) -> bool {
+        !id.is_empty() && self.role == role && id.starts_with(&self.id_prefix)
+    }
+}
+
 /// One input action before an observation.
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -76,6 +95,14 @@ pub enum WindowStep {
     Press {
         /// The accessibility identifier.
         id: String,
+    },
+    /// Turn the mouse wheel at a named element. Positive notches scroll down.
+    #[cfg(target_os = "linux")]
+    Scroll {
+        /// The identifier of the element under the pointer.
+        id: String,
+        /// Signed number of wheel notches.
+        notches: i16,
     },
     /// Type text with the keyboard.
     TypeText {
@@ -113,6 +140,8 @@ pub struct WindowRequest {
     pub window: Option<u64>,
     /// Named elements that must have visible text or an accessible image name.
     pub required: Vec<ElementSelector>,
+    /// Include all visible matches in the result. An empty collection is valid.
+    pub collect: Vec<ElementCollection>,
     /// Named elements that must be absent from the accessibility tree.
     pub absent: Vec<ElementSelector>,
     /// An optional text change to wait for on the selected window.
@@ -132,6 +161,7 @@ impl Default for WindowRequest {
         Self {
             window: None,
             required: Vec::new(),
+            collect: Vec::new(),
             absent: Vec::new(),
             text_change: None,
             capture: None,
@@ -158,6 +188,9 @@ pub struct ElementBounds {
 /// Values read from the host accessibility tree.
 #[derive(Clone, Debug, Deserialize)]
 pub struct ElementObservation {
+    /// The matched accessibility role. Older saved observations omit it.
+    #[serde(default)]
+    pub role: Option<ElementRole>,
     /// Displayed text or the accessible image name.
     pub text: String,
     /// Bounds when available.
@@ -165,9 +198,12 @@ pub struct ElementObservation {
     /// The sampled left-edge border color when requested.
     #[serde(default)]
     pub border: Option<[u8; 3]>,
-    /// The checkbox state reported by the host accessibility service.
+    /// The checkbox or radio state reported by the host accessibility service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<CheckboxState>,
+    /// The host reports whether the control accepts input. Older observers omit this value.
+    #[serde(default)]
+    pub enabled: Option<bool>,
 }
 
 /// Measurements from one native window.
@@ -175,6 +211,9 @@ pub struct ElementObservation {
 pub struct WindowObservation {
     /// Native window identifier.
     pub window: u64,
+    /// The window rectangle in the same coordinate system as its elements.
+    #[serde(default)]
+    pub window_bounds: Option<ElementBounds>,
     /// Measurements indexed by the requested element identifier.
     pub elements: BTreeMap<String, ElementObservation>,
 }

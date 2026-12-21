@@ -23,13 +23,13 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
     read(page, "catalog-section-title", "Components");
 
     let search = page.locator("#component-search");
-    search.fill("z").unwrap();
+    search.fill("~").unwrap();
     read(page, "no-matching-components", "No matching components");
     assert_focused(page, "component-search");
     search.press("Backspace").unwrap();
     read(page, "gallery-title-Checkbox", "Checkbox");
     let previous_row = page.locator("#Checkbox").attribute("primal-id").unwrap();
-    search.fill("check").unwrap();
+    search.fill("checkbox").unwrap();
     block_on_future_scoped(page.wait_for_observation("filtered components", TIMEOUT, POLL, || {
         let id = page.locator("#Checkbox").attribute("primal-id")?;
         page.eval("Array.from(document.querySelectorAll('#component-results-scroll button.explorer-card-open'), row => row.id).join(',')")
@@ -108,7 +108,7 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
     assert_eq!(
         page.eval("document.getElementById('component-search').value")
             .unwrap(),
-        "check"
+        "checkbox"
     );
     let restored_focus = page.eval("document.activeElement.id").unwrap();
     capture(page, mode, "checkbox-return");
@@ -159,7 +159,6 @@ fn check_story_locale(page: &Page<'_>) {
 // Why: The server catalog must keep independent search and navigation across requests.
 // What: A browser opens Settings from Checkbox and returns to the filtered, focused row.
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn server_catalog_restores_the_component_after_the_related_workflow() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -171,7 +170,6 @@ fn server_catalog_restores_the_component_after_the_related_workflow() {
 // Why: Local and Server modes must offer the same catalog navigation.
 // What: The compiled browser application restores the filtered component and its focus.
 #[test]
-#[ignore = "Requires Chromium and the Component Explorer web build"]
 fn local_catalog_restores_the_component_after_the_related_workflow() {
     let ctx = foundation_core::env::host();
     let app = local_app(ctx.clone());
@@ -183,7 +181,6 @@ fn local_catalog_restores_the_component_after_the_related_workflow() {
 // Why: The visible title, description, and arrow must open the associated detail.
 // What: Trusted pointer clicks hit one named footer control and Back restores focus.
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -235,7 +232,6 @@ fn gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths() {
 // Why: A Stories visitor must reach the last case on wide and narrow screens.
 // What: A trusted End key scrolls the final Messages case into view. Back returns to Stories.
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn stories_can_scroll_to_the_final_message_and_return() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();

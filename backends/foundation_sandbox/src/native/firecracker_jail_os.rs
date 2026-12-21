@@ -9,7 +9,7 @@ use std::{
         fd::{AsRawFd, FromRawFd, OwnedFd},
         unix::{
             ffi::OsStrExt as _,
-            fs::{DirBuilderExt as _, MetadataExt as _, OpenOptionsExt as _},
+            fs::{DirBuilderExt as _, MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _},
             net::UnixStream,
         },
     },
@@ -18,9 +18,6 @@ use std::{
     sync::Arc,
     time::Duration,
 };
-
-#[cfg(feature = "images")]
-use std::os::unix::fs::PermissionsExt as _;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -255,11 +252,14 @@ fn private_mounts() -> io::Result<()> {
 }
 
 fn restrict_file(path: &Path, mode: u32) -> io::Result<File> {
-    OpenOptions::new()
+    let file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(mode)
-        .open(path)
+        .open(path)?;
+    // The jail identity must be able to read staged inputs under a restrictive umask.
+    file.set_permissions(std::fs::Permissions::from_mode(mode))?;
+    Ok(file)
 }
 
 fn stage_executable(source: &Path, destination: &Path, digest: Option<&str>) -> io::Result<()> {

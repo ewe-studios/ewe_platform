@@ -19,17 +19,19 @@ use futures::{Stream, StreamExt};
 
 use crate::shared::cloudflare::{port_fetch_error, ContainerApi, PortRequest, ServiceBinding};
 use crate::shared::container::PortResponse;
+use crate::shared::control::BackgroundExecCaller;
 use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::ExecFileCalls;
 use crate::shared::rpc::messages::{
-    ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecSignalRequest, FileChunk,
-    FileReadRequest, FileWriteAbortRequest, FileWriteBeginRequest, FileWriteBeginResponse,
-    FileWriteChunkRequest, FileWriteChunkResponse, FileWriteCommitRequest, FileWriteCommitResponse,
-    ShutdownRequest, UnpackAbortRequest, UnpackBeginRequest, UnpackBeginResponse,
-    UnpackChunkRequest, UnpackChunkResponse, UnpackCommitRequest, UnpackCommitResponse,
+    ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecResultEvent,
+    ExecResultRequest, ExecSignalRequest, FileChunk, FileReadRequest, FileWriteAbortRequest,
+    FileWriteBeginRequest, FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse,
+    FileWriteCommitRequest, FileWriteCommitResponse, ShutdownRequest, UnpackAbortRequest,
+    UnpackBeginRequest, UnpackBeginResponse, UnpackChunkRequest, UnpackChunkResponse,
+    UnpackCommitRequest, UnpackCommitResponse,
 };
-use crate::shared::{BoxByteStream, BoxFuture, ExecEventStream, FileChunkStream};
+use crate::shared::{BoxByteStream, BoxFuture, ExecEventStream, ExecResultStream, FileChunkStream};
 
 /// The path of the slave `Exec` call.
 const EXEC_PATH: &str = "/ewe.sandbox.slave.v1.SlaveService/Exec";
@@ -95,6 +97,19 @@ impl DirectExecFileCalls {
         Req: serde::Serialize,
         Res: serde::de::DeserializeOwned,
     {
+        self.unary_with_owner(path, request, None).await
+    }
+
+    async fn unary_with_owner<Req, Res>(
+        &self,
+        path: &'static str,
+        request: &Req,
+        owner: Option<&BackgroundExecCaller>,
+    ) -> SandboxResult<Res>
+    where
+        Req: serde::Serialize,
+        Res: serde::de::DeserializeOwned,
+    {
         let body = serde_json::to_vec(request).map_err(|error| {
             ErrorTrace::new(SandboxError::Io {
                 op: "slave request".to_string(),
@@ -104,10 +119,13 @@ impl DirectExecFileCalls {
         let request = PortRequest {
             method: "POST".to_string(),
             path: path.to_string(),
-            headers: vec![("content-type".to_string(), "application/json".to_string())],
+            headers: command_headers("application/json", owner),
             body,
         };
         let response = self.fetch_request(request).await?;
+        if response.status == 401 {
+            return Err(SandboxError::Unauthorized.into());
+        }
         if response.status != 200 {
             let answered = read_bounded(response.body, self.max_answer_bytes).await?;
             return Err(ErrorTrace::new(SandboxError::Rpc {
@@ -161,6 +179,19 @@ impl DirectExecFileCalls {
     where
         T: serde::de::DeserializeOwned + Send + 'static,
     {
+        self.stream_with_owner(path, body, None)
+    }
+
+    fn stream_with_owner<T>(
+        &self,
+        path: &'static str,
+        body: &[u8],
+        owner: Option<&BackgroundExecCaller>,
+    ) -> StreamCall<'_, T>
+    where
+        T: serde::de::DeserializeOwned + Send + 'static,
+    {
+        let headers = command_headers(CONNECT_JSON, owner);
         let container = Arc::clone(&self.container);
         let service = self.service.clone();
         let endpoint = self.endpoint.clone();
@@ -170,7 +201,7 @@ impl DirectExecFileCalls {
             let request = PortRequest {
                 method: "POST".to_string(),
                 path: path.to_string(),
-                headers: vec![("content-type".to_string(), CONNECT_JSON.to_string())],
+                headers,
                 body: request_body,
             };
             let response = match endpoint {
@@ -198,6 +229,9 @@ impl DirectExecFileCalls {
                     }));
                 }
             };
+            if response.status == 401 {
+                return Err(SandboxError::Unauthorized.into());
+            }
             if response.status != 200 {
                 let mut body = response.body;
                 let mut out = Vec::new();
@@ -234,6 +268,20 @@ impl DirectExecFileCalls {
             Ok(Box::pin(stream) as Pin<Box<dyn Stream<Item = SandboxResult<T>> + Send>>)
         })
     }
+}
+
+fn command_headers(
+    content_type: &str,
+    owner: Option<&BackgroundExecCaller>,
+) -> Vec<(String, String)> {
+    let mut headers = vec![("content-type".to_string(), content_type.to_string())];
+    if let Some(owner) = owner {
+        headers.push((
+            crate::shared::rpc::slave::BACKGROUND_OWNER_HEADER.to_string(),
+            crate::shared::rpc::slave::background_owner_header_value(owner.as_str()),
+        ));
+    }
+    headers
 }
 
 /// Builds one [`DirectExecFileCalls`] for each ready record.
@@ -290,6 +338,80 @@ impl ExecFileCalls for DirectExecFileCalls {
         Box::pin(async move {
             let stream = stream.await?;
             Ok(stream as ExecEventStream)
+        })
+    }
+
+    fn exec_result(
+        &self,
+        request: ExecResultRequest,
+    ) -> BoxFuture<'_, SandboxResult<ExecResultStream>> {
+        Box::pin(async move {
+            let body = serde_json::to_vec(&request).map_err(|error| SandboxError::Io {
+                op: "encode command result request".to_string(),
+                message: error.to_string(),
+            })?;
+            let stream = self
+                .stream::<ExecResultEvent>(crate::shared::rpc::slave::procedure::EXEC_RESULT, &body)
+                .await?;
+            Ok(stream as ExecResultStream)
+        })
+    }
+
+    fn exec_owned(
+        &self,
+        request: ExecRequest,
+        owner: BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecEventStream>> {
+        Box::pin(async move {
+            let body = serde_json::to_vec(&request).map_err(|error| SandboxError::Io {
+                op: "encode background command request".to_string(),
+                message: error.to_string(),
+            })?;
+            self.stream_with_owner::<ExecEventMsg>(EXEC_PATH, &body, Some(&owner))
+                .await
+        })
+    }
+
+    fn exec_result_owned(
+        &self,
+        request: ExecResultRequest,
+        owner: BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecResultStream>> {
+        Box::pin(async move {
+            let body = serde_json::to_vec(&request).map_err(|error| SandboxError::Io {
+                op: "encode command result request".to_string(),
+                message: error.to_string(),
+            })?;
+            self.stream_with_owner::<ExecResultEvent>(
+                crate::shared::rpc::slave::procedure::EXEC_RESULT,
+                &body,
+                Some(&owner),
+            )
+            .await
+        })
+    }
+
+    fn exec_input_owned(
+        &self,
+        request: ExecInputRequest,
+        owner: BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecInputResponse>> {
+        Box::pin(async move {
+            self.unary_with_owner(EXEC_INPUT_PATH, &request, Some(&owner))
+                .await
+        })
+    }
+
+    fn exec_signal_owned(
+        &self,
+        request: ExecSignalRequest,
+        owner: BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(async move {
+            let _: serde_json::Value = self
+                .unary_with_owner(EXEC_SIGNAL_PATH, &request, Some(&owner))
+                .await?;
+            Ok(())
         })
     }
 

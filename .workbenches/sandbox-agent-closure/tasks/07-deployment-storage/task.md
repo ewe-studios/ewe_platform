@@ -2,7 +2,7 @@
 
 The owner assigns the storage worker to `foundation_storage` and [issue #2465](https://github.com/ewe-studios/ewe_platform/issues/2465) in `foundation_db`.
 This brief proposes checks for [Story 04](../../stories/04-deploy-to-a-named-host/STORY.md#deployment-storage-isolation) and [the storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md).
-Implementation needs explicit owner approval. The proposed signatures need review. The agent service key remains open.
+The owner explicitly approves implementation of the plan in pull request #2475 on 2026-12-15. The owner confirms that both services use the existing personal control-plane key.
 
 ## Terms
 
@@ -19,14 +19,14 @@ Implementation needs explicit owner approval. The proposed signatures need revie
    Check partial writes. Use `foundation_nativeapis` implementations `MemoryFs` for tests and `NativeFs` for configured local roots.
    Extend reusable filesystem capabilities only if the isolation checks require them.
    Keep concrete backends outside the core. The native crate already optionally depends on the database crate.
-4. Sandbox and AgentRPC each own their verified keys, repositories, adapters and managers.
+4. Sandbox and AgentRPC share the verified personal plane key. Each service owns its repository, adapter and manager.
    Each host manager selects staging or streaming and owns order, recovery and cleanup.
    Keep credentials in the existing scoped credential store. Keep discovery free of secrets.
 
-## Proposed Rust contract
+## Approved Rust contract
 
 Use static dispatch. The compiler chooses each implementation from the provider type.
-A service adapter implements both traits with its own verified key and repository.
+Each service implements both traits with the verified plane key and its own repository.
 Each provider instance has one configured role and storage root. Its caller supplies only the verified key.
 
 ```rust
@@ -79,7 +79,7 @@ Worker R2 implements multipart upload and the last four methods in `wasm/wasm_st
 It inherits the whole-object read. A range call also collects its requested range.
 Require separate bounded read evidence before selecting Worker R2 for streamed downloads.
 
-### Implementation order after approval
+### Implementation order
 
 1. **Wrapper only, #2465.** Select the inner `&dyn BlobStore` exhaustively for each enabled variant.
    Forward the six omitted calls once, with unchanged arguments, streams, errors and results.
@@ -125,7 +125,7 @@ The host manager must verify length and digest before activation. Do not assume 
   Select a configured transfer limit below the test object size. Check every byte and release the reader after cancellation.
   For multipart uploads, check the configured part size and the maximum source chunk separately.
 
-## Proposed acceptance checks
+## Acceptance checks
 
 Register public tests in each affected crate's `tests/` tree.
 Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixture for Worker bindings.
@@ -155,3 +155,150 @@ Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixt
   Revoke one binding and retry after restart. Expect no access through cached handles.
   For valid bindings, verify each side recovers only its own records and files. Preserve distinct guest identifiers within one plane.
   At deployment, reject an interrupted or corrupt transfer before activation. Verify the host manager's cleanup.
+
+## Wrapper evidence
+
+The four new provider cases reproduce the missing tag, eager upload, whole download and unsupported listing before the repair.
+All 19 native cases pass on Apple Silicon macOS after the repair.
+The additional `provider_r2_moves_both_prefixes_before_their_tails` test passes on the same Mac.
+It holds back the final byte in each direction until the receiving side acknowledges the first bytes.
+The recording backend checks one-byte progress and early drop. A loopback R2 fixture checks all six forwarded operations.
+[Verification details](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#database-wrapper-implementation-for-2465)
+
+## Contract evidence
+
+The [core traits](../../../../backends/foundation_storage/src/lib.rs) use only the asynchronous filesystem trait.
+The [contract tests](../../../../backends/foundation_storage/tests/mod.rs) exercise a service adapter with an in-memory filesystem.
+The two tests pass on Apple Silicon macOS. The test adapter checks current authorization and both handle bindings.
+Each production adapter still needs its own isolation and persistent restart checks.
+
+## Native Sandbox adapter
+
+The [native manager](../../../../backends/foundation_sandbox/src/project_deploy/storage.rs) implements the shared provider contract.
+Configure the client and control plane separately after the caller verifies the complete personal host identity.
+Keep project inputs and credential storage at their existing roots.
+Call `initialize` only for authorized provisioning. Call `open` to resume a verified registration.
+
+The [adapter checks](../../../../backends/foundation_sandbox/tests/project_deploy/storage.rs) use five scopes on one physical root.
+They change one deployment named `web` and its file `projects/web/config.toml`.
+They then recreate each manager and verify the five independent results.
+The rejection checks exchange, remove and revoke each half. They also check foreign keys and unsafe paths.
+For #2462, the collision test keeps the saved digest and marker length unchanged.
+It changes each identity field, role, project and half name independently in both stores.
+Both opening and provisioning must reject every mismatch. Neither operation may change the marker.
+These tests exercise the Rust storage interface. The [personal host guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) covers the separate command workflow.
+
+## Worker integration checks for #2474
+
+The shared branch combines the Worker reader with the authentication versions from #2317.
+Nine nested lockfiles need the same `web-sys` dependency for `foundation_db`.
+The Mac checks 17 manifests with `cargo metadata --locked --format-version 1 --manifest-path <manifest>`.
+All pass. Each lockfile change adds one dependency entry and keeps every package version.
+
+## Personal Worker verification on 15 December
+
+The sandbox and agent services each open a repository and a filesystem under the verified key.
+All 131 local Cloudflare tests pass on the Mac. Nine check the sandbox storage provider.
+Five agent storage tests and both local Worker fixtures pass. Live provider checks remain open.
+Dark Tower tests the native code at `e71e2848d`. Linux passes 20 database tests, two storage tests and 23 sandbox tests.
+Windows passes both shared storage tests. Repeated compilations on both systems confirm cache hits.
+
+## Worker read verification on 16 December 2026
+
+The [Worker tests](../../../../backends/foundation_db/integration/wasm_cf/tests/wasm_cf.rs) measure bytes that the source emits before the consumer accepts them.
+Both direct and wrapped reads use six chunks of 16 bytes each.
+At most 32 bytes remain outstanding at the peak. At most 16 bytes remain outstanding after each read.
+The source receives no more requests while the consumer waits.
+A separate test rejects the next read after the first chunk. Both paths report one backend error and end the stream.
+All 15 local Workerd tests pass on Apple Silicon with the repository template.
+
+## Production integration ownership on 16 December 2026
+
+The [storage closure worker](../../../../.agentbench/sandbox-agent-closure/workers/storage_closure.md) owns the remaining integration and checks.
+Trace each supported service from its entry point to the selected records and files.
+Verify the native control plane and actual agent file operations separately.
+Preserve current keys, storage paths and restart policy.
+Check the transfer bound and cleanup through paired stores with a project larger than the configured limit.
+Record each service path and its evidence before closure. A provider test alone cannot establish production use.
+The standard Workerd runner also passes all 15 read and storage checks after a rebuild.
+
+## Native host migration
+
+The owner approves the [native host migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#native-host-migration-on-16-december-2026).
+Replace all native sandbox manager paths that select state and cache independently.
+Test the upgrade with existing data. Require one explicit confirmation before binding existing directories.
+Keep the personal Cloudflare store and encrypted agent archives separate.
+[Issue #2517](https://github.com/ewe-studios/ewe_platform/issues/2517) tracks the path-only storage defect.
+
+### Native upgrade checks
+
+Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) to confirm existing storage.
+The test host uses separate registry, state and cache directories.
+The [provider checks](../../../../backends/foundation_sandbox/tests/native_storage/mod.rs) exercise the saved identity and both directory bindings.
+The [command checks](../../../../backends/foundation_sandbox/tests/cli/storage.rs) exercise the operator interface.
+Reject foreign or stale approvals before changing the binding.
+Check a second startup against the same registry. Verify that previous files and records survive.
+Exercise the same provider through native image selection and workload recovery.
+
+### Migrate all enrolled native hosts
+
+The owner approves the [enrollment migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#preserve-enrolled-clients-during-native-migration).
+Verify the registry-only, enrollment-only, matching and distinct identity cases.
+Keep the existing authenticated client working after the upgrade.
+
+### Personal Agent session recovery on 16 December 2026
+
+The [personal Agent restart check](../../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) uses the current control plane key.
+The owner recovers the original session after pairing and restart. A foreign binding fails at the original object.
+The production Agent opens the file store. Only adapter checks exercise its file operations.
+The Sandbox Worker uses its own paired file store for workload parts.
+
+## Transfer evidence review on 16 December 2026
+
+- [Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) tracks the full download through the database wrapper and native R2.
+  The original cancellation case stops after one byte. Keep it separate from full digest verification.
+  A server that waits for acknowledgments proves progress. Measure reader demand independently before drawing conclusions about buffering.
+- [Issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590) tracks Worker transfer and cleanup checks.
+  A rejected upload must leave no active workload or reusable partial file.
+  Verify that a later valid upload can use the same name.
+
+The Agent service opens its own repository and filesystem pair.
+The restart fixture covers the repository. The file checks use the adapter directly.
+The service does not expose a deployment file command.
+
+### Database download checks on 16 December 2026
+
+All 22 [blob contract tests](../../../../backends/foundation_db/tests/blob_contract_tests.rs) pass on macOS with the native R2 feature.
+Each new case reads one mebibyte in 16 windows. Both verify every byte and the final digest.
+The wrapper reads from an ungated source. During consumer stalls the source counter stays at the last window.
+The largest observed difference between bytes requested and bytes consumed is 64 kibibytes.
+The native R2 test server waits for each acknowledgment. This verifies progress across every window.
+The native transport has no public ingress counter. This test cannot establish its independent buffering limit.
+
+## Rejected Worker uploads on 16 December 2026
+
+The [local Worker check](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
+Oversized, corrupt and short uploads return one error and no receipt. The same name accepts a valid retry.
+Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
+The first part reaches storage before the source supplies the next part.
+The service removes rejected parts and receipts. A disconnected transfer cannot activate before or after expiry.
+
+### Independent native R2 read measurement
+
+[Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) adds a separate source counter to the [contract tests](../../../../backends/foundation_db/tests/blob_contract_tests.rs).
+The native store accepts a network client. The existing constructor still builds the default client.
+The test connection makes the complete response available immediately. It counts each byte read before the caller acknowledges a chunk.
+The client requests 4,096 bytes per batch. One parser fill allows 8,192 more bytes.
+The reader stays within 12,288 outstanding body bytes. Reads stop during consumer stalls.
+The test checks each byte and the final digest of one mebibyte.
+The limit covers application reads in this configuration. It excludes operating system socket buffers.
+
+Windows Server 2022 on Dark Tower passes all 23 cases on commit `6d6b4671c`.
+The compiler cache reports 202 Rust hits and zero errors. The run removes its temporary files.
+
+## Host records on 16 December 2026
+
+The owner approves both records in the verified storage for the selected host.
+The [receipt history](../../../../specifications/100-sandbox-hosts-and-deployment/features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578) prevents a second activation.
+The [provisioning record](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#resume-provisioning-for-one-host) tracks confirmed steps across restarts.
+Keep an incomplete deployment separate from the last verified result. Do not store provider secrets in these records.

@@ -7,6 +7,7 @@
 //! spec 77 feature 08, section 6.8.
 
 pub mod foundation;
+#[cfg(all(feature = "cloudflare_shared", feature = "cloudflare_workers"))]
 pub mod generated_api;
 pub mod host;
 pub mod plan;
@@ -19,10 +20,12 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 
 pub use foundation::FoundationCloudflareDeployer;
+#[cfg(all(feature = "cloudflare_shared", feature = "cloudflare_workers"))]
 pub use generated_api::GeneratedCloudflareApi;
 pub use host::{
-    CloudflareDeployHost, CommandOutput, CommandRunner, CommandSpec, DeployFuture, DeploymentApi,
-    ImageBuilder, Promotion, SecretStore,
+    CloudflareDeployHost, CommandOutput, CommandRunner, CommandSpec, ContainerPrewriteRecovery,
+    DeployFuture, DeploymentApi, DeploymentCheckpoint, DeploymentPending, DeploymentProgress,
+    DeploymentRecorder, DeploymentResume, ImageBuilder, Promotion, SecretStore,
 };
 pub use plan::{
     validate, validate_plans, Binding, ContainerDeployment, ContainerImage, DeploymentId,
@@ -101,6 +104,42 @@ pub enum DeployError {
         /// The container application name.
         container: String,
         /// The failed container update.
+        source: Box<DeployError>,
+    },
+    /// A deployment exists, but a required follow-up step failed.
+    #[display("Worker deployment {deployment} exists: {source}")]
+    PartialDeployment {
+        /// The deployment identifier confirmed by the provider.
+        deployment: DeploymentId,
+        /// The required step that failed.
+        source: Box<DeployError>,
+    },
+    /// A previous call might have changed a provider resource.
+    #[display("an unconfirmed provisioning step needs recovery before retry: {step:?}")]
+    PendingMutation {
+        /// The attempt that must be reconciled.
+        step: DeploymentPending,
+    },
+    /// The provider refused this request before it changed a resource.
+    #[display("{source}")]
+    MutationRejected {
+        /// The sanitized provider denial.
+        source: Box<DeployError>,
+    },
+    /// A definite refusal could not be saved.
+    #[display("{operation}. Could not record the refusal: {source}")]
+    RecoveryWrite {
+        /// The original error from the provider.
+        operation: Box<DeployError>,
+        /// The repository write failure.
+        source: Box<DeployError>,
+    },
+    /// A confirmed resource could not be recorded.
+    #[display("could not save confirmed deployment progress {checkpoint:?}: {source}")]
+    CheckpointWrite {
+        /// The confirmed resource for recovery.
+        checkpoint: Box<DeploymentCheckpoint>,
+        /// The repository write error.
         source: Box<DeployError>,
     },
     /// A file or program call failed.

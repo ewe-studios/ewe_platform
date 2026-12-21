@@ -23,6 +23,8 @@ from PIL import Image
 class Window:
     id: int
     title: str
+    width: int
+    height: int
     region: str | None = None
     focused: bool = True
 
@@ -52,26 +54,43 @@ def accessible_window(pid):
     return windows[0] if windows else None
 
 
-def named_elements(window, selectors):
+def named_elements(window, request, frame):
     role_names = {
         "text": Atspi.Role.LABEL,
         "image": Atspi.Role.IMAGE,
+        "button": Atspi.Role.PUSH_BUTTON,
+        "text_field": Atspi.Role.ENTRY,
         "checkbox": Atspi.Role.CHECK_BOX,
+        "radio_button": Atspi.Role.RADIO_BUTTON,
     }
-    roles = {selector["id"]: role_names[selector["role"]] for selector in selectors}
+    selectors = request["required"] + request["absent"]
+    roles = {(selector["id"], role_names[selector["role"]]) for selector in selectors}
+    groups = [(group["id_prefix"], role_names[group["role"]]) for group in request["collect"]]
     matches = {}
     pending = list(children(window))
     while pending:
         node = pending.pop()
-        role = node.get_role()
-        if role in roles.values():
-            name = node.get_accessible_id()
-            if roles.get(name) == role:
-                if name in matches:
-                    raise ValueError(f"More than one visible element has identifier {name}")
-                matches[name] = node
         pending.extend(children(node))
-    return matches
+        role = node.get_role()
+        if role not in role_names.values():
+            continue
+        name = node.get_accessible_id()
+        if not name:
+            continue
+        if (name, role) not in roles:
+            if not any(role == expected and name.startswith(prefix) for prefix, expected in groups):
+                continue
+            states = node.get_state_set()
+            rect = bounds(node)
+            if not (states.contains(Atspi.StateType.SHOWING)
+                    and states.contains(Atspi.StateType.VISIBLE) and rect is not None
+                    and rect.x < frame.width and rect.y < frame.height
+                    and rect.x + rect.width > 0 and rect.y + rect.height > 0):
+                continue
+        if name in matches:
+            raise ValueError(f"More than one visible element has identifier {name}")
+        matches[name] = node
+    return matches, role_names
 
 
 def x11_windows(pid):
@@ -84,7 +103,12 @@ def x11_windows(pid):
         if not owner or int(owner[1]) != pid or "_NET_WM_STATE_HIDDEN" in properties:
             continue
         title = re.search(r'^_NET_WM_NAME\(UTF8_STRING\) = "(.*)"$', properties, re.M)
-        yield Window(int(address, 16), title[1] if title else "")
+        geometry = command("xdotool", "getwindowgeometry", "--shell", address).decode()
+        dimensions = dict(line.split("=", 1) for line in geometry.splitlines() if "=" in line)
+        width, height = int(dimensions.get("WIDTH", 0)), int(dimensions.get("HEIGHT", 0))
+        if width <= 0 or height <= 0:
+            raise ValueError(f"Invalid client geometry for X11 window {address}")
+        yield Window(int(address, 16), title[1] if title else "", width, height)
 
 
 def sway_windows(pid):
@@ -102,7 +126,7 @@ def sway_windows(pid):
         width, height = client["width"], client["height"]
         if width > 0 and height > 0:
             yield Window(
-                node["id"], node["name"] or "", f"{x},{y} {width}x{height}", node["focused"]
+                node["id"], node["name"] or "", width, height, f"{x},{y} {width}x{height}", node["focused"]
             )
 
 
@@ -164,27 +188,34 @@ def describe_elements(elements):
     return ", ".join(details) or "no named elements"
 
 
-def observation(request, window, elements):
-    if any(selector["id"] in elements for selector in request["absent"]):
+def observation(request, window, elements, role_names):
+    def present(selector):
+        node = elements.get(selector["id"])
+        return node is not None and node.get_role() == role_names[selector["role"]]
+
+    if any(present(selector) for selector in request["absent"]):
         return None
+    if not all(present(selector) for selector in request["required"]):
+        return None
+    names = {role: name for name, role in role_names.items()}
+    required = {selector["id"]: selector for selector in request["required"]}
     observed = {}
-    for selector in request["required"]:
-        identifier = selector["id"]
-        node = elements.get(identifier)
-        if node is None:
-            return None
+    for identifier, node in elements.items():
+        selector = required.get(identifier)
         text = element_text(node)
         rect = bounds(node)
-        if not text or (selector["require_bounds"] and rect is None):
+        if selector and (not text or (selector["require_bounds"] and rect is None)):
             return None
         observed[identifier] = {
+            "role": names[node.get_role()],
             "text": text,
             "bounds": None if rect is None else {
                 "x": rect.x, "y": rect.y, "width": rect.width, "height": rect.height
             },
         }
-        if selector["role"] == "checkbox":
-            states = node.get_state_set()
+        states = node.get_state_set()
+        observed[identifier]["enabled"] = states.contains(Atspi.StateType.ENABLED)
+        if node.get_role() in (Atspi.Role.CHECK_BOX, Atspi.Role.RADIO_BUTTON):
             if states.contains(Atspi.StateType.INDETERMINATE):
                 state = "indeterminate"
             elif states.contains(Atspi.StateType.CHECKED):
@@ -228,13 +259,14 @@ def observe_window(pid, request, window, apply_steps=False):
     accessible_title = accessible.get_name()
     if accessible_title != window.title:
         return None, f"Window title {window.title!r} differs from {accessible_title!r}", False
-    elements = named_elements(accessible, request["required"] + request["absent"])
+    elements, role_names = named_elements(accessible, request, window)
     if apply_steps:
         perform_steps(request, accessible, elements)
         return None, "Applied the requested input steps", True
-    found = observation(request, window, elements)
+    found = observation(request, window, elements, role_names)
     if found is None:
         return None, f"Window {window.id} exposes {describe_elements(elements)}", False
+    found["window_bounds"] = {"x": 0, "y": 0, "width": window.width, "height": window.height}
     if not (request["pixels"] or request["capture"]):
         return found, "", False
     if not window.focused:

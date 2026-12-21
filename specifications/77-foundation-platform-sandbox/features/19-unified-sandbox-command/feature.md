@@ -188,10 +188,12 @@ Status: owner-approved. Verified on Apple Silicon macOS.
 Publish the release installer at a stable path on the project site.
 The installer must download the binary from the official GitHub release assets.
 Keep the release installer and the site copy in sync.
-Use this command on the installation page:
+Show only this command for normal installation.
+The site script retrieves the release installer and public key in a private temporary directory.
+It checks both files before starting the installer. Keep manual verification in a separate optional section.
 
 ```sh
-curl -fsSL https://ewe-studios.github.io/agent-sandbox/install-release.sh | bash
+curl -fsSL https://ewe-studios.github.io/ewe-sandbox/install.sh | bash
 ```
 
 - Select the latest stable sandbox release by default. Keep the optional `--tag` and `--bin-dir` arguments.

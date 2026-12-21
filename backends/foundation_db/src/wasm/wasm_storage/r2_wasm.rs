@@ -10,7 +10,8 @@ use crate::core::storage_provider::{
 };
 use crate::wasm::bindgen::{R2Bucket, R2MultipartUpload, R2Object};
 use foundation_compact::SendWrapper;
-use js_sys::{Array, ArrayBuffer, Uint8Array};
+use futures_lite::StreamExt;
+use js_sys::{Array, Uint8Array};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
@@ -30,6 +31,10 @@ pub struct R2WasmStorage {
     part_size: usize,
     /// Parts written by the last streamed upload (a test hook).
     parts: Arc<AtomicU32>,
+    /// Maximum size of one incoming R2 body chunk, before copying it.
+    max_read_chunk_bytes: usize,
+    /// Maximum total size of one R2 body read.
+    max_read_body_bytes: usize,
 }
 
 /// Default part size: 8 mebibytes (MiB). It is above the 5 MiB minimum of the
@@ -40,6 +45,14 @@ pub const DEFAULT_R2_PART_SIZE: usize = 8 * 1024 * 1024;
 /// The smallest part that R2 accepts, except the last: 5 MiB.
 pub const MIN_R2_PART_SIZE: usize = 5 * 1024 * 1024;
 
+/// Default maximum size of one downloaded R2 body chunk: 1 mebibyte (MiB).
+pub const DEFAULT_MAX_R2_READ_CHUNK_BYTES: usize = 1024 * 1024;
+
+/// Default maximum size of one downloaded R2 body: 16 MiB.
+///
+/// This matches the response limit used by the native D1 client.
+pub const DEFAULT_MAX_R2_READ_BODY_BYTES: usize = 16 * 1024 * 1024;
+
 impl R2WasmStorage {
     /// Create a new R2 storage instance.
     #[must_use]
@@ -49,6 +62,8 @@ impl R2WasmStorage {
             prefix: prefix.to_string(),
             part_size: DEFAULT_R2_PART_SIZE,
             parts: Arc::new(AtomicU32::new(0)),
+            max_read_chunk_bytes: DEFAULT_MAX_R2_READ_CHUNK_BYTES,
+            max_read_body_bytes: DEFAULT_MAX_R2_READ_BODY_BYTES,
         }
     }
 
@@ -59,6 +74,28 @@ impl R2WasmStorage {
     #[must_use]
     pub fn with_part_size(mut self, part_size: usize) -> Self {
         self.part_size = part_size.max(MIN_R2_PART_SIZE);
+        self
+    }
+
+    /// Set the maximum bytes in one incoming R2 body chunk.
+    ///
+    /// The default is [`DEFAULT_MAX_R2_READ_CHUNK_BYTES`]. This limit applies
+    /// before Rust copies a JavaScript chunk into owned memory. Values below
+    /// one byte become one byte.
+    #[must_use]
+    pub fn with_max_read_chunk_bytes(mut self, bytes: usize) -> Self {
+        self.max_read_chunk_bytes = bytes.max(1);
+        self
+    }
+
+    /// Set the maximum total bytes in one R2 body read.
+    ///
+    /// The default is [`DEFAULT_MAX_R2_READ_BODY_BYTES`]. This limit applies to
+    /// whole-object reads, streams and ranges. A larger range fails before the
+    /// Worker requests it.
+    #[must_use]
+    pub fn with_max_read_body_bytes(mut self, bytes: usize) -> Self {
+        self.max_read_body_bytes = bytes;
         self
     }
 
@@ -97,33 +134,131 @@ impl R2WasmStorage {
 
     /// Get a blob from R2 storage.
     async fn get_blob_async(&self, key: &str) -> Result<Option<Vec<u8>>, StorageError> {
-        let object_key = self.object_key(key);
+        let Some(body) = self.get_object_body_async(key, None).await? else {
+            return Ok(None);
+        };
+        let mut chunks =
+            Self::bounded_body_stream(body, self.max_read_chunk_bytes, self.max_read_body_bytes);
+        let mut data = Vec::new();
+        while let Some(chunk) = chunks.next().await {
+            let chunk = chunk?;
+            data.try_reserve(chunk.len()).map_err(|error| {
+                StorageError::Backend(format!("R2 body allocation failed: {error}"))
+            })?;
+            data.extend_from_slice(&chunk);
+        }
+        Ok(Some(data))
+    }
 
-        let promise = self.bucket.get(&object_key);
-        let result = SendWrapper::new(JsFuture::from(promise))
+    async fn get_blob_stream_async(&self, key: &str) -> StorageResult<BlobStream> {
+        let Some(body) = self.get_object_body_async(key, None).await? else {
+            return Ok(Box::pin(futures_lite::stream::empty()));
+        };
+        Ok(Self::bounded_body_stream(
+            body,
+            self.max_read_chunk_bytes,
+            self.max_read_body_bytes,
+        ))
+    }
+
+    async fn get_blob_range_stream_async(
+        &self,
+        key: &str,
+        range: BlobRange,
+    ) -> StorageResult<BlobStream> {
+        if let Some(end) = range.end {
+            if end < range.start {
+                return Err(StorageError::Backend(
+                    "R2 byte range end precedes its start".to_string(),
+                ));
+            }
+            if end == range.start {
+                return Ok(Box::pin(futures_lite::stream::empty()));
+            }
+        }
+        if range.start > MAX_EXACT_JS_INTEGER {
+            return Err(StorageError::Backend(
+                "R2 byte range offset exceeds the exact JavaScript integer range".to_string(),
+            ));
+        }
+
+        let range_length = range.end.map(|end| end - range.start);
+        if let Some(length) = range_length {
+            if length > self.max_read_body_bytes as u64 {
+                return Err(StorageError::Backend(format!(
+                    "R2 byte range exceeds configured read limit of {} bytes",
+                    self.max_read_body_bytes
+                )));
+            }
+        }
+
+        let body = self.get_object_body_async(key, Some(range)).await?;
+        let Some(body) = body else {
+            return Ok(Box::pin(futures_lite::stream::empty()));
+        };
+        let max_bytes = range_length
+            .and_then(|length| usize::try_from(length).ok())
+            .unwrap_or(self.max_read_body_bytes)
+            .min(self.max_read_body_bytes);
+        Ok(Self::bounded_body_stream(
+            body,
+            self.max_read_chunk_bytes,
+            max_bytes,
+        ))
+    }
+
+    async fn get_object_body_async(
+        &self,
+        key: &str,
+        range: Option<BlobRange>,
+    ) -> StorageResult<Option<web_sys::ReadableStream>> {
+        let object_key = self.object_key(key);
+        let result = if let Some(range) = range {
+            let mut range_options = serde_json::json!({ "offset": range.start });
+            if let Some(end) = range.end {
+                range_options["length"] = serde_json::json!(end - range.start);
+            }
+            let options =
+                js_sys::JSON::parse(&serde_json::json!({ "range": range_options }).to_string())
+                    .map_err(|error| {
+                        StorageError::Backend(format!("R2 range options failed: {error:?}"))
+                    })?;
+            SendWrapper::new(JsFuture::from(
+                self.bucket.get_with_options(&object_key, &options),
+            ))
             .await
-            .map_err(|e| StorageError::Backend(format!("R2 get failed: {e:?}")))?;
+        } else {
+            SendWrapper::new(JsFuture::from(self.bucket.get(&object_key))).await
+        }
+        .map_err(|error| StorageError::Backend(format!("R2 get failed: {error:?}")))?;
 
         if result.is_null() || result.is_undefined() {
             return Ok(None);
         }
+        let object: crate::wasm::bindgen::R2ObjectBody = result.unchecked_into();
+        Ok(Some(object.body()))
+    }
 
-        // Result is R2Object with .arrayBuffer() method. Workers R2 objects are
-        // host objects without a JS class, so `dyn_into` (an `instanceof`
-        // check) cannot see them; the binding guarantees the shape.
-        let obj: R2Object = result.unchecked_into();
-
-        let buf_promise = obj.array_buffer();
-        let buf = SendWrapper::new(JsFuture::from(buf_promise))
-            .await
-            .map_err(|e| StorageError::Backend(format!("R2 arrayBuffer failed: {e:?}")))?;
-
-        let array_buf = buf.dyn_into::<ArrayBuffer>().map_err(|_| {
-            StorageError::Backend("R2 arrayBuffer returned non-ArrayBuffer".to_string())
-        })?;
-
-        let u8 = Uint8Array::new(&array_buf);
-        Ok(Some(u8.to_vec()))
+    /// Read an R2 body while limiting each chunk and the total bytes copied.
+    pub fn bounded_body_stream(
+        body: web_sys::ReadableStream,
+        max_chunk_bytes: usize,
+        max_body_bytes: usize,
+    ) -> BlobStream {
+        let reader = body
+            .get_reader()
+            .unchecked_into::<web_sys::ReadableStreamDefaultReader>();
+        let state = R2BodyReadState {
+            reader: SendWrapper::new(R2BodyReader::new(reader)),
+            max_chunk_bytes,
+            max_body_bytes,
+            read_bytes: 0,
+            finished: false,
+        };
+        let stream = futures_lite::stream::unfold(state, |mut state| {
+            SendWrapper::new(async move { state.next_chunk().await.map(|chunk| (chunk, state)) })
+        });
+        Box::pin(stream)
     }
 
     /// Delete a blob from R2 storage.
@@ -162,37 +297,6 @@ impl R2WasmStorage {
         }
         let object: R2Object = result.unchecked_into();
         Ok(Some(object.http_etag()))
-    }
-
-    /// One byte range of an object. `end = None` reads to the end.
-    async fn get_blob_range_async(
-        &self,
-        key: &str,
-        range: BlobRange,
-    ) -> Result<Vec<u8>, StorageError> {
-        let object_key = self.object_key(key);
-        let mut range_options = serde_json::json!({ "offset": range.start });
-        if let Some(end) = range.end {
-            range_options["length"] = serde_json::json!(end.saturating_sub(range.start));
-        }
-        let options =
-            js_sys::JSON::parse(&serde_json::json!({ "range": range_options }).to_string())
-                .map_err(|e| StorageError::Backend(format!("R2 range options failed: {e:?}")))?;
-        let promise = self.bucket.get_with_options(&object_key, &options);
-        let result = SendWrapper::new(JsFuture::from(promise))
-            .await
-            .map_err(|e| StorageError::Backend(format!("R2 get failed: {e:?}")))?;
-        if result.is_null() || result.is_undefined() {
-            return Ok(Vec::new());
-        }
-        let object: R2Object = result.unchecked_into();
-        let buffer = SendWrapper::new(JsFuture::from(object.array_buffer()))
-            .await
-            .map_err(|e| StorageError::Backend(format!("R2 arrayBuffer failed: {e:?}")))?;
-        let buffer = buffer.dyn_into::<ArrayBuffer>().map_err(|_| {
-            StorageError::Backend("R2 arrayBuffer returned non-ArrayBuffer".to_string())
-        })?;
-        Ok(Uint8Array::new(&buffer).to_vec())
     }
 
     /// Ordered keys under `prefix`, after `start_after`, through the listing
@@ -260,6 +364,120 @@ async fn upload_one_part(
         .map_err(|error| {
             StorageError::Backend(format!("R2 multipart part {number} failed: {error:?}"))
         })
+}
+
+const MAX_EXACT_JS_INTEGER: u64 = (1_u64 << 53) - 1;
+
+/// Owns one Worker reader and cancels it when its consumer stops early.
+struct R2BodyReader {
+    reader: web_sys::ReadableStreamDefaultReader,
+    finished: bool,
+}
+
+impl R2BodyReader {
+    fn new(reader: web_sys::ReadableStreamDefaultReader) -> Self {
+        Self {
+            reader,
+            finished: false,
+        }
+    }
+
+    fn read(&self) -> js_sys::Promise {
+        self.reader.read()
+    }
+
+    fn finish(&mut self) {
+        self.finished = true;
+    }
+
+    fn cancel(&mut self) {
+        if self.finished {
+            return;
+        }
+        self.finished = true;
+        let promise = self.reader.cancel();
+        wasm_bindgen_futures::spawn_local(async move {
+            let _ = JsFuture::from(promise).await;
+        });
+    }
+}
+
+impl Drop for R2BodyReader {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+struct R2BodyReadState {
+    reader: SendWrapper<R2BodyReader>,
+    max_chunk_bytes: usize,
+    max_body_bytes: usize,
+    read_bytes: usize,
+    finished: bool,
+}
+
+impl R2BodyReadState {
+    async fn next_chunk(&mut self) -> Option<StorageResult<Vec<u8>>> {
+        if self.finished {
+            return None;
+        }
+
+        loop {
+            let result = match JsFuture::from(self.reader.read()).await {
+                Ok(result) => result,
+                Err(error) => return self.fail(format!("R2 body read failed: {error:?}")),
+            };
+            let done = match js_sys::Reflect::get(&result, &JsValue::from_str("done"))
+                .ok()
+                .and_then(|value| value.as_bool())
+            {
+                Some(done) => done,
+                None => return self.fail("R2 body read returned an invalid result".to_string()),
+            };
+            if done {
+                self.reader.finish();
+                self.finished = true;
+                return None;
+            }
+
+            let value = match js_sys::Reflect::get(&result, &JsValue::from_str("value")) {
+                Ok(value) => value,
+                Err(error) => return self.fail(format!("R2 body chunk lookup failed: {error:?}")),
+            };
+            let chunk = match value.dyn_into::<Uint8Array>() {
+                Ok(chunk) => chunk,
+                Err(_) => return self.fail("R2 body chunk is not a Uint8Array".to_string()),
+            };
+            let chunk_bytes = usize::try_from(chunk.length()).unwrap_or(usize::MAX);
+            if chunk_bytes > self.max_chunk_bytes {
+                return self.fail(format!(
+                    "R2 body chunk exceeds configured limit of {} bytes",
+                    self.max_chunk_bytes
+                ));
+            }
+            if chunk_bytes == 0 {
+                continue;
+            }
+            let Some(total_bytes) = self.read_bytes.checked_add(chunk_bytes) else {
+                return self.fail("R2 body size exceeds the supported range".to_string());
+            };
+            if total_bytes > self.max_body_bytes {
+                return self.fail(format!(
+                    "R2 body exceeds configured read limit of {} bytes",
+                    self.max_body_bytes
+                ));
+            }
+
+            self.read_bytes = total_bytes;
+            return Some(Ok(chunk.to_vec()));
+        }
+    }
+
+    fn fail(&mut self, message: String) -> Option<StorageResult<Vec<u8>>> {
+        self.finished = true;
+        self.reader.cancel();
+        Some(Err(StorageError::Backend(message)))
+    }
 }
 
 #[async_trait::async_trait]
@@ -342,6 +560,11 @@ impl BlobStore for R2WasmStorage {
         foundation_compact::SendWrapper::new(async move { self.get_blob_async(key).await }).await
     }
 
+    async fn get_blob_stream(&self, key: &str) -> StorageResult<BlobStream> {
+        foundation_compact::SendWrapper::new(async move { self.get_blob_stream_async(key).await })
+            .await
+    }
+
     async fn delete_blob(&self, key: &str) -> StorageResult<()> {
         foundation_compact::SendWrapper::new(async move { self.delete_blob_async(key).await }).await
     }
@@ -355,16 +578,10 @@ impl BlobStore for R2WasmStorage {
     }
 
     async fn get_blob_range(&self, key: &str, range: BlobRange) -> StorageResult<BlobStream> {
-        if range.end.is_some_and(|end| end <= range.start) {
-            return Ok(Box::pin(futures_lite::stream::empty()));
-        }
-        let data = foundation_compact::SendWrapper::new(async move {
-            self.get_blob_range_async(key, range).await
+        foundation_compact::SendWrapper::new(async move {
+            self.get_blob_range_stream_async(key, range).await
         })
-        .await?;
-        Ok(Box::pin(futures_lite::stream::iter(
-            (!data.is_empty()).then_some(data).into_iter().map(Ok),
-        )))
+        .await
     }
 
     async fn put_blob_conditionally(

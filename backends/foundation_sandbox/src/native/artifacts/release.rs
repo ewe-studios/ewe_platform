@@ -12,7 +12,6 @@ use super::{fetch, invalid, tarball, ArtifactKind, ArtifactSpec, ArtifactStore};
 use crate::native::images::ImageStore;
 use crate::native::publication::{file_error, publication_lease, write_output, FilePublication};
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::SandboxHost;
 use crate::shared::images::ImageManifest;
 use crate::shared::release_catalog::{
     valid_digest, validate_tag, Catalog, KernelDriver, CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION,
@@ -66,9 +65,11 @@ impl ArtifactStore {
         expected_tag: Option<&str>,
         drivers: &[KernelDriver],
     ) -> SandboxResult<()> {
-        let host = SandboxHost::from_ctx(&self.ctx)?;
+        #[cfg(feature = "control")]
+        self.verified_cache_files().await?;
+        let images = ImageStore::open(self.ctx.clone()).await?;
         let (stage, files) = self.stage_release().await?;
-        self.activate_release(source, expected_tag, drivers, &host, &stage, &files)
+        self.activate_release(source, expected_tag, drivers, &images, &stage, &files)
             .await
     }
 
@@ -95,6 +96,8 @@ impl ArtifactStore {
     }
 
     async fn stage_release(&self) -> SandboxResult<(PathBuf, NativeFs)> {
+        #[cfg(feature = "control")]
+        self.verified_cache_files().await?;
         let stage = self.temp_beside(&self.root.join("release"))?;
         let files = self.native_files()?;
         files
@@ -117,7 +120,7 @@ impl ArtifactStore {
         source: &ReleaseSource,
         expected_tag: Option<&str>,
         drivers: &[KernelDriver],
-        host: &SandboxHost,
+        images: &ImageStore,
         stage: &Path,
         files: &NativeFs,
     ) -> SandboxResult<()> {
@@ -125,7 +128,6 @@ impl ArtifactStore {
             .load_release_catalog(source, expected_tag, stage, files)
             .await?;
         let arch = GuestArch::host();
-        let images = ImageStore::new(self.ctx.clone(), host.clone());
         let mut tags = Vec::new();
         for guest in catalog.guests.iter().filter(|entry| entry.arch == arch) {
             let name = guest
@@ -185,7 +187,7 @@ impl ArtifactStore {
         // Stage the preset images for every installed guest driver. A
         // libkrun-only install must still stage its libkrun preset images.
         tags.extend(
-            self.prepare_preset_images(source, stage, files, &catalog, &images, drivers, arch)
+            self.prepare_preset_images(source, stage, files, &catalog, images, drivers, arch)
                 .await?,
         );
         let guard = publication_lease(files, &self.root.join("release.publish.guard")).await?;
@@ -230,6 +232,8 @@ impl ArtifactStore {
         &self,
         expected_tag: Option<&str>,
     ) -> SandboxResult<(Catalog, Vec<u8>)> {
+        #[cfg(feature = "control")]
+        self.verified_cache_files().await?;
         let files = self.native_files()?;
         let _guard = publication_lease(&files, &self.root.join("release.publish.guard")).await?;
         let directory = self.root.join(VERIFIED_CATALOG);
@@ -255,6 +259,8 @@ impl ArtifactStore {
         expected_tag: Option<&str>,
         embedded: Option<&[u8]>,
     ) -> SandboxResult<Catalog> {
+        #[cfg(feature = "control")]
+        self.verified_cache_files().await?;
         let files = self.native_files()?;
         let installed = self.root.join(VERIFIED_CATALOG).join(CATALOG_FILE);
         if files

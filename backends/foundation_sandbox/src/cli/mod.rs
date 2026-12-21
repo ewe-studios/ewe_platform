@@ -19,11 +19,23 @@ pub mod hosts;
 #[cfg(feature = "installer")]
 pub mod install;
 
+#[cfg(all(
+    feature = "images",
+    feature = "workload-delivery",
+    feature = "workload-client"
+))]
+mod image_build_service;
 #[cfg(feature = "control")]
 pub mod sandbox;
 
+#[cfg(feature = "control")]
+pub mod storage;
+
 #[cfg(feature = "deploy-cloudflare-cli")]
 mod personal_worker;
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod task_history;
 
 #[cfg(all(feature = "slave", target_os = "linux"))]
 pub mod slave;

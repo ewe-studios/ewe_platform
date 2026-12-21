@@ -30,7 +30,7 @@ use foundation_nativeapis::{Events, Interest, Token};
 
 mod common;
 
-/// x86_64 syscall numbers for every way a process can read from an fd.
+/// `x86_64` syscall numbers for every way a process can read from an fd.
 const SYS_READ: u64 = 0;
 const SYS_PREAD64: u64 = 17;
 const SYS_READV: u64 = 19;
@@ -43,7 +43,7 @@ const SYS_PREADV2: u64 = 327;
 /// The syscall completion mode should be using instead.
 const SYS_IO_URING_ENTER: u64 = 426;
 
-/// x86_64 syscall numbers for every way a process can write to an fd (F49).
+/// `x86_64` syscall numbers for every way a process can write to an fd (F49).
 const SYS_WRITE: u64 = 1;
 const SYS_PWRITE64: u64 = 18;
 const SYS_WRITEV: u64 = 20;
@@ -118,7 +118,7 @@ fn write_all(fd: RawFd, data: &[u8]) {
     let n = unsafe { libc::write(fd, data.as_ptr().cast(), data.len()) };
     assert_eq!(
         n,
-        data.len() as isize,
+        isize::try_from(data.len()).expect("Test payload fits in isize"),
         "write: {}",
         io::Error::last_os_error()
     );
@@ -137,6 +137,7 @@ fn close(fd: RawFd) {
 /// # Panics
 /// Panics if `fork`, `ptrace`, or `waitpid` fails.
 fn trace_hot_path(watch_fd: RawFd, hot_path: impl FnOnce() -> bool) -> SyscallCounts {
+    let watch_fd = u64::try_from(watch_fd).expect("Trace a valid descriptor");
     // SAFETY: fork(2). The child touches only async-signal-safe calls plus
     // glibc malloc, which installs pthread_atfork handlers making it fork-safe.
     let pid = unsafe { libc::fork() };
@@ -166,7 +167,7 @@ fn trace_hot_path(watch_fd: RawFd, hot_path: impl FnOnce() -> bool) -> SyscallCo
 
     // Wait for the child's SIGSTOP.
     // SAFETY: `status` is a valid out-param; `pid` is our child.
-    unsafe { libc::waitpid(pid, &mut status, 0) };
+    unsafe { libc::waitpid(pid, &raw mut status, 0) };
 
     // SAFETY: the child is stopped and traced.
     unsafe {
@@ -190,16 +191,18 @@ fn trace_hot_path(watch_fd: RawFd, hot_path: impl FnOnce() -> bool) -> SyscallCo
                 std::ptr::null_mut::<libc::c_void>(),
                 std::ptr::null_mut::<libc::c_void>(),
             );
-            libc::waitpid(pid, &mut status, 0);
+            libc::waitpid(pid, &raw mut status, 0);
         }
 
         if libc::WIFEXITED(status) {
             counts.child_exit = libc::WEXITSTATUS(status);
             break;
         }
-        if libc::WIFSIGNALED(status) {
-            panic!("traced child died from signal {}", libc::WTERMSIG(status));
-        }
+        assert!(
+            !libc::WIFSIGNALED(status),
+            "traced child died from signal {}",
+            libc::WTERMSIG(status)
+        );
         if !libc::WIFSTOPPED(status) {
             continue;
         }
@@ -226,12 +229,12 @@ fn trace_hot_path(watch_fd: RawFd, hot_path: impl FnOnce() -> bool) -> SyscallCo
 
             if is_read_family(nr) {
                 counts.reads_total += 1;
-                if arg0 == watch_fd as u64 {
+                if arg0 == watch_fd {
                     counts.reads_on_socket += 1;
                 }
             } else if is_write_family(nr) {
                 counts.writes_total += 1;
-                if arg0 == watch_fd as u64 {
+                if arg0 == watch_fd {
                     counts.writes_on_socket += 1;
                 }
             } else if nr == SYS_IO_URING_ENTER {
@@ -442,7 +445,7 @@ fn completion_mode_writes_the_socket_without_a_write_syscall() {
         "the child never confirmed the send completion, so the counts prove nothing: {counts:?}"
     );
     assert!(
-        got > 0 && &buf[..got as usize] == payload,
+        got > 0 && &buf[..usize::try_from(got).expect("Read succeeded")] == payload,
         "the peer did not receive the sent bytes"
     );
     assert_eq!(
@@ -491,7 +494,7 @@ fn readiness_mode_does_issue_a_read_syscall() {
             let mut buf = [0u8; 64];
             // SAFETY: reading into a valid local buffer from the socket.
             let n = unsafe { libc::read(a, buf.as_mut_ptr().cast(), buf.len()) };
-            n > 0 && &buf[..n as usize] == b"read me"
+            n > 0 && &buf[..usize::try_from(n).expect("Read succeeded")] == b"read me"
         })
     });
 

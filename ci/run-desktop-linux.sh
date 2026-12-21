@@ -22,16 +22,17 @@ for driver in /usr/share/vulkan/icd.d/lvp_icd*.json; do
   fi
 done
 
-if [[ ${CI_DESKTOP_SESSION_STARTED:-} != "$session" ]]; then
-  export CI_DESKTOP_SESSION_STARTED="$session"
+unset EWE_EXPLORER_ISOLATED_DISPLAY
+if [[ $1 != --inside-session ]]; then
   if [[ "$session" == x11 ]]; then
     unset WAYLAND_DISPLAY SWAYSOCK
-    exec dbus-run-session -- xvfb-run -a -s '-screen 0 1280x960x24' bash "$0" "$session" "$@"
+    exec dbus-run-session -- xvfb-run -a -s '-screen 0 1280x960x24' bash "$0" "$session" --inside-session "$@"
   fi
 
   unset DISPLAY WAYLAND_DISPLAY SWAYSOCK
-  exec dbus-run-session -- bash "$0" "$session" "$@"
+  exec dbus-run-session -- bash "$0" "$session" --inside-session "$@"
 fi
+shift
 
 # Enable the accessibility bus before the desktop application starts.
 gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
@@ -82,5 +83,4 @@ else
   done
 fi
 
-unset CI_DESKTOP_SESSION_STARTED
-"$@"
+EWE_EXPLORER_ISOLATED_DISPLAY=1 "$@"

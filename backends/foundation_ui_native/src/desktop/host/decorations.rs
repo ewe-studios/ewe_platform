@@ -43,7 +43,7 @@ pub(super) fn badge(
     if node
         .children()
         .last()
-        .is_some_and(|child| has_class(child, "badge-icon"))
+        .is_some_and(|child| has_class(child, "badge-icon") && !has_class(child, "badge-overlay"))
     {
         let row = match direction {
             DesktopDirection::LeftToRight => view.flex_row(),
@@ -55,7 +55,16 @@ pub(super) fn badge(
             .children(indicator)
             .into_any_element();
     }
-    let layer = div().absolute().top_0();
+    let layer = div().absolute();
+    let layer = if node
+        .children()
+        .last()
+        .is_some_and(|child| has_class(child, "badge-overlay"))
+    {
+        layer.bottom_0()
+    } else {
+        layer.top_0()
+    };
     let layer = match direction {
         DesktopDirection::LeftToRight => layer.right_0(),
         DesktopDirection::RightToLeft => layer.left_0(),
@@ -100,20 +109,64 @@ pub(super) fn badge_indicator(
     node: &DesktopNode,
     dark: bool,
 ) -> Stateful<Div> {
-    if has_class(node, "badge-count") || has_class(node, "badge-icon") {
-        view.flex()
-            .items_center()
-            .justify_center()
-            .px_1()
-            .rounded_full()
-            .text_xs()
-            .bg(rgb(if dark { 0x005c_79c9 } else { 0x0028_4d9c }))
-            .text_color(gpui::white())
-    } else if has_class(node, "badge-dot") {
-        view.text_xs()
-            .text_color(rgb(if dark { 0x008f_a8fd } else { 0x0028_4d9c }))
+    if !is_badge_indicator(node) {
+        return view;
+    }
+    let color = if has_class(node, "badge-green") {
+        0x0016_804c
+    } else if has_class(node, "badge-cyan") {
+        0x0008_91b2
+    } else if has_class(node, "badge-yellow") {
+        0x00fa_cc15
+    } else if has_class(node, "badge-red") {
+        0x00ce_3047
+    } else if has_class(node, "badge-blue") {
+        0x0025_63eb
+    } else if dark {
+        0x005c_79c9
     } else {
-        view
+        0x0028_4d9c
+    };
+    let large = has_class(node, "badge-large");
+    let diameter = if large {
+        Some(24.)
+    } else if has_class(node, "badge-medium") {
+        Some(16.)
+    } else if has_class(node, "badge-small") || has_class(node, "badge-xsmall") {
+        Some(10.)
+    } else {
+        None
+    };
+    if has_class(node, "badge-dot") {
+        if diameter.is_some() || node.classes().split_whitespace().count() > 1 {
+            return view
+                .size(px(6.))
+                .rounded_full()
+                .bg(rgb(color))
+                .text_color(gpui::transparent_black())
+                .overflow_hidden();
+        }
+        return view
+            .text_xs()
+            .text_color(rgb(if dark { 0x008f_a8fd } else { color }));
+    }
+    let view = view
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .text_xs()
+        .bg(rgb(color))
+        .text_color(gpui::white());
+    match diameter {
+        Some(side) if has_class(node, "badge-icon") => view.size(px(side)),
+        Some(_) => view
+            .px(px(2.))
+            .min_w(px(14.))
+            .h(px(if large { 18. } else { 14. }))
+            .text_size(px(10.))
+            .line_height(relative(1.)),
+        None => view.px_1(),
     }
 }
 
@@ -272,22 +325,33 @@ pub(super) fn shimmer(
     node: &DesktopNode,
     direction: DesktopDirection,
     dark: bool,
+    utilities: &NativeStyleValues,
+    reduced: bool,
 ) -> AnyElement {
     let view = view
         .relative()
         .min_w_0()
         .overflow_hidden()
         .child(node.text().unwrap_or_default().to_owned());
-    if !has_class(node, "shimmer-running") {
+    if reduced || !has_class(node, "shimmer-running") {
         return view.into_any_element();
     }
-    let color = rgb(if dark { 0x0081_95d5 } else { 0x0077_99ea });
+    let prop = |key| style::value(node, utilities, key, dark);
+    let reverse = (direction == DesktopDirection::RightToLeft)
+        != (prop("shimmer-direction") == Some("reverse"));
+    let spread = prop("shimmer-spread")
+        .and_then(|s| s.parse::<f32>().ok())
+        .filter(|v| (0.0..=1.0).contains(v))
+        .unwrap_or(0.3);
+    let color = prop("shimmer-color")
+        .and_then(|s| gpui::Rgba::try_from(s).ok())
+        .unwrap_or_else(|| rgb(if dark { 0x0081_95d5 } else { 0x0077_99ea }));
     view.child(
         div()
             .absolute()
             .top_0()
             .h_full()
-            .w(relative(0.3))
+            .w(relative(spread))
             .bg(linear_gradient(
                 90.,
                 linear_color_stop(color.alpha(0.), 0.),
@@ -295,14 +359,10 @@ pub(super) fn shimmer(
             ))
             .with_animation(
                 ("foundation-shimmer", node.id() as usize),
-                Animation::new(Duration::from_millis(950)),
+                Animation::new(Duration::from_millis(950)).repeat(),
                 move |sweep, progress| {
-                    let progress = if direction == DesktopDirection::RightToLeft {
-                        1. - progress
-                    } else {
-                        progress
-                    };
-                    sweep.left(relative(progress * 1.3 - 0.3))
+                    let progress = if reverse { 1. - progress } else { progress };
+                    sweep.left(relative(progress * (1. + spread) - spread))
                 },
             ),
     )

@@ -1,0 +1,55 @@
+{
+  "description": "Create a Worker by name and optionally configure its public and preview addresses. The provider assigns the immutable identifier and timestamps.",
+  "source": "https://developers.cloudflare.com/api/workers/methods/create/",
+  "patch": {
+    "paths": {
+      "/accounts/{account_id}/workers/workers": {
+        "post": {
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": null,
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "description": "Name of the Worker.",
+                      "pattern": "^[a-z0-9_][a-z0-9-_]*$",
+                      "type": "string"
+                    },
+                    "subdomain": {
+                      "$ref": "#/components/schemas/workers_SandboxCreateSubdomain",
+                      "x-ewe-omit-if-absent": true
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "workers_SandboxCreateSubdomain": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "description": "Whether the workers.dev address is enabled.",
+              "type": "boolean",
+              "x-ewe-omit-if-absent": true
+            },
+            "previews_enabled": {
+              "description": "Whether preview addresses are enabled.",
+              "type": "boolean",
+              "x-ewe-omit-if-absent": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

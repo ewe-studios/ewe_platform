@@ -1,14 +1,14 @@
 use alloc::vec::Vec;
 
 use crate::{
+    vocab::{vocab_version, VocabVersion},
     ColumnarBatchT, EventId, MessageT, MobileOperationT, MountSurface, NodeKind, OperationT,
     Platform, UiOperationT, WebOperationT,
-    vocab::{VocabVersion, vocab_version},
 };
 
 use super::{
-    ClientCaps, FilterReason, FilteredMessage, FilteredPart, WriteError, WriteReport,
     columnar::{decode_batch, encode_batch},
+    ClientCaps, FilterReason, FilteredMessage, FilteredPart, WriteError, WriteReport,
 };
 
 /// Apply the platform and vocabulary rules to messages.
@@ -211,8 +211,11 @@ impl OperationGate<'_> {
             _ => return None,
         };
         (event == EventId::SCROLL_VIEWPORT
-            && (self.platform != Platform::Desktop || self.mount != MountSurface::Native))
-            .then_some(FilterReason::OtherPlatform)
+            && !matches!(
+                (self.platform, self.mount),
+                (Platform::Desktop, MountSurface::Native) | (Platform::Web, MountSurface::Web)
+            ))
+        .then_some(FilterReason::OtherPlatform)
     }
 
     fn unknown_ui(&self, operation: &UiOperationT) -> bool {

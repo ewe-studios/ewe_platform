@@ -21,4 +21,4 @@ The simulated desktop runs these checks.
 - Move Tabs focus past a locked option. Press Space to select. Return to a panel and check its last focus.
 - Select the Welcome introduction. Scroll the document and copy from the simulated clipboard.
 
-See the [workspace catalog](../../stories/04-navigate/catalog.md) and [issue #2367](https://github.com/ewe-studios/ewe_platform/issues/2367).
+See the [workspace catalog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/catalog.md) and [issue #2367](https://github.com/ewe-studios/ewe_platform/issues/2367).

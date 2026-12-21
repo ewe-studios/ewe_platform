@@ -63,7 +63,7 @@ fn poll_until_events(
     Vec::new()
 }
 
-/// Test: InotifyWatcher detects file creation
+/// Test: `InotifyWatcher` detects file creation
 #[cfg(all(target_os = "linux", feature = "watcher-linux"))]
 #[serial]
 #[test]
@@ -83,12 +83,11 @@ fn inotify_detects_file_creation() {
     assert!(
         events.iter().any(|e| e.path.ends_with("test.txt")
             && matches!(e.kind, foundation_nativeapis::WatchEventKind::Created)),
-        "Expected Created event for test.txt, got: {:?}",
-        events
+        "Expected Created event for test.txt, got: {events:?}"
     );
 }
 
-/// Test: InotifyWatcher detects file modification
+/// Test: `InotifyWatcher` detects file modification
 #[cfg(all(target_os = "linux", feature = "watcher-linux"))]
 #[serial]
 #[test]
@@ -109,12 +108,11 @@ fn inotify_detects_file_modification() {
     let events = poll_until_events(&mut watcher, Duration::from_millis(200), 10);
     assert!(
         events.iter().any(|e| e.path.ends_with("test.txt")),
-        "Expected event for test.txt, got: {:?}",
-        events
+        "Expected event for test.txt, got: {events:?}"
     );
 }
 
-/// Test: InotifyWatcher detects file deletion
+/// Test: `InotifyWatcher` detects file deletion
 #[cfg(all(target_os = "linux", feature = "watcher-linux"))]
 #[serial]
 #[test]
@@ -138,12 +136,11 @@ fn inotify_detects_file_deletion() {
     assert!(
         events.iter().any(|e| e.path.ends_with("deletable.txt")
             && matches!(e.kind, foundation_nativeapis::WatchEventKind::Removed)),
-        "Expected Removed event for deletable.txt, got: {:?}",
-        events
+        "Expected Removed event for deletable.txt, got: {events:?}"
     );
 }
 
-/// Test: InotifyWatcher detects file rename
+/// Test: `InotifyWatcher` detects file rename
 #[cfg(all(target_os = "linux", feature = "watcher-linux"))]
 #[serial]
 #[test]
@@ -171,12 +168,11 @@ fn inotify_detects_file_rename() {
     });
     assert!(
         has_rename,
-        "Expected Renamed event (old.txt -> new.txt), got: {:?}",
-        events
+        "Expected Renamed event (old.txt -> new.txt), got: {events:?}"
     );
 }
 
-/// Test: InotifyWatcher unwatch stops receiving events
+/// Test: `InotifyWatcher` unwatch stops receiving events
 #[cfg(all(target_os = "linux", feature = "watcher-linux"))]
 #[serial]
 #[test]
@@ -195,12 +191,11 @@ fn inotify_unwatch_stops_events() {
     let events = poll_until_events(&mut watcher, Duration::from_millis(200), 3);
     assert!(
         events.is_empty(),
-        "Expected no events after unwatch, got: {:?}",
-        events
+        "Expected no events after unwatch, got: {events:?}"
     );
 }
 
-/// Test: InotifyWatcher clear removes all watches
+/// Test: `InotifyWatcher` clear removes all watches
 #[cfg(all(target_os = "linux", feature = "watcher-linux"))]
 #[serial]
 #[test]
@@ -219,8 +214,7 @@ fn inotify_clear_removes_all_watches() {
     let events = poll_until_events(&mut watcher, Duration::from_millis(200), 3);
     assert!(
         events.is_empty(),
-        "Expected no events after clear, got: {:?}",
-        events
+        "Expected no events after clear, got: {events:?}"
     );
 }
 

@@ -15,7 +15,7 @@ use foundation_ui_traits::{
     Html, HtmlText,
 };
 
-use super::charts::{variants, BarFill, BarOrigin, RadarStyle};
+use super::charts::{coordinate, drawing_index, variants, BarFill, BarOrigin, RadarStyle};
 use super::Picture;
 use crate::shared::{avatar::avatar_initials, plot::LinearScale};
 
@@ -35,11 +35,34 @@ pub enum BadgeContent {
     Icon(Html),
 }
 
+/// The size of a badge. Both compact sizes use the same icon diameter.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BadgeSize {
+    XSmall,
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+/// The background color of the indicator.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BadgeColor {
+    Red,
+    Green,
+    Blue,
+    Cyan,
+    Yellow,
+}
+
 /// A status indicator that preserves its attached control.
 #[derive(Clone, Debug)]
 pub struct Badge {
     name: Cow<'static, str>,
     label: HtmlText,
+    size: Option<BadgeSize>,
+    color: Option<BadgeColor>,
+    overlay_icon: bool,
 }
 
 impl Badge {
@@ -49,7 +72,31 @@ impl Badge {
         Self {
             name: name.into(),
             label: label.into(),
+            size: None,
+            color: None,
+            overlay_icon: false,
         }
+    }
+
+    /// Set the indicator size. A dot keeps its fixed diameter.
+    #[must_use]
+    pub fn with_size(mut self, size: BadgeSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Set the indicator background without changing the attached control.
+    #[must_use]
+    pub fn with_color(mut self, color: BadgeColor) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    /// Place the icon over the bottom corner of a picture. By default, icons sit beside the content.
+    #[must_use]
+    pub fn with_icon_overlay(mut self) -> Self {
+        self.overlay_icon = true;
+        self
     }
 
     /// Render the attached control and an indicator when its content requests one.
@@ -84,12 +131,33 @@ impl Badge {
     }
 
     fn indicator(&self, tag: &'static str, class: &'static str) -> Html {
+        let mut classes = class.to_string();
+        if self.overlay_icon && class == "badge-icon" {
+            classes.push_str(" badge-overlay");
+        }
+        if let Some(size) = self.size {
+            classes.push_str(match size {
+                BadgeSize::XSmall => " badge-xsmall",
+                BadgeSize::Small => " badge-small",
+                BadgeSize::Medium => " badge-medium",
+                BadgeSize::Large => " badge-large",
+            });
+        }
+        if let Some(color) = self.color {
+            classes.push_str(match color {
+                BadgeColor::Red => " badge-red",
+                BadgeColor::Green => " badge-green",
+                BadgeColor::Blue => " badge-blue",
+                BadgeColor::Cyan => " badge-cyan",
+                BadgeColor::Yellow => " badge-yellow",
+            });
+        }
         Html::view_element(
             tag,
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("a11y_label".into(), self.label.clone()),
-                ("class".into(), class.into()),
+                ("class".into(), classes.into()),
             ],
             false,
         )
@@ -693,7 +761,7 @@ impl BarChart {
             set_text(&mut summary, format!(": {}", bar.value).into());
         }
         root.children.push(summary);
-        if let Some(scale) = LinearScale::new(minimum as f64, maximum as f64) {
+        if let Some(scale) = LinearScale::new(bar_value(minimum), bar_value(maximum)) {
             let marks = bar_marks(self, values, scale);
             root.children
                 .push(drawing_surface(&self.name, DrawingFit::Stretch, marks));
@@ -706,8 +774,7 @@ impl BarChart {
             set_text(&mut value, bar.label.clone());
             set_text(&mut value, format!(": {}", bar.value).into());
             row.children.push(value);
-            if range != 0 {
-                let zero = u128::from(minimum.unsigned_abs()) * 10_000 / range;
+            if let Some(zero) = (u128::from(minimum.unsigned_abs()) * 10_000).checked_div(range) {
                 let width = u128::from(bar.value.unsigned_abs()) * 10_000 / range;
                 let inset = if bar.value < 0 { zero - width } else { zero };
                 let color = if bar.value < 0 {
@@ -728,25 +795,33 @@ impl BarChart {
     }
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "The linear scale accepts double precision values. Text labels keep the exact integer"
+)]
+fn bar_value(value: i64) -> f64 {
+    value as f64
+}
+
 fn bar_marks(chart: &BarChart, values: &[BarValue], scale: LinearScale) -> Vec<DrawingMark> {
-    let zero = scale.fraction(0.0).unwrap_or(0.0) as f32;
-    let count = values.len() as f32;
+    let zero = coordinate(scale.fraction(0.0).unwrap_or(0.0));
+    let count = drawing_index(values.len());
     let mut marks = Vec::new();
     for (index, bar) in values.iter().enumerate() {
         if bar.value == 0 {
             continue;
         }
-        let Some(end) = scale.fraction(bar.value as f64) else {
+        let Some(end) = scale.fraction(bar_value(bar.value)) else {
             continue;
         };
-        let row = index as f32;
+        let row = drawing_index(index);
         variants::BarGeometry {
             start: [zero, (row + 0.2) / count],
-            end: [end as f32, (row + 0.8) / count],
+            end: [coordinate(end), (row + 0.8) / count],
             color: if bar.value < 0 {
-                0xBC493AFF
+                0xBC49_3AFF
             } else {
-                0x3574B9FF
+                0x3574_B9FF
             },
             index,
         }
@@ -948,18 +1023,18 @@ impl RadarChart {
                 .into_iter()
                 .map(|[x, y]| {
                     [
-                        ((x + 1.0) * 0.46 + 0.04) as f32,
-                        ((y + 1.0) * 0.46 + 0.04) as f32,
+                        coordinate((x + 1.0) * 0.46 + 0.04),
+                        coordinate((y + 1.0) * 0.46 + 0.04),
                     ]
                 })
                 .collect::<Vec<_>>();
-            let colors = [0x3574B9FF, 0xBC493AFF, 0x2C7956FF, 0x8A58A9FF];
+            let colors = [0x3574_B9FF, 0xBC49_3AFF, 0x2C79_56FF, 0x8A58_A9FF];
             let color = colors[index % colors.len()];
             if points.len() >= 3 {
                 if self.style == RadarStyle::Filled {
                     marks.push(polygon(
                         format!("{}-fill", series.name),
-                        color & 0xffffff50,
+                        color & 0xffff_ff50,
                         0.,
                         &points,
                     ));

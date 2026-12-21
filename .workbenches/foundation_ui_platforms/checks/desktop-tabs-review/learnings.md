@@ -4,7 +4,7 @@
 
 The original [panel](../../../../backends/foundation_ui/examples/component_explorer/src/panels/tabs.rs) uses one responsive strip.
 Its gallery preview tests cover Overview and Details. Those tests cannot detect missing detail examples.
-The first six [acceptance tests](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs) fail on missing named controls or labels.
+The first six [acceptance tests](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/tabs_review.rs) fail on missing named controls or labels.
 
 The desktop host finds the named button inside an icon wrapper.
 The revised tests keep decorative icons out of the focus order.

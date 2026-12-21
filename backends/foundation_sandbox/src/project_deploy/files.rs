@@ -21,6 +21,8 @@ const REGISTRY: &str = "/deploy/cf/sandboxes";
 #[cfg(feature = "deploy-cloudflare")]
 mod personal;
 #[cfg(feature = "deploy-cloudflare")]
+pub(crate) mod provisioning;
+#[cfg(feature = "deploy-cloudflare")]
 pub use personal::{PersonalWorkerError, PersonalWorkerRequest};
 
 /// An exclusive lock for an operation on a deployment file.
@@ -163,7 +165,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
 
     #[cfg(all(
         not(target_family = "wasm"),
-        any(feature = "native-lan", feature = "workload-delivery")
+        any(feature = "control", feature = "native-lan", feature = "workload-delivery")
     ))]
     pub(crate) async fn read_private_file<T: DeserializeOwned>(
         &self,
@@ -201,7 +203,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
             .transpose()
     }
 
-    async fn read_record_bytes(
+    pub(crate) async fn read_record_bytes(
         &self,
         path: String,
         private: bool,
@@ -251,7 +253,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
 
     #[cfg(all(
         not(target_family = "wasm"),
-        any(feature = "native-lan", feature = "workload-delivery")
+        any(feature = "control", feature = "native-lan", feature = "workload-delivery")
     ))]
     pub(crate) async fn write_private_file<T: Serialize + Sync>(
         &self,

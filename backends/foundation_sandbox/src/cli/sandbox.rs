@@ -52,11 +52,7 @@ use crate::shared::control::{ExitReport, SandboxHandle, SandboxProvider, Sandbox
 use crate::shared::driver::CreateProgress;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{ExecEvents, ExecHandle};
-#[cfg(any(
-    feature = "artifacts-remote",
-    all(unix, feature = "images"),
-    all(feature = "native-lan", feature = "deploy-cloudflare-cli")
-))]
+#[cfg(any(feature = "artifacts-remote", all(unix, feature = "images")))]
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
 use crate::shared::images::is_image_key;
@@ -101,6 +97,9 @@ pub enum SandboxCommand {
     /// Register a sandbox control plane.
     #[cfg(feature = "deploy-cloudflare-cli")]
     Hosts(crate::cli::hosts::HostsArgs),
+    /// Inspect and recover saved operations.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    Tasks(crate::cli::task_history::TasksArgs),
     /// Install or check the tools for this host.
     #[cfg(feature = "installer")]
     Install(crate::cli::install::InstallArgs),
@@ -115,12 +114,16 @@ pub enum SandboxCommand {
     Create(CreateArgs),
     /// Run one command in an existing sandbox.
     Exec(ExecArgs),
+    /// Read the retained output and status of a background command.
+    ExecResult(ExecResultArgs),
     /// List the live sandboxes.
     List(HostConnectArgs),
     /// Stop one sandbox.
     Stop(StopArgs),
     /// Kill one sandbox.
     Kill(IdArgs),
+    /// Bind existing native storage to this host.
+    MigrateNativeStorage(crate::cli::storage::MigrateArgs),
     /// Report what this host can run.
     Doctor(DoctorArgs),
     /// Manage the local sandbox images (feature 13).
@@ -307,12 +310,22 @@ pub enum CreateTarget {
         /// Name of a new personal control plane.
         #[arg(long)]
         name: Option<String>,
-        /// Exact initial Access email address. Requires --with-cf-access.
-        #[arg(long, requires = "with_cf_access")]
+        /// Save the verified plane under this local host alias. Defaults to the plane name.
+        #[arg(long)]
+        host: Option<crate::host_client::HostName>,
+        /// Exact owner email for the new control plane.
+        #[arg(long)]
         email: Option<String>,
+        /// Override the configured Cloudflare account for this creation.
+        #[arg(long)]
+        account_id: Option<String>,
         /// Protect the deployment with Cloudflare Access.
         #[arg(long)]
         with_cf_access: bool,
+        /// Confirm a failed preliminary read for this pending container application.
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        #[arg(long, requires = "with_cf_access")]
+        confirm_container_prewrite_failure: Option<String>,
         /// Seconds to wait for the browser sign-in. The default is 180. The range is 1 to 3600.
         #[arg(long, default_value_t = 180, value_parser = clap::value_parser!(u64).range(1..=3600))]
         login_timeout: u64,
@@ -365,9 +378,30 @@ pub struct ExecArgs {
     /// The working directory of the command.
     #[arg(long)]
     pub workdir: Option<String>,
+    /// Keep the accepted command running if this client disconnects.
+    #[arg(long)]
+    pub background: bool,
+    /// Reuse this invocation identifier to retrieve the background result.
+    #[arg(long, requires = "background")]
+    pub exec_id: Option<crate::shared::ids::ExecId>,
+    /// The execution budget in seconds, independent of the client connection.
+    #[arg(long, requires = "background")]
+    pub execution_timeout: Option<u64>,
     /// The program and its arguments, after `--`.
     #[arg(last = true, required = true, num_args = 1..)]
     pub program: Vec<String>,
+}
+
+/// `exec-result` selects one invocation.
+#[derive(Debug, Args)]
+pub struct ExecResultArgs {
+    /// Where the control plane is.
+    #[command(flatten)]
+    pub connect: HostConnectArgs,
+    /// The sandbox identifier.
+    pub sandbox_id: String,
+    /// The original invocation identifier.
+    pub exec_id: crate::shared::ids::ExecId,
 }
 
 /// `stop` and `kill`.
@@ -513,6 +547,15 @@ pub enum ImageCommand {
     },
     /// Build an image from a Sandboxfile (feature 14).
     Build(ImageBuildArgs),
+    /// Submit an image build that the control service owns.
+    #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+    BuildRemote(super::image_build_service::SubmitArgs),
+    /// Read the result of an accepted image build.
+    #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+    BuildResult(super::image_build_service::OperationArgs),
+    /// Cancel an accepted image build.
+    #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+    BuildCancel(super::image_build_service::OperationArgs),
 }
 
 /// `image create` options.
@@ -522,8 +565,8 @@ pub struct ImageCreateArgs {
     /// The directory containing the files to copy into the image.
     #[arg(long)]
     pub from_dir: PathBuf,
-    /// The size of the image in mebibytes.
-    #[arg(long, default_value_t = 0)]
+    /// The guest disk capacity in mebibytes. Omit to size it from the input.
+    #[arg(long = "guest-disk-size-mib", alias = "size-mib", default_value_t = 0)]
     pub size_mib: u32,
     /// The optional image tag.
     #[arg(long)]
@@ -540,8 +583,8 @@ pub struct ImageImportArgs {
     /// The tag that the image gets.
     #[arg(long)]
     pub tag: Option<String>,
-    /// The size of the image in mebibytes.
-    #[arg(long = "size-mib")]
+    /// The guest disk capacity in mebibytes. Omit to size it from the input.
+    #[arg(long = "guest-disk-size-mib", alias = "size-mib")]
     pub size_mib: Option<u32>,
     /// A start command, as a JSON array of strings.
     #[arg(long)]
@@ -585,8 +628,8 @@ pub struct ImageBuildArgs {
     /// The tag that the image gets.
     #[arg(long)]
     pub tag: Option<String>,
-    /// The size of each work image in mebibytes.
-    #[arg(long = "size-mib")]
+    /// The guest disk capacity in mebibytes. Omit to size a fresh base from its input.
+    #[arg(long = "guest-disk-size-mib", alias = "size-mib")]
     pub size_mib: Option<u32>,
     /// Run every step after FROM, ignoring the cache.
     #[arg(long = "no-cache")]
@@ -652,6 +695,9 @@ async fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
         arm64,
         jobs,
     } = args.command;
+    if let Err(error) = crate::cli::storage::open(&ctx).await {
+        return failure(&error);
+    }
     let host = match SandboxHost::from_ctx(&ctx) {
         Ok(host) => host,
         Err(error) => return failure(&error),
@@ -669,7 +715,10 @@ async fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
         (_, _, true) => KernelTargets::One(GuestArch::Aarch64),
         (_, _, _) => KernelTargets::Recipe,
     };
-    let store = ArtifactStore::new(ctx, host.config.cache_dir.clone());
+    let store = match ArtifactStore::for_host(ctx).await {
+        Ok(store) => store,
+        Err(error) => return failure(&error),
+    };
     let result = async {
         if let (KernelTargets::Recipe, Some(tag)) = (targets, tag.as_ref()) {
             return store
@@ -741,8 +790,131 @@ impl LocalSandboxCommandEnv {
 /// Run one sandbox command and return its process exit code.
 #[must_use]
 pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Some((host, workload, operation)) = command_task(&ctx, &cli.command) {
+        let limits = SandboxLimits::default();
+        let opened =
+            crate::cli::task_history::start(&ctx, &limits, host.as_ref(), workload, operation)
+                .await;
+        let ctx = match opened {
+            Ok(ctx) => ctx,
+            Err(error) => {
+                eprintln!("ewe_sandbox: {error}");
+                return i32::from(error.exit_code());
+            }
+        };
+        if let Err(error) = crate::native::task_history::record_step(
+            &ctx,
+            crate::shared::task_history::TaskStep::Execute,
+            None,
+        )
+        .await
+        {
+            return named_failure(&error);
+        }
+        let status = Box::pin(dispatch(ctx.clone(), cli.command)).await;
+        return match crate::cli::task_history::finish(&ctx, status == 0).await {
+            Ok(()) => status,
+            Err(error) => {
+                eprintln!("ewe_sandbox: {error}");
+                i32::from(error.exit_code())
+            }
+        };
+    }
+    Box::pin(dispatch(ctx, cli.command)).await
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+fn command_task<'a>(
+    ctx: &Ctx,
+    command: &'a SandboxCommand,
+) -> Option<(
+    Option<HostName>,
+    Option<&'a crate::shared::ids::SlaveName>,
+    crate::shared::task_history::TaskOperation,
+)> {
+    use crate::shared::task_history::TaskOperation;
+
+    let selection = match command {
+        SandboxCommand::Create(args) => (
+            args.connect
+                .host
+                .clone()
+                .or_else(|| Some(HostName::local())),
+            args.name.as_ref(),
+            TaskOperation::Create,
+        ),
+        SandboxCommand::Run(args) => (
+            args.connect
+                .host
+                .clone()
+                .or_else(|| Some(HostName::local())),
+            None,
+            TaskOperation::Run,
+        ),
+        SandboxCommand::Exec(args) => (
+            history_host(ctx, &args.connect),
+            args.name.as_ref(),
+            TaskOperation::Exec,
+        ),
+        SandboxCommand::ExecResult(args) => (
+            args.connect
+                .host
+                .clone()
+                .or_else(|| Some(HostName::local())),
+            None,
+            TaskOperation::Fetch,
+        ),
+        SandboxCommand::List(args) => (
+            args.host.clone().or_else(|| Some(HostName::local())),
+            None,
+            TaskOperation::List,
+        ),
+        SandboxCommand::Stop(args) => (
+            history_host(ctx, &args.target.connect),
+            args.target.name.as_ref(),
+            TaskOperation::Stop,
+        ),
+        SandboxCommand::Kill(args) => (
+            history_host(ctx, &args.connect),
+            args.name.as_ref(),
+            TaskOperation::Kill,
+        ),
+        SandboxCommand::Hosts(args) => (Some(HostName::local()), None, args.task_operation()),
+        SandboxCommand::Cloudflare(_) => (Some(HostName::local()), None, TaskOperation::Register),
+        #[cfg(feature = "artifacts-remote")]
+        SandboxCommand::Kernel(_) => (Some(HostName::local()), None, TaskOperation::Build),
+        #[cfg(feature = "images")]
+        SandboxCommand::Image(args) => {
+            let operation = match args.command {
+                ImageCommand::List | ImageCommand::Verify { .. } => TaskOperation::List,
+                ImageCommand::Rm(_) => TaskOperation::Remove,
+                ImageCommand::Import(_) => TaskOperation::Upload,
+                #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+                ImageCommand::BuildRemote(_)
+                | ImageCommand::BuildResult(_)
+                | ImageCommand::BuildCancel(_) => return None,
+                _ => TaskOperation::Build,
+            };
+            (Some(HostName::local()), None, operation)
+        }
+        _ => return None,
+    };
+    Some(selection)
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+fn history_host(ctx: &Ctx, connect: &HostConnectArgs) -> Option<HostName> {
+    if connect.uses_named_route(ctx) {
+        connect.host.clone()
+    } else {
+        Some(HostName::local())
+    }
+}
+
+async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
     let limits = SandboxLimits::default();
-    match cli.command {
+    match command {
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Deploy(args) => {
             match crate::cli::deploy::deploy(foundation_tasks::TaskContext::new(ctx), args).await {
@@ -770,17 +942,25 @@ pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
         }
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Hosts(args) => crate::cli::hosts::run(ctx, args, limits).await,
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        SandboxCommand::Tasks(args) => {
+            crate::cli::task_history::dispatch(&ctx, args, &limits).await
+        }
         SandboxCommand::Run(args) => run_command(ctx, args, limits).await,
         SandboxCommand::Serve(args) => serve_command(ctx, args, limits).await,
         #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
         SandboxCommand::Invite(args) => invite_command(ctx, args, limits).await,
         SandboxCommand::Create(args) => create_command(ctx, args, limits).await,
         SandboxCommand::Exec(args) => exec_command(ctx, args, limits).await,
+        SandboxCommand::ExecResult(args) => exec_result_command(ctx, args, limits).await,
         SandboxCommand::List(args) => list_command(ctx, args, limits).await,
         SandboxCommand::Stop(args) => {
             stop_or_kill(ctx, args.target, limits, false, args.require_clean).await
         }
         SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true, false).await,
+        SandboxCommand::MigrateNativeStorage(args) => {
+            crate::cli::storage::migrate(&ctx, args).await
+        }
         SandboxCommand::Doctor(args) => doctor_command(ctx, args, limits).await,
         #[cfg(feature = "images")]
         SandboxCommand::Image(args) => image_command(ctx, args, &limits).await,
@@ -790,13 +970,13 @@ pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
 }
 
 /// Prints a usage error and returns `EXIT_USAGE`.
-fn usage(message: &str) -> i32 {
+pub(super) fn usage(message: &str) -> i32 {
     eprintln!("agent_sandbox: {message}");
     EXIT_USAGE
 }
 
 /// Prints a control-plane failure and returns `EXIT_FAILURE`.
-fn failure(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> i32 {
+pub(super) fn failure(error: &foundation_errstacks::ErrorTrace<SandboxError>) -> i32 {
     eprintln!("agent_sandbox: {error}");
     EXIT_FAILURE
 }
@@ -927,6 +1107,25 @@ fn parse_slave_registration(
 
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     use crate::native::diagnostics::{ServerLog, ServerLogConfig};
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    if args.address.is_some()
+        && args.token_file.is_some()
+        && args.tls_cert.is_none()
+        && args.tls_key.is_none()
+    {
+        return usage("--address and --port need managed TLS or both --tls-cert and --tls-key");
+    }
+    if let Err(error) = crate::cli::storage::open(&ctx).await {
+        return failure(&error);
+    }
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    match LocalSandboxCommandEnv::from_ctx(&ctx).and_then(|env| env.0.docker()) {
+        Ok(api) => ctx.store(crate::native::images::build::ImageBuildDocker(api)),
+        Err(error) => tracing::debug!(
+            kind = error.current_context().variant_name(),
+            "Docker image source unavailable"
+        ),
+    }
     let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
     let Some(files) = ctx.get::<NativeFs>() else {
         eprintln!("ewe_sandbox: the host filesystem is not available");
@@ -1039,7 +1238,6 @@ async fn bind_command_listeners(
                 "network credentials and endpoint require a network listener",
             ));
         }
-        ctx.store(load_serve_identity(ctx).await?);
         let bound = bind_windows_pipe(ctx, Arc::clone(shutdown), log).await?;
         let display = windows_pipe_label(&bound);
         return Ok((
@@ -1290,17 +1488,9 @@ async fn bind_wireguard_listeners(
         .enrollment_origin()
         .ok_or_else(|| ServeError::Tls("WireGuard enrollment requires managed TLS".into()))?
         .to_string();
-    let host = SandboxHost::from_ctx(ctx).map_err(|error| ServeError::Start(error.to_string()))?;
-    let fs = ctx
-        .get::<foundation_nativeapis::native::vfs::NativeFs>()
-        .ok_or_else(|| ServeError::Start("native filesystem is unavailable".into()))?;
-    fs.create_directory_tree_async(host.config.state_dir.clone(), 0o700)
-        .await
+    let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)
         .map_err(|error| ServeError::Start(error.to_string()))?;
-    let fs = fs
-        .scope_directory_async(host.config.state_dir.clone())
-        .await
-        .map_err(|error| ServeError::Start(error.to_string()))?;
+    let fs = pair.state_files().clone();
     let overlay_port = url::Url::parse(&origin)
         .ok()
         .and_then(|url| url.port_or_known_default())
@@ -1355,8 +1545,6 @@ async fn serve_security(
 ) -> Result<ServeSecurity, i32> {
     #[cfg(not(all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
     let _ = limits;
-    #[cfg(feature = "deploy-cloudflare-cli")]
-    let publish_identity = args.listen.is_none() || ctx.get::<NamedRoutes>().is_some();
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     let tls = match prepare_tls(ctx, args, listen, limits).await {
         Ok(tls) => tls,
@@ -1397,13 +1585,6 @@ async fn serve_security(
             }
         }
     };
-    #[cfg(feature = "deploy-cloudflare-cli")]
-    if publish_identity || cfg!(feature = "native-lan") {
-        match load_serve_identity(ctx).await {
-            Ok(identity) => ctx.store(identity),
-            Err(code) => return Err(code),
-        }
-    }
     Ok(ServeSecurity {
         auth,
         uses_tls,
@@ -1456,14 +1637,14 @@ async fn publish_local_listener(
             .map_err(|_| usage("cannot resolve the local Unix socket path"))?;
         endpoints.push(LocalEndpoint::Unix {
             path,
-            identity: load_serve_identity(ctx).await?,
+            identity: serve_identity(ctx)?,
         });
     }
     #[cfg(windows)]
     if let Some(name) = pipe {
         endpoints.push(LocalEndpoint::NamedPipe {
             name: name.as_str().to_owned(),
-            identity: load_serve_identity(ctx).await?,
+            identity: serve_identity(ctx)?,
             credential: crate::native::local_tls::NamedPipeCredential::SameWindowsAccount,
         });
     }
@@ -1544,37 +1725,21 @@ async fn restore_workload_selection(
     use crate::native::workload_receive::NativeWorkloads;
 
     let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
-    let files = ctx
-        .get::<NativeFs>()
-        .ok_or(SandboxError::HostNotConfigured)?;
-    files
-        .create_directory_tree_async(host.config.cache_dir.clone(), 0o700)
-        .await
-        .map_err(|error| SandboxError::Io {
-            op: "open workload artifact storage".to_string(),
-            message: error.to_string(),
-        })?;
-    let storage = files
-        .scope_directory_async(host.config.cache_dir.clone())
-        .await
-        .map_err(|error| SandboxError::Io {
-            op: "scope workload artifact storage".to_string(),
-            message: error.to_string(),
-        })?;
+    let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
     if ctx
         .get::<crate::native::workload_receive::WorkloadStartupSecrets>()
         .is_none()
     {
         ctx.store(
             crate::native::workload_receive::WorkloadStartupSecrets::project_files(
-                (*files).clone(),
-                host.config.state_dir.clone(),
+                pair.state_files().clone(),
+                pair.state_files().root().to_path_buf(),
                 host.config.artifact_limits.max_error_message,
             ),
         );
     }
     let workloads = Arc::new(NativeWorkloads::new(
-        storage,
+        pair.cache_files().clone(),
         host.config.artifact_limits.clone(),
     ));
     workloads.restore(ctx, manager, limits).await?;
@@ -1709,15 +1874,11 @@ fn report_bind_error(listen: &ListenAddress, error: &ServeError) -> i32 {
     }
 }
 
-#[cfg(feature = "deploy-cloudflare-cli")]
-async fn load_serve_identity(ctx: &Ctx) -> Result<crate::host_client::HostIdentity, i32> {
-    let files = crate::cli::hosts::host_files(ctx)
-        .await
-        .map_err(|error| named_failure(&error))?;
-    crate::host_client::FileHostRegistry::new(ctx, files)
-        .local_identity(ctx)
-        .await
-        .map_err(|error| named_failure(&error))
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+fn serve_identity(ctx: &Ctx) -> Result<crate::host_client::HostIdentity, i32> {
+    ctx.get::<crate::host_client::HostIdentity>()
+        .map(|identity| (*identity).clone())
+        .ok_or_else(|| usage("the verified listener identity is unavailable"))
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -1728,11 +1889,6 @@ async fn prepare_tls(
     limits: &SandboxLimits,
 ) -> Result<Option<(std::net::SocketAddr, TlsControl)>, i32> {
     if args.tls_cert.is_none() && args.tls_key.is_none() {
-        if args.address.is_some() && args.token_file.is_some() {
-            return Err(usage(
-                "--address and --port need managed TLS or both --tls-cert and --tls-key",
-            ));
-        }
         return match listen {
             ListenAddress::Tcp { addr } if args.token_file.is_none() => {
                 prepare_managed_tls(ctx, *addr, args.endpoint.as_deref(), limits)
@@ -1762,7 +1918,7 @@ async fn prepare_tls(
         .map_err(|_| usage("the TLS token file must be private and contain a token"))?;
     let certificates = read_pem_file(ctx, cert, maximum, false).await?;
     let private_key = zeroize::Zeroizing::new(read_pem_file(ctx, key, maximum, true).await?);
-    let identity = load_serve_identity(ctx).await?;
+    let identity = serve_identity(ctx)?;
     let config = TlsControl::from_pem(certificates, private_key, token, identity)
         .map_err(|_| usage("cannot use the TLS certificate and private key"))?;
     Ok(Some((*addr, config)))
@@ -1777,6 +1933,13 @@ async fn prepare_managed_tls(
 ) -> Result<(std::net::SocketAddr, TlsControl), i32> {
     let endpoint = serve_https_origin(addr, endpoint)?;
     let server = enrollment_server(ctx, &endpoint, limits).await?;
+    let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)
+        .map_err(|error| failure(&error))?;
+    if server.identity() != pair.managed_identity() {
+        return Err(usage(
+            "the listener does not use the verified managed enrollment identity",
+        ));
+    }
     eprintln!("ewe_sandbox: enrollment endpoint {endpoint}");
     let tls = TlsControl::managed(Arc::new(server)).map_err(|error| usage(&error.to_string()))?;
     Ok((addr, tls))
@@ -1817,14 +1980,15 @@ async fn enrollment_server(
     endpoint: &str,
     limits: &SandboxLimits,
 ) -> Result<crate::native::enrollment::EnrollmentServer, i32> {
-    let host = SandboxHost::from_ctx(ctx).map_err(|error| failure(&error))?;
+    let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)
+        .map_err(|error| failure(&error))?;
     let config = crate::native::enrollment::EnrollmentConfig {
         limits: limits.clone(),
         ..Default::default()
     };
     crate::native::enrollment::EnrollmentServer::open(
         ctx.clone(),
-        &host.config.state_dir,
+        pair.state_files().root(),
         endpoint,
         config,
     )
@@ -1834,8 +1998,11 @@ async fn enrollment_server(
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 pub(super) async fn invite_command(ctx: Ctx, args: InviteArgs, limits: SandboxLimits) -> i32 {
-    let host = match SandboxHost::from_ctx(&ctx) {
-        Ok(host) => host,
+    if let Err(error) = crate::cli::storage::open(&ctx).await {
+        return failure(&error);
+    }
+    let pair = match crate::native::storage::NativeDeploymentStore::from_ctx(&ctx) {
+        Ok(pair) => pair,
         Err(error) => return failure(&error),
     };
     let config = crate::native::enrollment::EnrollmentConfig {
@@ -1844,7 +2011,7 @@ pub(super) async fn invite_command(ctx: Ctx, args: InviteArgs, limits: SandboxLi
     };
     match crate::native::enrollment::EnrollmentServer::issue_invite_from_state_for_seconds(
         ctx,
-        &host.config.state_dir,
+        pair.state_files().root(),
         &args.endpoint,
         config,
         args.valid_for_seconds,
@@ -1968,18 +2135,26 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
             Some(CreateTarget::Cloudflare {
                 target: None,
                 name,
+                host,
                 email,
+                account_id,
                 with_cf_access,
+                confirm_container_prewrite_failure,
                 login_timeout,
                 project_root,
             }) => {
                 return super::personal_worker::create(
                     ctx,
-                    name,
-                    email,
-                    with_cf_access,
-                    login_timeout,
-                    project_root,
+                    super::personal_worker::CreateArgs {
+                        name,
+                        alias: host,
+                        email,
+                        account_id,
+                        with_cf_access,
+                        confirm_container_prewrite_failure,
+                        login_timeout,
+                        project_root,
+                    },
                     limits,
                 )
                 .await;
@@ -2138,12 +2313,32 @@ async fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
         Ok(sandbox) => sandbox,
         Err(code) => return code,
     };
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Err(code) = record_remote_resource(
+        &ctx,
+        crate::shared::task_history::TaskStep::Execute,
+        sandbox.id(),
+    )
+    .await
+    {
+        return code;
+    }
     let mut command = Command::new(&args.program);
     command.env = match parse_env(&args.env) {
         Ok(env) => env,
         Err(error) => return usage(&error),
     };
     command.cwd = args.workdir;
+    if args.background {
+        return background_exec_command(
+            &ctx,
+            sandbox,
+            command,
+            args.exec_id,
+            args.execution_timeout,
+        )
+        .await;
+    }
     command.stdin = if std::io::stdin().is_terminal() {
         StdinMode::Null
     } else {
@@ -2159,12 +2354,138 @@ async fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
     }
 }
 
+async fn background_exec_command(
+    ctx: &Ctx,
+    sandbox: SandboxHandle,
+    command: Command,
+    id: Option<crate::shared::ids::ExecId>,
+    execution_timeout: Option<u64>,
+) -> i32 {
+    use crate::shared::rpc::messages::{ExecEventKind, ExecRequest};
+    let id = id.unwrap_or_else(|| crate::shared::ids::ExecId::generate(ctx));
+    let request = ExecRequest {
+        exec_id: id.to_string(),
+        background: true,
+        argv: command.argv,
+        env: command.env,
+        cwd: command.cwd,
+        stdin: false,
+        timeout_ms: execution_timeout.map(|seconds| seconds.saturating_mul(1000)),
+        user: command.user,
+    };
+    eprintln!("ewe_sandbox: background invocation {id}");
+    let mut events = match sandbox.calls().exec(request).await {
+        Ok(events) => events,
+        Err(error) => return failure(&error),
+    };
+    while let Some(event) = events.next().await {
+        match event {
+            Ok(event) => match event.event {
+                ExecEventKind::Started { .. } => {}
+                ExecEventKind::Stdout { data } => {
+                    if let Err(error) = std::io::stdout().write_all(&data) {
+                        return usage(&error.to_string());
+                    }
+                }
+                ExecEventKind::Stderr { data } => {
+                    if let Err(error) = std::io::stderr().write_all(&data) {
+                        return usage(&error.to_string());
+                    }
+                }
+                ExecEventKind::Exit { code, signal } => {
+                    return code.unwrap_or_else(|| signal.map_or(1, |signal| 128 + signal))
+                }
+            },
+            Err(error) => return failure(&error),
+        }
+    }
+    failure(&SandboxError::StreamLost.into())
+}
+
+async fn exec_result_command(ctx: Ctx, args: ExecResultArgs, limits: SandboxLimits) -> i32 {
+    use crate::shared::rpc::messages::{ExecResultEvent, ExecResultRequest};
+    let sandbox =
+        match select_sandbox(&ctx, &args.connect, &limits, None, Some(&args.sandbox_id)).await {
+            Ok(sandbox) => sandbox,
+            Err(code) => return code,
+        };
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Err(code) = record_remote_resource(
+        &ctx,
+        crate::shared::task_history::TaskStep::ReadInvocation,
+        sandbox.id(),
+    )
+    .await
+    {
+        return code;
+    }
+    let mut events = match sandbox
+        .calls()
+        .exec_result(ExecResultRequest {
+            exec_id: args.exec_id.to_string(),
+        })
+        .await
+    {
+        Ok(events) => events,
+        Err(error) => return failure(&error),
+    };
+    while let Some(event) = events.next().await {
+        match event {
+            Ok(ExecResultEvent::Stdout { data }) => {
+                if let Err(error) = std::io::stdout().write_all(&data) {
+                    return usage(&error.to_string());
+                }
+            }
+            Ok(ExecResultEvent::Stderr { data }) => {
+                if let Err(error) = std::io::stderr().write_all(&data) {
+                    return usage(&error.to_string());
+                }
+            }
+            Ok(ExecResultEvent::Running) => {
+                println!("The background command is running.");
+                return 0;
+            }
+            Ok(ExecResultEvent::Expired) => return usage("the background result expired"),
+            Ok(ExecResultEvent::Finished {
+                code,
+                signal,
+                timed_out,
+                truncated,
+            }) => {
+                if truncated {
+                    eprintln!("ewe_sandbox: the guest truncated retained output");
+                }
+                if timed_out {
+                    return failure(&SandboxError::ExecTimeout.into());
+                }
+                return code.unwrap_or_else(|| signal.map_or(1, |signal| 128 + signal));
+            }
+            Err(error) => return failure(&error),
+        }
+    }
+    failure(&SandboxError::StreamLost.into())
+}
+
 /// `list`: one line for each live sandbox.
 async fn list_command(ctx: Ctx, args: HostConnectArgs, limits: SandboxLimits) -> i32 {
     let provider = match command_provider(&ctx, &args, &limits).await {
         Ok(provider) => provider,
         Err(code) => return code,
     };
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if !args.uses_direct_endpoint() {
+        use crate::shared::task_history::{TaskEvidence, TaskStep};
+
+        if let Err(error) = crate::native::task_history::record_step(
+            &ctx,
+            TaskStep::Read,
+            Some(TaskEvidence::SandboxList),
+        )
+        .await
+        {
+            return named_failure(&error);
+        }
+    }
     match provider.list().await {
         Ok(sandboxes) => {
             for sandbox in sandboxes {
@@ -2199,12 +2520,15 @@ async fn stop_or_kill(
                 Ok(client) => client,
                 Err(error) => return named_failure(&error),
             };
-            let host = args.connect.host.as_ref();
-            let report = if kill {
-                client.kill(host, name).await
-            } else {
-                client.stop(host, name).await
-            };
+            crate::cli::deploy::install_worker_deployer(&ctx, &limits);
+            let report = crate::native::workload::stop_workload(
+                &ctx,
+                &client,
+                args.connect.host.as_ref(),
+                name,
+                kill,
+            )
+            .await;
             return match report {
                 Ok(report) => finish_report(&report, require_clean),
                 Err(error) => named_failure(&error),
@@ -2226,6 +2550,12 @@ async fn stop_or_kill(
         },
         _ => return usage("supply a sandbox name or identifier"),
     };
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Err(code) =
+        record_remote_resource(&ctx, crate::shared::task_history::TaskStep::Stop, &id).await
+    {
+        return code;
+    }
     let result = if kill {
         provider.kill(id).await
     } else {
@@ -2235,6 +2565,21 @@ async fn stop_or_kill(
         Ok(report) => finish_report(&report, require_clean),
         Err(error) => failure(&error),
     }
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn record_remote_resource(
+    ctx: &Ctx,
+    step: crate::shared::task_history::TaskStep,
+    id: &crate::shared::ids::SandboxId,
+) -> Result<(), i32> {
+    crate::native::task_history::record_step(
+        ctx,
+        step,
+        Some(crate::shared::task_history::TaskEvidence::SandboxTarget { id: id.clone() }),
+    )
+    .await
+    .map_err(|error| named_failure(&error))
 }
 
 fn finish_report(report: &ExitReport, require_clean: bool) -> i32 {
@@ -2253,6 +2598,9 @@ async fn doctor_command(ctx: Ctx, args: DoctorArgs, limits: SandboxLimits) -> i3
     use crate::native::doctor::{diagnose, DoctorSelection};
 
     if let Some(driver) = args.driver {
+        if let Err(error) = crate::cli::storage::open(&ctx).await {
+            return failure(&error);
+        }
         let selection = match driver {
             DoctorDriverArg::Firecracker => DoctorSelection::Firecracker,
             DoctorDriverArg::Libkrun => DoctorSelection::Libkrun,
@@ -2318,6 +2666,18 @@ async fn image_command(ctx: Ctx, args: ImageArgs, limits: &SandboxLimits) -> i32
         ImageCommand::Rm(args) => image_remove(&ctx, &args.image).await,
         ImageCommand::Verify { image } => image_verify(&ctx, &image).await,
         ImageCommand::Build(args) => image_build(&ctx, args).await,
+        #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+        ImageCommand::BuildRemote(args) => {
+            super::image_build_service::submit(&ctx, args, limits).await
+        }
+        #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+        ImageCommand::BuildResult(args) => {
+            super::image_build_service::result(&ctx, args, limits).await
+        }
+        #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+        ImageCommand::BuildCancel(args) => {
+            super::image_build_service::cancel(&ctx, args, limits).await
+        }
     }
 }
 
@@ -2336,15 +2696,16 @@ fn image_command(
 }
 
 #[cfg(all(unix, feature = "images"))]
-fn image_store(ctx: &Ctx) -> Result<ImageStore, i32> {
-    let host = SandboxHost::from_ctx(ctx).map_err(|error| failure(&error))?;
-    Ok(ImageStore::new(ctx.clone(), host))
+async fn image_store(ctx: &Ctx) -> Result<ImageStore, i32> {
+    ImageStore::open(ctx.clone())
+        .await
+        .map_err(|error| failure(&error))
 }
 
 /// `image create`: copy a directory into a new image.
 #[cfg(all(unix, feature = "images"))]
 async fn image_create(ctx: &Ctx, args: ImageCreateArgs) -> i32 {
-    let store = match image_store(ctx) {
+    let store = match image_store(ctx).await {
         Ok(store) => store,
         Err(code) => return code,
     };
@@ -2375,6 +2736,9 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
         Ok(env) => env,
         Err(error) => return usage(&error),
     };
+    if let Err(error) = crate::cli::storage::open(ctx).await {
+        return failure(&error);
+    }
     let options = ImportOptions {
         tag: args.tag.clone(),
         size_mib: args.size_mib.unwrap_or(0),
@@ -2409,7 +2773,10 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
         Ok(host) => host,
         Err(error) => return failure(&error),
     };
-    let store = ImageStore::new(ctx.clone(), host.clone());
+    let store = match image_store(ctx).await {
+        Ok(store) => store,
+        Err(code) => return code,
+    };
     let local = match LocalSandboxCommandEnv::from_ctx(ctx) {
         Ok(local) => local,
         Err(error) => return failure(&error),
@@ -2681,9 +3048,7 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         .unwrap_or_else(|| args.context.join("Sandboxfile"));
     let options = BuildOptions {
         tag: args.tag.clone(),
-        size_mib: args
-            .size_mib
-            .unwrap_or_else(|| BuildOptions::default().size_mib),
+        size_mib: args.size_mib.unwrap_or_default(),
         no_cache: args.no_cache,
         release_recipe: args.release_recipe,
         firecracker_launch: if args.unjailed {
@@ -2707,11 +3072,17 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         Ok(file) => file,
         Err(error) => return failure(&error),
     };
+    if let Err(error) = crate::cli::storage::open(ctx).await {
+        return failure(&error);
+    }
     let host = match SandboxHost::from_ctx(ctx) {
         Ok(host) => host,
         Err(error) => return failure(&error),
     };
-    let store = ImageStore::new(ctx.clone(), host.clone());
+    let store = match image_store(ctx).await {
+        Ok(store) => store,
+        Err(code) => return code,
+    };
     let manager = match local_manager(ctx, None).await {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
@@ -2858,7 +3229,7 @@ impl BuildPrinter {
 /// `image list`: one line for each local image.
 #[cfg(all(unix, feature = "images"))]
 async fn image_list(ctx: &Ctx) -> i32 {
-    let store = match image_store(ctx) {
+    let store = match image_store(ctx).await {
         Ok(store) => store,
         Err(code) => return code,
     };
@@ -2880,7 +3251,7 @@ async fn image_list(ctx: &Ctx) -> i32 {
 
 #[cfg(all(unix, feature = "images"))]
 async fn image_verify(ctx: &Ctx, name: &str) -> i32 {
-    let store = match image_store(ctx) {
+    let store = match image_store(ctx).await {
         Ok(store) => store,
         Err(code) => return code,
     };
@@ -2906,7 +3277,7 @@ async fn image_remove(ctx: &Ctx, name: &str) -> i32 {
     } else {
         ImageRef::Tag(name.to_string())
     };
-    let store = match image_store(ctx) {
+    let store = match image_store(ctx).await {
         Ok(store) => store,
         Err(code) => return code,
     };
@@ -2927,13 +3298,14 @@ fn progress_text(progress: &ImportProgress) -> String {
         },
         ImportProgress::CacheHit => "the image is already in the store".to_string(),
         ImportProgress::Filling { bytes } => format!("filling the image: {bytes} bytes"),
+        ImportProgress::InputComplete => "building the image from complete input".to_string(),
         ImportProgress::Committing => "committing the image".to_string(),
     }
 }
 
 /// The command-line text of one image reference.
 #[cfg(all(unix, feature = "images"))]
-fn image_ref_text(image: &ImageRef) -> String {
+pub(super) fn image_ref_text(image: &ImageRef) -> String {
     match image {
         ImageRef::Tag(tag) => tag.clone(),
         ImageRef::Key(key) => key.clone(),
@@ -2957,18 +3329,21 @@ fn parse_cmd(value: Option<&str>) -> Result<Option<Vec<String>>, i32> {
 /// that names no local image stays a Docker container image name, so the
 /// Docker driver of feature 10 keeps working (feature 13, section 6.5).
 #[cfg(all(unix, feature = "images"))]
-async fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef> {
+async fn local_image_reference(
+    ctx: &Ctx,
+    value: &str,
+    local: bool,
+) -> Result<Option<ImageRef>, i32> {
     if !local {
-        return None;
+        return Ok(None);
     }
-    let host = SandboxHost::from_ctx(ctx).ok()?;
-    let store = ImageStore::new(ctx.clone(), host);
+    let store = image_store(ctx).await?;
     let reference = if is_image_key(value) {
         ImageRef::Key(value.to_string())
     } else {
         ImageRef::Tag(value.to_string())
     };
-    store.has(&reference).await.then_some(reference)
+    Ok(store.has(&reference).await.then_some(reference))
 }
 
 /// A build without the image feature has no local image.
@@ -2978,8 +3353,8 @@ async fn local_image_reference(
     _ctx: &Ctx,
     _value: &str,
     _local: bool,
-) -> Option<crate::shared::spec::ImageRef> {
-    None
+) -> Result<Option<crate::shared::spec::ImageRef>, i32> {
+    Ok(None)
 }
 
 /// The `--connect` value, or the environment variable.
@@ -3047,18 +3422,50 @@ async fn control_plane(
     args: &ConnectArgs,
     limits: &SandboxLimits,
 ) -> Result<Arc<dyn SandboxProvider>, i32> {
+    Ok(Arc::new(direct_rpc_client(ctx, args, limits).await?))
+}
+
+pub(super) async fn direct_rpc_client(
+    ctx: &Ctx,
+    args: &ConnectArgs,
+    limits: &SandboxLimits,
+) -> Result<SandboxRpcClient, i32> {
+    open_direct_client(ctx, args, limits)
+        .await
+        .map(|connection| connection.0)
+}
+
+pub(super) async fn open_direct_client(
+    ctx: &Ctx,
+    args: &ConnectArgs,
+    limits: &SandboxLimits,
+) -> Result<
+    (
+        SandboxRpcClient,
+        Option<crate::shared::task_history::TaskCaller>,
+    ),
+    i32,
+> {
+    use crate::native::connect::ConnectAddr;
+    use crate::shared::task_history::TaskCaller;
+
     let Some(value) = resolve_connect(args) else {
         return Err(usage("--connect or EWE_SANDBOX_CONNECT is needed"));
     };
     let addr = parse_connect(&value).map_err(|error| usage(&error))?;
+    let socket = matches!(addr, ConnectAddr::Unix(_));
     let mut client = SandboxRpcClient::connect(ctx.clone(), addr, limits.clone())
         .map_err(|error| failure(&error))?;
-    if let Some(token) =
-        read_token(ctx, args.token_file.as_deref(), limits.max_error_message).await?
-    {
+    let token = read_token(ctx, args.token_file.as_deref(), limits.max_error_message).await?;
+    let caller = if socket {
+        Some(TaskCaller::Local)
+    } else {
+        token.as_ref().map(|_| TaskCaller::Bearer)
+    };
+    if let Some(token) = token {
         client = client.with_token(token);
     }
-    Ok(Arc::new(client))
+    Ok((client, caller))
 }
 
 /// The bearer token: the file first, then the environment variable.
@@ -3222,7 +3629,7 @@ async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<S
     } else if let Some(image) = &args.image {
         // A local image tag or key wins over a Docker container image name.
         let reference =
-            local_image_reference(ctx, image, matches!(root, RootSelection::LocalProcess)).await;
+            local_image_reference(ctx, image, matches!(root, RootSelection::LocalProcess)).await?;
         match reference {
             Some(reference) => RootFs::Image(reference),
             None => RootFs::ContainerImage(image.clone()),

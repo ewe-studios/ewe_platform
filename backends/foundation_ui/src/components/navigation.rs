@@ -148,13 +148,30 @@ impl Accordion {
         let Some(item) = items.iter().find(|item| item.key == key && item.enabled) else {
             return false;
         };
-        if !self.open.remove(key) {
+        self.toggle_key(item.key.clone());
+        true
+    }
+
+    /// Change the mode without closing the current answers.
+    pub fn set_multiple(&mut self, multiple: bool) {
+        self.multiple = multiple;
+    }
+
+    /// Check the open state when rendering a custom row.
+    #[must_use]
+    pub fn is_open(&self, key: &str) -> bool {
+        self.open.contains(key)
+    }
+
+    /// Toggle an enabled key after the caller checks a custom row's availability.
+    pub fn toggle_key(&mut self, key: impl Into<Cow<'static, str>>) {
+        let key = key.into();
+        if !self.open.remove(&key) {
             if !self.multiple {
                 self.open.clear();
             }
-            self.open.insert(item.key.clone());
+            self.open.insert(key);
         }
-        true
     }
 
     /// Render the provided items in order with their current expansion.
@@ -505,7 +522,7 @@ impl GridLayout {
 pub struct Resizable {
     name: Cow<'static, str>,
     pane_name: Cow<'static, str>,
-    bounds: RangeInclusive<u32>,
+    bounds: SliderRange,
     initial: u32,
     size: u32,
     divider: Option<ResizeControl>,
@@ -531,7 +548,8 @@ impl Resizable {
         if bounds.is_empty() {
             return None;
         }
-        let size = requested.clamp(*bounds.start(), *bounds.end());
+        let bounds = SliderRange::including_fixed(*bounds.start(), *bounds.end(), NonZeroU32::MIN)?;
+        let size = requested.clamp(bounds.min(), bounds.max());
         Some(Self {
             name: name.into(),
             pane_name: pane_name.into(),
@@ -579,7 +597,7 @@ impl Resizable {
 
     /// Apply a requested size and report a change within the bounds.
     pub fn resize(&mut self, requested: u32) -> bool {
-        let size = requested.clamp(*self.bounds.start(), *self.bounds.end());
+        let size = requested.clamp(self.bounds.min(), self.bounds.max());
         let changed = self.size != size;
         self.size = size;
         changed
@@ -609,10 +627,9 @@ impl Resizable {
         axis(&mut view, direction);
         view.children.push(first);
         if let Some(divider) = self.divider.as_ref() {
-            let min = *self.bounds.start();
-            let max = *self.bounds.end();
-            let range = SliderRange::including_fixed(min, max, NonZeroU32::MIN)
-                .expect("Resizable validates the bounds");
+            let min = self.bounds.min();
+            let max = self.bounds.max();
+            let range = self.bounds;
             let mut control = Slider::new(
                 divider.name.clone(),
                 divider.label.clone(),
@@ -748,7 +765,7 @@ impl Tabs {
         let Some(tab) = tabs.iter().find(|tab| tab.key == requested && tab.enabled) else {
             return false;
         };
-        self.selected = tab.key.clone();
+        self.selected.clone_from(&tab.key);
         true
     }
 
@@ -917,6 +934,8 @@ pub struct SidebarGroup {
     name: Cow<'static, str>,
     label: HtmlText,
     entries: Vec<SidebarEntry>,
+    header: Option<Html>,
+    footer: Option<Html>,
 }
 
 impl SidebarGroup {
@@ -931,7 +950,23 @@ impl SidebarGroup {
             name: name.into(),
             label: label.into(),
             entries,
+            header: None,
+            footer: None,
         }
+    }
+
+    /// Replace the group heading with controls that appear only in the expanded sidebar.
+    #[must_use]
+    pub fn with_header(mut self, header: Html) -> Self {
+        self.header = Some(header);
+        self
+    }
+
+    /// Place controls after the group entries only in the expanded sidebar.
+    #[must_use]
+    pub fn with_footer(mut self, footer: Html) -> Self {
+        self.footer = Some(footer);
+        self
     }
 
     fn render(&self, selected: &str, compact: bool) -> Html {
@@ -945,10 +980,13 @@ impl SidebarGroup {
             .attributes
             .push(("a11y_label".into(), self.label.clone()));
         if !compact {
-            let mut heading = Html::view_element("Text", vec![], false);
-            heading.children.push(Html {
-                text: Some(self.label.clone()),
-                ..Html::new()
+            let heading = self.header.clone().unwrap_or_else(|| {
+                let mut heading = Html::view_element("Text", vec![], false);
+                heading.children.push(Html {
+                    text: Some(self.label.clone()),
+                    ..Html::new()
+                });
+                heading
             });
             group.children.push(heading);
         }
@@ -957,6 +995,9 @@ impl SidebarGroup {
                 .iter()
                 .map(|entry| entry.render(selected, compact)),
         );
+        if !compact {
+            group.children.extend(self.footer.clone());
+        }
         group
     }
 }

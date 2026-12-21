@@ -2,10 +2,16 @@
 
 This workbench continues the closure work from specifications 77, 83, and 92.
 
+All sandbox workers share `.worktrees/sandbox-agent-closure` on branch `sandbox-agent-closure`.
+Pull requests #2544 and #2607 already form part of `master`.
+Read the [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) before editing.
+The coordinator reviews each change and publishes verified work to `origin/sandbox-agent-closure`.
+
 | Item | Outcome | Next decision |
 | --- | --- | --- |
 | [Task 01](tasks/01-private-libkrun/task.md) | Use static libkrun where supported and private paths for each dynamic dependency. | Implement the approved install and verify Linux, macOS, and Windows behavior. |
-| [Task 07](tasks/07-deployment-storage/task.md) | The storage worker owns `foundation_storage` and database issue #2465. | Review the proposed checks before implementation. |
+| [Task 07](tasks/07-deployment-storage/task.md) | The storage worker owns `foundation_storage` and database issue #2465. | Verify the integrated reader and paired stores against the approved checks. |
+| [Task 08](tasks/08-operation-history/task.md) | Record sandbox operations and recover interrupted work. | Both the client and control plane store and synchronize task history. |
 | [Feature 14](stories/01-secure-agent-calls/features/14-secure-client.md) | A native client calls a secure service. | The owner approves implementation on December 7. |
 | [Native signing key rotation](native-signing-rotation.md) | The native server keeps signing public keys during rotation. | Queued for the native key worker under [#1589](https://github.com/ewe-studios/ewe_platform/issues/1589) after the macOS restart diagnosis. |
 

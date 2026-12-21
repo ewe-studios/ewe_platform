@@ -279,3 +279,100 @@ fn service_create_keeps_every_progress_event() {
         "the last event is the error of the create"
     );
 }
+
+struct GatedCreate {
+    step: usize,
+    available: Arc<AtomicUsize>,
+    parked: Arc<Mutex<Option<SendWakeCallback>>>,
+}
+
+impl Iterator for GatedCreate {
+    type Item = Stream<SandboxResult<SandboxHandle>, CreateProgress>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.step < 2 && self.available.load(Ordering::SeqCst) <= self.step {
+            return Some(Stream::Wait);
+        }
+        let step = self.step;
+        self.step += 1;
+        match step {
+            0 => Some(Stream::Pending(CreateProgress::Preparing)),
+            1 => Some(Stream::Pending(CreateProgress::SubstrateStarted)),
+            2 => Some(Stream::Next(Err(SandboxError::SlaveHandshake.into()))),
+            _ => None,
+        }
+    }
+}
+
+impl WakeableStream for GatedCreate {
+    fn wake(&mut self, _callback: WakeCallback) -> WakeResult {
+        WakeResult::NotSupported
+    }
+
+    fn wake_send(&mut self, callback: SendWakeCallback) -> WakeResult {
+        assert!(self.parked.lock().unwrap().replace(callback).is_none());
+        WakeResult::Successful
+    }
+
+    fn drives_its_producer(&self) -> bool {
+        true
+    }
+
+    fn can_make_progress(&self) -> bool {
+        self.available.load(Ordering::SeqCst) > self.step
+    }
+}
+
+#[derive(Default)]
+struct WakeCount(AtomicUsize);
+
+impl futures::task::ArcWake for WakeCount {
+    fn wake_by_ref(count: &Arc<Self>) {
+        count.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// [Check the encrypted Create response](../../docs/guides/how-to-connect-over-wireguard.md#what-the-verification-covers).
+#[test]
+fn create_stream_waits_for_each_progress_point_without_self_waking() {
+    let available = Arc::new(AtomicUsize::new(0));
+    let parked = Arc::new(Mutex::new(None));
+    let source = GatedCreate {
+        step: 0,
+        available: available.clone(),
+        parked: parked.clone(),
+    };
+    let stream = CreateStream::new(Box::new(SendWrapper::new(source)), None);
+    let mut stream = StreamParkingFutureStream::new(stream).with_progress();
+    let wake_count = Arc::new(WakeCount::default());
+    let waker = futures::task::waker(wake_count.clone());
+    let mut context = Context::from_waker(&waker);
+
+    for (index, expected) in [CreateProgress::Preparing, CreateProgress::SubstrateStarted]
+        .into_iter()
+        .enumerate()
+    {
+        assert!(Pin::new(&mut stream).poll_next(&mut context).is_pending());
+        assert_eq!(wake_count.0.load(Ordering::SeqCst), index);
+        available.store(index + 1, Ordering::SeqCst);
+        parked
+            .lock()
+            .unwrap()
+            .take()
+            .expect("readiness was registered")();
+        assert_eq!(wake_count.0.load(Ordering::SeqCst), index + 1);
+        assert!(matches!(
+            Pin::new(&mut stream).poll_next(&mut context),
+            Poll::Ready(Some(Stream::Pending(observed))) if observed == expected
+        ));
+    }
+    assert!(matches!(
+        Pin::new(&mut stream).poll_next(&mut context),
+        Poll::Ready(Some(Stream::Next(Err(_))))
+    ));
+    assert!(matches!(
+        Pin::new(&mut stream).poll_next(&mut context),
+        Poll::Ready(None)
+    ));
+    assert_eq!(wake_count.0.load(Ordering::SeqCst), 2);
+}

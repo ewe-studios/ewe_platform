@@ -52,7 +52,8 @@ When I create a Cloudflare control plane, I provide its owner email in token or 
 Access is optional. If I select it, creation verifies that the signed-in email matches the owner email.
 The identity key uses the versioned, length-prefixed fields `(Cloudflare account identifier, normalized owner email, control-plane name)` in that order.
 The account defaults to `CLOUDFLARE_ACCOUNT_ID`. I can override it with `--account-id` for this command only.
-Creation verifies that my credentials can access the selected account and perform the requested operations.
+Registration and deployment check available permissions without requiring wider token access.
+When the provider denies an operation, I can identify the failed step and how to correct it.
 The account can hold my `dev` and `prod` planes, each with separate state and credentials.
 Another owner can also have a `dev` plane in that account.
 I can also own `dev` in another account without sharing state or credentials.
@@ -75,7 +76,7 @@ Each host type's manager chooses staging or streaming and owns its operation ord
 The generic pairing contract does not impose one workflow on every host.
 Project streaming acceptance checks bounded chunks for selected streaming adapters.
 It does not claim that every adapter streams.
-Sandbox and AgentRPC may use the contract with separate keys, repositories, and orchestration.
+Both services use the verified personal control-plane key. Each service keeps its own records and files.
 They do not share data by using the same abstraction.
 The generic contract lives in backend-neutral `foundation_storage`.
 Each service adapts existing database and filesystem capabilities to that contract.

@@ -50,6 +50,9 @@ mod contract;
 
 mod host_client;
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod task_history;
+
 #[cfg(all(
     not(target_family = "wasm"),
     any(
@@ -141,6 +144,9 @@ mod e2e_cf_product;
 /// dial real Unix sockets, with no virtual machine.
 #[cfg(all(unix, feature = "control"))]
 mod native_host;
+
+#[cfg(all(not(target_family = "wasm"), feature = "control"))]
+mod native_storage;
 
 /// The libkrun driver tests (feature 09). They need the simulation helpers and
 /// a Unix host.

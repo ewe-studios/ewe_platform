@@ -8,6 +8,16 @@ use crate::shared::ui_base::RADIO_GROUP_CLASS;
 
 use super::Button;
 
+/// Set the indicator and label size for a radio option.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RadioSize {
+    XSmall,
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
 /// One radio option with a stable application value.
 #[derive(Clone, Debug)]
 pub struct Radio {
@@ -16,6 +26,9 @@ pub struct Radio {
     value: HtmlText,
     action: Cow<'static, str>,
     attach_state: bool,
+    size: Option<RadioSize>,
+    description: Option<HtmlText>,
+    property_updates: bool,
 }
 
 impl Radio {
@@ -33,7 +46,32 @@ impl Radio {
             value: value.into(),
             action: action.into(),
             attach_state: false,
+            size: None,
+            description: None,
+            property_updates: false,
         }
+    }
+
+    /// Set the indicator and label size. Omit this to keep the host default.
+    #[must_use]
+    pub fn with_size(mut self, size: RadioSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Show details below the label and expose them to assistive technology.
+    #[must_use]
+    pub fn with_description(mut self, description: impl Into<HtmlText>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Keep the tap binding when the host updates only the checked property.
+    /// Use this on hosts that suppress taps while the option is checked.
+    #[must_use]
+    pub fn with_property_updates(mut self) -> Self {
+        self.property_updates = true;
+        self
     }
 
     /// Attach the receiving view state to selection requests.
@@ -46,7 +84,7 @@ impl Radio {
     /// Expose the committed selection and offer an action for an enabled new choice.
     #[must_use]
     pub fn render(&self, selected: bool, enabled: bool) -> Html {
-        let accepts_selection = enabled && !selected;
+        let bind_selection = enabled && (!selected || self.property_updates);
         let mut attributes = vec![
             ("id".into(), self.name.clone().into()),
             ("a11y_label".into(), self.label.clone()),
@@ -60,10 +98,32 @@ impl Radio {
                 if enabled { "true" } else { "false" }.into(),
             ),
         ];
-        if accepts_selection {
+        if bind_selection {
             attributes.push(("ewe:on:tap".into(), self.action.clone().into()));
         }
-        Html::view_element("Radio", attributes, self.attach_state && accepts_selection)
+        if let Some(size) = self.size {
+            let class = match size {
+                RadioSize::XSmall => "radio-size-xsmall",
+                RadioSize::Small => "radio-size-small",
+                RadioSize::Medium => "radio-size-medium",
+                RadioSize::Large => "radio-size-large",
+            };
+            attributes.push(("class".into(), class.into()));
+        }
+        let mut option =
+            Html::view_element("Radio", attributes, self.attach_state && bind_selection);
+        if let Some(description) = &self.description {
+            let mut details = Html::view_element(
+                "Text",
+                vec![("id".into(), format!("{}-description", self.name).into())],
+                false,
+            );
+            let mut text = Html::new();
+            text.text = Some(description.clone());
+            details.children.push(text);
+            option.children.push(details);
+        }
+        option
     }
 }
 
@@ -154,7 +214,7 @@ impl Rating {
     /// Show the current rating. Zero represents an unselected rating.
     #[must_use]
     pub fn render(&self, value: usize, enabled: bool) -> Html {
-        let mut group = choice_group(&self.name, &self.label, false);
+        let mut group = choice_group(self.name.clone(), &self.label, false);
         group.children.extend(
             self.options
                 .iter()
@@ -218,7 +278,7 @@ impl Stepper {
     /// Keep the current step selected in either layout axis.
     #[must_use]
     pub fn render(&self, current: &str, vertical: bool) -> Html {
-        let mut group = choice_group(&self.name, &self.label, vertical);
+        let mut group = choice_group(self.name.clone(), &self.label, vertical);
         group.children.extend(self.steps.iter().map(|step| {
             Radio::new(
                 step.name.clone(),
@@ -232,11 +292,11 @@ impl Stepper {
     }
 }
 
-fn choice_group(name: &Cow<'static, str>, label: &HtmlText, vertical: bool) -> Html {
+fn choice_group(name: Cow<'static, str>, label: &HtmlText, vertical: bool) -> Html {
     Html::view_element(
         "Stack",
         vec![
-            ("id".into(), name.clone().into()),
+            ("id".into(), name.into()),
             ("a11y_label".into(), label.clone()),
             ("class".into(), RADIO_GROUP_CLASS.into()),
             (
@@ -324,7 +384,7 @@ impl RadioGroup {
     /// Render the active value and the chosen layout axis.
     #[must_use]
     pub fn render(&self, selected: &str, vertical: bool) -> Html {
-        let mut group = choice_group(&self.name, &self.label, vertical);
+        let mut group = choice_group(self.name.clone(), &self.label, vertical);
         let selected = self
             .options
             .iter()

@@ -15,3 +15,6 @@ pub mod native;
 
 #[cfg(all(feature = "worker", target_family = "wasm"))]
 pub mod worker;
+
+#[cfg(feature = "agent-storage")]
+pub mod storage;

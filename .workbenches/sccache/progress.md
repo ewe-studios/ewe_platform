@@ -10,6 +10,14 @@ Updated 2026-12-15.
 
 The local checks pass. The owner controls the merge into master.
 
+## Linux support
+
+The storage root now comes from `EWE_STORAGE_ROOT`.
+macOS uses `/Volumes/MacSSD` by default. Linux uses `~/.worktrees` by default.
+The `.envrc` file selects the root. The scripts no longer hard-code `/Volumes/MacSSD`.
+The setup, setup-all, stats, disable and bypass Mise tasks work on Linux.
+A portable lock replaces `shlock`. The macOS checks remain Mac-only.
+
 ## Last check report
 
 | Check | Result on macOS |

@@ -8,10 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::project_deploy::{DeploymentFileLocks, RegistryError, RegistryFiles};
 use crate::shared::ids::SlaveName;
 
-use super::{
-    HostEndpoint, HostIdentity, HostName, HostRegistry, NamedHostError, RegisteredHost,
-    SandboxRoute,
-};
+use super::{HostIdentity, HostName, HostRegistry, NamedHostError, RegisteredHost, SandboxRoute};
 
 const DIRECTORY: &str = "/sandbox-hosts";
 const RECORDS: &str = "registry.toml";
@@ -38,8 +35,11 @@ impl<F> FileHostRegistry<F> {
 
 #[derive(Default, Serialize, Deserialize)]
 struct Records {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    personal: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    personal_v2:
+        std::collections::BTreeMap<HostName, crate::shared::personal_host::PersonalHostKey>,
+    #[serde(flatten)]
+    preserved_fields: std::collections::BTreeMap<String, toml::Value>,
     hosts: Vec<RegisteredHost>,
     routes: Vec<SandboxRoute>,
 }
@@ -62,6 +62,44 @@ fn registry_error(error: &RegistryError) -> NamedHostError {
 }
 
 impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
+    /// Read the existing local identity without creating a replacement.
+    ///
+    /// # Errors
+    /// Returns an error if the registry cannot read the saved identity.
+    pub async fn existing_local_identity(&self) -> Result<Option<HostIdentity>, NamedHostError> {
+        self.0
+            .read_file::<LocalRecord>(format!("{DIRECTORY}/{LOCAL_IDENTITY}"))
+            .await
+            .map(|record| record.map(|record| record.identity))
+            .map_err(|error| registry_error(&error))
+    }
+
+    /// Publish the confirmed identity of an enrollment-only native installation.
+    #[cfg(feature = "control")]
+    pub(crate) async fn bind_migrated_identity(
+        &self,
+        identity: &HostIdentity,
+    ) -> Result<(), NamedHostError> {
+        let _guard = self.lock().await?;
+        if let Some(existing) = self.existing_local_identity().await? {
+            return if &existing == identity {
+                Ok(())
+            } else {
+                Err(NamedHostError::RegistryFailure)
+            };
+        }
+        self.0
+            .write_file(
+                DIRECTORY,
+                LOCAL_IDENTITY,
+                &LocalRecord {
+                    identity: identity.clone(),
+                },
+            )
+            .await
+            .map_err(|error| registry_error(&error))
+    }
+
     /// Read or create the stable identity of this machine's control plane.
     /// # Errors
     /// Returns an error when the registry or the entropy source fails.
@@ -83,6 +121,17 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
             .map_err(|error| registry_error(&error))?
         {
             return Ok(record.identity);
+        }
+        // The saved binding requires its original identity.
+        let binding = format!("{DIRECTORY}/{}", crate::native::storage::ANCHOR);
+        if self
+            .0
+            .read_file::<toml::Value>(binding)
+            .await
+            .map_err(|error| registry_error(&error))?
+            .is_some()
+        {
+            return Err(NamedHostError::RegistryFailure);
         }
         let mut fingerprint = [0; 32];
         ctx.get::<foundation_context::env::Env>()
@@ -116,14 +165,11 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
             .map_err(|error| registry_error(&error))
     }
 
-    async fn personal(&self, digest: &str) -> Result<Vec<RegisteredHost>, NamedHostError> {
-        if digest.len() != 64
-            || !digest
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        {
-            return Err(NamedHostError::RegistryFailure);
-        }
+    async fn personal(
+        &self,
+        key: &crate::shared::personal_host::PersonalHostKey,
+    ) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        let digest = key.digest();
         let path = format!("{DIRECTORY}/{digest}/registrations.toml");
         let hosts: Vec<RegisteredHost> = self
             .0
@@ -132,19 +178,13 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
             .map_err(|error| registry_error(&error))?
             .unwrap_or_default()
             .registrations;
-        let mut owner = None;
         for host in &hosts {
-            let HostEndpoint::CloudflarePersonal { session, .. } = &host.registration.endpoint
-            else {
+            let Some((stored, _)) = host.registration.endpoint.personal_plane() else {
                 return Err(NamedHostError::RegistryFailure);
             };
-            if session.host.digest() != digest
-                || session.host.name() != host.registration.name.to_string()
-                || owner.as_ref().is_some_and(|known| known != &session.host)
-            {
+            if stored != key {
                 return Err(NamedHostError::RegistryFailure);
             }
-            owner = Some(session.host.clone());
         }
         Ok(hosts)
     }
@@ -166,8 +206,11 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
         }
         let _guard = self.lock().await?;
         let mut records = self.read().await?;
-        if let HostEndpoint::CloudflarePersonal { session, url } = &host.registration.endpoint {
-            if session.host.name() != name.to_string()
+        if let Some((key, _)) = host.registration.endpoint.personal_plane() {
+            if records
+                .personal_v2
+                .get(name)
+                .is_some_and(|stored| stored != key)
                 || records
                     .hosts
                     .iter()
@@ -175,22 +218,17 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
             {
                 return Err(NamedHostError::HostConflict { name: name.clone() });
             }
-            let digest = session.host.digest();
-            let mut registrations = self.personal(&digest).await?;
+            let digest = key.digest();
+            let mut registrations = self.personal(key).await?;
             for previous in &registrations {
-                let HostEndpoint::CloudflarePersonal {
-                    session: old,
-                    url: previous_url,
-                } = &previous.registration.endpoint
-                else {
-                    return Err(NamedHostError::RegistryFailure);
-                };
-                if old.host != session.host
-                    || old.application != session.application
-                    || old.audience != session.audience
+                if !previous
+                    .registration
+                    .endpoint
+                    .same_personal_plane(&host.registration.endpoint)
                     || previous.identity != host.identity
-                    || previous_url != url
-                    || old.signed_in_email == session.signed_in_email
+                    || previous.registration.name == *name
+                    || previous.registration.endpoint.personal_user()
+                        == host.registration.endpoint.personal_user()
                 {
                     return Err(NamedHostError::HostConflict { name: name.clone() });
                 }
@@ -202,8 +240,8 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
                 .await
                 .map_err(|error| registry_error(&error))?;
             // Publish an empty index entry first. A retry can finish the record after interruption.
-            if !records.personal.contains(&digest) {
-                records.personal.push(digest);
+            if !records.personal_v2.contains_key(name) {
+                records.personal_v2.insert(name.clone(), key.clone());
                 self.write(&records).await?;
             }
             registrations.push(host);
@@ -217,15 +255,8 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
                 .await
                 .map_err(|error| registry_error(&error));
         }
-        for digest in &records.personal {
-            if self
-                .personal(digest)
-                .await?
-                .iter()
-                .any(|old| &old.registration.name == name)
-            {
-                return Err(NamedHostError::HostConflict { name: name.clone() });
-            }
+        if records.personal_v2.contains_key(name) {
+            return Err(NamedHostError::HostConflict { name: name.clone() });
         }
         if records
             .hosts
@@ -238,75 +269,49 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
         self.write(&records).await
     }
 
-    async fn migrate_personal_host(
+    async fn personal_hosts(
         &self,
-        previous: &RegisteredHost,
-        replacement: RegisteredHost,
-    ) -> Result<(), NamedHostError> {
-        let name = &previous.registration.name;
-        if replacement.identity != previous.identity || replacement.registration.name != *name {
-            return Err(NamedHostError::HostIdentityChanged { name: name.clone() });
+        key: &crate::shared::personal_host::PersonalHostKey,
+    ) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        let records = self.read().await?;
+        if !records.personal_v2.values().any(|stored| stored == key) {
+            return Ok(Vec::new());
         }
-        let (HostEndpoint::Cloudflare { url: old_url }
-        | HostEndpoint::CloudflareAccess { url: old_url }) = &previous.registration.endpoint
-        else {
-            return Err(NamedHostError::HostConflict { name: name.clone() });
-        };
-        let HostEndpoint::CloudflarePersonal { session, url } = &replacement.registration.endpoint
-        else {
-            return Err(NamedHostError::RegistryFailure);
-        };
-        if old_url != url || session.host.name() != name.to_string() {
-            return Err(NamedHostError::HostConflict { name: name.clone() });
-        }
-        let _guard = self.lock().await?;
-        let mut records = self.read().await?;
-        let Some(index) = records.hosts.iter().position(|entry| entry == previous) else {
-            return Err(NamedHostError::HostConflict { name: name.clone() });
-        };
-        let digest = session.host.digest();
-        if records.personal.contains(&digest) {
-            return Err(NamedHostError::HostConflict { name: name.clone() });
-        }
-        let directory = format!("{DIRECTORY}/{digest}");
-        let _scope_guard = self
-            .0
-            .lock(&directory, ".lock")
-            .await
-            .map_err(|e| registry_error(&e))?;
-        let orphan = self.personal(&digest).await?;
-        if !orphan.is_empty()
-            && !matches!(orphan.as_slice(), [old] if old.identity == replacement.identity && old.registration.endpoint == replacement.registration.endpoint)
-        {
-            return Err(NamedHostError::HostConflict { name: name.clone() });
-        }
-        self.0
-            .write_file(
-                &directory,
-                "registrations.toml",
-                &PersonalRecords {
-                    registrations: vec![replacement],
-                },
-            )
-            .await
-            .map_err(|e| registry_error(&e))?;
-        records.hosts.remove(index);
-        records.personal.push(digest);
-        self.write(&records).await
+        self.personal(key).await
     }
 
     async fn host(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError> {
         self.select_host(name, None, None).await
     }
 
+    async fn select_host(
+        &self,
+        name: &HostName,
+        owner: Option<&str>,
+        signed_in: Option<&str>,
+    ) -> Result<RegisteredHost, NamedHostError> {
+        let records = self.read().await?;
+        let candidates = if let Some(key) = records.personal_v2.get(name) {
+            self.personal(key).await?
+        } else {
+            records.hosts
+        };
+        super::operations::select_registration(candidates, name, owner, signed_in)
+    }
+
     async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError> {
         let Records {
             mut hosts,
-            personal,
+            personal_v2,
             ..
         } = self.read().await?;
-        for digest in personal {
-            hosts.extend(self.personal(&digest).await?);
+        for (alias, key) in personal_v2 {
+            hosts.extend(
+                self.personal(&key)
+                    .await?
+                    .into_iter()
+                    .filter(|record| record.registration.name == alias),
+            );
         }
         Ok(hosts)
     }

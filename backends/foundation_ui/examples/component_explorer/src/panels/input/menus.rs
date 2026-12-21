@@ -253,58 +253,74 @@ pub(super) fn apply<const SERVER: bool, T>(
         state.highlighted = None;
         format!("{name}-options")
     } else {
-        let name = current
-            .open
-            .filter(|name| matches!(*name, LIST | COMPLETE))?;
-        let value = if name == LIST {
-            &current.list
-        } else {
-            &current.variable
-        };
-        let options = suggestions(name, value);
-        let previous = format!("{name}-previous");
-        let next = format!("{name}-next");
-        if tap && !options.is_empty() && (owns(&previous) || owns(&next)) {
-            let count = options.len();
-            let index = if owns(&previous) {
-                current
-                    .highlighted
-                    .map_or(count - 1, |i| (i + count - 1) % count)
-            } else {
-                current.highlighted.map_or(0, |i| (i + 1) % count)
-            };
-            doc.panel_state.input.menus.highlighted = Some(index);
-            return Some(replace_sample_target::<SERVER>(
-                ctx,
-                doc,
-                "Input",
-                site,
-                &format!("{name}-options"),
-            ));
-        }
-        let choice = if event.event_name == "submit" && owns(name) {
-            options.get(current.highlighted?).copied()
-        } else if tap {
-            options
-                .iter()
-                .enumerate()
-                .find(|(i, _)| owns(&choice(name, *i)))
-                .map(|(_, label)| *label)
-        } else {
-            None
-        };
-        let choice = choice?;
-        let state = &mut doc.panel_state.input.menus;
-        if name == LIST {
-            state.list = choice.to_owned();
-        } else if let Some((prefix, _)) = state.variable.rsplit_once('$') {
-            state.variable = format!("{prefix}{choice}");
-        } else {
-            return Some(Err(input_error("Start a variable with a dollar sign")));
-        }
-        state.open = None;
-        format!("{name}-group")
+        return choose_option::<SERVER, _>(site, ctx, doc, event);
     };
+    Some(replace_sample_target::<SERVER>(
+        ctx, doc, "Input", site, &target,
+    ))
+}
+
+fn choose_option<const SERVER: bool, T>(
+    site: Site,
+    ctx: &Context,
+    doc: &mut Document,
+    event: &Interaction<T>,
+) -> Option<ActionResult> {
+    let owns = |id: &str| site.owns(doc, id, event);
+    let tap = event.event_name == "tap";
+    let current = &doc.panel_state.input.menus;
+    let name = current
+        .open
+        .filter(|name| matches!(*name, LIST | COMPLETE))?;
+    let value = if name == LIST {
+        &current.list
+    } else {
+        &current.variable
+    };
+    let options = suggestions(name, value);
+    let previous = format!("{name}-previous");
+    let next = format!("{name}-next");
+    if tap && !options.is_empty() && (owns(&previous) || owns(&next)) {
+        let count = options.len();
+        let index = if owns(&previous) {
+            current
+                .highlighted
+                .map_or(count - 1, |i| (i + count - 1) % count)
+        } else {
+            current.highlighted.map_or(0, |i| (i + 1) % count)
+        };
+        doc.panel_state.input.menus.highlighted = Some(index);
+        return Some(replace_sample_target::<SERVER>(
+            ctx,
+            doc,
+            "Input",
+            site,
+            &format!("{name}-options"),
+        ));
+    }
+    let choice = if event.event_name == "submit" && owns(name) {
+        options.get(current.highlighted?).copied()
+    } else if tap {
+        options
+            .iter()
+            .enumerate()
+            .find(|(i, _)| owns(&choice(name, *i)))
+            .map(|(_, label)| *label)
+    } else {
+        None
+    };
+    let choice = choice?;
+    let state = &mut doc.panel_state.input.menus;
+    if name == LIST {
+        choice.clone_into(&mut state.list);
+    } else if let Some((prefix, _)) = state.variable.rsplit_once('$') {
+        state.variable = format!("{prefix}{choice}");
+    } else {
+        return Some(Err(input_error("Start a variable with a dollar sign")));
+    }
+    state.open = None;
+    let target = format!("{name}-group");
+
     Some(replace_sample_target::<SERVER>(
         ctx, doc, "Input", site, &target,
     ))

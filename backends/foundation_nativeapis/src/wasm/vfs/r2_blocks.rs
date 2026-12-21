@@ -13,8 +13,9 @@
 
 use foundation_compact::SendWrapper;
 use foundation_core::durable::sql::{BlockError, BlockFuture, BlockStore};
-use foundation_db::wasm::bindgen::{R2Bucket, R2Object};
-use js_sys::{ArrayBuffer, Uint8Array};
+use foundation_db::wasm::bindgen::{R2Bucket, R2ObjectBody};
+use foundation_db::wasm::wasm_storage::R2WasmStorage;
+use js_sys::Uint8Array;
 use std::fmt;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
@@ -109,14 +110,12 @@ impl BlockStore for R2BlockStore {
             if result.is_null() || result.is_undefined() {
                 return Err(BlockError::NotFound);
             }
-            let object: R2Object = result.unchecked_into();
-            let buffer = JsFuture::from(object.array_buffer())
-                .await
-                .map_err(|error| backend(format!("R2 arrayBuffer failed: {error:?}")))?;
-            let buffer = buffer.dyn_into::<ArrayBuffer>().map_err(|_| {
-                backend("R2 arrayBuffer returned a value that is not an ArrayBuffer")
-            })?;
-            let bytes = Uint8Array::new(&buffer).to_vec();
+            let object: R2ObjectBody = result.unchecked_into();
+            let mut body = R2WasmStorage::bounded_body_stream(object.body(), len, len);
+            let mut bytes = Vec::new();
+            while let Some(chunk) = std::future::poll_fn(|cx| body.as_mut().poll_next(cx)).await {
+                bytes.extend(chunk.map_err(backend)?);
+            }
             if bytes.len() != len {
                 return Err(BlockError::Invalid("short block range"));
             }

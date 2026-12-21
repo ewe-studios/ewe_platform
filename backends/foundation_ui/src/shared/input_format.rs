@@ -1,6 +1,8 @@
 //! Formatting and edit validation for single-line desktop fields.
 
-use alloc::{borrow::Cow, format, string::String};
+use alloc::string::String;
+#[cfg(feature = "components")]
+use alloc::{borrow::Cow, format};
 
 /// Clear the current draft on Escape. Other input fields retain their local value.
 pub const CLEAR_ON_ESCAPE: &str = "input-clear-on-escape";
@@ -39,6 +41,7 @@ pub enum InputPurpose {
 }
 
 impl InputPurpose {
+    #[cfg(feature = "components")]
     pub(crate) const fn class(self) -> &'static str {
         match self {
             Self::Name => "input-purpose-name",
@@ -89,6 +92,8 @@ pub enum InputFormat<'a> {
     Decimal { fraction_digits: usize },
     /// Use A for letters, 9 for digits and # for either. Use punctuation between groups.
     Pattern(&'a str),
+    /// Accept decimal digits without a sign, separator or fraction.
+    Digits,
     /// Accept only English letters and digits.
     AsciiAlphanumeric,
     /// Accept empty text or a complete floating-point value.
@@ -96,10 +101,12 @@ pub enum InputFormat<'a> {
 }
 
 impl<'a> InputFormat<'a> {
+    #[cfg(feature = "components")]
     pub(crate) fn class(self) -> Cow<'static, str> {
         match self {
             Self::Decimal { fraction_digits } => format!("input-decimal-{fraction_digits}").into(),
             Self::Pattern(pattern) => format!("input-pattern-{pattern}").into(),
+            Self::Digits => "input-digits".into(),
             Self::AsciiAlphanumeric => "input-alphanumeric".into(),
             Self::Float => "input-float".into(),
         }
@@ -109,7 +116,9 @@ impl<'a> InputFormat<'a> {
     #[must_use]
     pub fn from_classes(classes: &'a str) -> Option<Self> {
         classes.split_ascii_whitespace().find_map(|class| {
-            if class == "input-alphanumeric" {
+            if class == "input-digits" {
+                Some(Self::Digits)
+            } else if class == "input-alphanumeric" {
                 Some(Self::AsciiAlphanumeric)
             } else if class == "input-float" {
                 Some(Self::Float)
@@ -132,6 +141,7 @@ impl<'a> InputFormat<'a> {
         match self {
             Self::Decimal { fraction_digits } => decimal(raw, fraction_digits),
             Self::Pattern(pattern) => pattern_text(raw, pattern),
+            Self::Digits => raw.bytes().all(|b| b.is_ascii_digit()).then(|| raw.into()),
             Self::AsciiAlphanumeric => raw
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric())

@@ -527,9 +527,13 @@ fn make_alias(files: &mut [ModuleFile], loc: Loc, target: String) {
 }
 
 /// Run every pass. `shared` is the index of the `shared` module in `files`.
-pub(crate) fn shrink(files: &mut [ModuleFile], shared: usize) {
+pub(crate) fn shrink(
+    files: &mut [ModuleFile],
+    shared: usize,
+    shared_shape_names: &BTreeMap<(String, String), String>,
+) {
     hoist_envelopes(files, shared);
-    hoist_shared_shapes(files, shared);
+    hoist_named_shared_shapes(files, shared, shared_shape_names);
     dedupe_within_modules(files);
 }
 
@@ -670,6 +674,14 @@ pub fn hoist_envelopes(files: &mut [ModuleFile], shared: usize) {
 /// `shared`, under a name that says what they are (`AccountIdArgs`,
 /// `EmptyObject`), and every occurrence becomes an alias of it.
 pub fn hoist_shared_shapes(files: &mut [ModuleFile], shared: usize) {
+    hoist_named_shared_shapes(files, shared, &BTreeMap::new());
+}
+
+fn hoist_named_shared_shapes(
+    files: &mut [ModuleFile],
+    shared: usize,
+    published_names: &BTreeMap<(String, String), String>,
+) {
     let mut groups: BTreeMap<String, Vec<Loc>> = BTreeMap::new();
     for loc in struct_locs(files) {
         let TypeBody::Struct {
@@ -714,7 +726,15 @@ pub fn hoist_shared_shapes(files: &mut [ModuleFile], shared: usize) {
             ),
             _ => format!("{}Shape", template.name),
         };
-        let name = unique_name(&base, &mut taken);
+        let name = published_names
+            .iter()
+            .find(|((module, alias), _)| {
+                members.iter().any(|&loc| {
+                    &files[loc.0].rel_path == module && &type_at(files, loc).name == alias
+                })
+            })
+            .map_or(base.as_str(), |(_, published)| published.as_str());
+        let name = unique_name(name, &mut taken);
         let mut canonical = template.clone();
         canonical.name.clone_from(&name);
         canonical.doc = vec![format!("A shape {} generated types share.", members.len())];

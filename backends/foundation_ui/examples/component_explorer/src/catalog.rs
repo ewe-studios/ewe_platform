@@ -27,6 +27,8 @@ use crate::{
     interrupt, language, message, order, panels, settings, visuals, workspace,
 };
 
+mod desktop;
+pub(crate) mod live;
 mod stories;
 
 pub(super) use stories::Category as StoryCategory;
@@ -42,12 +44,11 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
     let render = ctx.inner();
     let locale = state.locale();
     let components = state.section == Section::Components;
-    let story_search = show_search.then(|| search_field::<SERVER>(Section::Stories, state, render));
-    let story_category = category_control::<SERVER>(state, render, Section::Stories);
-    let story_content = stories::render::<SERVER>(state, render, ctx.surface());
+    let story_search = show_search.then(|| search_field::<SERVER>(Section::Stories, state, ctx));
+    let story_category = category_control::<SERVER>(state, ctx, Section::Stories);
+    let story_content = stories::render::<SERVER>(state, ctx);
     let component_content = components_view::<SERVER>(state, ctx, show_search);
     let title = section_title(state.section);
-    let masthead = catalog_masthead(state, ctx);
     let choose = typed_action_reference::<SelectSection<SERVER>, String>();
     let components_label = foundation_i18n::text!(render, "Components");
     let stories_label = foundation_i18n::text!(render, "Stories");
@@ -56,9 +57,67 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
     let mut stories_tab = Tab::new("catalog-stories", stories_label, choose)
         .render(state.action_value("catalog-stories"), !components);
     for tab in [&mut components_tab, &mut stories_tab] {
-        tab.attributes
-            .push(("class".into(), "explorer-section-tab".into()));
+        let class = if native_desktop(ctx) {
+            "explorer-section-tab gallery-tab"
+        } else {
+            "explorer-section-tab"
+        };
+        tab.attributes.push(("class".into(), class.into()));
     }
+    if native_desktop(ctx) {
+        let reload = live::catalog_control(state);
+        let hide_title = components && state.panel_open;
+        let class = desktop::shell(state);
+        let masthead = catalog_masthead(state, ctx);
+        let search = show_search.then(|| search_field::<SERVER>(Section::Components, state, ctx));
+        let category = category_control::<SERVER>(state, ctx, Section::Components);
+        let menu_label = foundation_i18n::text!(render, "Open navigation");
+        let theme_label = foundation_i18n::text!(render, "Toggle theme");
+        return foundation_ui_runtime::html! {
+            <Stack id="component-catalog" class={class} lang={locale.tag()} dir={locale.direction()}>
+                <Stack id="catalog-header" axis="horizontal" class="gallery-header">
+                    <Button id="catalog-menu" class="gallery-menu-button gallery-menu" a11y_label={menu_label} value={state.action_value("catalog-menu")} on:tap={desktop::Navigation::<SERVER>}>{"☰"}</Button>
+                    <Stack class="gallery-brand" axis="horizontal">
+                        <Stack id="catalog-mark" class="gallery-mark">
+                            <Stack axis="horizontal" class="gallery-mark">
+                                <Stack class="gallery-tile"/>
+                                <Stack class="gallery-tile gallery-muted-tile gallery-disc"/>
+                            </Stack>
+                            <Stack axis="horizontal" class="gallery-mark">
+                                <Stack class="gallery-tile gallery-muted-tile"/>
+                                <Stack class="gallery-tile"/>
+                            </Stack>
+                        </Stack>
+                        <Text id="catalog-brand" class="gallery-brand-name">Foundation</Text>
+                    </Stack>
+                    <SegmentedControl id="catalog-sections" class="gallery-tabs tabs-strip" a11y_label="Catalog sections" axis="horizontal">
+                        {components_tab}{stories_tab}
+                    </SegmentedControl>
+                    <Stack class="gallery-tools" axis="horizontal">
+                        <NavigationTitle id="catalog-title" class="gallery-app-title" hidden={hide_title}>Component Explorer</NavigationTitle>
+                        <Button id="catalog-theme" class="gallery-theme" a11y_label={theme_label} value={state.action_value("catalog-theme")} on:tap={desktop::ToggleTheme::<SERVER>}>{"☾"}</Button>
+                    </Stack>
+                    {reload}
+                </Stack>
+                {title}
+                <Stack id="gallery-overview" class="gallery-overview" axis="horizontal" hidden={hide_title}>
+                    <Stack id="catalog-controls" class="gallery-filter" hidden={!components}>
+                        {search}{category}
+                    </Stack>
+                    <Stack id="story-catalog-controls" class="gallery-filter" hidden={components}>
+                        {story_search}{story_category}
+                    </Stack>
+                    {masthead}
+                </Stack>
+                <Stack id="component-section" class="explorer-component-section" hidden={!components}>{component_content}</Stack>
+                <Stack id="story-section" class="explorer-story-section gallery-story-body remembered-view" hidden={components}>
+                    <Scroll id="story-results-scroll" class="explorer-results preserve-viewport">{story_content}</Scroll>
+                </Stack>
+                <Stack id="catalog-drawer" hidden={true}/>
+            </Stack>
+        };
+    }
+    let masthead = catalog_masthead(state, ctx);
     foundation_ui_runtime::html! {
         <Stack id="component-catalog" class="explorer-shell" lang={locale.tag()} dir={locale.direction()}>
             {masthead.children}
@@ -88,6 +147,19 @@ fn catalog_masthead(state: &Document, ctx: &Context) -> Html {
     } else {
         foundation_i18n::text!(ctx.inner(), "Choose a workflow and try its controls.")
     };
+    if native_desktop(ctx) {
+        let heading = if components {
+            foundation_i18n::text!(ctx.inner(), "Components")
+        } else {
+            foundation_i18n::text!(ctx.inner(), "Stories")
+        };
+        return foundation_ui_runtime::html! {
+            <Stack class="gallery-summary">
+                <Text id="gallery-heading" class="gallery-heading">{heading}</Text>
+                <Text id="catalog-intro" class="gallery-intro">{intro}</Text>
+            </Stack>
+        };
+    }
     foundation_ui_runtime::html! {
         <Stack>
             <NavigationTitle id="catalog-title" class="explorer-heading" hidden={hidden}>Component Explorer</NavigationTitle>
@@ -130,12 +202,27 @@ impl<const SERVER: bool> RenderPlatform for SelectSection<SERVER> {
                 state.check_event(target, &event)?;
             }
             let mounted = state.mount.is_some();
+            desktop::close_drawer::<SERVER>(ctx, state)?;
             state.section = section;
+            live::refresh(ctx, state)?;
             if !mounted {
                 return show_catalog::<SERVER>(ctx, state);
             }
             let render = render_context(ctx, state);
             let view = catalog::<SERVER>(state, &render, true);
+            if native_desktop(ctx) {
+                state.mounted_view()?.refresh(
+                    &render,
+                    ctx.receiver(),
+                    &view,
+                    &[
+                        "gallery-overview",
+                        "catalog-controls",
+                        "story-catalog-controls",
+                        "gallery-heading",
+                    ],
+                )?;
+            }
             state.mounted_view()?.refresh(
                 &render,
                 ctx.receiver(),
@@ -155,25 +242,50 @@ impl<const SERVER: bool> RenderPlatform for SelectSection<SERVER> {
 }
 
 fn components_view<const SERVER: bool>(state: &Document, ctx: &Context, interactive: bool) -> Html {
-    let render = ctx.inner();
-    let search = interactive.then(|| search_field::<SERVER>(Section::Components, state, render));
-    let category = category_control::<SERVER>(state, render, Section::Components);
-    let results = component_results::<SERVER>(state, ctx, interactive);
+    let (results, rail) = component_results::<SERVER>(state, ctx, interactive);
     let detail = panel_region::<SERVER>(state, ctx);
+    if let Some(rail) = rail {
+        return foundation_ui_runtime::html! {
+            <Stack id="component-layout" class="explorer-panels">
+                <Stack id="component-sidebar" class="gallery-layout remembered-view" axis="horizontal" hidden={state.panel_open}>
+                    <Stack class="gallery-controls">{rail}</Stack>
+                    <Stack class="gallery-main">
+                        <Scroll id="component-results-scroll" class="explorer-results preserve-viewport">{results}</Scroll>
+                    </Stack>
+                </Stack>
+                {detail}
+            </Stack>
+        };
+    }
+    let search = interactive.then(|| search_field::<SERVER>(Section::Components, state, ctx));
+    let category = category_control::<SERVER>(state, ctx, Section::Components);
+    let results = if native_ios(ctx) {
+        results
+    } else {
+        foundation_ui_runtime::html! {
+            <Scroll id="component-results-scroll" class="explorer-results preserve-viewport">{results}</Scroll>
+        }
+    };
     foundation_ui_runtime::html! {
         <Stack id="component-layout" class="explorer-panels" align="start">
             <Stack id="component-sidebar" class="explorer-sidebar remembered-view" hidden={state.panel_open} align="start">
                 <Stack id="catalog-controls" class="explorer-controls" axis="horizontal" spacing="16">
                     {search}{category}
                 </Stack>
-                <Scroll id="component-results-scroll" class="explorer-results preserve-viewport">{results}</Scroll>
+                {results}
             </Stack>
             {detail}
         </Stack>
     }
 }
 
-fn category_control<const SERVER: bool>(state: &Document, render: &Ctx, section: Section) -> Html {
+fn category_control<const SERVER: bool>(state: &Document, ctx: &Context, section: Section) -> Html {
+    let render = ctx.inner();
+    let class = if native_desktop(ctx) {
+        "gallery-category"
+    } else {
+        "explorer-category"
+    };
     let all = foundation_i18n::text!(render, "All categories");
     let (trigger, all_id, open, summary, options) = match section {
         Section::Components => (
@@ -219,7 +331,7 @@ fn category_control<const SERVER: bool>(state: &Document, render: &Ctx, section:
     let control = format!("{trigger}-control");
     let options = format!("{trigger}-options");
     foundation_ui_runtime::html! {
-        <Stack id={control} class="explorer-category">
+        <Stack id={control} class={class}>
             <Button id={trigger} class="explorer-category-trigger" value={state.action_value(trigger)} on:tap={SelectCategory::<SERVER>}>{summary}</Button>
             <Stack id={options} class="explorer-category-options" hidden={!open}>
                 <Button id={all_id} class="explorer-category-option" value={state.action_value(all_id)} on:tap={SelectCategory::<SERVER>}>{all}</Button>
@@ -249,6 +361,11 @@ impl<const SERVER: bool> RenderPlatform for SelectCategory<SERVER> {
                 ));
             }
             state.check_event(name, &event)?;
+            let drawer_target = name
+                .strip_prefix("drawer-story-")
+                .map(|key| format!("story-category-{key}"));
+            desktop::close_drawer::<SERVER>(ctx, state)?;
+            let name = drawer_target.as_deref().unwrap_or(name);
             let trigger = match state.section {
                 Section::Components => {
                     if name == "gallery-category" {
@@ -296,7 +413,7 @@ impl<const SERVER: bool> RenderPlatform for SelectCategory<SERVER> {
                 }
             };
             let render = render_context(ctx, state);
-            let controls = category_control::<SERVER>(state, render.inner(), state.section);
+            let controls = category_control::<SERVER>(state, &render, state.section);
             let options = format!("{trigger}-options");
             state
                 .mounted_view()?
@@ -309,7 +426,8 @@ fn component_results<const SERVER: bool>(
     state: &Document,
     ctx: &Context,
     interactive: bool,
-) -> Html {
+) -> (Html, Option<Html>) {
+    let mut matches = Vec::new();
     let render = ctx.inner();
     let surface = ctx.surface();
     let vocabulary = client_vocabulary(ctx);
@@ -344,6 +462,22 @@ fn component_results<const SERVER: bool>(
             };
             Some(foundation_ui_runtime::html! { <Text id={notice_id}>{notice}</Text> })
         };
+        if supported && native_desktop(ctx) {
+            matches.push((panel, title.clone()));
+            let copy = foundation_ui_runtime::html! {
+                <Stack class="explorer-card-copy">
+                    <Text id={title_id} class="gallery-card-title">{title.clone()}</Text>
+                    <Text class="gallery-card-description">{description}</Text>
+                </Stack>
+            };
+            let link = desktop::link::<SelectPanel<SERVER>>(state, panel.key, title, copy);
+            return Some(foundation_ui_runtime::html! {
+                <Stack id={id} class="gallery-card">
+                    <Stack id={preview_id} class="gallery-preview">{preview}</Stack>
+                    {link}
+                </Stack>
+            });
+        }
         let web = surface == MountSurface::Web;
         let name = foundation_ui_runtime::html! {
             <Text id={title_id} class="explorer-card-title">{title.clone()}</Text>
@@ -376,11 +510,21 @@ fn component_results<const SERVER: bool>(
             <Text id="no-matching-components">No matching components</Text>
         }
     });
-    foundation_ui_runtime::html! {
-        <Stack id="catalog-content" class="explorer-gallery" align="start" spacing="22">
-            {cards}{no_match}
-        </Stack>
-    }
+    let rail = native_desktop(ctx).then(|| desktop::rail::<SERVER>(state, ctx, &matches));
+    let content = if native_ios(ctx) {
+        foundation_ui_runtime::html! {
+            <List id="catalog-content" class="explorer-gallery explorer-results preserve-viewport" align="start" spacing="22">
+                {cards}{no_match}
+            </List>
+        }
+    } else {
+        foundation_ui_runtime::html! {
+            <Stack id="catalog-content" class="explorer-gallery" align="start" spacing="22">
+                {cards}{no_match}
+            </Stack>
+        }
+    };
+    (content, rail)
 }
 
 fn client_vocabulary(ctx: &Context) -> &'static VocabVersion {
@@ -431,22 +575,31 @@ fn panel_supported<const SERVER: bool>(
 
 fn replace_results<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
     let render = render_context(ctx, state);
-    let (id, content) = match state.section {
+    let (id, (content, rail)) = match state.section {
         Section::Components => (
             "catalog-content",
             component_results::<SERVER>(state, &render, true),
         ),
         Section::Stories => (
             "story-catalog-content",
-            stories::render::<SERVER>(state, render.inner(), ctx.surface()),
+            (stories::render::<SERVER>(state, &render), None),
         ),
     };
     let token = SERVER.then(|| state.action_value(""));
-    state
+    let mount = state
         .mount
         .as_mut()
-        .ok_or_else(|| input_error("The catalog is no longer active"))?
-        .replace_named(&render, ctx.receiver(), id, &content, token.as_ref())
+        .ok_or_else(|| input_error("The catalog is no longer active"))?;
+    if let Some(rail) = rail {
+        mount.replace_named(
+            &render,
+            ctx.receiver(),
+            "gallery-side-scroll",
+            &rail,
+            token.as_ref(),
+        )?;
+    }
+    mount.replace_named(&render, ctx.receiver(), id, &content, token.as_ref())
 }
 
 pub(super) fn refresh_preview<const SERVER: bool>(
@@ -482,8 +635,13 @@ pub(super) fn replace_sample<const SERVER: bool>(
         panels::Site::Preview => {
             let target = format!("gallery-preview-{key}");
             let preview = panels::preview::<SERVER>(panel, state, render.inner(), render.surface());
+            let class = if native_desktop(ctx) {
+                "gallery-preview"
+            } else {
+                "explorer-card-preview"
+            };
             let content = foundation_ui_runtime::html! {
-                <Stack id={target.clone()} class="explorer-card-preview">{preview}</Stack>
+                <Stack id={target.clone()} class={class}>{preview}</Stack>
             };
             (target, content)
         }
@@ -572,6 +730,10 @@ fn native_desktop(render: &Context) -> bool {
     render.surface() == MountSurface::Native && render.platform() == Platform::Desktop
 }
 
+fn native_ios(render: &Context) -> bool {
+    render.surface() == MountSurface::Native && render.platform() == Platform::Ios
+}
+
 fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
     let query = state.panel_search.trim().to_lowercase();
     let version = client_vocabulary(render);
@@ -624,21 +786,47 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
-    foundation_ui_runtime::html! {
-        <Stack id="panel-detail-main" class="explorer-detail-main">
-            <Stack id="panel-detail-heading" class="explorer-detail-header">
-                <Stack class="explorer-detail-header-copy">
-                    <SheetTitle id="panel-title" class="explorer-desktop-detail-title">{title}</SheetTitle>
-                    <Text id="panel-description" class="explorer-detail-description">{description}</Text>
-                </Stack>
-                <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
+    let (header_class, title_class) = if matches!(panel.key, "AlertDialog" | "Attachment") {
+        (
+            "explorer-detail-header kit-confirm-header",
+            "explorer-desktop-detail-title kit-confirm-page-title",
+        )
+    } else {
+        ("explorer-detail-header", "explorer-desktop-detail-title")
+    };
+    let description_class = if panel.key == "Alert" {
+        "explorer-detail-description kit-alert-intro"
+    } else {
+        "explorer-detail-description"
+    };
+    // The comparison owns its vertical scroll. Its headings and gutters need a finite viewport.
+    let body = if matches!(panel.key, "Editor" | "EditorDiff") {
+        foundation_ui_runtime::html! {
+            <Stack id="panel-detail-scroll" class="editor-diff-fit editor-diff-body">
+                {content}
+                {related}
             </Stack>
+        }
+    } else {
+        foundation_ui_runtime::html! {
             <Scroll id="panel-detail-scroll" class="explorer-results explorer-detail-viewport">
                 <Stack class="explorer-detail-body">
                     {content}
                     {related}
                 </Stack>
             </Scroll>
+        }
+    };
+    foundation_ui_runtime::html! {
+        <Stack id="panel-detail-main" class="explorer-detail-main">
+            <Stack id="panel-detail-heading" class={header_class}>
+                <Stack class="explorer-detail-header-copy">
+                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
+                    <Text id="panel-description" class={description_class}>{description}</Text>
+                </Stack>
+                <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
+            </Stack>
+            {body}
         </Stack>
     }
 }
@@ -649,6 +837,7 @@ fn switch_desktop_detail<const SERVER: bool>(
     previous: &'static str,
     panel: &'static panels::Panel,
 ) -> ActionResult {
+    live::refresh(ctx, state)?;
     let render = render_context(ctx, state);
     let detail = desktop_panel_detail::<SERVER>(panel, state, &render, false);
     let list = panel_list::<SERVER>(state, &render);
@@ -677,11 +866,17 @@ fn switch_desktop_detail<const SERVER: bool>(
 }
 
 fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
+    live::refresh(ctx, state)?;
     let render = render_context(ctx, state);
-    let sidebar = foundation_ui_runtime::html! {
-        <Stack id="component-sidebar" class="explorer-sidebar remembered-view" hidden={state.panel_open} align="start"/>
+    let sidebar = if native_desktop(&render) {
+        foundation_ui_runtime::html! {
+            <Stack id="component-sidebar" class="gallery-layout remembered-view" axis="horizontal" hidden={state.panel_open}/>
+        }
+    } else {
+        foundation_ui_runtime::html! {
+            <Stack id="component-sidebar" class="explorer-sidebar remembered-view" hidden={state.panel_open} align="start"/>
+        }
     };
-    let masthead = catalog_masthead(state, &render);
     let panel = panel_region::<SERVER>(state, &render);
     let token = SERVER.then(|| state.action_value(""));
     let mount = state
@@ -690,11 +885,17 @@ fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> Action
         .ok_or_else(|| input_error("The catalog is no longer active"))?;
     mount.refresh(&render, ctx.receiver(), &sidebar, &["component-sidebar"])?;
     if native_desktop(&render) {
+        let title = foundation_ui_runtime::html! {
+            <Stack>
+                <NavigationTitle id="catalog-title" class="gallery-app-title" hidden={state.panel_open}>Component Explorer</NavigationTitle>
+                <Stack id="gallery-overview" class="gallery-overview" axis="horizontal" hidden={state.panel_open}/>
+            </Stack>
+        };
         mount.refresh(
             &render,
             ctx.receiver(),
-            &masthead,
-            &["catalog-title", "catalog-intro"],
+            &title,
+            &["catalog-title", "gallery-overview"],
         )?;
     }
     mount.replace_named(
@@ -765,13 +966,37 @@ fn panel_detail<const SERVER: bool>(
     }
 }
 
+fn gallery_controls(key: &str) -> bool {
+    matches!(
+        key,
+        "Accordion"
+            | "Alert"
+            | "AlertDialog"
+            | "Attachment"
+            | "Tag"
+            | "Tooltip"
+            | "Kbd"
+            | "Pagination"
+            | "Rating"
+            | "Select"
+    )
+}
+
 fn panel_content<const SERVER: bool>(
     panel: &panels::Panel,
     state: &Document,
     render: &Context,
 ) -> Html {
-    let content = detail_sample::<SERVER>(panel, state, render);
-    foundation_ui_runtime::html! { <Stack id="panel-content" class="explorer-detail-sample">{content}</Stack> }
+    let mut content = detail_sample::<SERVER>(panel, state, render);
+    let class = if native_desktop(render) && matches!(panel.key, "Editor" | "EditorDiff") {
+        sample_class(&mut content, "editor-diff-fit");
+        "editor-diff-fit"
+    } else if native_desktop(render) && gallery_controls(panel.key) {
+        "gallery-control-sample"
+    } else {
+        "explorer-detail-sample"
+    };
+    foundation_ui_runtime::html! { <Stack id="panel-content" class={class}>{content}</Stack> }
 }
 
 fn detail_sample<const SERVER: bool>(
@@ -780,7 +1005,10 @@ fn detail_sample<const SERVER: bool>(
     render: &Context,
 ) -> Html {
     let mut content = panels::render::<SERVER>(panel, state, render.inner(), render.surface());
-    if render.surface() == MountSurface::Native {
+    if render.surface() == MountSurface::Native
+        && !(native_desktop(render)
+            && (gallery_controls(panel.key) || matches!(panel.key, "Editor" | "EditorDiff")))
+    {
         let form_flow = matches!(
             panel.category,
             panels::Category::Forms | panels::Category::Settings | panels::Category::Actions
@@ -865,17 +1093,27 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
             if state.mount.is_some() {
                 state.check_event(target, &event)?;
             }
+            desktop::close_drawer::<SERVER>(ctx, state)?;
             if target == "panel-back" {
                 if state.selected_panel == Some("Tree") {
                     state.panel_state.dismiss_tree_menu();
                 }
                 state.panel_open = false;
             } else {
-                let side_key = target.strip_prefix("panel-side-");
+                let drawer_key = target.strip_prefix("drawer-side-");
+                let side_key = target
+                    .strip_prefix("panel-side-")
+                    .or(drawer_key.filter(|_| state.panel_open));
                 if side_key.is_some() && !(state.panel_open && native_desktop(ctx)) {
                     return Err(input_error("Open the desktop component list"));
                 }
-                let panel = panels::by_key(side_key.unwrap_or(target))
+                let gallery_key = target
+                    .strip_prefix("gallery-side-")
+                    .or(drawer_key.filter(|_| !state.panel_open));
+                if gallery_key.is_some() && (state.panel_open || !native_desktop(ctx)) {
+                    return Err(input_error("Open the component gallery"));
+                }
+                let panel = panels::by_key(side_key.or(gallery_key).unwrap_or(target))
                     .ok_or_else(|| input_error("Choose a registered demonstration"))?;
                 if !panel_supported::<SERVER>(panel, state, ctx, client_vocabulary(ctx)) {
                     return Err(input_error("Update this client to open the component"));
@@ -933,17 +1171,26 @@ fn refresh_gallery_preview<const SERVER: bool>(
     Ok(())
 }
 
-fn search_field<const SERVER: bool>(section: Section, state: &Document, render: &Ctx) -> Html {
+fn search_field<const SERVER: bool>(section: Section, state: &Document, ctx: &Context) -> Html {
+    let render = ctx.inner();
     let (id, query, classes) = match section {
         Section::Components => (
             "component-search",
             &state.component_search,
-            "explorer-search explorer-controls-search",
+            if native_desktop(ctx) {
+                "explorer-search gallery-search"
+            } else {
+                "explorer-search explorer-controls-search"
+            },
         ),
         Section::Stories => (
             "story-search",
             &state.story_search,
-            "explorer-search explorer-controls-search",
+            if native_desktop(ctx) {
+                "explorer-search gallery-search"
+            } else {
+                "explorer-search explorer-controls-search"
+            },
         ),
     };
     let name = foundation_i18n::text!(render, "Find in this section");
@@ -1033,7 +1280,7 @@ fn search<const SERVER: bool, T>(
         }
         replace_results::<SERVER>(ctx, state)?;
         let render = render_context(ctx, state);
-        let search = search_field::<SERVER>(state.section, state, render.inner());
+        let search = search_field::<SERVER>(state.section, state, &render);
         state
             .mounted_view()?
             .refresh(&render, ctx.receiver(), &search, &[id])
@@ -1077,6 +1324,8 @@ pub(super) fn register<const SERVER: bool>(
 ) -> Result<(), foundation_ui_runtime::action::RegistrationError> {
     actions.register(Catalog::<SERVER>)?;
     actions.register(SelectSection::<SERVER>)?;
+    actions.register(desktop::ToggleTheme::<SERVER>)?;
+    actions.register(desktop::Navigation::<SERVER>)?;
     actions.register(SelectCategory::<SERVER>)?;
     actions.register(SelectPanel::<SERVER>)?;
     if SERVER {
@@ -1117,8 +1366,15 @@ impl<const SERVER: bool> RenderPlatform for Catalog<SERVER> {
     )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         #[cfg(all(feature = "server", not(target_family = "wasm")))]
-        if SERVER && event.event_name.is_empty() && event.input_value.is_empty() {
-            return with_new_document(ctx, |state| show_catalog::<SERVER>(ctx, state))?;
+        if SERVER && event.event_name.is_empty() {
+            if event.input_value.is_empty() {
+                return with_new_document(ctx, |state| show_catalog::<SERVER>(ctx, state))?;
+            }
+            if native_desktop(ctx) {
+                if let Some(route) = event.input_value.strip_prefix("live:") {
+                    return live::restore(ctx, route);
+                }
+            }
         }
         with_state::<SERVER, _>(ctx, &event.input_value, |state, _| {
             if uses_mounted_updates::<SERVER>(ctx) && !event.event_name.is_empty() {
@@ -1131,7 +1387,7 @@ impl<const SERVER: bool> RenderPlatform for Catalog<SERVER> {
 
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub(super) fn initial_catalog(ctx: &Context) -> Result<Html, ErrorTrace<ActionError>> {
-    initial_view(ctx, language::CASES[0], |state| {
+    initial_view(ctx, language::CASES[0], Section::Components, |state| {
         Ok(catalog::<true>(state, ctx, false))
     })
 }

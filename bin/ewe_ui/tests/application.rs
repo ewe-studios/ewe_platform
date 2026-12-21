@@ -63,6 +63,15 @@ fn assert_sample_tests(root: &Path, mask: u8, server: bool) {
             selected
         );
         if selected {
+            let test = scenario
+                .split("#[test]")
+                .find(|test| test.contains(&format!("fn {target}()")))
+                .expect("Find the selected acceptance test");
+            assert_eq!(test.contains("#[ignore"), target != "web");
+            assert_eq!(
+                guide.contains(&format!("--ignored --exact counter::{target}")),
+                target != "web"
+            );
             let driver = std::fs::read_to_string(path).unwrap();
             if target == "ios" {
                 assert_eq!(driver.contains("app:prepare"), !server);

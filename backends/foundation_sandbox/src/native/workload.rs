@@ -3,6 +3,12 @@
 mod archive;
 mod preset;
 mod vfs;
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod worker;
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub use worker::recover_worker_task;
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub use worker::{cleanup_worker, stop_workload, WorkerLocalDeployment};
 
 #[cfg(feature = "deploy-cloudflare")]
 pub use crate::project_deploy::CloudflarePresetDeployment;
@@ -55,7 +61,7 @@ use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, SyncFs};
 use futures::StreamExt as _;
 
-use crate::host_client::{NamedHostClient, NamedHostError};
+use crate::host_client::{HostEndpoint, NamedHostClient, NamedHostError};
 use crate::shared::error::SandboxError;
 use crate::shared::guest_deploy::{
     GuestBundleTarget, WorkloadBegin, WorkloadKind, WorkloadRequirements, WorkloadResult,
@@ -75,6 +81,8 @@ pub enum DeployProgress {
     Packaged { bytes: u64 },
     /// The number of compressed bytes yielded to the transport.
     Sending { bytes: u64, total: u64 },
+    /// The personal plane saves this receipt before publication starts.
+    WorkerReserved { receipt: SandboxId },
     /// The host activates the verified workload.
     Activating(crate::shared::driver::CreateProgress),
 }
@@ -124,8 +132,12 @@ pub struct PreparedWorkerUpload {
     pub archive: crate::shared::guest_deploy::WorkloadMember,
     /// Module bytes in manifest order.
     pub bytes: crate::shared::BoxByteStream,
+    /// The verified modules and their private staging directory.
+    #[cfg(feature = "deployment-project-task")]
+    pub modules: crate::project_deploy::workload_build::PreparedWorkloadModules,
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 type BuildWorker = dyn Fn(
         Ctx,
         PathBuf,
@@ -135,10 +147,12 @@ type BuildWorker = dyn Fn(
     + Sync;
 
 /// Native client capability for building a Worker from a private source snapshot.
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub struct WorkerBuild {
     run: Box<BuildWorker>,
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 impl WorkerBuild {
     /// Supply a locked Worker builder to the native deployment client.
     pub fn new(
@@ -432,9 +446,6 @@ where
     S: AsyncVfsFileSystem + 'static,
     T: AsyncVfsFileSystem + 'static,
 {
-    let route = client
-        .workload_route(request.host.as_ref(), &request.name)
-        .await?;
     if let DeployInput::ProjectOrArchive(path) = &request.input {
         let source = Arc::clone(&files.source);
         let project = path.clone();
@@ -454,10 +465,34 @@ where
         if let Some(tool) =
             background(move || archive::worker_tool(&SyncFs::from_arc(source), &recipe)).await?
         {
-            return deploy_worker(ctx, client, route, request, (path, tool), limits, progress)
+            #[cfg(feature = "deploy-cloudflare-cli")]
+            {
+                let route = client
+                    .worker_workload_route(request.host.as_ref(), &request.name)
+                    .await?;
+                return worker::deploy_worker(
+                    ctx,
+                    client,
+                    &route,
+                    &request,
+                    (path, tool),
+                    &limits,
+                    progress,
+                )
                 .await;
+            }
+            #[cfg(not(feature = "deploy-cloudflare-cli"))]
+            {
+                let _ = (path, tool);
+                return Err(io_failure(
+                    "this operator has no local Worker deployment path",
+                ));
+            }
         }
     }
+    let route = client
+        .workload_route(request.host.as_ref(), &request.name)
+        .await?;
     deploy_program_or_guest(ctx, client, route, files, request, limits, progress).await
 }
 
@@ -490,6 +525,21 @@ fn deploy_cloudflare_preset(
     ))
 }
 
+fn workload_capabilities_for_stage<'a>(
+    initial: &crate::shared::rpc::messages::ProbeResponse,
+    fresh: &'a crate::shared::rpc::messages::ProbeResponse,
+) -> Result<Option<&'a crate::shared::workload_capabilities::WorkloadCapabilities>, NamedHostError>
+{
+    if initial.workload_capabilities.is_some() && fresh.workload_capabilities.is_none() {
+        return Err(NamedHostError::Sandbox(
+            SandboxError::UnsupportedCapability {
+                capability: "the advertised named workload formats changed".into(),
+            },
+        ));
+    }
+    Ok(fresh.workload_capabilities.as_ref())
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "the unit keeps selection, preflight and activation in one audited flow"
@@ -514,7 +564,7 @@ where
         .ok_or_else(|| io_failure("the target did not report a guest architecture"))?;
     let preset = if let DeployInput::Preset { project, selector } = &request.input {
         match preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await? {
-            preset::PresetSelection::Native(preset) => Some(preset),
+            preset::PresetSelection::Native(preset) => Some(*preset),
             preset::PresetSelection::Cloudflare(selected) => {
                 return deploy_cloudflare_preset(ctx, &request, &selected, &limits, progress);
             }
@@ -522,6 +572,25 @@ where
     } else {
         None
     };
+    let cloudflare = route
+        .endpoint
+        .as_ref()
+        .and_then(HostEndpoint::personal_plane)
+        .is_some()
+        || route
+            .session
+            .probe
+            .reports
+            .iter()
+            .any(|report| report.driver == DriverId::CloudflareContainer);
+    let advertised_program = route
+        .session
+        .probe
+        .workload_capabilities
+        .as_ref()
+        .filter(|_| cloudflare)
+        .map(|capabilities| capabilities.program(target_arch))
+        .transpose()?;
     let (input, build) = match request.input {
         DeployInput::ProjectOrArchive(path) => {
             let source = Arc::clone(&files.source);
@@ -539,13 +608,10 @@ where
         &route.session.probe,
     )
     .await?;
-    let cloudflare = route
-        .session
-        .probe
-        .reports
-        .iter()
-        .any(|report| report.driver == DriverId::CloudflareContainer);
     let runtime = program_runtime(&files.source, &input, &limits, cloudflare).await?;
+    if let Some(advertised) = advertised_program {
+        advertised.confirm(runtime.as_ref())?;
+    }
     let mut requirements = WorkloadRequirements {
         name: request.name.clone(),
         kind,
@@ -577,6 +643,16 @@ where
         });
     }
     progress(DeployProgress::Accepted);
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::native::task_history::record_step(
+        ctx,
+        crate::shared::task_history::TaskStep::Build,
+        requirements
+            .expected_id
+            .clone()
+            .map(|id| crate::shared::task_history::TaskEvidence::Previous { id }),
+    )
+    .await?;
     if let Some(project) = build {
         let builder = ctx.get::<GuestBuild>().ok_or_else(|| {
             io_failure(
@@ -586,12 +662,36 @@ where
         (builder.run)(project, target_arch).await?;
     }
     let prepared = prepare_upload(ctx, files, input, requirements, limits.clone()).await?;
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::native::task_history::record_step(
+        ctx,
+        crate::shared::task_history::TaskStep::Stage,
+        Some(crate::shared::task_history::TaskEvidence::Archive {
+            length: prepared.metadata().length,
+            sha256: prepared.metadata().sha256.clone(),
+        }),
+    )
+    .await?;
     progress(DeployProgress::Packaged {
         bytes: prepared.metadata().length,
     });
     let uploaded = match client.reconnect_workload(&route).await {
         Ok(session) => {
             async {
+                if cloudflare {
+                    if session.probe.guest_arch != Some(target_arch) {
+                        return Err(io_failure(
+                            "the target guest architecture changed before upload",
+                        ));
+                    }
+                    if let Some(capabilities) =
+                        workload_capabilities_for_stage(&route.session.probe, &session.probe)?
+                    {
+                        capabilities
+                            .program(target_arch)?
+                            .confirm(prepared.metadata().requirements.runtime.as_ref())?;
+                    }
+                }
                 let frames = prepared.frames(Arc::clone(&progress)).await?;
                 send_and_activate(ctx, frames, &session.provider, &limits, progress).await
             }
@@ -606,88 +706,9 @@ where
         }
     })?;
     client
-        .save_workload_route(route, request.name, result.id.clone())
+        .save_workload_route(&route, request.name, result.id.clone())
         .await?;
     cleanup?;
-    Ok(result)
-}
-
-async fn deploy_worker(
-    ctx: &Ctx,
-    client: &NamedHostClient,
-    route: crate::host_client::WorkloadRoute,
-    request: DeployRequest,
-    project: (PathBuf, crate::shared::sandboxfile::WorkerBase),
-    limits: SandboxLimits,
-    progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
-) -> Result<WorkloadResult, NamedHostError> {
-    use crate::shared::worker_workload::WorkerPublicationTarget;
-    let (project, tool) = project;
-    request.firecracker_launch.validate(None)?;
-    let mut requirements = WorkloadRequirements {
-        name: request.name.clone(),
-        expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
-        kind: WorkloadKind::Worker { tool: tool.clone() },
-        firecracker_launch: request.firecracker_launch,
-        runtime: None,
-        preset: None,
-    };
-    let preflight = route
-        .session
-        .provider
-        .workload_preflight(requirements.clone())
-        .await?;
-    if preflight.guest_arch.is_some() {
-        return Err(io_failure(
-            "the selected host cannot activate Worker modules",
-        ));
-    }
-    requirements.expected_id = preflight.existing_id;
-    let builder = ctx
-        .get::<WorkerBuild>()
-        .ok_or_else(|| io_failure("the client has no Worker builder"))?;
-    progress(DeployProgress::Accepted);
-    let prepared = (builder.run)(
-        ctx.clone(),
-        project,
-        WorkerPublicationTarget {
-            project: route.session.identity.clone(),
-            name: request.name.clone(),
-            tool,
-        },
-    )
-    .await?;
-    let length = prepared.archive.length;
-    let header = WorkloadBegin {
-        requirements,
-        length,
-        sha256: prepared.archive.sha256,
-        manifest: crate::shared::guest_deploy::WorkloadManifest {
-            sandboxfile_sha256: prepared.manifest.sandboxfile_sha256.clone(),
-            startup: Vec::new(),
-            service_port: None,
-            guest: None,
-            worker: Some(prepared.manifest),
-        },
-    };
-    progress(DeployProgress::Packaged { bytes: length });
-    let upload_progress = Arc::clone(&progress);
-    let mut sent = 0_u64;
-    let chunks = prepared.bytes.map(move |data| {
-        let data = data.map_err(NamedHostError::from)?;
-        sent = sent.saturating_add(data.len() as u64);
-        upload_progress(DeployProgress::Sending {
-            bytes: sent,
-            total: length,
-        });
-        Ok(WorkloadUpload::Chunk(data))
-    });
-    let frames = futures::stream::iter([Ok(WorkloadUpload::Begin(header))]).chain(chunks);
-    let session = client.reconnect_workload(&route).await?;
-    let result = send_and_activate(ctx, frames, &session.provider, &limits, progress).await?;
-    client
-        .save_workload_route(route, request.name, result.id.clone())
-        .await?;
     Ok(result)
 }
 
@@ -698,8 +719,45 @@ async fn send_and_activate(
     limits: &SandboxLimits,
     progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
 ) -> Result<WorkloadResult, NamedHostError> {
-    let clock = ctx.clock();
-    let deadline = limits.create_timeout().map(|timeout| clock.now() + timeout);
+    let deadline = limits
+        .create_timeout()
+        .map(|timeout| ctx.clock().now() + timeout);
+    let receipt = stage_upload(frames, provider, limits.create_timeout()).await?;
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::native::task_history::record_step(
+        ctx,
+        crate::shared::task_history::TaskStep::Select,
+        Some(match receipt.id.parse() {
+            Ok(id) => crate::shared::task_history::TaskEvidence::Receipt { receipt: id },
+            Err(_) => crate::shared::task_history::TaskEvidence::NativeReceipt {
+                receipt: receipt.id.clone(),
+            },
+        }),
+    )
+    .await?;
+    let timeout = workload_time_remaining(ctx, deadline)?;
+    let events = provider.workload_activate(receipt, timeout).await?;
+    let result = finish_activation(ctx, events, deadline, limits, progress).await?;
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::native::task_history::record_outcome(
+        ctx,
+        crate::shared::task_history::TaskStep::Select,
+        crate::shared::task_history::TaskState::Running,
+        Some(crate::shared::task_history::TaskEvidence::Selected {
+            id: result.id.clone(),
+            address: None,
+        }),
+        None,
+    )
+    .await?;
+    Ok(result)
+}
+
+async fn stage_upload(
+    frames: impl futures::Stream<Item = Result<WorkloadUpload, NamedHostError>> + Send + 'static,
+    provider: &Arc<dyn crate::shared::control::SandboxProvider>,
+    timeout: Option<std::time::Duration>,
+) -> Result<crate::shared::guest_deploy::WorkloadReceipt, NamedHostError> {
     let read_failure = Arc::new(Mutex::new(None));
     let capture = Arc::clone(&read_failure);
     let stream = frames.scan((), move |(), frame| {
@@ -714,22 +772,24 @@ async fn send_and_activate(
         };
         std::future::ready(message)
     });
-    let result = provider
-        .workload_stage(Box::pin(stream), limits.create_timeout())
-        .await;
+    let result = provider.workload_stage(Box::pin(stream), timeout).await;
     if let Some(error) = read_failure.lock().map_err(io_failure)?.take() {
         return Err(error);
     }
-    let receipt = result?;
-    let timeout = deadline
+    result.map_err(Into::into)
+}
+
+fn workload_time_remaining(
+    ctx: &Ctx,
+    deadline: Option<foundation_compact::Instant>,
+) -> Result<Option<std::time::Duration>, NamedHostError> {
+    deadline
         .map(|due| {
-            due.checked_duration_since(clock.now())
+            due.checked_duration_since(ctx.clock().now())
                 .filter(|remaining| !remaining.is_zero())
                 .ok_or_else(|| activation_timeout("total workload deadline"))
         })
-        .transpose()?;
-    let events = provider.workload_activate(receipt, timeout).await?;
-    finish_activation(ctx, events, deadline, limits, progress).await
+        .transpose()
 }
 
 async fn finish_activation(

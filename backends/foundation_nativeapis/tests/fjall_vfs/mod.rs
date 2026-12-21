@@ -121,6 +121,28 @@ fn test_fjall_seekable_seek_and_read() {
     assert_eq!(&buf, b"FGH");
 }
 
+#[test]
+fn invalid_offsets_leave_the_position_and_file_unchanged() {
+    use std::io::SeekFrom;
+
+    let fs = InodeFs::new(foundation_context::Ctx::fixed(std::sync::Arc::new(
+        foundation_context::MonotonicClock::new(),
+    )));
+    let file = fs.create("/offset.txt", 0o644).unwrap();
+    file.write_at(b"abc", 0).unwrap();
+    let mut cursor = fs.open_seekable("/offset.txt", OpenMode::Read).unwrap();
+    assert_eq!(cursor.seek(SeekFrom::End(-1)).unwrap(), 2);
+    assert!(cursor.seek(SeekFrom::Current(-3)).is_err());
+    assert!(cursor.seek(SeekFrom::End(-4)).is_err());
+    assert_eq!(cursor.position(), 2);
+    cursor.seek(SeekFrom::Start(u64::MAX)).unwrap();
+    assert!(cursor.seek(SeekFrom::Current(1)).is_err());
+    assert_eq!(cursor.position(), u64::MAX);
+    assert_eq!(file.read_at(&mut [0; 1], u64::MAX).unwrap(), 0);
+    assert!(file.write_at(b"x", u64::MAX).is_err());
+    assert_eq!(fs.read_file("/offset.txt").unwrap(), b"abc");
+}
+
 // ── InodeFs: Directory Operations ──
 
 #[test]
@@ -285,7 +307,7 @@ fn test_fjall_whiteout_reset_clears_all() {
     delta.add_whiteout("/a.txt", 1).unwrap();
     delta.add_whiteout("/b.txt", 2).unwrap();
     delta.reset().unwrap();
-    assert!(delta.list_whiteouts("/").unwrap().is_empty());
+    assert_eq!(delta.list_whiteouts("/").unwrap(), Vec::new());
 }
 
 #[test]

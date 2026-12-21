@@ -1,18 +1,19 @@
 //! Demonstrate named choice, menu, and formatting controls.
 
+mod countries;
+mod select;
+mod sliders;
+
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
 
 use foundation_context::Ctx;
 use foundation_ui::{
     components::{
         menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
-        ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, Slider, Switch,
-        Toggle, Toolbar,
+        ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
+        Switch, Toggle, Toolbar,
     },
-    shared::{
-        slider::{SliderRange, SliderScale},
-        ui_base::SwitchState,
-    },
+    shared::ui_base::SwitchState,
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
@@ -45,19 +46,14 @@ struct MenuSample {
 }
 
 #[derive(Debug, Default)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "The controls store independent sample choices"
-)]
 pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
-    radio: Option<String>,
-    slider: Option<u32>,
+    radio: RadioSample,
+    slider: sliders::Examples,
+    select: select::Gallery,
     auto_update: bool,
-    week: bool,
-    bold: bool,
-    italic: bool,
+    toggle: ToggleSample,
     toolbar_bold: bool,
 }
 
@@ -65,7 +61,6 @@ fn picker_prefix(key: &str) -> &'static str {
     match key {
         "Combobox" => "combobox-food",
         "Command" => "command-stock",
-        "Select" => "select-fruit",
         "Toolbar" => "toolbar-font",
         _ => unreachable!("Use a registered picker"),
     }
@@ -78,7 +73,6 @@ fn options(key: &str) -> &'static [(&'static str, &'static str, bool)] {
             ("aapl", "AAPL – Apple", true),
             ("msft", "MSFT – Microsoft", true),
         ],
-        "Select" => &[("apple", "Apple", true), ("pear", "Pear", true)],
         "Toolbar" => &[("serif", "Serif", true), ("sans", "Sans", true)],
         _ => &[],
     }
@@ -98,8 +92,6 @@ fn render_picker<const SERVER: bool>(key: &'static str, state: &State) -> Html {
             .with_results_panel(NonZeroU32::new(96).unwrap(), "No vegetables found"),
         "Command" => ChoicePicker::command(prefix, "Search stocks", actions, choices)
             .with_results_panel(NonZeroU32::new(320).unwrap(), "No stocks found"),
-        "Select" => ChoicePicker::select(prefix, "Choose a fruit", actions, choices)
-            .with_results_panel(NonZeroU32::new(96).unwrap(), "No fruit found"),
         _ => ChoicePicker::select(prefix, "Choose a font", actions, choices)
             .with_results_panel(NonZeroU32::new(96).unwrap(), "No fonts found"),
     };
@@ -125,15 +117,31 @@ impl Family for Commands {
         let state = &mut doc.panel_state.settings_samples;
         match (key, command) {
             ("Settings", "reset") => state.auto_update = false,
-            ("Combobox" | "Command" | "Select", "reset") => {
+            ("Select", "reset") => state.select = select::Gallery::default(),
+            ("Combobox" | "Command", "reset") => {
                 state.picker.remove(key);
             }
-            ("Radio", "reset") => state.radio = None,
-            ("Slider", "reset") => state.slider = None,
-            ("Toggle", "reset") => {
-                state.week = false;
-                state.bold = false;
-                state.italic = false;
+            ("Radio", "reset") => state.radio = RadioSample::default(),
+            ("Radio", command) => {
+                let (_, _, size) = RADIO_SIZES
+                    .iter()
+                    .find(|(id, _, _)| *id == command)
+                    .ok_or_else(|| input_error("Choose a radio size"))?;
+                state.radio.size = *size;
+            }
+            ("Slider", "reset") => state.slider = sliders::Examples::default(),
+            ("Slider", "options") => state.slider.options = !state.slider.options,
+            ("Slider", "disabled") if state.slider.options => {
+                state.slider.disabled = !state.slider.disabled;
+                state.slider.options = false;
+            }
+            ("Toggle", "reset") => state.toggle = ToggleSample::default(),
+            ("Toggle", command) => {
+                let (_, _, class) = TOGGLE_SIZES
+                    .iter()
+                    .find(|(id, _, _)| *id == command)
+                    .ok_or_else(|| input_error("Choose a toggle size"))?;
+                state.toggle.size = class;
             }
             ("Toolbar", "reset") => {
                 state.toolbar_bold = false;
@@ -237,9 +245,244 @@ fn render_menu<const SERVER: bool>(key: &'static str, state: &State) -> Html {
     foundation_ui_runtime::html! { <Stack>{content}<Text id={result_name}>{result}</Text>{reset}</Stack> }
 }
 
+#[derive(Debug)]
+struct RadioSample {
+    delivery: &'static str,
+    billing: &'static str,
+    size: RadioSize,
+}
+
+impl Default for RadioSample {
+    fn default() -> Self {
+        Self {
+            delivery: "standard",
+            billing: "yearly",
+            size: RadioSize::Medium,
+        }
+    }
+}
+
+const RADIO_SIZES: [(&str, &str, RadioSize); 4] = [
+    ("size-xsmall", "XSmall", RadioSize::XSmall),
+    ("size-small", "Small", RadioSize::Small),
+    ("size-medium", "Medium", RadioSize::Medium),
+    ("size-large", "Large", RadioSize::Large),
+];
+
+fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
+    let option = |name: &'static str, label: &'static str, value: &'static str| {
+        let radio = Radio::new(name, label, value, change_action::<SERVER>())
+            .with_size(state.size)
+            .with_property_updates();
+        if SERVER {
+            radio.with_action_state()
+        } else {
+            radio
+        }
+    };
+    let preview = matches!(site, Site::Preview);
+    let mut delivery = RadioGroup::new("radio-delivery", "Delivery");
+    for (name, label, value, description) in [
+        (
+            "radio-standard",
+            "Standard delivery",
+            "standard",
+            "Arrives in 3–5 business days.",
+        ),
+        (
+            "radio-express",
+            "Express delivery",
+            "express",
+            "Arrives the next business day.",
+        ),
+        (
+            "radio-pickup",
+            "Store pickup",
+            "pickup",
+            "Unavailable for this order.",
+        ),
+    ] {
+        let mut radio = option(name, label, value);
+        if !preview {
+            radio = radio.with_description(description);
+        }
+        delivery = delivery.with_option(radio, value != "pickup");
+    }
+    let delivery = delivery.render(state.delivery, true);
+    if preview {
+        return delivery;
+    }
+    let billing = RadioGroup::new("radio-billing", "Billing cycle")
+        .with_option(option("radio-monthly", "Monthly", "monthly"), true)
+        .with_option(option("radio-yearly", "Yearly", "yearly"), true)
+        .with_option(option("radio-lifetime", "Lifetime", "lifetime"), true)
+        .render(state.billing, false);
+    let sizes = RADIO_SIZES
+        .into_iter()
+        .map(|(command, label, size)| {
+            sample_actions::button::<SERVER, Commands>("Radio", command, label)
+                .with_selected(state.size == size)
+                .render(true)
+        })
+        .collect::<Vec<_>>();
+    foundation_ui_runtime::html! {
+        <Stack align="start" spacing="8">
+            <Stack axis="horizontal" align="center" spacing="6">{sizes}</Stack>
+            <Text>{"Delivery"}</Text>
+            {delivery}
+            <Text>{"Billing cycle"}</Text>
+            {billing}
+        </Stack>
+    }
+}
+
+const TOGGLE_SIZES: [(&str, &str, &str); 4] = [
+    ("size-xsmall", "XSmall", "button-demo-xs"),
+    ("size-small", "Small", "button-demo-small"),
+    ("size-medium", "Medium", "button-demo-medium"),
+    ("size-large", "Large", "button-demo-large"),
+];
+
+const PERIODS: [(&str, &str); 3] = [
+    ("toggle-day", "Day"),
+    ("toggle-week", "Week"),
+    ("toggle-month", "Month"),
+];
+const DENSITIES: [(&str, &str); 3] = [
+    ("toggle-compact", "Compact"),
+    ("toggle-comfortable", "Comfortable"),
+    ("toggle-spacious", "Spacious"),
+];
+const FORMATS: [(&str, &str); 3] = [
+    ("toggle-bold", "Bold"),
+    ("toggle-italic", "Italic"),
+    ("toggle-code", "Code"),
+];
+
+#[derive(Debug)]
+struct ToggleSample {
+    pressed: std::collections::BTreeSet<&'static str>,
+    size: &'static str,
+}
+
+impl Default for ToggleSample {
+    fn default() -> Self {
+        Self {
+            pressed: ["toggle-preview", "toggle-week"].into(),
+            size: "button-demo-medium",
+        }
+    }
+}
+
+impl ToggleSample {
+    fn change(&mut self, name: &'static str, checked: bool) {
+        if !checked {
+            self.pressed.remove(name);
+            return;
+        }
+        for group in [PERIODS, DENSITIES] {
+            if group.iter().any(|(id, _)| *id == name) {
+                for (id, _) in group {
+                    self.pressed.remove(id);
+                }
+            }
+        }
+        self.pressed.insert(name);
+    }
+
+    fn summary(&self, options: &[(&str, &str)]) -> String {
+        let labels = options
+            .iter()
+            .filter_map(|&(id, label)| self.pressed.contains(id).then_some(label))
+            .collect::<Vec<_>>();
+        if labels.is_empty() {
+            "None".into()
+        } else {
+            labels.join(", ")
+        }
+    }
+}
+
+fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
+    let row = |options: &[(&'static str, &'static str)], style: &'static str| {
+        options
+            .iter()
+            .map(|&(name, label)| {
+                let mut control = Toggle::new(name, label, change_action::<SERVER>())
+                    .render(state.pressed.contains(name), true);
+                crate::catalog::sample_class(&mut control, state.size);
+                crate::catalog::sample_class(&mut control, style);
+                control
+            })
+            .collect::<Vec<_>>()
+    };
+    let defaults = row(
+        &[
+            ("toggle-preview", "Preview"),
+            ("toggle-favorite", "★ Favorite"),
+        ],
+        "button-demo-ghost",
+    );
+    let default_row = foundation_ui_runtime::html! {
+        <Stack axis="horizontal" a11y_label="Default">{defaults}</Stack>
+    };
+    if matches!(site, Site::Preview) {
+        return default_row;
+    }
+    let sizes = TOGGLE_SIZES
+        .into_iter()
+        .map(|(command, label, class)| {
+            sample_actions::button::<SERVER, Commands>("Toggle", command, label)
+                .with_selected(state.size == class)
+                .render(true)
+        })
+        .collect::<Vec<_>>();
+    let ghost = row(
+        &[
+            ("toggle-ghost-bell", "🔔 Bell"),
+            ("toggle-ghost-inbox", "📥 Inbox"),
+            ("toggle-ghost-check", "✓ Check"),
+        ],
+        "button-demo-ghost",
+    );
+    let outline = row(
+        &[
+            ("toggle-outline-bell", "🔔 Bell"),
+            ("toggle-outline-inbox", "📥 Inbox"),
+            ("toggle-outline-check", "✓ Check"),
+        ],
+        "button-demo-default",
+    );
+    let segment = "button-demo-default button-demo-segment";
+    let formats = row(&FORMATS, segment);
+    let periods = row(&PERIODS, segment);
+    let densities = row(&DENSITIES, "button-demo-ghost");
+    let period = state.summary(&PERIODS);
+    let formatting = state.summary(&FORMATS);
+    foundation_ui_runtime::html! {
+        <Stack align="start">
+            <Stack axis="horizontal" a11y_label="Size">{sizes}</Stack>
+            <Text>{"Default"}</Text>
+            {default_row}
+            <Text>{"Variants"}</Text>
+            <Text>{"Ghost"}</Text>
+            <Stack axis="horizontal" a11y_label="Ghost">{ghost}</Stack>
+            <Text>{"Outline"}</Text>
+            <Stack axis="horizontal" a11y_label="Outline">{outline}</Stack>
+            <Text>{"Group"}</Text>
+            <Stack axis="horizontal" class="button-demo-joined" a11y_label="Formatting">{formats}</Stack>
+            <Text id="toggle-current-formatting">{formatting}</Text>
+            <Text>{"Single selection"}</Text>
+            <Stack axis="horizontal" class="button-demo-joined" a11y_label="Period">{periods}</Stack>
+            <Text id="toggle-current-period">{period}</Text>
+            <Stack axis="horizontal" a11y_label="Density">{densities}</Stack>
+        </Stack>
+    }
+}
+
 fn render<const SERVER: bool>(
     document: &Document,
-    _ctx: &Ctx,
+    ctx: &Ctx,
     _surface: MountSurface,
     site: Site,
     key: &'static str,
@@ -249,21 +492,9 @@ fn render<const SERVER: bool>(
     let button = |command, label| sample_actions::button::<SERVER, Commands>(key, command, label);
     let content = match key {
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
-        "Combobox" | "Command" | "Select" => render_picker::<SERVER>(key, state),
-        "Radio" => RadioGroup::new("radio-delivery", "Delivery")
-            .with_option(
-                Radio::new("radio-standard", "Standard", "standard", action.clone()),
-                true,
-            )
-            .with_option(
-                Radio::new("radio-express", "Express", "express", action.clone()),
-                true,
-            )
-            .with_option(
-                Radio::new("radio-pickup", "Pickup", "pickup", action),
-                false,
-            )
-            .render(state.radio.as_deref().unwrap_or("standard"), true),
+        "Select" => state.select.render::<SERVER>(),
+        "Combobox" | "Command" => render_picker::<SERVER>(key, state),
+        "Radio" => render_radio::<SERVER>(&state.radio, site),
         "Settings" => {
             let switch =
                 Switch::new("settings-auto-update", "Auto Update", action).render(SwitchState {
@@ -278,36 +509,8 @@ fn render<const SERVER: bool>(
             };
             foundation_ui_runtime::html! { <Stack>{switch}<Text id="settings-auto-update-status">{status}</Text>{reset}</Stack> }
         }
-        "Slider" => {
-            let range = SliderRange::new(1, 1000, NonZeroU32::new(1).unwrap()).unwrap();
-            let value = state.slider.unwrap_or(10);
-            let slider = Slider::new("slider-logarithmic", "Logarithmic slider", range, action)
-                .with_scale(SliderScale::Logarithmic)
-                .unwrap()
-                .render(value, true);
-            foundation_ui_runtime::html! { <Stack>{slider}<Text id="slider-current">{value.to_string()}</Text></Stack> }
-        }
-        "Toggle" => {
-            let day = Toggle::new("toggle-day", "Day", action.clone()).render(!state.week, true);
-            let week = Toggle::new("toggle-week", "Week", action.clone()).render(state.week, true);
-            let bold = Toggle::new("toggle-bold", "Bold", action.clone()).render(state.bold, true);
-            let italic = Toggle::new("toggle-italic", "Italic", action).render(state.italic, true);
-            let period = if state.week { "Week" } else { "Day" };
-            let formatting = match (state.bold, state.italic) {
-                (true, true) => "Bold, Italic",
-                (true, false) => "Bold",
-                (false, true) => "Italic",
-                (false, false) => "None",
-            };
-            foundation_ui_runtime::html! {
-                <Stack>
-                    <Stack a11y_label="Period" axis="horizontal">{day}{week}</Stack>
-                    <Stack a11y_label="Formatting" axis="horizontal">{bold}{italic}</Stack>
-                    <Text id="toggle-current-period">{period}</Text>
-                    <Text id="toggle-current-formatting">{formatting}</Text>
-                </Stack>
-            }
-        }
+        "Slider" => state.slider.render::<SERVER>(site, ctx),
+        "Toggle" => render_toggle::<SERVER>(&state.toggle, site),
         "Toolbar" => {
             let picker = render_picker::<SERVER>(key, state);
             let bold = Toggle::new("toolbar-bold", "Bold", action).render(state.toolbar_bold, true);
@@ -326,7 +529,7 @@ fn render<const SERVER: bool>(
     if matches!(site, Site::Preview)
         || matches!(
             key,
-            "Settings" | "Menu" | "NativeMenu" | "DropdownButton" | "Kbd"
+            "Settings" | "Menu" | "NativeMenu" | "DropdownButton" | "Kbd" | "Select"
         )
     {
         return content;
@@ -336,40 +539,7 @@ fn render<const SERVER: bool>(
 }
 
 fn keyboard_hints() -> Html {
-    let hints = [
-        ("kbd-plus", "secondary-+", "+"),
-        ("kbd-minus", "secondary--", "-"),
-        ("kbd-escape", "escape", "Escape"),
-    ];
-    let controls = hints
-        .map(|(id, chord, fallback)| keyboard_hint(id, chord, fallback))
-        .to_vec();
-    foundation_ui_runtime::html! {
-        <Stack id="kbd-hints" axis="horizontal">{controls}</Stack>
-    }
-}
-
-fn keyboard_hint(id: &'static str, chord: &str, fallback: &'static str) -> Html {
-    #[cfg(all(
-        feature = "desktop",
-        any(target_os = "macos", target_os = "linux", target_os = "windows")
-    ))]
-    {
-        use foundation_ui::gpui::Kbd;
-        use gpui::OperatingSystem;
-        let os = match std::env::consts::OS {
-            "macos" => OperatingSystem::Mac,
-            "windows" => OperatingSystem::Windows,
-            _ => OperatingSystem::Linux,
-        };
-        if let Ok(hint) = Kbd::parse(id, chord, os) {
-            let mut keycap = hint.render();
-            crate::catalog::sample_class(&mut keycap, "explorer-keycap");
-            return keycap;
-        }
-    }
-    let _ = chord;
-    foundation_ui_runtime::html! { <Text id={id} class="explorer-keycap">{fallback}</Text> }
+    super::examples::keyboard()
 }
 
 fn change_action<const SERVER: bool>() -> String {
@@ -385,7 +555,7 @@ fn change_picker<const SERVER: bool, T>(
     document: &mut Document,
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
-    for key in ["Combobox", "Command", "Select", "Toolbar"] {
+    for key in ["Combobox", "Command", "Toolbar"] {
         let Ok(site) = Site::for_panel(document, key) else {
             continue;
         };
@@ -455,6 +625,9 @@ fn change<const SERVER: bool, T>(
         if let Some(update) = change_picker::<SERVER, _>(ctx, document, event) {
             return update;
         }
+        if Site::for_panel(document, "Select").is_ok() && select::owns(document, event) {
+            return select::change::<SERVER, _>(ctx, document, event);
+        }
         let key = ["Radio", "Settings", "Slider", "Toggle", "Toolbar"]
             .into_iter()
             .find(|&key| {
@@ -467,7 +640,12 @@ fn change<const SERVER: bool, T>(
             })
             .ok_or_else(|| input_error("Change the named settings control"))?;
         let site = Site::for_panel(document, key)?;
-        let expected_event = if key == "Radio" { "tap" } else { "change" };
+        let expected_event =
+            if key == "Radio" || (key == "Slider" && site.owns(document, "slider-copy", event)) {
+                "tap"
+            } else {
+                "change"
+            };
         if event.event_name != expected_event {
             return Err(input_error("Use the named settings control"));
         }
@@ -483,27 +661,28 @@ fn change<const SERVER: bool, T>(
             .copied();
         let state = &mut document.panel_state.settings_samples;
         match key {
-            "Radio" if matches!(event.input_value.as_str(), "standard" | "express") => {
-                state.radio = Some(event.input_value.clone());
+            "Radio" => {
+                let value = field
+                    .and_then(|name| name.strip_prefix("radio-"))
+                    .filter(|value| *value == event.input_value)
+                    .ok_or_else(|| input_error("Choose the named radio option"))?;
+                match value {
+                    "standard" | "express" => state.radio.delivery = value,
+                    "monthly" | "yearly" | "lifetime" => state.radio.billing = value,
+                    _ => return Err(input_error("Choose an enabled radio option")),
+                }
             }
             "Settings" => state.auto_update = checked()?,
             "Slider" => {
-                state.slider = Some(
-                    event
-                        .input_value
-                        .parse::<u32>()
-                        .ok()
-                        .filter(|value| (1..=1000).contains(value))
-                        .ok_or_else(|| input_error("Choose a slider value from 1 to 1000"))?,
-                );
+                let names = field
+                    .and_then(|id| state.slider.update(id, &event.input_value))
+                    .ok_or_else(|| input_error("Choose an enabled slider value"))?;
+                return site.refresh::<SERVER>(ctx, document, key, names);
             }
-            "Toggle" => match field {
-                Some("toggle-bold") => state.bold = checked()?,
-                Some("toggle-italic") => state.italic = checked()?,
-                Some("toggle-week") if checked()? => state.week = true,
-                Some("toggle-day") if checked()? => state.week = false,
-                _ => {}
-            },
+            "Toggle" => {
+                let name = field.ok_or_else(|| input_error("Choose a toggle"))?;
+                state.toggle.change(name, checked()?);
+            }
             "Toolbar" => state.toolbar_bold = checked()?,
             _ => return Err(input_error("Use a valid settings value")),
         }
@@ -513,14 +692,33 @@ fn change<const SERVER: bool, T>(
 
 fn fields(key: &str) -> &'static [&'static str] {
     match key {
-        "Radio" => &["radio-standard", "radio-express"],
+        "Radio" => &[
+            "radio-standard",
+            "radio-express",
+            "radio-monthly",
+            "radio-yearly",
+            "radio-lifetime",
+        ],
         "Settings" => &["settings-auto-update", "settings-auto-update-status"],
-        "Slider" => &["slider-logarithmic", "slider-current"],
+        "Slider" => sliders::FIELDS,
         "Toggle" => &[
+            "toggle-preview",
+            "toggle-favorite",
+            "toggle-ghost-bell",
+            "toggle-ghost-inbox",
+            "toggle-ghost-check",
+            "toggle-outline-bell",
+            "toggle-outline-inbox",
+            "toggle-outline-check",
             "toggle-day",
             "toggle-week",
+            "toggle-month",
+            "toggle-compact",
+            "toggle-comfortable",
+            "toggle-spacious",
             "toggle-bold",
             "toggle-italic",
+            "toggle-code",
             "toggle-current-period",
             "toggle-current-formatting",
         ],
@@ -604,7 +802,7 @@ fn title_kbd(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_kbd(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Read keys for the available commands.")
+    foundation_i18n::text!(ctx, "A tag style to display keyboard shortcuts")
 }
 
 fn title_menu(ctx: &Ctx) -> Cow<'static, str> {
@@ -628,7 +826,7 @@ fn title_radio(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_radio(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Choose one delivery option.")
+    foundation_i18n::text!(ctx, "Choose a delivery option and a billing cycle.")
 }
 
 fn title_select(ctx: &Ctx) -> Cow<'static, str> {
@@ -636,7 +834,10 @@ fn title_select(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_select(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Filter and choose a fruit.")
+    foundation_i18n::text!(
+        ctx,
+        "Displays a list of options for the user to pick from—triggered by a button."
+    )
 }
 
 fn title_settings_panel(ctx: &Ctx) -> Cow<'static, str> {

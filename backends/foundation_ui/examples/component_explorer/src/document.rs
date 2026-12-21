@@ -81,7 +81,18 @@ pub(super) enum CaseState {
     Message(Message),
 }
 
+pub(super) enum Appearance {
+    System,
+    Inverted,
+}
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum Delivery {
+    Standard,
+    LiveDesktop,
+}
+
 pub(super) struct Document {
+    pub(super) delivery: Delivery,
     pub(super) section: Section,
     pub(super) component_search: String,
     pub(super) panel_search: String,
@@ -93,6 +104,7 @@ pub(super) struct Document {
     pub(super) selected_panel: Option<&'static str>,
     pub(super) panel_state: panels::State,
     pub(super) panel_open: bool,
+    pub(super) appearance: Appearance,
     pub(super) case: CaseState,
     pub(super) selected_locale: Option<Locale>,
     pub(super) mount: Option<MountedView>,
@@ -103,6 +115,7 @@ pub(super) struct Document {
 impl Document {
     fn new(case: LanguageCase) -> Self {
         Self {
+            delivery: Delivery::Standard,
             section: Section::default(),
             component_search: String::new(),
             panel_search: String::new(),
@@ -114,6 +127,7 @@ impl Document {
             selected_panel: None,
             panel_state: panels::State::default(),
             panel_open: false,
+            appearance: Appearance::System,
             case: CaseState::Language(LanguageState::new(case)),
             selected_locale: None,
             mount: None,
@@ -320,10 +334,12 @@ struct InitialDocument(Arc<Session>);
 pub(super) fn initial_view(
     ctx: &Context,
     case: LanguageCase,
+    section: Section,
     render: impl FnOnce(&Document) -> Result<Html, ErrorTrace<ActionError>>,
 ) -> Result<Html, ErrorTrace<ActionError>> {
     let document = new_document(ctx, case)?;
     let view = document.with(|state| {
+        state.section = section;
         ctx.inner().store(state.render_language());
         render(state)
     })??;

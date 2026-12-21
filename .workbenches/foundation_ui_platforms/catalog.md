@@ -1,5 +1,7 @@
 # Component and Base catalog
 
+This record describes the earlier eight workflows. Use the [numbered stories](WORKBENCH.md#order) for current work.
+
 [Workbench](WORKBENCH.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Test evidence](handoff.md)
 
 Use the [runtime catalog](runtime-catalog.md) to trace each control from its definition to the host and back.
@@ -16,13 +18,13 @@ Use the local GPUI Kit revision in the [workbench](WORKBENCH.md). GPUI is the de
 | Story | Shared application code | Still open |
 | --- | --- | --- |
 | [Read in my language](stories/01-read-in-my-language/evidence.md) | Named language views and live updates | See the host evidence for the remaining checks. |
-| [Change a setting](stories/02-choose/evidence.md) | Switch, locked states and named changes | Other settings controls, live native checks and speech. |
-| [Correct a value](stories/03-enter/evidence.md) | TextInput, locale-aware number parsing and quantity feedback | Other form controls, native keyboards and accessible error association. |
-| [Return to my workspace](stories/04-navigate/evidence.md) | Tab, selected key, overflow menu and browser resizing | Native resizing, roving focus and prior content focus. |
-| [Find a row](stories/05-inspect/evidence.md) | Bounded rows, stable selection and a named page replacement | Continuous scroll and live native navigation. |
-| [Browse visual information](stories/06-understand/evidence.md) | Picture, carousel positions, chart descriptions and unavailable images | Packaged mobile asset loading and native pager behavior. |
-| [Dismiss a dialog](stories/07-interrupt/evidence.md) | Dialog, preserved draft and terminal task report | Independent completion, native focus restoration and speech. |
-| [Recover a message](stories/08-edit/evidence.md) | Attachment attempt tracking, removal and held completion | File pickers, full view recovery and live native checks. |
+| [Change a setting](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/evidence.md) | Switch, locked states and named changes | Other settings controls, live native checks and speech. |
+| [Correct a value](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/evidence.md) | TextInput, locale-aware number parsing and quantity feedback | Other form controls, native keyboards and accessible error association. |
+| [Return to my workspace](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/evidence.md) | Tab, selected key, overflow menu and browser resizing | Native resizing, roving focus and prior content focus. |
+| [Find a row](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/evidence.md) | Bounded rows, stable selection and a named page replacement | Continuous scroll and live native navigation. |
+| [Browse visual information](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/evidence.md) | Picture, carousel positions, chart descriptions and unavailable images | Packaged mobile asset loading and native pager behavior. |
+| [Dismiss a dialog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/evidence.md) | Dialog, preserved draft and terminal task report | Independent completion, native focus restoration and speech. |
+| [Recover a message](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/evidence.md) | Attachment attempt tracking, removal and held completion | File pickers, full view recovery and live native checks. |
 
 The cases render from the shared application registry. Existing browser compatibility controls remain available to their callers.
 
@@ -70,7 +72,7 @@ The cases render from the shared application registry. Existing browser compatib
 | `theme_tokens` | Shared semantic color, radius, spacing, text, typography and shadow tokens |
 | `test_support` | Feature-gated host snapshots and lookup by named scope |
 
-## [02 Change a setting](stories/02-choose/catalog.md)
+## [02 Change a setting](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/catalog.md)
 
 ### Components and parts
 
@@ -108,7 +110,7 @@ The cases render from the shared application registry. Existing browser compatib
 | `toolbar` | Toolbar, ToolbarGroup and contained arrow navigation |
 | `value_mapping` | Internal linear, logarithmic and paired custom mapping |
 
-## [03 Correct a value](stories/03-enter/catalog.md)
+## [03 Correct a value](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/03-enter/catalog.md)
 
 ### Components and parts
 
@@ -136,7 +138,7 @@ The cases render from the shared application registry. Existing browser compatib
 | `questionnaire` | Item schema, choices, free text, answers, validation, shortcuts and submission state |
 | `time_field` | Segmented time root, state, segments, precision, hour cycle and change event |
 
-## [04 Return to my workspace](stories/04-navigate/catalog.md)
+## [04 Return to my workspace](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/catalog.md)
 
 ### Components and parts
 
@@ -170,7 +172,7 @@ The cases render from the shared application registry. Existing browser compatib
 | `resizable` | Horizontal and vertical groups, panel size state, bounds, fixed or flexible panels and standalone handle |
 | `tabs` | Tab and Tabs root with controlled selection, manual activation and managed focus |
 
-## [05 Find a row in a long list](stories/05-inspect/catalog.md)
+## [05 Find a row in a long list](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/05-inspect/catalog.md)
 
 ### Components and parts
 
@@ -201,7 +203,7 @@ The cases render from the shared application registry. Existing browser compatib
 | `tree` | Tree root, item, flattened entry, expansion, selection and events |
 | `virtual_list` | Vertical and horizontal variable-size viewport, visible-range renderer and scroll handle |
 
-## [06 Browse visual information](stories/06-understand/catalog.md)
+## [06 Browse visual information](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/06-understand/catalog.md)
 
 ### Components and parts
 
@@ -225,7 +227,7 @@ The cases render from the shared application registry. Existing browser compatib
 | `geometry` | Shared placements, sides, axis checks, length conversion and serializable edges. |
 | `plot` | Shared plot element, scales, shapes, axes, grids, labels, path cache and hover state. |
 
-## [07 Dismiss a dialog](stories/07-interrupt/catalog.md)
+## [07 Dismiss a dialog](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/catalog.md)
 
 ### Components and parts
 
@@ -262,7 +264,7 @@ The cases render from the shared application registry. Existing browser compatib
 | `toast` | Unstyled ToastManager, ToastStack and Toast with keyed state and transition status. |
 | `tooltip` | Unstyled tooltip, defaults, requests, shared overlay, transitions and positioner. |
 
-## [08 Recover a message](stories/08-edit/catalog.md)
+## [08 Recover a message](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/catalog.md)
 
 ### Components and parts
 

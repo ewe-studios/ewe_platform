@@ -6,7 +6,7 @@ use foundation_ui_wire::NodeKind;
 use gpui::{
     AnyElement, ClipboardItem, Context, Div, HighlightStyle, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Point, Stateful, Styled, StyledText, TextLayout,
+    Point, Stateful, StatefulInteractiveElement, Styled, StyledText, TextLayout,
 };
 
 use super::{ButtonFocusKey, DesktopNode, Surface};
@@ -42,32 +42,50 @@ pub(super) fn is_text(node: &DesktopNode) -> bool {
         && node.text().is_some_and(|text| !text.is_empty())
 }
 
-pub(super) fn render(
-    view: Stateful<Div>,
-    node: &DesktopNode,
-    text: &str,
+fn selected_text(
     surface: &Surface,
-    cx: &Context<Surface>,
-) -> AnyElement {
-    let key = ButtonFocusKey::from(node);
-    let Some(handle) = surface.button_focus.get(&key) else {
-        return view.child(text.to_owned()).into_any_element();
-    };
-    let mut styled = StyledText::new(text.to_owned());
+    key: &ButtonFocusKey,
+    text: &str,
+    styled: StyledText,
+) -> StyledText {
     if let Some(range) = surface
         .text_selection
         .as_ref()
-        .and_then(|selection| selection.range(&key, text))
+        .and_then(|selection| selection.range(key, text))
     {
-        styled = styled.with_highlights([(
+        StyledText::new(text.to_owned()).with_highlights([(
             range,
             HighlightStyle {
                 background_color: Some(gpui::rgb(0x0024_57C5).into()),
                 color: Some(gpui::white()),
                 ..Default::default()
             },
-        )]);
+        )])
+    } else {
+        styled
     }
+}
+
+pub(super) fn render(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    text: &str,
+    surface: &Surface,
+    dark: bool,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let code = has_class(node, foundation_ui::components::editor::CODE_LINE_CLASS);
+    let view = if code { source_line(view) } else { view };
+    let styled = if code {
+        super::code_editor::styled_line(text, dark)
+    } else {
+        StyledText::new(text.to_owned())
+    };
+    let key = ButtonFocusKey::from(node);
+    let Some(handle) = surface.button_focus.get(&key) else {
+        return view.child(styled).into_any_element();
+    };
+    let styled = selected_text(surface, &key, text, styled);
     let layout = styled.layout().clone();
     let press_layout = layout.clone();
     let press_key = key.clone();
@@ -77,10 +95,14 @@ pub(super) fn render(
     let outside_key = key.clone();
     let keyboard_text = text.to_owned();
 
+    let view = if code {
+        // Leave room to select the final character without crossing into the gutter.
+        view.child(gpui::div().flex_none().pr(gpui::px(6.)).child(styled))
+    } else {
+        view.flex_none().child(styled)
+    };
     view.track_focus(handle)
         .cursor_text()
-        .flex_none()
-        .child(styled)
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |surface, event: &MouseDownEvent, _, cx| {
@@ -145,6 +167,18 @@ pub(super) fn render(
             cx.stop_propagation();
         }))
         .into_any_element()
+}
+
+// A read-only source line shares a row with fixed gutters.
+// Give the line the remaining width and leave vertical wheel input to the comparison.
+fn source_line(view: Stateful<Div>) -> Stateful<Div> {
+    view.flex()
+        .flex_row()
+        .flex_1()
+        .min_w_0()
+        .whitespace_nowrap()
+        .overflow_x_scroll()
+        .restrict_scroll_to_axis()
 }
 
 fn end_dragging(surface: &mut Surface, key: &ButtonFocusKey) {

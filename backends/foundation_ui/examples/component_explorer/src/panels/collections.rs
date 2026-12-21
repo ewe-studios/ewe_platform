@@ -39,7 +39,9 @@ use super::{
 };
 
 const ROW_LIMIT: NonZeroUsize = NonZeroUsize::new(8).unwrap();
-const PAGE_WINDOW: NonZeroUsize = NonZeroUsize::new(10).unwrap();
+mod pages;
+mod stock;
+
 const TABLE_VIEWPORT: &str = "data-table-viewport";
 const INITIAL_TABLE_ROWS: usize = 14;
 const ROW_HEIGHT: NonZeroU32 = NonZeroU32::new(28).unwrap();
@@ -51,6 +53,7 @@ const VIRTUAL_REGION: &str = "virtual-list-rows";
     reason = "The controls store independent sample choices"
 )]
 pub(super) struct State {
+    stocks: stock::Stocks,
     sorted: bool,
     loaded: bool,
     table_selection: Option<String>,
@@ -59,7 +62,7 @@ pub(super) struct State {
     empty_query: String,
     list_row: Option<usize>,
     list_query: String,
-    page: usize,
+    pages: pages::Pages,
     opposite_edges: bool,
     wide: bool,
     bordered: bool,
@@ -126,6 +129,7 @@ impl Family for Samples {
             ("DataTable", "sort-title") => state.sorted = true,
             ("DataTable", "load-more") => state.loaded = true,
             ("DataTable", "reset") => {
+                state.stocks = stock::Stocks::default();
                 state.sorted = false;
                 state.loaded = false;
                 state.table_selection = None;
@@ -145,7 +149,7 @@ impl Family for Samples {
                 state.list_row = None;
                 state.list_query.clear();
             }
-            ("Pagination", "reset") => state.page = 0,
+            ("Pagination", "reset") => state.pages = pages::Pages::default(),
             ("Scrollbar", "change-side") => state.opposite_edges = !state.opposite_edges,
             ("Scrollbar", "wide") => state.wide = !state.wide,
             ("Scrollbar", "reset") => {
@@ -417,6 +421,32 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
         let owns = |key, name: &str| {
             Site::for_panel(document, key).is_ok_and(|site| site.owns(document, name, event))
         };
+        if event.event_name == "viewport" && owns("DataTable", "stock-viewport") {
+            let range = value
+                .parse()
+                .map_err(|_| input_error("Read the stock row range"))?;
+            if !document.panel_state.collections.stocks.viewport(range) {
+                return Ok(());
+            }
+            return Site::for_panel(document, "DataTable")?.replace::<SERVER>(
+                ctx,
+                document,
+                "DataTable",
+            );
+        }
+        if event.event_name == "tap" {
+            let (operation, name) = match value.split_once(':') {
+                Some((prefix @ ("context" | "up" | "down"), name)) => (prefix, name),
+                Some(("stock-export", _)) => ("export", "stock-export"),
+                _ => ("tap", value),
+            };
+            if let Some(command) = name.strip_prefix("stock-") {
+                if !owns("DataTable", name) {
+                    return Err(input_error("Use the current stock control"));
+                }
+                return stock_command::<SERVER>(ctx, document, operation, command, value);
+            }
+        }
         if event.event_name == "viewport" && owns("DataTable", TABLE_VIEWPORT) {
             return update_table_viewport::<SERVER>(ctx, document, value);
         }
@@ -431,53 +461,15 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             .ok_or_else(|| input_error("Search a named collection"))?;
             return update_collection_search::<SERVER>(ctx, document, key, value);
         }
-        let key = if owns("VirtualList", "virtual-list-restore")
-            || owns("VirtualList", "virtual-list-top")
-            || owns("VirtualList", "virtual-list-next")
-            || owns("VirtualList", "virtual-list-reset")
-            || owns("VirtualList", VIRTUAL_REGION)
-            || (value.starts_with("virtual-list-row-") && owns("VirtualList", value))
-        {
-            "VirtualList"
-        } else if value.starts_with("data-table-select-") && owns("DataTable", value) {
-            "DataTable"
-        } else if value.starts_with("list-item-") && owns("List", value) {
-            "List"
-        } else if match value.split_once(':').unwrap_or(("click", value)) {
-            ("choose", "root") => owns("Tree", "tree-select-item"),
-            ("expand" | "collapse", "tree-select-documents") => {
-                owns("Tree", "tree-select-documents-expansion")
-            }
-            (
-                operation,
-                row @ ("tree-select-documents" | "tree-select-brief" | "tree-select-notes"),
-            ) => match operation {
-                "context" => owns("Tree", &format!("{row}-context")),
-                "select" | "rename" | "click" => owns("Tree", row),
-                _ => false,
-            },
-            _ => false,
-        } {
-            "Tree"
-        } else {
-            "Pagination"
-        };
+        let key = collection_key(value, owns);
         let site = Site::for_panel(document, key)?;
         if key == "Pagination" {
-            let page: usize = value
-                .parse()
-                .map_err(|_| input_error("Choose a valid page"))?;
-            let current = document.panel_state.collections.page;
-            let named_page = format!("pagination-page-{}", page.saturating_add(1));
-            let next = page == current.saturating_add(1) && owns(key, "pagination-next");
-            let previous = current > 0 && page == current - 1 && owns(key, "pagination-previous");
             if event.event_name != "tap"
-                || page >= 50
-                || !(next || previous || owns(key, &named_page))
+                || !owns(key, value)
+                || !document.panel_state.collections.pages.change(value)
             {
                 return Err(input_error("Activate a mounted page command"));
             }
-            document.panel_state.collections.page = page;
         } else if key == "VirtualList" {
             let source = [
                 "virtual-list-restore",
@@ -520,11 +512,16 @@ fn data_table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let notes = foundation_i18n::text!(ctx, "Notes");
     let brief = foundation_i18n::text!(ctx, "Project brief");
     let guide = foundation_i18n::text!(ctx, "Guide");
+    let generated = state
+        .table_selection
+        .as_deref()
+        .and_then(|key| key.strip_prefix("data-table-select-file-"))
+        .map(|index| foundation_i18n::text!(ctx, "Task file {index}", index = index));
     let selection = match state.table_selection.as_deref() {
         Some("data-table-select-notes") => Some(notes.as_ref()),
         Some("data-table-select-brief") => Some(brief.as_ref()),
         Some("data-table-select-guide") => Some(guide.as_ref()),
-        Some(key) => key.strip_prefix("data-table-select-file-"),
+        Some(_) => generated.as_deref(),
         None => None,
     };
     let row = |index| {
@@ -569,11 +566,13 @@ fn data_table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         table.select(key);
     }
     let rows = table.render();
-    let load = control::<SERVER>(
+    let load = sample_actions::button::<SERVER, Samples>(
         "DataTable",
         "load-more",
         foundation_i18n::text!(ctx, "Load more rows"),
-    );
+    )
+    .render(!state.loaded);
+    let stocks = state.stocks.render::<SERVER>();
     let summary = selection.map_or_else(
         || foundation_i18n::text!(ctx, "No selected row"),
         |selection| foundation_i18n::text!(ctx, "Selected: {selection}", selection = selection),
@@ -585,7 +584,7 @@ fn data_table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     };
     foundation_ui_runtime::html! {
         <Stack class="explorer-detail-flow"><Stack id="data-table-sample-viewport" class="explorer-collection-rail" height="164">{rows}</Stack>
-            <Text id="data-table-selection">{summary}</Text><Text id="data-table-loading">{loaded}</Text>{load}
+            <Text id="data-table-selection">{summary}</Text><Text id="data-table-loading">{loaded}</Text>{load}{stocks}
         </Stack>
     }
 }
@@ -677,33 +676,6 @@ fn list<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     );
     foundation_ui_runtime::html! {
         <Stack>{search}{go}<Stack id="list-results"><Text id="list-current">{summary}</Text>{rows}</Stack></Stack>
-    }
-}
-
-fn pagination<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let page = Pagination::new(state.page, 50).expect("Keep an in-range page");
-    let available = page.render_numbered(
-        "pagination",
-        PAGE_WINDOW,
-        foundation_i18n::text!(ctx, "Previous page"),
-        foundation_i18n::text!(ctx, "Next page"),
-        row_action::<SERVER>(),
-        true,
-    );
-    let unavailable = page.render_numbered(
-        "pagination-locked",
-        PAGE_WINDOW,
-        foundation_i18n::text!(ctx, "Previous page"),
-        foundation_i18n::text!(ctx, "Next page"),
-        row_action::<SERVER>(),
-        false,
-    );
-    let available = sample_actions::with_class(available, "explorer-wrapping-row");
-    let unavailable = sample_actions::with_class(unavailable, "explorer-wrapping-row");
-    let number = page.current() + 1;
-    let summary = foundation_i18n::text!(ctx, "Page {number} of 50", number = number);
-    foundation_ui_runtime::html! {
-        <Stack><Text id="pagination-current">{summary}</Text>{available}{unavailable}</Stack>
     }
 }
 
@@ -856,7 +828,10 @@ fn tree<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         || foundation_i18n::text!(ctx, "No selected file"),
         |row| foundation_i18n::text!(ctx, "Selected: {name}", name = tree_target(ctx, row, false)),
     );
-    let instructions = foundation_i18n::text!(ctx, "Press Space to select. Press Enter to rename a selected item. Right-click for actions. The border shows keyboard focus.");
+    let instructions = foundation_i18n::text!(
+        ctx,
+        "Press Space to select. Press Enter to rename a selected item. Right-click for actions. The border shows keyboard focus."
+    );
     let filter = search_field::<SERVER>(
         "tree-filter",
         &state.tree_filter,
@@ -898,21 +873,7 @@ fn tree<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         .target()
         .and_then(|row| tree_actions::<SERVER>(state, ctx, row));
     let count = foundation_i18n::text!(ctx, "Commands: {count}", count = state.tree_command_count);
-    let result = state.tree_last.as_ref().map(|(choice, row)| {
-        let target = tree_target(ctx, row, matches!(choice, TreeCommand::CopyPath));
-        let message = match choice {
-            TreeCommand::Open => foundation_i18n::text!(ctx, "Open: {target}", target = target),
-            TreeCommand::Rename => foundation_i18n::text!(ctx, "Rename: {target}", target = target),
-            TreeCommand::CopyName => {
-                foundation_i18n::text!(ctx, "Copy Name: {target}", target = target)
-            }
-            TreeCommand::CopyPath => {
-                foundation_i18n::text!(ctx, "Copy Path: {target}", target = target)
-            }
-            TreeCommand::Delete => foundation_i18n::text!(ctx, "Delete: {target}", target = target),
-        };
-        foundation_ui_runtime::html! { <Text id="tree-last-action">{message}</Text> }
-    });
+    let result = tree_result(state, ctx);
     foundation_ui_runtime::html! {
         <Stack spacing="6">
             <Text id="tree-instructions">{instructions}</Text>
@@ -1096,7 +1057,7 @@ fn render<const SERVER: bool>(
         "DataTable" => data_table::<SERVER>(state, ctx),
         "Empty" => empty::<SERVER>(state, ctx),
         "List" => list::<SERVER>(state, ctx),
-        "Pagination" => pagination::<SERVER>(state, ctx),
+        "Pagination" => state.pages.render::<SERVER>(),
         "Scrollbar" => scrollbar::<SERVER>(state, ctx),
         "Table" => table::<SERVER>(state, ctx),
         "Tree" => tree::<SERVER>(state, ctx),
@@ -1135,7 +1096,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Pagination",
         |ctx| foundation_i18n::text!(ctx, "Pagination"),
-        |ctx| foundation_i18n::text!(ctx, "Move between pages and compare enabled commands."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Pagination with page navigation, next and previous links."
+            )
+        },
         "collection-long",
         Category::Collections,
         [render::<false>, render::<true>],
@@ -1178,3 +1144,73 @@ pub(super) const PANELS: &[Panel] = &[
         [render::<false>, render::<true>],
     ),
 ];
+
+fn collection_key(value: &str, owns: impl Fn(&'static str, &str) -> bool) -> &'static str {
+    if owns("VirtualList", "virtual-list-restore")
+        || owns("VirtualList", "virtual-list-top")
+        || owns("VirtualList", "virtual-list-next")
+        || owns("VirtualList", "virtual-list-reset")
+        || owns("VirtualList", VIRTUAL_REGION)
+        || (value.starts_with("virtual-list-row-") && owns("VirtualList", value))
+    {
+        "VirtualList"
+    } else if value.starts_with("data-table-select-") && owns("DataTable", value) {
+        "DataTable"
+    } else if value.starts_with("list-item-") && owns("List", value) {
+        "List"
+    } else if match value.split_once(':').unwrap_or(("click", value)) {
+        ("choose", "root") => owns("Tree", "tree-select-item"),
+        ("expand" | "collapse", "tree-select-documents") => {
+            owns("Tree", "tree-select-documents-expansion")
+        }
+        (
+            operation,
+            row @ ("tree-select-documents" | "tree-select-brief" | "tree-select-notes"),
+        ) => match operation {
+            "context" => owns("Tree", &format!("{row}-context")),
+            "select" | "rename" | "click" => owns("Tree", row),
+            _ => false,
+        },
+        _ => false,
+    } {
+        "Tree"
+    } else {
+        "Pagination"
+    }
+}
+
+fn tree_result(state: &State, ctx: &Ctx) -> Option<Html> {
+    state.tree_last.as_ref().map(|(choice, row)| {
+        let target = tree_target(ctx, row, matches!(choice, TreeCommand::CopyPath));
+        let message = match choice {
+            TreeCommand::Open => foundation_i18n::text!(ctx, "Open: {target}", target = target),
+            TreeCommand::Rename => foundation_i18n::text!(ctx, "Rename: {target}", target = target),
+            TreeCommand::CopyName => {
+                foundation_i18n::text!(ctx, "Copy Name: {target}", target = target)
+            }
+            TreeCommand::CopyPath => {
+                foundation_i18n::text!(ctx, "Copy Path: {target}", target = target)
+            }
+            TreeCommand::Delete => foundation_i18n::text!(ctx, "Delete: {target}", target = target),
+        };
+        foundation_ui_runtime::html! { <Text id="tree-last-action">{message}</Text> }
+    })
+}
+
+fn stock_command<const SERVER: bool>(
+    ctx: &Context,
+    document: &mut Document,
+    operation: &str,
+    command: &str,
+    value: &str,
+) -> ActionResult {
+    let stocks = &mut document.panel_state.collections.stocks;
+    if operation == "export" {
+        if stocks.on("loading") || value != stocks.data.token() {
+            return Err(input_error("Export the current stock table"));
+        }
+    } else if !stocks.change(operation, command) {
+        return Err(input_error("Choose a valid stock action"));
+    }
+    Site::for_panel(document, "DataTable")?.replace::<SERVER>(ctx, document, "DataTable")
+}

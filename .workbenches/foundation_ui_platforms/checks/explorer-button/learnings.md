@@ -12,3 +12,7 @@ Keep a section name separate from every control name. The host uses those names 
 The mounted save action replaces its own sample. Replace the comparison group only when its controls change.
 Update the named live receipt and count when a comparison action succeeds.
 The older desktop vocabulary keeps the save example when it does not support drawing.
+
+The migrated Button cases replay the earlier actions before observing each named command.
+This keeps the original action counts and focus order while each scenario starts with a fresh panel.
+Renderer checks retain the earlier panel widths, join measurements and pointer reach.

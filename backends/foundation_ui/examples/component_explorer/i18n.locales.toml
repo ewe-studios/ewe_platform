@@ -23,20 +23,55 @@ fr = "Scénarios"
 ja = "シナリオ"
 ar = "القصص"
 
+["Use a focused command"]
+fr = "Utiliser la commande qui a le focus"
+ja = "フォーカスのあるコマンドを使う"
+ar = "استخدام الأمر ذي التركيز"
+
+["Use a fallback command"]
+fr = "Utiliser une commande de secours"
+ja = "代替コマンドを使う"
+ar = "استخدام أمر بديل"
+
+["Updated list"]
+fr = "Liste mise à jour"
+ja = "更新されたリスト"
+ar = "القائمة المحدّثة"
+
+["Concurrent edits"]
+fr = "Modifications simultanées"
+ja = "同時編集"
+ar = "تعديلات متزامنة"
+
+["Photo order"]
+fr = "Ordre des photos"
+ja = "写真の順序"
+ar = "ترتيب الصور"
+
+["Private name"]
+fr = "Nom personnel"
+ja = "自分で付けた名前"
+ar = "اسم شخصي"
+
+["Missing counter"]
+fr = "Compteur indisponible"
+ja = "利用できないカウンター"
+ar = "العدّاد غير متاح"
+
 ["Back to stories"]
 fr = "Retour aux scénarios"
 ja = "シナリオに戻る"
 ar = "العودة إلى القصص"
 
-[Original]
-fr = "Original"
-ja = "元の内容"
-ar = "الأصل"
+["Original · editor_preview.rs"]
+fr = "Original · editor_preview.rs"
+ja = "元の内容 · editor_preview.rs"
+ar = "الأصل · editor_preview.rs"
 
-[Modified]
-fr = "Modifié"
-ja = "変更後"
-ar = "المعدّل"
+["Modified · editor_preview.rs"]
+fr = "Modifié · editor_preview.rs"
+ja = "変更後 · editor_preview.rs"
+ar = "المعدّل · editor_preview.rs"
 
 ["Find in this section"]
 fr = "Rechercher dans cette section"
@@ -788,6 +823,11 @@ fr = "Message"
 ja = "メッセージ"
 ar = "الرسالة"
 
+["Refresh message"]
+fr = "Actualiser le message"
+ja = "メッセージを更新する"
+ar = "تحديث الرسالة"
+
 ["Retry an attachment"]
 fr = "Réessayer d’ajouter une pièce jointe"
 ja = "添付を再試行する"
@@ -1269,3 +1309,8 @@ ar = "لم يتم تفعيل أي مثال"
 fr = "Activé : {label}"
 ja = "実行: {label}"
 ar = "تم التفعيل: {label}"
+
+["Options"]
+fr = "Options"
+ja = "オプション"
+ar = "خيارات"

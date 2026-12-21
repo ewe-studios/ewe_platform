@@ -28,6 +28,7 @@ use crate::shared::spec::{GuestArch, KernelSource, RootFs, SandboxSpec};
 use super::input::{
     self, GuestInput, ProgramInput, VerifiedInput, VerifiedWorkload, WorkloadStager,
 };
+use super::pending::ActivationBudget;
 use super::selection::{Generation, Selections};
 use super::verify::VfsReader;
 use super::{invalid, io, relay, stage_workload, DecodedUpload, StagedWorkload};
@@ -92,6 +93,18 @@ impl NativeWorkloads {
         self
     }
 
+    pub(crate) fn cache_root(&self) -> &Path {
+        self.fs.root()
+    }
+
+    fn verify_cache(&self, ctx: &Ctx) -> SandboxResult<()> {
+        let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+        if self.cache_root() != pair.cache_files().root() {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        Ok(())
+    }
+
     pub(crate) fn attach_reservations(&self, ctx: &Ctx) {
         drop(ctx.insert(Arc::clone(&self.reservations)));
     }
@@ -136,6 +149,7 @@ impl NativeWorkloads {
         manager: &crate::shared::control::SandboxManager,
         limits: &SandboxLimits,
     ) -> SandboxResult<()> {
+        self.verify_cache(ctx)?;
         self.attach_reservations(ctx);
         if manager.workload_recovery_policy() != crate::shared::control::DropPolicy::Detach {
             return Ok(());
@@ -195,6 +209,7 @@ impl NativeWorkloads {
             target,
             limits,
             None,
+            ActivationBudget::new(None),
         )
         .await?;
         Ok(())
@@ -241,6 +256,7 @@ impl NativeWorkloads {
         guest_arch: GuestArch,
         requirements: &WorkloadRequirements,
     ) -> SandboxResult<WorkloadPreflight> {
+        self.verify_cache(ctx)?;
         workload_firecracker_launch(ctx, requirements)?;
         super::preset::check(ctx, requirements).await?;
         let selection = if matches!(requirements.kind, WorkloadKind::Guest { .. }) {
@@ -262,7 +278,9 @@ impl NativeWorkloads {
                 target.confirm(&ProbeResponse {
                     reports: control.probe().await?,
                     host_identity: None,
+                    personal_host: None,
                     guest_arch: Some(guest_arch),
+                    workload_capabilities: None,
                 })?;
                 if existing
                     .as_ref()
@@ -335,8 +353,17 @@ impl NativeWorkloads {
         let stage = self
             .verify_upload(ctx, control, guest_arch, &begin, input, rpc_limits)
             .await?;
-        self.activate_verified(ctx, control, guest_arch, begin, stage, rpc_limits, None)
-            .await
+        self.activate_verified(
+            ctx,
+            control,
+            guest_arch,
+            begin,
+            stage,
+            rpc_limits,
+            None,
+            ActivationBudget::new(None),
+        )
+        .await
     }
 
     pub(crate) async fn verify_upload(
@@ -384,6 +411,7 @@ impl NativeWorkloads {
         stage: VerifiedWorkload,
         rpc_limits: &SandboxLimits,
         progress: Option<Progress>,
+        budget: ActivationBudget,
     ) -> SandboxResult<WorkloadResult> {
         let target = self
             .preflight(ctx, control, guest_arch, &begin.requirements)
@@ -397,17 +425,25 @@ impl NativeWorkloads {
         match stage.input {
             VerifiedInput::Guest(stage) => {
                 activate_guest(
-                    self, ctx, control, stage, begin, target, rpc_limits, progress,
+                    self, ctx, control, stage, begin, target, rpc_limits, progress, budget,
                 )
                 .await
             }
             VerifiedInput::Program(stage) => {
                 activate_program(
-                    self, ctx, control, stage, begin, target, rpc_limits, progress,
+                    self, ctx, control, stage, begin, target, rpc_limits, progress, budget,
                 )
                 .await
             }
         }
+    }
+
+    pub(super) async fn is_current_program_receipt(&self, id: &SandboxId, key: &str) -> bool {
+        self.programs
+            .lock()
+            .await
+            .get(id)
+            .is_some_and(|program| program.receipt_key.as_deref() == Some(key))
     }
 
     /// Fetch an HTTP response through the workload's previously verified service.
@@ -644,17 +680,35 @@ pub(crate) async fn remember_selected_stop(
     selections(ctx).await?.stop(name, id).await
 }
 
+pub(super) async fn receipt_guest_publication(
+    ctx: &Ctx,
+    name: &crate::shared::ids::SlaveName,
+    id: &SandboxId,
+) -> SandboxResult<Option<bool>> {
+    let store = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+    let Some(directory) = store
+        .state_files()
+        .open_owned_directory_async("workload-authority", false, 0o077)
+        .await
+        .map_err(|error| io("read guest generation storage", &error))?
+    else {
+        return Ok(None);
+    };
+    let selected = Selections::new(ctx, directory).read(name).await?;
+    Ok(selected.and_then(|generation| {
+        if &generation.id == id {
+            Some(generation.running)
+        } else {
+            generation.replaces(id).then_some(false)
+        }
+    }))
+}
+
 async fn selections(ctx: &Ctx) -> SandboxResult<Selections> {
-    let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
-    let files = ctx
-        .get::<NativeFs>()
-        .ok_or(SandboxError::HostNotConfigured)?;
+    let store = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+    let files = store.state_files();
     let directory = files
-        .open_owned_directory_async(
-            host.config.state_dir.join("workload-authority"),
-            true,
-            0o077,
-        )
+        .open_owned_directory_async("workload-authority", true, 0o077)
         .await
         .map_err(|error| io("open guest generation storage", &error))?
         .ok_or(SandboxError::HostNotConfigured)?;
@@ -700,6 +754,7 @@ async fn activate_guest(
     target: WorkloadPreflight,
     limits: &SandboxLimits,
     progress: Option<Progress>,
+    budget: ActivationBudget,
 ) -> SandboxResult<WorkloadResult> {
     let name = begin.requirements.name.clone();
     let selections = selections(ctx).await?;
@@ -752,9 +807,30 @@ async fn activate_guest(
         begin.clone(),
     );
     let old_before = old_id.clone();
+    let selection_ctx = ctx.clone();
+    let publication_name = name.clone();
+    let candidate_id = candidate.sandbox.id().clone();
+    let service_address = candidate.published.as_ref().map(|_| {
+        format!(
+            "{}?sandbox_id={candidate_id}",
+            crate::shared::rpc::sandbox::procedure::WORKLOAD_FETCH
+        )
+    });
+    let publication = WorkloadResult {
+        id: candidate_id,
+        service_address,
+    };
     let durable = Box::pin(async move {
+        budget
+            .save_guest_candidate(&selection_ctx, publication_name, publication)
+            .await?;
         selections
-            .select(selected_id.as_ref(), old_before.as_ref(), generation)
+            .select(
+                selected_id.as_ref(),
+                old_before.as_ref(),
+                generation,
+                || budget.begin_publication(&selection_ctx),
+            )
             .await
     });
     let commit =
@@ -927,6 +1003,7 @@ async fn finish_replacement(
 }
 
 struct ActiveProgram {
+    receipt_key: Option<String>,
     command: Command,
     startup: Option<crate::shared::preset_startup::PresetStartup>,
     name: crate::shared::ids::SlaveName,
@@ -946,6 +1023,7 @@ async fn activate_program(
     target: WorkloadPreflight,
     limits: &SandboxLimits,
     progress: Option<Progress>,
+    budget: ActivationBudget,
 ) -> SandboxResult<WorkloadResult> {
     super::preset::verify_base(&begin.requirements, stage.base.as_ref())?;
     let startup = begin
@@ -1030,6 +1108,7 @@ async fn activate_program(
         published,
         service_address,
         limits: limits.clone(),
+        budget,
         programs,
     }
     .run()
@@ -1091,6 +1170,7 @@ struct ProgramActivation {
     published: Option<relay::PublishedListener>,
     service_address: Option<SocketAddrV4>,
     limits: SandboxLimits,
+    budget: ActivationBudget,
     programs: futures::lock::OwnedMutexGuard<BTreeMap<SandboxId, ActiveProgram>>,
 }
 
@@ -1218,8 +1298,40 @@ impl ProgramActivation {
             Either::Left(_) => return Err(SandboxError::StreamLost.into()),
             Either::Right((result, _)) => result?,
         };
-        if reply.is_canceled() {
-            return Err(SandboxError::StreamLost.into());
+        let publication = if reply.is_canceled() {
+            Err(SandboxError::StreamLost.into())
+        } else {
+            self.budget.begin_publication(&self.ctx)
+        };
+        if let Err(error) = publication {
+            if let Err(cleanup) = stop_program(&self.ctx, &handle, &self.limits).await {
+                tracing::warn!(%cleanup, "cannot stop the unpublished workload program");
+            }
+            return Err(error);
+        }
+        let receipt_key = self.budget.receipt_key()?;
+        if receipt_key.is_some() {
+            let id = sandbox.id().clone();
+            let service_address = self.service_address.map(|_| {
+                format!(
+                    "{}?sandbox_id={id}",
+                    crate::shared::rpc::sandbox::procedure::WORKLOAD_FETCH
+                )
+            });
+            let publication = WorkloadResult {
+                id,
+                service_address,
+            };
+            if let Err(error) = self
+                .budget
+                .save_program_publication(&self.ctx, publication)
+                .await
+            {
+                if let Err(cleanup) = stop_program(&self.ctx, &handle, &self.limits).await {
+                    tracing::warn!(%cleanup, "cannot stop the unpublished workload program");
+                }
+                return Err(error);
+            }
         }
         let receipt = self.workloads.receipt(
             sandbox,
@@ -1232,6 +1344,7 @@ impl ProgramActivation {
         self.programs.insert(
             sandbox.id().clone(),
             ActiveProgram {
+                receipt_key,
                 command: self.command.clone(),
                 startup: self.startup.clone(),
                 name: self.name.clone(),

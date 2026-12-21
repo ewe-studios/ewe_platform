@@ -1,12 +1,8 @@
 # storage_owner
 
+Worktree: .worktrees/sandbox-workstream
+
 Workbench: sandbox-agent-closure
-
-**Worktree** `sandbox-workstream`
-
-**Checkout path** `.worktrees/sandbox-workstream`
-
-**Shared branch** `integration/sandbox-agent-closure`
 
 ## Assignment
 
@@ -41,3 +37,9 @@ Evidence: The storage feature adds web-sys to foundation_db. All 11 locks retain
 Commit the verified deployment changes and worker records in sandbox-workstream. Keep integration/sandbox-agent-closure as the shared branch.
 
 Evidence: Commit a10e1050b updates nine locks. All 17 metadata checks pass. The worktree move preserves all 11 deployment files.
+
+## 7 · completed
+
+Correct the Sandbox recovery records and remove stale duplicate headers. The coordinator and workers share the linked checkout. The coordinator reviews and publishes the changes.
+
+Evidence: Scoped git diff --check passes for the 11 records. The worktree uses sandbox-workstream and tracks origin/integration/sandbox-agent-closure.

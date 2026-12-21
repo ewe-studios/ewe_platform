@@ -1,10 +1,13 @@
 //! Live deployment checks with scripted replies from the Cloud KMS boundary.
 
 use std::collections::VecDeque;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use foundation_context::env::{CounterSource, IdSource};
 use foundation_core::valtron::valtron_test;
+use foundation_db::state::StateStore as _;
 use foundation_deployment_gcp::kms::GcpKmsDeployment;
 use foundation_deployment_gcp::{test_client, Deployable as _};
 use foundation_netio::shared::client::{
@@ -29,18 +32,27 @@ const SCHEDULED: &str = r#"{"state":"DESTROY_SCHEDULED"}"#;
 struct Exchange {
     method: SimpleMethod,
     target: String,
-    status: Status,
+    status: Option<Status>,
     body: &'static str,
 }
 
 struct CloudKms {
     replies: Mutex<VecDeque<Exchange>>,
+    fail_write_after_create: Option<(String, PathBuf)>,
 }
 
 impl CloudKms {
     fn new(replies: Vec<Exchange>) -> Arc<Self> {
         Arc::new(Self {
             replies: Mutex::new(replies.into()),
+            fail_write_after_create: None,
+        })
+    }
+
+    fn fail_write_after_create(replies: Vec<Exchange>, key: &str, marker: PathBuf) -> Arc<Self> {
+        Arc::new(Self {
+            replies: Mutex::new(replies.into()),
+            fail_write_after_create: Some((format!("{RING}/cryptoKeys?cryptoKeyId={key}"), marker)),
         })
     }
 
@@ -82,8 +94,14 @@ impl HttpClient for CloudKms {
         } else if reply.target.ends_with(":destroy") {
             assert!(matches!(&request.body, SendSafeBody::None));
         }
+        if let Some((target, marker)) = &self.fail_write_after_create {
+            if &reply.target == target {
+                std::fs::write(marker, []).expect("mark the next ownership state write to fail");
+            }
+        }
+        let status = reply.status.ok_or(HttpClientError::ConnectionError)?;
         Ok(SimpleResponse::new(
-            reply.status,
+            status,
             SimpleHeaders::new(),
             SendSafeBody::Text(reply.body.to_string()),
         ))
@@ -131,7 +149,7 @@ fn ring() -> Exchange {
     Exchange {
         method: SimpleMethod::POST,
         target: "projects/test-project/locations/global/keyRings?keyRingId=ewe-live-test".into(),
-        status: Status::Conflict,
+        status: Some(Status::Conflict),
         body: EXISTS,
     }
 }
@@ -140,7 +158,7 @@ fn create(key_id: &str, status: Status, body: &'static str) -> Exchange {
     Exchange {
         method: SimpleMethod::POST,
         target: format!("{RING}/cryptoKeys?cryptoKeyId={key_id}"),
-        status,
+        status: Some(status),
         body,
     }
 }
@@ -149,7 +167,7 @@ fn version(key_id: &str, state: &'static str) -> Exchange {
     Exchange {
         method: SimpleMethod::GET,
         target: format!("{RING}/cryptoKeys/{key_id}/cryptoKeyVersions/1"),
-        status: Status::OK,
+        status: Some(Status::OK),
         body: state,
     }
 }
@@ -158,7 +176,7 @@ fn destroy(key_id: &str, status: Status, body: &'static str) -> Exchange {
     Exchange {
         method: SimpleMethod::POST,
         target: format!("{RING}/cryptoKeys/{key_id}/cryptoKeyVersions/1:destroy"),
-        status,
+        status: Some(status),
         body,
     }
 }
@@ -278,5 +296,206 @@ async fn live_cleanup_attempts_both_versions_and_can_retry() {
         .destroy(0, client)
         .await
         .expect("the successful cleanup removes the local record");
+    server.finished();
+}
+
+fn fail_marked_state_write(path: &Path) -> io::Result<std::fs::File> {
+    match std::fs::remove_file(path.with_file_name("fail-next-state-write")) {
+        Ok(()) => Err(io::Error::other("injected ownership checkpoint failure")),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path),
+        Err(error) => Err(error),
+    }
+}
+
+#[valtron_test(threads = 2, timeout = 10_000)]
+async fn failed_reservation_sends_no_provider_requests() {
+    let server = CloudKms::new(vec![]);
+    let directory = tempfile::tempdir().expect("temporary deployment state");
+    let mut client = test_client(directory.path());
+    client.http_client = server.clone();
+    Arc::get_mut(&mut client.state_store)
+        .expect("fresh test state store")
+        .set_state_file_creator(|_| {
+            Err(io::Error::other("injected ownership reservation failure"))
+        });
+    let effects = foundation_core::env::simulated(&client.ctx, 1).expect("simulated effects");
+    client.ctx.store(effects);
+
+    let error = deployment()
+        .deploy(0, client)
+        .await
+        .expect_err("the provider must stop before provisioning");
+    assert!(error
+        .to_string()
+        .contains("injected ownership reservation failure"));
+    server.finished();
+}
+
+#[valtron_test(threads = 2, timeout = 10_000)]
+async fn failed_first_checkpoint_and_rollback_keeps_the_confirmed_version_for_recovery() {
+    let (right, _) = test_ids();
+    let directory = tempfile::tempdir().expect("temporary deployment state");
+    let resources = directory.path().join("kms-state/resources-v1");
+    std::fs::create_dir_all(&resources).expect("create the test state directory");
+    let initial = CloudKms::fail_write_after_create(
+        vec![
+            ring(),
+            create(&right, Status::OK, "{}"),
+            version(&right, ENABLED),
+            destroy(&right, Status::Forbidden, "{}"),
+        ],
+        &right,
+        resources.join("fail-next-state-write"),
+    );
+    let mut client = test_client(directory.path());
+    client.http_client = initial.clone();
+    Arc::get_mut(&mut client.state_store)
+        .expect("fresh test state store")
+        .set_state_file_creator(fail_marked_state_write);
+    let effects = foundation_core::env::simulated(&client.ctx, 1)
+        .expect("simulated effects")
+        .with_ids(Arc::new(CounterSource::new(1)));
+    client.ctx.store(effects);
+
+    let error = deployment()
+        .deploy(0, client)
+        .await
+        .expect_err("checkpoint and direct cleanup fail")
+        .to_string();
+    assert!(
+        error.contains("injected ownership checkpoint failure"),
+        "{error}"
+    );
+    assert!(error.contains("DestroyCryptoKeyVersion"), "{error}");
+    initial.finished();
+
+    let recovery = CloudKms::new(vec![
+        version(&right, ENABLED),
+        destroy(&right, Status::OK, SCHEDULED),
+    ]);
+    let mut reopened = test_client(directory.path());
+    reopened.http_client = recovery.clone();
+    let provider = deployment();
+    let store = provider.store(&reopened);
+    let saved: serde_json::Value = store
+        .get_typed("0")
+        .await
+        .expect("read ownership after restart")
+        .expect("failed cleanup retains the original record");
+    assert!(saved.get("pending_create").is_none());
+    assert_eq!(
+        saved["live_key_versions"],
+        serde_json::json!([format!("{RING}/cryptoKeys/{right}/cryptoKeyVersions/1")])
+    );
+    provider
+        .destroy(0, reopened)
+        .await
+        .expect("retry only the confirmed version");
+    assert!(store
+        .get("0")
+        .await
+        .expect("read ownership after cleanup")
+        .is_none());
+    recovery.finished();
+}
+
+#[valtron_test(threads = 2, timeout = 10_000)]
+async fn lost_second_create_reply_keeps_pending_state_and_never_retries_creation() {
+    let (right, wrong) = test_ids();
+    let mut lost = create(&wrong, Status::OK, "{}");
+    lost.status = None;
+    let initial = CloudKms::new(vec![
+        ring(),
+        create(&right, Status::OK, "{}"),
+        lost,
+        version(&right, ENABLED),
+        destroy(&right, Status::OK, SCHEDULED),
+    ]);
+    let directory = tempfile::tempdir().expect("temporary deployment state");
+    let mut client = test_client(directory.path());
+    client.http_client = initial.clone();
+    let effects = foundation_core::env::simulated(&client.ctx, 1)
+        .expect("simulated effects")
+        .with_ids(Arc::new(CounterSource::new(1)));
+    client.ctx.store(effects);
+
+    let error = deployment()
+        .deploy(0, client)
+        .await
+        .expect_err("the second create response is uncertain")
+        .to_string();
+    assert!(error.contains("the Cloud KMS request"), "{error}");
+    assert!(
+        error.contains("creation of the second Google Cloud key is unconfirmed"),
+        "{error}"
+    );
+    initial.finished();
+
+    let recovery = CloudKms::new(vec![version(&right, SCHEDULED)]);
+    let mut reopened = test_client(directory.path());
+    reopened.http_client = recovery.clone();
+    let effects = foundation_core::env::simulated(&reopened.ctx, 1).expect("simulated effects");
+    reopened.ctx.store(effects);
+    let provider = deployment();
+    let store = provider.store(&reopened);
+    let saved: serde_json::Value = store.get_typed("0").await.unwrap().unwrap();
+    assert_eq!(saved["pending_create"], "second");
+    assert_eq!(
+        saved["live_key_versions"],
+        serde_json::json!([format!("{RING}/cryptoKeys/{right}/cryptoKeyVersions/1")])
+    );
+
+    let duplicate = provider.deploy(0, reopened.clone()).await.unwrap_err();
+    assert!(duplicate.to_string().contains("existing record"));
+    let failed = provider.destroy(0, reopened).await.unwrap_err();
+    assert!(failed
+        .to_string()
+        .contains("creation of the second Google Cloud key is unconfirmed"));
+    let retained: serde_json::Value = store.get_typed("0").await.unwrap().unwrap();
+    assert_eq!(retained, saved);
+    recovery.finished();
+}
+
+#[valtron_test(threads = 2, timeout = 10_000)]
+async fn legacy_partial_ownership_replays_without_a_pending_create() {
+    let (right, wrong) = test_ids();
+    let server = CloudKms::new(vec![
+        version(&right, ENABLED),
+        destroy(&right, Status::OK, SCHEDULED),
+    ]);
+    let directory = tempfile::tempdir().expect("temporary deployment state");
+    let mut client = test_client(directory.path());
+    client.http_client = server.clone();
+    let provider = deployment();
+    let store = provider.store(&client);
+    let right_name = format!("{RING}/cryptoKeys/{right}");
+    let version = format!("{right_name}/cryptoKeyVersions/1");
+    store
+        .store_typed(
+            "0",
+            &serde_json::json!({
+                "layer": "live",
+                "endpoint": "https://cloudkms.googleapis.com",
+                "project": "test-project",
+                "location": "global",
+                "key_ring": "ewe-live-test",
+                "key_name": right_name,
+                "wrong_key_name": format!("{RING}/cryptoKeys/{wrong}"),
+                "live_key_versions": [version],
+                "service": null,
+            }),
+            &client.ctx,
+        )
+        .await
+        .expect("save the legacy record");
+
+    provider
+        .destroy(0, client)
+        .await
+        .expect("replay only the known legacy version");
+    assert!(store.get("0").await.unwrap().is_none());
     server.finished();
 }

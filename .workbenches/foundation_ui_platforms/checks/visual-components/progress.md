@@ -123,8 +123,9 @@ Chart changes the Tuesday value and its summary. The preview guide reaches a nam
 The Workspace case moves Notes into More on resize without changing the selected tab.
 Reveal Tab Focus brings all 14 fields into view in both keyboard directions.
 
-The per-panel outcome and Reset checks are in `tests/desktop_headless/sample_outcomes.rs`.
-The caller enumerates all 27 panels and 13 cases in `tests/desktop_headless/sample_routes.rs`.
+The [original panel helper](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_outcomes.rs) checks each outcome and reset.
+The [original route tests](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs) list all 27 panels and 13 cases.
+The [Sample route migration](../explorer-test-migration/sample-routes.md) maps the current checks.
 
 | Test | Outcomes under check |
 | --- | --- |

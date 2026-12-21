@@ -112,7 +112,7 @@ function encodeAction(name, el, event, type, state, stream, sequence, json, clic
   const id = element => Number(element?.getAttribute("primal-id") ?? 0);
   const b = new wire.Builder();
   const mods = Number(!!event.altKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.shiftKey) << 2 | Number(!!event.metaKey) << 3;
-  let value = clickValue ?? el?.value;
+  let value = type === "viewport" ? event.detail : clickValue ?? el?.value;
   if (event.type === "click") value = sheetSubmitField(el)?.value ?? value;
   if (isCheckedControlChange(el, type)) value = String(el.checked);
   const input = new wire.ActionInputT(type, json === null ? String(value ?? "") : null, !!el?.checked, event.keyCode ?? 0, mods, id(el?.parentElement), json).pack(b);

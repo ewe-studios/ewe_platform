@@ -25,7 +25,9 @@ def load_ci():
 def settings_for(ci, name: str, **extra):
     config = tomllib.loads(CONFIG.read_text())
     package = {**config["packages"].get(name, {}), **extra}
-    return ci.settings_for(name, config.get("defaults", {}), package)
+    manifest = REPO / "backends" / name / "Cargo.toml"
+    graph = tomllib.loads(manifest.read_text()).get("features", {}) if manifest.is_file() else {}
+    return ci.settings_for(name, config.get("defaults", {}), package, graph)
 
 
 class MacosRuns(unittest.TestCase):
@@ -33,12 +35,12 @@ class MacosRuns(unittest.TestCase):
         self.ci = load_ci()
 
     def test_macos_commands_use_macos_runs_and_only_the_test_step(self):
-        # foundation_http opts out of macOS today (#546); nativeapis sets its own
-        # `macos-runs`.
+        # The native package uses the macOS watcher.
         s = settings_for(self.ci, "foundation_nativeapis")
         plan = self.ci.commands("foundation_nativeapis", s, "uat", "macos")
         self.assertEqual(len(plan["test"]), len(s.macos_runs))
-        self.assertIn("watcher-macos", plan["test"][2])
+        test = plan["test"][0]
+        self.assertIn("watcher-macos", test[test.index("--features") + 1].split(","))
         for step in ("fmt", "build", "clippy", "wasm"):
             self.assertEqual(plan[step], [])
 
@@ -47,10 +49,23 @@ class MacosRuns(unittest.TestCase):
         self.assertEqual(s.macos_runs, s.runs)
         self.assertEqual(len(self.ci.commands("foundation_signals", s, "uat", "macos")["test"]), len(s.runs))
 
+    def test_only_linux_prepares_the_database_browser_guests(self):
+        for package in ("foundation_db_browser_turso_tests", "foundation_db_browser_rusqlite_tests"):
+            config = tomllib.loads(CONFIG.read_text())
+            policy = self.ci.settings_for(
+                package, config["defaults"], config["packages"].get(package, {}), {"live-browser": []}
+            )
+            self.assertEqual(policy.runs, ["--all-features"])
+            self.assertEqual(policy.macos_runs, ["--no-default-features"])
+            self.assertEqual(policy.windows_runs, ["--no-default-features"])
+
     def test_default_macos_runs_drop_linux_only_feature_sets(self):
         s = settings_for(self.ci, "foundation_deployment_platform")
-        self.assertEqual(s.runs, ["", "vms", "sandbox"])
-        self.assertEqual(s.macos_runs, ["", "sandbox"])
+        self.assertEqual(s.runs, ["--all-features"])
+        self.assertEqual(len(s.macos_runs), 1)
+        selected = self.ci.run_features(s.macos_runs[0])
+        self.assertIn("sandbox", selected)
+        self.assertTrue(set(selected).isdisjoint({"all-providers", "cli", "vms"}))
 
     def test_a_package_with_only_linux_only_runs_has_no_macos_test(self):
         config = tomllib.loads(CONFIG.read_text())
@@ -116,7 +131,7 @@ class MacosRuns(unittest.TestCase):
 
     def test_nativeapis_macos_runs_include_the_macos_watcher(self):
         s = settings_for(self.ci, "foundation_nativeapis")
-        self.assertIn("watcher-macos", s.macos_runs)
+        self.assertIn("watcher-macos", self.ci.run_features(s.macos_runs[0]))
 
     def test_bad_macos_runs_is_rejected(self):
         for bad in ([], "x", [1]):

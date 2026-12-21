@@ -42,3 +42,12 @@ The Input detail scrolls with a wheel event. The direct scroll helper requires a
 The original row needs more space than the 188-point content column.
 Adding both buttons to the existing vertical stack lets each label use the available width.
 Measure the popup border and pointer targets separately. An arrow key can activate an action outside that border.
+
+The first width check compares the phone field with the visible panel, instead of comparing only the fields with one another.
+Equal field widths alone can still leave the whole group against the left edge.
+Changing the field utility classes on named nodes lets the host keep unsent drafts and the application state.
+
+The migrated acceptance cases replay the same edits before each named action.
+Change the observed result after those edits to check the named assertion.
+The action result is the observation when a case checks whether a field accepts focus or activation.
+Run each renderer fault in both modes. A fault at the wide width must leave the narrow width result intact.

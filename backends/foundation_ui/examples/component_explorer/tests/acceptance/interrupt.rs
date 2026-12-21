@@ -86,7 +86,6 @@ fn check_dialogs(page: &Page<'_>, mode: &str, open: impl Fn(&Page<'_>, &str)) {
 }
 
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn interruption_cases_use_the_server_document_and_actions() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -99,7 +98,6 @@ fn interruption_cases_use_the_server_document_and_actions() {
 }
 
 #[test]
-#[ignore = "Requires Chromium and the Component Explorer web build"]
 fn interruption_cases_use_the_installed_web_application() {
     let ctx = foundation_core::env::host();
     let app = local_app(ctx.clone());

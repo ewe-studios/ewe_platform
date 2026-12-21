@@ -11,20 +11,20 @@ use foundation_connectrpc::{ClientOptions, ConnectError, Request, RpcCtx, Server
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 
-use crate::shared::control::{send_box, SendStream};
+use crate::shared::control::{send_box, BackgroundExecCaller, SendStream};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::ExecFileCalls;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{
-    Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecSignalRequest,
-    FileChunk, FileReadRequest, FileWriteAbortRequest, FileWriteBeginRequest,
-    FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse, FileWriteCommitRequest,
-    FileWriteCommitResponse, InfoRequest, PrepareRequest, PrepareResponse, ShutdownRequest,
-    SlaveInfo, UnpackAbortRequest, UnpackBeginRequest, UnpackBeginResponse, UnpackChunkRequest,
-    UnpackChunkResponse, UnpackCommitRequest, UnpackCommitResponse,
+    Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecResultEvent,
+    ExecResultRequest, ExecSignalRequest, FileChunk, FileReadRequest, FileWriteAbortRequest,
+    FileWriteBeginRequest, FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse,
+    FileWriteCommitRequest, FileWriteCommitResponse, InfoRequest, PrepareRequest, PrepareResponse,
+    ShutdownRequest, SlaveInfo, UnpackAbortRequest, UnpackBeginRequest, UnpackBeginResponse,
+    UnpackChunkRequest, UnpackChunkResponse, UnpackCommitRequest, UnpackCommitResponse,
 };
 use crate::shared::rpc::SlaveServiceClient;
-use crate::shared::{BoxFuture, ExecEventStream, FileChunkStream};
+use crate::shared::{BoxFuture, ExecEventStream, ExecResultStream, FileChunkStream};
 
 /// The address that the client uses in the request line. The transport is
 /// already connected, so any authority works.
@@ -252,6 +252,19 @@ pub(crate) fn event_stream(stream: ServerStream<ExecEventMsg>) -> ExecEventStrea
     Box::pin(SendStream::new(inner))
 }
 
+/// One response stream as retained command result events.
+pub(crate) fn result_stream(stream: ServerStream<ExecResultEvent>) -> ExecResultStream {
+    let inner = Box::pin(futures::stream::unfold(Some(stream), |state| async move {
+        let mut stream = state?;
+        match stream.receive().await {
+            Ok(Some(event)) => Some((Ok(event), Some(stream))),
+            Ok(None) => None,
+            Err(error) => Some((Err(connect_to_sandbox(&error)), None)),
+        }
+    }));
+    Box::pin(SendStream::new(inner))
+}
+
 /// One response stream as a file chunk stream. A stream error ends the stream
 /// after it reports the error one time.
 pub(crate) fn chunk_stream(stream: ServerStream<FileChunk>) -> FileChunkStream {
@@ -266,13 +279,33 @@ pub(crate) fn chunk_stream(stream: ServerStream<FileChunk>) -> FileChunkStream {
     Box::pin(SendStream::new(inner))
 }
 
+fn guest_request<T>(message: T, owner: Option<&BackgroundExecCaller>) -> Request<T> {
+    let mut request = Request::new(message);
+    if let Some(owner) = owner {
+        let header = crate::shared::rpc::slave::BACKGROUND_OWNER_HEADER;
+        request.headers_mut().insert(
+            header.to_string().into(),
+            vec![crate::shared::rpc::slave::background_owner_header_value(
+                owner.as_str(),
+            )],
+        );
+    }
+    request
+}
+
 /// Calls an idempotent unary call with the one allowed retry on a transport
 /// error.
 macro_rules! unary_retry {
-    ($self:ident, $call:ident, $request:expr, $timeout:expr) => {{
+    ($self:ident, $call:ident, $request:expr, $timeout:expr) => {
+        unary_retry!($self, $call, $request, $timeout, None)
+    };
+    ($self:ident, $call:ident, $request:expr, $timeout:expr, $owner:expr) => {{
         let first = $self
             .client
-            .$call($self.rpc_ctx($timeout), Request::new($request.clone()))
+            .$call(
+                $self.rpc_ctx($timeout),
+                guest_request($request.clone(), $owner),
+            )
             .await
             .map_err(|error| connect_to_sandbox(&error));
         match first {
@@ -281,7 +314,7 @@ macro_rules! unary_retry {
                 if is_transport_error(&error) {
                     $self
                         .client
-                        .$call($self.rpc_ctx($timeout), Request::new($request))
+                        .$call($self.rpc_ctx($timeout), guest_request($request, $owner))
                         .await
                         .map(|response| response.msg)
                         .map_err(|error| connect_to_sandbox(&error))
@@ -302,6 +335,71 @@ impl ExecFileCalls for SlaveClient {
                 .await
                 .map_err(|error| connect_to_sandbox(&error))?;
             Ok(event_stream(stream))
+        })
+    }
+
+    fn exec_result(
+        &self,
+        request: ExecResultRequest,
+    ) -> BoxFuture<'_, SandboxResult<ExecResultStream>> {
+        send_box(async move {
+            let stream = self
+                .client
+                .exec_result(self.stream_ctx(), Request::new(request))
+                .await
+                .map_err(|error| connect_to_sandbox(&error))?;
+            Ok(result_stream(stream))
+        })
+    }
+
+    fn exec_owned(
+        &self,
+        request: ExecRequest,
+        owner: BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecEventStream>> {
+        send_box(async move {
+            let stream = self
+                .client
+                .exec(self.stream_ctx(), guest_request(request, Some(&owner)))
+                .await
+                .map_err(|error| connect_to_sandbox(&error))?;
+            Ok(event_stream(stream))
+        })
+    }
+
+    fn exec_result_owned(
+        &self,
+        request: ExecResultRequest,
+        owner: BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecResultStream>> {
+        send_box(async move {
+            let stream = self
+                .client
+                .exec_result(self.stream_ctx(), guest_request(request, Some(&owner)))
+                .await
+                .map_err(|error| connect_to_sandbox(&error))?;
+            Ok(result_stream(stream))
+        })
+    }
+
+    fn exec_input_owned(
+        &self,
+        request: ExecInputRequest,
+        owner: BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<ExecInputResponse>> {
+        let timeout = self.limits.rpc_timeout;
+        send_box(async move { unary_retry!(self, exec_input, request, timeout, Some(&owner)) })
+    }
+
+    fn exec_signal_owned(
+        &self,
+        request: ExecSignalRequest,
+        owner: BackgroundExecCaller,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        let timeout = self.limits.rpc_timeout;
+        send_box(async move {
+            let _: Empty = unary_retry!(self, exec_signal, request, timeout, Some(&owner))?;
+            Ok(())
         })
     }
 

@@ -33,15 +33,24 @@ pub trait CallsFactory: Send + Sync + 'static {
 }
 
 #[cfg(feature = "control")]
+mod background_exec;
+#[cfg(feature = "control")]
+pub use background_exec::BackgroundExecCaller;
+#[cfg(feature = "control")]
 pub mod create;
 #[cfg(feature = "control")]
 mod create_watch;
 #[cfg(feature = "control")]
 pub mod handle;
+/// The persisted control plane task state and ordered event streams.
+#[cfg(feature = "control")]
+pub mod history;
 #[cfg(feature = "control")]
 pub mod host;
 #[cfg(feature = "control")]
 pub mod manager;
+#[cfg(all(feature = "control", not(target_family = "wasm")))]
+mod native_history;
 #[cfg(feature = "control")]
 pub mod probe;
 #[cfg(feature = "control")]
@@ -335,6 +344,76 @@ pub trait SandboxProvider: Send + Sync + 'static {
         _receipt: crate::shared::guest_deploy::WorkloadReceipt,
         _timeout: Option<std::time::Duration>,
     ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadActivationStream>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Reads a receipt without starting activation.
+    fn workload_status(
+        &self,
+        _receipt: crate::shared::guest_deploy::WorkloadReceipt,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadStatus>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Reads the inactive Worker candidates authorized for cleanup.
+    fn worker_cleanup_claim(
+        &self,
+        _request: crate::shared::worker_workload::WorkerCleanupRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::worker_workload::WorkerCleanupBatch>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Acknowledges cleanup of an inactive Worker candidate.
+    fn worker_cleanup_ack(
+        &self,
+        _ack: crate::shared::worker_workload::WorkerCleanupAck,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Synchronizes one task and returns confirmed control plane events.
+    fn task_history_sync(
+        &self,
+        _request: crate::shared::task_history::TaskHistorySyncRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySyncResponse>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Lists tasks visible to the authenticated caller.
+    fn task_history_list(
+        &self,
+        _request: crate::shared::task_history::TaskHistoryQuery,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistoryPage>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Claims recovery at the expected task revision.
+    fn task_history_recover(
+        &self,
+        _request: crate::shared::task_history::TaskHistoryRecoverRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySnapshot>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Releases the current recovery claim after reconciliation.
+    fn task_history_release(
+        &self,
+        _request: crate::shared::task_history::TaskHistoryReleaseRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySnapshot>> {
         Box::pin(std::future::ready(Err(
             crate::shared::guest_deploy::unsupported_delivery(),
         )))

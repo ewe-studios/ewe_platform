@@ -36,9 +36,16 @@ use super::{
     DeploymentRegistry, DeploymentUpdate, DeploymentVerification, DurableObjectLocationHint,
     FileRegistry, ProjectDeploymentError, ProjectDeploymentService,
 };
+use crate::host_client::{FileHostRegistry, HostName};
+use crate::native::task_history::{TaskRun, TaskStore};
+use crate::shared::control::record::created_unix_ms;
 use crate::shared::host::{HostConfig as SandboxHostConfig, SandboxHost};
 use crate::shared::ids::SandboxId;
 use crate::shared::image_reference::{OciReference, DOCKER_HUB_REGISTRY};
+use crate::shared::task_history::{
+    TaskCaller, TaskDescriptor, TaskEvidence, TaskId, TaskOperation, TaskReason, TaskScope,
+    TaskState, TaskStep, TaskTarget,
+};
 use crate::shared::{limits::SandboxLimits, Secret};
 
 /// Inputs that the project's plan function uses to select its own settings.
@@ -70,7 +77,11 @@ where
         "Deploy one registered Cloudflare control plane",
         move |task, args| {
             let plan = Arc::clone(&deploy_plan);
-            async move { deploy(task, project, args, &*plan).await }
+            async move {
+                let scoped = open_task(&task, TaskOperation::Provision).await?;
+                let result = deploy(TaskContext::new(scoped.clone()), project, args, &*plan).await;
+                finish_task(&scoped, result).await
+            }
         },
     )?;
     tasks.expose("deploy", &["tasks", "deploy"])?;
@@ -79,11 +90,118 @@ where
         "Write Wrangler configuration for a built Worker module",
         move |task, args| {
             let plan = Arc::clone(&plan);
-            async move { wrangler_config(task, project, args, &*plan).await }
+            async move {
+                let scoped = open_task(&task, TaskOperation::Build).await?;
+                let result =
+                    wrangler_config(TaskContext::new(scoped.clone()), project, args, &*plan).await;
+                finish_task(&scoped, result).await
+            }
         },
     )?;
     tasks.expose("wrangler-config", &["tasks", "wrangler-config"])?;
     Ok(tasks)
+}
+
+async fn open_task(task: &TaskContext, operation: TaskOperation) -> Result<Ctx, TaskError> {
+    let ctx = task.context();
+    if task.cancellation().is_cancelled() {
+        return Err(TaskError::Cancelled);
+    }
+    let host = SandboxHost::from_ctx(ctx).map_err(TaskError::operation)?;
+    let files = task.require::<NativeFs>()?;
+    let registry_root = host.config.registry_dir.clone();
+    files
+        .create_directory_tree_async(registry_root.clone(), 0o700)
+        .await
+        .map_err(TaskError::operation)?;
+    let files = files
+        .scope_directory_async(registry_root)
+        .await
+        .map_err(TaskError::operation)?;
+    let plane = FileHostRegistry::new(ctx, files.clone())
+        .local_identity(ctx)
+        .await
+        .map_err(TaskError::operation)?;
+    let descriptor = TaskDescriptor {
+        id: TaskId::generate(ctx),
+        parent: None,
+        operation,
+        scope: TaskScope {
+            plane,
+            personal: None,
+            caller: TaskCaller::Local,
+        },
+        target: TaskTarget {
+            host: HostName::local(),
+            workload: None,
+        },
+        created_ms: created_unix_ms(ctx),
+    };
+    let store = Arc::new(TaskStore::new(ctx, files, &SandboxLimits::default()));
+    let run = TaskRun::start(ctx, store, descriptor, None)
+        .await
+        .map_err(TaskError::operation)?;
+    let scoped = ctx.fork();
+    scoped.store(run);
+    Ok(scoped)
+}
+
+async fn finish_task(ctx: &Ctx, result: TaskResult) -> TaskResult {
+    let run = ctx.get::<TaskRun>().ok_or_else(|| {
+        TaskError::operation(std::io::Error::other(
+            "the project task has no saved history",
+        ))
+    })?;
+    let current = run.current().await.map_err(TaskError::operation)?;
+    if current.state == TaskState::Completed {
+        return result;
+    }
+    let (state, reason) = if result.is_ok() {
+        (TaskState::Completed, None)
+    } else if current
+        .client_events
+        .iter()
+        .any(|event| event.step == TaskStep::Publish)
+    {
+        (TaskState::Blocked, Some(TaskReason::ProviderOutcomeUnknown))
+    } else {
+        (TaskState::Failed, Some(TaskReason::RequestFailed))
+    };
+    let recorded = run
+        .event(ctx, TaskStep::Complete, state, None, reason)
+        .await
+        .map(|_| ())
+        .map_err(TaskError::operation);
+    result.and(recorded)
+}
+
+async fn record_project_revision(
+    task: &TaskContext,
+    step: TaskStep,
+    state: TaskState,
+    record: &DeploymentRecord,
+) -> TaskResult {
+    let history = task.require::<TaskRun>()?;
+    if state == TaskState::Running {
+        history.check_cancel().await.map_err(TaskError::operation)?;
+    }
+    let definition = &record.definition;
+    history
+        .event(
+            task.context(),
+            step,
+            state,
+            Some(TaskEvidence::ProjectRevision {
+                project: definition.key.project().to_owned(),
+                deployment: definition.key.name().to_owned(),
+                account: definition.account_id.clone(),
+                revision: record.revision,
+            }),
+            None,
+        )
+        .await
+        .map(|_| ())
+        .map_err(TaskError::operation)
 }
 
 /// Run a project's native task set with the command environment.
@@ -138,6 +256,7 @@ where
     let key = DeploymentKey::new(project, args.name).map_err(TaskError::operation)?;
     let (root, registry) = open_registry(&task, project, &args.project_root).await?;
     let record = registry.read(&key).await.map_err(TaskError::operation)?;
+    record_project_revision(&task, TaskStep::Build, TaskState::Running, &record).await?;
     let mut plan = plan(ProjectPlanInputs {
         definition: &record.definition,
         worker_main: root.join(args.worker_main),
@@ -567,6 +686,7 @@ where
     let key = DeploymentKey::new(project, args.name).map_err(TaskError::operation)?;
     let (project_root, registry) = open_registry(&task, project, &args.project_root).await?;
     let mut record = registry.read(&key).await.map_err(TaskError::operation)?;
+    record_project_revision(&task, TaskStep::Resolve, TaskState::Running, &record).await?;
     if let Some(hint) = args.durable_object_location_hint {
         if record.definition.durable_object_location_hint != Some(hint) {
             let mut definition = record.definition.clone();
@@ -641,6 +761,7 @@ where
             credentials: &credentials,
             verification: args.preset_form.into(),
         };
+        record_project_revision(&task, TaskStep::Publish, TaskState::Running, &record).await?;
         let record = deploy_preset(
             task.context(),
             project,
@@ -691,6 +812,7 @@ where
     if let Some(bundle) = prepared {
         provider = provider.with_prepared_worker(bundle);
     }
+    record_project_revision(&task, TaskStep::Publish, TaskState::Running, &record).await?;
     let record = ProjectDeploymentService::new(&registry, &provider)
         .deploy(task.context(), &key, record.revision, plan, &credentials)
         .await
@@ -700,12 +822,13 @@ where
 }
 
 async fn write_confirmed(task: &TaskContext, record: DeploymentRecord) -> TaskResult {
-    let confirmed = record.confirmed.ok_or_else(|| {
+    let confirmed = record.confirmed.as_ref().ok_or_else(|| {
         TaskError::operation(std::io::Error::other(
             "the provider did not confirm the deployment",
         ))
     })?;
-    let resources = confirmed.provider.resources;
+    record_project_revision(task, TaskStep::Complete, TaskState::Completed, &record).await?;
+    let resources = &confirmed.provider.resources;
     let message = format!(
         "Address {}\nWorker {}\nApplication {}\n",
         confirmed.provider.worker_address, resources.worker_id, resources.container_id,

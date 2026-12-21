@@ -1,10 +1,8 @@
 # docs_merge
 
+Worktree: Unassigned
+
 Workbench: sandbox-agent-closure
-
-**Worktree** `sandbox-workstream`
-
-**Checkout path** `.worktrees/sandbox-workstream`
 
 ## Assignment
 

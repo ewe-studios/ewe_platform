@@ -243,6 +243,8 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
         chunk_bytes: 65_536,
         max_exec_sessions: 128,
         output_drain_timeout_ms: 2_000,
+        background_result_max_bytes: 1024 * 1024,
+        background_result_retention_ms: 300_000,
         upload_idle_timeout_ms: 60_000,
         input_queue_bytes: 262_144,
         input_pipe_bytes: 32_768,
@@ -269,6 +271,8 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
             chunk_bytes: 65_536,
             max_exec_sessions: 128,
             output_drain_timeout_ms: 2_000,
+            background_result_max_bytes: 1024 * 1024,
+            background_result_retention_ms: 300_000,
             upload_idle_timeout_ms: 60_000,
             input_queue_bytes: 262_144,
             input_pipe_bytes: 32_768,
@@ -413,11 +417,36 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
     roundtrip(&ProbeResponse {
         reports: vec![host_report()],
         host_identity: Some(foundation_sandbox::host_client::HostIdentity::new([42; 32])),
+        personal_host: None,
         guest_arch: Some(GuestArch::Aarch64),
+        workload_capabilities: None,
     });
     roundtrip(&ListResponse {
         sandboxes: vec![info],
     });
+}
+
+#[test]
+fn named_workload_capabilities_roundtrip_and_old_probes_still_decode() {
+    use foundation_sandbox::shared::workload_capabilities::{
+        WorkerWorkloadFormat, WorkloadCapabilities,
+    };
+
+    let old: ProbeResponse = serde_json::from_value(serde_json::json!({"reports":[]})).unwrap();
+    assert!(old.workload_capabilities.is_none());
+    let explicit = ProbeResponse {
+        workload_capabilities: Some(WorkloadCapabilities {
+            program: None,
+            workers: WorkerWorkloadFormat::ALL.to_vec(),
+        }),
+        ..old
+    };
+    roundtrip(&explicit);
+    let value = serde_json::to_value(&explicit).unwrap();
+    assert_eq!(
+        value["workload_capabilities"]["workers"],
+        serde_json::json!(["rust", "javascript", "javascript_with_wasm"])
+    );
 }
 
 proptest! {
@@ -435,16 +464,16 @@ proptest! {
     }
 }
 
-/// Only workload transfer procedures stream their requests.
+/// Only workload transfer and image build admission stream their requests.
 #[test]
-fn only_workload_transfer_streams_requests() {
+fn only_artifact_admission_streams_requests() {
     let mut router = Router::new();
     register_slave_service(&mut router, Arc::new(UnimplementedSlaveServiceHandler));
-    assert_eq!(router.len(), 16);
+    assert_eq!(router.len(), 17);
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    assert_eq!(router.len(), 23);
+    assert_eq!(router.len(), 34);
 
     let request_streams = |source: &'static str| {
         source
@@ -463,12 +492,155 @@ fn only_workload_transfer_streams_requests() {
     );
     assert_eq!(
         request_streams(include_str!("../../src/shared/rpc/sandbox.rs")),
-        ["workload_upload", "workload_stage"],
+        ["workload_upload", "workload_stage", "image_build"],
     );
+}
+
+/// Receipt status, cleanup and operation history use registered unary procedures.
+#[test]
+fn workload_and_task_operations_have_unary_procedures() {
+    use foundation_context::Ctx;
+    use foundation_netio::shared::http::{
+        Proto, SendSafeBody, SimpleHeader, SimpleIncomingRequest, SimpleMethod, Status,
+    };
+    use serde_json::json;
+
+    let mut router = Router::new();
+    register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
+    let handler = router.into_handler();
+    for (method, message) in [
+        ("WorkloadStatus", json!({"id": "fixture-receipt"})),
+        ("WorkerCleanupClaim", json!({"name": "fixture"})),
+        (
+            "WorkerCleanupAck",
+            json!({"name": "fixture", "receipt": "0123456789ab"}),
+        ),
+        (
+            "TaskHistorySync",
+            json!({
+                "id": "0123456789abcdef",
+                "events": [],
+                "after_client_sequence": 0,
+                "after_server_sequence": 0,
+            }),
+        ),
+        ("TaskHistoryList", json!({"limit": 10})),
+        (
+            "TaskHistoryRecover",
+            json!({
+                "id": "0123456789abcdef",
+                "expected_revision": 1,
+                "action": "resume",
+                "claim": "fedcba9876543210",
+            }),
+        ),
+        (
+            "TaskHistoryRelease",
+            json!({
+                "id": "0123456789abcdef",
+                "expected_revision": 2,
+                "claim": "fedcba9876543210",
+            }),
+        ),
+    ] {
+        let request = SimpleIncomingRequest::builder()
+            .with_parsed_url(format!(
+                "http://test/ewe.sandbox.control.v1.SandboxService/{method}"
+            ))
+            .with_proto(Proto::HTTP11)
+            .with_method(SimpleMethod::POST)
+            .add_header_raw(SimpleHeader::CONTENT_TYPE, "application/json")
+            .with_body(SendSafeBody::Bytes(serde_json::to_vec(&message).unwrap()))
+            .build()
+            .expect("build the unary request");
+        let response = futures::executor::block_on(handler.dispatch(Ctx::host(), request));
+        assert_eq!(response.status, Status::NotImplemented, "{method}");
+    }
 }
 
 /// A host report survives RPC.
 #[test]
 fn host_report_roundtrip() {
     roundtrip(&host_report());
+}
+
+/// Each receipt and complete plane key selects a different provider script.
+#[test]
+fn worker_publication_destination_binds_the_verified_plane_and_full_receipt() {
+    use foundation_sandbox::host_client::HostIdentity;
+    use foundation_sandbox::shared::ids::SandboxId;
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    use foundation_sandbox::shared::worker_workload::WorkerPublicationDestination;
+    use sha2::{Digest, Sha256};
+
+    let scope = |key: &PersonalHostKey| {
+        let script = format!("ewe-ph-{}", &key.digest()[..56]);
+        let project = HostIdentity::new(
+            Sha256::new()
+                .chain_update(key.account())
+                .chain_update([0_u8])
+                .chain_update(&script)
+                .finalize()
+                .into(),
+        );
+        (project, format!("https://{script}.fixture.workers.dev"))
+    };
+
+    let account = "a".repeat(32);
+    let first = PersonalHostKey::new(&account, "one@example.test", "edge").unwrap();
+    let second = PersonalHostKey::new(&account, "two@example.test", "edge").unwrap();
+    let receipt: SandboxId = "0123456789ab".parse().unwrap();
+    let another_receipt: SandboxId = "0123456789ac".parse().unwrap();
+    let (first_project, first_endpoint) = scope(&first);
+    let (second_project, second_endpoint) = scope(&second);
+    let first_destination = WorkerPublicationDestination::for_receipt(
+        &first,
+        &first_project,
+        &first_endpoint,
+        &receipt,
+    )
+    .unwrap();
+    assert_eq!(first_destination.script.len(), 63);
+    assert!(first_destination.address.ends_with(".fixture.workers.dev"));
+    assert_ne!(
+        first_destination,
+        WorkerPublicationDestination::for_receipt(
+            &second,
+            &second_project,
+            &second_endpoint,
+            &receipt,
+        )
+        .unwrap()
+    );
+    assert_ne!(
+        first_destination,
+        WorkerPublicationDestination::for_receipt(
+            &first,
+            &first_project,
+            &first_endpoint,
+            &another_receipt,
+        )
+        .unwrap()
+    );
+    assert!(WorkerPublicationDestination::for_receipt(
+        &first,
+        &first_project,
+        &second_endpoint,
+        &receipt,
+    )
+    .is_err());
+    assert!(WorkerPublicationDestination::for_receipt(
+        &first,
+        &second_project,
+        &first_endpoint,
+        &receipt,
+    )
+    .is_err());
+    assert!(WorkerPublicationDestination::for_receipt(
+        &first,
+        &first_project,
+        &format!("{first_endpoint}/?route=foreign"),
+        &receipt,
+    )
+    .is_err());
 }

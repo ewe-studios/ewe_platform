@@ -1,6 +1,6 @@
 //! Integration tests: `SyncFs<LibsqlDelta>` through valtron.
 //!
-//! These tests verify the sync-bridge code path for LibsqlDelta —
+//! These tests verify the sync-bridge code path for `LibsqlDelta`.
 //! `SyncFs<LibsqlDelta>` routes all
 //! operations through valtron's `exec_async`. Direct async calls on
 //! `LibsqlDelta` bypass the bridge.
@@ -86,7 +86,7 @@ fn sync_libsql_mkdir_and_stat() {
     sync.mkdir("/src/lib").unwrap();
 
     let meta = sync.stat("/src").unwrap();
-    assert!(meta.size == 0);
+    assert_eq!(meta.size, 0);
 
     assert!(sync.exists("/src").unwrap());
     assert!(sync.exists("/src/lib").unwrap());
@@ -134,7 +134,7 @@ fn sync_libsql_read_file_write_file() {
 
     // Empty content (bug fix: an INSERT with no rows was invalid SQL)
     sync.write_file("/test.txt", b"").unwrap();
-    assert!(sync.read_file("/test.txt").unwrap().is_empty());
+    assert_eq!(sync.read_file("/test.txt").unwrap(), b"");
 }
 
 #[test]
@@ -310,7 +310,6 @@ fn sync_libsql_list_whiteouts() {
     sync.add_whiteout("/lib/c.rs", 3).unwrap();
 
     let whiteouts = sync.list_whiteouts("/src").unwrap();
-    eprintln!("=== LIST WHITEOUTS === {:?}", whiteouts);
     assert_eq!(whiteouts.len(), 2);
 }
 
@@ -358,10 +357,104 @@ fn sync_libsql_large_file_chunked() {
     let sync = open_sync(tmp.path());
 
     // Write a file larger than the default 64KB chunk size
-    let data: Vec<u8> = (0..200_000).map(|i| (i % 256) as u8).collect();
+    let data: Vec<u8> = (0..=u8::MAX).cycle().take(200_000).collect();
     sync.write_file("/large.bin", &data).unwrap();
 
     let read = sync.read_file("/large.bin").unwrap();
     assert_eq!(read.len(), data.len());
     assert_eq!(read, data);
+}
+
+#[test]
+#[foundation_macros::timeout(60_000)]
+#[serial_test::serial]
+#[tracing_test::traced_test]
+fn sync_libsql_chunk_boundary_and_invalid_offsets() {
+    let _guard = init_pool();
+    let tmp = TempFile::new("chunk_boundary");
+    let sync = open_sync(tmp.path());
+    let file = sync.create("/data", 0o644).unwrap();
+    let boundary = file.chunk_size as u64;
+    file.write_at(b"abcdefgh", boundary - 4).unwrap();
+    file.write_at(b"XY", boundary - 1).unwrap();
+
+    let mut buf = [0; 8];
+    assert_eq!(file.read_at(&mut [], 0).unwrap(), 0);
+    assert_eq!(file.read_at(&mut buf, boundary - 4).unwrap(), 8);
+    assert_eq!(&buf, b"abcXYfgh");
+    assert!(file.write_at(b"z", u64::MAX).is_err());
+    assert!(file.truncate(u64::MAX).is_err());
+    assert_eq!(file.size().unwrap(), boundary + 4);
+
+    file.truncate(boundary + 1).unwrap();
+    let mut tail = [0; 4];
+    assert_eq!(file.read_at(&mut tail, boundary - 1).unwrap(), 2);
+    assert_eq!(&tail[..2], b"XY");
+}
+
+#[test]
+#[foundation_macros::timeout(60_000)]
+#[serial_test::serial]
+#[tracing_test::traced_test]
+fn sync_libsql_sparse_writes_and_truncation() {
+    let _guard = init_pool();
+    let tmp = TempFile::new("sparse");
+    let sync = open_sync(tmp.path());
+    let file = sync.create("/data", 0o644).unwrap();
+    let end = 2 * file.chunk_size + 3;
+    file.write_at(b"left", 0).unwrap();
+    file.write_at(b"right", end as u64).unwrap();
+    let mut expected = vec![0; end];
+    expected[..4].copy_from_slice(b"left");
+    expected.extend_from_slice(b"right");
+    assert_eq!(sync.read_file("/data").unwrap(), expected);
+    file.truncate(2).unwrap();
+    file.truncate(end as u64).unwrap();
+    expected.truncate(2);
+    expected.resize(end, 0);
+    assert_eq!(sync.read_file("/data").unwrap(), expected);
+    assert_eq!(
+        sync.stat("/data").unwrap().checksum,
+        foundation_nativeapis::shared::vfs::types::Checksum::Blake3(
+            *blake3::hash(&expected).as_bytes()
+        )
+    );
+}
+
+#[test]
+#[foundation_macros::timeout(60_000)]
+#[serial_test::serial]
+#[tracing_test::traced_test]
+fn sync_libsql_chunk_failure_rolls_back_file_and_metadata() {
+    let _guard = init_pool();
+    let tmp = TempFile::new("rollback");
+    let sync = open_sync(tmp.path());
+    let file = sync.create("/data", 0o644).unwrap();
+    let original = vec![1; file.chunk_size + 7];
+    sync.write_file("/data", &original).unwrap();
+    let checksum = sync.stat("/data").unwrap().checksum;
+    let db = file.db.clone();
+    exec_async(async move {
+        db.execute_batch(
+            "CREATE TRIGGER reject_second_chunk BEFORE INSERT ON vfs_chunks
+             WHEN NEW.chunk_idx = 1 BEGIN SELECT RAISE(ABORT, 'test chunk failure'); END;",
+        )
+        .await
+        .unwrap();
+        Ok(())
+    })
+    .unwrap();
+
+    let replacement = vec![2; file.chunk_size + 12];
+    assert!(file.write_at(&replacement, 0).is_err());
+    assert_eq!(sync.read_file("/data").unwrap(), original);
+    assert!(sync.write_file("/data", &replacement).is_err());
+    assert_eq!(sync.read_file("/data").unwrap(), original);
+    assert_eq!(sync.stat("/data").unwrap().checksum, checksum);
+
+    // The trigger also detects attempts to rewrite an untouched chunk.
+    file.write_at(b"ok", 0).unwrap();
+    let result = sync.read_file("/data").unwrap();
+    assert_eq!(&result[..2], b"ok");
+    assert_eq!(&result[2..], &original[2..]);
 }

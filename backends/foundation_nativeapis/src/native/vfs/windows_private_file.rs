@@ -1,8 +1,9 @@
-//! Create and recognize native files whose discretionary access belongs to the owner.
+//! Create and recognize native entries whose discretionary access belongs to the owner.
 
 use std::fs::File;
 use std::io;
 use std::os::windows::ffi::OsStrExt as _;
+use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
 use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _};
 use std::path::Path;
 use std::ptr::{null_mut, NonNull};
@@ -17,10 +18,12 @@ use windows_sys::Win32::Security::Authorization::{
 use windows_sys::Win32::Security::{
     AclSizeInformation, GetAce, GetAclInformation, GetSecurityDescriptorControl, IsWellKnownSid,
     WinCreatorOwnerRightsSid, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_SIZE_INFORMATION,
-    DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, SE_DACL_PROTECTED, SID,
+    CONTAINER_INHERIT_ACE, DACL_SECURITY_INFORMATION, OBJECT_INHERIT_ACE, PSECURITY_DESCRIPTOR,
+    SECURITY_ATTRIBUTES, SE_DACL_PROTECTED, SID,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    CreateDirectoryW, CreateFileW, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE,
 };
 
@@ -35,7 +38,7 @@ impl Drop for Descriptor {
     }
 }
 
-pub(super) fn create(path: &Path) -> io::Result<File> {
+fn path_name(path: &Path) -> io::Result<Vec<u16>> {
     let mut name: Vec<u16> = path.as_os_str().encode_wide().collect();
     if name.contains(&0) {
         return Err(io::Error::new(
@@ -44,26 +47,42 @@ pub(super) fn create(path: &Path) -> io::Result<File> {
         ));
     }
     name.push(0);
-    let rule: Vec<u16> = "D:P(A;;FA;;;OW)\0".encode_utf16().collect();
-    let mut descriptor = Descriptor(null_mut());
-    // SAFETY: The rule is terminated and the pointer receives an owned descriptor.
-    if unsafe {
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            rule.as_ptr(),
-            SDDL_REVISION_1,
-            &mut descriptor.0,
-            null_mut(),
-        )
-    } == 0
-    {
-        return Err(io::Error::last_os_error());
+    Ok(name)
+}
+
+impl Descriptor {
+    fn owner_only(rule: &str) -> io::Result<Self> {
+        let rule: Vec<u16> = rule.encode_utf16().chain([0]).collect();
+        let mut descriptor = Self(null_mut());
+        // SAFETY: The rule is terminated and the pointer receives an owned descriptor.
+        if unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                rule.as_ptr(),
+                SDDL_REVISION_1,
+                &mut descriptor.0,
+                null_mut(),
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(descriptor)
     }
-    let attributes = SECURITY_ATTRIBUTES {
-        nLength: u32::try_from(std::mem::size_of::<SECURITY_ATTRIBUTES>())
-            .expect("Windows structure fits in a DWORD"),
-        lpSecurityDescriptor: descriptor.0,
-        bInheritHandle: 0,
-    };
+
+    fn attributes(&self) -> SECURITY_ATTRIBUTES {
+        SECURITY_ATTRIBUTES {
+            nLength: u32::try_from(std::mem::size_of::<SECURITY_ATTRIBUTES>())
+                .expect("Windows structure fits in a DWORD"),
+            lpSecurityDescriptor: self.0,
+            bInheritHandle: 0,
+        }
+    }
+}
+
+pub(super) fn create(path: &Path) -> io::Result<File> {
+    let name = path_name(path)?;
+    let descriptor = Descriptor::owner_only("D:P(A;;FA;;;OW)")?;
+    let attributes = descriptor.attributes();
     // SAFETY: The path is terminated and the descriptor outlives CreateFileW.
     let handle = unsafe {
         CreateFileW(
@@ -98,7 +117,43 @@ pub(super) fn create(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 
+pub(super) fn create_directory(path: &Path) -> io::Result<()> {
+    let name = path_name(path)?;
+    let descriptor = Descriptor::owner_only("D:P(A;OICI;FA;;;OW)")?;
+    let attributes = descriptor.attributes();
+    // SAFETY: The path is terminated and the descriptor outlives CreateDirectoryW.
+    if unsafe { CreateDirectoryW(name.as_ptr(), &attributes) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let verified = (|| {
+        let directory = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path)?;
+        let metadata = directory.metadata()?;
+        if !metadata.is_dir()
+            || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            || !has_private_dacl(&directory, Some(CONTAINER_INHERIT_ACE | OBJECT_INHERIT_ACE))?
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "the file system did not apply owner-only directory access",
+            ));
+        }
+        Ok(())
+    })();
+    if let Err(error) = verified {
+        std::fs::remove_dir(path)?;
+        return Err(error);
+    }
+    Ok(())
+}
+
 pub(super) fn is_private(file: &File) -> io::Result<bool> {
+    has_private_dacl(file, None)
+}
+
+fn has_private_dacl(file: &File, expected_flags: Option<u32>) -> io::Result<bool> {
     let mut descriptor = Descriptor(null_mut());
     let mut dacl: *mut ACL = null_mut();
     // SAFETY: The handle is live and the descriptor owns the returned ACL.
@@ -176,6 +231,7 @@ pub(super) fn is_private(file: &File) -> io::Result<bool> {
     // The Owner Rights identifier has exactly one 32-bit subauthority.
     if u32::from(header.AceType) != ACCESS_ALLOWED_ACE_TYPE
         || usize::from(header.AceSize) != entry_size
+        || expected_flags.is_some_and(|flags| u32::from(header.AceFlags) != flags)
     {
         return Ok(false);
     }

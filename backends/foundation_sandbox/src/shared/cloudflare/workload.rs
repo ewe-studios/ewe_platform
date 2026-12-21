@@ -13,7 +13,8 @@ use crate::host_client::HostIdentity;
 use crate::shared::control::record::created_unix_ms;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
-    receive_workload_bytes, WorkloadBegin, WorkloadKind, WorkloadResult, WorkloadUpload,
+    receive_workload_bytes, WorkloadBegin, WorkloadKind, WorkloadResult, WorkloadStatus,
+    WorkloadUpload,
 };
 use crate::shared::ids::{SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
@@ -22,7 +23,7 @@ use crate::shared::worker_workload::WorkerPublication;
 use crate::shared::{BoxByteStream, Secret};
 use sha2::{Digest, Sha256};
 
-use super::{blob_error, DoAlarm};
+use super::{blob_error, DoAlarm, DoRecordStore};
 
 #[cfg(target_family = "wasm")]
 pub(crate) const WORKLOAD_CANDIDATE_LABEL: &str = "ewe.workload-candidate";
@@ -43,7 +44,7 @@ pub struct CloudflareWorkloadLimits {
     pub max_manifest_bytes: usize,
     /// Stored parts. The default allows the largest archive in parts as small as 32 KiB.
     pub max_parts: usize,
-    /// How long an unused or interrupted receipt lasts.
+    /// How long an unused receipt or completed result lasts.
     ///
     /// The default follows the ten-minute idle period for Cloudflare containers.
     pub receipt_lifetime: Duration,
@@ -82,7 +83,7 @@ impl WorkloadOwner {
         &self.project
     }
 
-    pub(super) fn fingerprint(&self) -> &[u8; 32] {
+    pub(crate) fn fingerprint(&self) -> &[u8; 32] {
         &self.fingerprint
     }
 
@@ -125,11 +126,15 @@ impl WorkloadOwner {
 
 #[derive(Debug, Deserialize, Serialize)]
 struct Upload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    receipt_id: Option<SandboxId>,
     owner: WorkloadOwner,
     begin: WorkloadBegin,
     expires: u64,
     parts: usize,
     stage: Stage,
+    #[serde(default)]
+    managed_lifetime: bool,
 }
 
 /// Provider resources owned by this project's activation candidate.
@@ -165,6 +170,7 @@ pub enum ClaimedWorkload {
 pub struct WorkloadSlot {
     storage: Arc<dyn BlobStore>,
     alarm: Arc<dyn DoAlarm>,
+    receipts: Option<DoRecordStore>,
     limits: CloudflareWorkloadLimits,
     access: Mutex<()>,
     #[cfg(target_family = "wasm")]
@@ -221,11 +227,34 @@ impl WorkloadSlot {
         Self {
             storage,
             alarm,
+            receipts: None,
             limits,
             access: Mutex::new(()),
             #[cfg(target_family = "wasm")]
             activation: Mutex::new(()),
         }
+    }
+
+    pub(crate) fn with_receipt_repository(mut self, repository: DoRecordStore) -> Self {
+        self.receipts = Some(repository);
+        self
+    }
+
+    /// Store a verified program archive under a new durable receipt identifier.
+    ///
+    /// # Errors
+    /// Rejects invalid uploads, an unavailable repository, or an identifier collision.
+    pub async fn stage_receipt(
+        &self,
+        ctx: &Ctx,
+        id: &SandboxId,
+        owner: WorkloadOwner,
+        begin: WorkloadBegin,
+        input: impl Stream<Item = ConnectResult<WorkloadUpload>>,
+        limits: &SandboxLimits,
+    ) -> SandboxResult<()> {
+        self.stage_inner(ctx, Some(id), owner, begin, input, limits)
+            .await
     }
 
     /// Verify and store one program archive before the object starts a container.
@@ -234,6 +263,19 @@ impl WorkloadSlot {
     pub async fn stage(
         &self,
         ctx: &Ctx,
+        owner: WorkloadOwner,
+        begin: WorkloadBegin,
+        input: impl Stream<Item = ConnectResult<WorkloadUpload>>,
+        limits: &SandboxLimits,
+    ) -> SandboxResult<()> {
+        self.stage_inner(ctx, None, owner, begin, input, limits)
+            .await
+    }
+
+    async fn stage_inner(
+        &self,
+        ctx: &Ctx,
+        id: Option<&SandboxId>,
         owner: WorkloadOwner,
         begin: WorkloadBegin,
         input: impl Stream<Item = ConnectResult<WorkloadUpload>>,
@@ -248,20 +290,28 @@ impl WorkloadSlot {
         {
             return Err(SandboxError::Unauthorized.into());
         }
-        let expiry_ms = u64::try_from(self.limits.receipt_lifetime.as_millis()).unwrap_or(u64::MAX);
-        let expires = created_unix_ms(ctx).saturating_add(expiry_ms);
+        let expires = expiry_after(ctx, self.limits.receipt_lifetime);
         {
             let _access = self.access.lock().await;
             if self.read().await?.is_some() {
                 return Err(invalid("the object already has a workload receipt").into());
             }
+            if let Some(id) = id {
+                self.receipts
+                    .as_ref()
+                    .ok_or(SandboxError::HostNotConfigured)?
+                    .reserve_workload_receipt(id, &owner, expires)
+                    .await?;
+            }
             self.alarm.set(expires).await?;
             self.write(&Upload {
+                receipt_id: id.cloned(),
                 owner,
                 begin: begin.clone(),
                 expires,
                 parts: 0,
                 stage: Stage::Receiving,
+                managed_lifetime: false,
             })
             .await?;
         }
@@ -298,6 +348,75 @@ impl WorkloadSlot {
         self.write(&pending).await
     }
 
+    /// Read a receipt's state without claiming it or opening a control plane.
+    ///
+    /// # Errors
+    /// Rejects unknown and foreign receipts and reports storage errors.
+    pub async fn receipt_status(
+        &self,
+        ctx: &Ctx,
+        id: &SandboxId,
+        owner: &WorkloadOwner,
+    ) -> SandboxResult<(WorkloadStatus, Option<SlaveName>)> {
+        let _access = self.access.lock().await;
+        let mut history = self
+            .receipts
+            .as_ref()
+            .ok_or(SandboxError::HostNotConfigured)?
+            .workload_receipt_history(id)
+            .await?;
+        if history
+            .as_ref()
+            .is_some_and(|record| &record.owner != owner)
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        if let Some(completed) = history
+            .as_mut()
+            .and_then(|history| history.completed.take())
+        {
+            return Ok((
+                WorkloadStatus::Ready(completed.result),
+                Some(completed.name),
+            ));
+        }
+        let now = created_unix_ms(ctx);
+        let Some(receipt) = self.read().await? else {
+            let history = history.ok_or(SandboxError::Unauthorized)?;
+            return Ok((
+                if history.expires <= now {
+                    WorkloadStatus::Expired
+                } else {
+                    WorkloadStatus::Failed
+                },
+                None,
+            ));
+        };
+        if &receipt.owner != owner
+            || receipt
+                .receipt_id
+                .as_ref()
+                .is_some_and(|saved| saved != id || history.is_none())
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let status = if receipt.expires <= now {
+            WorkloadStatus::Expired
+        } else {
+            match receipt.stage {
+                Stage::Receiving | Stage::Verified => WorkloadStatus::Pending,
+                Stage::Activating => WorkloadStatus::Activating,
+                Stage::Complete(result) => {
+                    return Ok((
+                        WorkloadStatus::Ready(result),
+                        Some(receipt.begin.requirements.name),
+                    ))
+                }
+            }
+        };
+        Ok((status, None))
+    }
+
     /// Verify the receipt owner before opening an activation response stream.
     ///
     /// # Errors
@@ -310,23 +429,115 @@ impl WorkloadSlot {
         Ok(())
     }
 
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn authorize_activation(
+        &self,
+        ctx: &Ctx,
+        id: &SandboxId,
+        owner: &WorkloadOwner,
+    ) -> SandboxResult<()> {
+        let _access = self.access.lock().await;
+        let receipt = self.active(ctx).await?;
+        if &receipt.owner != owner {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        self.verify_activation_history(id, &receipt).await
+    }
+
+    async fn verify_activation_history(
+        &self,
+        id: &SandboxId,
+        receipt: &Upload,
+    ) -> SandboxResult<()> {
+        let history = self
+            .receipts
+            .as_ref()
+            .ok_or(SandboxError::HostNotConfigured)?
+            .workload_receipt_history(id)
+            .await?;
+        if receipt
+            .receipt_id
+            .as_ref()
+            .is_some_and(|saved| saved != id || history.is_none())
+            || history.is_some_and(|record| record.owner != receipt.owner)
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        Ok(())
+    }
+
     /// Claim the verified bytes once, or read the result of a completed activation.
     /// # Errors
     /// Reports an expired, unverified, or foreign receipt, or a storage error.
     pub async fn claim(&self, ctx: &Ctx, owner: &WorkloadOwner) -> SandboxResult<ClaimedWorkload> {
+        self.claim_inner(ctx, owner, None, None, || Ok(())).await
+    }
+
+    /// Claim a verified receipt only while its observer can accept it.
+    ///
+    /// The host budget replaces the admission expiry once the claim is durable.
+    /// A completed result is a read and ignores the admission check.
+    ///
+    /// # Errors
+    /// Reports a rejected check, an invalid or foreign receipt, or a storage error.
+    pub async fn claim_for_activation(
+        &self,
+        ctx: &Ctx,
+        owner: &WorkloadOwner,
+        host_budget: Duration,
+        check: impl FnOnce() -> SandboxResult<()> + Send,
+    ) -> SandboxResult<ClaimedWorkload> {
+        self.claim_inner(ctx, owner, Some(host_budget), None, check)
+            .await
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn claim_unconsumed(
+        &self,
+        ctx: &Ctx,
+        id: &SandboxId,
+        owner: &WorkloadOwner,
+        host_budget: Duration,
+        check: impl FnOnce() -> SandboxResult<()> + Send,
+    ) -> SandboxResult<ClaimedWorkload> {
+        self.claim_inner(ctx, owner, Some(host_budget), Some(id), check)
+            .await
+    }
+
+    async fn claim_inner(
+        &self,
+        ctx: &Ctx,
+        owner: &WorkloadOwner,
+        host_budget: Option<Duration>,
+        activation_id: Option<&SandboxId>,
+        check: impl FnOnce() -> SandboxResult<()> + Send,
+    ) -> SandboxResult<ClaimedWorkload> {
         let _access = self.access.lock().await;
         let mut pending = self.active(ctx).await?;
         if &pending.owner != owner {
             return Err(SandboxError::Unauthorized.into());
         }
+        if let Some(id) = activation_id {
+            self.verify_activation_history(id, &pending).await?;
+        }
         match &pending.stage {
-            Stage::Complete(result) => return Ok(ClaimedWorkload::Complete(result.clone())),
+            Stage::Complete(result) if activation_id.is_none() => {
+                return Ok(ClaimedWorkload::Complete(result.clone()));
+            }
+            Stage::Complete(_) => {
+                return Err(invalid("the workload receipt was already used").into())
+            }
             Stage::Verified => {}
             Stage::Receiving | Stage::Activating => {
                 return Err(invalid("the workload is not available for activation").into());
             }
         }
         pending.stage = Stage::Activating;
+        if let Some(budget) = host_budget {
+            pending.managed_lifetime = true;
+            pending.expires = expiry_after(ctx, budget);
+        }
+        check()?;
         self.write(&pending).await?;
 
         let storage = Arc::clone(&self.storage);
@@ -397,12 +608,57 @@ impl WorkloadSlot {
         owner: &WorkloadOwner,
         result: WorkloadResult,
     ) -> SandboxResult<()> {
+        self.complete_inner(ctx, None, owner, result).await
+    }
+
+    /// Preserve the exact deployment for the receipt owner after staging cleanup.
+    ///
+    /// # Errors
+    /// Reports a lost claim or a storage error.
+    pub async fn complete_receipt(
+        &self,
+        ctx: &Ctx,
+        id: &SandboxId,
+        owner: &WorkloadOwner,
+        result: WorkloadResult,
+    ) -> SandboxResult<()> {
+        self.complete_inner(ctx, Some(id), owner, result).await
+    }
+
+    async fn complete_inner(
+        &self,
+        ctx: &Ctx,
+        id: Option<&SandboxId>,
+        owner: &WorkloadOwner,
+        result: WorkloadResult,
+    ) -> SandboxResult<()> {
         let _access = self.access.lock().await;
-        let mut pending = self.active(ctx).await?;
-        if &pending.owner != owner || !matches!(pending.stage, Stage::Activating) {
+        let Some(mut pending) = self.read().await? else {
+            return Err(SandboxError::Unauthorized.into());
+        };
+        if &pending.owner != owner
+            || !matches!(pending.stage, Stage::Activating)
+            || (!pending.managed_lifetime && pending.expires <= created_unix_ms(ctx))
+        {
             return Err(SandboxError::Unauthorized.into());
         }
+        if let Some(id) = id {
+            self.receipts
+                .as_ref()
+                .ok_or(SandboxError::HostNotConfigured)?
+                .complete_workload_receipt(
+                    id,
+                    owner,
+                    pending.begin.requirements.name.clone(),
+                    result.clone(),
+                    pending.expires,
+                )
+                .await?;
+        }
         pending.stage = Stage::Complete(result);
+        if pending.managed_lifetime {
+            pending.expires = expiry_after(ctx, self.limits.receipt_lifetime);
+        }
         self.write(&pending).await?;
         self.delete_parts(pending.parts).await
     }
@@ -459,6 +715,15 @@ impl WorkloadSlot {
             self.alarm.set(pending.expires).await?;
         }
         Ok(waiting)
+    }
+
+    /// Read the time when the current receipt needs its next cleanup.
+    ///
+    /// # Errors
+    /// Reports a storage error.
+    pub async fn receipt_expiry(&self) -> SandboxResult<Option<u64>> {
+        let _access = self.access.lock().await;
+        Ok(self.read().await?.map(|receipt| receipt.expires))
     }
 
     /// Record the selected service independently from temporary upload parts.
@@ -666,6 +931,11 @@ impl WorkloadSlot {
         }
         Ok(())
     }
+}
+
+fn expiry_after(ctx: &Ctx, lifetime: Duration) -> u64 {
+    let millis = u64::try_from(lifetime.as_millis()).unwrap_or(u64::MAX);
+    created_unix_ms(ctx).saturating_add(millis)
 }
 
 fn part_key(index: usize) -> String {

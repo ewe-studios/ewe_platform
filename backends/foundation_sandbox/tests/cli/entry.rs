@@ -91,7 +91,17 @@ fn doctor_accepts_driver_selection_and_preserves_driver_order() {
 #[cfg(not(all(target_os = "linux", feature = "firecracker")))]
 #[test]
 fn doctor_reports_firecracker_unavailable_and_still_checks_libkrun() {
-    let firecracker = invoke(UNIFIED, &["doctor", "--driver=firecracker"]);
+    let root = tempfile::tempdir().expect("create doctor fixture");
+    let diagnose = |driver| {
+        Command::new(UNIFIED)
+            .args(["doctor", driver])
+            .env("EWE_SANDBOX_CACHE_DIR", root.path().join("cache"))
+            .env("EWE_SANDBOX_STATE_DIR", root.path().join("state"))
+            .env("EWE_SANDBOX_REGISTRY_DIR", root.path().join("registry"))
+            .output()
+            .expect("run the doctor command")
+    };
+    let firecracker = diagnose("--driver=firecracker");
     assert_eq!(firecracker.status.code(), Some(1), "{firecracker:?}");
     let report = String::from_utf8_lossy(&firecracker.stdout);
     assert!(report.contains("firecracker: not usable"), "{report}");
@@ -101,7 +111,7 @@ fn doctor_reports_firecracker_unavailable_and_still_checks_libkrun() {
     );
     assert!(!report.contains("libkrun:"), "{report}");
 
-    let all = invoke(UNIFIED, &["doctor", "--driver=all"]);
+    let all = diagnose("--driver=all");
     let report = String::from_utf8_lossy(&all.stdout);
     assert!(report.contains("firecracker: not usable"), "{report}");
     assert!(report.contains("libkrun:"), "{report}");
@@ -123,7 +133,9 @@ fn unified_image_list_runs_with_native_context() {
     let directory = std::env::temp_dir().join(format!("ewe-cli-image-list-{}", std::process::id()));
     let output = Command::new(UNIFIED)
         .args(["image", "list"])
-        .env("EWE_SANDBOX_CACHE_DIR", &directory)
+        .env("EWE_SANDBOX_CACHE_DIR", directory.join("cache"))
+        .env("EWE_SANDBOX_STATE_DIR", directory.join("state"))
+        .env("EWE_SANDBOX_REGISTRY_DIR", directory.join("registry"))
         .output()
         .expect("the sandbox executable starts");
     if directory.exists() {
@@ -147,9 +159,24 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     use foundation_sandbox::shared::{images::ImageManifest, spec::GuestArch};
     use sha2::{Digest as _, Sha256};
 
-    let cache = crate::image_directory::TempDir::new("image-verify");
+    let cache = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR"))
+        .expect("create the image verification directory");
     let key = "0123456789abcdef0123456789abcdef";
-    let image = cache.path().join("images/store").join(key);
+    let command = || {
+        let mut command = Command::new(UNIFIED);
+        command
+            .env("EWE_SANDBOX_CACHE_DIR", cache.path().join("cache"))
+            .env("EWE_SANDBOX_STATE_DIR", cache.path().join("state"))
+            .env("EWE_SANDBOX_REGISTRY_DIR", cache.path().join("registry"))
+            .env("EWE_SANDBOX_IMAGE_VERIFICATION", "manual");
+        command
+    };
+    let bound = command()
+        .args(["image", "list"])
+        .output()
+        .expect("bind fresh roots");
+    assert!(bound.status.success(), "{bound:?}");
+    let image = cache.path().join("cache/images/store").join(key);
     std::fs::create_dir_all(&image).expect("image directory");
     let disk = image.join("rootfs.ext4");
     std::fs::write(&disk, b"good").expect("valid image");
@@ -165,21 +192,22 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     )
     .expect("write manifest");
     let verify = || {
-        Command::new(UNIFIED)
+        command()
             .args(["image", "verify", key])
-            .env("EWE_SANDBOX_CACHE_DIR", cache.path())
-            .env("EWE_SANDBOX_IMAGE_VERIFICATION", "manual")
             .output()
             .expect("the sandbox executable starts")
     };
     let intact = verify();
     assert!(intact.status.success(), "{intact:?}");
-    assert!(String::from_utf8_lossy(&intact.stdout).contains("Verified image"));
+    assert_eq!(
+        String::from_utf8_lossy(&intact.stdout).trim(),
+        format!("Verified image {key}")
+    );
     std::fs::write(&disk, b"bad!").expect("same-length corruption");
     let corrupt = verify();
     assert_eq!(corrupt.status.code(), Some(125), "{corrupt:?}");
     assert!(
-        String::from_utf8_lossy(&corrupt.stderr).contains("hash"),
+        String::from_utf8_lossy(&corrupt.stderr).contains("artifact hash mismatch: expected"),
         "{corrupt:?}"
     );
 }
@@ -397,7 +425,7 @@ fn create_target_help_lists_execution_targets_and_connection_options() {
 
 #[cfg(feature = "deploy-cloudflare-cli")]
 #[test]
-fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
+fn personal_cloudflare_create_requires_an_owner_email_in_both_modes() {
     let project = std::env::temp_dir().join(format!("ewe-cf-default-{}", std::process::id()));
     std::fs::create_dir_all(&project).expect("create the empty project root");
     let project = project.to_str().expect("project path text");
@@ -412,10 +440,9 @@ fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
             project,
         ],
     );
-    assert!(!output.status.success());
+    assert_eq!(output.status.code(), Some(2));
     let error = String::from_utf8_lossy(&output.stderr);
-    assert!(!error.contains("--email"), "{error}");
-    assert!(!error.contains("both --name and --email"), "{error}");
+    assert!(error.contains("provisioning needs --email"), "{error}");
 
     let access = invoke(
         UNIFIED,
@@ -428,7 +455,134 @@ fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
         ],
     );
     assert_eq!(access.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&access.stderr).contains("--with-cf-access needs --email"));
+    assert!(String::from_utf8_lossy(&access.stderr).contains("provisioning needs --email"));
+}
+
+/// [Recover a failed container read](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn personal_cloudflare_recovery_requires_access_and_an_application_name() {
+    for arguments in [
+        vec![
+            "create",
+            "cloudflare",
+            "--name",
+            "alice",
+            "--confirm-container-prewrite-failure",
+            "application",
+        ],
+        vec![
+            "create",
+            "cloudflare",
+            "--name",
+            "alice",
+            "--with-cf-access",
+            "--confirm-container-prewrite-failure",
+        ],
+    ] {
+        let output = invoke(UNIFIED, &arguments);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            error.contains("--confirm-container-prewrite-failure"),
+            "{error}"
+        );
+    }
+
+    let output = invoke(
+        UNIFIED,
+        &[
+            "create",
+            "cloudflare",
+            "--name",
+            "alice",
+            "--with-cf-access",
+            "--confirm-container-prewrite-failure",
+            "application",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("provisioning needs --email"));
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn personal_creation_rejects_a_different_alias_before_provider_access() {
+    use foundation_context::Ctx;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::host_client::{
+        FileHostRegistry, HostEndpoint, HostIdentity, HostRegistration, HostRegistry,
+        RegisteredHost,
+    };
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+
+    let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let project = root.path().join("deploy/cf");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("personal.toml"),
+        r#"
+project = "fixture"
+access_team = "fixture"
+worker_upload = "unused.bin"
+[plan]
+bindings = []
+migrations = []
+containers = []
+routes = []
+secrets = []
+[plan.worker]
+name = "fixture"
+main = "index.js"
+compatibility_date = "2026-05-12"
+"#,
+    )
+    .unwrap();
+    let ctx = Ctx::host();
+    let files = NativeFs::new(root.path()).unwrap();
+    let registry = FileHostRegistry::new(&ctx, files);
+    let account = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let owner = "alice@example.test";
+    let host = PersonalHostKey::new(account, owner, "dev").unwrap();
+    crate::pool::block_on(registry.insert_host(RegisteredHost {
+        registration: HostRegistration {
+            name: "saved-dev".parse().unwrap(),
+            endpoint: HostEndpoint::CloudflareToken {
+                url: "https://dev.example.test".into(),
+                host,
+            },
+            credential: "unused".into(),
+        },
+        identity: HostIdentity::new([7; 32]),
+    }))
+    .unwrap();
+
+    let output = Command::new(UNIFIED)
+        .args([
+            "create",
+            "cloudflare",
+            "--name",
+            "dev",
+            "--host",
+            "different-dev",
+            "--email",
+            owner,
+            "--account-id",
+            account,
+            "--project-root",
+        ])
+        .arg(root.path())
+        .env("EWE_SANDBOX_CONFIG_DIR", root.path())
+        .env("EWE_SANDBOX_REGISTRY_DIR", root.path())
+        .env_remove("CLOUDFLARE_API_TOKEN")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(125));
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        error.contains("already has a different saved host alias"),
+        "{error}"
+    );
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -437,7 +591,7 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
     use clap::Parser as _;
     use foundation_sandbox::cli::sandbox::SandboxCli;
 
-    let email_without_access = SandboxCli::try_parse_from([
+    SandboxCli::try_parse_from([
         "ewe_sandbox",
         "create",
         "cloudflare",
@@ -445,12 +599,10 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
         "alice",
         "--email",
         "alice@example.com",
+        "--account-id",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     ])
-    .expect_err("--email needs --with-cf-access");
-    assert_eq!(
-        email_without_access.kind(),
-        clap::error::ErrorKind::MissingRequiredArgument
-    );
+    .expect("the token form with its owner and account override");
     SandboxCli::try_parse_from([
         "ewe_sandbox",
         "create",
@@ -462,8 +614,6 @@ fn cloudflare_access_is_opt_in_for_create_and_registration() {
         "alice@example.com",
     ])
     .expect("the Access form");
-    SandboxCli::try_parse_from(["ewe_sandbox", "create", "cloudflare", "--name", "alice"])
-        .expect("the token form");
 
     let missing_token = SandboxCli::try_parse_from([
         "ewe_sandbox",
@@ -686,20 +836,41 @@ fn hosts_add_rejects_mixed_registration_modes() {
     }
 }
 
+/// See the [local server log guide](../../docs/guides/how-to-run-local-sandboxes.md).
 #[test]
 fn serve_opens_private_logs_for_startup_failures_and_appends_on_restart() {
-    let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!(".cli-serve-log-{}", std::process::id()));
-    std::fs::create_dir_all(&home).expect("create a clean home");
-    let overridden = home.join("override");
-    for (directory, explicit) in [(home.join("config/ewe_sandbox"), false), (overridden, true)] {
+    let home = tempfile::Builder::new()
+        .prefix(".cli-serve-log-")
+        .tempdir_in(env!("CARGO_MANIFEST_DIR"))
+        .expect("create a private test home");
+    let runtime = tempfile::Builder::new()
+        .prefix("runtime-")
+        .tempdir_in(home.path())
+        .expect("create a private runtime directory");
+    let home_path = home.path();
+    let overridden = home_path.join("override");
+    for (directory, explicit) in [
+        (home_path.join("config/ewe_sandbox"), false),
+        (overridden, true),
+    ] {
         for level in ["DEBUG", "trace"] {
             let mut command = Command::new(UNIFIED);
             command
                 .args(["serve", "--listen", "invalid", "--log-level", level])
-                .env("HOME", &home)
-                .env("USERPROFILE", &home)
-                .env_remove("EWE_SANDBOX_CONFIG_DIR");
+                .env("HOME", home_path)
+                .env("USERPROFILE", home_path)
+                .env("XDG_RUNTIME_DIR", runtime.path());
+            for variable in [
+                "EWE_SANDBOX_CONFIG_DIR",
+                "EWE_SANDBOX_STATE_DIR",
+                "EWE_SANDBOX_CACHE_DIR",
+                "EWE_SANDBOX_REGISTRY_DIR",
+                "XDG_CACHE_HOME",
+                "XDG_CONFIG_HOME",
+                "LOCALAPPDATA",
+            ] {
+                command.env_remove(variable);
+            }
             if explicit {
                 command.env("EWE_SANDBOX_CONFIG_DIR", &directory);
             }
@@ -719,7 +890,6 @@ fn serve_opens_private_logs_for_startup_failures_and_appends_on_restart() {
             );
         }
     }
-    std::fs::remove_dir_all(home).expect("remove the test home");
 }
 
 #[cfg(all(unix, feature = "operator-cli"))]
@@ -1386,7 +1556,12 @@ fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
             HostEndpoint::CloudflarePersonal {
                 url: url.clone(),
                 session: PersonalHostSession {
-                    host: PersonalHostKey::new("personal", "owner@example.test").unwrap(),
+                    host: PersonalHostKey::new(
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "owner@example.test",
+                        "personal",
+                    )
+                    .unwrap(),
                     signed_in_email: "owner@example.test".into(),
                     application: "application".into(),
                     audience: "audience".into(),

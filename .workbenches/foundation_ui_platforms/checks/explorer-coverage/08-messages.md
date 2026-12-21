@@ -2,11 +2,12 @@
 
 # 08 Recover a message
 
-[Story](../../stories/08-edit/STORY.md) · [Catalog outcomes](../../stories/08-edit/catalog.md) · [Approved layouts](../../design/component-explorer.md)
+[Story](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/STORY.md) · [Catalog outcomes](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/catalog.md) · [Approved layouts](../../design/component-explorer.md)
 
-[Feature 01-outcome](../../stories/08-edit/features/01-outcome.md) · [Plan 01-outcome](../../stories/08-edit/plans/01-outcome.md)
+[Feature 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/features/01-outcome.md) · [Plan 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/08-edit/plans/01-outcome.md)
 
-Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509). Match each assertion to a row before closing it.
+The [owned workflow migration](../explorer-test-migration/owned-outcomes.md) maps the current evidence.
+The original evidence is in the [family headless checks](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509). Match each assertion to a row before closing it.
 
 ## Panels
 
@@ -57,7 +58,10 @@ Catalog outcome. Retry once, remove the file and deliver the late result. The fi
 
 [Kit registration](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L75) · [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L63) · [Explorer key](../../../../backends/foundation_ui/examples/component_explorer/src/panels/reference.rs#L82).
 
-Catalog outcome. Tab to a reaction and activate it. Compare one action with the visible selected state.
+Compare the [ten Kit sections](../../stories/78-bubble/checks/04-acceptance/visuals.md) and the [interaction cases](../../stories/78-bubble/features/03-story.md#scenarios).
+The thumbs-up stays at two after activation. The sparkle stays at one. Reject a selected state and a Reset command.
+Show more reveals two additional sentences. Show less restores the opening line.
+Check the read tooltip and the failure details separately.
 
 **Needs audit.** Match current Explorer behavior to each matching reference case below.
 

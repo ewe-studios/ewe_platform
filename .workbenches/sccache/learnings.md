@@ -7,6 +7,7 @@
 | [L3](#l3) | An already activated Mise shell can keep its current wrapper. |
 | [L4](#l4) | Separate Cargo homes can produce separate cache keys. |
 | [L5](#l5) | Active builds can run in a worktree inside another worktree. |
+| [L6](#l6) | The storage root must be one variable, not a hard-coded path. |
 
 ## L1
 
@@ -37,3 +38,11 @@ Keep each compiler environment intact. The test measures reuse within each home.
 A prefix comparison deferred both a nested checkout and its idle parent.
 Select the longest registered checkout path that contains each active directory.
 Keep direct checks for builds under the worktree storage path.
+
+## L6
+
+The setup scripts hard-coded `/Volumes/MacSSD` in many places.
+One storage-root variable serves both the storage helper and the cache scripts.
+The variable is `EWE_STORAGE_ROOT`. Its default is `/Volumes/MacSSD` on macOS and `~/.worktrees` on Linux.
+The `.envrc` file exports the value for the current system.
+The `shlock` lock tool exists on macOS but not on Linux. A portable lock replaces it.

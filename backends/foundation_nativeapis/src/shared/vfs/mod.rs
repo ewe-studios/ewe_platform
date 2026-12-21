@@ -6,6 +6,9 @@
 // unchanged.
 pub use foundation_vfs::{async_traits, error, types};
 
+#[cfg(feature = "vfs-blob")]
+pub mod blob_delta;
+
 pub mod dynfs;
 pub mod exec_async;
 pub mod memory_delta;

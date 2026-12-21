@@ -16,7 +16,75 @@ use super::{
 /// The desktop renderer with a simulated window and a fixed viewport.
 pub struct HeadlessDesktop(TestAppWindow<Surface>, Rc<RefCell<Vec<String>>>);
 
+pub(super) type PaintedGrids = Rc<RefCell<BTreeMap<String, Vec<Bounds<Pixels>>>>>;
+
+pub(super) type EditorLines = RefCell<BTreeMap<String, Vec<(usize, usize, gpui::TextLayout)>>>;
+
+pub(super) type FindButtons = Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>;
+
 impl HeadlessDesktop {
+    /// Read the position of a Find button in the current frame.
+    #[must_use]
+    pub fn find_button(&self, label: &str) -> Option<Bounds<Pixels>> {
+        self.0
+            .read(|surface, _| surface.find_buttons.borrow().get(label).copied())
+    }
+
+    /// Read the current match number and the number of matches in an open search.
+    #[must_use]
+    pub fn editor_find_count(&self, name: &str) -> Option<(usize, usize)> {
+        self.0.read(|surface, _| {
+            let search = surface.editor_drafts.get(name)?.find.as_ref()?;
+            Some(search.count())
+        })
+    }
+
+    /// Select the word under the pointer through the window event dispatcher.
+    pub fn pointer_double_click(&mut self, position: gpui::Point<Pixels>) {
+        self.pointer_press(position);
+        self.pointer_release(position);
+        self.0.simulate_event(gpui::MouseDownEvent {
+            position,
+            button: gpui::MouseButton::Left,
+            modifiers: gpui::Modifiers::default(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        self.pointer_release(position);
+    }
+
+    /// Locate a document byte in the last layout. Folded lines have no text position.
+    #[must_use]
+    pub fn editor_position(&self, name: &str, offset: usize) -> Option<gpui::Point<Pixels>> {
+        self.0.read(|surface, _| {
+            let lines = surface.editor_lines.borrow();
+            let (start, _, layout) = lines
+                .get(name)?
+                .iter()
+                .find(|(start, end, _)| (*start..=*end).contains(&offset))?;
+            let mut point = layout.position_for_index(offset - start)?;
+            point.y += layout.line_height() / 2.;
+            Some(point)
+        })
+    }
+    /// Return the current appearance after the window applies the selected theme.
+    pub fn is_dark(&mut self) -> bool {
+        self.0.update(|surface, window, _| surface.is_dark(window))
+    }
+
+    /// Read the bounds of the dots painted behind a visible stack.
+    #[must_use]
+    pub fn painted_dots(&self, name: &str) -> Vec<Bounds<Pixels>> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_grids
+                .borrow()
+                .get(name)
+                .cloned()
+                .unwrap_or_default()
+        })
+    }
+
     /// Return the last painted path endpoints for a named mark.
     #[must_use]
     pub fn plot_mark_points(&self, plot: &str, mark: &str) -> Option<Vec<gpui::Point<Pixels>>> {
@@ -34,9 +102,7 @@ impl HeadlessDesktop {
     pub fn plot_guide_label(&self, plot: &str) -> Option<String> {
         self.0.read(|surface, _| {
             let choice = surface.plot_guides.get(plot)?;
-            named(surface.view.root(), &choice.name)?
-                .text()
-                .map(str::to_owned)
+            visible(surface, &choice.name)?.text().map(str::to_owned)
         })
     }
 
@@ -141,6 +207,7 @@ impl HeadlessDesktop {
         );
         host.0.update(|surface, _, _| {
             surface.external_links = launch.external_links.clone();
+            surface.exports = launch.exports.clone();
         });
         if launch.reduce_motion {
             host.set_reduce_motion(true);
@@ -200,8 +267,14 @@ impl HeadlessDesktop {
     /// Read the disabled flag from the accessibility node of a rendered checkbox.
     #[must_use]
     pub fn checkbox_accessibility_disabled(&self, name: &str) -> Option<bool> {
+        self.checked_control_accessibility_disabled(name)
+    }
+
+    /// Read the disabled flag from a rendered checkbox or switch accessibility node.
+    #[must_use]
+    pub fn checked_control_accessibility_disabled(&self, name: &str) -> Option<bool> {
         self.0
-            .read(|surface, _| surface.checkbox_disabled.borrow().get(name).copied())
+            .read(|surface, _| surface.checked_control_disabled.borrow().get(name).copied())
     }
 
     /// Read the text painted in place of a named image that cannot load.
@@ -214,43 +287,36 @@ impl HeadlessDesktop {
     /// Read the current resource key for a named image.
     #[must_use]
     pub fn image_source(&self, name: &str) -> Option<String> {
-        self.0.read(|surface, _| {
-            named(surface.view.root(), name)?
-                .image_source()
-                .map(str::to_owned)
-        })
+        self.0
+            .read(|surface, _| visible(surface, name)?.image_source().map(str::to_owned))
     }
 
     /// Resolve one image key through the mounted view's configured registry.
     #[must_use]
     pub fn resolved_image_path(&self, name: &str) -> Option<Arc<std::path::Path>> {
-        self.0.read(|surface, _| {
-            image_path(
-                surface.image_paths.as_ref(),
-                named(surface.view.root(), name)?,
-            )
-        })
+        self.0
+            .read(|surface, _| image_path(surface.image_paths.as_ref(), visible(surface, name)?))
     }
 
     /// Return the current selected flag of a named row.
     #[must_use]
     pub fn selected_flag(&self, name: &str) -> Option<bool> {
         self.0
-            .read(|surface, _| named(surface.view.root(), name)?.tab_selected())
+            .read(|surface, _| visible(surface, name)?.tab_selected())
     }
 
     /// Return the checked state of a named choice control.
     #[must_use]
     pub fn checked_flag(&self, name: &str) -> Option<bool> {
         self.0
-            .read(|surface, _| named(surface.view.root(), name).map(DesktopNode::is_checked))
+            .read(|surface, _| visible(surface, name).map(DesktopNode::is_checked))
     }
 
     /// Read the native live priority assigned to a visible named region.
     #[must_use]
     pub fn live_priority(&self, name: &str) -> Option<accesskit::Live> {
         self.0.read(|surface, _| {
-            let node = named(surface.view.root(), name)?;
+            let node = visible(surface, name)?;
             let mut accessible = accesskit::Node::new(accesskit::Role::GenericContainer);
             node.apply_live_region_accessibility(&mut accessible)
                 .then(|| accessible.live())
@@ -318,11 +384,20 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Read the named text element's theme color for the active window appearance.
+    #[must_use]
+    pub fn named_text_color(&mut self, name: &str) -> Option<String> {
+        self.0.update(|surface, window, _| {
+            let node = visible(surface, name)?;
+            super::image::color(node, surface, surface.is_dark(window)).map(str::to_owned)
+        })
+    }
+
     /// Return the text of a visible named element.
     pub fn named_text(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, _, _| {
             surface
-                .display_text(named(surface.view.root(), name)?)
+                .display_text(visible(surface, name)?)
                 .map(str::to_owned)
         })
     }
@@ -330,7 +405,7 @@ impl HeadlessDesktop {
     /// Give focus to an enabled named control on the simulated platform.
     pub fn focus_named(&mut self, name: &str) -> bool {
         let focused = self.0.update(|surface, window, cx| {
-            let Some(id) = named(surface.view.root(), name)
+            let Some(id) = visible(surface, name)
                 .filter(|node| node.is_enabled())
                 .map(DesktopNode::id)
             else {
@@ -355,7 +430,7 @@ impl HeadlessDesktop {
     /// Run the current named tap action without moving focus to the control.
     pub fn invoke_named(&mut self, name: &str) -> bool {
         let invoked = self.0.update(|surface, window, cx| {
-            let Some((reference, event)) = named(surface.view.root(), name)
+            let Some((reference, event)) = visible(surface, name)
                 .and_then(DesktopNode::tap_action)
                 .map(|(reference, event)| (reference.to_owned(), event))
             else {
@@ -390,6 +465,12 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Return the angle in radians from the downward position of a named disclosure chevron.
+    #[must_use]
+    pub fn disclosure_angle(&self, name: &str) -> Option<f32> {
+        self.0.read(|surface, _| surface.disclosures.angle(name))
+    }
+
     /// Advance the simulated executor clock and draw the next frame.
     pub fn advance_animation(&mut self, elapsed: std::time::Duration) {
         let executor = self.0.read(|_, cx| cx.background_executor().clone());
@@ -413,14 +494,14 @@ impl HeadlessDesktop {
     #[must_use]
     pub fn named_value(&self, name: &str) -> Option<String> {
         self.0
-            .read(|surface, _| named(surface.view.root(), name)?.value().map(str::to_owned))
+            .read(|surface, _| visible(surface, name)?.value().map(str::to_owned))
     }
 
     /// Read the current native text edit, including an uncommitted draft.
     #[must_use]
     pub fn draft_value(&self, name: &str) -> Option<String> {
         self.0.read(|surface, _| {
-            let node = named(surface.view.root(), name)?;
+            let node = visible(surface, name)?;
             node.is_text_field().then(|| surface.input_value(node.id()))
         })
     }
@@ -429,7 +510,7 @@ impl HeadlessDesktop {
     #[must_use]
     pub fn named_expanded(&self, name: &str) -> Option<bool> {
         self.0
-            .read(|surface, _| named(surface.view.root(), name)?.expanded_state())
+            .read(|surface, _| visible(surface, name)?.expanded_state())
     }
 
     /// Start a pointer gesture in the simulated window.
@@ -522,7 +603,7 @@ impl HeadlessDesktop {
     /// Panics when the named viewport has no mounted scroll handle.
     pub fn scroll_to_offset(&mut self, name: &str, offset: Pixels) {
         self.0.update(|surface, _, cx| {
-            let node = named(surface.view.root(), name).expect("Named viewport");
+            let node = visible(surface, name).expect("Named viewport");
             let handle = surface
                 .scroll_handles
                 .get(&node.id())
@@ -566,8 +647,8 @@ impl HeadlessDesktop {
     /// Check whether a named focus row fits in the current scroll viewport.
     pub fn focus_row_is_visible(&mut self, name: &str) -> bool {
         self.0.read(|surface, _| {
-            let Some((region, row)) = named(surface.view.root(), name)
-                .and_then(|node| surface.view.focus_reveal_target(node.id()))
+            let Some((region, row)) =
+                visible(surface, name).and_then(|node| surface.view.focus_reveal_target(node.id()))
             else {
                 return false;
             };
@@ -584,14 +665,24 @@ impl HeadlessDesktop {
     }
 }
 
-fn named<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
-    if node.is_hidden() {
-        return None;
+fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
+    fn visit<'a>(
+        node: &'a DesktopNode,
+        name: &str,
+        hovered: Option<u32>,
+    ) -> Option<&'a DesktopNode> {
+        if node.is_hidden() {
+            return None;
+        }
+        if node.name() == Some(name) {
+            return Some(node);
+        }
+        node.children()
+            .iter()
+            .filter(|child| super::interactive::shown(node, child, hovered))
+            .find_map(|child| visit(child, name, hovered))
     }
-    if node.name() == Some(name) {
-        return Some(node);
-    }
-    node.children().iter().find_map(|child| named(child, name))
+    visit(surface.view.root(), name, surface.hovered_group)
 }
 
 pub(super) type MeasuredBounds = Rc<RefCell<BTreeMap<String, Bounds<Pixels>>>>;

@@ -153,3 +153,74 @@ The workspace still reports 17 Hickory findings through Deno [#139](https://gith
 The libSQL graph still reports one `h2`, two `rustls`, and five `rustls-webpki` findings.
 The two [workspace](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) and [linked operator](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081) Dependabot runs fail.
 The linked operator also retains nine `heapless` warnings tracked under [#2365](https://github.com/ewe-studios/ewe_platform/issues/2365).
+
+### Authentication integration for issue 2317
+
+The authentication check uses master `4b5cd5176` with the release updates.
+Revision `c857fd780` adds preset changes and leaves the package sources and locks unchanged.
+It retains the current key store and Cloudflare deployment code.
+The workspace check includes the interface owner's one-line test dependency update from `0c58bb8e7`.
+Apply that update with the authentication changes in the same integration.
+
+All 11 affected Cargo locks select only `foundation_auth` 0.0.20, `jwt-simple` 0.15.3 and `crypto-bigint` 0.7.12.
+The linked operators and Worker also select `foundation_connectrpc_auth` 0.0.3 and `foundation_deployment_cloudflare` 0.4.0.
+
+| Locked Cargo tree | Result on the Mac |
+| --- | --- |
+| Workspace authentication with the server test feature | Pass in the isolated integration copy |
+| Linked Linux operator for x86-64 and Arm64, with both GNU and musl libraries | All four pass |
+| WebAssembly Worker and sandbox demo | Both pass |
+| Seven other independent WebAssembly dependency trees | All pass |
+
+OpenSSL verifies the old Ed25519, P-256 and RSA token signatures.
+It also signs new messages and verifies each signature with the same keys.
+The Rust test `prior_signing_keys_verify_old_and_current_tokens` passes on macOS.
+It verifies old token claims, signs fresh tokens with the same keys and verifies their subject and scope.
+The check uses one build job.
+
+```sh
+cargo test --locked --profile uat -j 1 -p foundation_auth --features server-test --test foundation_auth_tests prior_signing_keys_verify_old_and_current_tokens
+```
+
+Keep [issue 2317](https://github.com/ewe-studios/ewe_platform/issues/2317) open until master passes verification.
+
+### Remaining reports for issue 447
+
+Cargo Audit 0.22.2 uses [RustSec revision e38d1f9](https://github.com/RustSec/advisory-db/commit/e38d1f9528843c0beafa140dfd9f646e74728dec).
+No audited lock reports RUSTSEC-2026-0387.
+
+| Lock or target | Vulnerability reports | Remaining dependency |
+| --- | ---: | --- |
+| Workspace | 26 | Deno retains 17 Hickory reports. libSQL retains eight transport and certificate reports. One report concerns the curve library. |
+| Linked Linux operator on x86-64 | 1 | The only path to `curve25519-dalek` 4.1.3 uses `x25519-dalek` 2.0.1. |
+| Linked Linux operator on Arm64 | 0 | Both operator targets retain nine `heapless` warnings through `smoltcp` 0.12.0. |
+| Worker and demo | 0 each | Each lock retains two withdrawn versions and two `git2` warnings. |
+| Upstream Firecracker | 3 | The upstream lock selects `serde_json` 1.0.151. Both linked targets select 1.0.157. |
+
+[The curve advisory](https://rustsec.org/advisories/RUSTSEC-2026-0620.html) excludes the peer multiplication in `x25519-dalek`.
+For a dependency update, check `foundation_boringtun` with `x25519-dalek` 3.0.0 and `curve25519-dalek` 5.1.0.
+For [issue 2365](https://github.com/ewe-studios/ewe_platform/issues/2365), check both `foundation_nativeapis` and `foundation_wireguard` with `smoltcp` 0.14.0 and `heapless` 0.9.4.
+The Worker locks can test `pin-project-lite` 0.2.19 and `sha2` 0.11.3 to replace withdrawn versions.
+The Worker lock reaches `git2` through `fff-search`. The WebAssembly tree excludes this path.
+These candidates require separate compatibility checks.
+
+Cargo Audit lacks five upstream registry entries.
+Direct registry checks match all five checksums and show no withdrawals for those entries.
+The upstream lock retains four other withdrawn versions and a `rustix` warning.
+Both linked targets select `rustix` 1.1.6.
+Keep [issue 447](https://github.com/ewe-studios/ewe_platform/issues/447) open.
+
+## Clean operator resolution on 16 December 2026
+
+On macOS, a clean archive of `640170dce` lacks two manifests under `infrastructure/sandbox_firecracker_host/source`.
+Cargo metadata exits with status 101 at the local `vmm-sys-util` patch.
+The [operator update job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081) stops at the Firecracker manifest before it runs Cargo.
+
+After source preparation, the pinned commit, three patch digests and four upstream file digests match.
+The locked dependency trees resolve for both Linux processor targets.
+They select Firecracker 1.18.0, `rustls` 0.23.49 and `rustls-webpki` 0.103.16.
+The preparation step runs in the platform build. A clean dependency update still lacks those inputs. Issue #2577 remains open.
+
+The [workspace update job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) reached dependency resolution.
+The current root lock selects `glib` 0.22.11, `hickory-resolver` 0.25.2 and `libsql-sqlite3-parser` 0.13.0.
+A weekly version update cannot establish that the security update succeeds. Issue #447 remains open.

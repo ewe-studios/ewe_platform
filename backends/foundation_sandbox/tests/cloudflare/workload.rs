@@ -2,6 +2,7 @@
 //!
 //! The [deployment guide](../../docs/guides/how-to-deploy-a-remote-workload.md)
 //! describes the operator path.
+//! See the [rejected upload check](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,11 +21,11 @@ use foundation_sandbox::shared::{spec::GuestArch, Secret};
 use futures::{StreamExt as _, TryStreamExt as _};
 use sha2::{Digest as _, Sha256};
 
-use super::support::{block_on, simulated_ctx};
+use super::support::{block_on, simulated_ctx, Harness};
 
 const PYTHON_RECIPE: &[u8] = b"FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419\nCMD [\"python3\",\"server.py\"]\n";
 
-fn begin(bytes: &[u8]) -> WorkloadBegin {
+pub(super) fn begin(bytes: &[u8]) -> WorkloadBegin {
     WorkloadBegin {
         requirements: WorkloadRequirements {
             firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
@@ -137,6 +138,163 @@ fn disconnect_expires_the_receipt_and_its_written_parts() {
         assert_eq!(storage.keys(), Vec::<String>::new());
         assert!(slot.claim(&ctx, &caller).await.is_err());
     });
+}
+
+async fn paired_workload_slot(
+    h: &Harness,
+    limits: CloudflareWorkloadLimits,
+) -> (WorkloadSlot, WorkloadOwner) {
+    use foundation_sandbox::shared::cloudflare::storage::{WorkerBinding, WorkerDeploymentManager};
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    use foundation_storage::DeploymentStoreProvider;
+
+    let key = PersonalHostKey::new(&"a".repeat(32), "owner@example.test", "test").unwrap();
+    let input = format!("{}\0ewe-ph-{}", key.account(), &key.digest()[..56]);
+    let fingerprint = HostIdentity::new(Sha256::digest(input.as_bytes()).into());
+    let binding = WorkerBinding::verify(key.clone(), &fingerprint).unwrap();
+    let caller = WorkloadOwner::from_bearer(fingerprint, &Secret::new("caller"));
+    let manager = WorkerDeploymentManager::for_test(&h.ctx, &h.host, &binding);
+    let pair = manager.open(key).await.unwrap();
+    (pair.workload_slot(limits), caller)
+}
+
+#[test]
+fn paired_worker_removes_parts_after_rejected_transfers() {
+    let h = Harness::new_simulated(2170);
+    let limits = SandboxLimits::default().with_chunk_bytes(4);
+    let cases = [
+        (
+            b"headlarge".as_slice(),
+            vec![b"large".as_slice()],
+            "invalid size",
+        ),
+        (
+            b"headtail".as_slice(),
+            vec![b"fail".as_slice()],
+            "hash mismatch",
+        ),
+        (
+            b"headtail".as_slice(),
+            vec![],
+            "ended before its declared length",
+        ),
+        (
+            b"headtailmore".as_slice(),
+            vec![b"tail".as_slice(), b"more".as_slice()],
+            "allowed part count",
+        ),
+    ];
+
+    block_on(async {
+        let (slot, caller) = paired_workload_slot(
+            &h,
+            CloudflareWorkloadLimits {
+                max_parts: 2,
+                ..CloudflareWorkloadLimits::default()
+            },
+        )
+        .await;
+        let original_keys = h.storage.keys();
+        for (archive, tail, reason) in cases {
+            let prefix = futures::stream::iter([Ok(WorkloadUpload::Chunk(b"head".to_vec()))]);
+            let remaining = futures::stream::once(async {
+                assert_eq!(
+                    h.storage.value("workload:part:0").as_deref(),
+                    Some(b"head".as_slice())
+                );
+                assert!(h.storage.value("workload:part:1").is_none());
+                assert!(h.storage.value("workload:receipt").is_some());
+                futures::stream::iter(
+                    tail.into_iter()
+                        .map(|part| Ok(WorkloadUpload::Chunk(part.to_vec()))),
+                )
+            })
+            .flatten();
+            let error = slot
+                .stage(
+                    &h.ctx,
+                    caller.clone(),
+                    begin(archive),
+                    prefix.chain(remaining),
+                    &limits,
+                )
+                .await
+                .unwrap_err();
+            assert!(error.to_string().contains(reason), "{error}");
+            assert_eq!(h.storage.keys(), original_keys);
+            assert!(slot.claim(&h.ctx, &caller).await.is_err());
+        }
+        assert_paired_upload(&h.ctx, &slot, &caller, &limits).await;
+    });
+}
+
+#[test]
+fn paired_worker_expires_parts_after_a_disconnected_transfer() {
+    let h = Harness::new_simulated(2171);
+    let lifetime = Duration::from_secs(2);
+    let limits = SandboxLimits::default();
+    block_on(async {
+        let (slot, caller) = paired_workload_slot(
+            &h,
+            CloudflareWorkloadLimits {
+                receipt_lifetime: lifetime,
+                ..CloudflareWorkloadLimits::default()
+            },
+        )
+        .await;
+        let original_keys = h.storage.keys();
+        let interrupted = futures::stream::iter([Ok(WorkloadUpload::Chunk(b"head".to_vec()))])
+            .chain(futures::stream::pending());
+        let mut stage = Box::pin(slot.stage(
+            &h.ctx,
+            caller.clone(),
+            begin(b"headtail"),
+            interrupted,
+            &limits,
+        ));
+        assert!(futures::poll!(&mut stage).is_pending());
+        drop(stage);
+        assert!(h.alarm.value().is_some());
+        assert_eq!(
+            h.storage.value("workload:part:0").as_deref(),
+            Some(b"head".as_slice())
+        );
+        assert!(slot.claim(&h.ctx, &caller).await.is_err());
+        let elapsed = lifetime + Duration::from_millis(1);
+        h.clock.advance(elapsed);
+        h.clock.advance_wall(elapsed);
+        slot.expire(&h.ctx).await.unwrap();
+        assert_eq!(h.storage.keys(), original_keys);
+        assert!(slot.claim(&h.ctx, &caller).await.is_err());
+        assert_paired_upload(&h.ctx, &slot, &caller, &limits).await;
+    });
+}
+
+async fn assert_paired_upload(
+    ctx: &foundation_context::Ctx,
+    slot: &WorkloadSlot,
+    caller: &WorkloadOwner,
+    limits: &SandboxLimits,
+) {
+    let parts = [b"head".to_vec(), b"tail".to_vec()];
+    slot.stage(
+        ctx,
+        caller.clone(),
+        begin(b"headtail"),
+        futures::stream::iter(
+            parts
+                .clone()
+                .into_iter()
+                .map(|part| Ok(WorkloadUpload::Chunk(part))),
+        ),
+        limits,
+    )
+    .await
+    .unwrap();
+    let ClaimedWorkload::Activate { bytes, .. } = slot.claim(ctx, caller).await.unwrap() else {
+        panic!("the valid replacement upload must become available for activation");
+    };
+    assert_eq!(bytes.try_collect::<Vec<_>>().await.unwrap(), parts);
 }
 
 #[test]
@@ -403,5 +561,442 @@ fn access_owner_stays_bound_after_the_upload_expires() {
         }
         reopened.bind_owner(&renewed).await.unwrap();
         assert_eq!(storage.keys(), ["workload:owner"]);
+    });
+}
+
+#[derive(Default)]
+struct CancelOnReceiptRead {
+    storage: MemoryDoStorage,
+    armed: std::sync::atomic::AtomicBool,
+    cancel: foundation_connectrpc::CancelSignal,
+}
+
+#[async_trait::async_trait]
+impl foundation_db::BlobStore for CancelOnReceiptRead {
+    async fn get_blob(&self, key: &str) -> Result<Option<Vec<u8>>, foundation_db::StorageError> {
+        let value = self.storage.get_blob(key).await?;
+        if key == "workload:receipt" && self.armed.swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            self.cancel.cancel();
+        }
+        Ok(value)
+    }
+
+    async fn put_blob(&self, key: &str, value: &[u8]) -> Result<(), foundation_db::StorageError> {
+        self.storage.put_blob(key, value).await
+    }
+
+    async fn delete_blob(&self, key: &str) -> Result<(), foundation_db::StorageError> {
+        self.storage.delete_blob(key).await
+    }
+
+    async fn blob_exists(&self, key: &str) -> Result<bool, foundation_db::StorageError> {
+        self.storage.blob_exists(key).await
+    }
+}
+
+#[test]
+fn cancellation_during_receipt_read_does_not_claim_the_archive() {
+    use foundation_sandbox::shared::error::SandboxError;
+
+    let (ctx, _) = simulated_ctx(617);
+    let storage = Arc::new(CancelOnReceiptRead::default());
+    let slot = WorkloadSlot::new(
+        storage.clone(),
+        Arc::new(FakeAlarm::new()),
+        CloudflareWorkloadLimits::default(),
+    );
+    let caller = owner(1, "caller");
+    block_on(async {
+        slot.stage(
+            &ctx,
+            caller.clone(),
+            begin(b"data"),
+            futures::stream::iter([Ok(WorkloadUpload::Chunk(b"data".to_vec()))]),
+            &SandboxLimits::default(),
+        )
+        .await
+        .unwrap();
+        let staged = storage.storage.value("workload:receipt").unwrap();
+        storage
+            .armed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let outcome = slot
+            .claim_for_activation(&ctx, &caller, Duration::from_secs(20), || {
+                if storage.cancel.is_canceled() {
+                    return Err(SandboxError::StreamLost.into());
+                }
+                Ok(())
+            })
+            .await;
+        assert!(
+            matches!(outcome, Err(error) if matches!(error.current_context(), SandboxError::StreamLost))
+        );
+        assert_eq!(storage.storage.value("workload:receipt"), Some(staged));
+        assert!(matches!(
+            slot.claim_for_activation(&ctx, &caller, Duration::from_secs(20), || Ok(()))
+                .await
+                .unwrap(),
+            ClaimedWorkload::Activate { .. },
+        ));
+    });
+}
+
+#[test]
+fn late_admission_preserves_execution_budget_and_complete_retention() {
+    let (ctx, clock) = simulated_ctx(618);
+    let storage = Arc::new(MemoryDoStorage::new());
+    let slot = WorkloadSlot::new(
+        storage.clone(),
+        Arc::new(FakeAlarm::new()),
+        CloudflareWorkloadLimits {
+            receipt_lifetime: Duration::from_secs(2),
+            ..CloudflareWorkloadLimits::default()
+        },
+    );
+    let caller = owner(1, "caller");
+    let advance = |seconds| {
+        clock.advance(Duration::from_secs(seconds));
+        clock.advance_wall(Duration::from_secs(seconds));
+    };
+    block_on(async {
+        slot.stage(
+            &ctx,
+            caller.clone(),
+            begin(b"data"),
+            futures::stream::iter([Ok(WorkloadUpload::Chunk(b"data".to_vec()))]),
+            &SandboxLimits::default(),
+        )
+        .await
+        .unwrap();
+        advance(1);
+        let ClaimedWorkload::Activate { bytes, .. } = slot
+            .claim_for_activation(&ctx, &caller, Duration::from_secs(10), || Ok(()))
+            .await
+            .unwrap()
+        else {
+            panic!("the late valid receipt must still activate once");
+        };
+        advance(2);
+        assert!(slot.expired_activation(&ctx).await.unwrap().is_none());
+        assert!(!slot.expire(&ctx).await.unwrap());
+        assert_eq!(
+            bytes.try_collect::<Vec<_>>().await.unwrap(),
+            [b"data".to_vec()]
+        );
+        advance(9);
+        assert!(slot.expired_activation(&ctx).await.unwrap().is_some());
+
+        // A completed selection can still publish its result while it owns the activation lock.
+        let result = WorkloadResult {
+            id: "1a2b3c4d5e6f".parse().unwrap(),
+            service_address: None,
+        };
+        slot.complete(&ctx, &caller, result.clone()).await.unwrap();
+        advance(1);
+        assert!(matches!(
+            slot.claim_for_activation(&ctx, &caller, Duration::from_secs(10), || panic!("completed readback must not claim"))
+                .await
+                .unwrap(),
+            ClaimedWorkload::Complete(saved) if saved == result,
+        ));
+        advance(2);
+        assert!(!slot.expire(&ctx).await.unwrap());
+        assert_eq!(storage.keys(), Vec::<String>::new());
+        assert!(slot.claim(&ctx, &caller).await.is_err());
+    });
+}
+
+#[test]
+fn workload_alarm_keeps_the_earlier_deadline_without_rewriting_container_expiry() {
+    use foundation_connectrpc::CancelSignal;
+    const PENDING_CREATE_KEY: &str = "pending_create_expiry_ms";
+
+    let h = super::support::Harness::new_simulated(619);
+    let control = super::support::planner(&h, Some(h.id()));
+    block_on(async {
+        control
+            .arm_create_expiry(CancelSignal::default())
+            .await
+            .unwrap();
+        let stored = h.storage.value(PENDING_CREATE_KEY).unwrap();
+        let container_deadline = u64::from_le_bytes(stored.as_slice().try_into().unwrap());
+        for receipt_expiry in [container_deadline - 1, container_deadline + 1] {
+            control
+                .arm_workload_create_expiry(CancelSignal::default(), receipt_expiry)
+                .await
+                .unwrap();
+            assert_eq!(
+                h.alarm.value(),
+                Some(receipt_expiry.min(container_deadline))
+            );
+            assert_eq!(h.storage.value(PENDING_CREATE_KEY).as_ref(), Some(&stored));
+        }
+    });
+}
+
+/// See the [Cloudflare activation guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects).
+#[test]
+fn reopened_slot_rejects_a_second_claim_and_returns_the_saved_result_to_the_owner() {
+    use foundation_sandbox::shared::error::SandboxError;
+
+    let (ctx, _) = simulated_ctx(619);
+    let storage = Arc::new(MemoryDoStorage::new());
+    let open = || {
+        WorkloadSlot::new(
+            storage.clone(),
+            Arc::new(FakeAlarm::new()),
+            CloudflareWorkloadLimits::default(),
+        )
+    };
+    let caller = owner(1, "owner");
+    let foreign_caller = owner(1, "foreign");
+    let foreign_project = owner(2, "owner");
+    let result = WorkloadResult {
+        id: "1a2b3c4d5e6f".parse().unwrap(),
+        service_address: None,
+    };
+
+    block_on(async {
+        let original = open();
+        original
+            .stage(
+                &ctx,
+                caller.clone(),
+                begin(b"archive"),
+                futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]),
+                &SandboxLimits::default(),
+            )
+            .await
+            .unwrap();
+        let budget = Duration::from_secs(10);
+        let ClaimedWorkload::Activate { bytes, .. } = original
+            .claim_for_activation(&ctx, &caller, budget, || Ok(()))
+            .await
+            .unwrap()
+        else {
+            panic!("the verified upload must grant its first claim");
+        };
+
+        let reopened = open();
+        let duplicate = reopened
+            .claim_for_activation(&ctx, &caller, budget, || {
+                panic!("a second claim must not run")
+            })
+            .await;
+        assert!(
+            matches!(duplicate, Err(error) if matches!(error.current_context(), SandboxError::InvalidSpec { .. }))
+        );
+        assert_eq!(
+            bytes.try_collect::<Vec<_>>().await.unwrap(),
+            [b"archive".to_vec()]
+        );
+
+        original
+            .complete(&ctx, &caller, result.clone())
+            .await
+            .unwrap();
+        drop(original);
+        drop(reopened);
+
+        let completed = open();
+        for foreign in [&foreign_caller, &foreign_project] {
+            let replay = completed
+                .claim_for_activation(&ctx, foreign, budget, || {
+                    panic!("foreign claims must not run")
+                })
+                .await;
+            assert!(
+                matches!(replay, Err(error) if matches!(error.current_context(), SandboxError::Unauthorized))
+            );
+        }
+        let ClaimedWorkload::Complete(saved) = completed
+            .claim_for_activation(&ctx, &caller, budget, || {
+                panic!("readback must not claim again")
+            })
+            .await
+            .unwrap()
+        else {
+            panic!("the owner must receive the saved result instead of the upload");
+        };
+        assert_eq!(saved, result);
+    });
+}
+
+/// See the [Cloudflare activation guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects).
+#[test]
+fn reopened_slot_rejects_replay_after_activation_aborts() {
+    use foundation_sandbox::shared::error::SandboxError;
+
+    let (ctx, _) = simulated_ctx(620);
+    let storage = Arc::new(MemoryDoStorage::new());
+    let open = || {
+        WorkloadSlot::new(
+            storage.clone(),
+            Arc::new(FakeAlarm::new()),
+            CloudflareWorkloadLimits::default(),
+        )
+    };
+    let caller = owner(1, "owner");
+
+    block_on(async {
+        let original = open();
+        original
+            .stage(
+                &ctx,
+                caller.clone(),
+                begin(b"archive"),
+                futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]),
+                &SandboxLimits::default(),
+            )
+            .await
+            .unwrap();
+        let budget = Duration::from_secs(10);
+        assert!(matches!(
+            original
+                .claim_for_activation(&ctx, &caller, budget, || Ok(()))
+                .await
+                .unwrap(),
+            ClaimedWorkload::Activate { .. }
+        ));
+        original.abort(&caller).await.unwrap();
+        drop(original);
+
+        assert_eq!(storage.keys(), Vec::<String>::new());
+        let replay = open()
+            .claim_for_activation(&ctx, &caller, budget, || {
+                panic!("an aborted claim must not run again")
+            })
+            .await;
+        assert!(
+            matches!(replay, Err(error) if matches!(error.current_context(), SandboxError::Unauthorized))
+        );
+    });
+}
+
+// See ../../docs/guides/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt.
+#[test]
+fn receipt_history_retains_the_owner_and_result_after_cleanup_and_reopen() {
+    use foundation_sandbox::shared::guest_deploy::WorkloadStatus;
+
+    let h = Harness::new_simulated(2578);
+    let policy = CloudflareWorkloadLimits {
+        receipt_lifetime: Duration::from_secs(2),
+        ..CloudflareWorkloadLimits::default()
+    };
+    let limits = SandboxLimits::default();
+    let id = "0123456789ab".parse().unwrap();
+    let result = WorkloadResult {
+        id: "111111111111".parse().unwrap(),
+        service_address: None,
+    };
+    block_on(async {
+        let (first, caller) = paired_workload_slot(&h, policy.clone()).await;
+        let (second, _) = paired_workload_slot(&h, policy.clone()).await;
+        let issue = async |slot: &WorkloadSlot| {
+            slot.stage_receipt(
+                &h.ctx,
+                &id,
+                caller.clone(),
+                begin(b"archive"),
+                futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]),
+                &limits,
+            )
+            .await
+        };
+        let (a, b) = futures::join!(issue(&first), issue(&second));
+        assert!(
+            a.is_ok() ^ b.is_ok(),
+            "exactly one storage reservation wins"
+        );
+        let (reopened, _) = paired_workload_slot(&h, policy.clone()).await;
+        assert_eq!(
+            reopened
+                .receipt_status(&h.ctx, &id, &caller)
+                .await
+                .unwrap()
+                .0,
+            WorkloadStatus::Pending
+        );
+        assert!(matches!(
+            reopened.claim(&h.ctx, &caller).await.unwrap(),
+            ClaimedWorkload::Activate { .. }
+        ));
+        assert!(issue(&first).await.is_err());
+        reopened
+            .complete_receipt(&h.ctx, &id, &caller, result.clone())
+            .await
+            .unwrap();
+        h.clock.advance(Duration::from_secs(3));
+        h.clock.advance_wall(Duration::from_secs(3));
+        assert!(!reopened.expire(&h.ctx).await.unwrap());
+        let (after_expiry, _) = paired_workload_slot(&h, policy).await;
+        assert!(issue(&after_expiry).await.is_err());
+        assert!(after_expiry.claim(&h.ctx, &caller).await.is_err());
+        for _ in 0..2 {
+            assert_eq!(
+                after_expiry
+                    .receipt_status(&h.ctx, &id, &caller)
+                    .await
+                    .unwrap()
+                    .0,
+                WorkloadStatus::Ready(result.clone())
+            );
+        }
+        let foreign = owner(2, "foreign");
+        assert!(after_expiry
+            .receipt_status(&h.ctx, &id, &foreign)
+            .await
+            .is_err());
+        assert!(h
+            .storage
+            .keys()
+            .iter()
+            .all(|key| !key.starts_with("workload:part")));
+        assert_eq!(
+            h.storage
+                .keys()
+                .iter()
+                .filter(|key| key.starts_with("receipt-history:"))
+                .count(),
+            1
+        );
+    });
+}
+
+#[test]
+fn failed_transfer_keeps_the_receipt_identifier_reserved() {
+    let h = Harness::new_simulated(2579);
+    let policy = CloudflareWorkloadLimits::default();
+    let limits = SandboxLimits::default();
+    let id = "0123456789ab".parse().unwrap();
+    block_on(async {
+        let (slot, caller) = paired_workload_slot(&h, policy.clone()).await;
+        let corrupt = futures::stream::iter([Ok(WorkloadUpload::Chunk(b"invalid".to_vec()))]);
+        assert!(slot
+            .stage_receipt(
+                &h.ctx,
+                &id,
+                caller.clone(),
+                begin(b"archive"),
+                corrupt,
+                &limits
+            )
+            .await
+            .is_err());
+        assert_eq!(
+            h.storage
+                .keys()
+                .iter()
+                .filter(|key| key.starts_with("workload:"))
+                .count(),
+            0
+        );
+        let (reopened, _) = paired_workload_slot(&h, policy).await;
+        let valid = futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]);
+        assert!(reopened
+            .stage_receipt(&h.ctx, &id, caller, begin(b"archive"), valid, &limits)
+            .await
+            .is_err());
     });
 }

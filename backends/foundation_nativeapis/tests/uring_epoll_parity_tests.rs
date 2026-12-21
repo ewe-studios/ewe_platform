@@ -69,11 +69,11 @@ impl Selector for uring::Selector {
     }
 }
 
-/// Build one selector of each backend, or `None` when the kernel has no io_uring.
+/// Build one selector of each backend, or `None` when the kernel has no `io_uring`.
 ///
-/// The parity claim compares both backends, so a kernel without io_uring cannot
+/// The parity claim compares both backends, so a kernel without `io_uring` cannot
 /// make it. Skipping is correct on a developer machine, but CI sets
-/// `EWE_REQUIRE_IO_URING=1`, so a missing io_uring tier fails with a reason
+/// `EWE_REQUIRE_IO_URING=1`, so a missing `io_uring` tier fails with a reason
 /// instead of quietly dropping the suite.
 fn backends(what: &str) -> Option<Vec<Box<dyn Selector>>> {
     if common::io_uring_missing(what, common::Requires::IoUring) {
@@ -94,20 +94,31 @@ fn backends(what: &str) -> Option<Vec<Box<dyn Selector>>> {
 /// different readiness.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Flags {
-    readable: bool,
-    writable: bool,
-    read_closed: bool,
-    write_closed: bool,
+    read: Readiness,
+    write: Readiness,
     error: bool,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Readiness {
+    ready: bool,
+    closed: bool,
+}
+
+impl Readiness {
+    fn merge(self, other: Self) -> Self {
+        Self {
+            ready: self.ready || other.ready,
+            closed: self.closed || other.closed,
+        }
+    }
 }
 
 impl Flags {
     fn merge(self, other: Flags) -> Flags {
         Flags {
-            readable: self.readable || other.readable,
-            writable: self.writable || other.writable,
-            read_closed: self.read_closed || other.read_closed,
-            write_closed: self.write_closed || other.write_closed,
+            read: self.read.merge(other.read),
+            write: self.write.merge(other.write),
             error: self.error || other.error,
         }
     }
@@ -124,10 +135,14 @@ fn drain_once(sel: &dyn Selector, timeout: Option<Duration>) -> Observed {
     let mut observed = Observed::new();
     for event in events.iter() {
         let flags = Flags {
-            readable: event.is_readable(),
-            writable: event.is_writable(),
-            read_closed: event.is_read_closed(),
-            write_closed: event.is_write_closed(),
+            read: Readiness {
+                ready: event.is_readable(),
+                closed: event.is_read_closed(),
+            },
+            write: Readiness {
+                ready: event.is_writable(),
+                closed: event.is_write_closed(),
+            },
             error: event.is_error(),
         };
         let slot = observed.entry(event.token().0).or_default();
@@ -229,12 +244,12 @@ fn parity_readable_after_write() {
 
         let flags = sole_entry(&observed, sel, "a write");
         assert!(
-            flags.readable,
+            flags.read.ready,
             "{}: a written pipe must be readable",
             sel.name()
         );
         assert!(
-            !flags.read_closed,
+            !flags.read.closed,
             "{}: the write end is still open",
             sel.name()
         );
@@ -319,7 +334,7 @@ fn parity_second_write_refires_after_drain() {
 
         let flags = sole_entry(&observed, sel, "a second write");
         assert!(
-            flags.readable,
+            flags.read.ready,
             "{}: a cleared registration must re-arm on the next edge",
             sel.name()
         );
@@ -349,7 +364,7 @@ fn parity_write_end_closed_mid_poll() {
 
         let flags = sole_entry(&observed, sel, "the write end closing");
         assert!(
-            flags.read_closed,
+            flags.read.closed,
             "{}: peer hangup must surface as read_closed, else a task loops on \
              a dead fd instead of seeing EOF; got {flags:?}",
             sel.name()
@@ -414,7 +429,7 @@ fn parity_drain_reports_every_ready_fd() {
             sel.name()
         );
         assert!(
-            observed.values().all(|f| f.readable),
+            observed.values().all(|f| f.read.ready),
             "{}: every written pipe must be readable, got {observed:?}",
             sel.name()
         );

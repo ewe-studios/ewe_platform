@@ -38,6 +38,27 @@ A fresh installation keeps sandbox data under `$HOME/config/ewe_sandbox`.
 For installation as root, use a home owned by root under directories that root controls.
 Use the same home for the subsequent driver checks and boots.
 
+For the public release, use the signed Linux operator from version 0.0.10 with its published catalog.
+
+```sh
+ewe_sandbox install --driver firecracker
+```
+
+On Dark Tower Linux AMD64, the command reports installed release assets and exits successfully.
+On 16 December 2026, a first installation of version 0.0.10 took 462 seconds on this host.
+The command downloads and extracts the agent disk before the final success message.
+Wait for the command to exit with status zero. A fixed 150-second limit can stop a first installation too early.
+The installed agent disk and kernel match the signed catalog archives.
+A guest boot also needs the administrator’s jail configuration, including `EWE_SANDBOX_JAIL_ROOT`.
+The local check stops before guest startup without this setting.
+The [hosted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) verifies the installed agent separately.
+
+The public quickstart uses a root-owned package parent with mode `0755`.
+It uses separate private runtime home and jail directories with mode `0700`.
+The published operator passes its version and Firecracker doctor checks.
+The Docker sample prints `hello`. The jailed Firecracker sample prints `Hello from the sandbox.`
+[Public Linux quickstart verification](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774)
+
 A repeat installation keeps the verified artifacts. Retain them for later sandboxes.
 To verify a boot on a Linux execution host with Firecracker, run:
 
@@ -47,6 +68,7 @@ ewe_sandbox run --driver firecracker --image ewe/alpine:3.22.8 \
 ```
 
 The guest prints `6.1.155` and `3.22.8`. The one-shot command stops the guest on exit.
+On 16 December 2026, the signed operator prints both versions with networking disabled on Dark Tower Linux.
 For the recorded named-host workflow, use the create, execute, and stop commands in the next guide.
 
 Use these same artifact names in the [Mac-to-Linux named two-driver guide](how-to-run-two-drivers-from-macos.md).
@@ -86,6 +108,116 @@ A standalone `ewe_sandbox` from a compatible release can also fetch the signed o
 Run `ewe_sandbox install` from the standalone operator.
 The executable verifies the archive and copies the firmware into private storage.
 The [loopback release check](../../tests/install/private_runtime_download.py) exercises this path on Apple Silicon.
+
+### Install the local signed version 0.0.11 package
+
+Use an Apple Silicon Mac with OpenSSL 3.5 or later.
+Work from the staged release directory. Keep the archive, manifest, signature, installer, and trusted release public key together.
+
+```sh
+profile=$(mktemp -d)
+SHELL=/bin/zsh ZDOTDIR="$profile" bash ./install-release.sh \
+  --tag agent_sandbox-v0.0.11 \
+  --archive ./agent_sandbox-agent_sandbox-v0.0.11-aarch64-apple-darwin.tar.gz \
+  --download-only --package-dir "$profile/versions" --bin-dir "$profile/bin"
+"$profile/bin/ewe_sandbox" --version
+```
+
+The installer verifies the signature and archive. The operator prints `agent_sandbox 0.0.11`.
+Remove the temporary profile after the check. For runtime setup, use the operator and the matching staged catalog.
+
+On Apple M5 with macOS 27.2.1, installation passes with the production release key.
+The installed operator probes its packaged libkrun firmware. A changed archive fails verification.
+[Release trust and local installation](../../../../docs/release-signing.md#install-a-local-signed-archive)
+
+### Tagged macOS package verification
+
+The macOS Arm64 package from the tagged run passes its archive checksums and strict signature check.
+The test uses an Apple M5 with macOS 27.2.1 and a private home, configuration, and runtime.
+The operator uses the verified version 3 catalog and Arm64 archives from the same-source rehearsal.
+Keep those archives next to the catalog. Set its absolute path.
+
+```sh
+catalog=/path/to/staged/sandbox-release-catalog.json
+./bin/ewe_sandbox install --release-catalog "$catalog"
+./bin/ewe_sandbox install --driver libkrun --release-catalog "$catalog"
+```
+
+The default install selects static libkrun. Both repeats reuse the same runtime generation.
+The native Linux guest executable matches the checksum embedded in the tagged operator.
+After the extracted package moves, the standalone operator still passes `doctor --driver libkrun`.
+The staged Alpine guest prints `ready` and exits with networking disabled.
+Doctor reports the exact firmware path after the test moves the installed firmware.
+The standalone install restores the verified firmware in a new private generation.
+Doctor passes again. The staged Alpine guest prints `ready` after repair and exits.
+The test removes its private installation and leaves the system settings unchanged.
+
+These commands use staged guest and kernel archives. They do not verify installation from a published catalog.
+
+[Tagged package run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) · [Rehearsal catalog run](https://github.com/ewe-studios/ewe_platform/actions/runs/49611141049)
+
+### Staged macOS install with the version 6 catalog
+
+Use the tagged Arm64 operator and the version 6 catalog from the same production run.
+Keep the catalog checksum beside the catalog. Also stage both Arm64 guest archives, the libkrun kernel, and the libkrun agent preset disk.
+
+```sh
+catalog=/path/to/staged/sandbox-release-catalog.json
+./bin/ewe_sandbox install --driver libkrun --release-catalog "$catalog"
+./bin/ewe_sandbox doctor --driver libkrun
+```
+
+On Apple M5 with macOS 27.2.1, install succeeds from a fresh private profile and doctor reports `libkrun: ok`.
+The cached catalog matches the production catalog byte for byte.
+The cached Alpine and Python disks, agent preset disk, and libkrun kernel match their verified inputs.
+The embedded guest executable and private firmware also match the tagged package.
+The test removes the profile and staged copies after the check. [Production release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
+
+### Install the published version 6 release on macOS
+
+On the Apple Silicon host, use Bash, curl, Python 3 and OpenSSL 3.5 or later.
+
+```bash
+curl -fsSL https://ewe-studios.github.io/ewe-sandbox/install.sh | bash
+```
+
+Open a new terminal and check the operator and its local runtime.
+
+```sh
+ewe_sandbox --help
+ewe_sandbox doctor --driver libkrun
+```
+
+The installer verifies the [published release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) and prepares libkrun with the version 6 catalog.
+For an optional independent check, see [Release signing](../../../../docs/release-signing.md#install-order).
+
+On Apple M5 with macOS 27.2.1, the public install and a second operator install succeed in a fresh profile.
+Doctor reports `libkrun: ok`.
+The cached catalog and checksum match the published files byte for byte.
+The cached agent preset and firmware match the files used in the staged boot check.
+The test removes the disposable profile after the check.
+
+## Windows client
+
+Use the staged Windows x86-64 archive on the client.
+Keep the extracted operator in the package directory.
+Run these commands in PowerShell from that directory.
+
+```powershell
+.\bin\ewe_sandbox.exe --version
+.\bin\ewe_sandbox.exe install
+.\bin\ewe_sandbox.exe doctor
+.\bin\ewe_sandbox.exe install --driver libkrun
+.\bin\ewe_sandbox.exe doctor --driver libkrun
+```
+
+The tagged package prints version 0.0.10 on Dark Tower Windows Server 2022.
+The two install commands require a configured execution host and exit with status 1.
+Default doctor reports that Docker is unusable without a configured transport and exits with status 1.
+Explicit libkrun doctor requires a Linux or macOS build with libkrun support and exits with status 1.
+Default doctor creates empty state and records directories. The other disposable profiles stay empty.
+The test removes its profiles and restores the Windows guest to its stopped state.
+[Tagged release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
 
 ## Repeat the Linux artifact tests
 
@@ -131,9 +263,10 @@ Get `agent-rpc-worker.tar.gz` and its checksum from `sandbox-worker-archive` in 
 The catalog job checks the commit and tag. It rebuilds all seven preset entries and compares both manifests.
 A manual package run without `sandbox-preset-inputs` cannot verify the complete version 6 catalog.
 
-On 15 December 2026, five macOS handoff tests pass with simulated build commands.
-They cover separate Worker delivery, missing inputs, stale source records, manifest changes and Docker digest selection.
-The protected upload and installation still need verification on the release runners.
+On 15 December 2026, eight macOS handoff tests pass with simulated build commands and agent replies.
+They cover separate Worker delivery, missing inputs, stale source records, and manifest changes.
+They verify Docker digest selection and reject an index whose image digests differ from the producer digests.
+The tagged run passes the protected Worker upload and the staged Linux installation. [Production release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
 
 A stable Sandbox tag needs these repository settings:
 
@@ -172,7 +305,7 @@ One local staging upload completed on 14 December 2026.
 The image used source `570a25b7c9dec17cfca52b58b7384f33ff431dbd` and tag `staging-2321-570a25b7c9de-20261214`.
 The registry returned digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
 The protected environment holds a temporary login with a local deadline of 14 March 2027.
-This staging upload did not create a release or deploy a Worker. The version 6 catalog still needs verification.
+The local staging upload verifies only the registry push. The tagged run verifies the version 6 catalog separately.
 
 A manual branch run can build and inspect packages without registry credentials.
 It does not push an image or create a version 6 catalog.
@@ -181,6 +314,44 @@ The workflow keeps the Worker code archive separate from the container image.
 
 The draft release stays private until an owner approves publication.
 Do not install or publish an asset from a draft release.
+
+### Verify the installed agent preset
+
+On an AMD64 Linux execution host, use the installed preview operator and the complete staged version 6 catalog.
+Keep the verified Firecracker preset disk and the guest and kernel archives beside the catalog.
+From the source revision that produced the release, run these commands with the same operator home:
+
+```sh
+ewe_sandbox install --driver firecracker \
+  --release-catalog /srv/sandbox-release/sandbox-release-catalog.json
+ewe_sandbox run --driver firecracker --image ewe/agent-rpc:0.0.5 --read-only -- \
+  /bin/bash -c "$(cat ci/check_sandbox_preset_agent.sh)" release-agent-probe \
+  /usr/local/bin/ai_agentrpc 7443
+```
+
+Use the exact agent image name from the catalog if its version differs.
+The guest sends a capabilities request to the packaged agent on guest loopback.
+It prints `Installed agent returned release-probe-model.` and stops the service and guest.
+The command uses a simulated model credential. It does not contact a provider.
+The release workflow also checks the same request in each source container before it exports the preset disk.
+On Apple Silicon with macOS 27.2.1, the request passes against a native agent executable.
+On 16 December 2026 at 01:25:12 UTC, the installed AMD64 Firecracker guest returns `release-probe-model` over guest loopback.
+The job compares the cached catalog with the staged production version 6 catalog and confirms an exact match. [Linux release verification](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688)
+
+On Apple Silicon, use the [staged version 6 libkrun installation](#staged-macos-install-with-the-version-6-catalog).
+From the source of the tagged release, run these commands with the same private profile:
+
+```sh
+ewe_sandbox doctor --driver libkrun
+ewe_sandbox run --driver libkrun --image ewe/agent-rpc:0.0.5 --network none --read-only -- \
+  /bin/bash -c "$(cat ci/check_sandbox_preset_agent.sh)" release-agent-probe \
+  /usr/local/bin/ai_agentrpc 7443
+```
+
+On Apple M5 with macOS 27.2.1, doctor reports `libkrun: ok`.
+The tagged operator boots the verified Arm64 preset with networking disabled.
+The agent answers the capabilities request on guest loopback and the probe prints `Installed agent returned release-probe-model.`
+The service and guest stop after the check. [Production release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
 
 ### Install the signed preview package
 
@@ -210,3 +381,25 @@ cargo run --locked --profile uat -p foundation_ci -- attach-binaries \
 ```
 
 The version command test passes on Apple Silicon. It runs the installed operator entry point without starting the sandbox service.
+
+### Version 0.0.10 preview verification
+
+On Apple Silicon, the release signing script signs and verifies all 38 preview files from source `a69e6e61e`.
+It uses a disposable key. The production public key rejects the preview signature.
+On Dark Tower Linux AMD64, the offline installer verifies the archive with the preview key and reports `agent_sandbox 0.0.10`.
+The operator installs the Firecracker runtime and both AMD64 guest images from the staged version 3 catalog.
+The cached catalog matches the staged file byte for byte.
+
+The preview privileged installer rejected the root-owned mode 0555 filesystem root on Dark Tower.
+The [installer fix](https://github.com/ewe-studios/ewe_platform/issues/2532) accepts this mode for the Linux filesystem root ancestor.
+Controlled installation directories and all other ancestors still require root ownership and mode 0755.
+The 40 isolated installer checks pass on Dark Tower Linux AMD64. The verification keeps host permissions unchanged.
+A separate diagnostic starts a jailed guest with a verified copy of the operator. It reports kernel `6.1.155` and Alpine `3.22.8`.
+The tagged Linux job passes the privileged installation with a disposable signing key and boots the installed version 6 agent preset. [Linux release verification](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688)
+
+## Check jail input permissions
+
+Use the preview operator with the fix for #2617 on the Linux execution host.
+Use the signed version 0.0.10 guest assets and the Firecracker setup in this guide.
+Run the boot check from a shell with your usual file creation mask. The operator sets the required permissions on each new jail input.
+Dark Tower verifies Linux 6.1.155 and Alpine 3.22.8 with masks 077 and 022. The private jail directory keeps mode 0700.

@@ -2,11 +2,12 @@
 
 # 07 Dismiss a dialog
 
-[Story](../../stories/07-interrupt/STORY.md) · [Catalog outcomes](../../stories/07-interrupt/catalog.md) · [Approved layouts](../../design/component-explorer.md)
+[Story](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/STORY.md) · [Catalog outcomes](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/catalog.md) · [Approved layouts](../../design/component-explorer.md)
 
-[Feature 01-outcome](../../stories/07-interrupt/features/01-outcome.md) · [Plan 01-outcome-share](../../stories/07-interrupt/plans/01-outcome-share.md) · [Plan 01-outcome](../../stories/07-interrupt/plans/01-outcome.md)
+[Feature 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/features/01-outcome.md) · [Plan 01-outcome-share](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/plans/01-outcome-share.md) · [Plan 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/plans/01-outcome.md)
 
-Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509). Match each assertion to a row before closing it.
+The [owned workflow migration](../explorer-test-migration/owned-outcomes.md) maps the current evidence.
+The original evidence is in the [family headless checks](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/owned_outcomes.rs#L509). Match each assertion to a row before closing it.
 
 ## Panels
 
@@ -330,68 +331,61 @@ Catalog outcome. Trigger the same key twice and a different key once. Check one 
 
 Catalog outcome. Close the form and verify the trigger is focused. Open near a boundary and verify the body stays available.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Desktop results](../desktop-popover-review/progress.md) · [Source settings and differences](../desktop-popover-review/learnings.md)
 
-- [ ] **Default** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [popover_story.rs:244](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L244-L269)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `outline()` (2 sites). [popover_story.rs:249](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L249)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Popover` [popover_story.rs:249](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L249) · `Default Open` [popover_story.rs:265](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L265)
-- [ ] **Form** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [popover_story.rs:272](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L272-L287)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `outline()`. [popover_story.rs:278](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L278)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Popup Form` [popover_story.rs:278](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L278)
-- [ ] **List** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [popover_story.rs:290](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L290-L306)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `outline()`. [popover_story.rs:301](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L301)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Popup List` [popover_story.rs:301](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L301)
-- [ ] **Right click** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [popover_story.rs:309](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L309-L335)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `outline()`. [popover_story.rs:314](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L314)
-    - `primary()`. [popover_story.rs:323](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L323)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Right Click Popover` [popover_story.rs:314](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L314) · `Dismiss` [popover_story.rs:324](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L324)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [popover_story.rs:326](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L326)
-- [ ] **Custom style** (Needs audit). Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [popover_story.rs:338](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L338-L353)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `outline()`. [popover_story.rs:342](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L342)
-    - `rounded(cx.theme().radius.half())`. [popover_story.rs:349](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L349)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Style Popover` [popover_story.rs:342](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L342)
-- [ ] **Async submenu** (Needs audit). Run each supported input path. Check the named action, accepted state, disabled behavior, and resulting panel content. [popover_story.rs:356](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L356-L394)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `outline()`. [popover_story.rs:360](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L360)
-  - [ ] **Named choices.** Exercise each choice that is interactive. Record its selected value, dismissal, or disabled state.
-    - [ ] `Copy` (`menu`). [popover_story.rs:389](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L389)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Async Menu` [popover_story.rs:361](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L361) · `Loading...` [popover_story.rs:366](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L366)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - dynamic-label-or-id (2) [popover_story.rs:378](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L378)
-- [ ] **Boundary** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [popover_story.rs:397](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L397-L435)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `rounded(cx.theme().radius)`. [popover_story.rs:415](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L415)
-    - `small()`. [popover_story.rs:424](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L424)
-    - `outline()`. [popover_story.rs:424](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L424)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Open` [popover_story.rs:424](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L424)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - option-or-generator (3) [popover_story.rs:405](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L405)
-- [ ] **Anchor** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [popover_story.rs:438](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L438-L479)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `checked(self.arrow)`. [popover_story.rs:443](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L443)
-    - `small()`. [popover_story.rs:474](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L474)
-    - `outline()`. [popover_story.rs:474](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L474)
-  - [ ] **Label audit.** Resolve these names to distinct controls, states, or supporting text. Add a checkbox for each distinct behavior discovered.
-    - `Arrow` [popover_story.rs:442](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L442)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - dynamic-label-or-id (2) [popover_story.rs:440](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L440) · option-or-generator (2) [popover_story.rs:464](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L464)
-  - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_change` [popover_story.rs:444](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L444)
+The eight desktop tests pass in Local and signed Server modes on macOS.
+Each group remains open for visual and accessibility checks.
 
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
+- [ ] **Default**. Open the default content and return to each trigger. [popover_story.rs:244](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L244-L269)
+  - [x] Default Open shows its message on entry. Close has focus.
+  - [x] Escape returns focus to Default Open. Enter opens it again.
+  - [x] Click Popover. Read the greeting and measure the divider. Click Close and verify focus on Popover.
+  - [ ] Compare the two outlined triggers, text wrapping and divider with the reference.
+- [ ] **Form**. Keep the draft after dismissal. [popover_story.rs:272](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L272-L287)
+  - [x] Popup Form focuses the field. Type `keep` and press Escape. Focus returns to Popup Form.
+  - [x] Reopen with a click. The field contains `keep`. Submit closes the form and restores focus.
+  - [ ] Compare field spacing and the primary Submit button.
+- [ ] **List**. Find and confirm an item or cancel. [popover_story.rs:290](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L290-L306)
+  - [x] Popup List focuses search and exposes Item 0 through Item 9.
+  - [x] Scroll to Item 9. Click it and verify focus on Popup List.
+  - [x] Search for 7. Item 7 remains and Item 6 disappears. Enter closes the list.
+  - [x] Escape cancels and returns focus to Popup List.
+  - [ ] Compare the scroll area and check wheel and keyboard navigation.
+- [ ] **Right click**. Open the secondary action independently of the default popup. [popover_story.rs:309](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L309-L335)
+  - [x] A primary click on Right Click Popover leaves the popup closed.
+  - [x] A secondary click opens the greeting. Dismiss reports the result and returns focus.
+  - [x] Shift+F10 opens the same action. Escape restores focus.
+  - [ ] Check the primary Dismiss style and verify one spoken notification.
+- [ ] **Custom style**. Compare the painted popup surfaces. [popover_story.rs:338](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L338-L353)
+  - [x] Style Popover exposes the custom message. Its background differs and its corner radius decreases.
+  - [x] Escape restores focus to Style Popover.
+  - [ ] Compare the exact half radius, text contrast, padding and shadow in both themes.
+- [ ] **Async submenu**. Load three numbered choices and report the chosen action. [popover_story.rs:356](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L356-L394)
+  - [x] Click Copy. The menu closes and reports Copy.
+  - [x] Loading... cannot receive Enter. No loaded action appears at first.
+  - [x] Close during loading and reopen. The old timer cannot finish the new request.
+  - [x] Loaded Item 1 reports 1 and restores focus.
+  - [x] Loaded Item 2 reports 2 and restores focus.
+  - [x] Loaded Item 3 reports 3 and restores focus.
+  - [ ] Compare loading from menu opening with loading from submenu activation. Check the nested layout and separator.
+- [ ] **Boundary**. Compare two Open triggers at both window widths. [popover_story.rs:397](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L397-L435)
+  - [x] Without allows the popup to extend left of the pane while remaining inside the window.
+  - [x] With boundary keeps all four edges in the pane. Escape returns focus to the correct Open trigger.
+  - [ ] Compare the pane corners, small outlined controls and text wrapping.
+- [ ] **Anchor**. Place the popup at each trigger edge. [popover_story.rs:438](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L438-L479)
+  - [x] Arrow starts unchecked. One click enables the tip at every tested position.
+  - [x] TopLeft, TopCenter and TopRight open below their triggers.
+  - [x] LeftCenter opens to the right. RightCenter opens to the left.
+  - [x] BottomLeft, BottomCenter and BottomRight open above their triggers.
+  - [x] Verify edge alignment, tip position and focus after Escape for each trigger.
+  - [ ] Compare the arrow shape, small triggers and edge placement at narrow width.
 
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [x] **Panel source audit.** The [helpers](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/popover_story.rs#L55-L227) supply form focus, ten list rows and action feedback.
+  The menu exposes Copy and three numbered actions. The other registered actions have no separate menu entries.
+- [ ] Compare wide and narrow captures in light and dark themes. Check roles, reading order and spoken feedback.
+- [x] [Existing panel regression](../desktop-popover-review/progress.md#existing-panel-regression) verifies form presence after Open and removal after Close in both modes.
+- [x] Apply the replies to Reset and Back in both modes.
+- [ ] Verify the preview, values after Reset, and focus and scroll position after Back in both modes. Use the [finish rule](README.md#finish-rule).
 
 ### Progress
 
@@ -399,24 +393,24 @@ Catalog outcome. Close the form and verify the trigger is focused. Open near a b
 
 Catalog outcome. Start upload progress and compare the linear and radial values. Check that a cancellation changes the named status.
 
-**Needs audit.** Match current Explorer behavior to each matching reference case below.
+[Desktop results](../desktop-progress-review/progress.md) · [Source settings and differences](../desktop-progress-review/learnings.md)
 
-- [ ] **Upload** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [progress_story.rs:150](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L150-L192)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `rounded(cx.theme().radius_lg)`. [progress_story.rs:159](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L159)
-    - `loading(self.loading)`. [progress_story.rs:177](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L177)
-- [ ] **Circular** (Needs audit). Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [progress_story.rs:195](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L195-L240)
-  - [ ] **Source-setting audit.** Resolve the configuration expressions below to user-visible states or supporting details. Add independent outcome checks only for distinct behavior.
-    - `rounded(cx.theme().radius_lg)`. [progress_story.rs:205](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L205)
-    - `with_size(self.size)`. [progress_story.rs:209](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L209)
-    - `loading(self.loading)`. [progress_story.rs:211](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L211)
-  - [ ] **Helper and data audit.** Read each linked source range and follow its calls. Record each distinct runtime case and exclude support code.
-    - option-or-generator (1) [progress_story.rs:213](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L213)
-
-- [ ] **Panel-level audit.** Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source.
-  - 2 candidate sites. [progress_story.rs:119](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L119)
-
-- [ ] Verify the matching detail and preview states in Local and signed Server modes. Use the [finish rule](README.md#finish-rule).
+- [ ] **Upload**. [Upload source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L150-L194)
+  - [ ] Read the file name, transfer amount and estimate. Compare each percentage with Circular.
+  - [ ] Click Loading. Keep the upload percentage and show “Calculating…”. Change the percentage and exit loading.
+  - [ ] Compare the rounded border, bar geometry and repeating motion.
+- [ ] **Circular**. [Circular source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L195-L239)
+  - [ ] Read Analyzing project and the scanning description.
+  - [ ] Hide the percentage during loading. Show “Preparing analysis…”. Restore the current percentage after loading.
+  - [ ] Select XSmall, Small, Medium and Large. Check the selected option and fixed 80 pixel width.
+  - [ ] Compare the muted background, percentage placement and loading motion.
+- [ ] **Toolbar and catalog**. [Initial state, playback and options](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/progress_story.rs#L44-L149)
+  - [ ] Start at 25 percent and Medium. Select 0, 25, 75 and 100 percent and check each selection.
+  - [ ] Play from zero. Check two percent after 15 milliseconds and completion after 50 steps.
+  - [ ] Start at 60 percent. Cancel both indicators. Check cancellation and reset with a pending step.
+  - [ ] Change the preview and detail in Local and signed Server modes. Check the value after Back.
+  - [ ] Check focus, accessible names, roles, announcements and menu behavior.
+  - [ ] Compare both widths and themes under the [finish rule](README.md#finish-rule).
 
 ### Sheet
 

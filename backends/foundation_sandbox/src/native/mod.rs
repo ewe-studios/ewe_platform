@@ -56,6 +56,10 @@ pub mod operator;
 #[cfg(feature = "workload-client")]
 pub mod workload;
 
+/// Durable operation records and recovery for the native client.
+#[cfg(feature = "deployment-project-task")]
+pub mod task_history;
+
 /// The tools for a local or remote execution host.
 #[cfg(feature = "installer-runtime")]
 pub mod install;
@@ -76,6 +80,10 @@ pub mod libkrun;
 /// The record store on disk (feature 10).
 #[cfg(feature = "control")]
 pub mod record;
+
+/// Bind native sandbox records and files to the configured host.
+#[cfg(feature = "control")]
+pub mod storage;
 
 /// The tar reader and applier of an image unpack (feature 12). It is portable
 /// Unix code, so a test applies a tar to a temporary directory without root.

@@ -102,3 +102,45 @@ Both commands use nightly 2026-09-20, the locked dependency graph and offline mo
 The local run uses the shared `uat` target on Apple Silicon.
 The smoke test builds dynamic test libraries; no static libkrun archive was available.
 Keep #2132 open until the topic reaches master and the master profiles pass.
+
+## Package repair plan for 19 December 2026
+
+This proposal covers issues [#2632](https://github.com/ewe-studios/ewe_platform/issues/2632) and [#2633](https://github.com/ewe-studios/ewe_platform/issues/2633).
+The owner approves implementation on 19 December 2026. These changes have no visual interface or design assets.
+
+The [Worker check](https://github.com/ewe-studios/ewe_platform/actions/runs/50254630647/job/155001056216) and
+[sandbox check](https://github.com/ewe-studios/ewe_platform/actions/runs/50254630647/job/155001047513) fail on master at `677b68b5e`.
+A feature selects code at compile time. Each profile selects a set of features.
+
+### Worker repair
+
+1. Reproduce the unused helper warning without default features.
+2. Apply `#[cfg(feature = "entry")]` to `personal_host_key` in `infrastructure/sandbox_worker/src/lib.rs`.
+3. Keep the existing signature and the matching condition on `mod access`.
+4. Keep runtime owner checks and token handling unchanged.
+5. Run the WebAssembly build and strict Clippy checks for all configured Worker combinations.
+
+### Sandbox repair
+
+Use paths relative to `backends/foundation_sandbox`.
+
+1. Reproduce the missing `crate::pool` error in `tests/contract/message.rs`.
+2. Make the test executor available wherever the status test runs. Keep the test and its response assertion active.
+3. Rename the wake counter in `tests/control/service_create.rs` to distinguish it from the task waker.
+4. Extract the sandbox identifier lookup and storage steps from `open_bound` in `src/shared/cloudflare/control.rs`.
+5. Preserve the order of storage operations, error propagation and the public interface.
+6. Format only files that fail the package format check. Review the resulting changes separately.
+
+### Acceptance checks
+
+- Given a Worker without the entry feature, when Clippy checks it, then no unused helper remains.
+- Given a Worker with the entry feature, when the offline test runs, then each owner retains separate access.
+- Given the affected test profile, when the status test runs, then it still checks the unsupported operation response.
+- Given stored sandbox state, when the host reopens it, then it retains the same identifier.
+- Given a storage error, when the host opens the sandbox, then it returns the error.
+
+Use Dark Tower for Linux. Run the package checks from `ci/packages.toml` with the repository toolchain.
+Repeat the single-feature checks and every named profile, including the installer profile.
+Run the contract, creation stream and Cloudflare storage tests. Keep warnings fatal.
+Keep the local shared-account test change separate. Do not change the hosted workflow or skip checks.
+Verify both packages on the pull request and on master before closing either issue.

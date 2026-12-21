@@ -34,6 +34,9 @@ sequenceDiagram
 The host verifies the upload before it issues a receipt. Activation uses a separate response stream.
 
 - Issue a short-lived, opaque receipt after the host verifies the upload. Claim it once, atomically, before activation.
+- A receipt can identify an existing deployment for a read-only status check by its authenticated owner.
+- A status check must never start, retry or replace a deployment. Reject a second activation with the same receipt.
+- After acceptance, the host continues deployment if the caller stops waiting. Keep the host execution and stall limits in force.
 - Bind the receipt to the authenticated client credential and staged content. Require the same credential on both calls, including after reconnect.
 - Managed mutual Transport Layer Security (mTLS) exposes the trusted certificate fingerprint in the per-call principal. Display names can repeat.
 - Use a server-assigned identity for the validated bearer credential. Clients with the same configured token share that identity.
@@ -165,3 +168,30 @@ On clean guest hosts, install the staged catalog and build a project with only t
 Confirm Python reports version 3.12.16. Deploy the project through the ordinary authenticated route and verify its service response.
 This disk supports Linux virtual machine (VM) guests.
 [Official Python image tags](https://hub.docker.com/_/python/tags?name=3.12)
+
+## Permanent receipt history for issue 2578
+
+On 16 December 2026, the owner approves permanent receipt history in each control plane's `foundation_storage` repository.
+The native host and Cloudflare Worker use their existing verified storage pairs.
+Each host reserves a receipt identifier in durable storage before it issues the receipt.
+A repeated identifier cannot authorize another upload. An unavailable or corrupt record stops the operation.
+
+```mermaid
+flowchart TD
+    A[Verify the caller and upload] --> B{Reserve a new identifier}
+    B -->|Collision or storage error| C[Reject and clean up the new upload]
+    B -->|Success| D[Issue one short-lived receipt]
+    D --> E{Claim once before expiry}
+    E -->|Success| F[Activate once]
+    E -->|Expired or already used| G[Reject activation]
+    F --> H[Owner can read status]
+    H --> H
+```
+
+The permanent record prevents reuse. It does not extend the activation lifetime.
+
+- Retain the identifier or its digest after consumption, failure, expiry, cleanup and restart.
+- Store only the minimum information for uniqueness and authorized status lookup. Never store raw credentials or upload bodies in the history.
+- Preserve the existing receipt format and caller checks. A read must never start or resume a workload.
+- Force identifier collisions after claim, expiry and restart. Verify one winner under concurrent issuance.
+- Verify that a different owner cannot read status. Verify that a stopped workload remains stopped.

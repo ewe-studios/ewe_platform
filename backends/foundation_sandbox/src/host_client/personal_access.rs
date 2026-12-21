@@ -2,7 +2,7 @@
 
 use super::{HostCredentialStore, HostCredentials, HostEndpoint, NamedHostError};
 use crate::shared::managed_oauth::{AccessClient, AccessGrant, AccessOAuthError};
-use crate::shared::personal_host::PersonalHostSession;
+use crate::shared::personal_host::{PersonalHostKey, PersonalHostSession};
 use crate::shared::Secret;
 use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,22 @@ pub(crate) fn named_oauth_error(error: &AccessOAuthError) -> super::NamedHostErr
 struct SavedGrant {
     session: PersonalHostSession,
     grant: AccessGrant,
+}
+
+/// The identity and grant to verify when registering a personal host.
+pub struct PersonalAccessRegistration<'a> {
+    /// The local host alias.
+    pub name: super::HostName,
+    /// The verified Worker endpoint.
+    pub url: String,
+    /// The host identity reported by the Worker.
+    pub identity: super::HostIdentity,
+    /// The account, owner, and plane that the Worker must report.
+    pub expected_host: &'a PersonalHostKey,
+    /// Whether the signed-in account must own the plane.
+    pub require_owner: bool,
+    /// The current Access grant.
+    pub grant: AccessGrant,
 }
 
 /// Resolve private credentials with an application-supplied store and OAuth client.
@@ -133,97 +149,109 @@ impl ManagedAccessCredentials {
         Ok(access)
     }
 
-    /// Register an authenticated personal host in the supplied host and credential stores.
+    /// Register an authenticated personal host with individual arguments.
     ///
     /// # Errors
     /// Returns an error for a conflicting host, changed credential scope, or storage failure.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "preserve the published registration signature"
+    )]
     pub async fn register(
         &self,
         registry: &dyn super::HostRegistry,
         name: super::HostName,
         url: String,
         identity: super::HostIdentity,
+        expected_host: &PersonalHostKey,
+        require_owner: bool,
         grant: AccessGrant,
     ) -> Result<super::RegisteredHost, NamedHostError> {
+        self.register_personal(
+            registry,
+            PersonalAccessRegistration {
+                name,
+                url,
+                identity,
+                expected_host,
+                require_owner,
+                grant,
+            },
+        )
+        .await
+    }
+
+    /// Register an authenticated personal host in the supplied host and credential stores.
+    ///
+    /// # Errors
+    /// Returns an error for a conflicting host, changed credential scope, or storage failure.
+    pub async fn register_personal(
+        &self,
+        registry: &dyn super::HostRegistry,
+        request: PersonalAccessRegistration<'_>,
+    ) -> Result<super::RegisteredHost, NamedHostError> {
+        let PersonalAccessRegistration {
+            name,
+            url,
+            identity,
+            expected_host,
+            require_owner,
+            grant,
+        } = request;
         let (session, saved) = self.encode_verified(&url, grant).await?;
-        if name.is_local() || session.host.name() != name.to_string() {
+        if name.is_local()
+            || &session.host != expected_host
+            || (require_owner
+                && !session
+                    .signed_in_email
+                    .eq_ignore_ascii_case(expected_host.owner()))
+        {
             return Err(NamedHostError::HostIdentityChanged { name });
         }
         let endpoint = HostEndpoint::CloudflarePersonal {
             url: url.clone(),
             session: session.clone(),
         };
-        match registry
-            .select_host(
-                &name,
-                Some(session.host.owner()),
-                Some(&session.signed_in_email),
-            )
-            .await
-        {
-            Ok(previous) => {
-                if previous.identity != identity || previous.registration.endpoint != endpoint {
-                    return Err(NamedHostError::HostConflict { name });
-                }
-                self.replace_sign_in(&url, &previous.registration.credential, &saved)
-                    .await?;
-                Ok(previous)
+        let mut registrations = registry
+            .personal_hosts(&session.host)
+            .await?
+            .into_iter()
+            .filter(|record| {
+                matches!(&record.registration.endpoint,
+                HostEndpoint::CloudflarePersonal { session: known, .. }
+                    if known.signed_in_email == session.signed_in_email)
+            });
+        if let Some(previous) = registrations.next() {
+            if registrations.next().is_some() {
+                return Err(NamedHostError::AmbiguousHost { name });
             }
-            Err(NamedHostError::UnknownHost { .. }) => {
-                let legacy = registry.hosts().await?.into_iter().find(|host| {
-                    host.registration.name == name
-                        && matches!(
-                            host.registration.endpoint,
-                            HostEndpoint::Cloudflare { .. } | HostEndpoint::CloudflareAccess { .. }
-                        )
-                });
-                let old_credential = match &legacy {
-                    Some(previous) => {
-                        Some(self.private.read(&previous.registration.credential).await?)
-                    }
-                    None => None,
-                };
-                let credential = self.private.insert(&self.ctx, &saved).await?;
-                let registered = super::RegisteredHost {
-                    registration: super::HostRegistration {
-                        name,
-                        endpoint,
-                        credential,
-                    },
-                    identity,
-                };
-                let result = match legacy.as_ref() {
-                    Some(previous) => {
-                        if previous.identity == registered.identity
-                            && matches!(&previous.registration.endpoint,
-                                HostEndpoint::Cloudflare { url: old_url } | HostEndpoint::CloudflareAccess { url: old_url } if old_url == &url)
-                        {
-                            registry
-                                .migrate_personal_host(previous, registered.clone())
-                                .await
-                        } else {
-                            Err(NamedHostError::HostIdentityChanged {
-                                name: registered.registration.name.clone(),
-                            })
-                        }
-                    }
-                    None => registry.insert_host(registered.clone()).await,
-                };
-                if let Err(error) = result {
-                    self.private
-                        .remove_if_current(&self.ctx, &registered.registration.credential, &saved)
-                        .await?;
-                    return Err(error);
-                }
-                if let (Some(previous), Some(old)) = (legacy, old_credential) {
-                    self.private
-                        .remove_if_current(&self.ctx, &previous.registration.credential, &old)
-                        .await?;
-                }
-                Ok(registered)
+            if previous.identity != identity
+                || previous.registration.name != name
+                || previous.registration.endpoint != endpoint
+            {
+                return Err(NamedHostError::HostConflict { name });
             }
-            Err(error) => Err(error),
+            self.replace_sign_in(&url, &previous.registration.credential, &saved)
+                .await?;
+            return Ok(previous);
         }
+
+        let credential = self.private.insert(&self.ctx, &saved).await?;
+        let registered = super::RegisteredHost {
+            registration: super::HostRegistration {
+                name,
+                endpoint,
+                credential,
+            },
+            identity,
+        };
+        if let Err(error) = registry.insert_host(registered.clone()).await {
+            self.private
+                .remove_if_current(&self.ctx, &registered.registration.credential, &saved)
+                .await?;
+            return Err(error);
+        }
+        Ok(registered)
     }
 
     /// Grant one email through the coordinator of the selected personal Worker.
@@ -337,6 +365,9 @@ impl HostCredentials for ManagedAccessCredentials {
             }
             HostEndpoint::CloudflareAccess { .. } => Err(NamedHostError::PersonalSignInRequired),
             HostEndpoint::Cloudflare { .. } => Err(NamedHostError::AccessEnrollmentRequired),
+            HostEndpoint::CloudflareToken { .. } => {
+                self.private.read_for(endpoint, reference).await
+            }
             _ => self.read(reference).await,
         }
     }

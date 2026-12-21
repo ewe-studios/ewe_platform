@@ -10,7 +10,7 @@
 /// 1. Syscall dispatch correctly identifies virtual vs real paths/FDs
 /// 2. Mount table routes paths to the right VFS backend
 /// 3. Virtual FD table allocation and per-process tracking
-/// 4. NixInterceptor spawns a child under ptrace and waits for exit
+/// 4. `NixInterceptor` spawns a child under ptrace and waits for exit
 /// 5. Non-filesystem syscalls pass through unmodified
 /// 6. The traced child process executes correctly
 use std::sync::Arc;
@@ -267,7 +267,7 @@ fn test_virtual_fd_insert_and_read() {
             let n = handle.read_at(&mut buf, 0).unwrap();
             assert_eq!(&buf[..n], b"virtual content");
         }
-        _ => panic!("expected File entry"),
+        VirtualFdEntry::Directory { .. } => panic!("expected File entry"),
     }
 }
 
@@ -302,7 +302,7 @@ fn test_virtual_fd_write_and_readback() {
         VirtualFdEntry::File { handle, .. } => {
             handle.write_at(b"written by test", 0).unwrap();
         }
-        _ => panic!("expected File entry"),
+        VirtualFdEntry::Directory { .. } => panic!("expected File entry"),
     }
 
     let content = fs.read_file("/dir/out.txt").unwrap();
@@ -316,10 +316,7 @@ fn test_virtual_fd_range_no_collision() {
     for _ in 0..100 {
         let vfd = fd_table.alloc_fd();
         assert!(vfd >= 10_000, "virtual FD {vfd} below base");
-        assert!(
-            !((0..1000).contains(&(vfd as u32))),
-            "virtual FD {vfd} in real range"
-        );
+        assert!(!(0..1000).contains(&vfd), "virtual FD {vfd} in real range");
     }
 }
 
@@ -368,7 +365,7 @@ fn test_fork_inherits_virtual_fds() {
             let n = handle.read_at(&mut buf, 0).unwrap();
             assert_eq!(&buf[..n], b"inherited data");
         }
-        _ => panic!("expected File entry"),
+        VirtualFdEntry::Directory { .. } => panic!("expected File entry"),
     }
 
     // Parent still has its copy
@@ -691,10 +688,10 @@ fn dispatch_openat(
 ) -> SyscallAction {
     let args = SyscallArgs {
         nr: OPENAT,
-        arg0: libc::AT_FDCWD as u64,
+        arg0: i64::from(libc::AT_FDCWD).cast_unsigned(),
         arg1: path.as_ptr() as u64,
-        arg2: flags as u64,
-        arg3: mode as u64,
+        arg2: i64::from(flags).cast_unsigned(),
+        arg3: u64::from(mode),
         arg4: 0,
         arg5: 0,
     };
@@ -713,8 +710,8 @@ fn dispatch_open(
     let args = SyscallArgs {
         nr: OPEN,
         arg0: path.as_ptr() as u64,
-        arg1: flags as u64,
-        arg2: mode as u64,
+        arg1: i64::from(flags).cast_unsigned(),
+        arg2: u64::from(mode),
         arg3: 0,
         arg4: 0,
         arg5: 0,
@@ -790,7 +787,7 @@ fn open_dispatch_truncates_an_existing_virtual_file() {
     let mut mt = MountTable::new();
     mt.mount("/virtual", DynFs::new(Arc::new(fs.clone())));
     let fd_table = VirtualFdTable::new();
-    let pid = nix::unistd::Pid::from_raw(std::process::id() as i32);
+    let pid = nix::unistd::Pid::this();
     let pid_raw = std::process::id();
 
     // O_CREAT without O_EXCL opens the existing file, and O_TRUNC empties it.
@@ -807,12 +804,14 @@ fn open_dispatch_truncates_an_existing_virtual_file() {
     );
     match action {
         SyscallAction::Skip { return_value } => {
+            let fd =
+                u64::try_from(return_value).expect("open must return a nonnegative descriptor");
             assert!(
-                VirtualFdTable::is_virtual_fd(return_value as u64),
+                VirtualFdTable::is_virtual_fd(fd),
                 "open must return a virtual fd, got {return_value}"
             );
             assert!(
-                fd_table.get(pid_raw, return_value as u64).is_some(),
+                fd_table.get(pid_raw, fd).is_some(),
                 "the open must insert the virtual entry"
             );
         }
@@ -873,7 +872,7 @@ fn open_dispatch_truncates_an_existing_virtual_file() {
     );
     assert_eq!(
         skip_errno(&action),
-        Some(libc::EEXIST as i64),
+        Some(i64::from(libc::EEXIST)),
         "O_CREAT|O_EXCL on an existing file must fail with EEXIST, got {}",
         action_name(&action)
     );
@@ -888,7 +887,7 @@ fn open_dispatch_reports_or_creates_a_missing_virtual_file() {
     let mut mt = MountTable::new();
     mt.mount("/virtual", DynFs::new(Arc::new(fs.clone())));
     let fd_table = VirtualFdTable::new();
-    let pid = nix::unistd::Pid::from_raw(std::process::id() as i32);
+    let pid = nix::unistd::Pid::this();
 
     // O_TRUNC without O_CREAT on a missing file is ENOENT.
     let path = path_in_self("/virtual/missing.txt");
@@ -902,7 +901,7 @@ fn open_dispatch_reports_or_creates_a_missing_virtual_file() {
     );
     assert_eq!(
         skip_errno(&action),
-        Some(libc::ENOENT as i64),
+        Some(i64::from(libc::ENOENT)),
         "O_TRUNC without O_CREAT on a missing file must fail with ENOENT, got {}",
         action_name(&action)
     );
@@ -962,12 +961,7 @@ fn dup2_dispatch_closes_the_real_destination() {
         arg4: 0,
         arg5: 0,
     };
-    let action = on_syscall_entry(
-        nix::unistd::Pid::from_raw(pid as i32),
-        &args,
-        &mount_table,
-        &fd_table,
-    );
+    let action = on_syscall_entry(nix::unistd::Pid::this(), &args, &mount_table, &fd_table);
 
     match action {
         SyscallAction::CloseThenSkip { fd, return_value } => {
@@ -1032,7 +1026,7 @@ fn dup3_dispatch_rejects_equal_fds() {
     );
     assert_eq!(
         skip_errno(&action),
-        Some(libc::EINVAL as i64),
+        Some(i64::from(libc::EINVAL)),
         "dup3 with equal fds must fail with EINVAL, got {}",
         action_name(&action)
     );
@@ -1049,7 +1043,7 @@ fn open_uses_its_mode_argument() {
     let mut mt = MountTable::new();
     mt.mount("/virtual", DynFs::new(Arc::new(fs.clone())));
     let fd_table = VirtualFdTable::new();
-    let pid = nix::unistd::Pid::from_raw(std::process::id() as i32);
+    let pid = nix::unistd::Pid::this();
 
     // `openat(2)` takes the mode from `arg3`, after `dirfd`, `path` and `flags`.
     let path = path_in_self("/virtual/opened-at.txt");
@@ -1104,7 +1098,7 @@ fn dup_clears_close_on_exec() {
     let mut mt = MountTable::new();
     mt.mount("/virtual", DynFs::new(Arc::new(fs.clone())));
     let pid_raw = std::process::id();
-    let pid = nix::unistd::Pid::from_raw(pid_raw as i32);
+    let pid = nix::unistd::Pid::this();
 
     // `dup2(2)` clears O_CLOEXEC on the new descriptor and keeps the source.
     let fd_table = VirtualFdTable::new();
@@ -1166,7 +1160,7 @@ fn dup_clears_close_on_exec() {
     };
     let action = on_syscall_entry(pid, &args, &mt, &fd_table);
     let new_fd = match skip_value(&action) {
-        Some(fd) if fd > 0 => fd as u64,
+        Some(fd) if fd > 0 => fd.cast_unsigned(),
         _ => panic!(
             "dup of a virtual fd must report the new fd, got {}",
             action_name(&action)
@@ -1189,7 +1183,7 @@ fn dup3_sets_close_on_exec_from_its_flags() {
     let mut mt = MountTable::new();
     mt.mount("/virtual", DynFs::new(Arc::new(fs.clone())));
     let pid_raw = std::process::id();
-    let pid = nix::unistd::Pid::from_raw(pid_raw as i32);
+    let pid = nix::unistd::Pid::this();
 
     // `dup3(2)` sets O_CLOEXEC when `arg2` has it.
     let fd_table = VirtualFdTable::new();
@@ -1259,7 +1253,7 @@ fn dup_rejects_an_out_of_range_fd() {
     let mut mt = MountTable::new();
     mt.mount("/virtual", DynFs::new(Arc::new(fs.clone())));
     let pid_raw = std::process::id();
-    let pid = nix::unistd::Pid::from_raw(pid_raw as i32);
+    let pid = nix::unistd::Pid::this();
 
     // The dispatch reads the tracee's own `RLIMIT_NOFILE`; the test reads the
     // same limit with `getrlimit(2)`.
@@ -1267,14 +1261,14 @@ fn dup_rejects_an_out_of_range_fd() {
         rlim_cur: 0,
         rlim_max: 0,
     };
-    let rc = unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) };
+    let rc = unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut limit) };
     assert_eq!(
         rc,
         0,
         "getrlimit(RLIMIT_NOFILE) failed: {}",
         std::io::Error::last_os_error()
     );
-    let nofile = limit.rlim_cur as u64;
+    let nofile = limit.rlim_cur;
     assert_ne!(
         nofile,
         libc::RLIM_INFINITY,
@@ -1288,7 +1282,7 @@ fn dup_rejects_an_out_of_range_fd() {
     let args = SyscallArgs {
         nr: DUP2,
         arg0: 10_000,
-        arg1: (-1i64) as u64,
+        arg1: u64::MAX,
         arg2: 0,
         arg3: 0,
         arg4: 0,
@@ -1297,7 +1291,7 @@ fn dup_rejects_an_out_of_range_fd() {
     let action = on_syscall_entry(pid, &args, &mt, &fd_table);
     assert_eq!(
         skip_errno(&action),
-        Some(libc::EBADF as i64),
+        Some(i64::from(libc::EBADF)),
         "dup2 with a negative new fd must fail with EBADF, got {}",
         action_name(&action)
     );
@@ -1320,7 +1314,7 @@ fn dup_rejects_an_out_of_range_fd() {
         let action = on_syscall_entry(pid, &args, &mt, &fd_table);
         assert_eq!(
             skip_errno(&action),
-            Some(libc::EBADF as i64),
+            Some(i64::from(libc::EBADF)),
             "dup (nr {nr}) at RLIMIT_NOFILE must fail with EBADF, got {}",
             action_name(&action)
         );
@@ -1348,7 +1342,7 @@ fn an_append_write_goes_to_the_end() {
     mt.mount("/virtual", DynFs::new(Arc::new(fs.clone())));
     let fd_table = VirtualFdTable::new();
     let pid_raw = std::process::id();
-    let pid = nix::unistd::Pid::from_raw(pid_raw as i32);
+    let pid = nix::unistd::Pid::this();
 
     let path = path_in_self("/virtual/log.txt");
     let action = dispatch_openat(
@@ -1360,7 +1354,7 @@ fn an_append_write_goes_to_the_end() {
         &fd_table,
     );
     let vfd = match skip_value(&action) {
-        Some(fd) if fd > 0 => fd as u64,
+        Some(fd) if fd > 0 => fd.cast_unsigned(),
         _ => panic!(
             "open of a virtual file must return a virtual fd, got {}",
             action_name(&action)
@@ -1429,9 +1423,9 @@ fn close_raw(fd: i32) {
 fn read_one_byte(fd: i32) -> usize {
     let mut byte = 0u8;
     loop {
-        let rc = unsafe { libc::read(fd, (&mut byte as *mut u8).cast(), 1) };
+        let rc = unsafe { libc::read(fd, (&raw mut byte).cast(), 1) };
         if rc >= 0 {
-            return rc as usize;
+            return usize::try_from(rc).unwrap();
         }
         let err = std::io::Error::last_os_error();
         assert_eq!(
@@ -1542,6 +1536,19 @@ fn the_traced_child_dup2_is_stable_under_parallel_load() {
 /// returns. The child reports the dup2 with one byte on the notification pipe,
 /// then blocks on the control pipe while the test checks its fd table.
 fn run_dup2_scenario(unique: u64) -> Result<(), String> {
+    // The child relocates the inherited descriptors to fixed low numbers
+    // before it runs the traced redirections. Bash's internal saved
+    // descriptors start at 10, so they cannot collide with these targets even
+    // when the test process holds many descriptors:
+    //   3 note, 4 control, 5 a copy of the real destination, 6 the virtual file.
+    // The virtual file lands on 6, then on 5. `dup2(2)` must close the real
+    // fd 5 before it returns. The first redirection sends the child's errors
+    // to a file, so a failure says why the child stopped (issue #829).
+    const NOTE_FD: u32 = 3;
+    const CTRL_FD: u32 = 4;
+    const DEST_FD: u32 = 5;
+    const VIRTUAL_FD: u32 = 6;
+
     if !std::path::Path::new("/bin/bash").is_file() {
         return Err(
             "/bin/bash is required: dash parses a multi-digit descriptor as a command".to_string(),
@@ -1561,22 +1568,10 @@ fn run_dup2_scenario(unique: u64) -> Result<(), String> {
     let (note_read, note_write) = pipe_raw();
     let (ctrl_read, ctrl_write) = pipe_raw();
     assert!(
-        (dest as u64) < FD_VIRTUAL_BASE,
+        u64::try_from(dest).unwrap() < FD_VIRTUAL_BASE,
         "the test destination {dest} must be a real fd number"
     );
 
-    // The child relocates the inherited descriptors to fixed low numbers
-    // before it runs the traced redirections. Bash's internal saved
-    // descriptors start at 10, so they cannot collide with these targets even
-    // when the test process holds many descriptors:
-    //   3 note, 4 control, 5 a copy of the real destination, 6 the virtual file.
-    // The virtual file lands on 6, then on 5. `dup2(2)` must close the real
-    // fd 5 before it returns. The first redirection sends the child's errors
-    // to a file, so a failure says why the child stopped (issue #829).
-    const NOTE_FD: u32 = 3;
-    const CTRL_FD: u32 = 4;
-    const DEST_FD: u32 = 5;
-    const VIRTUAL_FD: u32 = 6;
     let err_path = format!("/tmp/pe-fd-dup2-child-{}-{unique}.log", std::process::id());
     // The inherited source descriptors can pass 9 in the full parallel suite,
     // and a source can itself be fd 3, 4 or 5. Copy every source to a
@@ -1695,7 +1690,7 @@ fn the_traced_child_stdout_arrives_whole() {
     let source = tmp.path().join("source.bin");
     let dest = tmp.path().join("dest.bin");
 
-    let payload: Vec<u8> = (0..(64 * 1024 + 17)).map(|n| (n % 251) as u8).collect();
+    let payload: Vec<u8> = (0_u8..251).cycle().take(64 * 1024 + 17).collect();
     std::fs::write(&source, &payload).unwrap();
 
     let script = format!("cat {} > {}", source.display(), dest.display());

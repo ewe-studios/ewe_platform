@@ -29,7 +29,8 @@ fn personal_host(name: &str, owner: &str, signed_in: &str, id: u8) -> Registered
             endpoint: HostEndpoint::CloudflarePersonal {
                 url: format!("https://host-{id}.example"),
                 session: PersonalHostSession {
-                    host: PersonalHostKey::new(name, owner).expect("valid personal host"),
+                    host: PersonalHostKey::new("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", owner, "lab")
+                        .expect("valid personal host"),
                     signed_in_email: signed_in.to_string(),
                     application: format!("application-{id}"),
                     audience: format!("audience-{id}"),
@@ -60,7 +61,6 @@ pub(super) async fn host_contract(
 ) {
     credential_contract(ctx, credentials).await;
     host_selection_contract(registry).await;
-    migration_contract(registry).await;
 }
 
 /// Check insertion, replacement and removal of credentials.
@@ -125,45 +125,34 @@ async fn host_selection_contract(registry: &dyn HostRegistry) {
         Err(NamedHostError::HostConflict { .. })
     ));
 
-    let lab: HostName = "lab".parse().expect("valid host name");
-    let alice = personal_host("lab", "alice@example.test", "alice@example.test", 1);
-    let bob = personal_host("lab", "bob@example.test", "bob@example.test", 2);
-    let guest = personal_host("lab", "bob@example.test", "alice@example.test", 2);
+    let alice = personal_host("alice-lab", "alice@example.test", "alice@example.test", 1);
+    let bob = personal_host("bob-lab", "bob@example.test", "bob@example.test", 2);
+    let guest = personal_host("guest-lab", "bob@example.test", "alice@example.test", 2);
     for entry in [&alice, &bob, &guest] {
         registry
             .insert_host(entry.clone())
             .await
-            .expect("insert a personal host");
+            .expect("insert a personal alias");
+        assert_eq!(
+            registry.host(&entry.registration.name).await.unwrap(),
+            *entry
+        );
     }
-    assert!(matches!(
-        registry.host(&lab).await,
-        Err(NamedHostError::AmbiguousHost { .. })
-    ));
-    assert_eq!(
-        registry
-            .select_host(&lab, Some("alice@example.test"), None)
-            .await
-            .expect("select the owner"),
-        alice
-    );
-    assert_eq!(
-        registry
-            .select_host(&lab, Some("bob@example.test"), Some("alice@example.test"))
-            .await
-            .expect("select the invited user"),
-        guest
-    );
-    assert_eq!(
-        registry
-            .select_host(&lab, Some("bob@example.test"), Some("bob@example.test"))
-            .await
-            .expect("select the owner"),
-        bob
-    );
     assert!(matches!(
         registry
             .insert_host(personal_host(
-                "lab",
+                "alice-lab",
+                "bob@example.test",
+                "bob@example.test",
+                2
+            ))
+            .await,
+        Err(NamedHostError::HostConflict { .. })
+    ));
+    assert!(matches!(
+        registry
+            .insert_host(personal_host(
+                "different-lab",
                 "bob@example.test",
                 "third@example.test",
                 3
@@ -171,75 +160,61 @@ async fn host_selection_contract(registry: &dyn HostRegistry) {
             .await,
         Err(NamedHostError::HostConflict { .. })
     ));
-    assert_eq!(registry.hosts().await.expect("read the hosts").len(), 4);
-}
 
-/// Check personal host migration.
-async fn migration_contract(registry: &dyn HostRegistry) {
-    let legacy: HostName = "legacy".parse().expect("valid host name");
-    let legacy_identity = HostIdentity::new([9; 32]);
-    let previous = RegisteredHost {
-        registration: HostRegistration {
-            name: legacy.clone(),
-            endpoint: HostEndpoint::Cloudflare {
-                url: "https://original.example/".to_string(),
-            },
-            credential: "old-credential".to_string(),
-        },
-        identity: legacy_identity.clone(),
+    let mut other_account = alice.clone();
+    other_account.registration.name = "other-lab".parse().unwrap();
+    let HostEndpoint::CloudflarePersonal { session, url } =
+        &mut other_account.registration.endpoint
+    else {
+        panic!("the fixture must use an Access session");
     };
+    session.host = PersonalHostKey::new(
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "alice@example.test",
+        "lab",
+    )
+    .unwrap();
+    *url = "https://other-account.example".into();
+    other_account.identity = HostIdentity::new([3; 32]);
     registry
-        .insert_host(previous.clone())
+        .insert_host(other_account.clone())
         .await
-        .expect("insert the legacy host");
-    let saved_route = route("legacy", legacy_identity, "000000000001");
+        .expect("save the other account");
+    let (first_key, _) = alice.registration.endpoint.personal_plane().unwrap();
+    let (second_key, _) = other_account
+        .registration
+        .endpoint
+        .personal_plane()
+        .unwrap();
+    assert_eq!(
+        registry.personal_hosts(first_key).await.unwrap(),
+        vec![alice.clone()]
+    );
+    assert_eq!(
+        registry.personal_hosts(second_key).await.unwrap(),
+        vec![other_account.clone()]
+    );
+    assert_eq!(
+        registry.host(&alice.registration.name).await.unwrap(),
+        alice
+    );
+    assert_eq!(
+        registry
+            .host(&other_account.registration.name)
+            .await
+            .unwrap(),
+        other_account
+    );
+
+    let saved_route = route("other-lab", other_account.identity, "000000000001");
     registry
         .insert_route(saved_route.clone())
         .await
-        .expect("insert the route");
-    let mut enrolled = previous.clone();
-    enrolled.registration.credential = "new-credential".to_string();
-    enrolled.registration.endpoint = HostEndpoint::CloudflarePersonal {
-        url: "https://original.example/".to_string(),
-        session: PersonalHostSession {
-            host: PersonalHostKey::new("legacy", "owner@example.test").expect("valid host"),
-            signed_in_email: "owner@example.test".to_string(),
-            application: "application".to_string(),
-            audience: "audience".to_string(),
-        },
-    };
-    let mut other = enrolled.clone();
-    other.identity = HostIdentity::new([199; 32]);
-    assert!(matches!(
-        registry.migrate_personal_host(&previous, other).await,
-        Err(NamedHostError::HostIdentityChanged { .. })
-    ));
-    assert_eq!(
-        registry.host(&legacy).await.expect("read the legacy host"),
-        previous
-    );
-    registry
-        .migrate_personal_host(&previous, enrolled.clone())
-        .await
-        .expect("migrate the host");
-    assert_eq!(
-        registry
-            .host(&legacy)
-            .await
-            .expect("read the migrated host"),
-        enrolled
-    );
-    assert_eq!(
-        registry
-            .routes(&saved_route.name)
-            .await
-            .expect("read the route"),
-        vec![saved_route.clone()]
-    );
+        .expect("insert the current route");
     route_contract(registry, &saved_route).await;
 }
 
-/// Check route insertion, replacement and removal.
+/// Check route replacement, conflicts and removal.
 async fn route_contract(registry: &dyn HostRegistry, saved_route: &SandboxRoute) {
     assert!(matches!(
         registry.insert_route(saved_route.clone()).await,

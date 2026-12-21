@@ -26,6 +26,7 @@ pub const SCOPED_METHODS: &[&str] = &[
     "Stop",
     "Kill",
     "Exec",
+    "ExecResult",
     "ExecInput",
     "ExecSignal",
     "FileWriteBegin",
@@ -64,8 +65,14 @@ pub enum RouteTarget {
     List,
     /// Workload compatibility and name lookup belong to the project index.
     WorkloadPreflight,
+    /// Cleanup ownership belongs to the project index.
+    WorkerCleanup,
+    /// The project index stores authorized operation history.
+    TaskHistory,
     /// Claim one verified upload in the object that received it.
     WorkloadActivate(SandboxId),
+    /// Read the existing receipt without activating a workload.
+    WorkloadStatus(SandboxId),
     /// `Create` makes a new sandbox identifier, then the call reaches that new
     /// Durable Object.
     NewSandbox,
@@ -74,6 +81,18 @@ pub enum RouteTarget {
     /// The `ContainerService` call of the Durable Object with this name. It is
     /// the same Durable Object as [`RouteTarget::Sandbox`].
     Container(SandboxId),
+}
+
+/// The authenticated caller forwarded to the project object for command operations.
+pub const EXEC_CALLER_HEADER: &str = "ewe-forwarded-exec-caller";
+
+/// Checks whether a command operation needs its caller identity.
+#[must_use]
+pub fn forwards_exec_caller(path: &str) -> bool {
+    matches!(
+        path.strip_prefix(SANDBOX_SERVICE_PREFIX),
+        Some("Exec" | "ExecResult" | "ExecInput" | "ExecSignal")
+    )
 }
 
 /// Checks whether the path is the streamed sandbox Create request.
@@ -114,7 +133,13 @@ pub fn route(path: &str, body: &[u8]) -> SandboxResult<RouteTarget> {
             "Probe" => Ok(RouteTarget::Probe),
             "List" => Ok(RouteTarget::List),
             "WorkloadPreflight" => Ok(RouteTarget::WorkloadPreflight),
+            "WorkerCleanupClaim" | "WorkerCleanupAck" => Ok(RouteTarget::WorkerCleanup),
+            "TaskHistorySync" | "TaskHistoryList" | "TaskHistoryRecover" | "TaskHistoryRelease" => {
+                Ok(RouteTarget::TaskHistory)
+            }
+
             "WorkloadActivate" => Ok(RouteTarget::WorkloadActivate(scoped_id(body, "id")?)),
+            "WorkloadStatus" => Ok(RouteTarget::WorkloadStatus(scoped_id(body, "id")?)),
             "Create" => Ok(RouteTarget::NewSandbox),
             known if SCOPED_METHODS.contains(&known) => {
                 Ok(RouteTarget::Sandbox(scoped_id(body, "sandbox_id")?))

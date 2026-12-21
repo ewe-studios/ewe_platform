@@ -1,14 +1,55 @@
 # Component explorer screens
 
-## Interactive gallery proposal
+Use the [upstream GPUI Kit captures](explorer-review/README.md) as the Explorer visual standard.
+
+## Approved desktop and web layout
+
+The owner approves the revised layout on 15 December 2026.
+The [work order](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#desktop-layout-proposal-for-15-december-2026) puts desktop component acceptance first.
+The owner now requests the desktop migration. Apply this layout to the local and server views.
+Check search, navigation, preview actions and state restoration before changing the layout.
+
+[Open the interactive prototype](gallery/desktop-review-proposal.html). It shows nine components and three story examples.
+
+![Approved Foundation header, category sidebar and preview cards](gallery/desktop-review-proposal.png)
+
+1. Keep Components and Stories in the header. Give each section its own search and scroll position.
+2. Group the 84 components by category in the sidebar. Open a component from its name.
+3. Keep preview controls separate from the title and arrow link.
+4. Give each variant its own heading and preview.
+5. Group the 28 story cases by their eight outcomes.
+6. Scroll the sidebar separately. Collapse it at narrow widths.
+7. Restore selection, draft, search, scroll position and keyboard focus on return.
+
+Check both delivery modes at widths of 640 and 1320 pixels. Use both themes and both reading directions.
+
+## Test correction references
+
+The [test plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) records the earlier order. The owner now requests the layout change with the test corrections.
+Use the [desktop preview](gallery/desktop-review-proposal.png) to locate each example.
+These light images show the upstream visual reference. The test plan defines the behavior checks.
+
+- [03-alert](explorer-review/reference/light/03-alert.jpg)
+- [03-alert-page2](explorer-review/reference/light/03-alert-page2.jpg)
+- [38-kbd](explorer-review/reference/light/38-kbd.jpg)
+- [51-pagination](explorer-review/reference/light/51-pagination.jpg)
+- [56-rating](explorer-review/reference/light/56-rating.jpg)
+- [60-select](explorer-review/reference/light/60-select.jpg)
+- [60-select-page2](explorer-review/reference/light/60-select-page2.jpg)
+- [76-tag](explorer-review/reference/light/76-tag.jpg)
+- [82-tooltip](explorer-review/reference/light/82-tooltip.jpg)
+
+The dark reference set includes [Alert](explorer-review/reference/dark/03-alert.jpg). The other dark references in this group are open.
+
+## Earlier gallery proposal from 14 December
 
 The owner requests a large rounded card for each component. Each card shows a preview, a name and a short description.
 People can use the sample or open the complete example. The owner approves the proposed card design for implementation on 14 December 2026.
 
-[Current browser capture](gallery/baseline.png) · [Desktop proposal](gallery/gallery-desktop.png) · [Phone proposal](gallery/gallery-phone.png)
+[Desktop proposal](gallery/gallery-desktop.png) · [Phone proposal](gallery/gallery-phone.png)
 
 The design examples illustrate intended coverage. Only registered, working panels appear in the application.
-The [gallery plan](../stories/04-navigate/plans/01-outcome-gallery.md) defines interactions and verification.
+The [gallery plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-gallery.md) defines interactions and verification.
 
 ### Desktop
 
@@ -30,33 +71,9 @@ Keep each sample control separate from the link. Show its own focus indicator.
 Use a lighter border on dark surfaces. Maintain visible outlines for checked, mixed, disabled and focused states.
 Let translated names and descriptions wrap. Increase the card height before clipping a control or label.
 
-## Verified browser gallery
-
-These captures show Server mode in Chromium on macOS. The checkbox group has Notes selected and shows a mixed state.
-The desktop viewport is 1320 pixels wide. The phone viewport is 390 pixels wide.
-
-| Viewport | Light | Dark |
-| --- | --- | --- |
-| Desktop | [Light capture](gallery/verified-server-desktop-light.png) | [Dark capture](gallery/verified-server-desktop-dark.png) |
-| Phone | [Light capture](gallery/verified-server-phone-light.png) | [Dark capture](gallery/verified-server-phone-dark.png) |
-
-The browser shows three columns at desktop width and one at phone width. Both widths fit without horizontal scrolling.
-The browser restores the scroll position and keyboard focus after the detail and related story round trips.
-The macOS Local host mounts all six previews in one column. [Native macOS capture](gallery/verified-local-macos.png)
-Android Server opens the interactive catalog with a current source build of the platform library.
-Native adaptive layout, focus, scroll, and remaining platform checks are open.
-
-## Original layouts and captures
-
-The following records show the earlier layouts and running language cases.
-
-
-These layouts show the proposed controls. Replace each diagram with a linked capture after verifying the corresponding host.
-Keep a record of the expected states with each capture.
-
 ## Two catalog sections
 
-These wireframes show the proposed navigation. The existing phone captures below show the earlier language workflow only.
+These wireframes show the proposed navigation.
 
 ### Wide screen
 
@@ -105,7 +122,7 @@ Use the host focus indicator. Keep controls visible at large text sizes and in b
 Capture the searchable list, mixed checkbox, checked state, locked switch and restored selection on wide and narrow hosts.
 Capture the last field after forward navigation and the first field after reverse navigation in Reveal Tab Focus.
 Record the host, revision, delivery mode, theme, text size and active control with each capture.
-Keep these proposals separate from verified screenshots.
+Record the product results with the verification checks.
 
 ## Wide window
 
@@ -146,35 +163,15 @@ Describe the locked state with text and the native disabled property.
 Do not announce the same state twice. Keep diagnostic text separate from the accessible control name.
 Only show examples with working implementations. Keep unfinished items in the [catalog](../catalog.md).
 
-## Language case on iOS
-
-The navigation title fits the narrow screen. The file controls and language options use separate groups.
-The case heading stays readable. The native button and the private file name remain distinct.
-
-![French language case running in Apple Device Hub](language-ios-server.png)
-
-This capture shows the generated iPhone server host after the translated command opens the file menu.
-The photo count uses French. The file names remain `File` and `Archive`.
-See the [language evidence](../stories/01-read-in-my-language/evidence.md) for the command, refresh and return steps.
-
-## Language case on Android
-
-The generated Android host uses the native Material controls. The longer case heading wraps within the screen.
-The scroll view keeps the language choices reachable.
-
-![French language case running on the Android emulator](language-android-server.png)
-
-The file menu has opened once. The refreshed entry reads `Archive` and the selected photo remains 2.
-
 ## Stories tab
 
-[Desktop before](stories/before-desktop.png) · [Desktop proposal](stories/gallery.png) · [Phone before](stories/before-phone.png) · [Phone proposal](stories/phone.png)
+[Desktop proposal](stories/gallery.png) · [Phone proposal](stories/phone.png)
 
-The [Stories plan](../stories/04-navigate/plans/01-outcome-gallery.md#stories-tab) covers all 28 cases.
+The [Stories plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-gallery.md#stories-tab) covers all 28 cases.
 Each card shows the starting state of one case. The arrow opens that case.
 
 ## Share a file
 
-[Desktop before](share/before-desktop.png) · [Desktop proposal](share/desktop.png) · [Phone before](share/before-phone.png) · [Phone proposal](share/phone.png)
+[Desktop proposal](share/desktop.png) · [Phone proposal](share/phone.png)
 
-The [dialog plan](../stories/07-interrupt/plans/01-outcome-share.md) uses sample data. The application sends no files or messages.
+The [dialog plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/07-interrupt/plans/01-outcome-share.md) uses sample data. The application sends no files or messages.
