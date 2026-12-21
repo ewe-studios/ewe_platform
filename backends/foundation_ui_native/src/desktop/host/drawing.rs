@@ -10,6 +10,7 @@ use gpui::{
 
 use super::{DesktopNode, Surface};
 
+mod entrance;
 mod guide;
 pub(super) use guide::prune;
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
@@ -18,6 +19,7 @@ pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 pub(super) struct PaintedMark {
     pub(super) points: Vec<Point<Pixels>>,
     pub(super) color: Option<u32>,
+    pub(super) paint_width: Pixels,
 }
 
 #[cfg(feature = "desktop-headless-tests")]
@@ -33,22 +35,14 @@ pub(super) fn render(
     dark: bool,
 ) -> gpui::AnyElement {
     let is_icon = super::super::keyboard::has_class(node, "icon");
-    if is_icon {
-        view = view.role(gpui::Role::Image);
-        if let Some(label) = node.label().filter(|label| !label.is_empty()) {
-            view = view.aria_label(label.to_owned());
-        } else {
-            view = view.a11y_synthetic_children(|builder| builder.parent_node().set_hidden());
-        }
-    }
+    view = icon_role(view, node, is_icon);
     let guides = (!is_icon)
         .then(|| guide::Guides::new(node, drawing, surface))
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
-    let tint = super::style::value(node, &surface.utilities, "drawing-color", dark)
-        .and_then(|color| gpui::Rgba::try_from(color).ok())
-        .map(u32::from);
+    let tint = drawing_tint(node, surface, dark);
+    let entrance = entrance::Entrance::new(node, drawing);
     let drawing = Arc::clone(drawing);
     #[cfg(feature = "desktop-headless-tests")]
     let name = node.name().map(str::to_owned);
@@ -62,8 +56,12 @@ pub(super) fn render(
                 }
                 bounds
             },
-            move |_, bounds, window, _| {
+            move |_, bounds, window, cx| {
                 let bounds = drawing_bounds(bounds, drawing.fit);
+                let frame = entrance
+                    .as_ref()
+                    .map(|animation| animation.frame(bounds, window, cx));
+                let mask = frame.as_ref().and_then(|frame| frame.mask(bounds));
                 for mark in &drawing.marks {
                     let mut path = if mark.stroke_width > 0.0 {
                         PathBuilder::stroke(
@@ -75,7 +73,10 @@ pub(super) fn render(
                     #[cfg(feature = "desktop-headless-tests")]
                     let mut points = Vec::new();
                     for command in &mark.commands {
-                        let endpoint = append_command(&mut path, bounds, command);
+                        let current = frame
+                            .as_ref()
+                            .map_or(*command, |frame| frame.transform(*command));
+                        let endpoint = append_command(&mut path, bounds, &current);
                         #[cfg(feature = "desktop-headless-tests")]
                         points.extend(endpoint);
                         #[cfg(not(feature = "desktop-headless-tests"))]
@@ -86,7 +87,9 @@ pub(super) fn render(
                             let color = tint.map_or(mark.color, |rgb| {
                                 (rgb & 0xFFFF_FF00) | (mark.color & 0xFF)
                             });
-                            window.paint_path(path, rgba(color));
+                            window.with_content_mask(mask, |window| {
+                                window.paint_path(path, rgba(color));
+                            });
                             #[cfg(feature = "desktop-headless-tests")]
                             if let Some(name) = name.as_ref() {
                                 measured.borrow_mut().insert(
@@ -94,6 +97,8 @@ pub(super) fn render(
                                     PaintedMark {
                                         points,
                                         color: Some(color),
+                                        paint_width: mask
+                                            .map_or(bounds.size.width, |m| m.bounds.size.width),
                                     },
                                 );
                             }
@@ -113,6 +118,7 @@ pub(super) fn render(
                             PaintedMark {
                                 points: vec![position],
                                 color: None,
+                                paint_width: bounds.size.width,
                             },
                         );
                     }
@@ -128,6 +134,12 @@ pub(super) fn render(
     } else {
         view.into_any_element()
     }
+}
+
+fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<u32> {
+    super::style::value(node, &surface.utilities, "drawing-color", dark)
+        .and_then(|color| gpui::Rgba::try_from(color).ok())
+        .map(u32::from)
 }
 
 fn append_command(
@@ -169,4 +181,17 @@ fn drawing_bounds(bounds: Bounds<Pixels>, fit: DrawingFit) -> Bounds<Pixels> {
 
 fn project(bounds: Bounds<Pixels>, [x, y]: [f32; 2]) -> Point<Pixels> {
     bounds.origin + point(bounds.size.width * x, bounds.size.height * y)
+}
+
+fn icon_role(mut view: Stateful<Div>, node: &DesktopNode, is_icon: bool) -> Stateful<Div> {
+    if is_icon {
+        view = view.role(gpui::Role::Image);
+        if let Some(label) = node.label().filter(|label| !label.is_empty()) {
+            view = view.aria_label(label.to_owned());
+        } else {
+            view = view.a11y_synthetic_children(|builder| builder.parent_node().set_hidden());
+        }
+    }
+
+    view
 }

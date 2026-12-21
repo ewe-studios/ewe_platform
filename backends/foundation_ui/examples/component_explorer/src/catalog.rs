@@ -780,24 +780,10 @@ fn desktop_description(panel: &panels::Panel, render: &Context) -> std::borrow::
         panel.description(render.inner())
     }
 }
-fn desktop_panel_detail<const SERVER: bool>(
-    panel: &panels::Panel,
-    state: &Document,
-    render: &Context,
-    focus_back: bool,
-) -> Html {
-    let title = (panel.title)(render.inner());
-    let description = desktop_description(panel, render);
-    let content = panel_content::<SERVER>(panel, state, render);
-    let related = related_story::<SERVER>(state, panel.related_story);
-    let back = foundation_i18n::text!(render.inner(), "Back to components");
-    let back_class = if focus_back {
-        format!("explorer-detail-back explorer-desktop-detail-back {FOCUS_ON_UPDATE_CLASS}")
-    } else {
-        "explorer-detail-back explorer-desktop-detail-back".to_owned()
-    };
-    let (header_class, title_class) = if matches!(
-        panel.key,
+
+fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
+    if matches!(
+        key,
         "AlertDialog"
             | "Attachment"
             | "Avatar"
@@ -816,6 +802,47 @@ fn desktop_panel_detail<const SERVER: bool>(
         )
     } else {
         ("explorer-detail-header", "explorer-desktop-detail-title")
+    }
+}
+
+fn chart_scroll(content: Html, mut related: Option<Html>) -> Html {
+    if let Some(button) = related.as_mut().and_then(|row| row.children.first_mut()) {
+        button
+            .attributes
+            .retain(|(key, _)| key.name() != Some("class"));
+        sample_class(button, "chart-related");
+    }
+    foundation_ui_runtime::html! {
+        <Scroll id="panel-detail-scroll" class="explorer-results explorer-detail-viewport preserve-viewport">
+            <Stack id="chart-scroll-body" class="chart-families" spacing="16">
+                {content}
+                {related}
+            </Stack>
+        </Scroll>
+    }
+}
+
+fn desktop_panel_detail<const SERVER: bool>(
+    panel: &panels::Panel,
+    state: &Document,
+    render: &Context,
+    focus_back: bool,
+) -> Html {
+    let title = (panel.title)(render.inner());
+    let description = desktop_description(panel, render);
+    let content = panel_content::<SERVER>(panel, state, render);
+    let related = related_story::<SERVER>(state, panel.related_story);
+    let back = foundation_i18n::text!(render.inner(), "Back to components");
+    let back_class = if focus_back {
+        format!("explorer-detail-back explorer-desktop-detail-back {FOCUS_ON_UPDATE_CLASS}")
+    } else {
+        "explorer-detail-back explorer-desktop-detail-back".to_owned()
+    };
+    let (header_class, title_class) = desktop_header_classes(panel.key);
+    let wide_heading = if panel.key == "Chart" {
+        "kit-confirm-header chart-heading"
+    } else {
+        "kit-confirm-header breadcrumb-heading"
     };
     let description_class = if panel.key == "Alert" {
         "explorer-detail-description kit-alert-intro"
@@ -830,6 +857,8 @@ fn desktop_panel_detail<const SERVER: bool>(
                 {related}
             </Stack>
         }
+    } else if panel.key == "Chart" {
+        chart_scroll(content, related)
     } else {
         let viewport = if matches!(
             panel.key,
@@ -848,9 +877,11 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Scroll>
         }
     };
+    let chart_toolbar =
+        (panel.key == "Chart").then(|| panels::chart_toolbar::<SERVER>(render.inner()));
     let full_width_description = matches!(
         panel.key,
-        "Breadcrumb" | "Carousel" | "Combobox" | "Checkbox"
+        "Chart" | "Breadcrumb" | "Carousel" | "Combobox" | "Checkbox"
     );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
@@ -862,7 +893,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     };
     let heading = if full_width_description {
         foundation_ui_runtime::html! {
-            <Stack id="panel-detail-heading" class="kit-confirm-header breadcrumb-heading" spacing="3">
+            <Stack id="panel-detail-heading" class={wide_heading} spacing="3">
                 <Stack class="breadcrumb-title-row">
                     <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
                     {back_button}
@@ -884,6 +915,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     foundation_ui_runtime::html! {
         <Stack id="panel-detail-main" class="explorer-detail-main">
             {heading}
+            {chart_toolbar}
             {body}
         </Stack>
     }
@@ -1058,6 +1090,8 @@ fn panel_content<const SERVER: bool>(
     let class = if native_desktop(render) && matches!(panel.key, "Editor" | "EditorDiff") {
         sample_class(&mut content, "editor-diff-fit");
         "editor-diff-fit"
+    } else if native_desktop(render) && panel.key == "Chart" {
+        "chart-content"
     } else if native_desktop(render) && gallery_controls(panel.key) {
         "gallery-control-sample"
     } else {

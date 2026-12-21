@@ -81,6 +81,10 @@ All three Calendar frames match the reference dimensions in both simulated theme
 All 91 Calendar Explorer checks pass. Both desktop windows connect to the rebuilt server on port 8191.
 The Mac is locked. Compare both themes in the live windows when the Mac is available.
 
+## Button icons on 21 December 2026
+
+The [Button checks](stories/02-button/checks/04-acceptance/icons-desktop.md) pass all 275 registrations on the Mac. The reference check uses platform fonts.
+
 ## Workspace recovery on 21 December 2026
 
 The [Workspace proposal](checks/workspace-recovery/STORY.md) maps 22 desktop registrations to three historical scenarios. It preserves the Dropdown Button story.
@@ -1619,3 +1623,15 @@ A separate macOS window survives two server replacements at one address.
 It restores Accordion and Product updates. Both explicit reset methods open the catalog.
 The same restart sequence passes at widths of 558 and 1470 points. Two native host tests and strict Clippy pass.
 The current web client supports Icon. The availability check now expects the control on that client and a notice on older clients.
+
+## Chart Replay on 21 December 2026
+
+The Chart detail uses a fixed Replay button and an independent drawing generation.
+The [Replay checks](stories/102-chart/checks/04-acceptance/replay.md) cover timing, reduced motion, signed bars and the lower scroll limit.
+Issue 2804 remains open for the remaining chart data, layout and interactions.
+
+## Chart card heights on 21 December 2026
+
+The chart gallery uses 400-point cards and 16-point insets.
+The [row and Replay checks](stories/102-chart/checks/04-acceptance/replay.md) measure all 38 cards.
+Both statement plots now fit the 900-point window. Issue 2804 remains open for other chart differences.

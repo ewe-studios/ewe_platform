@@ -14,6 +14,7 @@ It also includes high-severity defects with demonstrated impact on sandbox or ag
 The owner excludes unrelated desktop and mobile work, including unrelated `foundation_ui` defects.
 The [Spec 100 closure record](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#current-scope-closure-on-21-december-2026) closes Features 01 through 07. Feature 08 stays deferred.
 The [pending external verification workbench](../sandbox-external-verification/WORKBENCH.md) holds physical Windows and outside-network verification.
+The owner defers [hosted package checks](../sandbox-external-verification/tasks/03-hosted-package-checks/task.md) for Linux jail rejection and Windows installation guidance.
 Earlier delivery notes below describe their original checkpoints.
 
 This workbench continues the closure work from specifications 77, 83, and 92.

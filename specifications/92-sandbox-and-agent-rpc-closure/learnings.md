@@ -2355,3 +2355,7 @@ A basic probe checks a runtime. It cannot establish that a named guest starts.
 The default check needs the installed catalog, guest disks, preset disks and a matching kernel.
 An explicit driver can use a custom disk. Missing release assets do not disable that driver.
 Windows needs a remote host. The package check must verify the operator name and the guide link.
+
+The [hosted package checks](../../.workbenches/sandbox-external-verification/tasks/03-hosted-package-checks/task.md) require the repaired binaries.
+A manual run skips public release publication but can upload two private Docker images.
+This distinguishes package verification from physical Windows and offsite access checks.

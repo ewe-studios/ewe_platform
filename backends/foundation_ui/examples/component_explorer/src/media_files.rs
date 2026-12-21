@@ -40,6 +40,7 @@ pub const MEDIA_FILES: &[&str] = &[
     "select-search.svg",
     "chevron-down.svg",
     "ellipsis.svg",
+    "rotate-cw.svg",
     "chevron-right.svg",
     "chevron-left.svg",
     "star-fill.svg",

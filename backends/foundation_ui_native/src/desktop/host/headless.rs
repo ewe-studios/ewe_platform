@@ -85,6 +85,17 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Read the drawing width inside its reveal mask before the enclosing viewport clips it.
+    #[must_use]
+    pub fn plot_paint_width(&self, plot: &str) -> Option<Pixels> {
+        self.0.read(|surface, _| {
+            let paints = surface.painted_plots.borrow();
+            paints.iter().find_map(|((name, _), paint)| {
+                (name == plot && paint.color.is_some()).then_some(paint.paint_width)
+            })
+        })
+    }
+
     /// Return the last painted path endpoints for a named mark.
     #[must_use]
     pub fn plot_mark_points(&self, plot: &str, mark: &str) -> Option<Vec<gpui::Point<Pixels>>> {

@@ -277,3 +277,6 @@ Report optional network and disk capabilities separately. Check the Firecracker 
 Preserve explicit driver checks and valid offline workloads.
 Direct Windows users to the remote host guide.
 Test the exit decisions and the operator messages.
+
+The owner defers [hosted package verification](../../../sandbox-external-verification/tasks/03-hosted-package-checks/task.md) after [pull request 2831](https://github.com/ewe-studios/ewe_platform/pull/2831).
+The deferred checks cover Linux jail rejection and Windows installation guidance. No decision remains open.
