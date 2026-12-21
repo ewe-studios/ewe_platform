@@ -13,7 +13,7 @@ fn polar(center: Point<Pixels>, at: Point<Pixels>) -> (f32, f32) {
 }
 
 impl SimulatedChart {
-    fn swatch_ink(&mut self, name: &str) -> Option<u32> {
+    pub(super) fn swatch_ink(&mut self, name: &str) -> Option<u32> {
         let bounds = self
             .host
             .named_bounds(name)?
@@ -32,7 +32,7 @@ impl SimulatedChart {
                 )
             })
     }
-    fn round_label(&mut self, id: &str) -> Option<String> {
+    pub(super) fn round_label(&mut self, id: &str) -> Option<String> {
         let b = self.host.named_bounds(id)?;
         let pane = self.host.named_bounds("panel-detail-scroll")?;
         if b.is_empty() || !pane.contains(&b.center()) {

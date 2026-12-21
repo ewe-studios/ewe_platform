@@ -22,3 +22,9 @@ The four circular charts use the following unmodified Kit fixtures under the sam
 - [browsers.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/browsers.json) has checksum `3b38ffdcf10eb895c74f03b6a2616e5a29dcefb9e6cc8caea72e33abf47a04af`.
 - [plans.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/plans.json) has checksum `ce24652abe1225bc8b614450c8e6a39c311277afd2989a30ef02ca3d799d3943`.
 - [regions.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/regions.json) has checksum `e3dc8c6744ff5d5456888135e8872848eccee1f1096e07fc835f49499b989b36`.
+
+## Product scores
+
+[product-scores.json](product-scores.json) preserves the [Kit fixture](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/product-scores.json).
+Compare each value with the [review table](../../../stories/102-chart/checks/04-acceptance/values.md#product-scores).
+The SHA-256 digest is `521403ab04a23868e9b0708aa8b29882ded0293dcfac598c64c6699e1981adba`.

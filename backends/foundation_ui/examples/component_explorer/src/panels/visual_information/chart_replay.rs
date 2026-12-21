@@ -48,6 +48,8 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
         };
         let guide = if id == "chart-area-stacked-plot" {
             " shared-x-guide"
+        } else if kind == "radial" {
+            " spoke-guide"
         } else {
             ""
         };

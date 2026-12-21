@@ -66,3 +66,5 @@ Keep the 38 pointer examples separate. Check the expected value for each card be
 See the [38-card data comparison and Visitors results](data-review.md).
 
 See the [19 sector values and four pointer checks](round.md).
+
+See the [six dimensions and 24 radar tooltips](radar.md).

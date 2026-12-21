@@ -17,6 +17,7 @@ pub(super) struct Datum {
     pub(super) label: String,
     pub(super) location: [f32; 2],
     pub(super) sector: Option<Sector>,
+    radial_limit: Option<f32>,
     ink: u32,
     dots: Vec<([f32; 2], u32)>,
 }
@@ -70,13 +71,16 @@ impl Guides {
         let name = node.name()?.to_owned();
         let mut labels = BTreeMap::new();
         collect_text(surface.view.root(), &mut labels);
-        let candidates = drawing
+        let radial = super::super::super::keyboard::has_class(node, "spoke-guide");
+        let mut candidates = drawing
             .marks
             .iter()
             .filter_map(|mark| {
                 let source = *labels.get(mark.name.as_str())?;
                 let tip = labels.get(format!("{}-tooltip", mark.name).as_str());
-                let sector = tip.and_then(|_| Sector::read(&mark.commands));
+                let sector = tip
+                    .filter(|_| !radial)
+                    .and_then(|_| Sector::read(&mark.commands));
                 Some(Datum {
                     sector,
                     name: mark.name.clone(),
@@ -84,11 +88,15 @@ impl Guides {
                     location: sector
                         .map(Sector::middle)
                         .or_else(|| mark_center(&mark.commands))?,
+                    radial_limit: None,
                     ink: mark.color,
                     dots: Vec::new(),
                 })
             })
             .collect::<Vec<_>>();
+        if radial {
+            candidates = spokes(candidates, drawing);
+        }
         (!candidates.is_empty()).then(|| Self {
             name,
             candidates: Rc::new(candidates),
@@ -247,7 +255,9 @@ pub(super) fn paint(
     };
     let vertical = Bounds::new(point(at.x, bounds.top()), size(px(1.0), bounds.size.height));
     let horizontal = Bounds::new(point(bounds.left(), at.y), size(bounds.size.width, px(1.0)));
-    window.paint_quad(gpui::fill(vertical, color));
+    if datum.radial_limit.is_none() {
+        window.paint_quad(gpui::fill(vertical, color));
+    }
     if datum.dots.is_empty() {
         window.paint_quad(gpui::fill(horizontal, color));
         return vec![at];
@@ -321,6 +331,36 @@ fn mark_center(commands: &[DrawingCommand]) -> Option<[f32; 2]> {
     (right >= left && bottom >= top).then_some([left.midpoint(right), top.midpoint(bottom)])
 }
 
+// The first series sets keyboard order. Keep each additional reading on the same spoke.
+fn spokes(candidates: Vec<Datum>, drawing: &Drawing) -> Vec<Datum> {
+    let mut groups = Vec::<Datum>::new();
+    let limit = drawing
+        .marks
+        .iter()
+        .filter(|mark| mark.name.contains("-axis-"))
+        .filter_map(|mark| match mark.commands.get(1)? {
+            DrawingCommand::Line([x, y]) => Some((x - 0.5).hypot(y - 0.5)),
+            _ => None,
+        })
+        .max_by(f32::total_cmp);
+    for mut datum in candidates {
+        let Some((_, axis)) = datum.name.rsplit_once('-') else {
+            continue;
+        };
+        let dot = (datum.location, datum.ink | 0xff);
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|item| item.name.rsplit_once('-').is_some_and(|(_, id)| id == axis))
+        {
+            group.dots.push(dot);
+        } else {
+            datum.radial_limit = limit;
+            datum.dots.push(dot);
+            groups.push(datum);
+        }
+    }
+    groups
+}
 fn nearest(
     candidates: &[Datum],
     bounds: Bounds<Pixels>,
@@ -329,6 +369,20 @@ fn nearest(
 ) -> Option<&Datum> {
     if !bounds.contains(&at) {
         return None;
+    }
+    if let Some(limit) = candidates.first()?.radial_limit {
+        let delta = at - bounds.center();
+        let x = f32::from(delta.x);
+        let y = f32::from(delta.y);
+        if x.hypot(y) > limit * f32::from(bounds.size.width) + 10. {
+            return None;
+        }
+        let angle = y.atan2(x);
+        let alignment =
+            |d: &Datum| ((d.location[1] - 0.5).atan2(d.location[0] - 0.5) - angle).cos();
+        return candidates
+            .iter()
+            .max_by(|a, b| alignment(a).total_cmp(&alignment(b)));
     }
     if candidates.first()?.sector.is_some() {
         return candidates
