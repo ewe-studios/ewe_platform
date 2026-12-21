@@ -283,7 +283,16 @@ pub(crate) struct Session {
     pub close: f32,
     pub color: Option<u32>,
 }
+#[derive(Debug)]
+pub(crate) struct SessionBand {
+    pub center: f32,
+    pub width: f32,
+    pub opacity: f32,
+    pub foreground: f32,
+}
 pub(crate) struct Prices {
+    pub plot_width: f32,
+    pub bands: [Vec<SessionBand>; 4],
     pub card_ink: Option<u32>,
     pub dark: bool,
     pub tick_gap: Option<f32>,

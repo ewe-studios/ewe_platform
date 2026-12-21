@@ -20,6 +20,7 @@ pub(super) struct Datum {
     pub(super) node: Option<super::flow::Node>,
     band: Option<super::stack::Band>,
     radial_limit: Option<f32>,
+    session_pitch: Option<f32>,
     ink: u32,
     series: bool,
     color_value: bool,
@@ -119,6 +120,7 @@ impl Guides {
                         .or_else(|| sample_center(&mark.commands, point_guides))?,
                     band: limit.and_then(|v| super::stack::Band::read(mark, v)),
                     radial_limit: None,
+                    session_pitch: None,
                     series,
                     color_value: super::super::super::keyboard::has_class(node, "mark-color-value"),
                     ink: if fade { mark.color | 0xff } else { mark.color },
@@ -128,6 +130,14 @@ impl Guides {
             .collect::<Vec<_>>();
         let has = |class| super::super::super::keyboard::has_class(node, class);
         let shared_x = has("shared-x-guide");
+        if shared_x && has("session-grid") {
+            if let [first, second, ..] = candidates.as_slice() {
+                let spacing = (second.location[0] - first.location[0]).abs();
+                for session in &mut candidates {
+                    session.session_pitch = Some(spacing);
+                }
+            }
+        }
         let axis = if flow {
             Axis::Nodes
         } else if shared_x && (series || fade) {
@@ -471,6 +481,19 @@ pub(super) fn paint(
         .as_ref()
         .and_then(|node| node.painted.get())
         .map_or_else(|| project(bounds, datum.location), |rect| rect.center());
+    if let Some(pitch) = datum.session_pitch {
+        // Kit reserves 40 percent of each session for the gap, regardless of body width.
+        let width = (bounds.size.width * (pitch * 0.6)).min(px(30.));
+        let left = (at.x - width / 2.).max(bounds.left());
+        let right = (at.x + width / 2.).min(bounds.right());
+        let band = Bounds::new(
+            point(left, bounds.top()),
+            size(right - left, bounds.size.height),
+        );
+        let foreground = gpui::rgb(if dark { 0x00FA_FAFA } else { 0x0017_1717 });
+        window.paint_quad(gpui::fill(band, foreground.opacity(0.08)));
+        return vec![at];
+    }
     if let Some(band) = datum.band {
         band.paint(window, bounds, dark);
         return vec![at];

@@ -2179,3 +2179,9 @@ The Performance tooltip still covers part of Reliability in Review Grades. Issue
 The [clearance check](stories/102-chart/checks/04-acceptance/check.md#check-review-grades-names-and-badges-2907) now covers all six spokes and both themes.
 Both desktop modes failed before the change. The new placement clears every name, badge and score ring.
 The Mac runs pass at 886 and 608 points. Strict lint passes.
+
+### Story 115 — Mark the trading session
+
+The four candle cards now show a [vertical band](stories/115-candlestick-chart/checks/03-acceptance/check.md) over the selected session.
+Both desktop modes previously showed a one-point line. All 16 candle checks and both Intraday Price checks now pass on the Mac.
+These runs use the default theme. Strict lint passes. Issue #2909 tracks body width separately.

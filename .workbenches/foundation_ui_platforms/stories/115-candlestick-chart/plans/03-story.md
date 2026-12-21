@@ -31,3 +31,18 @@ Record input, observed result and comparison for each case. Report any mismatch 
 This example shares `ChartStory`. Kit has no separate CandlestickChart registration. Compare body ratios 0.5, 0.8 and 1.0. Compare label intervals of five and ten sessions.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+### Mark the selected session (#2902)
+
+Use the [four candle cards](../../../design/explorer-review/reference/light/13-chart-page16.jpg) and the [session readings](../features/03-story.md#inspect-a-day-between-axis-labels).
+Check the [point plan](../../102-chart/plans/03-story.md#verify-point-highlights-across-the-gallery-2897) separately from candle feedback.
+Use the [Kit scale](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/candlestick_chart.rs#L273-L285) and the [selected band](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/candlestick_chart.rs#L532-L538).
+
+1. Measure the first, fifth and last selected sessions on each card at two window widths.
+2. Check that one band covers the plot height and stays clear of the date labels.
+3. Center the band on the wick. Use 60 percent of the session spacing up to 30 points.
+4. Use the foreground color at eight percent opacity. Check that the band disappears on exit.
+5. Preserve all 40 prices, wick centers, body widths, date labels and tooltip rows.
+6. Repeat the four cases in local and signed delivery. Keep the separate body width review in issue #2909.
+
+[Run the two widths and compare each selection](../checks/03-acceptance/check.md).

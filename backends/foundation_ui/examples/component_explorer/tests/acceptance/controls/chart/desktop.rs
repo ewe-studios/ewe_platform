@@ -124,9 +124,13 @@ macro_rules! chart_examples {
         register_case!($server, Kit, intraday_prices, intraday_prices);
         register_case!($server, Kit, bar_and_candle_grids, bar_and_candle_grids);
         register_case!($server, Kit, daily_prices, daily_prices);
+        register_case!($server, Narrow, daily_prices_compact, daily_prices);
         register_case!($server, Kit, narrow_daily_prices, narrow_daily_prices);
+        register_case!($server, Narrow, narrow_daily_prices_compact, narrow_daily_prices);
         register_case!($server, Kit, wide_daily_prices, wide_daily_prices);
+        register_case!($server, Narrow, wide_daily_prices_compact, wide_daily_prices);
         register_case!($server, Kit, sparse_daily_prices, sparse_daily_prices);
+        register_case!($server, Narrow, sparse_daily_prices_compact, sparse_daily_prices);
         register_case!($server, Kit, visitors_to_organic_search, visitors_to_organic_search);
         register_case!($server, Kit, traffic_sources, traffic_sources);
         register_case!($server, Kit, browser_share, browser_share);

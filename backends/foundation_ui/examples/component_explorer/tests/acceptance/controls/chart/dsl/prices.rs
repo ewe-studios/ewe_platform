@@ -21,6 +21,29 @@ fn near(actual: f32, expected: f32) {
         "observed {actual}, expected {expected}"
     );
 }
+fn check_session_bands(prices: &Prices) {
+    let spacing = prices.plot_width / 40.;
+    let foreground = if prices.dark { 250. } else { 23. };
+    for (bands, slot) in prices.bands.iter().zip([0.5, 4.5, 39.5]) {
+        let [band] = bands.as_slice() else {
+            panic!("Expected one session band at {slot}, got {bands:?}")
+        };
+        assert!((band.center - slot * spacing).abs() <= 0.5, "{band:?}");
+        assert!(
+            (band.width - (spacing * 0.6).min(30.)).abs() <= 0.5,
+            "{band:?}"
+        );
+        assert!((band.opacity - 0.08).abs() <= 0.002, "{band:?}");
+        assert!(
+            (band.foreground * 255. - foreground).abs() <= 1.,
+            "{band:?}"
+        );
+    }
+    assert!(
+        prices.bands[3].is_empty(),
+        "Session band remains after exit"
+    );
+}
 fn check_day(s: &Session, row: &[&str], slot: u16, width: f32) {
     let vertical = |label: &str| {
         0.04 + 0.92 * (206.92 - label.parse::<f32>().expect("Day value")) / (206.92 - 180.87)
@@ -130,6 +153,7 @@ impl<D: ChartPanel> GallerySteps<D> {
         let rows = table("## Stock Prices").collect::<Vec<_>>();
         assert_eq!(rows.len(), 40);
         assert_eq!(p.sessions.len(), 40);
+        check_session_bands(p);
         for (slot, (session, row)) in (0u16..).zip(p.sessions.iter().zip(&rows)) {
             check_day(session, row, slot, width);
         }

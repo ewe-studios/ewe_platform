@@ -1874,3 +1874,9 @@ The ring had eight points of clearance while the tooltip covered Reliability and
 Check each named label and badge against the same painted tooltip.
 A negative gap on both axes means the rectangles overlap.
 A short radar reading fits between the two rows of names and grades.
+
+### Use the session interval for the selected band
+
+The original chart reserves 40 percent of each session interval for spacing.
+The selection uses the remaining 60 percent up to 30 points, independent of the candle body ratio.
+Check the painted band against the wick and plot limits. A correct tooltip alone cannot confirm the selection width.

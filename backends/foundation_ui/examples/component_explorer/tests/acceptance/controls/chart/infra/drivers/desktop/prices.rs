@@ -1,6 +1,6 @@
 //! Read projected coordinates and visible price guides from the desktop.
 use super::{plot_name, Example, SimulatedChart};
-use crate::chart::protocol::{Prices, Session};
+use crate::chart::protocol::{Prices, Session, SessionBand};
 use crate::simulated_chart::example_name;
 use gpui::{point, px, Bounds, Pixels};
 
@@ -34,6 +34,33 @@ impl SimulatedChart {
             low: y(bounds, wick.get(1)?.y),
             color: self.host.plot_mark_color(plot, mark),
         })
+    }
+    fn session_bands(&mut self, plot: Bounds<Pixels>) -> Vec<SessionBand> {
+        let scale = self.host.scale_factor();
+        let frame = plot.scale(scale);
+        self.host
+            .painted_quads()
+            .into_iter()
+            .filter_map(|quad| {
+                let fill = quad.background.as_solid()?;
+                let rect = quad.bounds;
+                if (rect.top().0 - frame.top().0).abs() > scale
+                    || (rect.bottom().0 - frame.bottom().0).abs() > scale
+                    || rect.left().0 < frame.left().0
+                    || rect.right().0 > frame.right().0
+                    || rect.size.width.0 >= frame.size.width.0
+                    || fill.a <= 0.
+                {
+                    return None;
+                }
+                Some(SessionBand {
+                    center: (rect.center().x.0 - frame.left().0) / scale,
+                    width: rect.size.width.0 / scale,
+                    opacity: fill.a,
+                    foreground: fill.to_rgb().r,
+                })
+            })
+            .collect()
     }
     fn point_at_price(&mut self, plot: &str, bounds: Bounds<Pixels>, ratio: f32) -> Option<String> {
         let position = point(bounds.left() + bounds.size.width * ratio, bounds.center().y);
@@ -74,10 +101,13 @@ impl SimulatedChart {
             _ => sessions.first().ok_or("Missing first price")?.center,
         };
         let first = self.point_at_price(&plot, bounds, opening);
+        let first_band = self.session_bands(bounds);
         let between = sessions
             .get(4)
             .and_then(|day| self.point_at_price(&plot, bounds, day.center));
+        let between_band = self.session_bands(bounds);
         let last = self.point_at_price(&plot, bounds, 0.99);
+        let last_band = self.session_bands(bounds);
         let final_guide_x = self
             .host
             .plot_mark_points(&plot, "$guide")
@@ -88,6 +118,13 @@ impl SimulatedChart {
             .last()
             .map_or(f32::NAN, |(top, _)| f32::from(bounds.size.height) - top);
         Ok(Prices {
+            plot_width: bounds.size.width.into(),
+            bands: [
+                first_band,
+                between_band,
+                last_band,
+                self.session_bands(bounds),
+            ],
             card_ink: self.swatch_ink(&format!("{root}-card")),
             dark: self.host.is_dark(),
             tick_gap: self
