@@ -47,3 +47,19 @@ and [the shared Chart plan](../../102-chart/plans/03-story.md#follow-the-last-ca
 Compare each heading, period, complete semibold headline and note with its own set of flow amounts.
 The headline uses Automotive. Total Revenue includes the second incoming amount.
 Verify the shared gallery in both desktop modes. Keep node label layout and ribbon emphasis separate.
+
+## Arrange captions beside the annual flows
+
+Use [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+and [the annual caption plan](../../102-chart/plans/03-story.md#read-annual-node-captions-on-21-december-2026).
+[Issue 2860](https://github.com/ewe-studios/ewe_platform/issues/2860) covers the missing captions.
+The [Kit layout](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/sankey_chart.rs#L445-L527)
+and [text placement](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/sankey_chart.rs#L671-L733)
+define the margins.
+
+1. Keep other charts unchanged. Center each column. Put a source one column before its first destination.
+2. Scale each ribbon by the square root of its value. Keep nodes and bands at least one pixel thick.
+3. Use ten-pixel nodes and 40 pixels of vertical separation. Reserve a maximum of 20 percent on each side.
+4. Place outside labels six pixels from the rectangle. Center intermediate labels two pixels above each node.
+5. Use ten-pixel text with two pixels between lines. Clamp outside labels inside the drawing.
+6. Use the same node bounds for painting, ribbon attachment and pointer selection. Verify both years in each mode.

@@ -133,6 +133,7 @@ impl SimulatedChart {
     }
 }
 
+mod captions;
 mod devices;
 mod replay;
 mod ribbons;
@@ -175,6 +176,17 @@ impl SimulatedChart {
 }
 
 impl ChartPanel for SimulatedChart {
+    fn read_statements(&mut self) -> Result<Vec<crate::chart::protocol::IncomePage>, String> {
+        self.appearances()
+    }
+    fn read_compact_statements(
+        &mut self,
+    ) -> Result<Vec<crate::chart::protocol::IncomePage>, String> {
+        self.compact_income()
+    }
+    fn replay_statements(&mut self) -> Result<Vec<crate::chart::protocol::IncomePage>, String> {
+        self.repeated_income()
+    }
     fn point_to_column(&mut self, reading: MonthlyReading) -> Result<PaintedTooltip, String> {
         let (chart, month) = match reading {
             MonthlyReading::JanuarySignups => (Example::RoundedBar, "jan"),

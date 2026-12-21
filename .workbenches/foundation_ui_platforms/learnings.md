@@ -1469,3 +1469,17 @@ Use the calculated total in the visible finding. Keep the separate value with th
 The first correction tried to read the total from the parent text element.
 The template puts that text in a child, so the read failed in both modes.
 Pass the calculated value directly to the caption. Keep the original numeric reading for Replay.
+
+## Annual diagram captions on 21 December 2026
+
+The old diagrams gave names and amounts to pointer tooltips. Neither diagram painted permanent captions.
+The first desktop check found zero of the 37 required lines in 2025.
+The pointer now uses the same measured node rectangles as the drawing.
+The name can end in an ellipsis while the accessible reading and tooltip keep the full text.
+
+An 863-point window put each statement on its own row.
+Its 541-point plot could not test how the captions fit a narrow column.
+Use the 953-point reference window and measure the main panel before setting its width to 608 points.
+
+The shared Sankey check linked page 17 twice. The verifier counts each image link.
+Keep one image link and refer to it from the other steps.

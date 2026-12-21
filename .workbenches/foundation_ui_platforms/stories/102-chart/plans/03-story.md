@@ -345,3 +345,19 @@ The first check found only 37 findings across 38 cards.
 Show 2025, the calculated yearly net and the note about the zero axis.
 Keep the numeric total in the accessible readings. Check the full caption in both appearances.
 Verify that Replay keeps the same total and monthly values.
+
+## Read annual node captions on 21 December 2026
+
+[Issue 2860](https://github.com/ewe-studios/ewe_platform/issues/2860) follows the approved review of cards 37 and 38.
+Use [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg), [both statements](../checks/04-acceptance/values.md#tsla-income-statement)
+and [the flow rules](../../116-sankey-chart/features/03-story.md).
+The [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1300-L1367)
+specifies the line order and the tooltip text.
+
+1. Record the missing permanent labels on both statements. Keep the pointer away from the plots.
+2. Show each dollar amount in billions above the muted account name. Keep two digits after the decimal point.
+3. Insert eleven signed changes in 2025 only. Show green upward or red downward triangles. Exclude both Other accounts.
+4. Check all 37 current lines and 26 prior lines. Compare light and dark colors.
+5. Keep amounts and captions inside their plots at narrow widths. Shorten long names with an ellipsis.
+6. Point to Automotive in each statement. Check the full name and amount without the change line.
+7. Use Replay. Compare settled labels, node and ribbon positions, and both original footers in both delivery modes.

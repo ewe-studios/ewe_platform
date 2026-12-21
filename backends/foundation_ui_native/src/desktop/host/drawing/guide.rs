@@ -72,7 +72,7 @@ enum Axis {
 pub(super) struct Guides {
     axis: Axis,
     name: String,
-    candidates: Rc<Vec<Datum>>,
+    pub(super) candidates: Rc<Vec<Datum>>,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     fit: DrawingFit,
     shared_x: bool,
@@ -102,7 +102,7 @@ impl Guides {
                     .and_then(|_| Sector::read(&mark.commands));
                 Some(Datum {
                     node: if flow {
-                        super::flow::Node::read(mark)
+                        super::flow::Node::read(mark, &labels)
                     } else {
                         None
                     },
@@ -404,7 +404,11 @@ pub(super) fn paint(
     datum: &Datum,
     dark: bool,
 ) -> Vec<Point<Pixels>> {
-    let at = project(bounds, datum.location);
+    let at = datum
+        .node
+        .as_ref()
+        .and_then(|node| node.painted.get())
+        .map_or_else(|| project(bounds, datum.location), |rect| rect.center());
     if let Some(band) = datum.band {
         band.paint(window, bounds, dark);
         return vec![at];
@@ -544,9 +548,12 @@ fn nearest(
         return None;
     }
     if matches!(axis, Axis::Nodes) {
-        return candidates
-            .iter()
-            .find(|datum| datum.node.is_some_and(|node| node.contains(bounds, at)));
+        return candidates.iter().find(|datum| {
+            datum
+                .node
+                .as_ref()
+                .is_some_and(|node| node.contains(bounds, at))
+        });
     }
     if let Some(limit) = candidates.first()?.radial_limit {
         let delta = at - bounds.center();

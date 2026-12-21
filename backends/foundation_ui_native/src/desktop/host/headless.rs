@@ -129,6 +129,18 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Read the text painted at a named chart label after width fitting.
+    #[must_use]
+    pub fn painted_plot_label(&self, plot: &str, label: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), label.to_owned()))
+                .and_then(|mark| mark.tooltip.clone())
+        })
+    }
+
     /// Read the tooltip that accompanies the guide in the last painted plot.
     #[must_use]
     pub fn painted_plot_tooltip(&self, plot: &str) -> Option<String> {

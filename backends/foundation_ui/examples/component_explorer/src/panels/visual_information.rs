@@ -1121,6 +1121,33 @@ fn bar_cards() -> Html {
     )
 }
 
+#[derive(serde::Deserialize)]
+struct IncomeNode {
+    growth: String,
+    color: String,
+    key: String,
+    name: String,
+    value: String,
+}
+
+impl IncomeNode {
+    fn labels(&self, id: &str, separator: &str, changes: bool) -> Vec<Html> {
+        let billions = self.value.parse::<f64>().expect("Numeric node amount") / 1_000_000_000.;
+        let reading = format!("{}{separator}${billions:.2}B", self.name);
+        let amount = format!("${billions:.2}B");
+        let tooltip = foundation_ui_runtime::html! {<Text id={format!("{id}-{}-tooltip",self.key)}>{reading}</Text>};
+        let value = foundation_ui_runtime::html! {<Text id={format!("{id}-{}-amount",self.key)}>{amount}</Text>};
+        let mut lines = vec![tooltip, value];
+        if changes && !self.growth.is_empty() {
+            let growth = self.growth.parse::<f64>().expect("Numeric annual change");
+            let arrow = if growth >= 0. { "▲" } else { "▼" };
+            let text = format!("{arrow} {growth:+.2}%");
+            lines.push(foundation_ui_runtime::html! {<Text id={format!("{id}-{}-change",self.key)}>{text}</Text>});
+        }
+        lines
+    }
+}
+
 fn annual_charts() -> Html {
     #[derive(serde::Deserialize)]
     struct Reports {
@@ -1132,15 +1159,8 @@ fn annual_charts() -> Html {
         report: String,
         period: String,
         currency: String,
-        nodes: Vec<Node>,
+        nodes: Vec<IncomeNode>,
         links: Vec<Link>,
-    }
-    #[derive(serde::Deserialize)]
-    struct Node {
-        color: String,
-        key: String,
-        name: String,
-        value: String,
     }
     #[derive(serde::Deserialize)]
     struct Link {
@@ -1152,7 +1172,7 @@ fn annual_charts() -> Html {
     let cards = reports
         .list
         .into_iter()
-        .map(|report| {
+        .map(|mut report| {
             let key = match report.fiscal_year {
                 2025 => "flows",
                 2024 => "flows-2024",
@@ -1171,15 +1191,18 @@ fn annual_charts() -> Html {
             let tooltips = report
                 .nodes
                 .iter()
-                .map(|node| {
-                    let billions =
-                        node.value.parse::<f64>().expect("Numeric node amount") / 1_000_000_000.;
-                    let reading = format!("{}{separator}${billions:.2}B", node.name);
-                    foundation_ui_runtime::html! {
-                        <Text id={format!("{id}-{}-tooltip",node.key)}>{reading}</Text>
-                    }
-                })
+                .flat_map(|node| node.labels(&id, separator, report.fiscal_year == 2025))
                 .collect::<Vec<_>>();
+            // The reference puts selling expenses above tax in the final column.
+            // Keep the original links and their keyboard sequence.
+            report.nodes.sort_by_key(|node| match node.key.as_str() {
+                "ni" => 1,
+                "sga" => 2,
+                "inc_tax" => 3,
+                "rd_exp" => 4,
+                "other_f42" => 5,
+                _ => 0,
+            });
             let nodes = report
                 .nodes
                 .into_iter()
@@ -1204,6 +1227,7 @@ fn annual_charts() -> Html {
                 })
                 .collect::<Vec<_>>();
             let mut sample = SankeyChart::new(id, title)
+                .with_caption_layout(264., if report.fiscal_year == 2025 { 3 } else { 2 })
                 .render(&nodes, &links)
                 .expect("Valid annual income data");
             sample.children.extend(tooltips);

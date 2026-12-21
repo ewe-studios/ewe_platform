@@ -67,6 +67,9 @@ macro_rules! annual_reports {
 
 macro_rules! chart_examples {
     ($server:literal) => {
+        register_case!($server, Kit, annual_captions, annual_captions);
+        register_case!($server, Kit, annual_narrow_captions, annual_narrow_captions);
+        register_case!($server, Kit, annual_replayed_captions, annual_replayed_captions);
         register_case!($server, Default, chart_card_heights, chart_card_heights);
         register_case!($server, Kit, january_signups, january_signups);
         register_case!($server, Kit, january_revenue, january_revenue);

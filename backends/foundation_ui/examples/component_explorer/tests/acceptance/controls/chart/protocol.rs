@@ -47,7 +47,7 @@ pub(crate) enum AnnualReport {
     Year2024,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum IncomeItem {
     Automotive,
     EnergyGenerationAndStorage,
@@ -304,7 +304,32 @@ pub(crate) struct FlowReading {
     pub swatches: Vec<u32>,
 }
 
+#[derive(Debug, PartialEq)]
+pub(crate) struct AccountLabel {
+    pub text: String,
+    pub ink: u32,
+    pub rect: [f32; 4],
+}
+#[derive(Debug, PartialEq)]
+pub(crate) struct AccountLines {
+    pub bounds: [f32; 4],
+    pub lines: Vec<AccountLabel>,
+}
+#[derive(Debug, PartialEq)]
+pub(crate) struct IncomePage {
+    pub column_centers: Vec<f32>,
+    pub visual_order: Vec<IncomeItem>,
+    pub row_gaps: Vec<f32>,
+    pub width: f32,
+    pub height: f32,
+    pub dark: bool,
+    pub accounts: Vec<AccountLines>,
+}
+
 pub(crate) trait ChartPanel: ChartGallery {
+    fn read_statements(&mut self) -> Result<Vec<IncomePage>, String>;
+    fn read_compact_statements(&mut self) -> Result<Vec<IncomePage>, String>;
+    fn replay_statements(&mut self) -> Result<Vec<IncomePage>, String>;
     fn point_to_column(&mut self, reading: MonthlyReading) -> Result<PaintedTooltip, String>;
     fn view_statements(&mut self) -> Result<FlowReading, String>;
     fn inspect_automotive(&mut self, report: AnnualReport) -> Result<FlowReading, String>;

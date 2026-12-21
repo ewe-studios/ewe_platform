@@ -182,3 +182,20 @@ Verify the connecting bands and node labels separately.
 5. Repeat `january_cash_flow` and `june_cash_flow` to check both sides of zero.
 
 The original all-card check found 37 findings. Net Cash Flow only showed the numeric total.
+
+## Annual node captions
+
+Compare the final pair with [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use the [flow tables](values.md#fy-2025-flows) and the [Sankey check](../../../116-sankey-chart/checks/02-visual-reference/check.md).
+Run each case in local and signed server modes.
+
+1. Run `annual_captions`. Read the amount, optional change and name in both appearances.
+2. Count 37 lines in 2025 and 26 lines in 2024. Only 2025 shows the eleven changes.
+3. Measure ten-point nodes, five centered columns and eight forty-point gaps in each plot.
+4. Run `annual_narrow_captions` at 953 × 1038 points and with a 608-point detail panel.
+5. Check that long labels end in an ellipsis and each line stays inside its plot.
+6. Run `annual_replayed_captions`. Compare the settled reports before and after Replay.
+7. Run `trace_automotive`, `switch_automotive` and `leave_for_ribbon`. Keep growth out of the tooltip.
+
+The desktop records text, ink and positions after it shapes each line.
+Compare the final lettering and ribbon edges with the reference in a desktop window separately.

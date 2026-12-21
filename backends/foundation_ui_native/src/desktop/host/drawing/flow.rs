@@ -3,27 +3,63 @@ use super::{project, Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, P
 use gpui::{div, px, rgba, Div, FontWeight, ParentElement, Styled};
 use DrawingCommand::{Close, Cubic, Line, Move};
 
-#[derive(Clone, Copy)]
+use super::captions::Side;
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
+
+#[derive(Clone)]
+pub(super) struct Reading {
+    pub(super) title: String,
+    pub(super) amount: String,
+    pub(super) change: Option<String>,
+}
+
+#[derive(Clone)]
 pub(super) struct Node {
-    start: [f32; 2],
-    end: [f32; 2],
+    pub(super) start: [f32; 2],
+    pub(super) reading: Option<Reading>,
+    pub(super) painted: Rc<Cell<Option<Bounds<Pixels>>>>,
+    pub(super) end: [f32; 2],
 }
 
 impl Node {
-    pub(super) fn read(mark: &DrawingMark) -> Option<Self> {
+    pub(super) fn read(mark: &DrawingMark, labels: &BTreeMap<&str, &str>) -> Option<Self> {
         let [Move(start), Line(_), Line(end), Line(_), Close] = mark.commands.as_slice() else {
             return None;
         };
+        let text = |suffix| {
+            labels
+                .get(format!("{}-{suffix}", mark.name).as_str())
+                .map(|s| (*s).to_owned())
+        };
         Some(Self {
+            reading: text("amount").map(|amount| Reading {
+                title: labels[mark.name.as_str()].to_owned(),
+                amount,
+                change: text("change"),
+            }),
+            painted: Rc::default(),
             start: *start,
             end: *end,
         })
     }
-    pub(super) fn contains(self, bounds: Bounds<Pixels>, point: Point<Pixels>) -> bool {
-        Bounds::from_corners(project(bounds, self.start), project(bounds, self.end))
+    pub(super) fn side(&self) -> Side {
+        if self.start[0] <= 0.2 {
+            Side::Left
+        } else if self.end[0] >= 0.79999 {
+            Side::Right
+        } else {
+            Side::Above
+        }
+    }
+    pub(super) fn contains(&self, bounds: Bounds<Pixels>, point: Point<Pixels>) -> bool {
+        self.painted
+            .get()
+            .unwrap_or_else(|| {
+                Bounds::from_corners(project(bounds, self.start), project(bounds, self.end))
+            })
             .contains(&point)
     }
-    fn touches(self, x: f32, y: f32) -> bool {
+    fn touches(&self, x: f32, y: f32) -> bool {
         (x - self.start[0]).abs().min((x - self.end[0]).abs()) < f32::EPSILON
             && (self.start[1]..=self.end[1]).contains(&y)
     }
@@ -48,7 +84,7 @@ impl RibbonStyle {
                 .ok()
         };
         Some(Self {
-            selected: selected.and_then(|datum| datum.node),
+            selected: selected.and_then(|datum| datum.node.clone()),
             normal: alpha("ribbon-alpha")?,
             faded: alpha("ribbon-faded-alpha")?,
         })
@@ -60,7 +96,7 @@ impl RibbonStyle {
         else {
             return None;
         };
-        let connected = self.selected.is_none_or(|node| {
+        let connected = self.selected.as_ref().is_none_or(|node| {
             node.touches(*x0, y0.midpoint(*y3)) || node.touches(*x1, y1.midpoint(*y2))
         });
         let alpha = if connected { self.normal } else { self.faded };

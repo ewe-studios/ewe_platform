@@ -1726,3 +1726,18 @@ All sixteen focused Chart checks passed on macOS in the local and signed desktop
 They cover both appearances, the candle transition, the annual pair, two monthly pointers and three Replay positions.
 Strict Clippy and formatting passed. The style checks measured the resolved weight and color.
 Compare rendered lettering separately.
+
+## Annual diagram captions on 21 December 2026
+
+Issue #2860 adds captions to cards 37 and 38. Both desktop modes previously showed zero of 37 required lines for 2025.
+The annual layout uses five centered columns and square roots for the flow weights.
+The desktop measures the side labels and shares each node rectangle with the pointer.
+The general Sankey layout remains the default.
+
+The [annual check](stories/102-chart/checks/04-acceptance/check.md#annual-node-captions) covers 37 current lines and 26 prior lines.
+Strict Clippy passes for all three affected packages.
+Issue #2861 removes the duplicate image link from the [shared check](stories/116-sankey-chart/checks/02-visual-reference/check.md).
+Both story checks and both visual reference checks pass.
+A window comparison of the final lettering remains open under #2804.
+
+All six annual caption checks pass in local and signed server mode on macOS.

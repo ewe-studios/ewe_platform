@@ -522,3 +522,21 @@ pub(super) fn chart_headline_styles<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.when_i_compare_headlines_in_both_appearances();
     chart.then_the_findings_stand_out_above_muted_notes();
 }
+
+pub(super) fn annual_captions<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_compare_the_statements_in_both_appearances();
+    chart.then_both_years_have_their_own_labels();
+}
+
+pub(super) fn annual_narrow_captions<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_reduce_the_statement_width();
+    chart.then_the_captions_stay_inside_each_plot();
+}
+
+pub(super) fn annual_replayed_captions<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_replay_the_statements();
+    chart.then_the_same_captions_return();
+}
