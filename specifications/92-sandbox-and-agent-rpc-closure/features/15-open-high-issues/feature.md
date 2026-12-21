@@ -1,6 +1,6 @@
 ---
 feature: "The open high-severity issues"
-status: "16 of 17 original issues close; dependency and repository-wide gates open"
+status: "16 of 17 original issues close; workspace dependency and sandbox/agent serving gates open"
 priority: "high"
 model: "sonnet"
 phase: "2"
@@ -16,11 +16,16 @@ _Written in ASD-STE100 Simplified Technical English (STE)._
 
 ## 1. Goal
 
-Close every open high-severity issue in the repository, except the authentication lane. Each row
-names the defect, the fix direction and the test that proves it.
+Close the 17 original issues. Each row names the defect, the fix direction and the test that proves it.
 
-Authentication issues are out of this feature: #1468 and #1469 belong to another lane, as do the
-`foundation_auth` changes.
+The original goal covered every repository high-severity issue outside the authentication lane.
+On 21 December 2026, the owner confirms the acceptance scope.
+Close all original issues, including #447. Close additional high-severity issues that directly affect sandbox or agent serving.
+This includes defects in the shared dependencies that these services use.
+The owner confirms that `foundation_ui` is unrelated to this spec.
+Unrelated user interface (UI) issues and other lanes have separate acceptance conditions.
+Authentication issues #1468 and #1469 and the unrelated `foundation_auth` changes stay with their lane.
+Feature 11 retains the full master audit.
 
 ## 2. The issues
 
@@ -119,6 +124,18 @@ The passing receipt covers the consolidated branch. The default branch
 still needs its own audit after merge.
 [Former runner failure](https://github.com/ewe-studios/ewe_platform/actions/runs/47773457649/job/146476306342) · [Passing named profile audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371) · [Follow-up #1561](https://github.com/ewe-studios/ewe_platform/issues/1561).
 
+### Current sandbox verification records
+
+The following open issues directly affect the sandbox. The recorded local checks pass.
+The remaining checks require hosted or public package evidence.
+
+| Issue | Recorded result | Remaining check |
+|---|---|---|
+| [#2641](https://github.com/ewe-studios/ewe_platform/issues/2641) | The injected network clock repair passes ten native tests and all five sandbox WebAssembly profiles on the Mac. [Local proof](../../progress.md#network-clock-repair-for-2641) | Hosted verification. |
+| [#2456](https://github.com/ewe-studios/ewe_platform/issues/2456) | Strict Clippy passes for the libkrun-only profile and the control and libkrun runtime profile. [Local proof](../../../../.workbenches/sandbox-agent-closure/progress.md#strict-lint-follow-up-on-15-december-2026) | Hosted verification. |
+| [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) | The Workers candidate contains the corrected creation request for Cloudflare deployment. The grouped private archive check passes. [Package proof](../../progress.md#cloudflare-package-compatibility-on-21-december-2026) | Verify the compatible published Workers dependency. |
+| [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) | The NetIO candidate contains the redirect control for authenticated provider requests. The grouped private archive check passes. [Package proof](../../progress.md#cloudflare-package-compatibility-on-21-december-2026) | Verify the compatible published NetIO dependency and Deployment archive ([#2301](https://github.com/ewe-studios/ewe_platform/issues/2301)). |
+
 ### Later sandbox packaging follow-ups
 
 The tests below verify the fixes on the consolidated branch.
@@ -157,5 +174,8 @@ foundation-ci run foundation_ci
 
 ## 6. Done when
 
-- Every row above is closed, except the two already fixed on the landing.
+- All 17 original issue rows are closed, including the two fixed on the landing.
+- The workspace dependency issue #447 meets its existing acceptance condition.
+- Additional high-severity issues that directly affect sandbox or agent serving are closed.
+  This includes defects in the shared dependencies that these services use.
 - Each closure names its red and green output.

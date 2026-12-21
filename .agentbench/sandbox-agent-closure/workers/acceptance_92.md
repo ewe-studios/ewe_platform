@@ -59,3 +59,9 @@ Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
 The owner accepts the four live key service tests from November. Hosted execution becomes optional. Sixteen of 18 original conditions pass. Feature 11 needs a full master run. Feature 15 needs issue #447 and remaining high-severity fixes outside authentication.
 
 Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
+
+## 11 · blocked
+
+Feature 15 covers the original 17 issues and high-severity defects with direct sandbox or agent serving impact. Unrelated foundation_ui work cannot block acceptance. Issue #447 and the full master check remain open.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md

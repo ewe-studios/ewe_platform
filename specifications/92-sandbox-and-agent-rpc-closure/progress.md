@@ -3503,3 +3503,20 @@ The latest nightly run skips both live tests. No manual hosted run has occurred.
 Sixteen of the 18 features meet the approved acceptance conditions.
 Features 11 and 15 remain open for the full hosted audit and high-severity issues, including #447.
 The later native Google Cloud live test [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362) and two-agent hosted repeat [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) remain separate.
+
+## Feature 15 acceptance scope on 21 December 2026
+
+The owner confirms that Feature 15 retains all 17 original issues, including #447.
+It also covers additional high-severity issues that directly affect sandbox or agent serving.
+This includes defects in the shared dependencies that these services use.
+Unrelated user interface (UI) and other lane issues have separate acceptance conditions.
+The earlier repository-wide counts remain historical records.
+
+Sixteen of the 17 original issues close. #447 still needs the successful workspace Dependabot run.
+Feature 15 stays open for #447 and the remaining high-severity issues within the confirmed scope.
+The local repairs for #2641 and #2456 pass. Their hosted verification stays open.
+The public package gates #2586 and #2792 stay open after the successful private archive check.
+[Current sandbox verification records](features/15-open-high-issues/feature.md#current-sandbox-verification-records)
+Feature 11 still requires the full master audit with `packages=all`.
+Sixteen of the 18 features meet their acceptance conditions.
+[Feature 15 scope](features/15-open-high-issues/feature.md#1-goal) · [Acceptance ledger](acceptance.md) · [#447](https://github.com/ewe-studios/ewe_platform/issues/447)

@@ -2283,3 +2283,16 @@ The [original receipt](progress.md#feature-04-result-2026-11-28) records results
 A green credential gate confirms the skip behavior when credentials are absent.
 The [optional hosted check](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) can repeat the live proof when the owner supplies credentials.
 The current Feature 00 acceptance uses the earlier real provider results.
+
+## High-severity acceptance scope
+
+On 21 December 2026, the owner confirms the scope of Feature 15.
+Keep the 17 original issue rows and their evidence, including #447.
+For additional high-severity issues, check the direct effect on sandbox or agent serving.
+Include shared dependency defects with that effect.
+Unrelated user interface (UI) and other lane defects have separate acceptance conditions.
+The repository-wide issue counts record the former scope.
+
+The issue scope does not change the full master audit in Feature 11.
+The [acceptance ledger](acceptance.md) keeps these two gates separate.
+[Feature 15 scope](features/15-open-high-issues/feature.md#1-goal)

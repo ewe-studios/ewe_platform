@@ -7,6 +7,7 @@
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check the Windows guest at `018ff716b`. | The [hosted Windows guest](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608) passes. | Keep physical client verification separate. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check nested lock files at `ebcc2d45f`. | The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) stops at the Cloudflare sandbox example. | All 46 local checks and the [hosted planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098/job/156498371042) pass at `dacd8047d`. |
 | [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | [Both protected updates](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-alias-only-project-update-on-21-december-2026) pass. Both projects retain the previous version. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Confirm Feature 15 scope with the owner. | Sixteen of the 17 original issues are closed. Additional high-severity defects require demonstrated sandbox or agent-serving impact. | Resolve [#447](https://github.com/ewe-studios/ewe_platform/issues/447) and verify any other in-scope defects. Keep the full master gate for Feature 11. |
 | [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
 
 ### Independent platform checks
@@ -18,7 +19,10 @@ The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/ac
 The owner accepts the [four live local key service tests](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-04-result-2026-11-28) from 28 November for Feature 00.
 The [hosted key service check](tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) is optional.
 Feature 11 needs a successful full master run. The previous full run ends before any job starts.
-Feature 15 needs the dependency checks and the remaining high-severity issue closures.
+Feature 15 includes all 17 original issues. Sixteen are closed. Issue #447 remains open.
+The owner limits additional high-severity issue closures to defects with demonstrated sandbox or agent-serving impact.
+Unrelated desktop and mobile work, including unrelated `foundation_ui` defects, stays outside Feature 15.
+The clarification does not change the full master requirement for Feature 11.
 
 ### Independent deployment checks
 

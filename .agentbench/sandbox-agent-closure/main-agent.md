@@ -446,3 +446,7 @@ Run 50722186837 passes both linked Linux targets on master. Issue #2577 closes. 
 ## 108 · active
 
 The owner accepts the existing live key checks. Specification 100 closes its current scope. Two external checks move to the pending sandbox-external-verification workbench. Specification 92 retains Features 11 and 15.
+
+## 109 · active
+
+The owner excludes unrelated foundation_ui issues from Specification 92. Only direct sandbox or agent serving impact counts for additional high-severity defects. The full master check remains separate.

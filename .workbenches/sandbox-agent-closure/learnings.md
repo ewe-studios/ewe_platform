@@ -1,5 +1,13 @@
 # Verification findings
 
+## Specification 92 scope on 21 December 2026
+
+The owner confirms that Feature 15 retains all 17 original issues. Sixteen are closed. Issue #447 stays open.
+A new high-severity defect needs demonstrated impact on sandbox or agent serving to enter this feature.
+Unrelated desktop and mobile work stays outside the scope, including unrelated `foundation_ui` defects.
+Feature 11 still requires the successful full master run.
+[Closure scope](WORKBENCH.md#current-scope-on-21-december-2026)
+
 ## Recovery checks on 21 December 2026
 
 A pending receipt must supply its verified workload name before the control plane can authorize activation.
