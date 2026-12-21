@@ -2081,7 +2081,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_load_balancers"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2095,7 +2095,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_logs"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2109,7 +2109,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_magic_wan"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2123,7 +2123,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_media"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2137,7 +2137,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_migration"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
