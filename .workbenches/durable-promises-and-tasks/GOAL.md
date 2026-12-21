@@ -2,4 +2,5 @@
 
 ## North star
 
-Expand foundation_core durable streams with durable promises and tasks similar to Resonate.
+Create a durable promise and task system alongside Durable Streams in `foundation_core`.
+Use Resonate as a reference.
