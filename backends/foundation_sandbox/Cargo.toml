@@ -139,7 +139,7 @@ tempfile = { workspace = true }
 flate2 = { workspace = true }
 # The streamed bodies of the Docker driver tests (feature 10): the fake Engine
 # answer is a `ByteStream` or a `JsonLinesStream` over a fixed body.
-foundation_deployment = { path = "../foundation_deployment", version = "0.0.9" }
+foundation_deployment = { path = "../foundation_deployment", version = "0.0.10" }
 # `SimulatedClock` for the deterministic identifier test. The feature is
 # test-only; it adds no code to the library build.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }

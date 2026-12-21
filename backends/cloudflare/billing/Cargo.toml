@@ -10,7 +10,7 @@ description = "Generated Cloudflare API client: billing group"
 
 [dependencies]
 foundation_cloudflare_types = { path = "../types", version = "0.1.5" }
-foundation_deployment = { path = "../../foundation_deployment", version = "0.0.9" }
+foundation_deployment = { path = "../../foundation_deployment", version = "0.0.10" }
 foundation_macros = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -1857,7 +1857,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_api_common"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "base85rs",
  "bytes",
@@ -1932,7 +1932,7 @@ version = "0.0.3"
 
 [[package]]
 name = "foundation_cloudflare_access"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2531,7 +2531,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_zones"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2726,7 +2726,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_deployment"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "base85rs",
  "bytes",
