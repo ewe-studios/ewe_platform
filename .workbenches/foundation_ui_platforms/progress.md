@@ -613,6 +613,12 @@ The resize examples include the last bars and the next group.
 The Mac Inspector now has measured pick and invalid edit states. Root records the active dark dialog and nested layer.
 The shared stories also specify frame edges, navigation motion, editor history, syntax and touch geometry.
 
+### Reject invalid window requests before platform dispatch
+
+[Issue 2908](https://github.com/ewe-studios/ewe_platform/issues/2908) records the Linux failure when the window number is zero.
+The shared inspector now validates requests before selecting the platform implementation.
+[Issue 2898](https://github.com/ewe-studios/ewe_platform/issues/2898) tracks the Explorer function length. A helper now selects the detail viewport.
+
 ## Color selection and shared control references
 
 The Button Group feature starts with the image that shows all three groups.

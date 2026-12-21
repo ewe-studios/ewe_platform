@@ -570,6 +570,11 @@ At 608 pixels, the two Orders cards have different widths.
 Malformed JSON preserves the selected style. An unknown Rust method can coexist with valid changes.
 Issue #2610 tracks the stale Inspector diagnostic after Reset. Touch measurements come from Kit source only.
 
+### Keep the error type independent of the host
+
+The Linux inspector returned a platform error for window zero. The caller expects the shared request error.
+Validate the request before choosing a host. Check that the failing observation still releases the child process.
+
 ## Color selection and shared control references
 
 The empty color field adds its hexadecimal preview after a color becomes available. This changes the panel height.
