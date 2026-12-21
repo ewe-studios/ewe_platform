@@ -112,6 +112,10 @@ All 69 Explorer checks pass. Both clients connect to the same server on port 819
 [Issue 2771](https://github.com/ewe-studios/ewe_platform/issues/2771) covers the corrected Avatar control in the shared Visuals test.
 [Issue 2769](https://github.com/ewe-studios/ewe_platform/issues/2769) tracks two unrelated missing server icons.
 
+## Avatar acceptance on 21 December 2026
+
+The [visible card checks](stories/99-avatar/checks/04-acceptance/visible-card.md) reject a hidden Avatar card in both modes. All 51 checks pass with the visible card.
+
 ## Avatar desktop on 20 December 2026
 
 [Pull request 2754](https://github.com/ewe-studios/ewe_platform/pull/2754) merges the Attachment gallery. Both desktop clients use port 8191.
