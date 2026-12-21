@@ -3780,3 +3780,29 @@ This check verifies compilation. It sends no live requests.
 GitHub marks [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) and [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) complete on 21 December 2026.
 Feature 15 still requires the root dependency check for #447.
 Feature 11 still requires a successful full master run.
+
+## Feature 17 public guide review
+
+On 21 December 2026, [pull request 3](https://github.com/ewe-studios/ewe-sandbox/pull/3) separates local setup from optional remote settings.
+The merged guide identifies the driver checks and links to the [task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md).
+Task recovery requires a preview operator.
+All 106 local references across seven pages pass.
+Browser checks cover direct links and the old task redirect at widths of 375 and 1280 pixels.
+These checks cover the source pages. They do not repeat the release tests.
+[Commit 76df5003](https://github.com/ewe-studios/ewe-sandbox/commit/76df5003ca6f1cfc6891dfe81b479aa48e568265) contains the merged guide.
+The [deployment run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/50750201352) succeeds.
+The [live page](https://ewe-studios.github.io/ewe-sandbox/) matches the reviewed source.
+Browser checks confirm navigation and the task recovery section at widths of 375 and 1280 pixels.
+All four installer files remain unchanged.
+
+## Local readiness repairs
+
+On 21 December 2026, the preview changes the [default driver check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator).
+[Issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) covers local readiness.
+[Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) covers the Windows instruction.
+Nine macOS tests pass with the installer and images features.
+They cover driver selection, mixed results, missing tools and release files.
+The debug operator returns status 1 with an empty profile on Apple silicon.
+The package script passes the Bash syntax check.
+Dark Tower does not answer. The Mac has less than one gigabyte of available build storage.
+The Linux jail and Windows package checks remain open. No public release changes.
