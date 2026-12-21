@@ -159,7 +159,9 @@ macro_rules! examples {
                 ],
             }
 
-            EXPORT(Detail(Panel::DropdownButton)) {
+            EXPORT(Catalog) {
+                _ => Enter(ComponentsTab), [],
+                _ => SubmitText(ComponentSearch, "dropdownbutton"), [],
                 enter_on_primary_export_uses_the_default => Enter(PrimaryExport), [
                     Text(ExportResult, "Default export"),
                 ],

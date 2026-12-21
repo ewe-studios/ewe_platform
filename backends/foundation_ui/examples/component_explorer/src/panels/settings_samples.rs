@@ -2,6 +2,7 @@
 
 mod combobox;
 mod countries;
+mod dropdown;
 mod select;
 mod sliders;
 
@@ -54,6 +55,7 @@ pub(super) struct State {
     slider: sliders::Examples,
     select: select::Gallery,
     combobox: combobox::Gallery,
+    dropdown: dropdown::Gallery,
     auto_update: bool,
     toggle: ToggleSample,
     toolbar_bold: bool,
@@ -493,6 +495,15 @@ fn render<const SERVER: bool>(
     let action = change_action::<SERVER>();
     let button = |command, label| sample_actions::button::<SERVER, Commands>(key, command, label);
     let content = match key {
+        "DropdownButton"
+            if matches!(site, Site::Detail)
+                && surface == MountSurface::Native
+                && ctx
+                    .get::<foundation_ui_wire::Platform>()
+                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
+        {
+            state.dropdown.render::<SERVER>()
+        }
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
         "Select" => state.select.render::<SERVER>(),
         "Combobox"
@@ -634,6 +645,9 @@ fn change<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         if let Some(update) = combobox::change::<SERVER, _>(ctx, document, event) {
+            return update;
+        }
+        if let Some(update) = dropdown::change::<SERVER, _>(ctx, document, event) {
             return update;
         }
         if let Some(update) = change_picker::<SERVER, _>(ctx, document, event) {
@@ -811,7 +825,10 @@ fn title_dropdown(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_dropdown(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Export directly or choose a report.")
+    foundation_i18n::text!(
+        ctx,
+        "A button with an attached dropdown menu for additional options."
+    )
 }
 
 fn title_kbd(ctx: &Ctx) -> Cow<'static, str> {

@@ -3021,7 +3021,7 @@ fn element_content(
         {
             button = button
                 .role(Role::Button)
-                .aria_expanded(node.tab_selected().unwrap_or(false));
+                .aria_expanded(super::keyboard::menu_expanded(node));
         } else if super::keyboard::has_class(node, "menu-item") {
             button = if check.is_some() {
                 let selected = node.tab_selected().unwrap_or(false);

@@ -134,6 +134,11 @@ A 20 percent fill at 80 percent opacity gives a visible 16 percent fill.
 The draft loads artwork before it opens the simulated desktop. Its original compilation error did not recur.
 The simulated font puts the first Icons control at x288. Kit shows x307. Check both themes on the live Mac.
 
+### Distinguish the split button from the preview
+
+The preview opens a nested Export menu. The detail shows three split controls.
+Check each main action separately from its menu trigger. Verify both halves during hover and dismissal.
+
 ## Shared sidebar on 21 December 2026
 
 Subtracting a fixed 255 from the frame position hides a one-point error. Measure the viewport origin and frame separately.
