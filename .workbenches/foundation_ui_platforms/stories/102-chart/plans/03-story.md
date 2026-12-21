@@ -598,3 +598,19 @@ The compact 2025 cost caption intersects the operating expense amount.
    If each column sits at least four points too high, adjust the spaces before and after the plot.
    Keep their total at 15 points. Preserve the 264-point plot and footer positions.
    Check the plot top from the card edge in both modes. Keep node positions within the plot unchanged.
+
+### Draw the grid behind bars and candles (#2882)
+
+Use the original Kit sources at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+Compare the [regional bars and stacks](../../../design/explorer-review/reference/light/13-chart-page5.jpg),
+[solid bars](../../../design/explorer-review/reference/light/13-chart-page6.jpg),
+[gradient bars](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+and [candles](../../../design/explorer-review/reference/light/13-chart-page16.jpg).
+The native comparison shows missing dashed lines in these plots.
+
+1. Read `crates/component/src/chart/bar_chart.rs` lines 911 to 929 for grid placement.
+2. Read `candlestick_chart.rs` lines 375 to 382 and `crates/story/src/stories/chart_story/stacked_bar_chart.rs` lines 95 to 101.
+3. Draw four dashed lines behind each plot. Each dash spans four points. Each gap spans two points.
+4. Align the solid axis with the bar origin. Turn the rules for horizontal bars.
+5. Replace the fourth dashed line with the cash zero axis at three quarters of the height. Omit the negative boundary.
+6. Check the painted lines in the local and signed desktop. Preserve the direction of each bar and the candle labels.

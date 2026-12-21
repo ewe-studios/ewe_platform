@@ -884,3 +884,12 @@ pub(super) fn narrow_the_gallery<D: super::protocol::Reflow>(mut chart: GalleryS
     chart.when_i_read_the_final_income_statement();
     chart.then_the_final_income_statement_is_complete();
 }
+
+pub(super) fn bar_and_candle_grids<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_read_the_bar_and_candle_grids();
+    chart.then_the_grid_marks_each_quarter_with_dashes();
+    chart.then_each_axis_meets_the_origin();
+}

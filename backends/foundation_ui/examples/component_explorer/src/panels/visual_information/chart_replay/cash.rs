@@ -43,18 +43,11 @@ impl CashFlow {
         let ticks=[30000,20000,10000,0,-10000].into_iter().map(|amount|{
             foundation_ui_runtime::html!{<Text id={format!("chart-bar-negative-axis-{amount}")} class="cash-tick">{amount.to_string()}</Text>}
         }).collect::<Vec<_>>();
-        let lines = (0..5)
-            .map(|i| {
-                let class = if i == 3 { "cash-zero" } else { "cash-grid" };
-                foundation_ui_runtime::html! {<Stack class={class}/>}
-            })
-            .collect::<Vec<_>>();
         foundation_ui_runtime::html! {
             <Stack class="solid-field">
                 <Stack axis="horizontal" width="100%" align="center">
                     <Stack class="cash-axis">{ticks}</Stack>
                     <Stack class="solid-canvas" height="212">
-                        <Stack class="solid-overlay cash-lines">{lines}</Stack>
                         <Stack class="solid-overlay" axis="horizontal">{self.columns}</Stack>
                         {plot}
                     </Stack>

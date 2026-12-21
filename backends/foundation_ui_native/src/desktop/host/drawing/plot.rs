@@ -1,4 +1,4 @@
-//! Paint optional horizontal rules and two-color fills inside the plot.
+//! Paint optional plot rules and two-color fills inside the plot.
 use super::{entrance::Frame, Bounds, DesktopNode, Pixels, Surface};
 use gpui::{fill, linear_color_stop, linear_gradient, point, px, rgba, size, Background, Window};
 
@@ -44,6 +44,9 @@ pub(super) struct Grid {
     bottom: Pixels,
     color: u32,
     dashed: bool,
+    vertical: bool,
+    axis: u16,
+    axis_color: u32,
 }
 impl Grid {
     pub(super) fn new(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Self> {
@@ -54,34 +57,62 @@ impl Grid {
                 .unwrap_or_default()
                 .max(0.))
         };
+        let intervals = read("plot-grid-intervals")?
+            .parse::<u16>()
+            .ok()
+            .filter(|n| *n > 0)?;
+        let color = super::drawing_tint(node, surface, dark, "plot-grid-color")?;
         Some(Self {
-            intervals: read("plot-grid-intervals")?
-                .parse::<u16>()
-                .ok()
-                .filter(|n| *n > 0)?,
+            intervals,
             top: padding("plot-grid-top"),
             bottom: padding("plot-grid-bottom"),
-            color: super::drawing_tint(node, surface, dark, "plot-grid-color")?,
+            color,
+            vertical: read("plot-grid-direction") == Some("vertical"),
+            axis: read("plot-grid-axis")
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(intervals)
+                .min(intervals),
+            axis_color: super::drawing_tint(node, surface, dark, "plot-grid-axis-color")
+                .unwrap_or(color),
             dashed: read("plot-grid-dashed") == Some("true"),
         })
     }
     pub(super) fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window) {
-        let height = bounds.size.height - self.top - self.bottom;
-        if height <= px(0.) || bounds.size.width <= px(0.) {
+        let (extent, span) = if self.vertical {
+            (bounds.size.width, bounds.size.height)
+        } else {
+            (bounds.size.height, bounds.size.width)
+        };
+        let length = extent - self.top - self.bottom;
+        if length <= px(0.) || span <= px(0.) {
             return;
         }
-        for i in 0..=self.intervals {
-            let y = bounds.top() + self.top + height * (f32::from(i) / f32::from(self.intervals));
-            let mut x = bounds.left();
-            let width = if self.dashed && i < self.intervals {
-                px(4.)
-            } else {
-                bounds.size.width
-            };
-            while x < bounds.right() {
-                let rect = Bounds::new(point(x, y), size(width.min(bounds.right() - x), px(1.)));
-                window.paint_quad(fill(rect, rgba(self.color)));
-                x += width + px(2.);
+        for index in 0..=self.intervals {
+            // An interior zero axis replaces its grid line. The minimum has no rule.
+            if index == self.intervals && self.axis > 0 && self.axis < self.intervals {
+                continue;
+            }
+            let fraction = f32::from(index) / f32::from(self.intervals);
+            let offset = (self.top + length * fraction).min((extent - px(1.)).max(px(0.)));
+            let axis = index == self.axis;
+            let color = if axis { self.axis_color } else { self.color };
+            let dash = if self.dashed && !axis { px(4.) } else { span };
+            let mut start = px(0.);
+            while start < span {
+                let width = dash.min(span - start);
+                let (origin, dimensions) = if self.vertical {
+                    (
+                        point(bounds.left() + offset, bounds.top() + start),
+                        size(px(1.), width),
+                    )
+                } else {
+                    (
+                        point(bounds.left() + start, bounds.top() + offset),
+                        size(width, px(1.)),
+                    )
+                };
+                window.paint_quad(fill(Bounds::new(origin, dimensions), rgba(color)));
+                start += dash + px(2.);
             }
         }
     }

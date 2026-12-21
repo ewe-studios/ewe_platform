@@ -1652,3 +1652,9 @@ Issue #2885 tracks interior caption collisions separately. Moving nodes would ch
 Matching the footer position alone leaves the plot too high.
 Measure the top of the plot from the card border.
 Move the space around the plot. Keep node centers and link endpoints within it unchanged.
+
+### Bar and candle grids (#2882)
+
+The Kit places the grid on the value axis. Sideways bars need vertical lines.
+Net Cash Flow uses an interior zero axis. Drawing over the minimum would add a line below zero.
+The custom stack bypasses Replay. It still needs its grid before the drawing routine returns.

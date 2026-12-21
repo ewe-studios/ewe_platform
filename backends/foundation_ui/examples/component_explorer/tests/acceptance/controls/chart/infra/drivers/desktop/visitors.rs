@@ -2,6 +2,42 @@
 use super::{plot_name, Example, SimulatedChart};
 use crate::chart::protocol::{Curve, DailyVisits, VisitorGuide};
 impl SimulatedChart {
+    pub(super) fn horizontal_grid(
+        &mut self,
+        rect: gpui::Bounds<gpui::Pixels>,
+        origin: gpui::Pixels,
+    ) -> Vec<(f32, usize)> {
+        self.grid_lines(rect, origin, false)
+    }
+
+    pub(super) fn grid_lines(
+        &mut self,
+        rect: gpui::Bounds<gpui::Pixels>,
+        origin: gpui::Pixels,
+        vertical: bool,
+    ) -> Vec<(f32, usize)> {
+        let scale = self.host.scale_factor();
+        let mut grid = Vec::<(f32, usize)>::new();
+        for q in self.host.painted_quads() {
+            let b = q.bounds;
+            let (thickness, position) = if vertical {
+                (b.size.width, b.left())
+            } else {
+                (b.size.height, b.top())
+            };
+            if thickness.0 <= scale && rect.scale(scale).contains(&b.center()) {
+                let offset = position.0 / scale - f32::from(origin);
+                if let Some(row) = grid.iter_mut().find(|(at, _)| (*at - offset).abs() < 0.5) {
+                    row.1 += 1;
+                } else {
+                    grid.push((offset, 1));
+                }
+            }
+        }
+        grid.sort_by(|a, b| a.0.total_cmp(&b.0));
+        grid
+    }
+
     fn scale_visits(&self) -> Result<(f32, f32), String> {
         let name = plot_name(Example::StackedArea);
         let area = self
@@ -121,20 +157,7 @@ impl SimulatedChart {
             .host
             .named_bounds("chart-area-stacked-card")
             .ok_or("Missing card")?;
-        let scale = self.host.scale_factor();
-        let mut grid = Vec::<(f32, usize)>::new();
-        for q in self.host.painted_quads() {
-            let b = q.bounds;
-            if b.size.height.0 <= scale && rect.scale(scale).contains(&b.center()) {
-                let y = b.top().0 / scale - f32::from(card.top());
-                if let Some(row) = grid.iter_mut().find(|(at, _)| (*at - y).abs() < 0.5) {
-                    row.1 += 1;
-                } else {
-                    grid.push((y, 1));
-                }
-            }
-        }
-        grid.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let grid = self.horizontal_grid(rect, card.top());
         let tick_errors = self
             .host
             .displayed_descendants("chart-area-stacked-card")

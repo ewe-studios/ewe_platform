@@ -357,6 +357,7 @@ pub(crate) struct IncomePage {
 }
 
 pub(crate) trait ChartPanel: ChartGallery {
+    fn grid_readings(&mut self) -> Result<Vec<GridReading>, String>;
     fn read_statements(&mut self) -> Result<Vec<IncomePage>, String>;
     fn read_compact_statements(&mut self) -> Result<Vec<IncomePage>, String>;
     fn replay_statements(&mut self) -> Result<Vec<IncomePage>, String>;
@@ -945,4 +946,12 @@ pub(crate) enum PageSize {
 }
 pub(crate) trait Reflow: ChartGeometry {
     fn read_page(&mut self, size: PageSize) -> Result<(Layout, Vec<LabelSet>), String>;
+}
+
+#[derive(Debug)]
+pub(crate) struct GridReading {
+    pub example: Example,
+    pub extent: f32,
+    pub span: f32,
+    pub lines: Vec<(f32, usize)>,
 }

@@ -497,3 +497,16 @@ Values are points above the reference before the spacing correction.
 Both desktop modes report a plot top of 65 points from the card edge.
 Check 70 points after the change. Keep the plot height at 264 points.
 The headline and note start at 338 and 361 points. Preserve both positions.
+
+### Bar and candle grids (#2882)
+
+Run `bar_and_candle_grids` in each desktop mode.
+The driver reads the painted lines in 17 visible plots. It turns the measurement axis for sideways bars.
+The example checks the four quarter positions and the solid origin.
+For Net Cash Flow the solid zero axis replaces the fourth dashed line.
+Compare [the original grid settings](../../plans/03-story.md#draw-the-grid-behind-bars-and-candles-2882) with the reference images.
+Before the fix, both modes reported no lines on the regional plot at 384.5 by 210 points.
+After the fix, the local and in-process server desktops each passed the checks for all 17 plots.
+Both modes also passed `cash_flow_at_both_widths`, `replay_candles` and `replay_amounts`.
+These checks cover the zero line in both themes and Replay for candles and bars from the left.
+The eight passing examples measure the headless desktop. They do not prove a full image match.

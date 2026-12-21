@@ -1931,3 +1931,11 @@ The two desktop tests reproduce the old 65-point position.
 Move five points of space from below the diagram to above it. Keep 15 points in total.
 The driver reads the plot position and the outcome compares it with the 70-point target.
 Issue #2885 still tracks the internal label collisions at narrow widths.
+
+### Bar and candle grids (#2882)
+
+The desktop now paints dashed grid lines behind solid bars, gradient bars, the custom stack and candles.
+The 17-plot example failed before the change. It passes on the Mac in local and in-process server modes.
+The driver reads the painted rows or columns. The example checks both axis directions and the zero line on Net Cash Flow.
+Both modes also pass Cash Flow at both widths and Replay for candles and bars from the left.
+Strict Clippy passes for the three libraries and the headless desktop test.

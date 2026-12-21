@@ -32,7 +32,10 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             .find(|(k, _)| k.name() == Some("id"))
             .map_or("", |(_, v)| v.as_ref());
         let kind = match id.trim_start_matches("chart-").trim_end_matches("-plot") {
-            "stacked" => return,
+            "stacked" => {
+                super::sample_actions::add_classes(tree, "session-grid");
+                return;
+            }
             id if id.starts_with("pie") => "sweep",
             id if id.starts_with("radar") => "radial",
             "bar"
@@ -74,7 +77,22 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             _ if kind == "radial" => " spoke-guide",
             _ => "",
         };
-        let animation = format!("draw-{kind} draw-cycle-{generation}{guide}");
+        let grid = match id {
+            "chart-bar-negative-plot" => " bar-grid cash-axis-grid",
+            "chart-bar-regions-plot"
+            | "chart-bar-bottom-plot"
+            | "chart-bar-gradient-bottom-plot"
+            | "chart-bar-gradient-diagonal-plot"
+            | "chart-bar-gradient-per-bar-plot" => " bar-grid",
+            "chart-bar-top-plot" | "chart-bar-gradient-top-plot" => " bar-grid start-axis-grid",
+            "chart-bar-left-plot" | "chart-bar-gradient-left-plot" => {
+                " bar-grid vertical-grid start-axis-grid"
+            }
+            "chart-bar-right-plot" | "chart-bar-gradient-right-plot" => " bar-grid vertical-grid",
+            name if name.starts_with("chart-candles") => " session-grid",
+            _ => "",
+        };
+        let animation = format!("draw-{kind} draw-cycle-{generation}{guide}{grid}");
         super::sample_actions::add_classes(tree, &animation);
     }
     if let Some((_, classes)) = tree
