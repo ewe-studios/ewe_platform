@@ -25,8 +25,8 @@ has_features: false
 has_fundamentals: false
 builds_on: "specifications/84-context-injection"
 related_specs:
-  - "specifications/83-agent-rpc-serving-system"
-  - "specifications/77-foundation-platform-sandbox"
+  - "specifications/completed/83-agent-rpc-serving-system"
+  - "specifications/completed/77-foundation-platform-sandbox"
   - "specifications/84-context-injection"
   - "specifications/completed/41-connectrpc"
 tasks:

@@ -2182,7 +2182,7 @@ The final Linux run includes the guest, operator, installer and Cloudflare profi
 The same-name workload check verifies both saved owner routes and independent cleanup.
 Agent model completion needs a separate proof through the agent service.
 Use separate agent storage and deterministic model routes for both projects.
-See the [personal agent prerequisites](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
+See the [personal agent prerequisites](../completed/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
 
 The native paired runner uses each disposable Worker's saved owner profile and verifies its exact Access application.
 Distinct model replies check routing. The exact prompt and answer history check upstream state isolation.
@@ -2339,3 +2339,19 @@ The squash commit combines their changes under a new revision.
 Each archive still identifies the original source commit.
 Use that revision and the public checksum to verify each download.
 Compare later release changes with the last included batch to avoid replaying the earlier changes.
+
+## Feature 17 installation checks
+
+A successful `ewe_sandbox doctor` result means that at least one driver works.
+The basic check does not verify the guest image or its matching kernel.
+[Issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) tracks these gaps.
+Windows requires a remote execution host.
+[Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) tracks the old operator name in the Windows installation error.
+Use `ewe_sandbox` in the guide. Keep preview task recovery separate from the signed 0.0.10 installation steps.
+
+## Default and explicit driver checks
+
+A basic probe checks a runtime. It cannot establish that a named guest starts.
+The default check needs the installed catalog, guest disks, preset disks and a matching kernel.
+An explicit driver can use a custom disk. Missing release assets do not disable that driver.
+Windows needs a remote host. The package check must verify the operator name and the guide link.

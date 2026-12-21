@@ -2423,7 +2423,12 @@ fn element(
             } else {
                 overlay
             };
-            let overlay = overlay_input::pane(overlay, popup, cx).into_any_element();
+            let overlay = overlay_input::pane(overlay, popup, cx);
+            let overlay = if super::keyboard::has_class(popup, "popup-dropdown") {
+                popup::dropdown(overlay, popup, viewport.dark)
+            } else {
+                overlay.into_any_element()
+            };
             #[cfg(feature = "desktop-headless-tests")]
             let overlay = headless::measure(surface, popup, overlay);
             Some(popup::Placement::new(popup, overlay))

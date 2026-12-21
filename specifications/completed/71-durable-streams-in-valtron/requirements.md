@@ -16,7 +16,7 @@ has_features: true
 has_fundamentals: true
 builds_on: ""
 related_specs:
-  - "specifications/83-agent-rpc-serving-system"
+  - "specifications/completed/83-agent-rpc-serving-system"
   - "specifications/completed/70-foundational-io-hardening"
   - "specifications/research/edge-data"
 features:

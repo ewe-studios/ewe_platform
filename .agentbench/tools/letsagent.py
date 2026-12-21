@@ -15,6 +15,7 @@ import delivery
 import discovery
 import hooks
 import pointer
+import pruning
 import registry
 import reminders
 import routing
@@ -83,6 +84,7 @@ def commands() -> argparse.ArgumentParser:
     publication.set_defaults(handler=pointer.publish)
     hooks.add_commands(group)
     delivery.add_commands(group)
+    pruning.add_commands(group)
     reminders.add_commands(group)
     return parser
 

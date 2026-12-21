@@ -19,7 +19,7 @@ When I travel, I can still reach both through my paired device identity.
 
 The owner approves implementation of this story on December 9, 2026.
 The assigned worker owns all seven features in specification 100.
-[Track implementation and verification](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md).
+[Track implementation and verification](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md).
 
 ## Cloudflare and agent service decisions
 
@@ -82,6 +82,6 @@ The generic contract lives in backend-neutral `foundation_storage`.
 Each service adapts existing database and filesystem capabilities to that contract.
 The adapters reuse `foundation_vfs` traits without requiring a concrete backend in the core.
 
-[Deployment storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md)
+[Deployment storage plan](../../../../specifications/completed/100-sandbox-hosts-and-deployment/deployment-storage.md)
 
-[Goal](GOAL.md) · [Features and acceptance](../../../../specifications/100-sandbox-hosts-and-deployment/requirements.md)
+[Goal](GOAL.md) · [Features and acceptance](../../../../specifications/completed/100-sandbox-hosts-and-deployment/requirements.md)

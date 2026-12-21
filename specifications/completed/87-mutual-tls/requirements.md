@@ -28,8 +28,8 @@ related_specs:
   - "specifications/completed/81-foundation-auth"
   - "specifications/completed/86-auth-primitives"
   - "specifications/completed/82-proxy-registration-and-registrar"
-  - "specifications/83-agent-rpc-serving-system"
-  - "specifications/77-foundation-platform-sandbox"
+  - "specifications/completed/83-agent-rpc-serving-system"
+  - "specifications/completed/77-foundation-platform-sandbox"
   - "specifications/completed/80-platform-prerequisites"
   - "specifications/completed/84-context-injection"
 tasks:
