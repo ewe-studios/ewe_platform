@@ -74,6 +74,7 @@ mod datatable_integration;
 mod date_picker;
 #[path = "../integration/panels/date_picker_simulated_desktop.rs"]
 mod date_picker_integration;
+mod detail_sidebar;
 #[path = "../acceptance/controls/dialog/mod.rs"]
 mod dialog;
 #[path = "../integration/panels/dialog_simulated_desktop.rs"]

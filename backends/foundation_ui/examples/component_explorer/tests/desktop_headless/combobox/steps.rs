@@ -184,9 +184,6 @@ impl Steps {
         }
     }
     pub(super) fn then_layout_matches(&self) {
-        // The reference sidebar ends at the inclusive pixel 254.
-        let content_start = 255.;
-
         for (i, &(p, _, _, label)) in (0u16..).zip(SECTIONS.iter()) {
             let frame = Self::rect(&self.page.sections[&p].frame);
             assert_eq!(
@@ -194,7 +191,7 @@ impl Steps {
                 (271., 203. + 157. * f32::from(i), 854.),
                 "{p:?}"
             );
-            assert_eq!(self.page.insets(p, content_start), (16., 16.));
+            assert_eq!(self.page.insets(p), (16., 16.));
             if matches!(p, Values) {
                 assert_eq!(frame.h, 162.);
                 Self::absent(&self.page.sections[&p].trigger);
@@ -220,6 +217,7 @@ impl Steps {
                 );
             }
         }
+        assert_eq!(self.page.viewport_origin(), 255.);
     }
     pub(super) fn then_page_description_matches(&self) {
         Self::read(
