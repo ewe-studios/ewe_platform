@@ -270,6 +270,9 @@ impl<D: ChartPanel> GallerySteps<D> {
 
 pub(crate) struct GallerySteps<D> {
     gallery: D,
+    markers: Vec<super::protocol::hover::HoverTrace>,
+    revisited: Vec<(Example, super::protocol::FirstMark, Guide)>,
+    boundary: [Option<String>; 3],
     monthly: Option<super::protocol::MonthlyCard>,
     solid: Option<super::protocol::SolidCard>,
     prices: Option<super::protocol::Prices>,
@@ -323,6 +326,9 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
     pub(crate) fn new(gallery: D) -> Self {
         Self {
             gallery,
+            markers: Vec::new(),
+            revisited: Vec::new(),
+            boundary: Default::default(),
             monthly: None,
             solid: None,
             channel_move: None,
@@ -510,6 +516,7 @@ mod replay;
 
 mod bar_details;
 mod devices;
+mod hover;
 mod monthly;
 mod prices;
 mod radar;

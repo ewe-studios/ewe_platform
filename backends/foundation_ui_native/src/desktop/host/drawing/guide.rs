@@ -22,7 +22,6 @@ pub(super) struct Datum {
     radial_limit: Option<f32>,
     ink: u32,
     series: bool,
-    area: bool,
     color_value: bool,
     dots: Vec<([f32; 2], u32)>,
 }
@@ -68,6 +67,7 @@ enum Axis {
     Nodes,
     Both,
     Horizontal,
+    Samples,
     Vertical,
 }
 
@@ -78,6 +78,7 @@ pub(super) struct Guides {
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     fit: DrawingFit,
     shared_x: bool,
+    pub(super) highlight: Option<super::highlight::Highlight>,
 }
 
 impl Guides {
@@ -119,7 +120,6 @@ impl Guides {
                     band: limit.and_then(|v| super::stack::Band::read(mark, v)),
                     radial_limit: None,
                     series,
-                    area: fade,
                     color_value: super::super::super::keyboard::has_class(node, "mark-color-value"),
                     ink: if fade { mark.color | 0xff } else { mark.color },
                     dots: Vec::new(),
@@ -130,6 +130,8 @@ impl Guides {
         let shared_x = has("shared-x-guide");
         let axis = if flow {
             Axis::Nodes
+        } else if shared_x && (series || fade) {
+            Axis::Samples
         } else if shared_x || has("column-guide") {
             Axis::Horizontal
         } else if has("row-guide") {
@@ -147,6 +149,14 @@ impl Guides {
             bounds: Rc::default(),
             fit: drawing.fit,
             shared_x,
+            highlight: if radial || matches!(axis, Axis::Samples) {
+                surface
+                    .drawing_clocks
+                    .highlight(node)
+                    .map(|effect| effect.with_radial(radial))
+            } else {
+                None
+            },
         })
     }
 
@@ -415,10 +425,21 @@ fn measure_ink(line: Div, surface: &Surface, plot: &str, key: &'static str) -> D
 
 pub(super) fn paint(
     window: &mut gpui::Window,
+    cx: &gpui::App,
     bounds: Bounds<Pixels>,
-    datum: &Datum,
+    selected: Option<&Datum>,
+    highlight: Option<&super::highlight::Highlight>,
     dark: bool,
 ) -> Vec<Point<Pixels>> {
+    if let Some(effect) = highlight {
+        let dots = selected.map_or(&[][..], |d| d.dots.as_slice());
+        effect.paint(dots, bounds, dark, window, cx);
+        // The logical reading changes at once. The painted markers glide to it.
+        return dots.iter().map(|(at, _)| project(bounds, *at)).collect();
+    }
+    let Some(datum) = selected else {
+        return Vec::new();
+    };
     let at = datum
         .node
         .as_ref()
@@ -438,9 +459,7 @@ pub(super) fn paint(
     };
     let vertical = Bounds::new(point(at.x, bounds.top()), size(px(1.0), bounds.size.height));
     let horizontal = Bounds::new(point(bounds.left(), at.y), size(bounds.size.width, px(1.0)));
-    if datum.radial_limit.is_none() {
-        window.paint_quad(gpui::fill(vertical, color));
-    }
+    window.paint_quad(gpui::fill(vertical, color));
     if datum.dots.is_empty() {
         window.paint_quad(gpui::fill(horizontal, color));
         return vec![at];
@@ -448,26 +467,7 @@ pub(super) fn paint(
     datum
         .dots
         .iter()
-        .map(|(location, ink)| {
-            let center = project(bounds, *location);
-            if datum.series || datum.area {
-                let outer = if datum.area { px(10.) } else { px(6.) };
-                let halo = Bounds::new(
-                    point(center.x - outer, center.y - outer),
-                    size(outer * 2., outer * 2.),
-                );
-                window.paint_quad(
-                    gpui::fill(halo, gpui::rgba((*ink & 0xffff_ff00) | 0x30)).corner_radii(outer),
-                );
-            }
-            let radius = if datum.area { px(4.) } else { px(3.) };
-            let dot = Bounds::new(
-                point(center.x - radius, center.y - radius),
-                size(radius * 2., radius * 2.),
-            );
-            window.paint_quad(gpui::fill(dot, gpui::rgba(*ink)).corner_radii(radius));
-            center
-        })
+        .map(|(location, _)| project(bounds, *location))
         .collect()
 }
 
@@ -488,7 +488,7 @@ fn distance(point: Point<Pixels>, target: Point<Pixels>, axis: Axis) -> f32 {
     let dy: f32 = (point.y - target.y).into();
     match axis {
         Axis::Both | Axis::Nodes => dx * dx + dy * dy,
-        Axis::Horizontal => dx.abs(),
+        Axis::Horizontal | Axis::Samples => dx.abs(),
         Axis::Vertical => dy.abs(),
     }
 }
@@ -608,6 +608,20 @@ fn nearest(
         return candidates
             .iter()
             .find(|d| d.sector.is_some_and(|s| s.includes(bounds, at)));
+    }
+    if matches!(axis, Axis::Samples) {
+        // Match Kit's half-step rounding. Compare once at the rendered midpoint
+        // so rounding each distance separately cannot change the chosen side.
+        return candidates.iter().reduce(|a, b| {
+            let ax = project(bounds, a.location).x;
+            let bx = project(bounds, b.location).x;
+            let mid = px(f32::from(ax).midpoint(f32::from(bx)));
+            if (bx > ax && at.x >= mid) || (bx < ax && at.x < mid) {
+                b
+            } else {
+                a
+            }
+        });
     }
     let separation = |d: &Datum| distance(project(bounds, d.location), at, axis);
     candidates

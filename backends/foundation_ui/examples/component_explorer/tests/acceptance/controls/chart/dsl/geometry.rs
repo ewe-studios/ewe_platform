@@ -3,7 +3,7 @@ use super::GallerySteps;
 use crate::chart::protocol::GalleryWidth;
 use crate::chart::protocol::{AnnualReport, ChartGeometry, Direction, Example};
 use std::cmp::Ordering;
-const GROUPS: &[&[Example]] = &[
+pub(super) const GROUPS: &[&[Example]] = &[
     &[Example::StackedArea],
     &[
         Example::Pie,

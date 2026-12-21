@@ -1,5 +1,7 @@
 //! Define the chart examples, input and observations.
 
+pub(crate) mod hover;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Example {
     StackedArea,

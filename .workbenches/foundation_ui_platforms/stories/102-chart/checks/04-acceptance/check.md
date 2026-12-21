@@ -704,3 +704,32 @@ The corrected `narrow_the_gallery` cases passed in both desktop modes on tree `4
 Both cases checked the wide, reference, paired and single layouts.
 Both time plots retained their height and footer positions within half a point at all four widths.
 The combined build passed strict lint. The Chart story coverage and visual reference checks also passed.
+
+### Check the moving Chart points
+
+Use the [pointer examples](../../features/03-story.md#read-values-with-the-pointer) and [marker rules](../../features/03-story.md#follow-the-selected-points).
+The [radar example](../../../114-radar-chart/features/03-story.md#follow-a-product-between-spokes) covers the first two spokes.
+Run each case in the local desktop and signed server views.
+
+| Case | Cards in gallery order | Observation |
+| --- | --- | --- |
+| `every_pointer` | 1–38 | Select the first reading with the keyboard. Dismiss it. Point at the same mark and compare the readings. |
+| `moving_traffic` | 1, 32 | Follow both Visitors series and the Intraday Price point. |
+| `moving_radar` | 6–9 | Move from Performance to Reliability. Check both products together and separately. |
+| `moving_lines` | 25–28 | Follow the monthly reading. Keep all twelve Deploys dots after exit. |
+| `moving_areas` | 29–31 | Follow both individual areas and both years on the comparison. |
+| `point_boundary` | 26 | At half a point before the midpoint, read June 3.01. At and half a point after it, read July 2.84. |
+
+The executable examples call named Given, When and Then steps.
+The desktop driver moves the pointer, advances the clock and measures the painted frames.
+The outcome steps compare the saved positions, sizes, colors, opacity and readings.
+
+Check all 13 point cards in both themes. Reverse direction during travel. Return during the exit fade.
+Check immediate selection and removal with reduced motion. Keep the six fixed Review Grades dots.
+The remaining 25 cards use sectors, bars, candle slots or flow nodes.
+The first-reading comparison checks restoration. Use the existing example rows for the exact tooltip text.
+Check sector lift separately under #2901, band placement under #2902 and tooltip clearance under #2904.
+
+Before the fix, `moving_radar` and `point_boundary` failed in both modes.
+The radar dot appeared at full opacity without a border. The exact midpoint selected June.
+All six cases now pass in each mode on the Mac. No case was ignored.

@@ -67,6 +67,32 @@ macro_rules! annual_reports {
 
 macro_rules! chart_examples {
     ($server:literal) => {
+        register_case!($server, Kit, point_boundary, point_boundary);
+        register_case!($server, Narrow, every_pointer, every_pointer);
+        register_case!(
+            $server, Kit, moving_radar, moving_markers,
+            &[
+                Example::Radar, Example::TwoWeekRadar, Example::RadarWithDots, Example::RadarWithLines
+            ]
+        );
+        register_case!(
+            $server, Kit, moving_lines, moving_markers,
+            &[
+                Example::SmoothLine, Example::StraightLine, Example::SteppedLine, Example::LineWithDots
+            ]
+        );
+        register_case!(
+            $server, Kit, moving_areas, moving_markers,
+            &[
+                Example::SmoothArea, Example::LinearArea, Example::GradientArea
+            ]
+        );
+        register_case!(
+            $server, Kit, moving_traffic, moving_markers,
+            &[
+                Example::StackedArea, Example::PartialArea
+            ]
+        );
         register_case!($server, Kit, annual_captions, annual_captions);
         register_case!($server, Kit, annual_narrow_captions, annual_narrow_captions);
         register_case!($server, Kit, annual_numeric_fit, annual_numeric_fit);

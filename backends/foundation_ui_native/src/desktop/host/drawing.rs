@@ -17,6 +17,7 @@ mod captions;
 mod entrance;
 mod flow;
 mod guide;
+mod highlight;
 mod sector;
 mod stack;
 pub(super) use entrance::Clocks;
@@ -52,6 +53,7 @@ pub(super) fn render(
         .then(|| guide::Guides::new(node, drawing, surface, limit))
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
+    let highlight = guides.as_ref().and_then(|g| g.highlight.clone());
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
     let rules = Grid::new(node, surface, dark);
     let outline = stroke_setting(node, surface, dark);
@@ -128,14 +130,14 @@ pub(super) fn render(
                 if let Some(labels) = &labels {
                     labels.paint_fading(bounds, clip, window, cx);
                 }
-                if let Some(datum) = selected.as_ref() {
-                    let positions = guide::paint(window, bounds, datum, dark);
-                    #[cfg(not(feature = "desktop-headless-tests"))]
-                    drop(positions);
-                    #[cfg(feature = "desktop-headless-tests")]
-                    if let Some(name) = name.as_ref() {
-                        record_guide(&measured, name, positions, datum, bounds.size.width);
-                    }
+                let datum = selected.as_ref();
+                let effect = highlight.as_ref();
+                let positions = guide::paint(window, cx, bounds, datum, effect, dark);
+                #[cfg(not(feature = "desktop-headless-tests"))]
+                drop(positions);
+                #[cfg(feature = "desktop-headless-tests")]
+                if let (Some(datum), Some(name)) = (datum, name.as_ref()) {
+                    record_guide(&measured, name, positions, datum, bounds.size.width);
                 }
             },
         )

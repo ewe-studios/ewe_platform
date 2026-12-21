@@ -1839,3 +1839,13 @@ The [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06
 Use six points between a swatch and its name. Use twelve points between keys.
 Two 16-point lines and one 12-point gap fit the 44-point space below the period on narrow cards.
 The regional text style leaves pie legends unchanged.
+
+### Measure Chart movement separately from selection (#2897, #2900)
+
+A correct tooltip can accompany a stationary dot. Read the painted dot and ring at the same time.
+The desktop renderer can round opposite edges independently. Compare the measured diameter within one device pixel.
+A tooltip key can have the series color. Use the path between the two readings to distinguish it from a marker.
+
+Equal horizontal distances previously selected the first sample. Kit rounds half a step toward the later sample.
+Compare the positions on both sides of the midpoint and at the midpoint itself.
+Keep the readings for all series at the selected position.

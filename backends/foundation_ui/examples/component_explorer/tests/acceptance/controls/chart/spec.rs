@@ -923,3 +923,34 @@ pub(super) fn separate_months<D: super::protocol::Reflow>(mut chart: GalleryStep
     chart.then_every_card_fits_its_row(2);
     chart.then_the_months_are_separate_and_unbroken();
 }
+pub(super) fn moving_markers<D: super::protocol::hover::HoverPanel>(
+    mut chart: GallerySteps<D>,
+    examples: &[Example],
+) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_move_between_values_and_leave(examples);
+    chart.then_the_chart_is_light();
+    chart.then_each_score_glides_with_its_ring(examples);
+    chart.when_i_switch_the_gallery_theme();
+    chart.when_i_move_between_values_and_leave(examples);
+    chart.then_the_chart_is_dark();
+    chart.then_each_score_glides_with_its_ring(examples);
+}
+
+pub(super) fn point_boundary<D: super::protocol::hover::HoverPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_cross_the_june_july_boundary();
+    chart.then_the_later_month_wins_the_tie();
+}
+
+pub(super) fn every_pointer<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_revisit_the_first_reading_on_each_card();
+    chart.then_every_dismissed_reading_returns();
+}

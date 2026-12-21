@@ -11,7 +11,12 @@ use std::{
 
 // Sibling text can precede the drawing. Both use its first visible frame.
 type Start = Rc<Cell<Option<Instant>>>;
-type Starts = BTreeMap<(String, u64), Start>;
+#[derive(Clone, Default)]
+struct Cycle {
+    start: Start,
+    highlight: super::highlight::Highlight,
+}
+type Starts = BTreeMap<(String, u64), Cycle>;
 
 #[derive(Default)]
 pub(in crate::desktop::host) struct Clocks {
@@ -23,6 +28,15 @@ impl Clocks {
         self.previous = std::mem::take(self.current.get_mut());
     }
     fn start(&self, name: &str, cycle: u64) -> Start {
+        self.state(name, cycle).start
+    }
+    pub(super) fn highlight(&self, node: &DesktopNode) -> Option<super::highlight::Highlight> {
+        Some(
+            self.state(node.name()?, cycle(node).unwrap_or_default())
+                .highlight,
+        )
+    }
+    fn state(&self, name: &str, cycle: u64) -> Cycle {
         let key = (name.to_owned(), cycle);
         self.current
             .borrow_mut()

@@ -96,25 +96,48 @@ impl Grid {
             let offset = (self.top + length * fraction).min((extent - px(1.)).max(px(0.)));
             let axis = index == self.axis;
             let color = if axis { self.axis_color } else { self.color };
-            let dash = if self.dashed && !axis { px(4.) } else { span };
-            let mut start = px(0.);
-            while start < span {
-                let width = dash.min(span - start);
-                let (origin, dimensions) = if self.vertical {
-                    (
-                        point(bounds.left() + offset, bounds.top() + start),
-                        size(px(1.), width),
-                    )
-                } else {
-                    (
-                        point(bounds.left() + start, bounds.top() + offset),
-                        size(width, px(1.)),
-                    )
-                };
-                window.paint_quad(fill(Bounds::new(origin, dimensions), rgba(color)));
-                start += dash + px(2.);
-            }
+            rule(
+                window,
+                bounds,
+                offset,
+                self.vertical,
+                self.dashed && !axis,
+                rgba(color),
+            );
         }
+    }
+}
+
+pub(super) fn rule(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    offset: Pixels,
+    vertical: bool,
+    dashed: bool,
+    color: gpui::Rgba,
+) {
+    let span = if vertical {
+        bounds.size.height
+    } else {
+        bounds.size.width
+    };
+    let dash = if dashed { px(4.) } else { span };
+    let mut start = px(0.);
+    while start < span {
+        let width = dash.min(span - start);
+        let (origin, dimensions) = if vertical {
+            (
+                point(bounds.left() + offset, bounds.top() + start),
+                size(px(1.), width),
+            )
+        } else {
+            (
+                point(bounds.left() + start, bounds.top() + offset),
+                size(width, px(1.)),
+            )
+        };
+        window.paint_quad(fill(Bounds::new(origin, dimensions), color));
+        start += dash + px(2.);
     }
 }
 

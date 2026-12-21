@@ -2143,3 +2143,12 @@ Tree `dbae9ce52` passed `narrow_the_gallery` and `solid_regional_bars` in local 
 At both widths the first row has three keys. The second row has two keys.
 The reference gap is within three points of 40. At 608 points, the first row clears the period.
 All names and swatches clear the plot. The reference plot keeps its 210-point height.
+
+### Chart point highlights and midpoint selection (#2897, #2900)
+
+The Mac runs six [pointer checks](stories/102-chart/checks/04-acceptance/check.md#check-the-moving-chart-points) in each desktop mode.
+All 12 pass. The strict lint check passes.
+Both modes previously showed an immediate six-point radar dot and selected June at the midpoint.
+The marker checks cover 13 point charts in both themes. All 38 cards restore the first reading after dismissal.
+The other 25 cards use shapes. Track sector motion in #2901 and category bands in #2902.
+Issue #2904 tracks tooltips that hide moving markers. These checks do not establish tooltip clearance.
