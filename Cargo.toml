@@ -105,7 +105,7 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 
 
 [workspace.dependencies]
-ewe_specs = "0.4.2"
+ewe_specs = "0.5.0"
 # MiniJinja 3.1 changes the template context accepted by Template::render.
 minijinja = "2.21"
 # Use one GPUI revision so Cargo passes the selected core source to the Apple shader build.
