@@ -910,3 +910,143 @@ I verified 99 Chart feature rows against the coverage table on the remote branch
 ## 214 · active
 
 Verified the 112 Carousel cases and both Chart failures. Continue Visitors and Button checks.
+
+## 215 · active
+
+The Button review confirms the native geometry. The Button worker is integrating the isolated text option. Chart verification continues.
+
+## 216 · active
+
+Pull request 2803 is ready for review at 623abc3d3. All 112 exact names pass. Avatar work continues. Chart passes 38 checks. DescriptionList needs status and emphasis evidence. Button corrections precede popup changes under issue 2814.
+
+## 217 · active
+
+Carousel merges into master. Chart, plan status and Workspace branches now include master. GitHub confirms all three have no conflicts. The Chart run covers 59 focused cases before integration. DescriptionList reproduces the wrong content and layout in both modes. Avatar and Button checks continue.
+
+## 218 · active
+
+Workspace mapping is published in draft 2813. Current captures remain open under 2807. DescriptionList resumes after six checks confirm the wrong sample, geometry and missing status. Search order, query and selection pass. Button and Avatar checks continue.
+
+## 219 · active
+
+Button ships in pull request 2821. Chart remains a draft. Its geometry checks still scroll inside Then and interpret raw points. The Chart worker corrects those steps. Avatar integration and Combobox verification continue.
+
+## 220 · active
+
+Combobox 2824 and Avatar 2822 contain verified changes. Sidebar audit, Chart and DescriptionList continue. DescriptionList opens and shows status in the server run. Layout still fails.
+
+## 221 · active
+
+Chart corrections reach pull request 2805 at 6a06b7a5a. The full Kit comparison remains open. Workers continue DescriptionList link color, shared sidebar geometry and Combobox corrections.
+
+## 222 · active
+
+Pull requests 2832 and 2833 contain the verified sidebar and Combobox changes. Workers now cover Chart Replay, Checkbox review and final DescriptionList verification. The locked Mac prevents fresh window captures.
+
+## 223 · active
+
+Checkbox implementation starts after audit. Both Replay checks reproduce the missing action. DescriptionList needs a catalog integration hunk to preserve Combobox. The locked Mac prevents final window captures. Automated checks continue.
+
+## 224 · active
+
+Chart Replay verified upstream at 33207b567 in 2835. Chart heights assigned. Checkbox passes 147 desktop and two integration cases. Separate the signed integration driver before delivery. DescriptionList verification continues. Mac session locked.
+
+## 225 · active
+
+Verified DescriptionList 2836 and Checkbox 2837 upstream. Final visual comparison awaits an unlocked Mac. Workers now cover Chart responsive heights, Collapsible and Clipboard. Photo Gallery remains on hold.
+
+## 226 · active
+
+Chart and DescriptionList pass eight combined checks. Chart data now active. Collapsible passes both integrations and runs 88 cases across isolated processes. Clipboard worker owns 2841 and 2842. Timed accessibility proof remains open. Mac locked.
+
+## 227 · active
+
+Clipboard 2844 verified upstream. Checkbox worker verifies 18 corrections. Collapsible and DescriptionList worker addresses premature outcomes. Chart worker verifies two Visitor series and reviews four pie cards. Mac remains locked.
+
+## 228 · active
+
+Checkbox 2837 verified at 5c359596d. Worker now handles 2818. Both updated scenario files pass independent strict phase review. Affected test runs continue. Visitors April server check passes. Await complete patch. Mac locked.
+
+## 229 · active
+
+Remote files verified for 2846, 2847 and 2848. All three branches report mergeable into their bases. Workers review radar, integrated media and disk capacity. Mac remains locked for visual comparison.
+
+## 230 · active
+
+Verified all three browser changes and 58 packaged images. Mac build volume nearly full. Radar has the sole build slot and a free space monitor. Bar and price workers continue source and test changes. No shared files removed.
+
+## 231 · active
+
+Verified radar and theme corrections in 2852 and shared sector correction in 2851. Ten price cases and 14 combined rectangle and pie checks pass. Workers continue bar and price regressions and cards 19 to 24. Mac locked.
+
+## 232 · active
+
+Verified 2853. Price changes apply on 204127048. All four combined geometry checks pass after normalizing wick centers by plot width. Gradient reruns and monthly metric work continue. Mac locked.
+
+## 233 · active
+
+Verified 2854 and 2855 upstream. All three price and gradient patch paths produce identical sources. Monthly tests pass 12 of 14. The year comparison lacks a positive color observation in both modes. Worker investigates while radar integration proceeds. Mac locked.
+
+## 234 · active
+
+Both yearly comparison checks now pass with exact inherited foreground. Verified 48 compiled paths. Two lint corrections require a fresh binary. All 473 registrations accounted for. Workers own monthly guide runs, combined tests and independent scenario compliance review. Mac remains locked.
+
+## 235 · active
+
+Draft 2857 at dd0eb7e7e contains all 49 verified files. Strict lint and both comparison colors pass. Full run has 20 of 473 passing so far. Workers continue monthly guides, integrated tests and issue 2856. Live capture needs an unlocked Mac.
+
+## 236 · active
+
+Draft 2857 at dbfa1cd71 verifies the annual tooltip and preview changes. Monthly checks pass 82 of 82 across runs. Original combined run at dd0eb7e7e has 97 passes and zero failures. Workers cover remaining device and pointer gaps plus native lint. Mac locked.
+
+## 237 · active
+
+Draft #2857 includes the device fix and annual records at 27ae47060. The original run has 252 passes. The next two assignments cover annual statement text and ribbon interactions. The Mac remains locked. Photo Gallery remains on hold.
+
+## 238 · active
+
+Verified the ribbon changes at dcfbd1f45 on draft #2857. All 34 checks pass. Base checks now have a separate assignment. The combined run has 389 passes. Headline and caption verification continues. The Mac remains locked. Photo Gallery stays on hold.
+
+## 239 · active
+
+Verified B1 and B2 at bcd681952 on #2857. The original run has 417 passes. The styled example B3 now has an owner. Statement and caption checks continue. The Mac remains locked. Photo Gallery stays on hold.
+
+## 240 · active
+
+Verified the statement changes at 26fe5c21e. The combined run has 421 passes. New checks cover scrolling, signed bars and node captions. The Mac remains locked. Photo Gallery stays on hold.
+
+## 241 · active
+
+All 473 original checks pass at dd0eb7e7e. Draft #2857 now includes signed bar checks at 89501e6dd. The later caption regression has an active correction under #2863. Scrolling and sign colors continue. The Mac remains locked. Photo Gallery stays on hold.
+
+## 242 · active
+
+Verified ribbon joins and scrolling on #2857 at a73972c50. The gallery has 86 covered and 10 partial examples. Both cash flow color checks pass before integration. Workers continue regression checks, color integration and bar details. The Mac remains locked. Photo Gallery stays on hold.
+
+## 243 · active
+
+The corrected annual build passes all 38 checks. Verified the records at 7303d229c. Workers check cash flow colors, monthly bar details and all eight device stacks. Issues #2864 and #2865 track bar details. The Mac remains locked. Photo Gallery stays on hold.
+
+## 244 · active
+
+Verified the cash flow changes at cc35bea76. All 28 desktop and 54 shared checks pass. The workers now check monthly bars, device stacks and pointer movement between plots. The Mac remains locked. Photo Gallery stays on hold.
+
+## 245 · active
+
+Verified bars, device stacks and pointer transition at f51cb2aa5. The gallery has 91 covered and five partial examples. Combined tests continue. Workers own regional comparisons, layout and Replay. The Mac remains locked. Photo Gallery stays on hold.
+
+## 246 · active
+
+All 12 combined checks pass on f51cb2aa5. Verified cleanup restores 3.9 GiB of build space. Both regional tests detect the incorrect note. Layout, regional comparison, reflow and Replay have owners. The Mac remains locked. Photo Gallery stays on hold.
+
+## 247 · active
+
+Verified f4ad0738e and 32 regional checks. Four partial examples remain. The Mac no longer reports a screen lock. Layout, reflow and Replay verification continue with guarded builds. Reclaimed test output space restores 2.6 GiB. Photo Gallery stays on hold.
+
+## 248 · active
+
+GitHub confirms #2855 clean with zero changed files at b88c89f82. Draft #2874 has 94 of 96 covered at 2bd742bec. Resize, Replay and native comparison have owners. The verified debug archive remains in the worktree. Photo Gallery stays on hold.
+
+## 249 · active
+
+The owner requests a letsagent update. The foundation_ui checkout now uses ewe-skills 2.12.0. All 22 managed file hashes match. Both project hook settings stay unchanged. The registry retains 108 assignments and three active workers. No records are missing. Draft #2874 at 2bd742bec covers 94 of 96 Chart examples. Replay and narrow layout checks continue under #2868, #2869 and #2875. Native checks follow integration. Photo Gallery stays on hold. The checkout remains foundation_ui and the workbench remains foundation_ui_platforms. The shared pointer still names another workbench.
