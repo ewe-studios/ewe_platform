@@ -712,9 +712,12 @@ fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html 
             let navigation = foundation_i18n::text!(render.inner(), "Components");
             foundation_ui_runtime::html! {
                 <Stack id="panel-detail-layout" class="explorer-detail-layout" axis="horizontal">
-                    <Stack id="panel-side" class="explorer-detail-rail" a11y_label={navigation}>
-                        {search}
-                        {list}
+                    <Stack id="panel-side" class="explorer-detail-rail" axis="horizontal" spacing="0" a11y_label={navigation}>
+                        <Stack class="explorer-detail-navigation">
+                            {search}
+                            {list}
+                        </Stack>
+                        <Stack id="panel-side-divider" class="explorer-detail-divider"/>
                     </Stack>
                     {main}
                 </Stack>

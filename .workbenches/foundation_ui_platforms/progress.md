@@ -83,6 +83,11 @@ All three Calendar frames match the reference dimensions in both simulated theme
 All 91 Calendar Explorer checks pass. Both desktop windows connect to the rebuilt server on port 8191.
 The Mac is locked. Compare both themes in the live windows when the Mac is available.
 
+## Workspace recovery on 21 December 2026
+
+The [Workspace proposal](checks/workspace-recovery/STORY.md) maps 22 desktop registrations to three historical scenarios. It preserves the Dropdown Button story.
+The review still needs current images of focus, tab selection and the restored draft.
+
 ## Button desktop on 20 December 2026
 
 The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.
@@ -98,6 +103,10 @@ All 277 Button desktop cases pass across focused runs, including 132 icon cases.
 All 127 Date Picker and 16 Carousel checks pass. Strict Clippy, formatting and story coverage pass.
 Both windows use the same rebuilt server on port 8191. [Issue 2780](https://github.com/ewe-studios/ewe_platform/issues/2780) needs the unlocked Mac.
 
+## Shared sidebar on 21 December 2026
+
+All 26 [sidebar checks](stories/98-welcome/checks/04-acceptance/check.md) pass in the simulated Mac desktop. Nine related checks also pass.
+
 ## Bubble desktop on 20 December 2026
 
 The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.
@@ -109,6 +118,10 @@ The desktop gallery has all ten Bubble sections. The editable preview keeps its 
 
 All 76 Explorer checks pass. The story check reports no problems. Both desktop windows connect to the same server on port 8191.
 The Mac session is locked. Compare the live images, browser launch and accessible tooltip before closing the review.
+
+## Combobox popup and input on 21 December 2026
+
+The [Combobox review](stories/16-combobox/checks/04-acceptance/check.md) covers both opening directions and empty search results. All 112 checks pass on the Mac.
 
 ## Breadcrumb desktop on 20 December 2026
 
@@ -128,6 +141,10 @@ The [Badge comparison](stories/100-badge/checks/04-acceptance/desktop/results.md
 All 69 Explorer checks pass. Both clients connect to the same server on port 8191.
 [Issue 2771](https://github.com/ewe-studios/ewe_platform/issues/2771) covers the corrected Avatar control in the shared Visuals test.
 [Issue 2769](https://github.com/ewe-studios/ewe_platform/issues/2769) tracks two unrelated missing server icons.
+
+## Avatar acceptance on 21 December 2026
+
+The [visible card checks](stories/99-avatar/checks/04-acceptance/visible-card.md) reject a hidden Avatar card in both modes. All 51 checks pass with the visible card.
 
 ## Avatar desktop on 20 December 2026
 
