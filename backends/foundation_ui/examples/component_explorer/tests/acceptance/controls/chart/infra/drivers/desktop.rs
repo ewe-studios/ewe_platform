@@ -14,6 +14,8 @@ use crate::simulated_chart::{flow_name, node_name, plot_name, summary_name};
 pub(crate) enum Viewport {
     Default,
     Narrow,
+    Tall,
+    Kit,
 }
 
 pub(crate) struct SimulatedChart {
@@ -26,7 +28,11 @@ pub(crate) struct SimulatedChart {
 impl SimulatedChart {
     pub(crate) async fn setup(server: bool, viewport: Viewport) -> Self {
         Self {
-            host: crate::explorer(server).await,
+            host: {
+                let mut host = crate::explorer(server).await;
+                host.set_reduce_motion(true);
+                host
+            },
             original: None,
             pointer_target: None,
             viewport,
@@ -120,7 +126,45 @@ impl SimulatedChart {
     }
 }
 
+mod replay;
+use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
 impl ChartPanel for SimulatedChart {
+    fn replay_control(&mut self) -> Option<ReplayControl> {
+        self.toolbar()
+    }
+    fn settle(&mut self, chart: Example, motion: Motion) -> Result<ReplayFrame, String> {
+        self.host
+            .set_reduce_motion(matches!(motion, Motion::Reduced));
+        if matches!(chart, Example::Annual(_)) {
+            let page = self
+                .host
+                .named_bounds("chart-scroll-body")
+                .ok_or("Missing gallery body")?;
+            self.host
+                .scroll_to_offset("panel-detail-scroll", -page.size.height);
+        } else {
+            self.scroll_to_chart(chart)
+                .ok_or("Cannot reveal the example")?;
+        }
+        self.advance(chart, std::time::Duration::from_secs(1))
+    }
+    fn replay(&mut self, chart: Example) -> Result<ReplayFrame, String> {
+        let button = self.toolbar().ok_or("Cannot reach Replay")?;
+        let at = gpui::point(px(button.center.0), px(button.center.1));
+        self.host.pointer_press(at);
+        self.host.pointer_release(at);
+        self.host.redraw();
+        self.read_frame(chart)
+    }
+    fn advance(
+        &mut self,
+        chart: Example,
+        elapsed: std::time::Duration,
+    ) -> Result<ReplayFrame, String> {
+        self.host.advance_animation(elapsed);
+        self.host.redraw();
+        self.read_frame(chart)
+    }
     fn prepare_guide(&mut self, example: Example) -> Result<bool, String> {
         self.focus_chart(example)
     }
@@ -272,6 +316,10 @@ impl crate::chart::protocol::ChartGallery for SimulatedChart {
         }
         if matches!(self.viewport, Viewport::Narrow) {
             self.host.resize(size(px(640.), px(760.)));
+        } else if matches!(self.viewport, Viewport::Tall) {
+            self.host.resize(size(px(1320.), px(1399.)));
+        } else if matches!(self.viewport, Viewport::Kit) {
+            self.host.resize(size(px(1141.), px(1399.)));
         }
         let plot = plot_name(Example::StackedArea);
         let ordinates = |series| -> Vec<f32> {

@@ -33,6 +33,7 @@ mod settings_samples;
 mod switch;
 mod tabs;
 mod visual_information;
+pub(super) use visual_information::chart_toolbar;
 
 pub use reference::REFERENCE_PANELS;
 
