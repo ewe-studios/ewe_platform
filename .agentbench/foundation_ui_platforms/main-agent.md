@@ -1074,3 +1074,23 @@ Commit 607402027 matches the remote branch for #2874. All three workers remain a
 ## 255 · active
 
 Review confirms 51 focused step checks and 20 combined layout and Replay checks. Strict lint passes. The native worker builds the corrected version for visual review. Photo Gallery remains on hold.
+
+## 256 · active
+
+Verified both commits and 20 changed files at 06eaddc68 on #2874. Native capture resumes. The opening and annual reviewers inspect separate references. The Visitors plot differs from the reference under #2880.
+
+## 257 · active
+
+All three Mac workers compare the native Chart gallery with story 102. Visitors uses #2880. Monthly Revenue and Signups use #2881. Annual ribbons use #2884. Track other grid lines and marker shapes under #2882 and footer spacing under #2883. Photo Gallery remains on hold.
+
+## 258 · active
+
+Verified seven remote conflict fixes. GitHub reports all eleven Foundation branches mergeable. Story 102 and its feature now require original Kit drawing behavior at 67b048a98. Five scenarios have partial coverage. Three workers resume Visitors, monthly charts and annual statements. The 608-point collision remains open under #2885.
+
+## 259 · active
+
+Verified all 28 changed files in #2874 at 906573f08. All eleven branches remain mergeable. The full desktop comparison and five partial scenarios remain open. Photo Gallery stays on hold.
+
+## 260 · active
+
+Published records pass the four workbench checks. Native capture, monthly rendering, annual spacing and grid corrections continue.
