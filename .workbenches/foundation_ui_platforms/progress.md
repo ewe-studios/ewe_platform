@@ -1682,6 +1682,11 @@ Local and signed desktop checks pass in the simulator.
 - The new example compares the full pointer text and leaves the summary and Replay intact.
 - The gallery now has 70 covered, 20 partial and six missing examples. Visual inspection of the rounded ends remains open.
 
+### Chart annual regression checks on 21 December 2026
+
+All [25 additional checks](stories/102-chart/checks/04-acceptance/annual-guides.md#additional-annual-regression-checks) pass on the monthly pointer build.
+Keep the separate visual checks open under issue 2804.
+
 ## Visitors by Device • 21 December 2026
 
 - [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers [four device examples](stories/102-chart/checks/04-acceptance/check.md#visitors-by-device).

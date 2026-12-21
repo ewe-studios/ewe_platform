@@ -49,3 +49,19 @@ Run the desktop headless target with these filters in the component explorer pac
 
 The four pointer checks failed before the change. They passed with the two report formats.
 The preview comparison passed with both original actions.
+
+### Additional annual regression checks
+
+The monthly pointer build at `7de86fee4` passes all 25 additional macOS headless registrations.
+The table counts each registration once. It excludes the original seven focused checks.
+The local and signed server checks use the same desktop driver.
+
+| Check | Passed |
+| --- | ---: |
+| Home, Right, Escape and pointer return on both years in both modes | 16 |
+| Annual summaries for both years in both modes | 4 |
+| Remaining keyboard combinations for Automotive | 2 |
+| Replay at the last pair in both modes | 2 |
+| Positive node and ribbon geometry across both modes | 1 |
+
+These checks do not establish exact label layout, link opacity or ribbon hit testing.

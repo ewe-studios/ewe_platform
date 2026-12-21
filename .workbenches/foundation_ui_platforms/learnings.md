@@ -1428,6 +1428,11 @@ Signups can have the correct January count and still show the wrong format.
 The summary needs the count. The tooltip also needs the series name on the next line.
 Use the named bar to read the painted tooltip and keep the Replay check for the summary.
 
+### Annual chart comparisons on 21 December 2026
+
+Positive area proves a band exists. Its endpoints, width and color need independent visual checks.
+A working keyboard guide cannot establish that pointer input selects only node rectangles.
+
 ## Visitors by Device • 21 December 2026
 
 - Individual segment readings lost the other counts. A shared column reading now supplies all four amounts and the daily total.
