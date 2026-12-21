@@ -554,3 +554,7 @@ Worker fix_doctor confirms that full audit 50887156858 remains fourth. Two jobs 
 ## 135 · active
 
 Worker fix_doctor records the Linux Todo browser replay failure in issue 2926. Full audit 50887156858 remains pending. Dark Tower does not respond. Worker doctor_scope confirms that the Rust build passes on pull request 2910. CodeQL analysis and three Valtron checks remain pending. Issue 447 has no new Cargo result. Keep external checks pending.
+
+## 136 · active
+
+GitHub cancels audit 50887156858 before any jobs start. The earlier push uses the old queue policy. Worker fix_doctor starts one replacement full audit 50926005931 with packages=all behind 50886945262. Check this run before any retry. Dark Tower does not respond. Worker doctor_scope confirms ten passing checks on pull request 2910. Three checks remain pending. Issue 447 has no fresh Cargo result. Keep external checks pending.
