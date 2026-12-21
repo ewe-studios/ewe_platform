@@ -478,3 +478,7 @@ The owner directs repairs for #2825 and #2826. Worker fix_doctor owns both repai
 ## 116 · active
 
 The owner requests a letsagent update. All 22 project files match the installed 2.12.0 tools. Both hook configurations retain ten handlers. Pull request #2873 fixes the planning failure in #2831. Check the repair branch with the updated lockfile. Nine macOS tests pass. Dark Tower does not respond. Linux and Windows package checks remain open. GitHub cancels full run 50763966487. Specification 92 still needs a successful full run and issue #447. Preserve the unrelated access-workload.mjs change.
+
+## 117 · active
+
+The coordinator reviews all 73 assignments through event 100. Only acceptance_92 remains blocked. Worker delivery_review confirms that #2831 includes the merged #2873 fix. Its hosted checks wait. GitHub cancels the full run. Worker doctor_scope confirms that the last root Cargo failure predates #2761. Wait for a current Dependabot result for #447. Worker fix_doctor checks Linux compilation twice in Kiri with cached dependencies. The driver and installer paths pass. Stale Cloudflare metadata prevents the full operator check. Kiri lacks guest devices and writable control groups. Dark Tower times out. Check Linux jail execution and Windows packages when host access returns. No worker deletes shared data.
