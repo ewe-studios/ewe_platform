@@ -1755,3 +1755,9 @@ All six annual caption checks pass in local and signed server mode on macOS.
 All 473 checks passed on macOS at `dd0eb7e7e`.
 The [run record](stories/102-chart/checks/04-acceptance/check.md#original-desktop-run-at-dd0eb7e7e) lists the counts by scope.
 The executable predates the annual captions. Later changes have separate checks.
+
+## Chart regression checks on 21 December 2026
+
+The later run at `6ff89e05a` found a different defect in the projected Automotive ribbon.
+Issue #2863 uses the same edge positions for the nodes and ribbons.
+The [exact join check](stories/102-chart/checks/04-acceptance/check.md#check-the-annual-ribbon-joins) covers each account pair in both years.

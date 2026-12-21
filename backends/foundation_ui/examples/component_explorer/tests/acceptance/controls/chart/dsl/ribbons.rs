@@ -46,6 +46,7 @@ impl<D: ChartPanel> GallerySteps<D> {
         assert_eq!(self.original().nodes, self.tracing().nodes);
     }
     pub(in crate::chart) fn then_only_its_revenue_band_stays_at_full_strength(&self) {
+        check_joins(self.tracing());
         let links = self
             .tracing()
             .joins
@@ -98,6 +99,7 @@ impl<D: ChartPanel> GallerySteps<D> {
     }
     pub(in crate::chart) fn then_the_prior_reading_replaces_the_current_reading(&self) {
         let reading = self.tracing();
+        check_joins(reading);
         assert_eq!(reading.other_tooltip, None);
         assert_eq!(reading.tooltip.as_deref(), Some("Automotive\n$87.60B"));
         assert!(reading.swatches.contains(&0x5a74_ffff), "{reading:?}");
@@ -107,5 +109,75 @@ fn check_opacity(flow: Flow, alpha: u8, expected: f32) {
     assert!(
         (f32::from(alpha) / 255. - expected).abs() <= 0.5 / 255. + f32::EPSILON,
         "{flow:?} alpha {alpha}, expected {expected}"
+    );
+}
+
+fn check_joins(reading: &FlowReading) {
+    use IncomeItem as Account;
+    let expected = [
+        (
+            Flow::AutomotiveRevenue,
+            Account::Automotive,
+            Account::TotalRevenue,
+        ),
+        (
+            Flow::EnergyRevenue,
+            Account::EnergyGenerationAndStorage,
+            Account::TotalRevenue,
+        ),
+        (
+            Flow::RevenueToGrossProfit,
+            Account::TotalRevenue,
+            Account::GrossProfit,
+        ),
+        (
+            Flow::RevenueToCost,
+            Account::TotalRevenue,
+            Account::CostOfRevenue,
+        ),
+        (
+            Flow::ProfitToOperatingIncome,
+            Account::GrossProfit,
+            Account::OperatingIncome,
+        ),
+        (
+            Flow::ProfitToExpenses,
+            Account::GrossProfit,
+            Account::OperatingExpenses,
+        ),
+        (
+            Flow::OtherToNetIncome,
+            Account::OtherGrossProfit,
+            Account::NetIncome,
+        ),
+        (
+            Flow::OperatingToNetIncome,
+            Account::OperatingIncome,
+            Account::NetIncome,
+        ),
+        (
+            Flow::OperatingToTax,
+            Account::OperatingIncome,
+            Account::IncomeTax,
+        ),
+        (
+            Flow::ExpensesToSales,
+            Account::OperatingExpenses,
+            Account::SalesAndAdministration,
+        ),
+        (
+            Flow::ExpensesToResearch,
+            Account::OperatingExpenses,
+            Account::ResearchAndDevelopment,
+        ),
+        (
+            Flow::ExpensesToOther,
+            Account::OperatingExpenses,
+            Account::OtherOperatingExpenses,
+        ),
+    ];
+    assert_eq!(
+        reading.joins,
+        expected.map(|(flow, source, target)| (flow, Some(source), Some(target)))
     );
 }

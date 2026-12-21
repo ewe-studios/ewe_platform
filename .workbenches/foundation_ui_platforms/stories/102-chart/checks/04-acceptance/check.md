@@ -238,3 +238,12 @@ The final list has 473 distinct registrations. All passed. None failed or remain
 The run used `desktop_headless` with `desktop-headless-acceptance` and the `uat` profile.
 The result list has Secure Hash Algorithm 256 (SHA-256) digest `b94a7f5096ca8590f8fda25e3fd30bafaac1994304276dd175e27c61e360f2f7`.
 The test program predates the permanent annual captions and their ribbon corrections.
+
+## Check the annual ribbon joins
+
+For [issue 2863](https://github.com/ewe-studios/ewe_platform/issues/2863), use the [annual flow tables](values.md#fy-2025-flows).
+Run `trace_automotive` and `switch_automotive` in both desktop modes.
+Check the source and destination accounts for all twelve ribbons in each year.
+Each ribbon must start on the exact right edge of its source and end on the exact left edge of its destination.
+The midpoint of each end must lie inside the account height.
+Check the two Other accounts independently. Only one sends income to Net Income.

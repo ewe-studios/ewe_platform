@@ -361,3 +361,11 @@ specifies the line order and the tooltip text.
 5. Keep amounts and captions inside their plots at narrow widths. Shorten long names with an ellipsis.
 6. Point to Automotive in each statement. Check the full name and amount without the change line.
 7. Use Replay. Compare settled labels, node and ribbon positions, and both original footers in both delivery modes.
+
+### Check every annual ribbon endpoint
+
+Use [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) and the [flow tables](../checks/04-acceptance/values.md#fy-2025-flows).
+The annual caption check found a rounding difference at the Automotive source edge.
+Keep the exact join check. Project each source and destination edge once.
+Use the same positions for the nodes, ribbons and pointer.
+Check all twelve joins in each year and both desktop modes.

@@ -77,18 +77,20 @@ impl Labels {
                 *margin = margin.max(size + 6.).min(cap);
             }
         }
-        let layout = Layout {
-            left: left / width,
-            right: right / width,
-            node: (10. / width).min(0.6),
-        };
+        let mut layout = Layout::default();
+        let node = (10. / width).min(0.6);
+        let span = 1. - left / width - right / width - node;
         for item in &self.items {
             let start = item.node.start;
             let end = item.node.end;
-            let x = layout.x(start[0]);
+            let x = left / width + (start[0] - 0.2) / 0.56 * span;
+            // Reversing an addition can change the last bit of a coordinate.
+            // Reuse the exact projected edge for each attached band.
+            layout.edges.insert(start[0].to_bits(), x);
+            layout.edges.insert(end[0].to_bits(), x + node);
             item.node.painted.set(Some(Bounds::from_corners(
                 project(bounds, [x, start[1]]),
-                project(bounds, [x + layout.node, end[1]]),
+                project(bounds, [x + node, end[1]]),
             )));
         }
         layout
@@ -210,26 +212,25 @@ fn shape(text: &str, ink: u32, window: &mut Window) -> ShapedLine {
         .shape_line(text.to_owned().into(), px(10.), &[run], None)
 }
 
+#[derive(Default)]
 pub(super) struct Layout {
-    left: f32,
-    right: f32,
-    node: f32,
+    edges: std::collections::BTreeMap<u32, f32>,
 }
 impl Layout {
     fn x(&self, at: f32) -> f32 {
-        self.left + (at - 0.2) / 0.56 * (1. - self.left - self.right - self.node)
+        self.edges.get(&at.to_bits()).copied().unwrap_or(at)
     }
     pub(super) fn place(&self, mark: &mut DrawingMark) {
         match mark.commands.as_mut_slice() {
             [Move(a), Line(b), Line(c), Line(d), Close] => {
                 a[0] = self.x(a[0]);
                 d[0] = a[0];
-                b[0] = a[0] + self.node;
+                b[0] = self.x(b[0]);
                 c[0] = b[0];
             }
             [Move(source_top), Cubic(first, second, target_top), Line(target_bottom), Cubic(third, fourth, source_bottom), Close] =>
             {
-                source_top[0] = self.x(source_top[0] - 0.04) + self.node;
+                source_top[0] = self.x(source_top[0]);
                 source_bottom[0] = source_top[0];
                 target_top[0] = self.x(target_top[0]);
                 target_bottom[0] = target_top[0];
