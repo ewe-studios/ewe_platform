@@ -1606,3 +1606,10 @@ The [38-card review](stories/102-chart/checks/04-acceptance/data-review.md) find
 Both desktop modes reproduce the missing legend and single-point guide before the correction.
 The revised checks compare both series on all 91 dates. Issue 2804 stays open.
 All six Visitors checks pass on the simulated Mac desktop, including both April 1 and May 16 in both modes.
+
+## Circular chart inputs on 21 December 2026
+
+The [four circular charts](stories/102-chart/checks/04-acceptance/round.md) use 19 source values.
+The comparison leaves 27 data differences under issue 2804. The editable preview keeps its own input.
+The two simulated desktop modes pass all eight circular chart checks across two runs.
+Five regression checks also pass. No live capture comparison took place.

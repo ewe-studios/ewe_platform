@@ -36,6 +36,7 @@ use super::{
 mod carousel_gallery;
 mod chart_card;
 mod chart_replay;
+mod round_charts;
 pub(crate) use chart_replay::chart_toolbar;
 
 #[path = "image.rs"]
@@ -1162,28 +1163,6 @@ fn traffic_card(key: &str, title: &str, tuesday: u32) -> Html {
     chart_card(key, sample.expect("Valid traffic series"))
 }
 
-fn pie_card<const N: usize>(key: &str, title: &str, values: [(&str, f64); N]) -> Html {
-    let id = format!("chart-{key}");
-    let mut chart = PieChart::new(id.clone(), title.to_owned());
-    if key != "pie" {
-        chart = chart.with_inner_radius(0.6).expect("Valid inner radius");
-    }
-    if key == "pie-pad-angle" {
-        chart = chart.with_pad_angle(0.055).expect("Valid angle");
-    }
-    if key == "pie-label" {
-        chart = chart.with_leaders();
-    }
-    let slices = values
-        .into_iter()
-        .enumerate()
-        .map(|(index, (label, value))| {
-            PieSlice::new(format!("{id}-{index}"), label.to_owned(), value)
-        })
-        .collect::<Vec<_>>();
-    chart_card(key, chart.render(&slices).expect("Positive pie shares"))
-}
-
 fn radar_card(key: &str, style: RadarStyle, tuesday: u32) -> Html {
     let id = format!("chart-{key}");
     let max = NonZeroU32::new(10).unwrap();
@@ -1570,54 +1549,7 @@ pub(super) const PANELS: &[Panel] = &[
 ];
 
 fn pie_charts() -> Html {
-    chart_group(
-        "pie",
-        vec![
-            pie_card(
-                "pie",
-                "Traffic Sources",
-                [
-                    ("Direct", 28.),
-                    ("Organic Search", 42.),
-                    ("Social", 12.),
-                    ("Referral", 10.),
-                    ("Email", 8.),
-                ],
-            ),
-            pie_card(
-                "pie-donut",
-                "Browser Share",
-                [
-                    ("Chrome", 63.),
-                    ("Safari", 19.),
-                    ("Edge", 9.),
-                    ("Firefox", 6.),
-                    ("Other", 3.),
-                ],
-            ),
-            pie_card(
-                "pie-pad-angle",
-                "Plan Mix",
-                [
-                    ("Free", 66.),
-                    ("Starter", 19.),
-                    ("Pro", 11.),
-                    ("Enterprise", 4.),
-                ],
-            ),
-            pie_card(
-                "pie-label",
-                "Revenue by Region",
-                [
-                    ("N. America", 38.),
-                    ("Europe", 27.),
-                    ("APAC", 20.),
-                    ("LatAm", 10.),
-                    ("Middle East", 5.),
-                ],
-            ),
-        ],
-    )
+    chart_group("pie", round_charts::cards())
 }
 
 fn notification_badges(size: BadgeSize) -> (Html, Html) {

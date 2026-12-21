@@ -1355,3 +1355,10 @@ The desktop accessibility snapshot reconstructs the view without transient point
 Read the tooltip and both points from the same painted frame. Keep the table check independent.
 If archives share a target, refresh the build script and media list after the previous archive finishes its build.
 An earlier refresh can leave stale input paths in a queued build.
+
+## Circular chart inspection on 21 December 2026
+
+A rounded share cannot supply the source count for a tooltip.
+Use the original value to calculate the sector angle and the percentage shown to the user.
+A ring needs a radial hit test. Distance to a rectangle center can select an empty hole or gap.
+Text placed outside a drawing can have zero width. Reserve a label area before placing the text.

@@ -8,17 +8,17 @@ supply the input values. A data match does not confirm the appearance of a card.
 
 ## Data sources
 
-The comparison uses Explorer revision `5ab5a331e`.
+The original comparison used Explorer revision `5ab5a331e`. This table includes the [four circular chart corrections](round.md).
 The main example file is `src/panels/visual_information.rs` in `component_explorer`.
 The monthly and device examples use `src/panels/visual_information/chart_replay.rs`.
 
 | Cards | Kit input | Explorer input and result |
 | --- | --- | --- |
 | 1 | Daily devices | All 91 dates and 182 counts match. See the [Visitors checks](#visitors). |
-| 2 | Traffic sources | Open. Direct uses 28 instead of 4,820 visitors in `pie_charts`. |
-| 3 | Browsers | Open. Chrome uses 63 instead of 63.4 percent in `pie_charts`. |
-| 4 | Plans | Open. Free uses 66 instead of 6,420 accounts in `pie_charts`. |
-| 5 | Regions | Open. North America uses 38 instead of 128,400 in `pie_charts`. |
+| 2 | Traffic sources | All five counts match. Direct has 4,820 of the 16,430 visitors. |
+| 3 | Browsers | All five shares match. Chrome has 63.4 percent. The center rounds this to 63 percent. |
+| 4 | Plans | All four counts match. Free has 6,420 of the 9,310 accounts. |
+| 5 | Regions | All five amounts match. North America contributes 128,400 of the 334,000 dollars. |
 | 6–9 | Product scores | Open. `radar_card` has three weekday values. Kit has six dimensions and two products. |
 | 10 | Monthly revenue | All 12 amounts in `monthly` match. Total revenue is 582,300. |
 | 11 | Regions | Open. `chart` shares the signed weekday example with the preview. Kit has five regional revenues. |
@@ -36,7 +36,7 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 33–36 | Daily stock prices | Open. `chart_families` supplies three candles. Kit supplies 40 trading days. |
 | 37–38 | Annual reports | `annual_charts` reads both years from a byte-identical copy of the Kit income statement. |
 
-Seven cards use the corresponding data. The other 31 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Eleven cards use the corresponding data. The other 27 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
 Keep the three weekday records for the editable preview.
 
 ## Visitors

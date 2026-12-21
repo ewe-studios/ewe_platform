@@ -128,8 +128,15 @@ impl SimulatedChart {
 
 mod replay;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
+mod round;
 mod visitors;
 impl ChartPanel for SimulatedChart {
+    fn inspect_round_card(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::RoundCard, String> {
+        self.round_card(example)
+    }
     fn daily_visits(&mut self) -> Result<crate::chart::protocol::DailyVisits, String> {
         self.observe_days()
     }

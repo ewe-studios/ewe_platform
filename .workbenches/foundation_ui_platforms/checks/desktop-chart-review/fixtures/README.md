@@ -15,3 +15,10 @@ The same source license applies.
 
 The SHA-256 checksum for `daily-devices.json` is
 `75233ca5aa8ac483dc71b463a4856341398856978d2be61abaca80b5c7533428`.
+
+The four circular charts use the following unmodified Kit fixtures under the same license.
+
+- [traffic-sources.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/traffic-sources.json) has checksum `515e4f58f42910e9bb745b5ba8f66d9c0bc97b71e6e1b4bfa650b91063ce7133`.
+- [browsers.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/browsers.json) has checksum `3b38ffdcf10eb895c74f03b6a2616e5a29dcefb9e6cc8caea72e33abf47a04af`.
+- [plans.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/plans.json) has checksum `ce24652abe1225bc8b614450c8e6a39c311277afd2989a30ef02ca3d799d3943`.
+- [regions.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/regions.json) has checksum `e3dc8c6744ff5d5456888135e8872848eccee1f1096e07fc835f49499b989b36`.

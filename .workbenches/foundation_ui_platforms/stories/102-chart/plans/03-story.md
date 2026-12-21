@@ -118,3 +118,20 @@ On May 16 Desktop reads 338 and Mobile reads 169. [Point at that date](../featur
 4. Add optional area strokes and fill opacity. Keep existing charts unchanged unless they request those styles.
 5. Add an optional shared date guide. Show both dots and both readings without summing them.
 6. Check local and signed desktop behavior. Keep the editable visits preview independent.
+
+## Round charts on 21 December 2026
+
+Use the [opening pair](../../../design/explorer-review/reference/light/13-chart.jpg),
+[lower pair](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
+and [measurements](../checks/04-acceptance/visuals.md#2-round-charts).
+The [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L550-L685)
+specifies each [input table](../checks/04-acceptance/values.md#traffic-sources).
+The [sector renderer](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/pie_chart.rs)
+defines the pointer and label behavior.
+
+1. Reproduce the substituted weights in Traffic Sources, Browser Share, Plan Mix and Revenue by Region.
+2. Use all 19 source values. Keep accessible names and each chart's existing reading order.
+3. Apply the blue shade sequence, the three legend lists and the label positions from the references.
+4. Center the browser leader and keep the other centers empty. Separate plan sectors by 0.04 radians.
+5. Allow these charts to select a sector under the pointer. Display the exact quantity and its percentage.
+6. Check all four examples in both desktop modes. Retain keyboard inspection and Replay.

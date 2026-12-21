@@ -212,3 +212,27 @@ pub(super) fn visitors_guide_april_first<D: ChartPanel>(mut gallery: GalleryStep
     gallery.when_i_point_to_april_first();
     gallery.then_i_read_both_values_for_april_first();
 }
+
+pub(super) fn traffic_sources<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_traffic_sources();
+    gallery.then_i_read_traffic_sources();
+}
+
+pub(super) fn browser_share<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_browser_share();
+    gallery.then_i_read_browser_share();
+}
+
+pub(super) fn plan_mix<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_plan_mix();
+    gallery.then_i_read_plan_mix();
+}
+
+pub(super) fn regional_revenue<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_regional_revenue();
+    gallery.then_i_read_regional_revenue();
+}

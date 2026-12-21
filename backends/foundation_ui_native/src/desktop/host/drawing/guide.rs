@@ -9,13 +9,14 @@ use gpui::{
 };
 
 use super::super::{ButtonFocusKey, DesktopNode, Surface};
-use super::{drawing_bounds, project};
+use super::{drawing_bounds, project, sector::Sector};
 
 #[derive(Clone)]
 pub(super) struct Datum {
     pub(super) name: String,
     pub(super) label: String,
     pub(super) location: [f32; 2],
+    pub(super) sector: Option<Sector>,
     ink: u32,
     dots: Vec<([f32; 2], u32)>,
 }
@@ -73,10 +74,16 @@ impl Guides {
             .marks
             .iter()
             .filter_map(|mark| {
+                let source = *labels.get(mark.name.as_str())?;
+                let tip = labels.get(format!("{}-tooltip", mark.name).as_str());
+                let sector = tip.and_then(|_| Sector::read(&mark.commands));
                 Some(Datum {
+                    sector,
                     name: mark.name.clone(),
-                    label: (*labels.get(mark.name.as_str())?).to_owned(),
-                    location: mark_center(&mark.commands)?,
+                    label: tip.copied().unwrap_or(source).to_owned(),
+                    location: sector
+                        .map(Sector::middle)
+                        .or_else(|| mark_center(&mark.commands))?,
                     ink: mark.color,
                     dots: Vec::new(),
                 })
@@ -168,30 +175,19 @@ impl Guides {
                         return;
                     };
                     let bounds = drawing_bounds(bounds, fit);
-                    if !bounds.contains(&event.position) {
-                        return;
-                    }
-                    let separation = |d: &Datum| {
-                        distance(project(bounds, d.location), event.position, self.shared_x)
-                    };
-                    if let Some(nearest) = mouse_candidates
-                        .iter()
-                        .min_by(|left, right| separation(left).total_cmp(&separation(right)))
+                    if let Some(nearest) =
+                        nearest(&mouse_candidates, bounds, event.position, self.shared_x)
                     {
                         if set_selection(surface, &mouse_name, nearest, Source::Pointer) {
                             cx.notify();
                         }
+                    } else if clear_pointer(surface, &mouse_name) {
+                        cx.notify();
                     }
                 }),
             )
             .on_hover(cx.listener(move |surface, hovered: &bool, _, cx| {
-                if !hovered
-                    && surface
-                        .plot_guides
-                        .get(&hover_name)
-                        .is_some_and(|guide| guide.source == Source::Pointer)
-                {
-                    surface.plot_guides.remove(&hover_name);
+                if !hovered && clear_pointer(surface, &hover_name) {
                     cx.notify();
                 }
             }));
@@ -241,6 +237,9 @@ pub(super) fn paint(
     dark: bool,
 ) -> Vec<Point<Pixels>> {
     let at = project(bounds, datum.location);
+    if datum.sector.is_some() {
+        return vec![at];
+    }
     let color = if dark {
         gpui::rgba(0xE4EA_F4AA)
     } else {
@@ -320,4 +319,34 @@ fn mark_center(commands: &[DrawingCommand]) -> Option<[f32; 2]> {
         bottom = bottom.max(y);
     }
     (right >= left && bottom >= top).then_some([left.midpoint(right), top.midpoint(bottom)])
+}
+
+fn nearest(
+    candidates: &[Datum],
+    bounds: Bounds<Pixels>,
+    at: Point<Pixels>,
+    shared_x: bool,
+) -> Option<&Datum> {
+    if !bounds.contains(&at) {
+        return None;
+    }
+    if candidates.first()?.sector.is_some() {
+        return candidates
+            .iter()
+            .find(|d| d.sector.is_some_and(|s| s.includes(bounds, at)));
+    }
+    let separation = |d: &Datum| distance(project(bounds, d.location), at, shared_x);
+    candidates
+        .iter()
+        .min_by(|a, b| separation(a).total_cmp(&separation(b)))
+}
+fn clear_pointer(surface: &mut Surface, name: &str) -> bool {
+    if !surface
+        .plot_guides
+        .get(name)
+        .is_some_and(|g| g.source == Source::Pointer)
+    {
+        return false;
+    }
+    surface.plot_guides.remove(name).is_some()
 }

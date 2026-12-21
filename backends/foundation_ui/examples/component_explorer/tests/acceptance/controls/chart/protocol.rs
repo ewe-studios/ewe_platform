@@ -190,7 +190,33 @@ pub(crate) struct VisitorGuide {
     pub horizontal_spread: f32,
     pub tooltip: String,
 }
+
+pub(crate) struct Wedge {
+    pub reading: Option<String>,
+    pub legend: Option<String>,
+    pub fill: Option<u32>,
+    pub swatch: Option<u32>,
+    pub start: f32,
+    pub sweep: f32,
+    pub inner: f32,
+    pub outer: f32,
+    pub leader: usize,
+}
+pub(crate) struct RoundCard {
+    pub wedges: Vec<Wedge>,
+    pub title: Option<String>,
+    pub period: Option<String>,
+    pub finding: Option<String>,
+    pub note: Option<String>,
+    pub center: Vec<String>,
+    pub pointer: Option<String>,
+    pub lift: f32,
+    pub neighbor: Option<u32>,
+}
+
 pub(crate) trait ChartPanel: ChartGallery {
+    fn inspect_round_card(&mut self, example: Example) -> Result<RoundCard, String>;
+
     fn daily_visits(&mut self) -> Result<DailyVisits, String>;
     fn inspect_visits(&mut self, date: &str) -> Result<VisitorGuide, String>;
     fn replay_control(&mut self) -> Option<ReplayControl>;
