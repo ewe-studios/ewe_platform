@@ -45,16 +45,76 @@ pub(crate) async fn siblings(mut gallery: SampleSteps<'_, impl VisualRoutes>) {
     gallery.when_i_open(Target::Carousel).await;
     gallery.then_the_horizontal_carousel_appears();
     gallery.when_i_return_to_components().await;
-    gallery.when_i_open(Target::Collapsible).await;
+    gallery.when_i_try_the_closed_workspace().await;
     gallery.then_the_inner_control_is_unavailable();
     gallery.when_i_expand_both_controls().await;
     gallery.then_the_inner_content_appears();
     gallery.when_i_close_the_outer_control().await;
     gallery.then_the_inner_control_is_unavailable();
+    gallery.when_i_open(Target::Collapsible).await;
+    gallery.then_the_order_appears();
     gallery.when_i_return_to_components().await;
     gallery.when_i_open(Target::Shell).await;
     gallery.when_i_choose_events().await;
     gallery.then_events_replaces_activity();
     gallery.when_i_reselect_events().await;
     gallery.then_only_events_remains_after_one_change();
+}
+
+use super::protocol::{NavigationExample, NavigationRoutes};
+pub(crate) async fn navigation(mut gallery: SampleSteps<'_, impl NavigationRoutes>) {
+    gallery.given_i_browse_components().await;
+    gallery.when_i_select_navigation().await;
+    gallery
+        .when_i_use_navigation(NavigationExample::Accordion)
+        .await;
+    gallery.then_focus_returns_to(Target::Accordion);
+    gallery
+        .when_i_use_navigation(NavigationExample::Breadcrumb)
+        .await;
+    gallery.then_focus_returns_to(Target::Breadcrumb);
+    gallery
+        .when_i_use_navigation(NavigationExample::Collapsible)
+        .await;
+    gallery.then_focus_returns_to(Target::Collapsible);
+    gallery.when_i_use_navigation(NavigationExample::Dock).await;
+    gallery.then_focus_returns_to(Target::Dock);
+    gallery
+        .when_i_use_navigation(NavigationExample::GridLayout)
+        .await;
+    gallery.then_focus_returns_to(Target::GridLayout);
+    gallery
+        .when_i_use_navigation(NavigationExample::GroupBox)
+        .await;
+    gallery.then_focus_returns_to(Target::GroupBox);
+    gallery
+        .when_i_use_navigation(NavigationExample::Resizable)
+        .await;
+    gallery.then_focus_returns_to(Target::Resizable);
+    gallery
+        .when_i_use_navigation(NavigationExample::Separator)
+        .await;
+    gallery.then_focus_returns_to(Target::Separator);
+    gallery
+        .when_i_use_navigation(NavigationExample::Shell)
+        .await;
+    gallery.then_focus_returns_to(Target::Shell);
+    gallery
+        .when_i_use_navigation(NavigationExample::Sidebar)
+        .await;
+    gallery.then_focus_returns_to(Target::Sidebar);
+    gallery
+        .when_i_use_navigation(NavigationExample::StatusBar)
+        .await;
+    gallery.then_focus_returns_to(Target::StatusBar);
+    gallery.when_i_use_navigation(NavigationExample::Tabs).await;
+    gallery.then_focus_returns_to(Target::Tabs);
+    gallery
+        .when_i_use_navigation(NavigationExample::Welcome)
+        .await;
+    gallery.then_focus_returns_to(Target::Welcome);
+    gallery
+        .when_i_use_navigation(NavigationExample::RevealTabFocus)
+        .await;
+    gallery.then_focus_returns_to(Target::RevealTabFocus);
 }

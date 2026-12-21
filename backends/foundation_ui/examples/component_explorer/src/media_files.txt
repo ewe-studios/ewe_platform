@@ -38,6 +38,10 @@ chevron-down.svg
 ellipsis.svg
 trending-down.svg
 trending-up.svg
+file.svg
+folder.svg
+folder-open.svg
+calendar.svg
 rotate-cw.svg
 chevron-right.svg
 chevron-left.svg

@@ -786,6 +786,8 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Collapsible"
+            | "DescriptionList"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -836,6 +838,8 @@ fn desktop_panel_detail<const SERVER: bool>(
     let (header_class, title_class) = desktop_header_classes(panel.key);
     let wide_heading = if panel.key == "Chart" {
         "kit-confirm-header chart-heading"
+    } else if panel.key == "DescriptionList" {
+        "kit-confirm-header breadcrumb-heading description-heading"
     } else {
         "kit-confirm-header breadcrumb-heading"
     };
@@ -857,7 +861,13 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         let viewport = if matches!(
             panel.key,
-            "Bubble" | "Button" | "Calendar" | "Carousel" | "Combobox"
+            "Bubble"
+                | "Button"
+                | "Calendar"
+                | "Carousel"
+                | "Combobox"
+                | "Collapsible"
+                | "DescriptionList"
         ) {
             "explorer-results explorer-detail-viewport reveal-tab-focus"
         } else {
@@ -874,8 +884,11 @@ fn desktop_panel_detail<const SERVER: bool>(
     };
     let chart_toolbar =
         (panel.key == "Chart").then(|| panels::chart_toolbar::<SERVER>(render.inner()));
-    let full_width_description =
-        matches!(panel.key, "Breadcrumb" | "Carousel" | "Combobox" | "Chart");
+    let status_title = title.clone();
+    let full_width_description = matches!(
+        panel.key,
+        "Chart" | "Breadcrumb" | "Carousel" | "Combobox" | "Collapsible" | "DescriptionList"
+    );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
     } else {
@@ -910,6 +923,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             {heading}
             {chart_toolbar}
             {body}
+            <Text id="panel-status-name" class="explorer-detail-status">{status_title}</Text>
         </Stack>
     }
 }
@@ -1064,6 +1078,8 @@ fn gallery_controls(key: &str) -> bool {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Collapsible"
+            | "DescriptionList"
             | "Tag"
             | "Tooltip"
             | "Kbd"

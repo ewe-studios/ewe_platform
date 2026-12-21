@@ -1,6 +1,6 @@
 # Collapsible — Styled component plan
 
-The original plan records approval on 15 December 2026. These corrections remain proposed. Product work stays paused.
+The [owner approval on 20 December 2026](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers the [audited example](../../../checks/explorer-coverage/kit-audit.md).
 
 ## Test plan
 
@@ -15,3 +15,5 @@ Keep the summary separate from the detail. Place the disclosure indicator accord
 Use the whole question row for activation. Keep Billing, Add key and More separate from disclosure actions.
 
 Use the [feature](../features/02-styled-component.md), [light image](../../../design/explorer-review/reference/light/16-collapsible.jpg) and [visual checks](../checks/04-acceptance/visuals.md).
+
+![Nested and Profile](../../../design/explorer-review/reference/states/kit-collapsible.png)

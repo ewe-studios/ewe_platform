@@ -141,7 +141,7 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryNavigation), [],
-                _ => Action::Enter(Target::Collapsible), [],
+                _ => Action::ScrollTo(Target::ComponentResultsScroll, Target::CollapsibleOuter), [],
                 _ => Action::Enter(Target::CollapsibleOuter), [],
                 opening_nested_section_shows_its_content => Action::Enter(Target::CollapsibleInner), [
                     Observation::Shown(Target::CollapsibleInnerContent, true),
@@ -154,6 +154,10 @@ macro_rules! sample_examples {
                 ],
                 resetting_collapsible_hides_the_child => Action::Enter(Target::CollapsibleReset), [
                     Observation::Shown(Target::CollapsibleInner, false),
+                ],
+                _ => Action::Enter(Target::Collapsible), [
+                    Observation::Shown(Target::CollapsibleOrder, true),
+                    Observation::Shown(Target::CollapsibleOuter, false),
                 ],
                 returning_from_collapsible_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Collapsible),
@@ -506,7 +510,7 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryVisuals), [],
-                description_list_shows_the_file_details => Action::Enter(Target::DescriptionList), [
+                description_list_shows_the_file_details => Action::ScrollTo(Target::ComponentResultsScroll, Target::DescriptionListVertical), [
                     Observation::AccessibleText("Owner", true),
                     Observation::AccessibleText("Research group", true),
                     Observation::AccessibleText("3 MB", true),
@@ -524,6 +528,10 @@ macro_rules! sample_examples {
                     Observation::AccessibleText("Research group", true),
                     Observation::AccessibleText("3 MB", true),
                     Observation::Text(Target::DescriptionListSeparator, "File details"),
+                ],
+                _ => Action::Enter(Target::DescriptionList), [
+                    Observation::Text(Target::DescriptionListName, "GPUI Component"),
+                    Observation::Shown(Target::DescriptionListDetailReset, false),
                 ],
                 returning_from_description_list_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::DescriptionList),
@@ -804,7 +812,7 @@ macro_rules! sample_examples {
             }
             COLLAPSIBLE_REJECTION {
                 _ => Action::Enter(Target::CatalogComponents), [],
-                _ => Action::Enter(Target::Collapsible), [],
+                _ => Action::ScrollTo(Target::ComponentResultsScroll, Target::CollapsibleOuter), [],
                 collapsed_outer_section_rejects_child_activation => Action::Reject(Target::CollapsibleInner), [],
                 _ => Action::Enter(Target::CollapsibleOuter), [],
                 opening_child_after_its_parent_reveals_child_content => Action::Enter(Target::CollapsibleInner), [

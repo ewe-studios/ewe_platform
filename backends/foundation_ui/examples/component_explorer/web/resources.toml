@@ -76,9 +76,27 @@ path = "explorer-media/trending-down.svg"
 [[resource]]
 name = "explorer-media/trending-up.svg"
 path = "explorer-media/trending-up.svg"
+
+[[resource]]
+name = "explorer-media/file.svg"
+path = "explorer-media/file.svg"
+
+[[resource]]
+name = "explorer-media/folder.svg"
+path = "explorer-media/folder.svg"
+
+[[resource]]
+name = "explorer-media/folder-open.svg"
+path = "explorer-media/folder-open.svg"
+
+[[resource]]
+name = "explorer-media/calendar.svg"
+path = "explorer-media/calendar.svg"
+
 [[resource]]
 name = "explorer-media/rotate-cw.svg"
 path = "explorer-media/rotate-cw.svg"
+
 [[resource]]
 name = "explorer-media/chevron-right.svg"
 path = "explorer-media/chevron-right.svg"
