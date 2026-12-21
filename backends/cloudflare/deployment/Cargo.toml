@@ -105,11 +105,11 @@ foundation_cloudflare_routes = { path = "../routes", version = "0.3.0", optional
 foundation_cloudflare_rules = { path = "../rules", version = "0.3.0", optional = true }
 foundation_cloudflare_secrets = { path = "../secrets", version = "0.3.0", optional = true }
 foundation_cloudflare_security = { path = "../security", version = "0.3.0", optional = true }
-foundation_cloudflare_security_center = { path = "../security_center", version = "0.2.0", optional = true }
-foundation_cloudflare_shares = { path = "../shares", version = "0.2.0", optional = true }
+foundation_cloudflare_security_center = { path = "../security_center", version = "0.3.0", optional = true }
+foundation_cloudflare_shares = { path = "../shares", version = "0.3.0", optional = true }
 foundation_cloudflare_storage = { workspace = true, optional = true }
-foundation_cloudflare_stream = { path = "../stream", version = "0.2.0", optional = true }
-foundation_cloudflare_targets = { path = "../targets", version = "0.2.0", optional = true }
+foundation_cloudflare_stream = { path = "../stream", version = "0.3.0", optional = true }
+foundation_cloudflare_targets = { path = "../targets", version = "0.3.0", optional = true }
 foundation_cloudflare_tasks = { path = "../tasks", version = "0.2.0", optional = true }
 foundation_cloudflare_tenants = { path = "../tenants", version = "0.2.0", optional = true }
 foundation_cloudflare_tokens = { path = "../tokens", version = "0.2.0", optional = true }

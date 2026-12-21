@@ -2366,7 +2366,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_security_center"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2380,7 +2380,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_shares"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2394,7 +2394,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_storage"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2408,7 +2408,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_stream"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2422,7 +2422,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_targets"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
