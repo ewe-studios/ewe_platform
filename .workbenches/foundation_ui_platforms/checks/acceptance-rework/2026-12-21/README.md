@@ -27,3 +27,14 @@ The list includes the separate photo gallery. Its hold remains in effect.
 Track control repairs in [2795](https://github.com/ewe-studios/ewe_platform/issues/2795).
 Track other Explorer repairs in [2796](https://github.com/ewe-studios/ewe_platform/issues/2796).
 Track other packages in [2797](https://github.com/ewe-studios/ewe_platform/issues/2797).
+
+## Follow calls from named steps
+
+The [step review](step-paths.tsv) identifies 311 step names in 37 suites for inspection.
+These names can overlap the earlier list of scenario bodies. Do not add the two counts.
+The scan follows helper names that have one definition in the suite.
+A name match alone cannot prove which method runs. Check the actual call before editing.
+
+- Check each Given or When step that calls another phase or checks an outcome.
+- Check each Then step that changes the system or asks the driver for new data.
+- Keep the observation from the action. Compare it in an explicit Then step.
