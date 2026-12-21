@@ -1783,3 +1783,9 @@ Two 18-point lines end at 398 points. This leaves room for the border.
 The Active Subscriptions note needs two lines at 246 points of available width.
 A note starting at 362 points crossed the card edge by two points with the previous line spacing.
 Sharing the 18-point spacing with Intraday Price leaves the full wording visible. The plot and finding do not move.
+
+### Story 102 — Compare the plotted values as well as the frame (#2804)
+
+A 608-point pane gives the two cards 576 points after side margins. Exclude the window shadow when comparing modes.
+Matching horizontal bounds can hide a vertical error. The recurring revenue line spans points 100–155 from the top.
+The reference spans points 92–148. Check the value scale separately from the rounded monetary labels.

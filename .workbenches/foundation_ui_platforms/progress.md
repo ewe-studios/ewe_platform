@@ -2062,3 +2062,19 @@ The Visitors case reads the painted card in both themes. The Intraday Price case
 After the spacing correction, both resize checks passed on tree `4a3410d2c`.
 The two time plots retain their 234-point height and footer positions at all four widths.
 The combined build passed strict lint.
+
+### Story 102 — Chart desktop comparison (#2804)
+
+The macOS build uses tree `54c529f80`. The review covers rows 1, 6, 7, 14–17 and 20.
+Local and signed sessions each produced 32 captures across two widths and both themes.
+Thirty of 32 card comparisons matched pixel for pixel between modes.
+Both light row 6 comparisons differed by one channel unit at seven pixels each.
+The monthly notes and Intraday Price note fit. The two dark time charts use `#0A0A0A`.
+
+The following differences remain against the reference or at the 608-point pane width.
+
+- [#2896](https://github.com/ewe-studios/ewe_platform/issues/2896) — Monthly Recurring Revenue runs 7–8 points too low in the wide card.
+- [#2875](https://github.com/ewe-studios/ewe_platform/issues/2875) — Row 6 splits Mar, May, Aug and Dec. Row 14 splits May.
+  In rows 14–17, Jan touches Feb and Nov touches Dec on the twelve-label axes.
+- [#2883](https://github.com/ewe-studios/ewe_platform/issues/2883) — The comparison arrow extends beyond the right border. The regional legend overlaps the plot.
+- [#2885](https://github.com/ewe-studios/ewe_platform/issues/2885) — Both TSLA income statements still shorten category names at 608 points.
