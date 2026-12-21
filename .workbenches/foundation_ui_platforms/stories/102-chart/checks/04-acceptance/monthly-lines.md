@@ -70,6 +70,10 @@ The driver now reads the inherited foreground during preparation of the actual c
 The signed and local checks both measured `#16A34A` after the combined build.
 They passed in 54.09 and 54.07 seconds respectively.
 The twelve checks for heights, order, styles, Visitors, Replay and preview navigation also passed.
+All 56 guide checks passed. Each example supports Home, Right, Escape and pointer return in both modes.
+The 28 local checks took 1,438.03 seconds. The 28 signed checks took 1,425.70 seconds.
+The 82 distinct registrations have passing results across the independent and combined builds.
+The final combined executable repeated the exact color checks in 53.01 seconds locally and 53.14 seconds through the signed server.
 
 These tests inspect the desktop scene. They do not establish pixel equivalence to real Kit windows.
 Check the curve shape, gutters, icon alignment and tooltip placement at both reference widths in real windows.

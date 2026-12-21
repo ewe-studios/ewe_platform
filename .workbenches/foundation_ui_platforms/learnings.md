@@ -1408,3 +1408,10 @@ The window can change appearance without replacing a drawing.
 Resolve the ring and spoke colors at paint time.
 Read the actual color sent to the painter after the theme changes.
 Keep the two product series independent of the grid color.
+
+### Chart pointer text and preview independence on 21 December 2026
+
+A keyboard guide identifies a node by name. Its name alone cannot verify the pointer amount or line break.
+The painted guide originally returned only Automotive for both years. The mapped value now comes from each node.
+An unchanged radar plot also passes if Update does nothing.
+Check Tuesday before each comparison. Then compare both independent product profiles.

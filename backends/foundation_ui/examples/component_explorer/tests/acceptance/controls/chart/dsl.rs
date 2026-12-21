@@ -5,6 +5,23 @@ use super::protocol::{AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeI
 use super::protocol::{Guide, Layout, Preview, Profiles, Report, Signed, Styles};
 
 impl<D: ChartPanel> GallerySteps<D> {
+    pub(super) fn when_i_point_to_automotive(&mut self, report: AnnualReport) {
+        self.income = Some(
+            self.gallery
+                .point_to_income(report, IncomeItem::Automotive)
+                .expect("Point to the Automotive node"),
+        );
+    }
+
+    pub(super) fn then_i_read_the_automotive_amount(&self, report: AnnualReport) {
+        let observed = self.income.as_ref().expect("Read the income tooltip");
+        let expected = match report {
+            AnnualReport::Year2025 => "Automotive $82.06B",
+            AnnualReport::Year2024 => "Automotive\n$87.60B",
+        };
+        assert_eq!(observed.text.as_deref(), Some(expected));
+    }
+
     pub(super) fn given_i_open_the_chart_detail(&mut self) {
         self.given_i_find_chart_in_the_component_gallery();
         self.when_i_open_chart();
@@ -234,6 +251,7 @@ pub(crate) struct GallerySteps<D> {
     grid_palettes: Option<[super::protocol::GridPalette; 2]>,
     radar: Option<super::protocol::RadarCard>,
     signed: Option<Signed>,
+    income: Option<super::protocol::NodeTooltip>,
     preview: Option<Preview>,
 }
 
@@ -259,6 +277,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             radar: None,
             grid_palettes: None,
             signed: None,
+            income: None,
             preview: None,
         }
     }

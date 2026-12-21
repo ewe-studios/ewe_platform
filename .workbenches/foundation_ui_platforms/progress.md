@@ -4,7 +4,8 @@
 
 The [seven monthly examples](stories/102-chart/checks/04-acceptance/monthly-lines.md) use 96 original readings.
 The comparison shows the current year first and retains the annual footer after a monthly reading.
-Desktop verification continues in both modes. Keep the remaining visual comparisons open under issue 2804.
+All 82 focused registrations have passing results across the two builds. These include all 56 keyboard and pointer checks.
+The combined build repeats both exact foreground color checks. Keep the remaining visual comparisons open under issue 2804.
 
 ## Chart prices on 21 December 2026, issue #2804
 
@@ -1656,3 +1657,11 @@ All eight new radar checks and sixteen regression checks pass.
 The final driver rerun covers twelve of these checks in both desktop modes.
 The [radar grid checks](stories/102-chart/checks/04-acceptance/radar.md#grid-colors) cover both appearances.
 Local and signed desktop checks pass in the simulator.
+
+### Chart report amounts and preview independence on 21 December 2026
+
+- [Issue 2856](https://github.com/ewe-studios/ewe_platform/issues/2856) checks [annual guide text and Tuesday visits](stories/102-chart/checks/04-acceptance/annual-guides.md).
+- Both local and signed server modes rejected the missing amounts. Both modes now pass all four pointer checks.
+- The preview check rejected a disabled update. The normal sequence reads seven, nine and seven visits.
+- [Coverage](stories/102-chart/checks/04-acceptance/coverage.tsv) maps 66 covered, 21 partial and nine missing gallery examples. The other three examples remain open.
+- Check the remaining painted node labels and ribbon changes separately.

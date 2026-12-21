@@ -16,15 +16,22 @@ pub(crate) fn signed_bars<D: ChartGeometry>(mut chart: GallerySteps<D>) {
     chart.then_signed_bars_share_zero();
 }
 pub(crate) fn radar<D: ChartGeometry>(mut chart: GallerySteps<D>) {
-    chart.given_i_open_the_chart_detail();
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.given_the_preview_starts_at_seven();
+    chart.when_i_open_chart();
+    chart.then_i_read_the_first_two_days_of_april();
     chart.when_i_scroll_to_the_product_comparison();
     chart.when_i_return_to_the_gallery();
     chart.when_i_update_the_preview(Input::Keyboard);
+    chart.then_preview_tuesday_reads(9);
     chart.when_i_open_chart();
+    chart.then_i_read_the_first_two_days_of_april();
     chart.when_i_scroll_to_the_product_comparison();
     chart.when_i_return_to_the_gallery();
     chart.when_i_reset_the_preview();
+    chart.then_preview_tuesday_reads(7);
     chart.when_i_open_chart();
+    chart.then_i_read_the_first_two_days_of_april();
     chart.when_i_scroll_to_the_product_comparison();
     chart.then_both_profiles_are_unchanged();
 }

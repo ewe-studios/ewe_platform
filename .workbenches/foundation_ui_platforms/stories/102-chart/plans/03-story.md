@@ -237,3 +237,20 @@ Use the approved [examples](../features/03-story.md#read-the-two-year-comparison
 4. Read the pointer at January and December. Compare both years before rounding the displayed change.
 5. Keep measurements and input in the driver. Compare saved observations in immutable outcome steps.
 6. Run guide, order and geometry regressions. Record which comparisons still need real window captures.
+
+## Annual pointer readings and preview independence on 21 December 2026
+
+Follow [issue 2856](https://github.com/ewe-studios/ewe_platform/issues/2856) and the approved
+[annual statement examples](../features/03-story.md#scenarios).
+Compare [both diagrams](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+and [the two radar profiles](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+Use the [annual amounts](../checks/04-acceptance/values.md#2025-annual-in-united-states-dollars),
+[reference tooltip rules](../../116-sankey-chart/features/03-story.md#read-the-same-node-in-both-years)
+and [Kit formatting](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1300-L1352).
+
+1. Read Tuesday before the first comparison. Update visits with the keyboard and verify nine visits.
+2. Check seven visits after Reset. Compare the two profiles at all three stages.
+3. Point to the painted Automotive rectangle on each statement. Read the visible tooltip for that statement.
+4. Check one line for 2025 and two for 2024. Keep the growth percentage outside both tooltips.
+5. Use node amounts from the original statements. Keep keyboard flow labels and summaries intact.
+6. Verify both desktop modes. Reconcile the coverage table with current checks and identify remaining gaps.

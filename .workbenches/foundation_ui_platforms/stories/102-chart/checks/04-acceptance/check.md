@@ -32,36 +32,37 @@ Use the [measured positions and source rules](visuals.md) in Local and signed Se
 Check all 96 gallery examples in each mode. Count 48 individual scenarios and 48 outline rows.
 The three outlines cover six widths, 38 pointer examples and four row counts.
 Check the two base scenarios and one styled scenario separately.
-The 25 draft tests per mode do not establish full coverage.
+Count each feature example once, even when several tests contribute evidence.
 Use the Chart module under `backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart`.
 Record each failure with the card, expected result, actual result, mode and capture.
 Check all remaining visual details by direct comparison. A file digest cannot verify rendering.
 
-The driver assumes named card parts, one accessible row per datum, named plot marks and icon sources.
-These are proposed observation names. Kit specifies appearance and data. It does not prescribe these names or line breaks.
-Confirm the names and summary format against the approved component contract before treating a failure as a visual defect.
+The driver locates named card parts and reads plot marks and icon sources.
+Compare the actual tooltip text with each feature example. Keep every required line break.
+Use the keyboard summary as a separate reading.
 
 ## Coverage review on 21 December 2026
 
 The [coverage table](coverage.tsv) maps 96 gallery examples and three base or styling examples.
 The first two line columns refer to the named feature document.
 Test paths start in `tests/acceptance/controls/chart` under the Explorer example.
-The published column uses revision `896a9d570`. The working column describes the local test draft.
+The published column uses revision `896a9d570`. The working column names scenarios after [issue 2856](https://github.com/ewe-studios/ewe_platform/issues/2856).
 This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Direct assertion | 19 |
-| Partial assertion | 18 |
-| Missing assertion | 57 |
-| Conflicting assertion | 2 |
+| Covered | 66 |
+| Partial | 21 |
+| Missing | 9 |
 
-Both conflicts concern the same 2025 tooltip. The 2025 value stays on one line. The 2024 value uses two lines.
+The base and styling examples add two partial checks and one missing check.
+See the [two annual tooltips and preview independence](annual-guides.md).
+ The 2025 value stays on one line. The 2024 value uses two lines.
 Keep the 38 pointer examples separate. Check the expected value for each card before testing pointer exit.
 
 ## Chart Replay
 
-[Review the Replay checks and their limits](replay.md). The coverage table above describes the earlier draft.
+[Review the Replay checks and their limits](replay.md).
 
 See the [38-card data comparison and Visitors results](data-review.md).
 

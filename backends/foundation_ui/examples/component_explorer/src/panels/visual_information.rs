@@ -1139,6 +1139,7 @@ fn annual_charts() -> Html {
     struct Node {
         key: String,
         name: String,
+        value: String,
     }
     #[derive(serde::Deserialize)]
     struct Link {
@@ -1161,6 +1162,23 @@ fn annual_charts() -> Html {
                 "{} ({}) · {}",
                 report.report, report.period, report.currency
             );
+            let separator = if report.fiscal_year == 2025 {
+                " "
+            } else {
+                "\n"
+            };
+            let tooltips = report
+                .nodes
+                .iter()
+                .map(|node| {
+                    let billions =
+                        node.value.parse::<f64>().expect("Numeric node amount") / 1_000_000_000.;
+                    let reading = format!("{}{separator}${billions:.2}B", node.name);
+                    foundation_ui_runtime::html! {
+                        <Text id={format!("{id}-{}-tooltip",node.key)}>{reading}</Text>
+                    }
+                })
+                .collect::<Vec<_>>();
             let nodes = report
                 .nodes
                 .into_iter()
@@ -1179,12 +1197,11 @@ fn annual_charts() -> Html {
                     )
                 })
                 .collect::<Vec<_>>();
-            chart_card(
-                key,
-                SankeyChart::new(id, title)
-                    .render(&nodes, &links)
-                    .expect("Valid annual income data"),
-            )
+            let mut sample = SankeyChart::new(id, title)
+                .render(&nodes, &links)
+                .expect("Valid annual income data");
+            sample.children.extend(tooltips);
+            chart_card(key, sample)
         })
         .collect();
     chart_group("flows", cards)

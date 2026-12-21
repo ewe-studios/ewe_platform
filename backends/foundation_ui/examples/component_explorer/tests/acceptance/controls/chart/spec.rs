@@ -52,6 +52,12 @@ pub(super) fn radar_summary_names_both_profiles<D: ChartPanel>(mut chart: Galler
     chart.then_the_radar_summary_names_both_profiles();
 }
 
+pub(super) fn automotive_tooltip<D: ChartPanel>(mut chart: GallerySteps<D>, report: AnnualReport) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_automotive(report);
+    chart.then_i_read_the_automotive_amount(report);
+}
+
 pub(super) fn home_reads_annual_revenue_and_summary<D: ChartPanel>(
     mut chart: GallerySteps<D>,
     report: AnnualReport,

@@ -68,6 +68,8 @@ macro_rules! annual_reports {
 macro_rules! chart_examples {
     ($server:literal) => {
         register_case!($server, Default, chart_card_heights, chart_card_heights);
+        register_case!($server, Kit, automotive_2025, automotive_tooltip, AnnualReport::Year2025);
+        register_case!($server, Kit, automotive_2024, automotive_tooltip, AnnualReport::Year2024);
         register_case!($server, Kit, intraday_prices, intraday_prices);
         register_case!($server, Kit, daily_prices, daily_prices);
         register_case!($server, Kit, narrow_daily_prices, narrow_daily_prices);

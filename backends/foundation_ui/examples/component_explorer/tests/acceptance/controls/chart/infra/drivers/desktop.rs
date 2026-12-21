@@ -135,6 +135,31 @@ mod round;
 mod solid;
 mod visitors;
 impl ChartPanel for SimulatedChart {
+    fn point_to_income(
+        &mut self,
+        report: AnnualReport,
+        item: IncomeItem,
+    ) -> Result<crate::chart::protocol::NodeTooltip, String> {
+        let example = Example::Annual(report);
+        if !self.reveal_plot(example)? {
+            return Err(format!("Cannot expose the {report:?} plot"));
+        }
+        let plot = plot_name(example);
+        let points = self
+            .host
+            .plot_mark_points(&plot, &node_name(report, item))
+            .ok_or("Missing income rectangle")?;
+        let [a, _, b, ..] = points.as_slice() else {
+            return Err("Incomplete income rectangle".into());
+        };
+        self.host
+            .pointer_hover(gpui::point((a.x + b.x) / 2., (a.y + b.y) / 2.));
+        self.host.surface_error().map_or(Ok(()), Err)?;
+        Ok(crate::chart::protocol::NodeTooltip {
+            text: self.host.painted_plot_tooltip(&plot),
+        })
+    }
+
     fn inspect_month(
         &mut self,
         example: Example,
