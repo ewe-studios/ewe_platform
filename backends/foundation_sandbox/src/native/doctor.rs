@@ -3,7 +3,6 @@
 use foundation_context::Ctx;
 
 use crate::shared::driver::{HostCheck, HostReport};
-#[cfg(not(all(target_os = "linux", feature = "firecracker", feature = "libkrun")))]
 use crate::shared::ids::DriverId;
 use crate::shared::limits::SandboxLimits;
 
@@ -32,8 +31,10 @@ pub async fn diagnose(
         reports.push(firecracker::diagnose(ctx.clone(), &limits).await);
     }
     if selection != DoctorSelection::Firecracker {
-        reports.push(libkrun(ctx).await);
+        reports.push(libkrun(ctx.clone()).await);
     }
+    #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
+    installation::inspect(&ctx, &mut reports, None).await;
     reports
 }
 
@@ -85,3 +86,43 @@ fn check(name: &str, ok: bool, message: impl Into<String>) -> HostCheck {
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
 mod firecracker;
+
+/// A default installation needs its selected driver. An explicit list permits any usable driver.
+#[must_use]
+pub fn ready(reports: &[HostReport], required: Option<DriverId>) -> bool {
+    reports
+        .iter()
+        .any(|report| report.usable && required.is_none_or(|driver| driver == report.driver))
+}
+
+#[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
+mod installation;
+
+#[cfg(feature = "cli")]
+pub(crate) async fn complete(
+    ctx: &Ctx,
+    reports: &mut [HostReport],
+    limits: &SandboxLimits,
+    default: bool,
+) -> Option<DriverId> {
+    #[cfg(all(target_os = "linux", feature = "firecracker"))]
+    for report in reports
+        .iter_mut()
+        .filter(|r| r.driver == DriverId::Firecracker)
+    {
+        firecracker::details(ctx, limits, report).await;
+    }
+    #[cfg(not(all(target_os = "linux", feature = "firecracker")))]
+    let _ = limits;
+    #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
+    {
+        let required = default.then(installation::default_driver).flatten();
+        installation::inspect(ctx, reports, required).await;
+        required
+    }
+    #[cfg(not(all(unix, feature = "installer-runtime", feature = "images")))]
+    {
+        let _ = (ctx, reports, default);
+        None
+    }
+}

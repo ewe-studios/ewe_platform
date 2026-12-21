@@ -132,7 +132,7 @@ Otherwise select the local system scheduler. Follow the timer instructions in th
 Verify registration when the first ordinary worker starts. Check the job after each handover and on resume.
 Count all descendants. Exclude temporary state writers. Keep timer commands and keys private.
 Follow the checklist in each current reminder.
-Report each worker's progress, blockers and your actions to the owner. Ignore stale reminders without interrupting work.
+Report each worker's progress, blockers and your actions to the owner. Ignore stale reminders without interrupting work. Continue approved pending work without waiting for the owner.
 
 Read all numbered events in `status`. Verify the evidence before accepting each result.
 Use `checkpoint --review-through N --remaining-work ready|blocked|none --note 'review outcome'`.
@@ -156,4 +156,5 @@ Use the product controls to contact workers. Follow letsagent for closure, publi
 Verify the final remote copy before removing any resources.
 Keep local files if a worker fails to respond or a push fails.
 Remove only resources that the session owns after checking for active users and unique files.
+During a long session, use prune to remove reviewed finished agents and their owned resources.
 Preserve shared storage and both record directories.

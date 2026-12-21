@@ -7,7 +7,7 @@ macro_rules! examples {
             $(
                 #[valtron_test]
                 async fn $name() {
-                    spec::$name(&mut Steps::new(Gallery::open($server).await));
+                    spec::$name(&mut Steps::new(Gallery::preview($server).await));
                 }
             )+
         }
