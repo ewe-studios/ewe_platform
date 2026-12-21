@@ -518,3 +518,7 @@ GitHub cancels 50886312112 before jobs start. Pull request 2893 merges at 9555e3
 ## 126 · active
 
 Full audit 50887156858 remains pending. Worker fix_doctor records issue 2903 for Windows job 157080642486. The linker cannot open .obj during Component Explorer setup. Check the same step in the full audit before attributing the cause. Issue 2899 remains open. Worker doctor_scope finds no new root Cargo result for issue 447. Browser activity prevents the retry. Keep the three external tasks pending.
+
+## 127 · active
+
+Full audit 50887156858 remains fourth in the queue. Worker fix_doctor records nine failures in earlier Windows job 157080642620. Issue 2905 covers two browser timeouts. Issue 2906 covers four server timeouts and three frame read failures. Dark Tower does not respond. Worker doctor_scope confirms that issue 447 needs a separate security update result for alert 299. Browser access remains unavailable. Keep external checks pending.
