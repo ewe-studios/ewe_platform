@@ -51,6 +51,8 @@ impl<P: Panel> Steps<P> {
         self.panel
             .find_components("descriptionlist")
             .expect("Find DescriptionList in Components");
+    }
+    pub(super) fn when_i_read_the_file_preview(&mut self) {
         self.file = Some(self.panel.file_positions());
     }
     pub(super) fn when_i_open_the_card(&mut self) {

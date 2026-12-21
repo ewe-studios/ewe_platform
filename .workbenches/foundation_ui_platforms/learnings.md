@@ -1,5 +1,11 @@
 # Findings
 
+## DescriptionList action steps on 21 December 2026
+
+Finding a later action can conceal an earlier result with no action.
+Check each scenario from start to finish. Require an action after setup and before each group of results.
+Read the file preview in a separate action. Opening the detail replaces the preview.
+
 ## DescriptionList on 21 December 2026
 
 A file preview can pass ordering checks while the detail shows the wrong content. Open the visible card and check both views.

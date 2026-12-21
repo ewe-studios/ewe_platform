@@ -39,3 +39,14 @@ The [outcome steps](../../../../../../backends/foundation_ui/examples/component_
 The first window captures showed wrapped toolbar labels, a blue panel and a blue repository link.
 These captures predate the corrections. The session lock prevented new captures.
 Compare both final windows with the [light reference](../../../../design/explorer-review/reference/light/22-descriptionlist.jpg) when the desktop is available.
+
+## Explicit actions for [issue 2843](https://github.com/ewe-studios/ewe_platform/issues/2843)
+
+The initial scan found three missing actions. A full sequence check found ten more premature results.
+The [scenario file](../../../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/description_list/spec.rs) now shows the action before the first result.
+Twelve examples open the card explicitly. The file preview example reads the file positions before it changes the layout.
+
+All 21 scenario bodies satisfy the step order. All previous outcome calls remain in order.
+The focused macOS run uses revision `136911f12` with the step correction.
+Twelve affected cases pass in each mode. The file preview integration also passes. This gives 25 registrations without skips.
+Formatting and strict Clippy pass. The correction changes no product code or visual baseline.

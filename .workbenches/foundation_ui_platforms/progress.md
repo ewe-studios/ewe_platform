@@ -1,5 +1,10 @@
 # Progress
 
+## DescriptionList action steps on 21 December 2026
+
+The [DescriptionList checks](stories/50-description-list/checks/04-acceptance/check.md) show an action before each set of results.
+All 25 affected desktop registrations pass. [Issue 2843](https://github.com/ewe-studios/ewe_platform/issues/2843) tracks the checks across components.
+
 ## DescriptionList on 21 December 2026
 
 The [desktop review](stories/50-description-list/checks/04-acceptance/check.md) records 53 passing checks on macOS.
