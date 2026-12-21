@@ -3514,9 +3514,22 @@ The earlier repository-wide counts remain historical records.
 
 Sixteen of the 17 original issues close. #447 still needs the successful workspace Dependabot run.
 Feature 15 stays open for #447 and the remaining high-severity issues within the confirmed scope.
-The local repairs for #2641 and #2456 pass. Their hosted verification stays open.
-The public package gates #2586 and #2792 stay open after the successful private archive check.
+The local repairs for #2641 and #2456 pass. The owner accepts both proofs on 21 December 2026. GitHub marks both issues completed.
+The local release reviews for #2586 and #2792 stay open after the successful private archive check.
 [Current sandbox verification records](features/15-open-high-issues/feature.md#current-sandbox-verification-records)
 Feature 11 still requires the full master audit with `packages=all`.
 Sixteen of the 18 features meet their acceptance conditions.
 [Feature 15 scope](features/15-open-high-issues/feature.md#1-goal) · [Acceptance ledger](acceptance.md) · [#447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Close the network clock and private firmware issues on 21 December 2026
+
+The owner accepts the recorded local tests for both fixes.
+GitHub closes [#2641](https://github.com/ewe-studios/ewe_platform/issues/2641) and [#2456](https://github.com/ewe-studios/ewe_platform/issues/2456) as completed.
+The [Feature 15 table](features/15-open-high-issues/feature.md#current-sandbox-verification-records) records the original failures and passing evidence.
+The independent hosted audit fails on two other diagnostics.
+The [sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812216916) reports an unused receiver in `rpc_auth.rs:85`.
+The [native APIs job](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812215484) reports an unused import in `native/vfs/shim/mod.rs:31`.
+Feature 11 still requires a successful full master audit.
+Feature 15 retains #447 and the local release reviews for #2586 and #2792.
+Issue #2301 tracks the separate public release.
+Sixteen of 18 features meet their acceptance conditions. Sixteen of the 17 original Feature 15 issues are closed.

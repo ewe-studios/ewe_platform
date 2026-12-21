@@ -126,15 +126,16 @@ still needs its own audit after merge.
 
 ### Current sandbox verification records
 
-The following open issues directly affect the sandbox. The recorded local checks pass.
-The remaining checks require hosted or public package evidence.
+The following issues directly affect the sandbox. The recorded local checks pass.
+On 21 December 2026, the owner accepts the local evidence for #2641 and #2456. Both issues close.
+The remaining local release reviews stay open. Public release remains separate under #2301.
 
 | Issue | Recorded result | Remaining check |
 |---|---|---|
-| [#2641](https://github.com/ewe-studios/ewe_platform/issues/2641) | The injected network clock repair passes ten native tests and all five sandbox WebAssembly profiles on the Mac. [Local proof](../../progress.md#network-clock-repair-for-2641) | Hosted verification. |
-| [#2456](https://github.com/ewe-studios/ewe_platform/issues/2456) | Strict Clippy passes for the libkrun-only profile and the control and libkrun runtime profile. [Local proof](../../../../.workbenches/sandbox-agent-closure/progress.md#strict-lint-follow-up-on-15-december-2026) | Hosted verification. |
-| [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) | The Workers candidate contains the corrected creation request for Cloudflare deployment. The grouped private archive check passes. [Package proof](../../progress.md#cloudflare-package-compatibility-on-21-december-2026) | Verify the compatible published Workers dependency. |
-| [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) | The NetIO candidate contains the redirect control for authenticated provider requests. The grouped private archive check passes. [Package proof](../../progress.md#cloudflare-package-compatibility-on-21-december-2026) | Verify the compatible published NetIO dependency and Deployment archive ([#2301](https://github.com/ewe-studios/ewe_platform/issues/2301)). |
+| [#2641](https://github.com/ewe-studios/ewe_platform/issues/2641) | The WebAssembly check failed because the network stack expected the wrong clock type. Commit `14ae9eb36` uses the injected clock type. Ten native tests and all five sandbox WebAssembly profiles pass on the Mac. [Local proof](../../progress.md#network-clock-repair-for-2641) | Closed. Owner accepts the local proof. |
+| [#2456](https://github.com/ewe-studios/ewe_platform/issues/2456) | The [hosted audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49461136394/job/152272531161) failed `unnecessary_wraps` for `private_firmware`. Commit `1b5ba1e85` gates the fallible helper. Strict Clippy passes for the libkrun-only and control and libkrun runtime profiles. [Local proof](../../../../.workbenches/sandbox-agent-closure/progress.md#pr-2438-lint-repair-on-15-december-2026) | Closed. Owner accepts the local proof. |
+| [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) | The Workers candidate contains the corrected creation request for Cloudflare deployment. The grouped private archive check passes. [Package proof](../../progress.md#cloudflare-package-compatibility-on-21-december-2026) | Review compatible normalized archives and stable Cargo verification. Verify reservation and name-conflict tests. |
+| [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) | The NetIO candidate contains the redirect control for authenticated provider requests. The grouped private archive check passes. [Package proof](../../progress.md#cloudflare-package-compatibility-on-21-december-2026) | Review compatible NetIO and Deployment archives with stable Cargo. No public publication or version change is required by this issue. Public release is tracked in [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301). |
 
 ### Later sandbox packaging follow-ups
 

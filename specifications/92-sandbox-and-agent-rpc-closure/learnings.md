@@ -2296,3 +2296,13 @@ The repository-wide issue counts record the former scope.
 The issue scope does not change the full master audit in Feature 11.
 The [acceptance ledger](acceptance.md) keeps these two gates separate.
 [Feature 15 scope](features/15-open-high-issues/feature.md#1-goal)
+
+## Accept the local network clock and firmware proofs
+
+The owner accepts the local checks for #2641 and #2456 on 21 December 2026.
+Both issues close as completed.
+The clock repair passes ten native tests and five sandbox WebAssembly profiles.
+The firmware repair passes both strict feature profiles.
+A separate hosted audit reports an unused receiver and an unused import.
+The two closed issues have direct passing evidence. The full master audit remains a separate acceptance condition.
+[Closure record](progress.md#close-the-network-clock-and-private-firmware-issues-on-21-december-2026)
