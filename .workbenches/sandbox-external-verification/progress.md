@@ -9,5 +9,6 @@ The current [Specification 100 acceptance record](../../specifications/completed
 | --- | --- | --- |
 | [Physical Windows](tasks/01-physical-windows/task.md) | Pending | Obtain access to a physical Windows client and confirm Dark Tower readiness. |
 | [Offsite WireGuard](tasks/02-offsite-wireguard/task.md) | Pending | Obtain an approved inbound route and an independently connected enrolled client. |
+| [Hosted package checks](tasks/03-hosted-package-checks/task.md) | Pending | The owner defers this run. No decision remains open. |
 
 No new proof has run. No worker or active session is assigned.

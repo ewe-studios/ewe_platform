@@ -71,6 +71,9 @@ name = "explorer-media/ellipsis.svg"
 path = "explorer-media/ellipsis.svg"
 
 [[resource]]
+name = "explorer-media/rotate-cw.svg"
+path = "explorer-media/rotate-cw.svg"
+[[resource]]
 name = "explorer-media/chevron-right.svg"
 path = "explorer-media/chevron-right.svg"
 

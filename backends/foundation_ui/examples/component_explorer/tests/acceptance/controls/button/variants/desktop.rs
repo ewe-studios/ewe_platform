@@ -1,6 +1,6 @@
 //! Start each scenario with a fresh gallery. Run related actions in order.
 
-use foundation_core::valtron::{block_on_future_scoped, valtron_test};
+use foundation_core::valtron::valtron_test;
 
 use super::{
     protocol::{ButtonSize, Example, GalleryOption, Key, PROGRESS},
@@ -19,13 +19,11 @@ macro_rules! register_case {
     };
     ($server:literal, $name:ident, $parameters:pat in $cases:expr, $widths:expr, $scenario:ident($($argument:expr),* $(,)?)) => {
         #[valtron_test]
-        fn $name() {
-            block_on_future_scoped(async {
+        async fn $name() {
                 for $parameters in $cases {
                     let mut panel = DesktopButtonVariants::open($server, $widths).await;
-                    ButtonVariantsSpec::new(&mut panel).$scenario($($argument),*).await;
+                    ButtonVariantsSpec::new(&mut panel).$scenario($($argument),*);
                 }
-            });
         }
     };
 }
