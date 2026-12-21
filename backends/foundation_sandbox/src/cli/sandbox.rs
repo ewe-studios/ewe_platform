@@ -2606,7 +2606,7 @@ async fn doctor_command(ctx: Ctx, args: DoctorArgs, limits: SandboxLimits) -> i3
             DoctorDriverArg::Libkrun => DoctorSelection::Libkrun,
             DoctorDriverArg::All => DoctorSelection::All,
         };
-        return print_doctor_reports(&diagnose(ctx, selection, limits).await);
+        return print_doctor_reports(&diagnose(ctx, selection, limits).await, None);
     }
     let order = match args.driver_order.as_deref().map(parse_driver_order) {
         Some(Err(error)) => return usage(&error),
@@ -2617,17 +2617,21 @@ async fn doctor_command(ctx: Ctx, args: DoctorArgs, limits: SandboxLimits) -> i3
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
-    let reports = match manager.probe().await {
+    let mut reports = match manager.probe().await {
         Ok(reports) => reports,
         Err(error) => return failure(&error),
     };
-    print_doctor_reports(&reports)
+    let required =
+        crate::native::doctor::complete(&ctx, &mut reports, &limits, args.driver_order.is_none())
+            .await;
+    print_doctor_reports(&reports, required)
 }
 
-fn print_doctor_reports(reports: &[crate::shared::driver::HostReport]) -> i32 {
-    let mut usable = false;
+fn print_doctor_reports(
+    reports: &[crate::shared::driver::HostReport],
+    required: Option<DriverId>,
+) -> i32 {
     for report in reports {
-        usable |= report.usable;
         println!(
             "{}: {}",
             report.driver,
@@ -2642,7 +2646,7 @@ fn print_doctor_reports(reports: &[crate::shared::driver::HostReport]) -> i32 {
             );
         }
     }
-    i32::from(!usable)
+    i32::from(!crate::native::doctor::ready(reports, required))
 }
 /// The name of one sandbox state.
 fn state_name(state: crate::shared::control::SandboxState) -> &'static str {

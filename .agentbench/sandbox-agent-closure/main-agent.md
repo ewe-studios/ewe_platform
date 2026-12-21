@@ -470,3 +470,7 @@ All four Cloudflare package issues close. The public consumer compiles all 40 ca
 ## 114 · active
 
 The owner requests a completion review and archive. review_77_83 verifies 77, 83 and the later packaging evidence for 99. review_100_92 verifies 100 Features 01 through 07 and two open conditions for 92. task_history_audit confirms shared task records and preview recovery. archive_specs owns the moves and links. delivery_review verifies the delivery path. All five use .worktrees/sandbox-agent-closure.
+
+## 115 · active
+
+The owner directs repairs for #2825 and #2826. Worker fix_doctor owns both repairs and the guide. Worker doctor_scope checks installation requirements. Worker delivery_review checks the planning job and #447. All workers use .worktrees/sandbox-agent-closure. The published site includes the two setup commands and the preview recovery guide.

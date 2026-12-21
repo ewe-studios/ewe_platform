@@ -2348,3 +2348,10 @@ The basic check does not verify the guest image or its matching kernel.
 Windows requires a remote execution host.
 [Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) tracks the old operator name in the Windows installation error.
 Use `ewe_sandbox` in the guide. Keep preview task recovery separate from the signed 0.0.10 installation steps.
+
+## Default and explicit driver checks
+
+A basic probe checks a runtime. It cannot establish that a named guest starts.
+The default check needs the installed catalog, guest disks, preset disks and a matching kernel.
+An explicit driver can use a custom disk. Missing release assets do not disable that driver.
+Windows needs a remote host. The package check must verify the operator name and the guide link.
