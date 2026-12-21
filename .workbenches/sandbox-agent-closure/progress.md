@@ -18,6 +18,17 @@ One selection completes the task. The service returns the expected text. A secon
 The provider confirms removal of both temporary workloads.
 [Hosted task recovery](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-task-recovery-on-21-december-2026) · [Issue #2791](https://github.com/ewe-studios/ewe_platform/issues/2791)
 
+### Hosted cancellation and simultaneous recovery
+
+| Check | Client events | Control plane events | Result |
+| --- | ---: | ---: | --- |
+| Cancel after confirmed publication | 11 | 5 | Both histories show cancellation. The control plane never selects the workload. |
+| Resume from two processes on one client | 9 | 5 | One process holds the write lock. One recovery claim and one selection complete the task. |
+
+Both checks use separate temporary workloads. The service returns the expected reply after recovery.
+The local Worker test covers competing claims. A hosted check with independent clients needs a second registration for the same owner.
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+
 ### Cloudflare release packages
 
 Stable Cargo verifies the current network library, Workers and Deployment packages together in a private registry.

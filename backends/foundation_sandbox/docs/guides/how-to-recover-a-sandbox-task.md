@@ -179,8 +179,48 @@ Stop and Cleanup succeed. List is empty and the exact provider script is absent.
 The first attempt exposes the missing verified workload name in the pending receipt status.
 Its exact temporary candidate is also removed after the receipt expires.
 The tested Worker fix is active on both approved protected projects. Both saved aliases pass List.
-Hosted cancellation and competing claims still need their own hosted checks.
+The next check records hosted cancellation and contention on the registered client.
 [Receipt fix](https://github.com/ewe-studios/ewe_platform/issues/2791)
+
+
+## Check hosted cancellation and contention
+
+On the same Mac, repeat the disposable interruption check with a new workload name for each operation.
+Use the saved owner registration and the durable task identifier. For cancellation, use the exact inactive candidate.
+
+```sh
+ewe_sandbox tasks cancel "$TASK_ID" --host edge
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+ewe_sandbox list --host edge
+```
+
+Both writers report Canceled and retain their earlier events. The task records no selection.
+The inactive candidate is absent after cleanup.
+
+For contention, interrupt a different disposable deployment after its confirmed publication.
+Start two commands for the same task from the same operator registry.
+
+```sh
+ewe_sandbox tasks resume "$TASK_ID" --host edge &
+ewe_sandbox tasks resume "$TASK_ID" --host edge &
+wait
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox deploy fetch --host edge --name "$WORKLOAD" /
+ewe_sandbox stop --host edge --name "$WORKLOAD"
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+ewe_sandbox list --host edge
+```
+
+One resume succeeds. The other reports that another process holds the task write lock.
+Both history writers report Completed. One recovery claim and one completed selection appear in the control plane history.
+The expected response remains available until Stop.
+
+On 21 December 2026, both checks pass on Apple silicon macOS against the corrected hosted Worker.
+Cancellation keeps eleven client events and five control plane events. Same-client contention keeps nine and five.
+All four exact disposable provider scripts from the hosted checks are absent.
+The approved original projects and registrations remain available with empty workload lists.
+The local Workerd fixture also checks competing claims from independent clients. The hosted check uses one client registry.
 
 ## Verification
 
@@ -206,4 +246,4 @@ a mismatched operation or sandbox. The
 [Worker runtime check](../../../../infrastructure/sandbox_worker/test/task-history.mjs)
 uses prepared modules and a pinned Wrangler binary on macOS. It checks a restart,
 caller scope, list results, cleanup acknowledgments, and exact candidate
-cancellation. The hosted interruption and resume check above passes. Hosted cancellation and competing claims remain pending.
+cancellation. The hosted interruption, resume, cancellation, and same-client contention checks pass. Independent-client hosted claim contention remains separate.

@@ -3157,7 +3157,7 @@ A repeat read advances only the client revision, from 10 to 11 on each project.
 Both event sequences, the remote revision, and the single server list result stay the same.
 No temporary Worker, container, or workload is created. The task records remain available.
 
-This verifies hosted list synchronization. The 21 December check also verifies interrupted publication and a recovery claim. Hosted cancellation and concurrent recovery claims remain separate checks.
+This verifies hosted list synchronization. The 21 December checks verify interrupted publication, recovery, cancellation, and same-client recovery contention. Independent-client hosted claim contention remains separate.
 [Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
 
 
@@ -3298,10 +3298,32 @@ A repeat read preserves both event streams and the remote revision 16. The clien
 Stop and Cleanup remove the exact selected workload. The authenticated list is empty.
 The exact provider script settings request returns status 404.
 The earlier interrupted task remains in history. The second task also remains in history.
-The hosted check covers recovery after a confirmed upload. Hosted cancellation and competing claims remain separate.
+The hosted check covers recovery after a confirmed upload. Additional disposable tasks below verify cancellation and same-client contention.
 The local fixture rejects the wrong claim without changing the remote recovery state.
 Both approved control planes receive the tested Worker fix through their saved aliases.
 Both keep their previous Worker versions, exact resource identities, and owner policies. Both authenticated lists are empty.
 Strict lint passes for the full native operator with Cloudflare and the locked WebAssembly Worker.
 The separate minimal native Cloudflare lint warning is tracked under [#2798](https://github.com/ewe-studios/ewe_platform/issues/2798).
 [Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) · [Typed error follow-up](https://github.com/ewe-studios/ewe_platform/issues/2794)
+
+
+### Hosted cancellation and same-client task contention
+
+A third disposable workload has one confirmed provider publication when the client stops.
+The client is Running and the control plane is Waiting, with five and two events.
+Run `ewe_sandbox tasks cancel "$TASK_ID" --host edge` against the verified saved registration.
+Both writers reach Canceled, with eleven client events and five control plane events.
+Earlier events remain unchanged. The claim is released. No Select event occurs.
+The exact script returns provider status 404. The named cleanup finds no candidate.
+
+A fourth disposable workload verifies two competing resume commands on the same Mac and saved client registry.
+Run the two supported resume commands at the same time for its interrupted task.
+One command returns success. The other reports that another process holds the task write lock.
+Both writers complete with nine client events and five control plane events.
+The control plane records one accepted recovery claim and one completed selection.
+Fetch returns the expected synthetic response. Stop and Cleanup remove the selected workload.
+The authenticated lists for both original protected projects are empty.
+All four exact temporary provider scripts return status 404. The owner projects remain available.
+The local Workerd regression separately verifies competing control plane claims.
+A hosted race from independent client registries needs a second authorized registration for the same owner.
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)

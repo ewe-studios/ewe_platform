@@ -1,5 +1,11 @@
 # Verification findings
 
+## Recovery checks on 21 December 2026
+
+A pending receipt must supply its verified workload name before the control plane can authorize activation.
+Two commands on one client share a write lock. Separate clients require independent registrations to test the server claim.
+[Recovery results](progress.md#hosted-cancellation-and-simultaneous-recovery)
+
 ## Nested lock files on 21 December 2026
 
 The linked operator and Cloudflare example use separate lock files.

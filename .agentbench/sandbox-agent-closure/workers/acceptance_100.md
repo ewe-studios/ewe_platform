@@ -27,3 +27,9 @@ The owner requests continued verification. Check the current hosted results and 
 Both protected projects accept the repair for #2791. The hosted interrupted upload resumes on the same publication. The service returns the expected response. Both temporary workloads are absent. Check cancellation and competing claims.
 
 Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md
+
+## 5 · blocked
+
+Hosted recovery, cancellation and simultaneous resume on one client pass. All four temporary workloads are absent. Both original projects return empty lists. Independent client registration, additional account checks, physical Windows and offsite access remain open.
+
+Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md

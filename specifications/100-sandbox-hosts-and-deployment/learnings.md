@@ -2166,3 +2166,15 @@ The 600-second receipt admission period also limits how long recovery can wait f
 An expired candidate needs confirmed provider settlement and explicit cleanup of its exact receipt.
 A fresh disposable task verifies the corrected path. Both writers retain their prior events and complete once.
 [Receipt authorization fix](https://github.com/ewe-studios/ewe_platform/issues/2791) · [Typed error follow-up](https://github.com/ewe-studios/ewe_platform/issues/2794)
+
+
+## Hosted task cancellation and contention
+
+Cancel reconciles the confirmed publication for the interrupted task before it removes the exact inactive candidate.
+Both history writers record cancellation and retain the earlier events. The control plane records no selection.
+Two simultaneous resume commands on the same client contend for the durable local task write lock.
+One command succeeds. The other cannot open the task for a concurrent operation.
+The control plane records one recovery claim and one completed selection.
+Independent client registries use separate local locks. The Workerd test verifies their shared control plane claim.
+A hosted independent-client test needs another verified registration for the same owner.
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)
