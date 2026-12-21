@@ -1074,6 +1074,8 @@ fn visitors_card() -> Html {
     let visitors = CartesianChart::new("chart-area-stacked", "Visitors", dates)
         .with_smoothing()
         .with_full_width_area()
+        .with_line_frame(19. / 234., 231. / 234., 1. / 234.)
+        .expect("Use the area frame above the time labels")
         .with_hover_points()
         .with_area_palette(vec![0x3b82_f673, 0x1d4e_d873])
         .area(&[desktop, mobile], false)

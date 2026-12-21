@@ -183,7 +183,13 @@ impl SimulatedChart {
                 .map(|b| f32::from(b.top() - card.top()))
                 .ok_or("Missing label")
         };
+        let tick = self
+            .host
+            .named_bounds("visitor-tick-Apr-8")
+            .ok_or("Missing April label")?;
         Ok(DailyVisits {
+            range: self.scale_visits()?.1,
+            tick_gap: f32::from(tick.top() - card.top()) - grid.last().ok_or("No baseline")?.0,
             period_top: top("period")?,
             trend_top: top("finding")?,
             note_top: top("note")?,

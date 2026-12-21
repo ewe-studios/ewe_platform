@@ -38,8 +38,15 @@ struct Card {
 impl Card {
     fn render(self, mut sample: Html) -> Html {
         let id = self.id;
+        let partial = matches!(self.axis, Axis::Minutes);
+        let height = if partial { "234" } else { "240" };
+        let axis = if partial {
+            "visitor-axis area-ticks"
+        } else {
+            "visitor-axis"
+        };
         let drawing =
-            super::sample_actions::with_class(take_plot(&mut sample, "240"), "chart-flex-plot");
+            super::sample_actions::with_class(take_plot(&mut sample, height), "chart-flex-plot");
         let summary = std::iter::once(self.title)
             .chain(self.values.iter().map(|(_, text)| text.as_str()))
             .collect::<Vec<_>>()
@@ -54,7 +61,6 @@ impl Card {
             }
             readings.push(foundation_ui_runtime::html! { <Text id={name}>{text}</Text> });
         }
-        let partial = matches!(self.axis, Axis::Minutes);
         let ticks = price_ticks(&id, &self.axis, self.ticks);
         let period = if partial {
             "chart-card-note visitor-period"
@@ -81,7 +87,7 @@ impl Card {
            <Text id={format!("{id}-heading")} class="chart-card-title">{self.title}</Text>
            <Text id={format!("{id}-period")} class={period}>{self.period}</Text>
            {drawing}
-           <Stack axis="horizontal" class="visitor-axis">{ticks}</Stack>
+           <Stack axis="horizontal" class={axis}>{ticks}</Stack>
            {trend}
            <Text id={format!("{id}-note")} class={note}>{self.note}</Text>
            <Stack class="chart-readings">
@@ -164,6 +170,8 @@ pub(super) fn intraday() -> Html {
         .with_extent(intervals(minutes.len()) / intervals(all.len()))
         .expect("Fraction of trading day")
         .with_full_width_area()
+        .with_line_frame(19. / 234., 231. / 234., 1. / 234.)
+        .expect("Use the area frame above the time labels")
         .with_hover_points()
         .with_area_palette(vec![0x3b82_f673])
         .area(&[prices], false)

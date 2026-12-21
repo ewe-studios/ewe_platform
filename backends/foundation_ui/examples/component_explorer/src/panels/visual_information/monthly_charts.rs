@@ -142,7 +142,9 @@ impl Metric {
                     .with_hover_points()
                     .with_area_palette(vec![0x93c5_fd73, 0x3b82_f673])
                     .with_smoothing()
-                    .with_gradient()
+                    .with_full_width_area()
+                    .with_line_frame(26. / 240., 238. / 240., 1. / 240.)
+                    .expect("Use the value frame above the month labels")
                     .area(&[prior, current], false)
             }
             _ => {
@@ -195,7 +197,7 @@ impl Metric {
                 readings.push(foundation_ui_runtime::html! {<Text id={tooltip}>{tip}</Text>});
             }
         }
-        let aligned = matches!(self, Self::Subscriptions | Self::Deploys);
+        let aligned = matches!(self, Self::Subscriptions | Self::Deploys | Self::Comparison);
         let field = if aligned {
             point_field(&id, drawing, months)
         } else {
@@ -252,7 +254,7 @@ impl Metric {
 
 fn years(id: &str) -> Html {
     foundation_ui_runtime::html! {
-    <Stack axis="horizontal" class="visitor-legend" spacing="12">
+    <Stack axis="horizontal" class="visitor-legend year-key" spacing="12">
     <Stack axis="horizontal" align="center" spacing="6">
     <Stack id={format!("{id}-series-swatch")} class="visitor-swatch visitor-desktop"/>
     <Text id={format!("{id}-series-label")} class="visitor-key">"2025"</Text>

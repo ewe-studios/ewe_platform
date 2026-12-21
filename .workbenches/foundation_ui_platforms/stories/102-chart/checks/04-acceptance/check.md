@@ -542,3 +542,16 @@ Open the [Mac comparisons](native/) to see the defects before correction.
 - Active Subscriptions and Deploys (`light-15.png`)
 - Intraday Price (`light-17.png`)
 - December label after the first correction (`combined-15.png`)
+
+#### Area projection and time labels (#2880)
+
+Compare the opening and view 14 with the Kit images in the [plan](../../plans/03-story.md).
+The local and signed baselines each failed three checks.
+Visitors spanned 220.8 points. Intraday Price reserved ten points after the last grid line.
+January 2025 reached 61.44 percent of the comparison plot height.
+
+- Measure 212 points from the Visitors zero line to the maximum sample.
+- Keep three points between the baseline and each time label row.
+- Verify all 312 observed prices. Leave the rest of the 391-minute field empty.
+- Verify both annual revenue curves reach the plot edges. Check their one-point outlines and vertical color fades.
+- Keep the January and December comparison values, both guide dots and the two legend keys.

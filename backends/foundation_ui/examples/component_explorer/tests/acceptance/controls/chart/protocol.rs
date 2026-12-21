@@ -208,6 +208,8 @@ pub(crate) struct Curve {
 }
 #[derive(Debug)]
 pub(crate) struct DailyVisits {
+    pub tick_gap: f32,
+    pub range: f32,
     pub dark: bool,
     pub grid: Vec<(f32, usize)>,
     pub period_top: f32,
@@ -279,6 +281,7 @@ pub(crate) struct Session {
     pub color: Option<u32>,
 }
 pub(crate) struct Prices {
+    pub tick_gap: Option<f32>,
     pub width: Option<f32>,
     pub grid_bottom: f32,
     pub grid_pitch_difference: f32,
@@ -721,9 +724,12 @@ pub(crate) struct MonthlyCard {
     pub icon_color: Option<String>,
     pub change_ink: Option<u32>,
 }
+
 pub(crate) struct MonthlyCurve {
     pub point_centers: Vec<f32>,
     pub last_tick_height: Option<f32>,
+    pub span: f32,
+    pub fade_angle: Option<f32>,
     pub stroke: Option<f32>,
     pub grid: Vec<(f32, usize)>,
     pub values: Vec<String>,

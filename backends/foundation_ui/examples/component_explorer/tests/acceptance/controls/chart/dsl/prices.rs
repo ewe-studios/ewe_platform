@@ -78,7 +78,12 @@ impl<D: ChartPanel> GallerySteps<D> {
             .trend
             .as_deref()
             .is_some_and(|s| s.ends_with("trending-up.svg")));
-        assert!((p.grid_bottom - 10.).abs() <= 1.);
+        assert!((p.grid_bottom - 3.).abs() <= 1., "bottom {}", p.grid_bottom);
+        assert!(
+            (p.tick_gap.expect("Opening time") - 3.).abs() <= 1.,
+            "gap {:?}",
+            p.tick_gap
+        );
         assert_eq!(p.grid.len(), 5);
         assert!((p.grid[0].0 - 9.).abs() <= 1.);
         assert!(p.grid_pitch_difference <= 1.);
@@ -98,7 +103,7 @@ impl<D: ChartPanel> GallerySteps<D> {
             near(x, f32::from(slot) / 390.);
             near(
                 y,
-                0.04 + 0.92 * (150. - row[1].parse::<f32>().unwrap()) / (150. - 146.725),
+                (19. + 212. * (150. - row[1].parse::<f32>().unwrap()) / (150. - 146.725)) / 234.,
             );
         }
         assert_eq!(p.first.as_deref(), Some("09:30\nPrice 148.39"));

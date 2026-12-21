@@ -148,18 +148,28 @@ impl SimulatedChart {
         let baseline = edge
             .and_then(|_| points.last())
             .map(|p| f32::from(bounds.bottom() - p.y) / f32::from(bounds.size.height));
-        let gradient = (0..)
-            .map_while(|n| self.host.plot_mark_color(plot, &format!("{root}-band-{n}")))
-            .collect();
+        let fade = self.host.plot_mark_gradient(plot, root);
+        let gradient = fade.map_or_else(Vec::new, |(_, start, end)| vec![start, end]);
         let card = root.trim_end_matches("-series").trim_end_matches("-prior");
         let last_tick_height = self
             .host
             .named_bounds(&format!("{card}-tick-11"))
             .map(|rect| f32::from(rect.size.height));
+        let (left, right) = points
+            .iter()
+            .fold((bounds.right(), bounds.left()), |(left, right), p| {
+                (left.min(p.x), right.max(p.x))
+            });
         Ok(MonthlyCurve {
+            span: f32::from(right - left) / f32::from(bounds.size.width),
             point_centers,
             last_tick_height,
-            stroke: self.host.plot_stroke_width(plot, root).map(f32::from),
+
+            fade_angle: fade.map(|(angle, _, _)| angle),
+            stroke: self
+                .host
+                .plot_stroke_width(plot, if edge.is_some() { &stroke } else { root })
+                .map(f32::from),
             grid: self.horizontal_grid(bounds, bounds.top()),
             values,
             heights,

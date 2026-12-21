@@ -135,7 +135,7 @@ pub(super) fn daily(
     trend: String,
     note: String,
 ) -> Html {
-    let drawing = take_plot(&mut sample, "240");
+    let drawing = take_plot(&mut sample, "234");
     let readings = std::mem::take(&mut sample.children);
     let ticks = dates
         .enumerate()
@@ -169,7 +169,7 @@ pub(super) fn daily(
     </Stack>
     <Text id="chart-area-stacked-period" class="chart-card-note visitor-period">"April – June 2025"</Text>
     {drawing}
-    <Stack axis="horizontal" class="visitor-axis">{ticks}</Stack>
+    <Stack axis="horizontal" class="visitor-axis area-ticks">{ticks}</Stack>
     <Stack axis="horizontal" spacing="6" align="center">
     <Text id="chart-area-stacked-finding" class="chart-card-finding">{trend}</Text>
     <Image id="visitor-trend-icon" class="decorative-icon icon-tint visitor-danger" source="/explorer-media/trending-down.svg" width="16" height="16"/>

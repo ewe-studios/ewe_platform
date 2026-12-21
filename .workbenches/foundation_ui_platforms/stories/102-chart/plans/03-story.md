@@ -655,3 +655,17 @@ The first combined capture (`../checks/04-acceptance/native/combined-15.png`) sh
 Reserve a whole label at both outer edges. Keep all twelve tick centers on the same scale.
 The dot projection uses a clipped polygon. Restore the center from the unaffected axes before setting its eight-point diameter.
 Compare both endpoints with the line and measure the December label height. Verify both paths.
+
+### Project the area values and align the time labels (#2880)
+
+Use the [Visitors opening](../../../design/explorer-review/reference/light/13-chart.jpg) and [page 14](../../../design/explorer-review/reference/light/13-chart-page14.jpg).
+Compare them with `.artefacts/2793/chart-labels-2881/proof/wide-comparison/pairs/light-01.png` and `light-17.png`.
+The Visitors peak starts ten points too high. Intraday Price starts eleven points too high.
+Both sets of time labels start five to six points too low.
+
+1. Apply the Kit value scale from `crates/component/src/chart/mod.rs` lines 194–222 and 412–420.
+2. Measure the ten-point space between the top rule and the largest sample. Keep the 212-point value range.
+3. Check the labels below the axis. Preserve the card height, footer, hover values and the reserved future minutes.
+4. Use `crates/story/src/stories/chart_story/chart_story.rs` lines 1205–1219 for Revenue vs Last Year.
+5. Draw 2024 before 2025. Keep the 2025 key first. Check both smooth curves and the full-width fades.
+6. Verify all three cards in both modes. Check the annual change guide, Replay and the native image separately.

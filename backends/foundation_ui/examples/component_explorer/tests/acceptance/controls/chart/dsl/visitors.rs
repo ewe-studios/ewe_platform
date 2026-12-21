@@ -38,6 +38,12 @@ impl<D: ChartPanel> GallerySteps<D> {
             );
             assert!((curve.width - 1.).abs() < 0.005, "fraction {}", curve.width);
         }
+        assert!((data.range - 212.).abs() < 1., "sample span {}", data.range);
+        assert!(
+            (data.tick_gap - 3.).abs() <= 1.,
+            "tick gap {}",
+            data.tick_gap
+        );
         assert_eq!(data.grid.len(), 5, "{:?}", data.grid);
         for ((height, count), expected) in data.grid.iter().zip([81., 137., 192., 247., 303.]) {
             assert!((height - expected).abs() <= 2., "{:?}", data.grid);
