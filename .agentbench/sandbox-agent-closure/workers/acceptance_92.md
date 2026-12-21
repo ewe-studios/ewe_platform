@@ -43,3 +43,13 @@ Check the public dependency versions for #2586 and the release archive after the
 All 46 nested locks and hosted planning pass. Three private packages pass stable Cargo verification. The public registry lacks compatible Workers and NetIO releases. The full master run and hosted operator check remain open.
 
 Evidence: specifications/92-sandbox-and-agent-rpc-closure/progress.md
+
+## 8 · active
+
+The owner requests independent closure. Review the remaining requirements and separate verified features from external checks. Keep physical Windows and offsite access separate.
+
+## 9 · blocked
+
+Fifteen original feature conditions pass. Features 00, 11 and 15 need hosted key checks, full master checks and high-severity issue closure. The first operator check starts from master.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md

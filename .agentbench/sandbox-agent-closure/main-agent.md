@@ -434,3 +434,7 @@ The hosted planning job passes at dacd8047d. Both protected updates pass without
 ## 105 · active
 
 All three workers finish the available checks. The hosted Windows guest and planning pass. The operator job needs master. Both owner projects retain their resources. The four temporary workloads are absent. Two assignments await external checks.
+
+## 106 · active
+
+Pull request #2761 merges. Follow-up #2801 separates verified features from external checks. Specification 92 has three remaining original conditions. Specification 100 tracks Windows and offsite access separately.

@@ -2178,3 +2178,14 @@ The control plane records one recovery claim and one completed selection.
 Independent client registries use separate local locks. The Workerd test verifies their shared control plane claim.
 A hosted independent-client test needs another verified registration for the same owner.
 [Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)
+
+
+## Owner identity acceptance boundaries
+
+The four-key storage fixture verifies account, owner and plane isolation without another provider account.
+The local token and Access fixtures verify rejection of foreign credentials.
+The two independently hosted owner projects verify the ordinary workload and protected update commands.
+The approved plan removes obsolete identity keys without migration.
+The shared task claim fixture verifies independent competing claims. The hosted same-client run verifies the local operation lock and one remote selection.
+Physical Windows and offsite authenticated access remain separate acceptance records.
+[Identity acceptance review](progress.md#owner-identity-acceptance-review-on-21-december-2026)

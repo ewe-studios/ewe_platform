@@ -1,6 +1,6 @@
 # Named sandbox hosts and project deployment
 
-**Status:** Implementation is approved, including the personal Cloudflare identity. The current release scope has verified native and hosted cases. The offsite and owner matrix checks remain open. [Current acceptance record](progress.md#specification-100-acceptance-on-20-december-2026).
+**Status:** Implementation is approved, including the personal Cloudflare identity. The current release scope has verified native and hosted cases. The local owner matrix and paired hosted owner workflows pass. Physical Windows and authenticated offsite access remain separate checks. [Current acceptance record](progress.md#specification-100-acceptance-on-20-december-2026).
 
 ## Terms
 

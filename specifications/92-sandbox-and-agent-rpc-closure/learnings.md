@@ -2252,3 +2252,18 @@ The private grouped archive check must include all changed producer packages.
 Compare the locked candidate checksums with the actual archives to confirm the dependency selection.
 The three-package check passes. Public registry acceptance still needs compatible published versions.
 [NetIO issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792) · [Workers issue #2586](https://github.com/ewe-studios/ewe_platform/issues/2586)
+
+## Acceptance evidence has a revision and scope
+
+A passing Plan confirms the planner and dependency resolution.
+The package audit also needs its remaining jobs to finish successfully.
+A canceled matrix fails the aggregate even when the Plan succeeds.
+
+The original Google Cloud feature accepts the localgcp and REST proofs.
+The later native live check has an explicit separate provider test.
+The two-agent guest feature requires the four host combinations. The later hosted repeat has its own issue.
+Keep both later verification records open until they have results.
+
+A green credential gate can report a skipped live test.
+The historical real service proof runs locally. The required manual hosted run has no receipt.
+Keep the original acceptance status open until the manual hosted result exists.

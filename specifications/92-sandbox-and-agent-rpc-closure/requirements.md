@@ -7,7 +7,7 @@ are._
 (DO); Key Management Service (KMS); deterministic simulation testing (DST); AeroSpace and
 Defence Industries Association of Europe (ASD), the owner of the STE standard ASD-STE100.
 
-Status on 20 December 2026: **acceptance remains open**.
+Status on 21 December 2026: **acceptance remains open**.
 The [acceptance ledger](acceptance.md) records evidence for features 00 to 17.
 The full master audit, current credentialed tests, and remaining high-severity issues keep the spec open.
 The workstreams of the completed features live in
