@@ -490,7 +490,7 @@ macro_rules! sample_examples {
                     Observation::Contains(Target::ChartVisitSummary, "Tuesday: 7"),
                 ],
                 opening_chart_shows_its_read_only_examples => Action::Enter(Target::Chart), [
-                    Observation::Contains(Target::ChartRadarSummary, "Tuesday: 7"),
+                    Observation::Contains(Target::ChartRadarSummary, "Performance: 88"),
                     Observation::Shown(Target::ChartLinePlot, true),
                     Observation::Shown(Target::ChartAreaPlot, true),
                     Observation::Shown(Target::ChartStackedPlot, true),

@@ -4,6 +4,34 @@ use super::{
     protocol::{AnnualReport, ChartPanel, Example, Flow, Input},
 };
 
+pub(super) fn trace_automotive<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_view_both_income_statements();
+    chart.when_i_inspect_current_automotive();
+    chart.then_only_its_revenue_band_stays_at_full_strength();
+    chart.then_the_current_nodes_stay_in_place();
+}
+pub(super) fn leave_for_ribbon<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_view_both_income_statements();
+    chart.when_i_inspect_current_automotive();
+    chart.then_the_current_reading_excludes_growth();
+    chart.when_i_move_into_its_revenue_ribbon();
+    chart.then_the_reading_clears_and_the_bands_recover();
+    chart.then_the_current_nodes_stay_in_place();
+}
+pub(super) fn switch_automotive<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_view_both_income_statements();
+    chart.when_i_inspect_current_automotive();
+    chart.then_the_current_reading_excludes_growth();
+    chart.when_i_point_to_prior_automotive();
+    chart.then_the_prior_reading_replaces_the_current_reading();
+}
+
 pub(super) fn home_reads_the_first_guide<D: ChartPanel>(
     mut chart: GallerySteps<D>,
     example: Example,
@@ -41,15 +69,45 @@ pub(super) fn hover_restores_the_first_guide<D: ChartPanel>(
 pub(super) fn signed_bar_reports_the_negative_adjustment<D: ChartPanel>(
     mut chart: GallerySteps<D>,
 ) {
-    chart.given_i_open_the_chart_detail();
+    chart.given_i_find_chart_in_the_component_gallery();
     chart.when_i_scroll_to_the_signed_chart();
     chart.then_the_adjustment_reads_minus_three();
 }
 
-pub(super) fn radar_summary_names_both_weeks<D: ChartPanel>(mut chart: GallerySteps<D>) {
+pub(super) fn radar_summary_names_both_profiles<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
-    chart.when_i_scroll_to_the_two_week_radar();
-    chart.then_the_radar_summary_names_both_weeks();
+    chart.when_i_scroll_to_the_product_comparison();
+    chart.then_the_radar_summary_names_both_profiles();
+}
+
+pub(super) fn january_signups<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_january_signups();
+    chart.then_i_read_january_signups();
+}
+
+pub(super) fn january_revenue<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_january_revenue();
+    chart.then_i_read_january_revenue();
+}
+
+pub(super) fn january_cash_flow<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_january_net();
+    chart.then_i_read_january_surplus();
+}
+
+pub(super) fn june_cash_flow<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_june_net();
+    chart.then_i_read_june_deficit();
+}
+
+pub(super) fn automotive_tooltip<D: ChartPanel>(mut chart: GallerySteps<D>, report: AnnualReport) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_automotive(report);
+    chart.then_i_read_the_automotive_amount(report);
 }
 
 pub(super) fn home_reads_annual_revenue_and_summary<D: ChartPanel>(
@@ -175,6 +233,28 @@ pub(super) fn replay_at_the_bottom<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.then_the_last_card_keeps_its_position_and_values();
 }
 
+pub(super) fn cash_flow_colors<D: super::protocol::ChartGeometry>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_compare_the_legend_with_the_cash_flow_readings();
+    chart.then_each_amount_uses_its_sign_color();
+    chart.when_i_read_the_same_amounts_in_the_other_theme();
+    chart.then_each_amount_uses_its_sign_color();
+    chart.then_the_cash_flow_palette_survives_the_theme_change();
+}
+
+pub(super) fn cash_flow_at_both_widths<D: super::protocol::ChartGeometry>(
+    mut chart: GallerySteps<D>,
+) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_compare_cash_flow_across_the_column_break();
+    chart.then_surpluses_and_deficits_share_one_zero_line();
+    chart.when_i_change_theme_and_repeat_the_comparison();
+    chart.then_surpluses_and_deficits_share_one_zero_line();
+    chart.then_both_themes_preserve_cash_flow();
+}
+
 pub(super) fn chart_card_heights<D: super::protocol::ChartGeometry>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
     chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Kit);
@@ -213,6 +293,16 @@ pub(super) fn visitors_guide_april_first<D: ChartPanel>(mut gallery: GalleryStep
     gallery.then_i_read_both_values_for_april_first();
 }
 
+pub(super) fn visitors_to_organic_search<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_point_to_may_16();
+    gallery.then_i_read_both_values_for_may_16();
+    gallery.when_i_point_inside_organic_search();
+    gallery.then_only_the_organic_search_box_remains();
+    gallery.then_the_sector_extends_and_its_neighbors_fade();
+}
+
 pub(super) fn traffic_sources<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_open_the_chart_detail();
     gallery.when_i_inspect_traffic_sources();
@@ -235,4 +325,309 @@ pub(super) fn regional_revenue<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_open_the_chart_detail();
     gallery.when_i_inspect_regional_revenue();
     gallery.then_i_read_regional_revenue();
+}
+pub(super) fn shaded_downloads<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::GradientBarFromBottom);
+    gallery.then_i_read_shaded_downloads();
+}
+pub(super) fn shaded_refunds<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::GradientBarFromTop);
+    gallery.then_i_read_shaded_refunds();
+}
+pub(super) fn shaded_pages<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::GradientBarFromLeft);
+    gallery.then_i_read_shaded_pages();
+}
+pub(super) fn shaded_products<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::GradientBarFromRight);
+    gallery.then_i_read_shaded_products();
+}
+pub(super) fn shaded_sessions<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::PerBarGradient);
+    gallery.then_i_read_shaded_sessions();
+}
+pub(super) fn shaded_orders<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::DiagonalGradient);
+    gallery.then_i_read_shaded_orders();
+}
+pub(super) fn solid_regional_bars<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::RegionalBars);
+    gallery.then_i_read_regional_bars();
+}
+pub(super) fn solid_monthly_orders<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::BarFromBottom);
+    gallery.then_i_read_monthly_orders();
+}
+pub(super) fn solid_monthly_refunds<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::BarFromTop);
+    gallery.then_i_read_monthly_refunds();
+}
+pub(super) fn solid_product_units<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::BarFromLeft);
+    gallery.then_i_read_product_units();
+}
+pub(super) fn solid_page_views<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::BarFromRight);
+    gallery.then_i_read_page_views();
+}
+
+pub(super) fn intraday_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_intraday_prices();
+    gallery.then_the_intraday_prices_match();
+}
+
+pub(super) fn daily_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_daily_prices();
+    gallery.then_the_daily_prices_match();
+}
+
+pub(super) fn narrow_daily_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_narrow_prices();
+    gallery.then_the_narrow_prices_match();
+}
+
+pub(super) fn wide_daily_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_wide_prices();
+    gallery.then_the_wide_prices_match();
+}
+
+pub(super) fn sparse_daily_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_sparse_prices();
+    gallery.then_the_sparse_prices_match();
+}
+
+pub(super) fn product_score<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_product_score();
+    gallery.then_i_read_product_score();
+}
+
+pub(super) fn alpha_vs_beta<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_alpha_vs_beta();
+    gallery.then_i_read_alpha_vs_beta();
+}
+
+pub(super) fn review_grades<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_review_grades();
+    gallery.then_i_read_review_grades();
+}
+
+pub(super) fn beta_profile<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_beta_profile();
+    gallery.then_i_read_beta_profile();
+}
+
+pub(super) fn radar_grid_colors<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_compare_the_radar_grids_in_both_appearances();
+    gallery.then_each_grid_uses_its_theme_color();
+}
+
+pub(super) fn monthly_recurring<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_compare_the_months(Example::SmoothLine);
+    gallery.then_i_read_recurring();
+}
+
+pub(super) fn monthly_conversion<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_compare_the_months(Example::StraightLine);
+    gallery.then_i_read_conversion();
+}
+
+pub(super) fn monthly_subscriptions<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_compare_the_months(Example::SteppedLine);
+    gallery.then_i_read_subscriptions();
+}
+
+pub(super) fn monthly_deploys<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_compare_the_months(Example::LineWithDots);
+    gallery.then_i_read_deploys();
+}
+
+pub(super) fn monthly_active_users<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_compare_the_months(Example::SmoothArea);
+    gallery.then_i_read_active_users();
+}
+
+pub(super) fn monthly_sessions<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_compare_the_months(Example::LinearArea);
+    gallery.then_i_read_sessions();
+}
+
+pub(super) fn monthly_year_change<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_compare_the_months(Example::GradientArea);
+    gallery.then_i_read_year_change();
+}
+
+pub(super) fn compare_bar_cards<D: super::protocol::BarDetails>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_compare_regions_devices_and_signups();
+    chart.then_i_read_regional_bars();
+    chart.then_the_note_starts_below_the_finding();
+    chart.then_each_stack_matches_the_device_table();
+    chart.then_every_signup_column_has_rounded_ends();
+}
+
+pub(super) fn device_week<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_inspect_the_eight_daily_stacks();
+    chart.then_each_stack_matches_the_device_table();
+}
+
+pub(super) fn device_last_stack<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_inside_april_first();
+    chart.then_i_read_all_devices_and_the_total();
+    chart.when_i_point_to_the_last_stack();
+    chart.then_i_read_the_four_counts_for_april_eighth();
+}
+
+pub(super) fn device_tooltip<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_point_inside_april_first();
+    chart.then_i_read_all_devices_and_the_total();
+}
+
+pub(super) fn device_band<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_point_inside_april_first();
+    chart.then_the_guide_centers_on_april_first();
+    chart.then_i_read_all_devices_and_the_total();
+}
+
+pub(super) fn device_exit<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_point_inside_april_first();
+    chart.then_i_read_all_devices_and_the_total();
+    chart.when_i_move_to_the_date_strip();
+    chart.then_the_device_guide_and_box_clear();
+}
+
+pub(super) fn device_legend<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_view_the_wide_device_card();
+    chart.then_the_device_legend_keeps_its_order_and_colors();
+    chart.when_i_narrow_the_device_card();
+    chart.then_the_device_legend_keeps_its_order_and_colors();
+}
+
+pub(super) fn candles_to_statements<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_view_the_candle_examples();
+    chart.when_i_scroll_to_the_annual_pair();
+    chart.then_the_statements_follow_the_fourth_candle();
+}
+
+pub(super) fn annual_headlines<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_scroll_to_the_annual_pair();
+    chart.then_each_period_has_its_own_flows();
+    chart.then_each_headline_describes_automotive();
+}
+
+pub(super) fn chart_headline_styles<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_compare_headlines_in_both_appearances();
+    chart.then_the_findings_stand_out_above_muted_notes();
+}
+
+pub(super) fn annual_captions<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_compare_the_statements_in_both_appearances();
+    chart.then_both_years_have_their_own_labels();
+}
+
+pub(super) fn annual_narrow_captions<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_reduce_the_statement_width();
+    chart.then_the_captions_stay_inside_each_plot();
+}
+
+pub(super) fn annual_replayed_captions<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_replay_the_statements();
+    chart.then_the_same_captions_return();
+}
+
+pub(super) fn visitors_to_traffic<D: super::protocol::ChartScroll>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_scroll_from_visitors_to_traffic_sources();
+    chart.then_traffic_sources_follows_the_visitors_area();
+}
+
+pub(super) fn scroll_chart_rows<D: super::protocol::ChartScroll>(
+    mut chart: GallerySteps<D>,
+    width: u16,
+    count: usize,
+) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_scroll_through_the_panel_at(width);
+    chart.then_each_group_contains_its_cards_in_order();
+    chart.then_i_can_read_each_row(width, count);
+    chart.then_the_last_bars_precede_the_first_line(width);
+    chart.then_the_newer_statement_comes_first();
+}
+
+pub(super) fn revenue_scale<D: super::protocol::BarDetails>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_compare_january_and_february_revenue();
+    chart.then_both_months_use_the_same_revenue_scale();
+}
+pub(super) fn signup_corners<D: super::protocol::BarDetails>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_inspect_the_january_signup_column();
+    chart.then_the_rounded_column_represents_january_signups();
+}
+pub(super) fn downloads_emphasis<D: super::protocol::BarDetails>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_highlight_january_downloads();
+    chart.when_i_move_to_february_downloads();
+    chart.then_only_february_keeps_its_original_strength();
 }

@@ -67,11 +67,62 @@ macro_rules! annual_reports {
 
 macro_rules! chart_examples {
     ($server:literal) => {
+        register_case!($server, Kit, annual_captions, annual_captions);
+        register_case!($server, Kit, annual_narrow_captions, annual_narrow_captions);
+        register_case!($server, Kit, annual_replayed_captions, annual_replayed_captions);
+        register_case!($server, Kit, cash_flow_colors, cash_flow_colors);
+        register_case!($server, Default, cash_flow_at_both_widths, cash_flow_at_both_widths);
         register_case!($server, Default, chart_card_heights, chart_card_heights);
+        register_case!($server, Narrow, visitors_to_traffic, visitors_to_traffic);
+        register_case!($server, Default, chart_rows_607, scroll_chart_rows, 607, 38);
+        register_case!($server, Default, chart_rows_608, scroll_chart_rows, 608, 20);
+        register_case!($server, Default, chart_rows_904, scroll_chart_rows, 904, 17);
+        register_case!($server, Default, chart_rows_1200, scroll_chart_rows, 1200, 11);
+        register_case!($server, Kit, january_signups, january_signups);
+        register_case!($server, Kit, revenue_scale, revenue_scale);
+        register_case!($server, Kit, signup_corners, signup_corners);
+        register_case!($server, Kit, downloads_emphasis, downloads_emphasis);
+        register_case!($server, Kit, january_revenue, january_revenue);
+        register_case!($server, Kit, january_cash_flow, january_cash_flow);
+        register_case!($server, Kit, june_cash_flow, june_cash_flow);
+        register_case!($server, Kit, trace_automotive, trace_automotive);
+        register_case!($server, Kit, leave_for_ribbon, leave_for_ribbon);
+        register_case!($server, Kit, switch_automotive, switch_automotive);
+        register_case!($server, Kit, automotive_2025, automotive_tooltip, AnnualReport::Year2025);
+        register_case!($server, Kit, automotive_2024, automotive_tooltip, AnnualReport::Year2024);
+        register_case!($server, Kit, intraday_prices, intraday_prices);
+        register_case!($server, Kit, daily_prices, daily_prices);
+        register_case!($server, Kit, narrow_daily_prices, narrow_daily_prices);
+        register_case!($server, Kit, wide_daily_prices, wide_daily_prices);
+        register_case!($server, Kit, sparse_daily_prices, sparse_daily_prices);
+        register_case!($server, Kit, visitors_to_organic_search, visitors_to_organic_search);
         register_case!($server, Kit, traffic_sources, traffic_sources);
         register_case!($server, Kit, browser_share, browser_share);
         register_case!($server, Kit, plan_mix, plan_mix);
         register_case!($server, Kit, regional_revenue, regional_revenue);
+        register_case!($server, Kit, shaded_downloads, shaded_downloads);
+        register_case!($server, Kit, shaded_refunds, shaded_refunds);
+        register_case!($server, Kit, shaded_pages, shaded_pages);
+        register_case!($server, Kit, shaded_products, shaded_products);
+        register_case!($server, Kit, shaded_sessions, shaded_sessions);
+        register_case!($server, Kit, shaded_orders, shaded_orders);
+        register_case!($server, Kit, monthly_recurring, monthly_recurring);
+        register_case!($server, Kit, monthly_conversion, monthly_conversion);
+        register_case!($server, Kit, monthly_subscriptions, monthly_subscriptions);
+        register_case!($server, Kit, monthly_deploys, monthly_deploys);
+        register_case!($server, Kit, monthly_active_users, monthly_active_users);
+        register_case!($server, Kit, monthly_sessions, monthly_sessions);
+        register_case!($server, Kit, monthly_year_change, monthly_year_change);
+        register_case!($server, Kit, solid_regional_bars, solid_regional_bars);
+        register_case!($server, Kit, solid_monthly_orders, solid_monthly_orders);
+        register_case!($server, Kit, solid_monthly_refunds, solid_monthly_refunds);
+        register_case!($server, Kit, solid_product_units, solid_product_units);
+        register_case!($server, Kit, solid_page_views, solid_page_views);
+        register_case!($server, Kit, radar_grid_colors, radar_grid_colors);
+        register_case!($server, Kit, beta_profile, beta_profile);
+        register_case!($server, Kit, review_grades, review_grades);
+        register_case!($server, Kit, alpha_vs_beta, alpha_vs_beta);
+        register_case!($server, Kit, product_score, product_score);
         register_case!($server, Kit, visitors_series, visitors_series);
         register_case!($server, Kit, visitors_guide, visitors_guide);
         register_case!($server, Kit, visitors_guide_april_first, visitors_guide_april_first);
@@ -97,7 +148,14 @@ macro_rules! chart_examples {
         chart_guides!($server, radar_with_dots, Example::RadarWithDots);
         chart_guides!($server, radar_with_lines, Example::RadarWithLines);
         chart_guides!($server, bar, Example::Bar);
-        chart_guides!($server, signed_bar, Example::SignedBar);
+        chart_guides!($server, signed_bar, Example::RegionalBars);
+        register_case!($server, Kit, compare_bar_cards, compare_bar_cards);
+        register_case!($server, Kit, device_week, device_week);
+        register_case!($server, Kit, device_last_stack, device_last_stack);
+        register_case!($server, Kit, device_tooltip, device_tooltip);
+        register_case!($server, Kit, device_band, device_band);
+        register_case!($server, Kit, device_exit, device_exit);
+        register_case!($server, Kit, device_legend, device_legend);
         chart_guides!($server, stacked_bar, Example::StackedBar);
         chart_guides!($server, rounded_bar, Example::RoundedBar);
         chart_guides!($server, bar_from_bottom, Example::BarFromBottom);
@@ -127,8 +185,11 @@ macro_rules! chart_examples {
         chart_guides!($server, flows_2024, Example::Annual(AnnualReport::Year2024));
 
         register_case!($server, Default, signed_adjustment, signed_bar_reports_the_negative_adjustment);
-        register_case!($server, Default, radar_week_names, radar_summary_names_both_weeks);
+        register_case!($server, Default, radar_week_names, radar_summary_names_both_profiles);
 
+        register_case!($server, Kit, candles_to_statements, candles_to_statements);
+        register_case!($server, Kit, annual_headlines, annual_headlines);
+        register_case!($server, Kit, chart_headline_styles, chart_headline_styles);
         annual_reports!(
             $server,
             right_reads_energy_revenue => EnergyRevenue,

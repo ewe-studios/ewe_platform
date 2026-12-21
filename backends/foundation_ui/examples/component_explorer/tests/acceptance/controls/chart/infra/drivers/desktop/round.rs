@@ -1,6 +1,6 @@
-//! Read the settled sectors and point into the first sector.
+//! Read the settled sectors and point inside a measured sector.
 use super::{plot_name, Example, Pixels, Point, SimulatedChart};
-use crate::chart::protocol::{RoundCard, Wedge};
+use crate::chart::protocol::{ChannelMove, ChannelPaint, RoundCard, Wedge};
 use crate::simulated_chart::example_name;
 use gpui::{point, px};
 use num_traits::ToPrimitive;
@@ -13,7 +13,7 @@ fn polar(center: Point<Pixels>, at: Point<Pixels>) -> (f32, f32) {
 }
 
 impl SimulatedChart {
-    fn swatch_ink(&mut self, name: &str) -> Option<u32> {
+    pub(super) fn swatch_ink(&mut self, name: &str) -> Option<u32> {
         let bounds = self
             .host
             .named_bounds(name)?
@@ -32,7 +32,7 @@ impl SimulatedChart {
                 )
             })
     }
-    fn round_label(&mut self, id: &str) -> Option<String> {
+    pub(super) fn round_label(&mut self, id: &str) -> Option<String> {
         let b = self.host.named_bounds(id)?;
         let pane = self.host.named_bounds("panel-detail-scroll")?;
         if b.is_empty() || !pane.contains(&b.center()) {
@@ -40,7 +40,12 @@ impl SimulatedChart {
         }
         self.host.named_text(id)
     }
-    fn round_wedge(&mut self, plot: &str, key: &str, center: Point<Pixels>) -> Option<Wedge> {
+    pub(super) fn round_wedge(
+        &mut self,
+        plot: &str,
+        key: &str,
+        center: Point<Pixels>,
+    ) -> Option<Wedge> {
         let path = self.host.plot_mark_points(plot, key)?;
         let (start, outer) = polar(center, *path.first()?);
         let inner = polar(center, *path.last()?).1;
@@ -69,6 +74,60 @@ impl SimulatedChart {
                 .map_or(0, |v| v.len()),
         })
     }
+    fn channel_paint(&mut self, origin: Point<Pixels>) -> Result<Vec<ChannelPaint>, String> {
+        let plot = plot_name(Example::Pie);
+        let key = format!("chart-{}", example_name(Example::Pie));
+        (0..)
+            .map_while(|index| self.round_wedge(&plot, &format!("{key}-{index}"), origin))
+            .map(|sector| {
+                Ok(ChannelPaint {
+                    channel: sector.legend.ok_or("Missing channel label")?,
+                    radius: sector.outer,
+                    opacity: sector.fill.ok_or("Missing sector fill")?.to_be_bytes()[3],
+                })
+            })
+            .collect()
+    }
+
+    pub(super) fn move_to_channel(&mut self, channel: &str) -> Result<ChannelMove, String> {
+        let plot = plot_name(Example::Pie);
+        let origin = self
+            .host
+            .named_bounds(&plot)
+            .ok_or("Missing Traffic Sources")?
+            .center();
+        let before = self.channel_paint(origin)?;
+        let index = before
+            .iter()
+            .position(|item| item.channel == channel)
+            .ok_or("Cannot find channel")?;
+        let name = format!("chart-{}-{index}", example_name(Example::Pie));
+        let sector = self
+            .round_wedge(&plot, &name, origin)
+            .ok_or("Missing sector")?;
+        let angle = sector.start + sector.sweep / 2.;
+        let radius = sector.outer.midpoint(sector.inner);
+        let hit = origin + point(px(radius * angle.sin()), px(-radius * angle.cos()));
+        if !self
+            .host
+            .named_bounds("panel-detail-scroll")
+            .ok_or("Missing detail")?
+            .contains(&hit)
+        {
+            return Err("Sector outside the visible detail".into());
+        }
+        self.host.pointer_hover(hit);
+        self.host.redraw();
+        Ok(ChannelMove {
+            visitors_box: self
+                .host
+                .painted_plot_tooltip(&plot_name(Example::StackedArea)),
+            traffic_box: self.host.painted_plot_tooltip(&plot),
+            before,
+            after: self.channel_paint(origin)?,
+        })
+    }
+
     pub(super) fn round_card(&mut self, example: Example) -> Result<RoundCard, String> {
         if !self.reveal_plot(example)? {
             return Err(format!("Cannot reveal {example:?}"));

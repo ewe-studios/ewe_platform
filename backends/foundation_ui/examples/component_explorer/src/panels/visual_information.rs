@@ -1,6 +1,6 @@
 //! Demonstrate native visual information with local sample data.
 
-use std::num::{NonZeroU32, NonZeroUsize};
+use std::num::NonZeroUsize;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
@@ -36,7 +36,11 @@ use super::{
 mod carousel_gallery;
 mod chart_card;
 mod chart_replay;
+mod monthly_charts;
+mod price_charts;
+mod radar_charts;
 mod round_charts;
+mod solid_bars;
 pub(crate) use chart_replay::chart_toolbar;
 
 #[path = "image.rs"]
@@ -974,16 +978,16 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     } else {
         7
     };
+    if detail {
+        let mut gallery = chart_families();
+        chart_replay::animate(&mut gallery, state.chart_generation);
+        return gallery;
+    }
     let signed = BarChart::new("chart-signed", "chart-visit-summary", "Daily visits").render(&[
         BarValue::new("chart-monday", "Monday", 4),
         BarValue::new("chart-tuesday", "Tuesday", i64::from(tuesday)),
         BarValue::new("chart-adjustment", "Adjustment", -3),
     ]);
-    if detail {
-        let mut gallery = chart_families(tuesday, signed);
-        chart_replay::animate(&mut gallery, state.chart_generation);
-        return gallery;
-    }
     let update = b::<SERVER>(
         "Chart",
         "update",
@@ -1000,64 +1004,32 @@ fn chart_group(first: &str, cards: Vec<Html>) -> Html {
     foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-cases" axis="horizontal">{cards}</Stack> }
 }
 
-fn chart_families(tuesday: u32, signed: Html) -> Html {
+fn chart_families() -> Html {
+    use monthly_charts::Metric;
     let stacked = chart_group("area-stacked", vec![visitors_card()]);
     let pies = pie_charts();
-    let radars = chart_group(
-        "radar",
-        vec![
-            radar_card("radar", RadarStyle::Filled, tuesday),
-            radar_card("radar-multiple", RadarStyle::Filled, tuesday),
-            radar_card("radar-dots", RadarStyle::Dots, tuesday),
-            radar_card("radar-lines-only", RadarStyle::LinesOnly, tuesday),
-        ],
-    );
-    let bars = bar_cards(tuesday, signed);
+    let radars = chart_group("radar", radar_charts::cards());
+    let bars = bar_cards();
+    let months = monthly_charts::months();
     let lines = chart_group(
         "line",
         vec![
-            traffic_card("line", "Smooth line", tuesday),
-            traffic_card("line-linear", "Straight line", tuesday),
-            traffic_card("line-step-after", "Stepped line", tuesday),
-            traffic_card("line-dots", "Line with points", tuesday),
+            Metric::Recurring.render(&months),
+            Metric::Conversion.render(&months),
+            Metric::Subscriptions.render(&months),
+            Metric::Deploys.render(&months),
         ],
     );
     let areas = chart_group(
         "area",
         vec![
-            traffic_card("area", "Smooth area", tuesday),
-            traffic_card("area-linear", "Linear area", tuesday),
-            traffic_card("area-gradient", "Area gradient", tuesday),
-            traffic_card("area-in-progress", "Week in progress", tuesday),
+            Metric::Users.render(&months),
+            Metric::Sessions.render(&months),
+            Metric::Comparison.render(&months),
+            price_charts::intraday(),
         ],
     );
-    let candles = chart_group(
-        "candles",
-        [
-            ("candles", "Prices", 0.56, 0.),
-            ("candles-narrow", "Narrow candles", 0.25, 0.),
-            ("candles-wide", "Wide candles", 0.85, 0.),
-            ("candles-tick-margin", "Inset ticks", 0.56, 0.12),
-        ]
-        .into_iter()
-        .map(|(key, title, width, margin)| {
-            let id = format!("chart-{key}");
-            let sample = CandlestickChart::new(id.clone(), title)
-                .with_spacing(width, margin)
-                .expect("Valid candle dimensions")
-                .render(&[
-                    Candle::new(format!("{id}-mon"), "Monday", 3., 9., 1., 7.)
-                        .expect("Valid Monday prices"),
-                    Candle::new(format!("{id}-tue"), "Tuesday", 7., 8., 2., 4.)
-                        .expect("Valid Tuesday prices"),
-                    Candle::new(format!("{id}-wed"), "Wednesday", 4., 7., 3., 6.)
-                        .expect("Valid Wednesday prices"),
-                ])
-                .expect("Valid prices");
-            chart_card(key, sample)
-        })
-        .collect(),
-    );
+    let candles = chart_group("candles", price_charts::daily());
     let flows = annual_charts();
     foundation_ui_runtime::html! {
         <Stack class="chart-families" spacing="16">
@@ -1126,117 +1098,54 @@ fn visitors_card() -> Html {
     )
 }
 
-fn traffic_card(key: &str, title: &str, tuesday: u32) -> Html {
-    let id = format!("chart-{key}");
-    let mut chart = CartesianChart::new(
-        id.clone(),
-        title.to_owned(),
-        vec![
-            ChartCategory::new("mon", "Monday"),
-            ChartCategory::new("tue", "Tuesday"),
-            ChartCategory::new("wed", "Wednesday"),
-        ],
-    );
-    let current = ChartSeries::new(
-        format!("{id}-series"),
-        "Desktop",
-        vec![4., f64::from(tuesday), 5.],
-    );
-    let mobile = ChartSeries::new(format!("{id}-mobile"), "Mobile", vec![3., 2., 4.]);
-    let sample = match key {
-        "stacked" => chart.stacked_bars(&[current, mobile]),
-        "line" => chart.with_smoothing().line(&[current], LineShape::Straight),
-        "line-linear" => chart.line(&[current], LineShape::Straight),
-        "line-step-after" => chart.line(&[current], LineShape::Stepped),
-        "line-dots" => chart.with_dots().line(&[current], LineShape::Straight),
-        _ => {
-            chart = match key {
-                "area" => chart.with_smoothing(),
-                "area-gradient" => chart.with_gradient(),
-                "area-in-progress" => chart.with_extent(0.6).expect("Partial week"),
-                "area-linear" => chart,
-                _ => unreachable!("Known traffic chart"),
-            };
-            chart.area(&[current], false)
-        }
-    };
-    chart_card(key, sample.expect("Valid traffic series"))
-}
-
-fn radar_card(key: &str, style: RadarStyle, tuesday: u32) -> Html {
-    let id = format!("chart-{key}");
-    let max = NonZeroU32::new(10).unwrap();
-    let radar = RadarChart::new(
-        id.clone(),
-        vec![
-            RadarAxis::new("mon", "Monday", [0., -1.], max).expect("Monday axis"),
-            RadarAxis::new("tue", "Tuesday", [0.86, 0.5], max).expect("Tuesday axis"),
-            RadarAxis::new("wed", "Wednesday", [-0.86, 0.5], max).expect("Wednesday axis"),
-        ],
-    )
-    .with_style(style);
-    let multiple = key == "radar-multiple";
-    let name = if multiple {
-        "chart-week".to_owned()
-    } else {
-        format!("{id}-current")
-    };
-    let label = match key {
-        "radar-dots" => "Current week with points",
-        "radar-lines-only" => "Current week outline",
-        _ => "Current week",
-    };
-    let mut series = vec![RadarSeries::new(name, label, vec![4, tuesday, 5])];
-    if multiple {
-        series.push(RadarSeries::new("chart-prior", "Prior week", vec![7, 3, 8]));
-    }
-    chart_card(key, radar.render(&series))
-}
-
-fn bar_cards(tuesday: u32, signed: Html) -> Html {
-    use BarFill::{Diagonal, Gradient, PerBar, Solid};
-    use BarOrigin::{Bottom, Left, Right, Top};
-    let bar = |key: &str, title: &str, origin, fill| {
-        let id = format!("chart-{key}");
-        let sample = BarChart::new(id.clone(), format!("{id}-summary"), title.to_owned())
-            .with_style(origin, fill, key == "bar-rounded")
-            .render(&[
-                BarValue::new(format!("{id}-mon"), "Monday", 4),
-                BarValue::new(format!("{id}-tue"), "Tuesday", i64::from(tuesday)),
-                BarValue::new(format!("{id}-wed"), "Wednesday", 5),
-            ]);
-        chart_card(key, sample)
-    };
+fn bar_cards() -> Html {
     chart_group(
         "bar",
         vec![
             chart_replay::monthly("bar"),
-            chart_card("signed", signed),
+            solid_bars::regions(),
             chart_replay::devices(),
             chart_replay::monthly("bar-rounded"),
-            bar("bar-bottom", "Bottom aligned", Bottom, Solid),
-            bar("bar-top", "Top aligned", Top, Solid),
-            bar("bar-left", "Left aligned", Left, Solid),
-            bar("bar-right", "Right aligned", Right, Solid),
+            solid_bars::monthly(false),
+            solid_bars::monthly(true),
+            solid_bars::products(),
+            solid_bars::pages(),
             chart_replay::monthly("bar-negative"),
-            bar("bar-gradient-bottom", "Bottom gradient", Bottom, Gradient),
-            bar("bar-gradient-top", "Top gradient", Top, Gradient),
-            bar("bar-gradient-left", "Left gradient", Left, Gradient),
-            bar("bar-gradient-right", "Right gradient", Right, Gradient),
-            bar(
-                "bar-gradient-per-bar",
-                "Individual gradients",
-                Bottom,
-                PerBar,
-            ),
-            bar(
-                "bar-gradient-diagonal",
-                "Diagonal gradient",
-                Bottom,
-                Diagonal,
-            ),
+            solid_bars::downloads(),
+            solid_bars::refunds(),
+            solid_bars::shaded_pages(),
+            solid_bars::shaded_products(),
+            solid_bars::sessions(),
+            solid_bars::orders(),
         ],
     )
+}
+
+#[derive(serde::Deserialize)]
+struct IncomeNode {
+    growth: String,
+    color: String,
+    key: String,
+    name: String,
+    value: String,
+}
+
+impl IncomeNode {
+    fn labels(&self, id: &str, separator: &str, changes: bool) -> Vec<Html> {
+        let billions = self.value.parse::<f64>().expect("Numeric node amount") / 1_000_000_000.;
+        let reading = format!("{}{separator}${billions:.2}B", self.name);
+        let amount = format!("${billions:.2}B");
+        let tooltip = foundation_ui_runtime::html! {<Text id={format!("{id}-{}-tooltip",self.key)}>{reading}</Text>};
+        let value = foundation_ui_runtime::html! {<Text id={format!("{id}-{}-amount",self.key)}>{amount}</Text>};
+        let mut lines = vec![tooltip, value];
+        if changes && !self.growth.is_empty() {
+            let growth = self.growth.parse::<f64>().expect("Numeric annual change");
+            let arrow = if growth >= 0. { "▲" } else { "▼" };
+            let text = format!("{arrow} {growth:+.2}%");
+            lines.push(foundation_ui_runtime::html! {<Text id={format!("{id}-{}-change",self.key)}>{text}</Text>});
+        }
+        lines
+    }
 }
 
 fn annual_charts() -> Html {
@@ -1250,13 +1159,8 @@ fn annual_charts() -> Html {
         report: String,
         period: String,
         currency: String,
-        nodes: Vec<Node>,
+        nodes: Vec<IncomeNode>,
         links: Vec<Link>,
-    }
-    #[derive(serde::Deserialize)]
-    struct Node {
-        key: String,
-        name: String,
     }
     #[derive(serde::Deserialize)]
     struct Link {
@@ -1268,7 +1172,7 @@ fn annual_charts() -> Html {
     let cards = reports
         .list
         .into_iter()
-        .map(|report| {
+        .map(|mut report| {
             let key = match report.fiscal_year {
                 2025 => "flows",
                 2024 => "flows-2024",
@@ -1279,10 +1183,35 @@ fn annual_charts() -> Html {
                 "{} ({}) · {}",
                 report.report, report.period, report.currency
             );
+            let separator = if report.fiscal_year == 2025 {
+                " "
+            } else {
+                "\n"
+            };
+            let tooltips = report
+                .nodes
+                .iter()
+                .flat_map(|node| node.labels(&id, separator, report.fiscal_year == 2025))
+                .collect::<Vec<_>>();
+            // The reference puts selling expenses above tax in the final column.
+            // Keep the original links and their keyboard sequence.
+            report.nodes.sort_by_key(|node| match node.key.as_str() {
+                "ni" => 1,
+                "sga" => 2,
+                "inc_tax" => 3,
+                "rd_exp" => 4,
+                "other_f42" => 5,
+                _ => 0,
+            });
             let nodes = report
                 .nodes
                 .into_iter()
-                .map(|node| SankeyNode::new(format!("{id}-{}", node.key), node.name))
+                .map(|node| {
+                    let ink = u32::from_str_radix(node.color.trim_start_matches('#'), 16)
+                        .expect("Read the node color");
+                    SankeyNode::new(format!("{id}-{}", node.key), node.name)
+                        .with_color((ink << 8) | 255)
+                })
                 .collect::<Vec<_>>();
             let links = report
                 .links
@@ -1297,12 +1226,12 @@ fn annual_charts() -> Html {
                     )
                 })
                 .collect::<Vec<_>>();
-            chart_card(
-                key,
-                SankeyChart::new(id, title)
-                    .render(&nodes, &links)
-                    .expect("Valid annual income data"),
-            )
+            let mut sample = SankeyChart::new(id, title)
+                .with_caption_layout(264., if report.fiscal_year == 2025 { 3 } else { 2 })
+                .render(&nodes, &links)
+                .expect("Valid annual income data");
+            sample.children.extend(tooltips);
+            chart_card(key, sample, None)
         })
         .collect();
     chart_group("flows", cards)

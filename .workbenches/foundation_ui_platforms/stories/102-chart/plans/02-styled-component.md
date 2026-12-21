@@ -47,3 +47,20 @@ Compare light and dark themes with the same content.
 Compare [Net Cash Flow](../checks/04-acceptance/visuals.md#4-bars) at panel widths 607 and 608.
 January rises 9,000 above zero. June falls 900 below zero. August falls 600 below zero.
 Reject a second baseline or a change of sign after resizing.
+
+## Compare Net Cash Flow through a resize
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes [B3](../features/02-styled-component.md#sign-and-placement).
+Use the [monthly values](../checks/04-acceptance/values.md#monthly-metrics) for amounts and [page 7](../../../design/explorer-review/reference/light/13-chart-page7.jpg) for context.
+
+[![The signed bars on page 7](../../../design/explorer-review/reference/light/13-chart-page7.jpg)](../checks/04-acceptance/visuals.md#4-bars)
+
+1. Open Chart from the gallery. Compare the same Net Cash Flow card in both desktop modes.
+2. Measure the detail pane at 607 and 608 pixels. Reveal the plot and read its title, summary and bars.
+3. Repeat the observations. Toggle the theme through the visible control. Measure both widths again.
+4. Check all twelve starts against one zero line. January rises 9000, June falls 900 and August falls 600.
+5. Compare the signed values with the summary and chart readings. Check that the same scale applies to each bar.
+6. Displace a deficit from zero in an isolated test copy. Verify rejection, restore the component and repeat the checks.
+
+The driver measures the rendered pane and bars. The outcome steps compare only saved observations.
+Keep the editable visits preview and its tests separate.
