@@ -338,3 +338,20 @@ The pointer amounts must match the visible labels.
 Change the theme. Check all twelve bars and amounts again. The colors stay the same.
 Run `signed_axis_policy` in the shared acceptance target to check automatic and explicit ranges.
 Reject limits that put zero on or outside an edge. Never clip data beyond the requested limits.
+
+### Compare the first two months and move the Downloads guide
+
+Run each case on the local desktop and the desktop with the signed service.
+Use [view 4](../../../../design/explorer-review/reference/light/13-chart-page4.jpg) after the entrance ends.
+Use [view 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg) for Downloads.
+
+| Case | Action | Required observation |
+|---|---|---|
+| `revenue_scale` | Point to January and February in Monthly Revenue. | The amounts are 38400 and 40100. The bars share a baseline and use 210 points for 100000. Only the upper corners have a six-point radius. |
+| `signup_corners` | Point to January in Signups. | The amount is 437. The scale uses 208 points for 800. Each corner has a radius of eight points. |
+| `downloads_emphasis` | Move from January to February without leaving Downloads. | The guide changes from 2051 to 1819. Only the selected bar keeps both original color stops. |
+
+Allow one point for each measured height and one tenth of a point for each radius.
+Check both ends of every gradient before the move and after each selection.
+The other eleven bars keep their colors and 55 percent of each original opacity.
+Allow one unit for rounding an eight-bit opacity.

@@ -12,7 +12,11 @@ struct Paint {
 }
 
 impl SimulatedChart {
-    fn shading(&mut self, center: gpui::Point<gpui::Pixels>, vertical: bool) -> Option<Shade> {
+    pub(super) fn shading(
+        &mut self,
+        center: gpui::Point<gpui::Pixels>,
+        vertical: bool,
+    ) -> Option<Shade> {
         let scale = self.host.scale_factor();
         let center = center.scale(scale);
         let painted = self.host.painted_quads();
@@ -80,6 +84,7 @@ impl SimulatedChart {
         }
         let key = format!("chart-{}", example_name(example));
         let plot = plot_name(example);
+        let mut centers = Vec::new();
         let mut bars = Vec::new();
         let mut pointer = None;
         let mut tooltip = None;
@@ -107,25 +112,7 @@ impl SimulatedChart {
                 gpui::point((left + right) / 2., (top + bottom) / 2.),
                 vertical,
             );
-            if bars.is_empty() {
-                self.host
-                    .pointer_hover(gpui::point((left + right) / 2., (top + bottom) / 2.));
-                self.host.redraw();
-                pointer = self.host.plot_guide_label(&plot);
-                tooltip = self.host.painted_plot_tooltip(&plot);
-            } else if bars.len() == 1
-                && matches!(
-                    example,
-                    Example::GradientBarFromBottom | Example::PerBarGradient
-                )
-            {
-                self.host.pointer_hover(gpui::point(
-                    (left + right) / 2.,
-                    bounds.top() + gpui::px(8.),
-                ));
-                self.host.redraw();
-                second_tooltip = self.host.painted_plot_tooltip(&plot);
-            }
+            centers.push(gpui::point((left + right) / 2., (top + bottom) / 2.));
             let (delta, baseline, length, band) = if vertical {
                 (next.y - start.y, start.y, bottom - top, left)
             } else {
@@ -154,6 +141,24 @@ impl SimulatedChart {
                 baseline: baseline.into(),
                 outline_size: points.len(),
             });
+        }
+        // Read every gradient before hover changes the opacity of its neighbors.
+        if let Some(first) = centers.first() {
+            self.host.pointer_hover(*first);
+            self.host.redraw();
+            pointer = self.host.plot_guide_label(&plot);
+            tooltip = self.host.painted_plot_tooltip(&plot);
+        }
+        if let Some(second) = centers.get(1).filter(|_| {
+            matches!(
+                example,
+                Example::GradientBarFromBottom | Example::PerBarGradient
+            )
+        }) {
+            self.host
+                .pointer_hover(gpui::point(second.x, bounds.top() + gpui::px(8.)));
+            self.host.redraw();
+            second_tooltip = self.host.painted_plot_tooltip(&plot);
         }
         Ok(SolidCard {
             title: self.round_label(&format!("{key}-heading")),

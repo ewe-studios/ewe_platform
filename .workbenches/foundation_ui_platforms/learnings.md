@@ -1523,3 +1523,15 @@ A repeated check of the same 38 test names separates the projection correction f
 - The public bar chart defaults to blue for positive values. Net Cash Flow supplies its own green and red palette.
 - The default Kit theme uses the same sign colors in both modes. Apply the mark color to the pointer amount only.
 - The signed axis includes zero and both requested limits. Expand the range when a value falls outside it.
+
+### Measure the Kit columns at their settled scale (#2804, #2864, #2865)
+
+The original bars used the largest amount as the top of the plot.
+Kit reserves space for labels and rounds the upper limit.
+The January bars used 164.84 points for revenue and 220.17 points for signups in Explorer.
+The settled image shows about 81 points for revenue and 114 points for signups.
+
+Read all resting gradients before the first pointer move.
+Reading each gradient after the first move mixes resting and dimmed colors.
+The renderer snaps the four edges to device pixels and splits a rounded rectangle across paint masks.
+Match the edges and combine those masks to read each corner once.

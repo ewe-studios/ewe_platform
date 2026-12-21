@@ -752,3 +752,27 @@ pub(crate) trait ChartScroll: ChartGeometry {
     fn scroll_to_traffic(&mut self) -> Result<TrafficTransition, String>;
     fn read_rows(&mut self, width: u16) -> Result<(Layout, RowWalk), String>;
 }
+
+#[derive(Debug)]
+pub(crate) struct ColumnReading {
+    pub tooltip: Option<String>,
+    pub baseline: f32,
+    pub height: f32,
+    pub center: f32,
+    pub radii: Option<[f32; 4]>,
+}
+pub(crate) struct DownloadPaint {
+    pub tooltip: Option<String>,
+    pub stops: Vec<[u32; 2]>,
+}
+pub(crate) struct DownloadMoves {
+    pub resting: DownloadPaint,
+    pub january: DownloadPaint,
+    pub february: Option<DownloadPaint>,
+}
+pub(crate) trait BarDetails: ChartPanel {
+    fn revenue_pair(&mut self) -> Result<Vec<ColumnReading>, String>;
+    fn january_signup(&mut self) -> Result<ColumnReading, String>;
+    fn start_downloads(&mut self) -> Result<DownloadMoves, String>;
+    fn move_to_february(&mut self) -> Result<DownloadPaint, String>;
+}

@@ -1789,3 +1789,17 @@ Both runs included the same 16 statement checks. The original 473 checks at `dd0
 - Both themes now show Surplus before Deficit. The visible amounts, bars and three pointer readings share the correct colors.
 - The public axis check rejects invalid ranges. Existing callers keep their original scale and palette.
 - The checks use simulated desktop input on the Mac. They do not measure font rasterization in a live window.
+
+### Story 102 • Compare the bar scales and move the highlight (#2804, #2864, #2865)
+
+The original local and signed desktops failed all three new examples.
+The monthly plots used all available space. The Downloads guide left the other columns at full opacity.
+Monthly Revenue now uses 100000 as its upper limit. Signups uses 800.
+Optional desktop styles reserve the label space and round the painted corners.
+Only Downloads dims the other eleven bars as the pointer moves.
+
+Check [rows 737, 860 and 1165](stories/102-chart/checks/04-acceptance/coverage.tsv).
+Both modes pass all three examples, including the six-point upper corners on Revenue and eight-point corners on Signups.
+Replay, reduced motion and the existing Downloads checks also pass in both modes.
+The regression checks cover cash flow at two widths, solid monthly orders and shaded sessions.
+Strict Clippy passes for the shared controls, desktop renderer and Explorer acceptance tests.

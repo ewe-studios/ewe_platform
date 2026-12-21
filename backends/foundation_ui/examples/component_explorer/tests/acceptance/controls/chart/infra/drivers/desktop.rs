@@ -138,6 +138,7 @@ mod devices;
 mod replay;
 mod ribbons;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
+mod bar_details;
 mod monthly;
 mod prices;
 mod radar;

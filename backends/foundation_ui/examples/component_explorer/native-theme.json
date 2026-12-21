@@ -1,4 +1,7 @@
 {
+  "revenue-bars": {"bar-corners": ["top","top"],"bar-radius": ["6","6"],"plot-inset-left": ["34","34"],"plot-inset-top": ["34","34"],"plot-inset-bottom": ["20","20"]},
+  "signup-bars": {"bar-corners": ["all","all"],"bar-radius": ["8","8"],"plot-inset-top": ["36","36"],"plot-inset-bottom": ["20","20"]},
+  "download-focus": {"bar-inactive-opacity": ["0.55","0.55"]},
   "shade-across": {"bar-gradient": ["across","across"]},
   "shade-down": {"bar-gradient": ["down","down"]},
   "shade-round": {"bar-gradient": ["across","across"],"bar-radius": ["6","6"]},

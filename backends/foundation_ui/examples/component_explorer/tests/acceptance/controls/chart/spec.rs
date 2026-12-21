@@ -581,3 +581,20 @@ pub(super) fn scroll_chart_rows<D: super::protocol::ChartScroll>(
     chart.then_the_last_bars_precede_the_first_line(width);
     chart.then_the_newer_statement_comes_first();
 }
+
+pub(super) fn revenue_scale<D: super::protocol::BarDetails>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_compare_january_and_february_revenue();
+    chart.then_both_months_use_the_same_revenue_scale();
+}
+pub(super) fn signup_corners<D: super::protocol::BarDetails>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_inspect_the_january_signup_column();
+    chart.then_the_rounded_column_represents_january_signups();
+}
+pub(super) fn downloads_emphasis<D: super::protocol::BarDetails>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_highlight_january_downloads();
+    chart.when_i_move_to_february_downloads();
+    chart.then_only_february_keeps_its_original_strength();
+}

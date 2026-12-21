@@ -65,9 +65,10 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             {
                 " shared-x-guide"
             }
-            "chart-bar-gradient-bottom-plot" | "chart-bar-gradient-top-plot" => {
-                " shade-across column-guide"
-            }
+            "chart-bar-plot" => " revenue-bars column-guide",
+            "chart-bar-rounded-plot" => " signup-bars column-guide",
+            "chart-bar-gradient-bottom-plot" => " shade-across column-guide download-focus",
+            "chart-bar-gradient-top-plot" => " shade-across column-guide",
             "chart-bar-gradient-left-plot" | "chart-bar-gradient-right-plot" => {
                 " shade-down row-guide"
             }
@@ -148,8 +149,10 @@ pub(super) fn monthly(key: &str) -> Html {
     );
     let chart = if key == "bar-negative" {
         cash.apply(chart)
+    } else if key == "bar" {
+        chart.with_axis_maximum(100_000)
     } else {
-        chart
+        chart.with_axis_maximum(800)
     };
     let mut sample = chart.render(&values);
     sample.children.extend(tooltips);

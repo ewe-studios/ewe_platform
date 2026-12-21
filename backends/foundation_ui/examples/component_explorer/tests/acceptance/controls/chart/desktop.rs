@@ -79,6 +79,9 @@ macro_rules! chart_examples {
         register_case!($server, Default, chart_rows_904, scroll_chart_rows, 904, 17);
         register_case!($server, Default, chart_rows_1200, scroll_chart_rows, 1200, 11);
         register_case!($server, Kit, january_signups, january_signups);
+        register_case!($server, Kit, revenue_scale, revenue_scale);
+        register_case!($server, Kit, signup_corners, signup_corners);
+        register_case!($server, Kit, downloads_emphasis, downloads_emphasis);
         register_case!($server, Kit, january_revenue, january_revenue);
         register_case!($server, Kit, january_cash_flow, january_cash_flow);
         register_case!($server, Kit, june_cash_flow, june_cash_flow);

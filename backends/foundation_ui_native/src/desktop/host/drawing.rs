@@ -53,7 +53,8 @@ pub(super) fn render(
     let ribbons = flow::RibbonStyle::new(node, surface, dark, selected.as_ref());
     let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
     let entrance = entrance::Entrance::new(node, drawing);
-    let shading = bar_shading::Shading::new(node, surface, dark);
+    let inset = bar_shading::plot_inset(node, surface, dark);
+    let shading = bar_shading::Shading::new(node, surface, dark, selected.as_ref());
     let drawing = Arc::clone(drawing);
     #[cfg(feature = "desktop-headless-tests")]
     let name = node.name().map(str::to_owned);
@@ -62,6 +63,7 @@ pub(super) fn render(
     let view = view.child(
         canvas(
             move |bounds, _, _| {
+                let bounds = inset(bounds);
                 if let Some(tracked) = tracked_bounds.as_ref() {
                     tracked.set(Some(bounds));
                 }

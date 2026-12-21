@@ -288,6 +288,8 @@ pub(crate) struct GallerySteps<D> {
     cards: Option<Layout>,
     traffic: Option<super::protocol::TrafficTransition>,
     walk: Option<super::protocol::RowWalk>,
+    measured_columns: Vec<super::protocol::ColumnReading>,
+    downloads: Option<super::protocol::DownloadMoves>,
     styles: Option<Styles>,
     report: Option<Report>,
     profiles: Vec<Profiles>,
@@ -325,6 +327,8 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             cards: None,
             traffic: None,
             walk: None,
+            measured_columns: Vec::new(),
+            downloads: None,
             styles: None,
             report: None,
             profiles: Vec::new(),
@@ -486,6 +490,7 @@ mod geometry;
 
 mod replay;
 
+mod bar_details;
 mod devices;
 mod monthly;
 mod prices;

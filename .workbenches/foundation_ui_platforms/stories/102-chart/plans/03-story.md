@@ -405,3 +405,26 @@ Use the [account values](../checks/04-acceptance/values.md#monthly-metrics) and 
 
 Kit uses green 600 (`#16A34A`) for a surplus and red 600 (`#DC2626`) for a deficit in both themes.
 Use those colors only when the caller requests them. Keep other charts and the editable preview unchanged.
+
+## Compare January bars and move the Downloads guide
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers the
+[January examples](../features/03-story.md#L737), [rounded ends](../features/03-story.md#L860)
+and [moving emphasis](../features/03-story.md#L1165).
+Use the [monthly inputs](../checks/04-acceptance/values.md#monthly-metrics).
+Compare [the first view](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+[the settled revenue and Signups bars](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+and [Downloads](../../../design/explorer-review/reference/light/13-chart-page7.jpg).
+Use the [individual chart options](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L803-L999).
+
+1. Measure the January and February revenue columns. Use 38400 and 40100 on the same 100000 scale.
+   The [two upper corners](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L505-L512) have a radius of six points. Keep the lower corners square.
+2. Check the January Signups column against 437 on the 800 scale. All four radii measure eight pixels.
+3. Use the [Kit plot limits](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/bar_chart.rs#L531-L576)
+   and [rounded scale](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/bar_chart.rs#L1350-L1373).
+4. Read both gradient stops on all twelve Downloads columns before and after moving from January to February.
+5. Check the [settled emphasis](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/bar_chart.rs#L1005-L1024).
+   The selected bar retains both original stops. Every other bar retains 55 percent of each original opacity.
+6. Use optional desktop styles for plot insets, rounded fills and emphasis. Keep the shared defaults and Replay.
+7. Use the same bounds for paint and pointer input. Keep all measurements in the driver.
+8. Prove the failures before the corrections. Repeat the examples, guide checks and Replay in both desktop modes.
