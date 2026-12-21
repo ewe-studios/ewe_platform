@@ -31,6 +31,11 @@ In the browser language case, a direct capture sits between two named checks. A 
 
 A multiline call can cross the step boundary. The Notification scenario reaches the driver through the notices field. Inspect the receiver before classifying a call.
 
+## Combobox desktop on 21 December 2026
+
+A visible trigger can still open the popup at the wrong height. Compare the first and last frames. Check reduced motion separately.
+Keep the food filter in the gallery preview. The detail contains the full picker examples.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.

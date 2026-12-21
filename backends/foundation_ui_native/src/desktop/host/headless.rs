@@ -423,6 +423,13 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Read the prompt of a visible input field.
+    #[must_use]
+    pub fn named_input_placeholder(&self, name: &str) -> Option<String> {
+        self.0
+            .read(|surface, _| visible(surface, name)?.placeholder().map(str::to_owned))
+    }
+
     /// Return the text of a visible named element.
     pub fn named_text(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, _, _| {

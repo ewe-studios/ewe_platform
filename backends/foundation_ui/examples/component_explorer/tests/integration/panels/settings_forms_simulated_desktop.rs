@@ -41,13 +41,7 @@ async fn empty_stock_search_keeps_the_original_320_pixel_result_height() {
 #[valtron_test]
 async fn filtered_food_results_lay_out_broccoli_without_carrot() {
     for server in [false, true] {
-        let mut desktop = crate::explorer(server).await;
-        assert!(desktop.enter_named("catalog-components"));
-        assert!(desktop.enter_named("Combobox"));
-        activate(&mut desktop, "combobox-food-trigger");
-        crate::type_into(&mut desktop, "combobox-food-query", "bro");
-        assert!(desktop.named_bounds("combobox-food-broccoli").is_some());
-        assert!(desktop.named_bounds("combobox-food-carrot").is_none());
+        crate::combobox::check_food_preview(server).await;
     }
 }
 
