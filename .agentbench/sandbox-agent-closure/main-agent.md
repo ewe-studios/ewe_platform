@@ -486,3 +486,7 @@ The coordinator reviews all 73 assignments through event 100. Only acceptance_92
 ## 118 · active
 
 Pull request #2831 merges at cf9f3518b. All 18 files match the review. Pull request #2876 merges at 5e2be4db8. Sandbox run 50825440053 passes the Firecracker demo and skips the two-agent job. Dark Tower times out. Verify the Linux jail and Windows guidance before closing #2825 and #2826. Specification 92 needs a full master run and a fresh root security update for #447. The master push check remains pending.
+
+## 119 · active
+
+Worker delivery_review starts full master audit 50857140823 on 5e2be4db8 with all packages. Push 50855060436 keeps its running jobs. Worker doctor_scope confirms no fresh root Cargo result for #447. Browser access remains unavailable. Worker fix_doctor confirms that Dark Tower still times out. The hosted package check uploads two private Docker images. Wait for the owner decision on those uploads. No package run starts.
