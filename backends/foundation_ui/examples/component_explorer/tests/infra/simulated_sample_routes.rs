@@ -197,7 +197,7 @@ target_names! {
     Target::Breadcrumb => "Breadcrumb",
     Target::BreadcrumbCurrent => "breadcrumb-current",
     Target::BreadcrumbDocuments => "breadcrumb-documents",
-    Target::BreadcrumbReset => "breadcrumb-reset",
+    Target::BreadcrumbProjects => "breadcrumb-projects",
     Target::BreadcrumbResult => "breadcrumb-result",
     Target::Carousel => "Carousel",
     Target::CarouselLoop => "carousel-loop",

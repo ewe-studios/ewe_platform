@@ -134,12 +134,14 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryNavigation), [],
                 _ => Action::Enter(Target::Breadcrumb), [],
-                choosing_documents_updates_the_location => Action::Enter(Target::BreadcrumbDocuments), [
+                choosing_documents_reports_the_selection => Action::Enter(Target::BreadcrumbDocuments), [
                     Observation::Text(Target::BreadcrumbResult, "Selected: Documents"),
                 ],
-                current_breadcrumb_rejects_activation => Action::Reject(Target::BreadcrumbCurrent), [],
-                resetting_breadcrumb_restores_home => Action::Enter(Target::BreadcrumbReset), [
-                    Observation::Text(Target::BreadcrumbResult, "Selected: Home"),
+                choosing_projects_replaces_documents => Action::Enter(Target::BreadcrumbProjects), [
+                    Observation::Text(Target::BreadcrumbResult, "Selected: Projects"),
+                ],
+                choosing_current_replaces_the_report => Action::Enter(Target::BreadcrumbCurrent), [
+                    Observation::Text(Target::BreadcrumbResult, "Selected: Current"),
                 ],
                 returning_from_breadcrumb_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Breadcrumb),

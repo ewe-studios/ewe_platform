@@ -29,6 +29,7 @@ use super::named;
 
 mod attachment;
 mod badge;
+mod breadcrumb;
 mod editors;
 mod live;
 

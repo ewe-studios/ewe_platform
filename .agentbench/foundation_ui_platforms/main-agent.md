@@ -798,3 +798,19 @@ The local gallery matches all six frames. Both clients use the updated server. A
 ## 186 · active
 
 All 69 Explorer checks pass. Both clients share port 8191. The Mac lock blocks final signed and narrow window captures.
+
+## 187 · active
+
+The Breadcrumb review confirms issue 2588. The Mac lock still prevents the final Badge screen checks.
+
+## 188 · active
+
+The updated preview contains the corrected header. The narrow Back focus check continues.
+
+## 189 · active
+
+The corrected header and narrow return focus pass in both modes. Sidebar checks continue.
+
+## 190 · active
+
+All 51 Explorer checks and both Sidebar integration cases pass. The Mac lock blocks Badge and Breadcrumb window comparisons.
