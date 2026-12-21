@@ -4,7 +4,9 @@ use super::{
     steps::Steps,
 };
 pub(super) fn open_combobox(s: &mut Steps) {
-    s.given_combobox_is_open();
+    s.given_the_card_is_visible();
+    s.when_i_open_the_combobox_card();
+    s.then_the_gallery_is_complete();
     s.given_header_position();
     s.then_layout_matches();
     s.when_i_scroll_to_the_lower_examples();
@@ -40,10 +42,8 @@ pub(super) fn add_remix(s: &mut Steps) {
     s.when_i_open(Multiple);
     s.then_the_search_precedes_the_choices(Multiple);
     s.when_i_choose(Multiple, "Next.js");
-    s.when_i_open(Multiple);
     s.then_the_search_precedes_the_choices(Multiple);
     s.when_i_choose(Multiple, "Remix");
-    s.when_i_open(Multiple);
     s.then_the_search_precedes_the_choices(Multiple);
     s.then_multiple_is_independent();
 }
@@ -67,7 +67,6 @@ pub(super) fn reject_bananas(s: &mut Steps) {
     s.then_the_search_precedes_the_choices(Disabled);
     s.when_i_choose(Disabled, "Bananas");
     s.then_disabled_order_matches();
-    s.when_i_open(Disabled);
     s.then_the_search_precedes_the_choices(Disabled);
     s.when_i_choose(Disabled, "Broccoli");
     s.then_disabled_order_matches();
@@ -77,9 +76,9 @@ pub(super) fn choose_healthcare(s: &mut Steps) {
     s.when_i_open(Icons);
     s.then_the_search_precedes_the_choices(Icons);
     s.then_industry_art_matches();
-    s.when_i_open(Icons);
     s.then_the_search_precedes_the_choices(Icons);
     s.when_i_choose(Icons, "Healthcare");
+    s.then_closed(Icons);
     s.then_industry_trigger_is("Healthcare", "heart");
     s.when_i_open(Icons);
     s.then_the_search_precedes_the_choices(Icons);
@@ -90,6 +89,7 @@ pub(super) fn custom_mark(s: &mut Steps) {
     s.when_i_open(Check);
     s.then_the_search_precedes_the_choices(Check);
     s.when_i_choose(Check, "Remix");
+    s.then_closed(Check);
     s.when_i_open(Check);
     s.then_the_search_precedes_the_choices(Check);
     s.then_mark_only_on_remix();
@@ -100,7 +100,6 @@ pub(super) fn read_universities(s: &mut Steps) {
     s.when_i_open(Footer);
     s.then_the_search_precedes_the_choices(Footer);
     s.then_schools(None);
-    s.when_i_open(Footer);
     s.then_the_search_precedes_the_choices(Footer);
     s.when_i_choose(Footer, "Harvard University");
     s.then_closed(Footer);
@@ -115,7 +114,6 @@ pub(super) fn custom_trigger(s: &mut Steps) {
     s.when_i_open(Custom);
     s.then_the_search_precedes_the_choices(Custom);
     s.then_frameworks_match(Custom, &[], &[]);
-    s.when_i_open(Custom);
     s.then_the_search_precedes_the_choices(Custom);
     s.when_i_choose(Custom, "Remix");
     s.then_closed(Custom);
@@ -132,10 +130,8 @@ pub(super) fn reject_third(s: &mut Steps) {
     s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "React");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "Angular");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.then_maximum_checks("React, Angular", &[0, 2], &[1, 3, 4, 5, 6, 7, 8, 9]);
     s.when_i_choose(Maximum, "Astro");
@@ -146,22 +142,16 @@ pub(super) fn release_slot(s: &mut Steps) {
     s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "React");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "Angular");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.then_maximum_checks("React, Angular", &[0, 2], &[1, 3, 4, 5, 6, 7, 8, 9]);
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "Angular");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.then_maximum_checks("React", &[0], &[]);
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "Astro");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.then_maximum_checks("React, Astro", &[0, 5], &[1, 2, 3, 4, 6, 7, 8, 9]);
 }
@@ -170,11 +160,9 @@ pub(super) fn pinned_choices(s: &mut Steps) {
     s.when_i_open(Pinned);
     s.then_the_search_precedes_the_choices(Pinned);
     s.then_pinned_checks(false);
-    s.when_i_open(Pinned);
     s.then_the_search_precedes_the_choices(Pinned);
     s.when_i_choose(Pinned, "Next.js");
     s.then_pinned_checks(false);
-    s.when_i_open(Pinned);
     s.then_the_search_precedes_the_choices(Pinned);
     s.when_i_choose(Pinned, "SvelteKit");
     s.then_pinned_checks(false);
@@ -190,6 +178,7 @@ pub(super) fn selected_featured(s: &mut Steps) {
     s.when_i_open(Rich);
     s.then_the_search_precedes_the_choices(Rich);
     s.when_i_choose(Rich, "Next.js");
+    s.then_closed(Rich);
     s.when_i_open(Rich);
     s.then_the_search_precedes_the_choices(Rich);
     s.then_featured(true);
@@ -203,30 +192,33 @@ pub(super) fn read_overflow(s: &mut Steps) {
 }
 pub(super) fn remove_count(s: &mut Steps) {
     s.given_combobox_is_open();
+    s.given_header_position();
+    s.when_i_scroll_to_the_lower_examples();
     s.then_initial_count();
     s.when_i_open(Count);
     s.then_the_search_precedes_the_choices(Count);
     s.when_i_choose(Count, "Astro");
     s.then_remaining_count(5);
-    s.when_i_open(Count);
     s.then_the_search_precedes_the_choices(Count);
     s.when_i_choose(Count, "Django");
     s.then_remaining_count(4);
-    s.when_i_open(Count);
     s.then_the_search_precedes_the_choices(Count);
     s.when_i_choose(Count, "VueJS");
     s.then_remaining_count(3);
-    s.when_i_open(Count);
     s.then_the_search_precedes_the_choices(Count);
     s.when_i_choose(Count, "Angular");
     s.then_remaining_count(2);
 }
 pub(super) fn page_description(s: &mut Steps) {
-    s.given_combobox_is_open();
+    s.given_the_card_is_visible();
+    s.when_i_open_the_combobox_card();
+    s.then_the_gallery_is_complete();
     s.then_page_description_matches();
 }
 pub(super) fn headings(s: &mut Steps) {
-    s.given_combobox_is_open();
+    s.given_the_card_is_visible();
+    s.when_i_open_the_combobox_card();
+    s.then_the_gallery_is_complete();
     s.then_headings_match();
 }
 pub(super) fn initial_groups(s: &mut Steps) {
@@ -248,7 +240,6 @@ pub(super) fn keyboard_astro(s: &mut Steps) {
     s.given_combobox_is_open();
     s.when_i_open_from_keyboard(Default);
     s.then_search_has_focus(Default);
-    s.when_i_open(Default);
     s.then_the_search_precedes_the_choices(Default);
     s.then_search_has_focus(Default);
     s.when_i_search("astro");
@@ -264,8 +255,15 @@ pub(super) fn empty_university(s: &mut Steps) {
     s.when_i_search("Northbridge College");
     s.then_query_is(Footer, "Northbridge College");
     s.then_empty_schools();
+    s.when_i_press(Enter);
+    s.then_empty_search_stays_active();
+    s.then_query_is(Footer, "Northbridge College");
     s.when_i_press(Escape);
     s.then_university_creation_cancelled();
+    s.when_i_open(Footer);
+    s.when_i_choose(Footer, "MIT");
+    s.then_closed(Footer);
+    s.then_university_trigger("MIT");
 }
 pub(super) fn new_university(s: &mut Steps) {
     s.given_combobox_is_open();
@@ -276,9 +274,9 @@ pub(super) fn new_university(s: &mut Steps) {
     s.then_query_is(Footer, "Northbridge College");
     s.when_i_add_the_university();
     s.then_university_added("Northbridge College");
-    s.when_i_open(Footer);
     s.then_the_search_precedes_the_choices(Footer);
     s.when_i_choose(Footer, "Northbridge College");
+    s.then_closed(Footer);
     s.then_university_trigger("Northbridge College");
     s.when_i_open(Footer);
     s.then_the_search_precedes_the_choices(Footer);
@@ -286,6 +284,8 @@ pub(super) fn new_university(s: &mut Steps) {
 }
 pub(super) fn summaries(s: &mut Steps) {
     s.given_combobox_is_open();
+    s.given_header_position();
+    s.when_i_scroll_to_the_lower_examples();
     s.then_badges_match();
     s.then_overflow("React", "Angular", "+3 more");
     s.then_initial_count();
@@ -296,6 +296,7 @@ pub(super) fn escape_keeps_astro(s: &mut Steps) {
     s.when_i_open(Default);
     s.then_the_search_precedes_the_choices(Default);
     s.when_i_choose(Default, "Astro");
+    s.then_closed(Default);
     s.then_committed("Astro");
     s.when_i_open(Default);
     s.then_the_search_precedes_the_choices(Default);
@@ -338,9 +339,9 @@ pub(super) fn education_icon(s: &mut Steps) {
     s.then_search_has_focus(Icons);
     s.when_i_search("Education");
     s.then_query_is(Icons, "Education");
-    s.when_i_open(Icons);
     s.then_the_search_precedes_the_choices(Icons);
     s.when_i_choose(Icons, "Education");
+    s.then_closed(Icons);
     s.then_closed(Icons);
     s.then_industry_trigger_is("Education", "book-open");
 }
@@ -424,19 +425,14 @@ pub(super) fn maximum_nextjs(s: &mut Steps) {
     s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "React");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "Nextjs");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.then_maximum_checks("React, Nextjs", &[0, 1], &[2, 3, 4, 5, 6, 7, 8, 9]);
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "React");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.when_i_choose(Maximum, "Angular");
-    s.when_i_open(Maximum);
     s.then_the_search_precedes_the_choices(Maximum);
     s.then_maximum_checks("Nextjs, Angular", &[1, 2], &[0, 3, 4, 5, 6, 7, 8, 9]);
 }
@@ -445,7 +441,6 @@ pub(super) fn reopen_pinned(s: &mut Steps) {
     s.when_i_open(Pinned);
     s.then_the_search_precedes_the_choices(Pinned);
     s.then_pinned_checks(false);
-    s.when_i_open(Pinned);
     s.then_the_search_precedes_the_choices(Pinned);
     s.when_i_choose(Pinned, "Nuxt.js");
     s.then_nuxt_only_in_trigger();
@@ -455,6 +450,8 @@ pub(super) fn reopen_pinned(s: &mut Steps) {
 }
 pub(super) fn promote_overflow(s: &mut Steps) {
     s.given_combobox_is_open();
+    s.given_header_position();
+    s.when_i_scroll_to_the_lower_examples();
     s.then_overflow("React", "Angular", "+3 more");
     s.when_i_open(Overflow);
     s.then_the_search_precedes_the_choices(Overflow);
@@ -464,6 +461,8 @@ pub(super) fn promote_overflow(s: &mut Steps) {
 }
 pub(super) fn remove_count_angular(s: &mut Steps) {
     s.given_combobox_is_open();
+    s.given_header_position();
+    s.when_i_scroll_to_the_lower_examples();
     s.then_initial_count();
     s.when_i_open(Count);
     s.then_the_search_precedes_the_choices(Count);
@@ -481,6 +480,11 @@ pub(super) fn popup_reduced_motion(s: &mut Steps) {
     s.when_i_open(Default);
     s.then_the_search_precedes_the_choices(Default);
     s.then_open_popup_is_aligned();
+    s.when_i_press(Escape);
+    s.then_closed(Default);
+    s.when_i_open(Custom);
+    s.then_the_search_precedes_the_choices(Custom);
+    s.then_list_is_above_trigger();
 }
 pub(super) fn popup_motion(s: &mut Steps) {
     s.given_combobox_is_open();

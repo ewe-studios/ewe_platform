@@ -395,17 +395,34 @@ elif [[ "$target" == *-windows-msvc ]]; then
         exit 1
     fi
     grep -F 'local image operations require a Linux or macOS host' "$stage/image-unavailable.log"
+    # See backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
     if "$binary" install --check > "$stage/install.log" 2>&1; then
         echo "Expected the Windows client to report a missing execution host." >&2
         exit 1
+    else
+        test "$?" -eq 1
     fi
     grep -F 'requires a configured execution host' "$stage/install.log"
+    grep -F 'ewe_sandbox install' "$stage/install.log"
+    grep -F 'https://ewe-studios.github.io/ewe-sandbox/#host-setup' "$stage/install.log"
+    if grep -F 'agent_sandbox install' "$stage/install.log"; then
+        echo "The Windows client names the old operator." >&2
+        exit 1
+    fi
 fi
 if [[ "$private_krun" == 1 ]]; then
     test -d "$EWE_SANDBOX_CONFIG_DIR/infra"
     test -z "$(find "$EWE_SANDBOX_CONFIG_DIR/infra" -type f \( -name ewe_sandbox -o -name agent-sandbox-krun \) -print)"
 fi
 check_doctor_selection firecracker firecracker
+if [[ "$linked_firecracker" == 1 ]]; then
+    # A missing jail root blocks the linked driver before it starts a guest.
+    if (unset EWE_SANDBOX_JAIL_ROOT; "$binary" doctor --driver firecracker) > "$stage/doctor-jail.log" 2>&1; then
+        echo "The linked driver requires a jail root." >&2
+        exit 1
+    fi
+    grep -F 'jail: failed' "$stage/doctor-jail.log"
+fi
 check_doctor_selection libkrun libkrun
 check_doctor_selection all 'firecracker libkrun'
 if [[ "$tag" =~ ^agent_sandbox-v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then

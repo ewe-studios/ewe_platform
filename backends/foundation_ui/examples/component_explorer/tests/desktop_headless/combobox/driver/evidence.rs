@@ -63,6 +63,8 @@ pub(in super::super) struct Section {
     pub remove_summary: Reading,
     pub first: Reading,
     pub second: Reading,
+    pub counter_fill: Option<u32>,
+    pub number_color: Option<String>,
     pub counter: Reading,
     pub count: Reading,
     pub add: Reading,
@@ -83,6 +85,9 @@ impl Section {
 }
 #[derive(Default)]
 pub(in super::super) struct Page {
+    pub error: Option<String>,
+    pub frames: Vec<Option<Picker>>,
+    pub lines: Vec<Option<Report>>,
     pub sections: BTreeMap<Picker, Section>,
     pub reports: BTreeMap<Report, Reading>,
     pub title: Option<Reading>,
@@ -98,17 +103,13 @@ impl Page {
             .as_ref()
             .expect("Page description observation")
     }
-    pub fn insets(&self, picker: Picker, sidebar_end: f32) -> (f32, f32) {
+    pub fn viewport_origin(&self) -> f32 {
+        self.viewport.as_ref().expect("Page viewport").bounds().x
+    }
+    pub fn insets(&self, picker: Picker) -> (f32, f32) {
         let frame = self.sections[&picker].frame.bounds();
-        (
-            frame.x - sidebar_end,
-            self.viewport
-                .as_ref()
-                .expect("Page viewport")
-                .bounds()
-                .right()
-                - frame.right(),
-        )
+        let viewport = self.viewport.as_ref().expect("Page viewport").bounds();
+        (frame.x - viewport.x, viewport.right() - frame.right())
     }
 }
 impl Gallery {
@@ -142,8 +143,17 @@ impl Gallery {
     }
     fn section(&mut self, p: Picker) -> Section {
         let mut choices = Vec::new();
-        while self.measure(Item(p, Row(choices.len()))).is_some() {
-            let i = choices.len();
+        let prefix = format!(
+            "{}-row-",
+            super::name(Item(p, Trigger)).trim_end_matches("-trigger")
+        );
+        let popup = prefix.replace("-row-", "-popup");
+        for i in self
+            .0
+            .displayed_descendants(&popup)
+            .into_iter()
+            .filter_map(|(id, _)| id.strip_prefix(&prefix)?.parse::<usize>().ok())
+        {
             let target = Item(p, Row(i));
             choices.push(OptionReading {
                 entry: self.reading(target),
@@ -177,6 +187,8 @@ impl Gallery {
             remove_summary: self.reading(Item(p, MoreClose)),
             first: self.reading(Item(p, First)),
             second: self.reading(Item(p, Second)),
+            counter_fill: self.fill(Item(p, Circle)),
+            number_color: self.0.named_text_color(&super::name(Item(p, Number))),
             counter: self.reading(Item(p, Circle)),
             count: self.reading(Item(p, Number)),
             add: self.reading(Item(p, Add)),
@@ -192,23 +204,47 @@ impl Gallery {
     }
     pub(in super::super) fn observe_page(&mut self) -> Page {
         use Picker::*;
-        let sections = [
+        let pickers = [
             Default, Multiple, Groups, Disabled, Icons, Check, Footer, Custom, Badges, Maximum,
             Pinned, Rich, Overflow, Count, Values,
-        ]
-        .into_iter()
-        .map(|p| (p, self.section(p)))
-        .collect();
-        let reports = [
+        ];
+        let fields = [
             Report::Basic,
             Report::Grouped,
             Report::Badges,
             Report::Count,
-        ]
-        .into_iter()
-        .map(|r| (r, self.reading(Value(r))))
-        .collect();
+        ];
+        let frames: Vec<_> = self
+            .0
+            .displayed_descendants("combobox-gallery")
+            .into_iter()
+            .filter(|(id, _)| id.ends_with("-frame"))
+            .map(|(id, _)| {
+                pickers
+                    .into_iter()
+                    .find(|p| super::name(Item(*p, Frame)) == id)
+            })
+            .collect();
+        let lines: Vec<_> = self
+            .0
+            .displayed_descendants(&super::name(Item(Values, Frame)))
+            .into_iter()
+            .map(|(id, _)| fields.into_iter().find(|r| super::name(Value(*r)) == id))
+            .collect();
+        let sections = frames
+            .iter()
+            .flatten()
+            .map(|&p| (p, self.section(p)))
+            .collect();
+        let reports = lines
+            .iter()
+            .flatten()
+            .map(|&r| (r, self.reading(Value(r))))
+            .collect();
         Page {
+            error: self.0.surface_error(),
+            frames,
+            lines,
             sections,
             reports,
             title: Some(self.reading(PageTitle)),

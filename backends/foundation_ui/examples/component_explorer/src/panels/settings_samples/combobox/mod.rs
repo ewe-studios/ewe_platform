@@ -159,6 +159,7 @@ impl Gallery {
         let rows = self.matches(key);
         match action {
             "dismiss" => self.close(key),
+            "confirm" if rows.is_empty() => return true,
             "query-clear" => {
                 self.query.clear();
                 self.cursor = 0;

@@ -13,6 +13,16 @@ The new script path separates this program from the previous one.
 Read the list when the build program runs. Track the list and the shell working directory.
 Compare every source path and byte after switching directories. A successful build alone cannot prove the match.
 
+## Chart geometry review on 21 December 2026
+
+A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.
+A helper inside a Then step can change the view. Inspect calls through helpers and compare saved observations only.
+
+## Chart preview and Visitors on 21 December 2026
+
+Check the painted baseline separately from the data. The first two Visitors readings alone cannot verify the rendering of all 91 dates.
+The Carousel preview and detail use different controls. Exercise the preview before opening the detail.
+
 ## Carousel driver review on 21 December 2026
 
 An attempt to focus a control can change the result of a later check. Read its enabled state directly.
@@ -44,6 +54,12 @@ In the browser language case, a direct capture sits between two named checks. A 
 
 A multiline call can cross the step boundary. The Notification scenario reaches the driver through the notices field. Inspect the receiver before classifying a call.
 
+## Chart reference review on 21 December 2026
+
+A check that compares a tooltip with its earlier value can miss incorrect text. Compare the first observation with the approved value. Check pointer exit separately.
+
+Count the examples in each outline. Chart has 96 gallery examples per mode. The earlier summary lists 28. Registration counts alone cannot show which outcomes the tests cover.
+
 ## Combobox desktop on 21 December 2026
 
 A visible trigger can still open the popup at the wrong height. Compare the first and last frames. Check reduced motion separately.
@@ -62,6 +78,11 @@ Native views use the host time zone. WebAssembly uses Coordinated Universal Time
 
 The 39 examples run in both modes. The 11 integration checks and two signed session checks cover separate outcomes.
 
+## Workspace recovery on 21 December 2026
+
+The twelve archived images show the opening views. A selection count alone cannot show whether the menu lists Notes once.
+Check the [missing observations](checks/workspace-recovery/plans/01-outcome.md) before using the recovered examples as acceptance evidence.
+
 ## Button desktop on 20 December 2026
 
 The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.
@@ -76,6 +97,10 @@ A 20 percent fill at 80 percent opacity gives a visible 16 percent fill.
 The draft loads artwork before it opens the simulated desktop. Its original compilation error did not recur.
 The simulated font puts the first Icons control at x288. Kit shows x307. Check both themes on the live Mac.
 
+## Shared sidebar on 21 December 2026
+
+Subtracting a fixed 255 from the frame position hides a one-point error. Measure the viewport origin and frame separately.
+
 ## Bubble desktop on 20 December 2026
 
 The editable preview changes its reaction count. Kit keeps both gallery counts fixed.
@@ -87,6 +112,10 @@ A hover group must preserve the absolute position of its indicator. Check press 
 The file tile measures 190 by 60 points. Limit the filename to its 112-point column to keep the text inside the tile.
 
 The guide check observes one browser request. It cannot confirm a visible browser window.
+
+## Combobox popup and input on 21 December 2026
+
+Moving the trigger changes the anchor after a flip. Apply the gap to the popup offset and measure both opening directions.
 
 ## Breadcrumb desktop on 20 December 2026
 
@@ -112,6 +141,10 @@ The Avatar detail exposes Size. The editable preview owns the failed portrait ac
 
 The editable Inbox changes the unread count. The six fixed examples use one Size menu.
 Kit supplies only one light Medium image. The other sizes require the source measurements.
+
+## Avatar acceptance on 21 December 2026
+
+A registered action can open Avatar while the card stays hidden. Select Visuals and click the visible gallery link. Check the destination title.
 
 ## Avatar desktop on 20 December 2026
 

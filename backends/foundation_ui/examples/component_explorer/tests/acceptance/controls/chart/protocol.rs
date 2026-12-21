@@ -82,7 +82,7 @@ impl IncomeItem {
     ];
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Flow {
     AutomotiveRevenue,
     EnergyRevenue,
@@ -132,20 +132,172 @@ pub(crate) enum Input {
     Keyboard,
 }
 
-pub(crate) trait ChartPanel {
-    async fn show(&mut self, example: Example);
-    async fn focus(&mut self, example: Example) -> bool;
-    async fn press(&mut self, key: GuideKey);
-    async fn remember_pointer_target(&mut self, example: Example);
-    async fn hover_over_remembered_target(&mut self);
-    async fn guide(&mut self, example: Example) -> Option<String>;
-    async fn summary(&mut self, example: Example) -> Option<String>;
-    async fn accessible_text_contains(&mut self, text: &str) -> bool;
-    async fn adjustment(&mut self) -> Option<String>;
-    async fn income_item(&mut self, report: AnnualReport, item: IncomeItem) -> Option<String>;
-    async fn report_flow(&mut self, report: AnnualReport, flow: Flow) -> Option<String>;
-    async fn increase_tuesday(&mut self, input: Input) -> bool;
-    async fn reset(&mut self) -> bool;
-    async fn go_back(&mut self) -> bool;
-    async fn preview_tuesday(&mut self) -> Option<String>;
+/// Distances from each edge of a plot to its viewport.
+#[derive(Debug)]
+pub(crate) struct Margins {
+    pub top: f32,
+    pub bottom: f32,
+    pub left: f32,
+    pub right: f32,
+}
+
+impl Margins {
+    pub(crate) fn fully_visible(&self) -> bool {
+        self.top >= 0. && self.bottom >= 0. && self.left >= 0. && self.right >= 0.
+    }
+}
+pub(crate) struct Guide {
+    pub label: Option<String>,
+    pub summary: Option<String>,
+    pub accessible: Option<String>,
+    pub incomes: Vec<(IncomeItem, Option<String>)>,
+    pub flows: Vec<(Flow, Option<String>)>,
+}
+pub(crate) struct Signed {
+    pub visible: bool,
+    pub adjustment: Option<String>,
+    pub common_origin: bool,
+    pub positive: std::cmp::Ordering,
+    pub correction: std::cmp::Ordering,
+}
+pub(crate) struct Weeks {
+    pub visible: bool,
+    pub summary: Option<String>,
+    pub distinct: bool,
+    pub unchanged: Option<bool>,
+}
+pub(crate) trait ChartPanel: ChartGallery {
+    fn prepare_guide(&mut self, example: Example) -> Result<bool, String>;
+    fn navigate(&mut self, example: Example, key: GuideKey) -> Guide;
+    fn read_flow(
+        &mut self,
+        report: AnnualReport,
+        flow: Flow,
+    ) -> Result<(bool, Option<String>, Guide), String>;
+    fn dismiss_first_mark(&mut self, example: Example) -> Result<FirstMark, String>;
+    fn revisit_first_mark(&mut self, example: Example) -> Result<Guide, String>;
+    fn view_signed_bars(&mut self) -> Result<Signed, String>;
+    fn compare_weeks(&mut self) -> Result<Weeks, String>;
+}
+pub(crate) struct Baseline {
+    pub equal_lengths: bool,
+    pub greatest_deviation: f32,
+    pub first_desktop_height: f32,
+    pub first_mobile_height: f32,
+}
+/// What a reader can see after opening Chart.
+pub(crate) struct Opening {
+    pub title: Option<String>,
+    pub visitors: Option<String>,
+    pub baseline: Option<Baseline>,
+    pub update_present: bool,
+    pub reset_present: bool,
+}
+
+pub(crate) struct Preview {
+    pub tuesday: Option<String>,
+    pub summary: Option<String>,
+    pub accessible: String,
+}
+
+pub(crate) trait ChartGallery {
+    fn search_components(&mut self, query: &str) -> Result<Option<String>, String>;
+    fn preview(&mut self) -> Result<Preview, String>;
+    fn change_preview(&mut self, input: Input) -> Result<(), String>;
+    fn reset_preview(&mut self) -> Result<(), String>;
+    fn return_to_gallery(&mut self) -> Result<(), String>;
+    fn open_chart(&mut self) -> Result<Opening, String>;
+}
+
+pub(crate) struct FirstMark {
+    pub visible: bool,
+    pub first: Option<String>,
+    pub after_escape: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum GalleryWidth {
+    Reference,
+    Compact,
+}
+#[derive(Debug)]
+pub(crate) struct Card {
+    pub example: Option<Example>,
+    pub group: Option<Example>,
+    pub visible_area: bool,
+    pub within_group: bool,
+    pub place: usize,
+}
+pub(crate) struct Layout {
+    pub groups: Vec<Option<Example>>,
+    pub cards: Vec<Card>,
+}
+pub(crate) struct Outline {
+    pub corners: usize,
+    pub across: f32,
+    pub down: f32,
+}
+pub(crate) struct Report {
+    pub year: AnnualReport,
+    pub visible: bool,
+    pub items: Vec<(IncomeItem, Outline)>,
+    pub flows: Vec<(Flow, usize)>,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+    Flat,
+}
+pub(crate) struct Bars {
+    pub plain: Direction,
+    pub shaded: Direction,
+    pub band_corners: usize,
+}
+pub(crate) struct PieStyle {
+    pub pie_detail: usize,
+    pub ring_detail: usize,
+    pub gap_visible: bool,
+    pub leader_detail: usize,
+}
+pub(crate) struct RadarStyle {
+    pub fill_corners: usize,
+    pub dot_detail: usize,
+    pub line_corners: usize,
+    pub line_filled: bool,
+}
+pub(crate) struct LineStyle {
+    pub curved_detail: usize,
+    pub straight_detail: usize,
+    pub stepped: bool,
+    pub dot_detail: usize,
+}
+pub(crate) struct AreaStyle {
+    pub curved_detail: usize,
+    pub linear_detail: usize,
+    pub gradient_corners: usize,
+    pub partial_extent: f32,
+    pub linear_extent: f32,
+}
+pub(crate) struct Styles {
+    pub clipped: Vec<Example>,
+    pub pie: PieStyle,
+    pub radar: RadarStyle,
+    pub rounded_detail: usize,
+    pub bars: [Bars; 4],
+    pub negative: Direction,
+    pub gradient_corners: usize,
+    pub diagonal: bool,
+    pub line: LineStyle,
+    pub area: AreaStyle,
+    pub narrow: std::cmp::Ordering,
+    pub wide: std::cmp::Ordering,
+    pub wick_shift: std::cmp::Ordering,
+}
+pub(crate) trait ChartGeometry: ChartPanel {
+    fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String>;
+    fn view_report(&mut self, year: AnnualReport) -> Result<Report, String>;
+    fn browse_styles(&mut self) -> Result<Styles, String>;
 }
