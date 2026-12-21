@@ -596,6 +596,12 @@ ColorPicker and Color Select record the preview and committed colors. Text, Link
 Issue #2608 covers the incomplete Search panel description. All three sample searches now have observed results.
 Six features restore exact descriptions. The shared control stories now cover independent group choices and speech display measurements.
 
+### Command desktop detail
+
+The [desktop cases](stories/17-command/checks/04-acceptance/check.md) cover the six Command sections.
+The old stock search lacks all six headings. The revised gallery separates confirmed choices from search text.
+The Globe example checks the inner list and the position of the surrounding page.
+
 ## Correct the LineChart reference images
 
 Issue #2606 covers the incorrect line chart images. The first LineChart image now shows all four line plots.

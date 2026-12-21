@@ -10,6 +10,13 @@ globe.svg
 cpu.svg
 info.svg
 bell.svg
+frame.svg
+user.svg
+circle-user.svg
+copy.svg
+delete.svg
+layout-dashboard.svg
+square-terminal.svg
 check.svg
 checkbox-minus.svg
 sun.svg

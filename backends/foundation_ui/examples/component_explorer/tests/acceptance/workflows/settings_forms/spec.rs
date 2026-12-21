@@ -34,7 +34,7 @@ macro_rules! examples {
             },
             protocol::{
                 Action::{Click, Enter, Erase, EraseTyped, Focus, Hover, Press, SubmitText},
-                Key::{Character, Down, Enter as EnterKey, Escape, Left, Right, Up},
+                Key::{Character, Down, Enter as EnterKey, Left, Right, Up},
                 Panel,
                 Preference::{Editable, LockedOff, LockedOn},
                 QuantityCase::{Correction, Range, TrailingText},
@@ -67,22 +67,6 @@ macro_rules! examples {
                 ],
                 back_from_input_group_keeps_the_replaced_draft_in_preview => Enter(PanelBack), [
                     Value(PreviewInputGroupQuery, Some("x")),
-                ],
-            }
-
-            STOCK_SEARCH(Catalog) {
-                _ => Enter(ComponentsTab), [],
-                _ => SubmitText(ComponentSearch, "command"), [],
-                _ => Enter(Panel(Panel::Command)), [],
-                _ => Focus(StockChooser), [],
-                down_on_the_stock_chooser_focuses_its_query => Press(Down), [
-                    Focused(StockQuery),
-                ],
-                a_stock_search_for_zzz_reports_no_stocks => SubmitText(StockQuery, "zzz"), [
-                    Text(EmptyStockResult, "No stocks found"),
-                ],
-                escape_from_empty_stock_results_restores_chooser_focus => Press(Escape), [
-                    Focused(StockChooser),
                 ],
             }
 

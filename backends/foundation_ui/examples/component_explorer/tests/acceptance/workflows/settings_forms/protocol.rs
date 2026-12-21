@@ -3,7 +3,6 @@
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Panel {
     InputGroup,
-    Command,
     Button,
     Switch,
     Radio,
@@ -58,9 +57,6 @@ pub(crate) enum Target {
     InputGroupLockedSearch,
     InputGroupSearchCount,
     PreviewInputGroupQuery,
-    StockChooser,
-    StockQuery,
-    EmptyStockResult,
     Save,
     SaveCount,
     SaveStatus,
@@ -162,7 +158,6 @@ pub(crate) enum Target {
 pub(crate) enum Key {
     Down,
     Enter,
-    Escape,
     Left,
     Right,
     Up,

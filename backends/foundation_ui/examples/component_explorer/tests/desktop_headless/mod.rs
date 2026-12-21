@@ -65,6 +65,7 @@ mod collection_viewports_integration;
 #[path = "../acceptance/workflows/collection_viewports/mod.rs"]
 mod collection_workflow;
 mod combobox;
+mod command;
 #[path = "../acceptance/controls/datatable/mod.rs"]
 mod datatable;
 #[path = "../integration/panels/datatable_simulated_desktop.rs"]

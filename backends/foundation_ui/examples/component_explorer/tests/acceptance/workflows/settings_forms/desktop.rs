@@ -31,6 +31,23 @@ macro_rules! food_preview {
     };
 }
 
+macro_rules! stock_search {
+    ($server:literal) => {
+        #[valtron_test]
+        async fn down_on_the_stock_chooser_focuses_its_query() {
+            crate::command::stock_down($server).await;
+        }
+        #[valtron_test]
+        async fn a_stock_search_for_zzz_reports_no_stocks() {
+            crate::command::stock_empty($server).await;
+        }
+        #[valtron_test]
+        async fn escape_from_empty_stock_results_restores_chooser_focus() {
+            crate::command::stock_escape($server).await;
+        }
+    };
+}
+
 macro_rules! register_delivery_modes {
     (
         $($steps:ident($start:expr) {
@@ -52,6 +69,7 @@ macro_rules! register_delivery_modes {
 
             $($(register_one!($steps, $name, $start, false);)*)+
             food_preview!(false);
+            stock_search!(false);
         }
 
         mod desktop_in_process_server {
@@ -59,6 +77,7 @@ macro_rules! register_delivery_modes {
 
             $($(register_one!($steps, $name, $start, true);)*)+
             food_preview!(true);
+            stock_search!(true);
         }
     };
 }

@@ -794,6 +794,7 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Command"
             | "Checkbox"
             | "Collapsible"
             | "DescriptionList"
@@ -821,6 +822,25 @@ fn chart_scroll(content: Html, mut related: Option<Html>) -> Html {
                 {related}
             </Stack>
         </Scroll>
+    }
+}
+
+fn desktop_viewport_class(key: &str) -> &'static str {
+    if matches!(
+        key,
+        "Bubble"
+            | "Button"
+            | "Calendar"
+            | "Carousel"
+            | "Combobox"
+            | "Command"
+            | "Checkbox"
+            | "Collapsible"
+            | "DescriptionList"
+    ) {
+        "explorer-results explorer-detail-viewport reveal-tab-focus"
+    } else {
+        "explorer-results explorer-detail-viewport"
     }
 }
 
@@ -864,21 +884,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else if panel.key == "Chart" {
         chart_scroll(content, related)
     } else {
-        let viewport = if matches!(
-            panel.key,
-            "Bubble"
-                | "Button"
-                | "Calendar"
-                | "Carousel"
-                | "Combobox"
-                | "Checkbox"
-                | "Collapsible"
-                | "DescriptionList"
-        ) {
-            "explorer-results explorer-detail-viewport reveal-tab-focus"
-        } else {
-            "explorer-results explorer-detail-viewport"
-        };
+        let viewport = desktop_viewport_class(panel.key);
         foundation_ui_runtime::html! {
             <Scroll id="panel-detail-scroll" class={viewport}>
                 <Stack class="explorer-detail-body">
@@ -897,6 +903,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             | "Breadcrumb"
             | "Carousel"
             | "Combobox"
+            | "Command"
             | "Checkbox"
             | "Collapsible"
             | "DescriptionList"
@@ -1090,6 +1097,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Command"
             | "Checkbox"
             | "Collapsible"
             | "DescriptionList"

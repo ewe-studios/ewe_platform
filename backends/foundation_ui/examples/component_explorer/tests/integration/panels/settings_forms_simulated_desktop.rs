@@ -19,22 +19,7 @@ fn expect_text(host: &mut HeadlessDesktop, target: &str, text: &str) {
 #[valtron_test]
 async fn empty_stock_search_keeps_the_original_320_pixel_result_height() {
     for server in [false, true] {
-        let mut desktop = crate::explorer(server).await;
-        assert!(desktop.enter_named("catalog-components"));
-        crate::type_into(&mut desktop, "component-search", "command");
-        assert!(desktop.enter_named("Command"));
-        assert!(desktop.focus_named("command-stock-trigger"));
-        desktop.press_key("down");
-        desktop.redraw();
-        let original = desktop
-            .named_bounds("command-stock-results")
-            .expect("Lay out stock results");
-        assert_eq!(original.size.height, px(320.));
-        crate::type_into(&mut desktop, "command-stock-query", "zzz");
-        let empty = desktop
-            .named_bounds("command-stock-results")
-            .expect("Lay out empty stock results");
-        assert_eq!(empty.size.height, original.size.height);
+        crate::command::stock_height(server).await;
     }
 }
 

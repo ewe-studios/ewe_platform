@@ -555,6 +555,13 @@ A blue preview can coexist with a red selection until the user accepts a new col
 The stock query “a” returns nine matches. The initial visible rows omit the final two until scrolling.
 The speech button, compact level strip and full-width wave use separate scales. The active speech details come from source only.
 
+### Reveal a selected row
+
+Restoring a previous scroll position after a keyboard command can hide the new selection.
+Compare the visible edges of the row with the list bounds after each movement.
+Check that the outer page stays in place. A selected name alone cannot prove visibility.
+Check loading just before 400 milliseconds. Check the stock results at 400 milliseconds.
+
 ## Correct the LineChart reference images
 
 Monthly Revenue uses bars. Monthly Recurring Revenue uses a line and a separate data series.
