@@ -6,7 +6,7 @@ use gpui::{Pixels, Point};
 use crate::chart::protocol::{
     AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input, Margins, Preview,
 };
-use crate::chart::protocol::{Baseline, Guide, Signed, Weeks};
+use crate::chart::protocol::{Baseline, Guide, Profiles, Signed};
 use crate::chart_desktop::reveal;
 use crate::simulated_chart::{flow_name, node_name, plot_name, summary_name};
 
@@ -20,7 +20,7 @@ pub(crate) enum Viewport {
 
 pub(crate) struct SimulatedChart {
     host: HeadlessDesktop,
-    original: Option<(Vec<geometry::Position>, Vec<geometry::Position>)>,
+
     pointer_target: Option<Point<Pixels>>,
     viewport: Viewport,
 }
@@ -33,7 +33,7 @@ impl SimulatedChart {
                 host.set_reduce_motion(true);
                 host
             },
-            original: None,
+
             pointer_target: None,
             viewport,
         }
@@ -128,8 +128,32 @@ impl SimulatedChart {
 
 mod replay;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
+mod radar;
+mod round;
 mod visitors;
 impl ChartPanel for SimulatedChart {
+    fn compare_radar_appearances(
+        &mut self,
+    ) -> Result<[crate::chart::protocol::GridPalette; 2], String> {
+        let initial = self.radar_palette()?;
+        if !self.host.enter_named("catalog-theme") {
+            return Err("Cannot activate Toggle theme".into());
+        }
+        self.host.redraw();
+        Ok([initial, self.radar_palette()?])
+    }
+    fn inspect_radar_card(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::RadarCard, String> {
+        self.radar_card(example)
+    }
+    fn inspect_round_card(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::RoundCard, String> {
+        self.round_card(example)
+    }
     fn daily_visits(&mut self) -> Result<crate::chart::protocol::DailyVisits, String> {
         self.observe_days()
     }
@@ -209,8 +233,8 @@ impl ChartPanel for SimulatedChart {
     fn view_signed_bars(&mut self) -> Result<Signed, String> {
         self.signed_bars()
     }
-    fn compare_weeks(&mut self) -> Result<Weeks, String> {
-        self.week_comparison()
+    fn compare_profiles(&mut self) -> Result<Profiles, String> {
+        self.product_comparison()
     }
 }
 fn baseline(desktop: &[f32], mobile: &[f32]) -> Option<Baseline> {

@@ -423,6 +423,8 @@ pub struct PieChart {
     inner_radius: f64,
     pad: f64,
     leaders: bool,
+    shades: Vec<u32>,
+    label_radius: Option<f64>,
 }
 
 impl PieChart {
@@ -434,7 +436,27 @@ impl PieChart {
             inner_radius: 0.0,
             pad: 0.,
             leaders: false,
+            shades: Vec::new(),
+            label_radius: None,
         }
+    }
+
+    /// Supply one red, green, blue and alpha value for each sector.
+    #[must_use]
+    pub fn with_sector_colors(mut self, shades: Vec<u32>) -> Self {
+        self.shades = shades;
+        self
+    }
+
+    /// Use bent leaders and set the ring radius as a fraction of the drawing width.
+    #[must_use]
+    pub fn with_outside_labels(mut self, radius: f64) -> Option<Self> {
+        if !(0.0..0.45).contains(&radius) || radius == 0. {
+            return None;
+        }
+        self.leaders = true;
+        self.label_radius = Some(radius);
+        Some(self)
     }
 
     /// Set the ratio between the inner and outer radii.
@@ -485,15 +507,28 @@ impl PieChart {
             if end > start {
                 let inset = (self.pad * 0.5).min((end - start) * 0.45);
                 let (start, end) = (start + inset, end - inset);
-                let outer = if self.leaders { 0.35 } else { 0.45 };
+                let outer = self
+                    .label_radius
+                    .unwrap_or(if self.leaders { 0.35 } else { 0.45 });
                 if self.leaders {
                     let middle = f64::midpoint(start, end);
-                    marks.push(stroke(
+                    let mut line = stroke(
                         format!("{}-leader", slice.category.name),
                         color(index),
                         arc_point(middle, outer),
                         arc_point(middle, 0.49),
-                    ));
+                    );
+                    if self.label_radius.is_some() {
+                        let elbow = arc_point(middle, 0.45);
+                        line.stroke_width = 0.004;
+                        line.color = 0x8888_8855;
+                        line.commands[1] = DrawingCommand::Line(elbow);
+                        line.commands.push(DrawingCommand::Line([
+                            if elbow[0] < 0.5 { 0.01 } else { 0.99 },
+                            elbow[1],
+                        ]));
+                    }
+                    marks.push(line);
                 }
                 let mut commands = vec![DrawingCommand::Move(arc_point(start, outer))];
                 arc_commands(&mut commands, start, end, outer);
@@ -507,7 +542,11 @@ impl PieChart {
                 commands.push(DrawingCommand::Close);
                 marks.push(DrawingMark {
                     name: slice.category.name.to_string(),
-                    color: color(index),
+                    color: self
+                        .shades
+                        .get(index)
+                        .copied()
+                        .unwrap_or_else(|| color(index)),
                     stroke_width: 0.0,
                     commands,
                 });

@@ -9,13 +9,15 @@ use gpui::{
 };
 
 use super::super::{ButtonFocusKey, DesktopNode, Surface};
-use super::{drawing_bounds, project};
+use super::{drawing_bounds, project, sector::Sector};
 
 #[derive(Clone)]
 pub(super) struct Datum {
     pub(super) name: String,
     pub(super) label: String,
     pub(super) location: [f32; 2],
+    pub(super) sector: Option<Sector>,
+    radial_limit: Option<f32>,
     ink: u32,
     dots: Vec<([f32; 2], u32)>,
 }
@@ -69,19 +71,32 @@ impl Guides {
         let name = node.name()?.to_owned();
         let mut labels = BTreeMap::new();
         collect_text(surface.view.root(), &mut labels);
-        let candidates = drawing
+        let radial = super::super::super::keyboard::has_class(node, "spoke-guide");
+        let mut candidates = drawing
             .marks
             .iter()
             .filter_map(|mark| {
+                let source = *labels.get(mark.name.as_str())?;
+                let tip = labels.get(format!("{}-tooltip", mark.name).as_str());
+                let sector = tip
+                    .filter(|_| !radial)
+                    .and_then(|_| Sector::read(&mark.commands));
                 Some(Datum {
+                    sector,
                     name: mark.name.clone(),
-                    label: (*labels.get(mark.name.as_str())?).to_owned(),
-                    location: mark_center(&mark.commands)?,
+                    label: tip.copied().unwrap_or(source).to_owned(),
+                    location: sector
+                        .map(Sector::middle)
+                        .or_else(|| mark_center(&mark.commands))?,
+                    radial_limit: None,
                     ink: mark.color,
                     dots: Vec::new(),
                 })
             })
             .collect::<Vec<_>>();
+        if radial {
+            candidates = spokes(candidates, drawing);
+        }
         (!candidates.is_empty()).then(|| Self {
             name,
             candidates: Rc::new(candidates),
@@ -168,30 +183,19 @@ impl Guides {
                         return;
                     };
                     let bounds = drawing_bounds(bounds, fit);
-                    if !bounds.contains(&event.position) {
-                        return;
-                    }
-                    let separation = |d: &Datum| {
-                        distance(project(bounds, d.location), event.position, self.shared_x)
-                    };
-                    if let Some(nearest) = mouse_candidates
-                        .iter()
-                        .min_by(|left, right| separation(left).total_cmp(&separation(right)))
+                    if let Some(nearest) =
+                        nearest(&mouse_candidates, bounds, event.position, self.shared_x)
                     {
                         if set_selection(surface, &mouse_name, nearest, Source::Pointer) {
                             cx.notify();
                         }
+                    } else if clear_pointer(surface, &mouse_name) {
+                        cx.notify();
                     }
                 }),
             )
             .on_hover(cx.listener(move |surface, hovered: &bool, _, cx| {
-                if !hovered
-                    && surface
-                        .plot_guides
-                        .get(&hover_name)
-                        .is_some_and(|guide| guide.source == Source::Pointer)
-                {
-                    surface.plot_guides.remove(&hover_name);
+                if !hovered && clear_pointer(surface, &hover_name) {
                     cx.notify();
                 }
             }));
@@ -241,6 +245,9 @@ pub(super) fn paint(
     dark: bool,
 ) -> Vec<Point<Pixels>> {
     let at = project(bounds, datum.location);
+    if datum.sector.is_some() {
+        return vec![at];
+    }
     let color = if dark {
         gpui::rgba(0xE4EA_F4AA)
     } else {
@@ -248,7 +255,9 @@ pub(super) fn paint(
     };
     let vertical = Bounds::new(point(at.x, bounds.top()), size(px(1.0), bounds.size.height));
     let horizontal = Bounds::new(point(bounds.left(), at.y), size(bounds.size.width, px(1.0)));
-    window.paint_quad(gpui::fill(vertical, color));
+    if datum.radial_limit.is_none() {
+        window.paint_quad(gpui::fill(vertical, color));
+    }
     if datum.dots.is_empty() {
         window.paint_quad(gpui::fill(horizontal, color));
         return vec![at];
@@ -320,4 +329,78 @@ fn mark_center(commands: &[DrawingCommand]) -> Option<[f32; 2]> {
         bottom = bottom.max(y);
     }
     (right >= left && bottom >= top).then_some([left.midpoint(right), top.midpoint(bottom)])
+}
+
+// The first series sets keyboard order. Keep each additional reading on the same spoke.
+fn spokes(candidates: Vec<Datum>, drawing: &Drawing) -> Vec<Datum> {
+    let mut groups = Vec::<Datum>::new();
+    let limit = drawing
+        .marks
+        .iter()
+        .filter(|mark| mark.name.contains("-axis-"))
+        .filter_map(|mark| match mark.commands.get(1)? {
+            DrawingCommand::Line([x, y]) => Some((x - 0.5).hypot(y - 0.5)),
+            _ => None,
+        })
+        .max_by(f32::total_cmp);
+    for mut datum in candidates {
+        let Some((_, axis)) = datum.name.rsplit_once('-') else {
+            continue;
+        };
+        let dot = (datum.location, datum.ink | 0xff);
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|item| item.name.rsplit_once('-').is_some_and(|(_, id)| id == axis))
+        {
+            group.dots.push(dot);
+        } else {
+            datum.radial_limit = limit;
+            datum.dots.push(dot);
+            groups.push(datum);
+        }
+    }
+    groups
+}
+fn nearest(
+    candidates: &[Datum],
+    bounds: Bounds<Pixels>,
+    at: Point<Pixels>,
+    shared_x: bool,
+) -> Option<&Datum> {
+    if !bounds.contains(&at) {
+        return None;
+    }
+    if let Some(limit) = candidates.first()?.radial_limit {
+        let delta = at - bounds.center();
+        let x = f32::from(delta.x);
+        let y = f32::from(delta.y);
+        if x.hypot(y) > limit * f32::from(bounds.size.width) + 10. {
+            return None;
+        }
+        let angle = y.atan2(x);
+        let alignment =
+            |d: &Datum| ((d.location[1] - 0.5).atan2(d.location[0] - 0.5) - angle).cos();
+        return candidates
+            .iter()
+            .max_by(|a, b| alignment(a).total_cmp(&alignment(b)));
+    }
+    if candidates.first()?.sector.is_some() {
+        return candidates
+            .iter()
+            .find(|d| d.sector.is_some_and(|s| s.includes(bounds, at)));
+    }
+    let separation = |d: &Datum| distance(project(bounds, d.location), at, shared_x);
+    candidates
+        .iter()
+        .min_by(|a, b| separation(a).total_cmp(&separation(b)))
+}
+fn clear_pointer(surface: &mut Surface, name: &str) -> bool {
+    if !surface
+        .plot_guides
+        .get(name)
+        .is_some_and(|g| g.source == Source::Pointer)
+    {
+        return false;
+    }
+    surface.plot_guides.remove(name).is_some()
 }

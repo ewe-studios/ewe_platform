@@ -22,30 +22,6 @@ fn caption<'a>(key: &str, title: &'a str) -> Caption<'a> {
             "$87604.0M of revenue, down 3.5% year over year",
             "How revenue flows into profit and expenses",
         ),
-        "pie" => (
-            title,
-            "June 2025",
-            "Organic Search brings 42% of traffic",
-            "16K visitors across five channels",
-        ),
-        "pie-donut" => (
-            title,
-            "June 2025",
-            "Chrome leads by 44 points",
-            "Share of sessions by browser family",
-        ),
-        "pie-pad-angle" => (
-            title,
-            "June 2025",
-            "31% of accounts are on a paid plan",
-            "9.3K accounts in total",
-        ),
-        "pie-label" => (
-            title,
-            "Q2 2025",
-            "$225K of $334K comes from the two largest regions",
-            "Recognized revenue, in US dollars",
-        ),
         "bar" => (
             title,
             "2025",
@@ -81,7 +57,7 @@ fn name(node: &Html) -> Option<&str> {
         .map(|(_, value)| value.as_ref())
 }
 
-fn take_plot(sample: &mut Html, pixels: &str) -> Html {
+pub(super) fn take_plot(sample: &mut Html, pixels: &str) -> Html {
     let plot = sample
         .children
         .iter()
@@ -112,7 +88,7 @@ pub(super) fn chart_card(key: &str, mut sample: Html) -> Html {
         .expect("A summary starts with the chart title")
         .to_string();
     let caption = caption(key, &title);
-    let center = if key.starts_with("pie") || key.starts_with("radar") {
+    let center = if key.starts_with("radar") {
         " chart-card-center"
     } else {
         ""

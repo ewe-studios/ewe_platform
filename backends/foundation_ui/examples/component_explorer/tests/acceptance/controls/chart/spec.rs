@@ -46,10 +46,10 @@ pub(super) fn signed_bar_reports_the_negative_adjustment<D: ChartPanel>(
     chart.then_the_adjustment_reads_minus_three();
 }
 
-pub(super) fn radar_summary_names_both_weeks<D: ChartPanel>(mut chart: GallerySteps<D>) {
+pub(super) fn radar_summary_names_both_profiles<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
-    chart.when_i_scroll_to_the_two_week_radar();
-    chart.then_the_radar_summary_names_both_weeks();
+    chart.when_i_scroll_to_the_product_comparison();
+    chart.then_the_radar_summary_names_both_profiles();
 }
 
 pub(super) fn home_reads_annual_revenue_and_summary<D: ChartPanel>(
@@ -211,4 +211,58 @@ pub(super) fn visitors_guide_april_first<D: ChartPanel>(mut gallery: GalleryStep
     gallery.given_i_open_the_chart_detail();
     gallery.when_i_point_to_april_first();
     gallery.then_i_read_both_values_for_april_first();
+}
+
+pub(super) fn traffic_sources<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_traffic_sources();
+    gallery.then_i_read_traffic_sources();
+}
+
+pub(super) fn browser_share<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_browser_share();
+    gallery.then_i_read_browser_share();
+}
+
+pub(super) fn plan_mix<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_plan_mix();
+    gallery.then_i_read_plan_mix();
+}
+
+pub(super) fn regional_revenue<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_regional_revenue();
+    gallery.then_i_read_regional_revenue();
+}
+
+pub(super) fn product_score<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_product_score();
+    gallery.then_i_read_product_score();
+}
+
+pub(super) fn alpha_vs_beta<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_alpha_vs_beta();
+    gallery.then_i_read_alpha_vs_beta();
+}
+
+pub(super) fn review_grades<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_review_grades();
+    gallery.then_i_read_review_grades();
+}
+
+pub(super) fn beta_profile<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_inspect_beta_profile();
+    gallery.then_i_read_beta_profile();
+}
+
+pub(super) fn radar_grid_colors<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_compare_the_radar_grids_in_both_appearances();
+    gallery.then_each_grid_uses_its_theme_color();
 }

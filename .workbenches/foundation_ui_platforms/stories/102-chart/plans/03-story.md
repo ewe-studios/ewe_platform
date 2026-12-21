@@ -118,3 +118,52 @@ On May 16 Desktop reads 338 and Mobile reads 169. [Point at that date](../featur
 4. Add optional area strokes and fill opacity. Keep existing charts unchanged unless they request those styles.
 5. Add an optional shared date guide. Show both dots and both readings without summing them.
 6. Check local and signed desktop behavior. Keep the editable visits preview independent.
+
+## Round charts on 21 December 2026
+
+Use the [opening pair](../../../design/explorer-review/reference/light/13-chart.jpg),
+[lower pair](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
+and [measurements](../checks/04-acceptance/visuals.md#2-round-charts).
+The [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L550-L685)
+specifies each [input table](../checks/04-acceptance/values.md#traffic-sources).
+The [sector renderer](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/pie_chart.rs)
+defines the pointer and label behavior.
+
+1. Reproduce the substituted weights in Traffic Sources, Browser Share, Plan Mix and Revenue by Region.
+2. Use all 19 source values. Keep accessible names and each chart's existing reading order.
+3. Apply the blue shade sequence, the three legend lists and the label positions from the references.
+4. Center the browser leader and keep the other centers empty. Separate plan sectors by 0.04 radians.
+5. Allow these charts to select a sector under the pointer. Display the exact quantity and its percentage.
+6. Check all four examples in both desktop modes. Retain keyboard inspection and Replay.
+
+## Radar charts on 21 December 2026
+
+Compare the [four cards](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
+and [second view](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+with the [twelve scores](../checks/04-acceptance/values.md#product-scores)
+and [spoke examples](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade).
+Use the [Kit cards](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L686-L802),
+[original scores](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/product-scores.json)
+and [drawing and inspection rules](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/radar_chart.rs).
+
+1. Check the current plots against the six clockwise dimensions and both products.
+2. Keep the supplied values independent of the editable preview. Use 100 as the maximum.
+3. Show four grid rings, except for the five rings behind the Beta outline.
+4. Use a 64-point radius for Review Grades. Place each grade four points below its name.
+5. Support the Kit colors, fills and labels through optional radar drawing settings. Keep existing defaults.
+6. Select the nearest spoke by angle. Show both product readings together on Alpha vs Beta.
+7. Verify captions, score positions, keyboard inspection, pointer readings and preview independence in both desktop modes.
+
+## Radar grid colors on 21 December 2026
+
+Use [the radar reference](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+The [light grid](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L28)
+uses [neutral 200](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L346).
+The [dark grid](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L236)
+uses [neutral 800](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L400).
+Both use 60 percent opacity.
+
+1. Read the actual stroke colors for every ring and spoke in all four cards.
+2. Use the Explorer theme control to change appearance. Repeat the readings in the new appearance.
+3. Apply the appearance color only to the grid. Keep each product stroke and fill unchanged.
+4. Check the same observations in local and signed desktop modes.

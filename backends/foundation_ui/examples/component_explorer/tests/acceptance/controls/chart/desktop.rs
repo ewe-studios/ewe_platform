@@ -68,6 +68,15 @@ macro_rules! annual_reports {
 macro_rules! chart_examples {
     ($server:literal) => {
         register_case!($server, Default, chart_card_heights, chart_card_heights);
+        register_case!($server, Kit, traffic_sources, traffic_sources);
+        register_case!($server, Kit, browser_share, browser_share);
+        register_case!($server, Kit, plan_mix, plan_mix);
+        register_case!($server, Kit, regional_revenue, regional_revenue);
+        register_case!($server, Kit, radar_grid_colors, radar_grid_colors);
+        register_case!($server, Kit, beta_profile, beta_profile);
+        register_case!($server, Kit, review_grades, review_grades);
+        register_case!($server, Kit, alpha_vs_beta, alpha_vs_beta);
+        register_case!($server, Kit, product_score, product_score);
         register_case!($server, Kit, visitors_series, visitors_series);
         register_case!($server, Kit, visitors_guide, visitors_guide);
         register_case!($server, Kit, visitors_guide_april_first, visitors_guide_april_first);
@@ -123,7 +132,7 @@ macro_rules! chart_examples {
         chart_guides!($server, flows_2024, Example::Annual(AnnualReport::Year2024));
 
         register_case!($server, Default, signed_adjustment, signed_bar_reports_the_negative_adjustment);
-        register_case!($server, Default, radar_week_names, radar_summary_names_both_weeks);
+        register_case!($server, Default, radar_week_names, radar_summary_names_both_profiles);
 
         annual_reports!(
             $server,

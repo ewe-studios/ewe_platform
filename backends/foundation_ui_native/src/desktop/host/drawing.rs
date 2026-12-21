@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit};
+use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark};
 use gpui::{
     canvas, point, rgba, Bounds, Context, Div, IntoElement, ParentElement, PathBuilder, Pixels,
     Point, Stateful, StatefulInteractiveElement, Styled,
@@ -12,6 +12,7 @@ use super::{DesktopNode, Surface};
 
 mod entrance;
 mod guide;
+mod sector;
 pub(super) use guide::prune;
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 
@@ -42,7 +43,8 @@ pub(super) fn render(
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
-    let tint = drawing_tint(node, surface, dark);
+    let tint = drawing_tint(node, surface, dark, "drawing-color");
+    let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
     let entrance = entrance::Entrance::new(node, drawing);
     let drawing = Arc::clone(drawing);
     #[cfg(feature = "desktop-headless-tests")]
@@ -62,8 +64,9 @@ pub(super) fn render(
                 let frame = entrance
                     .as_ref()
                     .map(|animation| animation.frame(bounds, window, cx));
-                let mask = frame.as_ref().and_then(|frame| frame.mask(bounds));
-                for mark in &drawing.marks {
+                let clip = frame.as_ref().and_then(|frame| frame.mask(bounds));
+                for original in &drawing.marks {
+                    let mark = sector::highlight(original, selected.as_ref(), bounds.size.width);
                     let mut path = if mark.stroke_width > 0.0 {
                         PathBuilder::stroke(
                             bounds.size.width.min(bounds.size.height) * mark.stroke_width,
@@ -85,10 +88,8 @@ pub(super) fn render(
                     }
                     match path.build() {
                         Ok(path) => {
-                            let color = tint.map_or(mark.color, |rgb| {
-                                (rgb & 0xFFFF_FF00) | (mark.color & 0xFF)
-                            });
-                            window.with_content_mask(mask, |window| {
+                            let color = mark_color(&mark, tint, grid);
+                            window.with_content_mask(clip, |window| {
                                 window.paint_path(path, rgba(color));
                             });
                             #[cfg(feature = "desktop-headless-tests")]
@@ -99,7 +100,7 @@ pub(super) fn render(
                                         points,
                                         color: Some(color),
                                         tooltip: None,
-                                        paint_width: mask
+                                        paint_width: clip
                                             .map_or(bounds.size.width, |m| m.bounds.size.width),
                                     },
                                 );
@@ -151,8 +152,16 @@ fn record_guide(
     );
 }
 
-fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<u32> {
-    super::style::value(node, &surface.utilities, "drawing-color", dark)
+fn mark_color(mark: &DrawingMark, tint: Option<u32>, grid: Option<u32>) -> u32 {
+    if let Some(ink) = grid.filter(|_| mark.name.contains("-ring-") || mark.name.contains("-axis-"))
+    {
+        return ink;
+    }
+    tint.map_or(mark.color, |rgb| (rgb & 0xFFFF_FF00) | (mark.color & 0xFF))
+}
+
+fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool, property: &str) -> Option<u32> {
+    super::style::value(node, &surface.utilities, property, dark)
         .and_then(|color| gpui::Rgba::try_from(color).ok())
         .map(u32::from)
 }
