@@ -174,3 +174,6 @@ async fn tag_keeps_the_status_text_in_filled_and_outline_appearances() {
     assert_eq!(filled.classes(), "tag tag-warning tag-filled tag-rounded");
     assert_eq!(outline.classes(), "tag tag-warning tag-outline tag-square");
 }
+
+#[cfg(feature = "desktop-headless-tests")]
+mod carousel_motion;

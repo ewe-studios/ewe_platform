@@ -332,7 +332,7 @@ pub(super) fn points(value: &str) -> Option<Pixels> {
     signed_points(value).filter(|value| *value >= px(0.))
 }
 
-fn signed_points(value: &str) -> Option<Pixels> {
+pub(super) fn signed_points(value: &str) -> Option<Pixels> {
     value
         .strip_suffix("px")
         .or_else(|| value.strip_suffix("pt"))

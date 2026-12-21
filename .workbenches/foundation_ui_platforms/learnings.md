@@ -5,6 +5,8 @@
 The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.
 The Controlled example starts at slide 2. Only Looping wraps.
 
+The slide keeps its release position while the server processes the action. Check its position before and after the response.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.

@@ -21,6 +21,7 @@ mod headless;
 pub use headless::HeadlessDesktop;
 
 mod carousel_input;
+mod carousel_track;
 mod code_editor;
 mod collection_input;
 mod color_input;
@@ -96,6 +97,7 @@ pub struct LaunchAssets {
     exports: Exports,
     system_menus: Option<Vec<gpui::Menu>>,
     reduce_motion: bool,
+    carousel: carousel_track::Settings,
     route_history_capacity: NonZeroUsize,
     push_queue_capacity: usize,
     #[cfg(feature = "desktop-test-control")]
@@ -127,6 +129,7 @@ impl LaunchAssets {
             exports: BTreeMap::new(),
             system_menus: None,
             reduce_motion: false,
+            carousel: carousel_track::Settings::default(),
             route_history_capacity: route_history::DEFAULT_CAPACITY,
             push_queue_capacity: Pipe::<Vec<u8>>::DEFAULT_DEPTH,
             #[cfg(feature = "desktop-test-control")]
@@ -206,6 +209,27 @@ impl LaunchAssets {
         if let Some(menus) = self.system_menus.take() {
             cx.set_menus(menus);
         }
+    }
+
+    /// Set the carousel spring response. Kit uses 280 milliseconds. Zero skips animated travel.
+    #[must_use]
+    pub const fn with_carousel_response(mut self, response: std::time::Duration) -> Self {
+        self.carousel.response = response;
+        self
+    }
+
+    /// Separate wheel bursts after this quiet interval. Kit uses 28 milliseconds.
+    #[must_use]
+    pub const fn with_carousel_wheel_interval(mut self, quiet: std::time::Duration) -> Self {
+        self.carousel.quiet = quiet;
+        self
+    }
+
+    /// Set the distance before a drag locks to one axis. Kit uses two logical pixels.
+    #[must_use]
+    pub const fn with_carousel_drag_lock(mut self, pixels: u16) -> Self {
+        self.carousel.drag_lock = pixels;
+        self
     }
 
     /// Set the application's initial preference for reduced motion.
@@ -604,6 +628,7 @@ where
                                 cx,
                             );
                             surface.update(cx, |surface, cx| {
+                                surface.carousel_tracks.settings = launch.carousel;
                                 surface.external_links = launch.external_links.clone();
                                 surface.exports = launch.exports.clone();
                                 surface.open_link =
@@ -784,6 +809,7 @@ struct Surface {
     viewport_restore: BTreeMap<u32, viewport::Restore>,
     viewport_jumps: BTreeMap<String, usize>,
     viewport_requests: BTreeMap<u32, foundation_ui::shared::rows::VirtualListViewport>,
+    carousel_tracks: carousel_track::Tracks,
     carousel_swipe: Option<carousel_input::Swipe>,
     slider_drag: Option<(ButtonFocusKey, SliderDrag)>,
     divider_drag: Option<layout_input::DividerGesture>,
@@ -870,6 +896,7 @@ impl Surface {
             viewport_restore: BTreeMap::new(),
             viewport_jumps: BTreeMap::new(),
             viewport_requests: BTreeMap::new(),
+            carousel_tracks: carousel_track::Tracks::default(),
             carousel_swipe: None,
             slider_drag: None,
             divider_drag: None,
@@ -1842,6 +1869,8 @@ impl Render for Surface {
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.disclosures.update(self.view.root(), window, cx);
+        self.carousel_tracks
+            .update(self.view.root(), self.pending, window, cx);
         // Keep the window preference when a route has no appearance control.
         match style::value(
             self.view.root(),
@@ -3635,6 +3664,10 @@ fn element_content(
     } else {
         view
     };
+    if super::keyboard::has_class(node, "carousel-viewport") {
+        return carousel_track::viewport(view, node, surface, viewport, direction, cx);
+    }
+    let view = carousel_track::place(view, node, surface, viewport);
     let mut view = carousel_input::attach(view, node, cx);
     if super::keyboard::has_class(node, "pressable") {
         view = interactive::pressable(view, node, surface, cx);
@@ -4169,6 +4202,7 @@ fn collect_button_keys(
             && node
                 .drawing()
                 .is_some_and(|drawing| !drawing.marks.is_empty()))
+            || super::keyboard::has_class(node, "carousel-viewport")
             || super::keyboard::has_class(node, "pressable")
             || matches!(node.kind(), NodeKind::SUBMIT_BUTTON | NodeKind::RADIO)
             || (matches!(node.kind(), NodeKind::BUTTON | NodeKind::CANCEL_BUTTON)

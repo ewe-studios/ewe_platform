@@ -870,3 +870,7 @@ All Calendar checks pass. Both desktop clients connect to the same server. The M
 ## 204 · active
 
 The three plans include both Kit pages and the Vertical capture. Workers implement the six groups, input and acceptance tests.
+
+## 205 · active
+
+The native controls pass all motion checks. Continue the gallery checks in both modes.

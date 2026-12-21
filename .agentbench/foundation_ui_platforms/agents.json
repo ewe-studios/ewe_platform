@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1139,
+  "revision": 1141,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1000,9 +1000,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/accordion_motion handles carousel-host on the Mac for issues 2639 and 2349.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -1068,7 +1068,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 204,
+    "revision": 205,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1109,9 +1109,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 525,
-    "last_event": 229,
-    "reviewed_through": 229,
+    "sequence": 526,
+    "last_event": 230,
+    "reviewed_through": 230,
     "remaining_work": "ready",
     "events": []
   }

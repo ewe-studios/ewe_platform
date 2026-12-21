@@ -310,6 +310,8 @@ impl Watch {
                                     );
                                     let previous = old.read(cx);
                                     surface.image_paths.clone_from(&previous.image_paths);
+                                    surface.carousel_tracks.settings =
+                                        previous.carousel_tracks.settings;
                                     surface.external_links.clone_from(&previous.external_links);
                                     surface.exports.clone_from(&previous.exports);
                                     surface.open_link.clone_from(&previous.open_link);

@@ -218,6 +218,7 @@ impl HeadlessDesktop {
             utilities,
         );
         host.0.update(|surface, _, _| {
+            surface.carousel_tracks.settings = launch.carousel;
             surface.external_links = launch.external_links.clone();
             surface.exports = launch.exports.clone();
         });

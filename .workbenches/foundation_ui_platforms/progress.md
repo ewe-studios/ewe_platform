@@ -5,6 +5,8 @@
 The [Carousel audit](stories/101-carousel/plans/03-story.md#desktop-audit-for-issue-2639) covers all six groups.
 Three workers address the gallery, shared controls and checks for issues 2639 and 2349.
 
+On 21 December, all 87 native and 51 shared checks pass. The gallery and live comparison checks continue.
+
 ## Calendar desktop on 20 December 2026
 
 The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.
