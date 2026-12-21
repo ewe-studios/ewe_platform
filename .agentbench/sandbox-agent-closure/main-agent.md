@@ -422,3 +422,7 @@ Both Linux operator dependency checks pass. The Windows simulation and strict li
 ## 102 · active
 
 Specifications 77 and 83 pass all active features. Specification 92 awaits hosted checks, key services and dependency fixes. Specification 100 awaits hosted accounts, recovery, physical Windows and offsite access. The branch contains the reviewed fixes in pull request #2761. Keep the existing worktree and its separate local fixture edit.
+
+## 103 · active
+
+Windows guest readiness passes. The provider worker repairs nested locks. The deployment worker checks existing sessions. The host worker checks Dark Tower.

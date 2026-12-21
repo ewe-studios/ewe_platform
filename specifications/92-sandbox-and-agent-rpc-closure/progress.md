@@ -1,6 +1,6 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-**Current status, 20 December 2026.** See the [acceptance review and open gates](acceptance.md).
+**Current status, 21 December 2026.** See the [acceptance review and open gates](acceptance.md).
 
 _Historical checkpoint: 29 November 2026._
 
@@ -3355,7 +3355,14 @@ The new probe runs Windows PowerShell explicitly and returns one status byte.
 The host checks that byte before it accepts a provisioning result.
 The focused integration test passes on Apple Silicon. It checks both shell modes and the connection error.
 Strict lint also passes for the integration fixture.
-The repair dispatch waits in the hosted queue. Read-only manifest checks verify that both Windows image layers exist.
+Read-only manifest checks verify that both Windows image layers exist.
+The repair run on commit `018ff716b` passes on 20 December 2026.
+The guest reaches readiness and accepts the source checkout.
+The configured native version check, JSON Schema package checks, and Vulkan example build pass.
+Across 48 result groups, the tests report 1,672 passes, zero failures and eight ignored tests.
+The workflow collects logs and shuts down the guest.
+The full Windows sandbox matrix remains a separate gate.
+[Passing guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608)
 [Windows repair run](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496) · [Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747) · [Windows guest workflow](../../.github/workflows/platform-vms.yaml)
 
 ### MiniJinja update compatibility
@@ -3372,3 +3379,17 @@ The AgentRPC simulation and sandbox Worker lock files also resolve with the shar
 The 3.1 candidate fails to compile the packager's generic render call.
 The wider Cargo updater and audit remain open under #447.
 [MiniJinja issue #2764](https://github.com/ewe-studios/ewe_platform/issues/2764) · [Workspace issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Complete nested lock check on 21 December 2026
+
+The Plan job on pull request #2761 passes package selection and Firecracker source preparation.
+The nested lock gate fails on the Cloudflare sandbox demo with Cargo status 101.
+Commit `2eae6e0ed` adds a direct SHA-2 dependency to `foundation_deployment_cloudflare`.
+The demo lock lacks this dependency edge.
+
+The corrected lock adds `sha2 0.11.3` to the package's dependency list. All package versions stay the same.
+On Apple Silicon, all 46 tracked nested Cargo metadata checks pass with `--locked` and offline resolution.
+The existing `foundation-ci sandbox-prepare-firecracker` and `foundation-ci check-lockfiles` tasks pass with the shared Cargo cache.
+The root workspace lock stays unchanged.
+The full master audit remains pending.
+[Failed Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) · [Issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788) · [Full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818)

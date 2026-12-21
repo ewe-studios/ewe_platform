@@ -23,3 +23,13 @@ Evidence: .workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md
 The release lock, Wasmtime, MiniJinja, registrar, operator workflow and Windows readiness checks pass locally. The hosted runs, credentialed checks and outstanding high-severity issues keep acceptance open.
 
 Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
+
+## 4 · active
+
+The owner requests continued verification. Check the current hosted results and resume available work for specification 92.
+
+## 5 · blocked
+
+The Windows guest passes at 018ff716b. The Cloudflare example lock repair passes all 46 local checks. The full master and hosted dependency checks remain open.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md

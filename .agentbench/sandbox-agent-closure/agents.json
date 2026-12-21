@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 497,
+  "revision": 502,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1956,7 +1956,7 @@
       "role": "worker",
       "assignment": "Complete specification 92 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.",
       "status": "blocked",
-      "revision": 3,
+      "revision": 5,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1978,8 +1978,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Complete specification 100 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.",
-      "status": "blocked",
-      "revision": 2,
+      "status": "active",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1992,8 +1992,29 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex",
-      "blocker": "specifications/100-sandbox-hosts-and-deployment/progress.md"
+      "harness": "codex"
+    },
+    "host_availability": {
+      "name": "host_availability",
+      "record": "workers/host_availability.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Dark Tower availability for the approved physical Windows and offsite checks in specification 100. Preserve the network configuration.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -2008,11 +2029,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 147,
-    "last_event": 92,
+    "sequence": 148,
+    "last_event": 93,
     "reviewed_through": 92,
-    "remaining_work": "blocked",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 93,
+        "name": "acceptance_92",
+        "status": "blocked",
+        "record": ".agentbench/sandbox-agent-closure/workers/acceptance_92.md",
+        "outcome": "specifications/92-sandbox-and-agent-rpc-closure/acceptance.md",
+        "revision": 5
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
@@ -2021,7 +2051,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 102,
+    "revision": 103,
     "resume_required": true,
     "pending": false,
     "history": [

@@ -2217,7 +2217,8 @@ OpenSSH starts before the guest selects PowerShell 7.
 Start Windows PowerShell explicitly for the readiness command.
 PowerShell 7 can reduce a child process exit status to 0 or 1.
 Read a checked status byte for the three provisioning states. Preserve connection failures as errors.
-The local fixture verifies the host task. A hosted guest still needs to verify the real shell transition.
+The local fixture verifies the host task. The hosted guest then passes readiness, package checks, and shutdown.
+[Passing guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608)
 [Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747)
 
 ## MiniJinja uses owned templates without the loader flag
@@ -2233,3 +2234,11 @@ The packager still uses the 2.21 rendering interface.
 The current registrar has no Cargo feature named `testing`.
 Use the default feature set. The nine focused supervision tests pass with it.
 [Verification command issue #2765](https://github.com/ewe-studios/ewe_platform/issues/2765)
+
+## Check every nested lock after a shared dependency change
+
+The Plan task stops at the first stale nested lock.
+After repairing one edge, check all the tracked locks with the same full metadata command.
+The Cloudflare demo and linked Linux operator use different lock files.
+Both must record the direct dependency of the Cloudflare deployment library.
+[Demo lock issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788)

@@ -1,5 +1,14 @@
 # Closure progress
 
+## Acceptance operations on 21 December 2026
+
+| Assignment | Operation | Result | Next check |
+| --- | --- | --- | --- |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check the Windows guest at `018ff716b`. | The [hosted Windows guest](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608) passes. | Keep physical client verification separate. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check nested lock files at `ebcc2d45f`. | The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) stops at the Cloudflare sandbox example. | All 46 local checks pass for [#2788](https://github.com/ewe-studios/ewe_platform/issues/2788). |
+| [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | Verify the protected update. |
+| [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | The host worker checks the configured connections. | Confirm the physical host and network path. |
+
 ## Acceptance operations on 20 December 2026
 
 Pull requests [#2722](https://github.com/ewe-studios/ewe_platform/pull/2722) and [#2753](https://github.com/ewe-studios/ewe_platform/pull/2753) merge into master.

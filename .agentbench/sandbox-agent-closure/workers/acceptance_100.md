@@ -17,3 +17,7 @@ The worker reviews specification 100 against master f1a744278. The earlier assig
 Local checks pass for route readiness, saved aliases, the central Worker client and database row counts. Hosted account coverage, an authenticated update, hosted recovery, Windows and offsite access remain open. Feature 08 stays deferred.
 
 Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md
+
+## 3 · active
+
+The owner requests continued verification. Check the current hosted results and resume available work for specification 100.

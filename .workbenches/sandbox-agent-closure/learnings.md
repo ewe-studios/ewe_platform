@@ -1,5 +1,11 @@
 # Verification findings
 
+## Nested lock files on 21 December 2026
+
+The linked operator and Cloudflare example use separate lock files.
+A direct dependency change requires each affected lock file to record the new dependency.
+The hosted Windows guest verifies the startup command. The physical Windows client requires a separate check.
+
 ## Local product and database checks on 20 December 2026
 
 A missing file produces a typed error when the client reads the stream.
