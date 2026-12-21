@@ -530,3 +530,7 @@ Worker doctor_scope starts the root Cargo security update for alert 299. GitHub 
 ## 129 · active
 
 Root Cargo security run 50902885784 fails on four packages. Worker doctor_scope records evidence in 1fa61d2d8. Worker fix_doctor confirms that current stable Deno and libsql releases retain these constraints. Keep issue 447 open. Check dependency changes before another retry. Audit 50887156858 remains pending. Earlier Linux failures include issues 2542 and 2908. Windows reproduces issue 1500. Dark Tower remains unavailable. Keep external checks pending.
+
+## 130 · active
+
+Worker doctor_scope checks 47 Cargo lock files at 9555e3626. Only the workspace lock lists Hickory. Sandbox release features exclude the optional embedded Deno runtime. This check covers manifests and locks only. Pull request 2910 includes all three records. Issue 447 stays open. Worker fix_doctor confirms that audit 50887156858 remains fourth. Earlier Windows job 157080642503 repeats the browser timeout from issue 2905. Dark Tower remains unavailable. Keep external checks pending.
