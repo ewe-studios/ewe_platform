@@ -5,6 +5,11 @@
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
 Both modes reject the hidden card. The [verification record](stories/101-carousel/checks/04-acceptance/hidden-card.md) describes the checks.
 
+## Component plan review on 21 December 2026
+
+The [Avatar plan](stories/99-avatar/plans/03-story.md) records the completed desktop comparison. Acceptance test corrections remain open.
+The [Combobox](stories/16-combobox/plans/03-story.md) and [DescriptionList](stories/50-description-list/plans/03-story.md) plans use the 20 December approval. Both need desktop verification.
+
 ## Carousel desktop on 20 December 2026
 
 The [Carousel audit](stories/101-carousel/plans/03-story.md#desktop-audit-for-issue-2639) covers all six groups.
