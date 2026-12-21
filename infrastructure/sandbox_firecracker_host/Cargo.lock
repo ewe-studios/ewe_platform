@@ -1941,7 +1941,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_cache"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -1955,7 +1955,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_certificates"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -1969,7 +1969,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_data"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -1983,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_devices"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -1997,7 +1997,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_dns"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",

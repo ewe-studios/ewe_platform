@@ -80,11 +80,11 @@ foundation_cloudflare_ai = { path = "../ai", version = "0.3.0", optional = true 
 foundation_cloudflare_analytics = { path = "../analytics", version = "0.3.0", optional = true }
 foundation_cloudflare_apps = { path = "../apps", version = "0.3.0", optional = true }
 foundation_cloudflare_billing = { path = "../billing", version = "0.3.0", optional = true }
-foundation_cloudflare_cache = { path = "../cache", version = "0.2.0", optional = true }
-foundation_cloudflare_certificates = { path = "../certificates", version = "0.2.0", optional = true }
-foundation_cloudflare_data = { path = "../data", version = "0.2.0", optional = true }
-foundation_cloudflare_devices = { path = "../devices", version = "0.2.0", optional = true }
-foundation_cloudflare_dns = { path = "../dns", version = "0.2.0", optional = true }
+foundation_cloudflare_cache = { path = "../cache", version = "0.3.0", optional = true }
+foundation_cloudflare_certificates = { path = "../certificates", version = "0.3.0", optional = true }
+foundation_cloudflare_data = { path = "../data", version = "0.3.0", optional = true }
+foundation_cloudflare_devices = { path = "../devices", version = "0.3.0", optional = true }
+foundation_cloudflare_dns = { path = "../dns", version = "0.3.0", optional = true }
 foundation_cloudflare_domains = { path = "../domains", version = "0.2.0", optional = true }
 foundation_cloudflare_email = { path = "../email", version = "0.2.0", optional = true }
 foundation_cloudflare_entitlements = { path = "../entitlements", version = "0.2.0", optional = true }
