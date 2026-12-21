@@ -593,3 +593,65 @@ The compact 2025 cost caption intersects the operating expense amount.
 4. For #2885, measure all label intersections. Abbreviate crowded names before shortening any number.
 5. Keep every line, the original category and amount, and the node geometry. Retain the complete account name on hover.
 6. Repeat the compact checks after Replay. Compare both desktop modes and the captured images.
+7. Measure each column against [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) in both annual statements.
+   Use the wide local and signed images under `chart-labels-2881/proof`.
+   If each column sits at least four points too high, adjust the spaces before and after the plot.
+   Keep their total at 15 points. Preserve the 264-point plot and footer positions.
+   Check the plot top from the card edge in both modes. Keep node positions within the plot unchanged.
+
+### Draw the grid behind bars and candles (#2882)
+
+Use the original Kit sources at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+Compare the [regional bars and stacks](../../../design/explorer-review/reference/light/13-chart-page5.jpg),
+[solid bars](../../../design/explorer-review/reference/light/13-chart-page6.jpg),
+[gradient bars](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+and [candles](../../../design/explorer-review/reference/light/13-chart-page16.jpg).
+The native comparison shows missing dashed lines in these plots.
+
+1. Read `crates/component/src/chart/bar_chart.rs` lines 911 to 929 for grid placement.
+2. Read `candlestick_chart.rs` lines 375 to 382 and `crates/story/src/stories/chart_story/stacked_bar_chart.rs` lines 95 to 101.
+3. Draw four dashed lines behind each plot. Each dash spans four points. Each gap spans two points.
+4. Align the solid axis with the bar origin. Turn the rules for horizontal bars.
+5. Replace the fourth dashed line with the cash zero axis at three quarters of the height. Omit the negative boundary.
+6. Check the painted lines in the local and signed desktop. Preserve the direction of each bar and the candle labels.
+
+### Restore the marks and labels from the native review (#2881, #2882, #2883)
+
+Compare the Kit image on the left with the Mac capture at `06eaddc68` on the right.
+
+- Deploys (`../checks/04-acceptance/native/light-15.png`) and [view 12](../../../design/explorer-review/reference/light/13-chart-page12.jpg) show twelve dark dots. Keep the eight-point diameter in both directions.
+- Intraday Price (`../checks/04-acceptance/native/light-17.png`) and [view 14](../../../design/explorer-review/reference/light/13-chart-page14.jpg) show one thin line. Remove permanent point marks and banding.
+- Monthly Revenue (`../checks/04-acceptance/native/light-06.png`) and [view 4](../../../design/explorer-review/reference/light/13-chart-page4.jpg) show six months and three money labels.
+- Signups (`../checks/04-acceptance/native/light-07.png`) and [view 5](../../../design/explorer-review/reference/light/13-chart-page5.jpg) show twelve months and twelve counts.
+
+Use [the approved examples](../features/03-story.md) and [tables](../checks/04-acceptance/values.md).
+Kit uses LineDots, AreaInProgress, Bar and BarRounded in chart_story.rs.
+
+1. Measure mark bounds, ink, axes, tick text and note positions through the desktop driver.
+2. Compare the saved results in the named outcome steps. Show the differences before changing the product.
+3. Use the shared point and grid options. Preserve all timestamps, guides, monthly values and Replay.
+4. Keep Intraday Price at 312 of 391 minutes. Keep the price domain from 146.725 to 150.
+5. Restore the blue columns, matching grids and rising or falling icons. Reserve the footer space shown in Kit.
+6. Verify the two desktop modes and compare fresh Mac captures with the references.
+
+#### Compare Active Subscriptions and Deploys together
+
+[View 12](../../../design/explorer-review/reference/light/13-chart-page12.jpg) shows their shared axis.
+The native comparison (`../checks/04-acceptance/native/light-15.png`) shows the inset and the solid grid.
+Use the approved values in [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics).
+Check all 23 corners, including the twelve month ends. Check each horizontal move before each vertical change.
+Use a two-point stroke. Preserve the Kit colors. Check the plotted endpoints, dashed grid and both caption lines.
+Use the shared drawing options for these examples. Keep the defaults on unrelated lines.
+
+### Verify the area outline (#2880)
+
+Compare the [Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) and [Intraday Price](../../../design/explorer-review/reference/light/13-chart-page14.jpg) outlines.
+The Kit sets a one-point stroke in `crates/base/src/plot/shape/area.rs`, line 92.
+Read the width passed to the native path builder. Check both Visitors curves in each theme.
+
+#### Correct the last month and both endpoints (#2882)
+
+The first combined capture (`../checks/04-acceptance/native/combined-15.png`) shows December on two lines.
+Reserve a whole label at both outer edges. Keep all twelve tick centers on the same scale.
+The dot projection uses a clipped polygon. Restore the center from the unaffected axes before setting its eight-point diameter.
+Compare both endpoints with the line and measure the December label height. Verify both paths.

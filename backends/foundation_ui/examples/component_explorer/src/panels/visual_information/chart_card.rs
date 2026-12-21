@@ -214,3 +214,83 @@ pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) 
     sample.children = body.children;
     foundation_ui_runtime::html! {<Stack id="chart-stacked-card" class="explorer-chart-case">{sample}</Stack>}
 }
+
+/// Keep axis labels in the plot inset and away from the hover surface.
+pub(super) fn labelled_bars(
+    key: &str,
+    title: &str,
+    mut sample: Html,
+    months: [&str; 12],
+    signups: Option<&[i64; 12]>,
+) -> Html {
+    let caption = caption(key, title, None);
+    let id = format!("chart-{key}");
+    let drawing = take_plot(&mut sample, "264");
+    let (icon, tint) = if signups.is_some() {
+        (
+            "/explorer-media/trending-down.svg",
+            "decorative-icon icon-tint visitor-danger",
+        )
+    } else {
+        (
+            "/explorer-media/trending-up.svg",
+            "decorative-icon icon-tint month-rise",
+        )
+    };
+    let labels = bar_labels(&id, months, signups);
+    let body = foundation_ui_runtime::html! {
+        <Stack>
+          <Text id={format!("{id}-heading")} class="chart-card-title">{title.to_owned()}</Text>
+          <Text id={format!("{id}-period")} class="chart-card-note">{caption.period.to_owned()}</Text>
+          <Stack class="solid-field metric-plot">{drawing}{labels}</Stack>
+          <Stack class="metric-trend"/>
+          <Stack axis="horizontal" spacing="6" align="center">
+            <Text id={format!("{id}-finding")} class="chart-card-finding">{caption.finding.to_owned()}</Text>
+            <Image id={format!("{id}-trend")} class={tint} source={icon} width="16" height="16"/>
+          </Stack>
+          <Stack class="metric-note"/>
+          <Text id={format!("{id}-note")} class="chart-card-note">{caption.note.to_owned()}</Text>
+          <Stack class="chart-readings">{sample.children}</Stack>
+        </Stack>
+    };
+    sample.children = body.children;
+    let sample = super::sample_actions::with_class(sample, "chart-body");
+    foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case">{sample}</Stack>}
+}
+
+fn bar_labels(id: &str, months: [&str; 12], signups: Option<&[i64; 12]>) -> Html {
+    let axis=signups.is_none().then(||{
+        let amounts=["$100K","$50K","$0"].into_iter().enumerate().map(|(i,value)|{
+            foundation_ui_runtime::html!{<Text id={format!("{id}-money-{i}")} class="solid-category solid-end">{value.to_owned()}</Text>}
+        }).collect::<Vec<_>>();
+        foundation_ui_runtime::html!{<Stack class="metric-money">{amounts}</Stack>}
+    });
+    let ticks=months.into_iter().enumerate().map(|(i,month)|{
+        let label=(signups.is_some() || matches!(i,0|2|4|7|9|11)).then(||{
+            foundation_ui_runtime::html!{<Text id={format!("{id}-month-{i}")} class="solid-category solid-center">{month.to_owned()}</Text>}
+        });
+        foundation_ui_runtime::html!{<Stack class="solid-column">{label}</Stack>}
+    }).collect::<Vec<_>>();
+    let counts=signups.map(|values|{
+        let cells=values.iter().enumerate().map(|(i,amount)|{
+            let count=u16::try_from(*amount).expect("A monthly signup count fits in sixteen bits");
+            let extent=format!("{}%",f32::from(count)*100./800.);
+            foundation_ui_runtime::html!{
+              <Stack class="solid-column solid-trailing" align="center">
+                <Text id={format!("{id}-amount-{i}")} class={format!("solid-value draw-with-{id}-plot")}>{amount.to_string()}</Text>
+                <Stack height={extent}/>
+              </Stack>
+            }
+        }).collect::<Vec<_>>();
+        foundation_ui_runtime::html!{<Stack height="208" axis="horizontal" width="100%">{cells}</Stack>}
+    });
+    foundation_ui_runtime::html! {
+        <Stack class="solid-overlay" axis="horizontal">
+            {axis}
+            <Stack class="solid-column">
+                <Stack height="244" class="solid-trailing">{counts}</Stack>
+                <Stack axis="horizontal">{ticks}</Stack>
+            </Stack>
+        </Stack>
+    }
+}

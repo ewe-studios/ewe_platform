@@ -279,6 +279,7 @@ pub(crate) struct GallerySteps<D> {
     daily: Option<super::protocol::DailyVisits>,
     visitor_guide: Option<super::protocol::VisitorGuide>,
     family: Option<(Example, super::protocol::FamilyPlayback)>,
+    grids: Vec<super::protocol::GridReading>,
     playback: Option<replay::Playback>,
     opening: Option<super::protocol::Opening>,
     result: Option<String>,
@@ -330,6 +331,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             initial_dark: None,
             visitor_guide: None,
             family: None,
+            grids: Vec::new(),
             playback: None,
             opening: None,
             result: None,
@@ -634,6 +636,60 @@ impl<D: ChartPanel> GallerySteps<D> {
                 assert!(matches!(card.note_weight, None | Some(400)), "{title}");
                 assert_eq!(card.ink.as_deref(), Some(ink), "{title}");
                 assert_eq!(card.muted.as_deref(), Some(muted), "{title}");
+            }
+        }
+    }
+}
+
+impl<D: ChartPanel> GallerySteps<D> {
+    pub(super) fn when_i_read_the_bar_and_candle_grids(&mut self) {
+        self.grids = self
+            .gallery
+            .grid_readings()
+            .expect("Read rules on bars and candles");
+    }
+    pub(super) fn then_the_grid_marks_each_quarter_with_dashes(&self) {
+        assert_eq!(self.grids.len(), 17);
+        for grid in &self.grids {
+            let expected = (grid.span / 6.).ceil();
+            let dashed: Vec<_> = grid.lines.iter().filter(|(_, count)| *count > 1).collect();
+            assert_eq!(
+                dashed.len(),
+                if grid.example == Example::NegativeBar {
+                    3
+                } else {
+                    4
+                },
+                "{grid:?}"
+            );
+            for (_, count) in dashed {
+                let marks = u16::try_from(*count).expect("Count dashes across the plot");
+                assert!((f32::from(marks) - expected).abs() <= 1., "{grid:?}");
+            }
+        }
+    }
+    pub(super) fn then_each_axis_meets_the_origin(&self) {
+        for grid in &self.grids {
+            let origin = match grid.example {
+                Example::BarFromTop
+                | Example::BarFromLeft
+                | Example::GradientBarFromTop
+                | Example::GradientBarFromLeft => 0,
+                Example::NegativeBar => 3,
+                _ => 4,
+            };
+            for index in 0_u16..=4 {
+                if index == 4 && grid.example == Example::NegativeBar {
+                    continue;
+                }
+                let wanted = grid.extent * f32::from(index) / 4.;
+                assert!(
+                    grid.lines
+                        .iter()
+                        .any(|(position, count)| (*position - wanted).abs() <= 1.1
+                            && (*count == 1) == (index == origin)),
+                    "{index} {grid:?}"
+                );
             }
         }
     }

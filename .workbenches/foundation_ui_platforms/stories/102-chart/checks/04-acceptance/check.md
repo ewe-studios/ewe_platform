@@ -480,3 +480,65 @@ The reference has crowded 2025 labels at Cost Of Revenues and Operating Income.
 The separate #2885 comparison detects collisions in both years at 246 points.
 At this width the side allowance can also shorten percentages. The layout keeps the reference node positions.
 The checks for bounds and complete footers do not prove that every internal caption avoids every other caption.
+
+### Compare the plot position for both income statements (#2883)
+
+Compare [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg) with the wide light images.
+The first integrated image ends in `Chart-05.png` under `chart-labels-2881/proof`.
+The local and signed images match.
+Use the center of each node rectangle. Compare the median difference for each column, from left to right.
+
+| Year | Column 1 | Column 2 | Column 3 | Column 4 | Column 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2025 | 4.375 | 4.5 | 4.375 | 5 | 4.5 |
+| 2024 | 4.125 | 4.5 | 4.125 | 4.75 | 4.5 |
+
+Values are points above the reference before the spacing correction.
+Both desktop modes report a plot top of 65 points from the card edge.
+Check 70 points after the change. Keep the plot height at 264 points.
+The headline and note start at 338 and 361 points. Preserve both positions.
+
+### Bar and candle grids (#2882)
+
+Run `bar_and_candle_grids` in each desktop mode.
+The driver reads the painted lines in 17 visible plots. It turns the measurement axis for sideways bars.
+The example checks the four quarter positions and the solid origin.
+For Net Cash Flow the solid zero axis replaces the fourth dashed line.
+Compare [the original grid settings](../../plans/03-story.md#draw-the-grid-behind-bars-and-candles-2882) with the reference images.
+Before the fix, both modes reported no lines on the regional plot at 384.5 by 210 points.
+After the fix, the local and in-process server desktops each passed the checks for all 17 plots.
+Both modes also passed `cash_flow_at_both_widths`, `replay_candles` and `replay_amounts`.
+These checks cover the zero line in both themes and Replay for candles and bars from the left.
+The eight passing examples measure the headless desktop. They do not prove a full image match.
+
+#### Monthly labels and plotted lines (#2881, #2882, #2883)
+
+Use both desktop modes for these checks. The reference is the [monthly table](values.md#monthly-metrics).
+The [Intraday Price table](values.md#intraday-prices) specifies each minute.
+
+- `monthly_subscriptions` compares all twelve values and eleven horizontal moves. Each vertical move follows its horizontal move.
+- `monthly_deploys` measures twelve markers. Each marker spans eight points on each axis.
+- Both lines use a two-point stroke. The checks count four dashed grid rows and a solid baseline.
+- `intraday_prices` checks each price and the unfilled last part of the session. The last guide shows 150 at 14:41.
+- `revenue_scale` and `signup_corners` compare the axis captions, values, footer spacing, bar heights and corner radii.
+
+Before the correction, both modes painted twelve Deploys markers wider than their height.
+Each marker measured 18.46 by 11.52 points. The first Intraday Price view showed 312 permanent markers.
+The first replacement kept an endpoint error. The projected December marker sat over four points inside the line end.
+The checks read the center of each marker and the guide. They also measure the December label height.
+A second defect shortened the January Signups bar from 114 to 103 points when the note wrapped.
+The check keeps the original 437 amount on the 800-unit scale.
+
+The original negative run failed for all five target examples in both modes.
+The first native comparison exposed the clipped outer marker. The next run caught the right hit boundary.
+Both modes pass the endpoint checks after the driver points into the visible part of each marker.
+The first pointer check still requires 09:30 and the price 148.39.
+
+Compare the Kit reference on the left with the earlier Mac capture on the right.
+Open the [Mac comparisons](native/) to see the defects before correction.
+
+- Monthly Revenue (`light-06.png`)
+- Signups (`light-07.png`)
+- Active Subscriptions and Deploys (`light-15.png`)
+- Intraday Price (`light-17.png`)
+- December label after the first correction (`combined-15.png`)

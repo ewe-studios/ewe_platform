@@ -16,12 +16,46 @@ fn compare(curve: &MonthlyCurve, name: &str, values: [f32; 12], maximum: f32, in
     {
         assert_eq!(reading, &format!("{name} · {month}: {amount}"));
         assert!(
-            (height - (0.04 + 0.92 * amount / maximum)).abs() < 0.004,
+            (height
+                - if matches!(name, "Subscriptions" | "Deploys") {
+                    (2. + 212. * amount / maximum) / 240.
+                } else {
+                    0.04 + 0.92 * amount / maximum
+                })
+            .abs()
+                < 0.004,
             "{reading} had height {height}"
         );
     }
 }
 
+pub(super) fn check_grid(grid: &[(f32, usize)], positions: [f32; 5]) {
+    assert_eq!(grid.len(), 5, "{grid:?}");
+    for (i, ((y, count), target)) in grid.iter().zip(positions).enumerate() {
+        assert!((y - target).abs() <= 1., "{grid:?}");
+        if i == 4 {
+            assert_eq!(*count, 1);
+        } else {
+            assert!(*count > 1, "{grid:?}");
+        }
+    }
+}
+fn check_stroke(line: &MonthlyCurve) {
+    assert_eq!(line.point_centers.len(), 12);
+    for (slot, center) in (0u16..).zip(&line.point_centers) {
+        assert!(
+            (center - f32::from(slot) / 11.).abs() < 0.001,
+            "Month {slot} at {center}"
+        );
+    }
+    assert!(
+        (line.last_tick_height.expect("December tick") - 14.).abs() <= 1.,
+        "{:?}",
+        line.last_tick_height
+    );
+    assert!((line.stroke.expect("Line width") - 2.).abs() < 0.05);
+    check_grid(&line.grid, [16., 71.5, 127., 182.5, 238.]);
+}
 fn check_area(curve: &MonthlyCurve, fill: u32) {
     assert_eq!(curve.fill, Some(fill));
     assert!((curve.baseline.expect("Read baseline") - 0.04).abs() < 0.004);
@@ -45,6 +79,9 @@ impl<D: ChartPanel> GallerySteps<D> {
     ) -> &MonthlyCard {
         let card = self.monthly.as_ref().expect("Inspect a monthly card");
         assert_eq!(card.title.as_deref(), Some(title));
+        if matches!(title, "Deploys" | "Active Subscriptions") {
+            assert!((card.december_x.expect("December guide") - 1.).abs() < 0.001);
+        }
         assert_eq!(card.period.as_deref(), Some(period));
         assert_eq!(card.trend.as_deref(), Some(trend));
         let icon = if trend.contains("down") {
@@ -130,7 +167,14 @@ impl<D: ChartPanel> GallerySteps<D> {
             1707.,
             0x3b82_f6ff,
         );
+        check_stroke(line);
         assert_eq!(line.vertices, 23);
+        for (n, step) in (1_u16..).zip(line.path.windows(3).step_by(2)) {
+            let x = f32::from(n) / 11.;
+            assert!((step[0].0 - (x - 1. / 11.)).abs() < 0.001);
+            assert!((step[1].0 - x).abs() < 0.001 && (step[2].0 - x).abs() < 0.001);
+            assert!((step[1].1 - step[0].1).abs() < 0.05 && step[2].1 < step[1].1);
+        }
     }
     pub(in crate::chart) fn then_i_read_deploys(&self) {
         let line = single(self.month_card(
@@ -151,6 +195,16 @@ impl<D: ChartPanel> GallerySteps<D> {
         assert!(line.vertices > 12);
         assert_eq!(line.point_sizes.len(), 12);
         assert!(line.point_sizes.iter().all(|vertices| *vertices > 4));
+        check_stroke(line);
+        assert_eq!(line.point_extents.len(), 12);
+        assert!(line.path.first().expect("January").0.abs() < 0.001);
+        assert!((line.path.last().expect("December").0 - 1.).abs() < 0.001);
+        for &(width, height) in &line.point_extents {
+            assert!(
+                (width - 8.).abs() < 0.1 && (height - 8.).abs() < 0.1,
+                "Deploys dot {width} by {height}"
+            );
+        }
         assert!(line.fill.is_none());
     }
     pub(in crate::chart) fn then_i_read_active_users(&self) {

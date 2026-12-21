@@ -94,6 +94,7 @@ impl Guides {
         let flow = super::super::super::keyboard::has_class(node, "flow-guide");
         let series = super::super::super::keyboard::has_class(node, "series-guide");
         let fade = super::super::super::keyboard::has_class(node, "area-fade");
+        let point_guides = fade || super::super::super::keyboard::has_class(node, "point-guides");
         let mut candidates = drawing
             .marks
             .iter()
@@ -114,7 +115,7 @@ impl Guides {
                     label: tip.copied().unwrap_or(source).to_owned(),
                     location: sector
                         .map(Sector::middle)
-                        .or_else(|| sample_center(&mark.commands, fade))?,
+                        .or_else(|| sample_center(&mark.commands, point_guides))?,
                     band: limit.and_then(|v| super::stack::Band::read(mark, v)),
                     radial_limit: None,
                     series,
@@ -397,6 +398,7 @@ fn measure_ink(line: Div, surface: &Surface, plot: &str, key: &'static str) -> D
                 plots.borrow_mut().insert(
                     (name, key.into()),
                     super::PaintedMark {
+                        stroke: gpui::Pixels::default(),
                         gradient: None,
                         points: vec![bounds.center()],
                         color: Some(rounded.into()),
@@ -503,14 +505,20 @@ fn collect_text<'a>(node: &'a DesktopNode, labels: &mut BTreeMap<&'a str, &'a st
     }
 }
 
-// The left or right edge can clip a hidden diamond. Its two axes still cross at the sample.
-fn sample_center(commands: &[DrawingCommand], area: bool) -> Option<[f32; 2]> {
-    if let (
-        true,
-        [DrawingCommand::Move(left), DrawingCommand::Line(top), DrawingCommand::Line(_), DrawingCommand::Line(_), DrawingCommand::Close],
-    ) = (area, commands)
-    {
-        return Some([top[0], left[1]]);
+// Clipping can hide one side of a sample. Read each coordinate on the other axis.
+fn sample_center(commands: &[DrawingCommand], point_guides: bool) -> Option<[f32; 2]> {
+    use DrawingCommand::{Close, Line, Move};
+    if point_guides {
+        match commands {
+            [Move(left), Line(top), Line(_), Line(_), Close] => return Some([top[0], left[1]]),
+            [Move(right), _, _, Line(bottom), _, _, Line(left), _, _, Line(top), _, _, Close] => {
+                return Some([
+                    f32::midpoint(top[0], bottom[0]),
+                    f32::midpoint(left[1], right[1]),
+                ])
+            }
+            _ => {}
+        }
     }
     mark_center(commands)
 }

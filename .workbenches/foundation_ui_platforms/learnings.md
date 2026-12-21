@@ -1646,3 +1646,38 @@ A flat source color hid the transition into the receiving node.
 Read the receiving color where the ribbon meets the node. Preserve the opacity on both ends.
 The annual headline sat 15 points too high. Flexible gaps return it to the reference position without moving the narrow footer outside the card.
 Issue #2885 tracks interior caption collisions separately. Moving nodes would change the reference geometry.
+
+### Measure the annual plot separately from the footer (#2883)
+
+Matching the footer position alone leaves the plot too high.
+Measure the top of the plot from the card border.
+Move the space around the plot. Keep node centers and link endpoints within it unchanged.
+
+### Bar and candle grids (#2882)
+
+The Kit places the grid on the value axis. Sideways bars need vertical lines.
+Net Cash Flow uses an interior zero axis. Drawing over the minimum would add a line below zero.
+The custom stack bypasses Replay. It still needs its grid before the drawing routine returns.
+
+### Chart axis and line review (#2881, #2882, #2883)
+
+The previous tests confirmed the counts and values. They did not check the painted dimensions.
+The old Deploys markers measured 18.46 by 11.52 points. Intraday Price showed 312 markers before hover.
+Active Subscriptions started at 69.1 percent of the plot height. Its horizontal span excluded the ends.
+Revenue and Signups had no named month labels.
+
+The new driver records each painted path, stroke width and horizontal grid row.
+The same driver reads the labels before it requests a guide.
+The checks compare the saved readings with the Kit values and positions.
+The opt-in line frame keeps the old line scale for unrelated charts.
+
+The half-width endpoint cells wrapped December. Reserve 24 points for each outside label and align them with the plot edges.
+A clipped polygon can lose a point radius at either side.
+For the horizontal center, use the top and bottom vertices. Use the left and right vertices for the vertical center.
+Keep the visible dot diameter at eight points.
+The guide uses the same center. The test points inside the painted marker because the right hit boundary excludes the edge.
+
+The first minute now starts at the left plot edge. A pointer at one percent of width reached 09:34.
+Use the first visible interval to reach 09:30. Keep the last available minute at 14:41.
+The headless font wraps long notes. Signups lost 11 points of January bar height when its footer wrapped.
+Let the space around the footer compress before the plot does.

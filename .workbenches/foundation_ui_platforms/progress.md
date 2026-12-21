@@ -1923,3 +1923,33 @@ Each mode checks both statement widths, full footers and labels during Replay.
 The 12 ribbons per year use both endpoint colors. The control tests check hover and exit.
 The separate probe still detects intersecting labels. These measurements do not establish that all internal labels fit.
 Issue #2885 remains open for internal caption collisions and abbreviated percentages at narrow widths.
+
+### Align the annual plots (#2883)
+
+The wide local and signed images show both years at least four points above the reference in each column.
+The two desktop tests reproduce the old 65-point position.
+Move five points of space from below the diagram to above it. Keep 15 points in total.
+The driver reads the plot position and the outcome compares it with the 70-point target.
+Issue #2885 still tracks the internal label collisions at narrow widths.
+
+### Bar and candle grids (#2882)
+
+The desktop now paints dashed grid lines behind solid bars, gradient bars, the custom stack and candles.
+The 17-plot example failed before the change. It passes on the Mac in local and in-process server modes.
+The driver reads the painted rows or columns. The example checks both axis directions and the zero line on Net Cash Flow.
+Both modes also pass Cash Flow at both widths and Replay for candles and bars from the left.
+Strict Clippy passes for the three libraries and the headless desktop test.
+
+### Chart monthly labels, measured markers and pointer positions (#2881, #2882, #2883)
+
+The desktop gallery now uses the shared dashed grid, monthly labels and signed movement icons.
+The two monthly column cards have fixed plots and flexible footer space.
+The two line cards have an explicit frame and separate endpoint labels.
+The Intraday Price area retains 312 displayed minutes and the unfilled remainder of the session.
+It paints one continuous fade and shows the point on hover.
+The visible line and the guide use the same endpoint centers.
+
+Both delivery modes pass the checks for Active Subscriptions and Deploys.
+The first capture exposed the wrapped December label and displaced endpoint markers.
+The driver now measures the point centers and the guide. The steps check the saved result.
+Repeat the native comparison on the integrated tree after the dependent area projection and annual spacing corrections.

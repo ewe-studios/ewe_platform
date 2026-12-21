@@ -47,6 +47,7 @@ impl SimulatedChart {
         let plot = plot_name(example);
         let root = format!("chart-{}", example_name(example));
         let bounds = self.host.named_bounds(&plot).ok_or("Missing price plot")?;
+        let grid = self.horizontal_grid(bounds, bounds.top());
         let ticks = (0..)
             .map_while(|i| self.price_text(&format!("{root}-tick-{i}")))
             .collect();
@@ -57,10 +58,22 @@ impl SimulatedChart {
             .into_iter()
             .map(|p| (x(bounds, p.x), y(bounds, p.y)))
             .collect::<Vec<_>>();
+        let resting_alpha = (0..line.len())
+            .map(|i| {
+                self.host
+                    .plot_mark_color(&plot, &format!("{root}-series-{i}"))
+                    .map(|color| color.to_be_bytes()[3])
+                    .ok_or_else(|| format!("Missing price sample {i}"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         let sessions = (0..)
             .map_while(|i| self.session(&plot, &format!("{root}-{i}"), bounds))
             .collect::<Vec<_>>();
-        let first = self.point_at_price(&plot, bounds, 0.01);
+        let opening = match line.as_slice() {
+            [first, next, ..] => first.0 + (next.0 - first.0) / 4.,
+            _ => sessions.first().ok_or("Missing first price")?.center,
+        };
+        let first = self.point_at_price(&plot, bounds, opening);
         let between = sessions
             .get(4)
             .and_then(|day| self.point_at_price(&plot, bounds, day.center));
@@ -71,7 +84,21 @@ impl SimulatedChart {
             .and_then(|dots| dots.first().map(|p| x(bounds, p.x)));
         self.host
             .pointer_hover(point(bounds.center().x, bounds.top() - px(1.)));
+        let grid_bottom = grid
+            .last()
+            .map_or(f32::NAN, |(top, _)| f32::from(bounds.size.height) - top);
         Ok(Prices {
+            width: self
+                .host
+                .plot_stroke_width(&plot, &format!("{root}-series-stroke"))
+                .map(f32::from),
+            trend: self.host.image_source(&format!("{root}-trend")),
+            grid_bottom,
+            grid_pitch_difference: grid
+                .windows(3)
+                .map(|batch| ((batch[1].0 - batch[0].0) - (batch[2].0 - batch[1].0)).abs())
+                .fold(0., f32::max),
+            grid,
             heading: self.price_text(&format!("{root}-heading")),
             period: self.price_text(&format!("{root}-period")),
             finding: self.price_text(&format!("{root}-finding")),
@@ -83,6 +110,7 @@ impl SimulatedChart {
             last,
             between,
             final_guide_x,
+            resting_alpha,
         })
     }
 }

@@ -30,6 +30,7 @@ pub(super) struct PaintedMark {
     pub(super) gradient: Option<(f32, u32, u32)>,
     pub(super) tooltip: Option<String>,
     pub(super) paint_width: Pixels,
+    pub(super) stroke: Pixels,
 }
 
 #[cfg(feature = "desktop-headless-tests")]
@@ -53,6 +54,7 @@ pub(super) fn render(
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
     let rules = Grid::new(node, surface, dark);
+    let outline = stroke_setting(node, surface, dark);
     let radius = plot::dot_radius(node, surface, dark);
     let fade = super::super::keyboard::has_class(node, "area-fade");
     let tint = drawing_tint(node, surface, dark, "drawing-color");
@@ -97,7 +99,8 @@ pub(super) fn render(
                     if let Some(layout) = &layout {
                         layout.place(mark.to_mut());
                     }
-                    let (path, points) = drawing_path(&mark, bounds, frame.as_ref());
+                    let stroke = stroke_size(&mark, bounds, outline);
+                    let (path, points) = drawing_path(&mark, bounds, frame.as_ref(), stroke);
                     #[cfg(not(feature = "desktop-headless-tests"))]
                     drop(points);
                     match path.build() {
@@ -114,7 +117,7 @@ pub(super) fn render(
                             #[cfg(feature = "desktop-headless-tests")]
                             if let Some(name) = name.as_ref() {
                                 let width = clip.map_or(bounds.size.width, |m| m.bounds.size.width);
-                                record_path(&measured, name, &mark, points, brush, width);
+                                record_path(&measured, name, &mark, points, brush, width, stroke);
                             }
                         }
                         Err(error) => {
@@ -138,6 +141,17 @@ pub(super) fn render(
         )
         .size_full(),
     );
+    attach_guides(guides, view, node, surface, cx, dark)
+}
+
+fn attach_guides(
+    guides: Option<guide::Guides>,
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    cx: &Context<Surface>,
+    dark: bool,
+) -> gpui::AnyElement {
     let Some(guides) = guides else {
         return view.into_any_element();
     };
@@ -154,12 +168,14 @@ fn record_path(
     points: Vec<Point<Pixels>>,
     brush: Brush,
     paint_width: Pixels,
+    stroke: Pixels,
 ) {
     measured.borrow_mut().insert(
         (plot.to_owned(), mark.name.clone()),
         PaintedMark {
             points,
             color: Some(brush.start),
+            stroke,
             gradient: brush.gradient,
             tooltip: None,
             paint_width,
@@ -178,6 +194,7 @@ fn record_guide(
     measured.borrow_mut().insert(
         (name.to_owned(), "$guide".into()),
         PaintedMark {
+            stroke: gpui::Pixels::default(),
             points,
             color: None,
             gradient: None,
@@ -224,9 +241,10 @@ fn drawing_path(
     mark: &DrawingMark,
     bounds: Bounds<Pixels>,
     frame: Option<&entrance::Frame>,
+    stroke: Pixels,
 ) -> (PathBuilder, Vec<Point<Pixels>>) {
     let frame = frame.filter(|animation| animation.moves(&mark.name));
-    let mut path = mark_path(mark, bounds);
+    let mut path = mark_path(stroke);
     let mut points = Vec::new();
     for command in &mark.commands {
         let current = frame.map_or(*command, |frame| frame.transform(*command));
@@ -239,9 +257,22 @@ fn drawing_path(
     (path, points)
 }
 
-fn mark_path(mark: &DrawingMark, bounds: Bounds<Pixels>) -> PathBuilder {
-    if mark.stroke_width > 0.0 {
-        PathBuilder::stroke(bounds.size.width.min(bounds.size.height) * mark.stroke_width)
+fn stroke_setting(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Pixels> {
+    super::style::value(node, &surface.utilities, "plot-stroke-width", dark)
+        .and_then(super::style::points)
+        .filter(|width| *width > gpui::px(0.))
+}
+
+fn stroke_size(mark: &DrawingMark, bounds: Bounds<Pixels>, outline: Option<Pixels>) -> Pixels {
+    if mark.stroke_width <= 0. {
+        return gpui::px(0.);
+    }
+    outline.unwrap_or_else(|| bounds.size.width.min(bounds.size.height) * mark.stroke_width)
+}
+
+fn mark_path(stroke: Pixels) -> PathBuilder {
+    if stroke > gpui::px(0.) {
+        PathBuilder::stroke(stroke)
     } else {
         PathBuilder::fill()
     }

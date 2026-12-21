@@ -47,6 +47,12 @@ impl<D: BarDetails> GallerySteps<D> {
         assert_eq!(jan.tooltip.as_deref(), Some("Jan\nRevenue 38400"));
         assert_eq!(feb.tooltip.as_deref(), Some("Feb\nRevenue 40100"));
         assert!(jan.center < feb.center);
+        assert_eq!(
+            jan.labels.months,
+            ["Jan", "Mar", "May", "Aug", "Oct", "Dec"]
+        );
+        assert_eq!(jan.labels.axis, ["$100K", "$50K", "$0"]);
+        check_labels(&jan.labels, "up");
         assert!((jan.baseline - feb.baseline).abs() < 0.5);
         for (bar, amount) in [(jan, 38_400.), (feb, 40_100.)] {
             assert!(
@@ -64,6 +70,15 @@ impl<D: BarDetails> GallerySteps<D> {
         assert_eq!(jan.tooltip.as_deref(), Some("Jan\nSignups 437"));
         assert!((jan.height - 208. * 437. / 800.).abs() <= 1., "{jan:?}");
         compare_corners(jan, [8.; 4]);
+        assert_eq!(
+            jan.labels.months,
+            ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        );
+        assert_eq!(
+            jan.labels.amounts,
+            ["437", "384", "409", "456", "493", "394", "438", "411", "462", "439", "524", "443"]
+        );
+        check_labels(&jan.labels, "down");
     }
     pub(in crate::chart) fn when_i_highlight_january_downloads(&mut self) {
         self.downloads = Some(self.gallery.start_downloads().expect("Focus January"));
@@ -113,4 +128,20 @@ fn compare_stops(rest: &DownloadPaint, active: &DownloadPaint, month: usize) {
             );
         }
     }
+}
+
+fn check_labels(labels: &crate::chart::protocol::ColumnLabels, direction: &str) {
+    assert_eq!(labels.ink, Some(0x3b82_f6ff));
+    assert!(labels
+        .trend
+        .as_ref()
+        .is_some_and(|s| s.ends_with(&format!("trending-{direction}.svg"))));
+    let (finding, note) = if (labels.note_height - 20.).abs() <= 1. {
+        (339., 362.)
+    } else {
+        assert!((labels.note_height - 40.).abs() <= 1., "{labels:?}");
+        (323., 343.)
+    };
+    assert!((labels.finding_top - finding).abs() <= 2., "{labels:?}");
+    assert!((labels.note_top - note).abs() <= 2., "{labels:?}");
 }

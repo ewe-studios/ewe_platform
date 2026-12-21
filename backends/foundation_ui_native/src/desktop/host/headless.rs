@@ -103,6 +103,18 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Read the stroke width in points from the last paint of a named path.
+    #[must_use]
+    pub fn plot_stroke_width(&self, plot: &str, mark: &str) -> Option<Pixels> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .map(|paint| paint.stroke)
+        })
+    }
+
     /// Return the last painted path endpoints for a named mark.
     #[must_use]
     pub fn plot_mark_points(&self, plot: &str, mark: &str) -> Option<Vec<gpui::Point<Pixels>>> {

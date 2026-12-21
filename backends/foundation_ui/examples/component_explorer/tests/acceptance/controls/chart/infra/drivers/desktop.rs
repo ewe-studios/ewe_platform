@@ -193,6 +193,60 @@ impl SimulatedChart {
 }
 
 impl ChartPanel for SimulatedChart {
+    fn grid_readings(&mut self) -> Result<Vec<crate::chart::protocol::GridReading>, String> {
+        use Example::{
+            BarFromBottom, BarFromLeft, BarFromRight, BarFromTop, Candles, DiagonalGradient,
+            GradientBarFromBottom, GradientBarFromLeft, GradientBarFromRight, GradientBarFromTop,
+            InsetCandles, NarrowCandles, NegativeBar, PerBarGradient, RegionalBars, StackedBar,
+            WideCandles,
+        };
+        let mut readings = Vec::new();
+        for example in [
+            RegionalBars,
+            StackedBar,
+            BarFromBottom,
+            BarFromTop,
+            BarFromLeft,
+            BarFromRight,
+            NegativeBar,
+            GradientBarFromBottom,
+            GradientBarFromTop,
+            GradientBarFromLeft,
+            GradientBarFromRight,
+            PerBarGradient,
+            DiagonalGradient,
+            Candles,
+            NarrowCandles,
+            WideCandles,
+            InsetCandles,
+        ] {
+            if !self.reveal_plot(example)? {
+                return Err(format!("Cannot reveal {example:?}"));
+            }
+            let rect = self
+                .host
+                .named_bounds(&plot_name(example))
+                .ok_or_else(|| format!("Missing {example:?}"))?;
+            let vertical = matches!(
+                example,
+                BarFromLeft | BarFromRight | GradientBarFromLeft | GradientBarFromRight
+            );
+            let (w, h) = (f32::from(rect.size.width), f32::from(rect.size.height));
+            let (extent, span, lines) = if vertical {
+                (w, h, self.grid_lines(rect, rect.left(), true))
+            } else {
+                (h, w, self.horizontal_grid(rect, rect.top()))
+            };
+            readings.push(crate::chart::protocol::GridReading {
+                example,
+                extent,
+                span,
+                lines,
+            });
+        }
+        Ok(readings)
+    }
+
     fn read_statements(&mut self) -> Result<Vec<crate::chart::protocol::IncomePage>, String> {
         self.appearances()
     }

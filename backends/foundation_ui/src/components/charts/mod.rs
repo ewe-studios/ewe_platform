@@ -81,6 +81,13 @@ enum Samples {
     OnHover,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct LineFrame {
+    top: f32,
+    bottom: f32,
+    stroke: f32,
+}
+
 /// A chart that shares the same categories across its series.
 #[derive(Clone, Debug)]
 pub struct CartesianChart {
@@ -90,6 +97,7 @@ pub struct CartesianChart {
     samples: Samples,
     gradient: bool,
     full_width_area: bool,
+    line_frame: Option<LineFrame>,
     stack_palette: Vec<u32>,
     area_palette: Vec<u32>,
     line_scale: Option<LinearScale>,
@@ -112,6 +120,7 @@ impl CartesianChart {
             samples: Samples::Diamond,
             gradient: false,
             full_width_area: false,
+            line_frame: None,
             stack_palette: Vec::new(),
             area_palette: Vec::new(),
             line_scale: None,
@@ -151,6 +160,26 @@ impl CartesianChart {
     pub fn with_full_width_area(mut self) -> Self {
         self.full_width_area = true;
         self
+    }
+
+    /// Place a line across the full plot. Supply vertical bounds as fractions of its height.
+    /// The stroke width is a fraction of the shorter side.
+    #[must_use]
+    pub fn with_line_frame(mut self, top: f32, bottom: f32, stroke: f32) -> Option<Self> {
+        if !(0.0..=1.0).contains(&top)
+            || !(top..=1.0).contains(&bottom)
+            || top >= bottom
+            || !(0.0..=1.0).contains(&stroke)
+            || stroke <= 0.0
+        {
+            return None;
+        }
+        self.line_frame = Some(LineFrame {
+            top,
+            bottom,
+            stroke,
+        });
+        Some(self)
     }
 
     fn area_x(&self, index: usize, count: usize) -> f32 {
@@ -225,10 +254,18 @@ impl CartesianChart {
                     .iter()
                     .enumerate()
                     .map(|(category, &value)| {
-                        [
-                            axis_point(category, self.categories.len(), self.extent),
-                            position(scale, value),
-                        ]
+                        let count = self.categories.len();
+                        if let Some(frame) = self.line_frame {
+                            let x = drawing_index(category) / drawing_index(count - 1);
+                            let y =
+                                coordinate(scale.and_then(|s| s.fraction(value)).unwrap_or(0.5));
+                            [x * self.extent, frame.top + (frame.bottom - frame.top) * y]
+                        } else {
+                            [
+                                axis_point(category, count, self.extent),
+                                position(scale, value),
+                            ]
+                        }
                     })
                     .collect();
                 let ink = self
@@ -238,7 +275,11 @@ impl CartesianChart {
                     .unwrap_or_else(|| color(index));
                 samples.extend(self.datum_marks(series, &points, ink));
                 let points = if self.smooth && shape == LineShape::Straight {
-                    variants::smooth(&points)
+                    if self.line_frame.is_some() {
+                        variants::natural(&points)
+                    } else {
+                        variants::smooth(&points)
+                    }
                 } else {
                     points
                 };
@@ -255,7 +296,7 @@ impl CartesianChart {
                 DrawingMark {
                     name: series.category.name.to_string(),
                     color: ink,
-                    stroke_width: 0.012,
+                    stroke_width: self.line_frame.map_or(0.012, |frame| frame.stroke),
                     commands,
                 }
             })

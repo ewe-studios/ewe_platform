@@ -135,7 +135,7 @@ fn verify(example: Example, settled: &FamilyFrame, current: &FamilyFrame, progre
                 Example::Candles => assert_eq!(*dates, 40),
                 Example::PartialArea => {
                     assert_eq!(*dates, 312);
-                    near(future.unwrap(), 1. - (0.04 + 0.92 * 311. / 390.));
+                    near(future.unwrap(), 1. - 311. / 390.);
                 }
                 Example::Annual(_) => assert!(current.opacity.len() >= 26),
                 _ => {}
