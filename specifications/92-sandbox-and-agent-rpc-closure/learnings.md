@@ -2331,3 +2331,11 @@ The [first six public releases](progress.md#first-six-public-archives-on-21-dece
 Issue #2586 concerns the package that calls this request.
 A passing Workers archive cannot prove that the default Cloudflare Deployment archive builds.
 Record the consuming package check separately from the provider tests and the registry receipt.
+
+## Verify each release against its original source
+
+Pull request [#2802](https://github.com/ewe-studios/ewe_platform/pull/2802) includes the first five client batches.
+The squash commit combines their changes under a new revision.
+Each archive still identifies the original source commit.
+Use that revision and the public checksum to verify each download.
+Compare later release changes with the last included batch to avoid replaying the earlier changes.

@@ -13,6 +13,16 @@
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify candidate archives and compile the [consumer](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026). | Five candidates pass after NetIO. The consumer reports 240 errors in 40 groups. | Verify [eight batches](RELEASE.md#generated-client-batches) and repeat all 40 calls. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Download and verify the first six releases. | [All six checksums and source revisions](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#first-six-public-archives-on-21-december-2026) match. | Verify the remaining clients before the final Deployment archive. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify the [first client batch](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-1). | All five public downloads match. The first 11 of 47 packages pass. | Continue with batch 2. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 2](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-2). | All five archives match. Total verified releases reach 16 of 47. | Check batch 3. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 3](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-3). | All five archives match. Total verified releases reach 21 of 47. | Check batch 4. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 4](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-4). | All five archives match. Total verified releases reach 26 of 47. | Check batch 5. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 5](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-5). | All five archives match. Total verified releases reach 31 of 47. | Check batch 6. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 6](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-6). | All five archives match. Total verified releases reach 36 of 47. | Check batch 7. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 7](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-7). | All five archives match. Total verified releases reach 41 of 47. | Check batch 8. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 8](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-8). | All five archives match. Total verified releases reach 46 of 47. | Verify the default Cloudflare Deployment archive and consumer. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify the [default Deployment archive](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#verified-default-deployment-archive). | All 46 dependency checksums match. GitHub marks #2586 and #2792 complete. | Check the public consumer. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [Deployment 0.5.0](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-cloudflare-deployment-050). | All 47 public archives match the registry. | Check the public client calls. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Compile the [public consumer](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#final-public-consumer-check). | All 40 calls compile. Issues #2810 and #2301 close. | Keep #447 and the full master run open. |
 | [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
 
 ### Independent platform checks
@@ -63,10 +73,11 @@ The local Worker test covers competing claims. A hosted check with independent c
 The owner approves the dependencies that the consumer build requires.
 The [NetIO 0.0.22 receipt](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026) confirms public availability.
 The next five packages pass archive checks and reach the public registry. The Mac runs 88 focused tests and verifies 24 lock files.
-A separate consumer fails at all 40 calls to older generated clients.
+The original consumer fails at all 40 calls to older generated clients.
+The Mac verifies 40 updated clients across 8 batches.
 The [consumer record](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026) separates the first Workers failure from this later result.
 The [release plan](RELEASE.md#generated-client-batches) lists each affected group and its publication order.
-Keep local archive reviews under #2586, #2792 and #2810. Track public releases under #2301.
+The default archive check closes #2586 and #2792. The public release and consumer checks close #2301 and #2810.
 
 ### Earlier matrix repair trace
 

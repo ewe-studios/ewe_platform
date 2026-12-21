@@ -3644,3 +3644,139 @@ All five downloads match the public checksums, source revision and shared depend
 | [foundation_cloudflare_analytics 0.3.0](https://crates.io/crates/foundation_cloudflare_analytics/0.3.0) | 05:41:14 | `baa79a841da45658099be06bb1d9ad1b0cf22eb807416a1837bd8a04fd43eaf2` |
 | [foundation_cloudflare_apps 0.3.0](https://crates.io/crates/foundation_cloudflare_apps/0.3.0) | 05:41:26 | `7d120e985677ddef402cae61227ad632966372048488d0c368846233d485065d` |
 | [foundation_cloudflare_billing 0.3.0](https://crates.io/crates/foundation_cloudflare_billing/0.3.0) | 05:41:40 | `eec91992aadb35d1a23c8aa1a903505165e349bb6baa80690c22cc7e9a11ef53` |
+
+### Public client batch 2
+
+All five public downloads match [`09b8c3a47`](https://github.com/ewe-studios/ewe_platform/commit/09b8c3a47c901b081290d793b7d58b159e482e0e) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_cache 0.3.0](https://crates.io/crates/foundation_cloudflare_cache/0.3.0) | 05:43:21 | `6f620e8298b860c1b5c7eca2612709d3696341409820473e838fb0dc0e980e2c` |
+| [foundation_cloudflare_certificates 0.3.0](https://crates.io/crates/foundation_cloudflare_certificates/0.3.0) | 05:43:36 | `ac2a9e89701f6b61076deaa6026d971d763e8c09f6bdab33a9dd99c9ec02c063` |
+| [foundation_cloudflare_data 0.3.0](https://crates.io/crates/foundation_cloudflare_data/0.3.0) | 05:43:56 | `83724ba0ac351d89455bbf67be16fce64a0e156d5effe22e681098844fdd1793` |
+| [foundation_cloudflare_devices 0.3.0](https://crates.io/crates/foundation_cloudflare_devices/0.3.0) | 05:44:10 | `19006f5ab72bbf579a11d1a12338340e428f140f33c2264cfa7db99ace160e8d` |
+| [foundation_cloudflare_dns 0.3.0](https://crates.io/crates/foundation_cloudflare_dns/0.3.0) | 05:44:31 | `b305a7140805504eeae55be0d9379eef6de61145e393cf80ae23b61a921c7a12` |
+
+### Public client batch 3
+
+All five public downloads match [`7b55c4309`](https://github.com/ewe-studios/ewe_platform/commit/7b55c43095101dfad095982af7d093ea2b714d77) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_domains 0.3.0](https://crates.io/crates/foundation_cloudflare_domains/0.3.0) | 05:46:05 | `6cb63f7cd2be72a271a5f69059839105bc1b41f68b0dc65c360f29c0289f4ebd` |
+| [foundation_cloudflare_email 0.3.0](https://crates.io/crates/foundation_cloudflare_email/0.3.0) | 05:46:29 | `6f63d703c89f052683735fe5d0e2605775485b32cdb5c31c17ce1aea5c7a29b6` |
+| [foundation_cloudflare_entitlements 0.3.0](https://crates.io/crates/foundation_cloudflare_entitlements/0.3.0) | 05:46:42 | `8a99e80d4f87de3c8d9929556ea2d3a3d6e8187dcd44977585e58c6547534142` |
+| [foundation_cloudflare_events 0.3.0](https://crates.io/crates/foundation_cloudflare_events/0.3.0) | 05:46:54 | `9b3e70218ea167e249165bd07e0ccc9fe0fbdc3ed6ce516d8940b640a838addf` |
+| [foundation_cloudflare_ips 0.3.0](https://crates.io/crates/foundation_cloudflare_ips/0.3.0) | 05:47:18 | `40aad84205f33d7d82a9e7990393425c9e83c4a1243b3bfd1e4a527a27b1c6a1` |
+
+### Public client batch 4
+
+All five public downloads match [`36f89da38`](https://github.com/ewe-studios/ewe_platform/commit/36f89da3868a808f1c29b3802644775e8db91fe6) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_load_balancers 0.3.0](https://crates.io/crates/foundation_cloudflare_load_balancers/0.3.0) | 05:49:37 | `4e8106ffbb1d48536b5dfc1524702780567012dbb4addb57dae0f2c15af186a4` |
+| [foundation_cloudflare_logs 0.3.0](https://crates.io/crates/foundation_cloudflare_logs/0.3.0) | 05:49:58 | `b7a7968140cf982fede0039f57eef1c3a65b5c0d1c30500ca2b6d5eda3464aea` |
+| [foundation_cloudflare_magic_wan 0.3.0](https://crates.io/crates/foundation_cloudflare_magic_wan/0.3.0) | 05:50:20 | `4723d4837a9882c21a274bd91ede781f2e70049de2eaa37047450278b75be6c7` |
+| [foundation_cloudflare_media 0.3.0](https://crates.io/crates/foundation_cloudflare_media/0.3.0) | 05:50:44 | `8be9f8f55594a23dc68c71943859a8b572d40bbc511f2327c1f65cf0e178258e` |
+| [foundation_cloudflare_migration 0.3.0](https://crates.io/crates/foundation_cloudflare_migration/0.3.0) | 05:50:59 | `11975712df52bd2119dfa880ccb640df97c853c5e0f2ae46667fe6095604ac0c` |
+
+### Public client batch 5
+
+All five public downloads match [`612b9a577`](https://github.com/ewe-studios/ewe_platform/commit/612b9a5772ae3155487642b7c685cb891909f8e1) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_network 0.3.0](https://crates.io/crates/foundation_cloudflare_network/0.3.0) | 05:53:17 | `2e6190fce12c3b004b8ef779f020878f6105ccbe7d8f09e865e4c8748c00e506` |
+| [foundation_cloudflare_profile 0.3.0](https://crates.io/crates/foundation_cloudflare_profile/0.3.0) | 05:53:40 | `e96baa15c125456db4a06f576ecbcb37764562a3ce399bc43876991421ef625b` |
+| [foundation_cloudflare_queues 0.3.0](https://crates.io/crates/foundation_cloudflare_queues/0.3.0) | 05:54:05 | `f2865ea3d6cb3d486c4c93cfd8e7e412ec79349a065cedcf83f9c85e1633ad7e` |
+| [foundation_cloudflare_radar 0.3.0](https://crates.io/crates/foundation_cloudflare_radar/0.3.0) | 05:54:29 | `d3af4ee21b8b130470d9ca0cb3c24e979c85a65ed7ce1974a281282fcfa7e4a0` |
+| [foundation_cloudflare_reports 0.3.0](https://crates.io/crates/foundation_cloudflare_reports/0.3.0) | 05:54:46 | `fab15a576d69c98e2b3ede2e8875cbe97667a19d2628e0796f465f666c29b022` |
+
+### Public client batch 6
+
+All five public downloads match [`626d56f53`](https://github.com/ewe-studios/ewe_platform/commit/626d56f53f584d4d0e7e02e9cb33d8e844560f9c) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_resources 0.3.0](https://crates.io/crates/foundation_cloudflare_resources/0.3.0) | 05:56:44 | `f317427d8da53a4879072e379469b1fd991abbd744829f61de25aa31dc29b96d` |
+| [foundation_cloudflare_routes 0.3.0](https://crates.io/crates/foundation_cloudflare_routes/0.3.0) | 05:56:57 | `046f2ad85e2bbbb51016a6c2e48111356b1d2df8f34a23934355514009d045ca` |
+| [foundation_cloudflare_rules 0.3.0](https://crates.io/crates/foundation_cloudflare_rules/0.3.0) | 05:57:25 | `c4638aeb5f83341fd6bfc648267bf5cc794ea59be13bcd784eac8f5a8b0284b9` |
+| [foundation_cloudflare_secrets 0.3.0](https://crates.io/crates/foundation_cloudflare_secrets/0.3.0) | 05:57:41 | `877acf3ee6c5783844cdfe8a6c4beebee5505df2d96b58934f8f94a4d9a54e9d` |
+| [foundation_cloudflare_security 0.3.0](https://crates.io/crates/foundation_cloudflare_security/0.3.0) | 05:58:03 | `bc13d7b79db25b4369047732f7e709b75a341a659776cc82806e8bc6c3372443` |
+
+### Public client batch 7
+
+All five public downloads match [`5f03b6194`](https://github.com/ewe-studios/ewe_platform/commit/5f03b61947084218c619994d5fc6ca3c8f6927e8) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_security_center 0.3.0](https://crates.io/crates/foundation_cloudflare_security_center/0.3.0) | 06:00:37 | `cceb6c4a172616720339c9b5f73a852f25969035534d2b71038beebfee78741a` |
+| [foundation_cloudflare_shares 0.3.0](https://crates.io/crates/foundation_cloudflare_shares/0.3.0) | 06:01:01 | `4a1e542e2139bf2e8bdbbe8a08d943abeadb2f98a33e32881c43ce3802a88f47` |
+| [foundation_cloudflare_storage 0.3.0](https://crates.io/crates/foundation_cloudflare_storage/0.3.0) | 06:01:17 | `00d152d2037a5dfd4c00db09790073d0effde53d7fb1275ad599b63e7263e877` |
+| [foundation_cloudflare_stream 0.3.0](https://crates.io/crates/foundation_cloudflare_stream/0.3.0) | 06:01:33 | `83a530d6fe113a7fab4ca1b42cf7d2c3f5fedd6bfdbde3f8fc5cc48070fc6d7e` |
+| [foundation_cloudflare_targets 0.3.0](https://crates.io/crates/foundation_cloudflare_targets/0.3.0) | 06:01:45 | `075d8522687659ecf96586e169d16960c98d9036af750955cb84ffea1f688fef` |
+
+### Public client batch 8
+
+All five public downloads match [`110e0c21a`](https://github.com/ewe-studios/ewe_platform/commit/110e0c21a49430d9ea4b70af7821bc92d8ab143c) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_tasks 0.3.0](https://crates.io/crates/foundation_cloudflare_tasks/0.3.0) | 06:03:03 | `2a58ae9c18286ba1e5b6a7ba72d1c191be8b9ba9b284e60751828cec65fd6059` |
+| [foundation_cloudflare_tenants 0.3.0](https://crates.io/crates/foundation_cloudflare_tenants/0.3.0) | 06:03:18 | `482a4ccb9da7594a2e7dae00eb546dda28fd018274b4c2057a25bfd1585a6b92` |
+| [foundation_cloudflare_tokens 0.3.0](https://crates.io/crates/foundation_cloudflare_tokens/0.3.0) | 06:03:42 | `4db0d3b378e6df8bb3f71a30329025f99f8955d79f8127a9cb911fffac4e47c1` |
+| [foundation_cloudflare_tracer 0.3.0](https://crates.io/crates/foundation_cloudflare_tracer/0.3.0) | 06:03:55 | `b92162218106d4bb6a319d72f11f469765a00a1c0c6521b1699db48af0fac9d2` |
+| [foundation_cloudflare_waiting_rooms 0.3.0](https://crates.io/crates/foundation_cloudflare_waiting_rooms/0.3.0) | 06:04:10 | `17c84d948902339713bbf9d3afb44294a8edcbdd77cb79fc89ef02ebfc64b7e8` |
+
+## Generated Cloudflare source verification
+
+The [batch 8 revision](https://github.com/ewe-studios/ewe_platform/commit/110e0c21a49430d9ea4b70af7821bc92d8ab143c) contains all 43 generated client groups.
+The [pinned input tree](https://github.com/ewe-studios/ewe_platform/tree/110e0c21a49430d9ea4b70af7821bc92d8ab143c/artefacts/cloud_providers/cloudflare) includes seven overlays.
+The `openapi.json` checksum is `2db03732e4538cfd285b1413bcd8bf04dc51561e207ccf117386ab9a725e632c`.
+
+The Mac uses Rust 1.98.0 and the generator library from `7120a013e`.
+The generator, tools and OpenAPI sources match the batch 8 revision.
+The check runs the [Deployment build declaration](../../backends/cloudflare/deployment/build.rs) with `codegen.check()` in temporary storage.
+Regeneration matches all 43 groups, shared types and the combined client exports.
+The formatter succeeds without a fallback. All 129 original manifests and Rust files match the 43 public client archives.
+
+## Verified default Deployment archive
+
+Stable Cargo verifies the default Cloudflare Deployment 0.5.0 archive on the Mac with locked public dependencies.
+The normalized manifest names all 44 Cloudflare packages.
+The lock file matches all 46 public dependency checksums.
+All direct generated clients use NetIO 0.0.22.
+The public versions of `foundation_auth` 0.0.20 and `foundation_db` 0.0.15 still require NetIO 0.0.21 indirectly.
+The two indirect dependencies explain the second NetIO entry in the lock file.
+The corrected Workers request removes the original missing-field error.
+NetIO 0.0.22 provides `disable_redirects` for authenticated requests.
+
+The [88 focused tests](#cloudflare-consumer-check-on-21-december-2026) and [generated source checks](#generated-cloudflare-source-verification) pass.
+GitHub marks [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) and [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) complete on 21 December 2026.
+The public consumer check remains separate from this archive check.
+
+## Public Cloudflare Deployment 0.5.0
+
+The Mac verifies the 40 consumer calls against the candidate before publication.
+At 06:14:29 UTC on 21 December 2026, the public registry accepts [Cloudflare Deployment 0.5.0](https://crates.io/crates/foundation_deployment_cloudflare/0.5.0).
+The downloaded archive identifies source [`80fc407a2`](https://github.com/ewe-studios/ewe_platform/commit/80fc407a226ecebcc579672378a6521591239283).
+Its checksum matches the public registry entry.
+
+`a8e9afb0cd9081c204e088928f2f6fec5a0627aa1cb158142e3ddd5ace80d975`
+
+The archive lock file matches all 46 public dependency checksums.
+All 47 package uploads succeed without retries.
+
+## Final public consumer check
+
+The original consumer reports 240 compiler errors across 40 calls.
+The same 40 calls now compile with the default public Deployment 0.5.0 and NetIO 0.0.22 packages.
+The consumer uses no local package override.
+Stable Cargo checks the locked consumer offline in 10.15 seconds.
+The metadata check resolves all 47 registry checksums.
+This check verifies compilation. It sends no live requests.
+
+GitHub marks [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) and [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) complete on 21 December 2026.
+Feature 15 still requires the root dependency check for #447.
+Feature 11 still requires a successful full master run.
