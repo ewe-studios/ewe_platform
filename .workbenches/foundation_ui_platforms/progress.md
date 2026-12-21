@@ -1,5 +1,10 @@
 # Progress
 
+## Chart preview and Visitors on 21 December 2026
+
+The [59 focused Chart checks](stories/102-chart/checks/04-acceptance/visitors.md) pass. The preview retains Update and Reset. The Visitors detail uses 91 daily readings.
+The remaining visual and interaction comparisons stay open under issue 2804.
+
 ## Carousel desktop on 20 December 2026
 
 The [Carousel audit](stories/101-carousel/plans/03-story.md#desktop-audit-for-issue-2639) covers all six groups.

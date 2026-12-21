@@ -30,10 +30,10 @@ pub(super) struct Step {
     pub observations: &'static [Observation],
 }
 
-pub(super) struct SampleSteps<'a, D>(&'a mut D);
+pub(crate) struct SampleSteps<'a, D>(&'a mut D);
 
 impl<'a, D: SampleRoutes> SampleSteps<'a, D> {
-    pub(super) fn new(driver: &'a mut D) -> Self {
+    pub(crate) fn new(driver: &'a mut D) -> Self {
         Self(driver)
     }
 
@@ -46,7 +46,10 @@ impl<'a, D: SampleRoutes> SampleSteps<'a, D> {
     }
 
     pub(super) async fn when(&mut self, action: Action) -> bool {
-        self.0.act(action).await
+        self.0
+            .act(action)
+            .await
+            .unwrap_or_else(|error| panic!("{action:?} failed: {error}"))
     }
 
     fn assert_action(action: Action, accepted: bool) {
@@ -110,7 +113,11 @@ impl<'a, D: SampleRoutes> SampleSteps<'a, D> {
                     assert_eq!(self.0.in_view(target).await, expected, "{target:?}");
                 }
                 Observation::AccessibleText(text, expected) => {
-                    assert_eq!(self.0.accessible_text(text).await, expected, "{text:?}");
+                    assert_eq!(
+                        self.0.accessible_text(text).await,
+                        Some(expected),
+                        "{text:?}"
+                    );
                 }
                 Observation::Priority(target, expected) => {
                     assert_eq!(self.0.priority(target).await, Some(expected), "{target:?}");
@@ -155,4 +162,74 @@ impl<'a, D: SampleRoutes> SampleSteps<'a, D> {
             }
         }
     }
+}
+
+mod routes;
+
+use super::desktop::sample_steps;
+
+pub(super) struct SampleCase<'a, D> {
+    steps: SampleSteps<'a, D>,
+    prior: &'a [Step],
+    trigger: &'a Step,
+    accepted: Option<bool>,
+}
+impl<'a, D: SampleRoutes> SampleCase<'a, D> {
+    pub(super) fn named(driver: &'a mut D, steps: &'a [Step], name: &str) -> Self {
+        let index = steps
+            .iter()
+            .position(|step| step.name == Some(name))
+            .expect("Find the named sample scenario");
+        Self {
+            steps: SampleSteps::new(driver),
+            prior: &steps[..index],
+            trigger: &steps[index],
+            accepted: None,
+        }
+    }
+    pub(super) async fn given_i_complete_the_previous_steps(&mut self) {
+        self.steps.given(self.prior).await;
+    }
+    pub(super) async fn when_i_take_the_named_action(&mut self) {
+        self.accepted = Some(self.steps.when(self.trigger.action).await);
+    }
+    pub(super) async fn then_i_see_the_expected_result(&mut self) {
+        self.steps
+            .then(
+                self.trigger.action,
+                self.accepted.expect("Activate the sample first"),
+                self.trigger.observations,
+            )
+            .await;
+    }
+}
+pub(crate) fn sample_actions(example: &str) -> impl Iterator<Item = Action> {
+    sample_steps(example).iter().map(|step| step.action)
+}
+
+pub(crate) async fn observe_sample_step(
+    desktop: &mut impl SampleRoutes,
+    example: &str,
+    name: &str,
+) {
+    let step = sample_steps(example)
+        .iter()
+        .find(|step| step.name == Some(name))
+        .expect("Find the named sample scenario");
+    SampleSteps::new(desktop).observe(step.observations).await;
+}
+
+pub(crate) async fn replay_sample_after_opening(
+    desktop: &mut impl SampleRoutes,
+    example: &str,
+    opener: Target,
+) {
+    let steps = sample_steps(example);
+    let start = steps
+        .iter()
+        .position(|step| step.action == Action::Enter(opener))
+        .expect("Find the route opening action");
+    let mut dsl = SampleSteps::new(desktop);
+    dsl.observe(steps[start].observations).await;
+    dsl.given(&steps[start + 1..]).await;
 }

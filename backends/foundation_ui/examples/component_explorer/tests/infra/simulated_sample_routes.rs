@@ -9,8 +9,8 @@ use crate::{
 };
 
 impl SampleRoutes for HeadlessDesktop {
-    fn act(&mut self, action: Action) -> impl Future<Output = bool> {
-        ready(perform(self, action))
+    fn act(&mut self, action: Action) -> impl Future<Output = Result<bool, String>> {
+        ready(dispatch(self, action))
     }
 
     fn text(&mut self, target: Target) -> impl Future<Output = Option<String>> {
@@ -37,11 +37,10 @@ impl SampleRoutes for HeadlessDesktop {
         ready(self.focus_row_is_visible(target_name(target)))
     }
 
-    fn accessible_text(&mut self, text: &str) -> impl Future<Output = bool> {
+    fn accessible_text(&mut self, text: &str) -> impl Future<Output = Option<bool>> {
         ready(
             self.current_accessibility_tree()
-                .expect("Read the sample accessibility tree")
-                .contains(text),
+                .map(|tree| tree.contains(text)),
         )
     }
 
@@ -87,13 +86,16 @@ impl SampleRoutes for HeadlessDesktop {
 }
 
 pub(crate) fn perform(desktop: &mut HeadlessDesktop, action: Action) -> bool {
+    matches!(dispatch(desktop, action), Ok(true))
+}
+fn dispatch(desktop: &mut HeadlessDesktop, action: Action) -> Result<bool, String> {
     let accepted = match action {
         Action::Enter(target) | Action::Reject(target) => desktop.enter_named(target_name(target)),
         Action::Invoke(target) => desktop.invoke_named(target_name(target)),
         Action::Focus(target) => desktop.focus_named(target_name(target)),
         Action::Pointer(target) => {
             let name = target_name(target);
-            let point = desktop.named_bounds(name).expect(name).center();
+            let point = desktop.named_bounds(name).ok_or(name)?.center();
             desktop.pointer_press(point);
             desktop.pointer_release(point);
             true
@@ -109,8 +111,8 @@ pub(crate) fn perform(desktop: &mut HeadlessDesktop, action: Action) -> bool {
         Action::Drag(from, to) => {
             let from = target_name(from);
             let to = target_name(to);
-            let start = desktop.named_bounds(from).expect(from).center();
-            let finish = desktop.named_bounds(to).expect(to).center();
+            let start = desktop.named_bounds(from).ok_or(from)?.center();
+            let finish = desktop.named_bounds(to).ok_or(to)?.center();
             desktop.pointer_press(start);
             desktop.pointer_drag(gpui::point(start.x + px(20.), start.y));
             desktop.pointer_drag(finish);
@@ -121,15 +123,15 @@ pub(crate) fn perform(desktop: &mut HeadlessDesktop, action: Action) -> bool {
         Action::ScrollTo(scroller, target) => {
             let scroller = target_name(scroller);
             let target = target_name(target);
-            let viewport = desktop.named_bounds(scroller).expect(scroller);
-            let item = desktop.named_bounds(target).expect(target);
+            let viewport = desktop.named_bounds(scroller).ok_or(scroller)?;
+            let item = desktop.named_bounds(target).ok_or(target)?;
             desktop.scroll_to_offset(scroller, viewport.center().y - item.center().y);
             true
         }
         Action::ScrollIntroduction => {
             let viewport = desktop
                 .named_bounds("welcome-scroll")
-                .expect("Show the introduction");
+                .ok_or("Show the introduction")?;
             desktop.scroll_event(gpui::ScrollEvent {
                 position: viewport.center(),
                 delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-90.))),
@@ -153,8 +155,7 @@ pub(crate) fn perform(desktop: &mut HeadlessDesktop, action: Action) -> bool {
             true
         }
     };
-    assert_eq!(desktop.surface_error(), None, "{action:?}");
-    accepted
+    desktop.surface_error().map_or(Ok(accepted), Err)
 }
 
 fn key_name(key: Key) -> &'static str {
@@ -220,11 +221,11 @@ target_names! {
     Target::ChartLinePlot => "chart-line-plot",
     Target::ChartPiePlot => "chart-pie-plot",
     Target::ChartRadarSummary => "chart-radar-summary",
-    Target::ChartReset => "chart-reset",
+    Target::ChartReset => "gallery-chart-reset",
     Target::ChartStackedPlot => "chart-stacked-plot",
-    Target::ChartTuesday => "chart-tuesday",
-    Target::ChartUpdate => "chart-update",
-    Target::ChartVisitSummary => "chart-visit-summary",
+    Target::ChartTuesday => "gallery-chart-tuesday",
+    Target::ChartUpdate => "gallery-chart-update",
+    Target::ChartVisitSummary => "gallery-chart-visit-summary",
     Target::Collapsible => "Collapsible",
     Target::CollapsibleInner => "collapsible-inner",
     Target::CollapsibleInnerContent => "collapsible-inner-content",
@@ -431,4 +432,39 @@ target_names! {
     Target::WorkspaceSelections => "workspace-selections",
     Target::WorkspaceTabNotes => "workspace-tab-notes",
     Target::WorkspaceTabPhotos => "workspace-tab-photos",
+}
+
+use crate::sample_workflows::protocol::{Visual, VisualRoutes};
+pub(crate) async fn gallery_session(server: bool) -> impl VisualRoutes {
+    crate::explorer(server).await
+}
+impl VisualRoutes for HeadlessDesktop {
+    fn has_card(&self, component: Visual) -> bool {
+        let card = match component {
+            Visual::Avatar => "gallery-card-Avatar",
+            Visual::Badge => "gallery-card-Badge",
+            Visual::Carousel => "gallery-card-Carousel",
+            Visual::Chart => "gallery-card-Chart",
+            Visual::DescriptionList => "gallery-card-DescriptionList",
+            Visual::Icon => "gallery-card-Icon",
+            Visual::Image => "gallery-card-Image",
+            Visual::Marker => "gallery-card-Marker",
+            Visual::Tag => "gallery-card-Tag",
+        };
+        self.named_bounds(card).is_some()
+    }
+    fn displays_example(&self, component: Visual) -> bool {
+        let control = match component {
+            Visual::Avatar => "avatar-current-size",
+            Visual::Badge => "badge-current-size",
+            Visual::Carousel => "carousel-horizontal-next",
+            Visual::Chart => "chart-area-stacked-plot",
+            Visual::DescriptionList => "description-list-sample",
+            Visual::Icon => "icon-search",
+            Visual::Image => "image-fail",
+            Visual::Marker => "marker-sample",
+            Visual::Tag => "tag-filled-danger",
+        };
+        self.named_bounds(control).is_some()
+    }
 }

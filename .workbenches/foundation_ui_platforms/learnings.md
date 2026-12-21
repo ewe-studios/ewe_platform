@@ -1,5 +1,10 @@
 # Findings
 
+## Chart preview and Visitors on 21 December 2026
+
+Check the painted baseline separately from the data. The first two Visitors readings alone cannot verify the rendering of all 91 dates.
+The Carousel preview and detail use different controls. Exercise the preview before opening the detail.
+
 ## Carousel desktop on 20 December 2026
 
 The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.

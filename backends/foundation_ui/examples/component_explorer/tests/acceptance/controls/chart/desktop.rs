@@ -1,6 +1,6 @@
 //! Register each scenario for both desktop delivery paths.
 
-use foundation_core::valtron::{block_on_future_scoped, valtron_test};
+use foundation_core::valtron::valtron_test;
 
 use super::{
     infra::drivers::desktop::{SimulatedChart, Viewport},
@@ -11,11 +11,9 @@ use super::{
 macro_rules! register_case {
     ($server:literal, $viewport:ident, $name:ident, $scenario:ident $(, $arg:expr)*) => {
         #[valtron_test]
-        fn $name() {
-            block_on_future_scoped(async {
-                let mut fixture = SimulatedChart::setup($server, Viewport::$viewport).await;
-                spec::$scenario(&mut fixture $(, $arg)*).await;
-            });
+        async fn $name() {
+            let driver = SimulatedChart::setup($server, Viewport::$viewport).await;
+            spec::$scenario(crate::chart::dsl::GallerySteps::new(driver) $(, $arg)*);
         }
     };
 }
@@ -69,6 +67,13 @@ macro_rules! annual_reports {
 
 macro_rules! chart_examples {
     ($server:literal) => {
+        register_case!($server, Default, opening_chart_shows_april_visits, opening_chart_shows_april_visits);
+        register_case!($server, Default, update_with_pointer, updating_preview, Input::Pointer);
+        register_case!($server, Default, update_with_keyboard, updating_preview, Input::Keyboard);
+        register_case!($server, Default, reset_after_pointer_update, resetting_preview, Input::Pointer);
+        register_case!($server, Default, reset_after_keyboard_update, resetting_preview, Input::Keyboard);
+        register_case!($server, Default, back_after_reset, returning_to_preview);
+
         chart_guides!($server, stacked_area, Example::StackedArea);
         chart_guides!($server, pie, Example::Pie);
         chart_guides!($server, donut, Example::Donut);
@@ -110,11 +115,6 @@ macro_rules! chart_examples {
 
         register_case!($server, Default, signed_adjustment, signed_bar_reports_the_negative_adjustment);
         register_case!($server, Default, radar_week_names, radar_summary_names_both_weeks);
-        register_case!($server, Default, update_with_pointer, update_changes_four_summaries, Input::Pointer);
-        register_case!($server, Default, update_with_keyboard, update_changes_four_summaries, Input::Keyboard);
-        register_case!($server, Default, reset_after_pointer_update, reset_restores_tuesday, Input::Pointer);
-        register_case!($server, Default, reset_after_keyboard_update, reset_restores_tuesday, Input::Keyboard);
-        register_case!($server, Default, back_after_reset, back_shows_the_reset_gallery_preview);
 
         annual_reports!(
             $server,

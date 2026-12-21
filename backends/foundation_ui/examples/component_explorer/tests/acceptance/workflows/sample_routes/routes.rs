@@ -1,0 +1,60 @@
+//! Visit multiple examples without restarting the gallery.
+use super::{
+    dsl::SampleSteps,
+    protocol::{Target, Visual, VisualRoutes},
+};
+pub(crate) async fn visuals(mut gallery: SampleSteps<'_, impl VisualRoutes>) {
+    gallery.given_i_browse_components().await;
+    gallery.when_i_select_visuals().await;
+    gallery.when_i_use_the_example(Visual::Avatar).await;
+    gallery.then_focus_returns_to(Target::Avatar).await;
+    gallery.when_i_use_the_example(Visual::Badge).await;
+    gallery.then_focus_returns_to(Target::Badge).await;
+    gallery.when_i_use_the_example(Visual::Carousel).await;
+    gallery.then_focus_returns_to(Target::Carousel).await;
+    gallery.when_i_use_the_example(Visual::Chart).await;
+    gallery.then_focus_returns_to(Target::Chart).await;
+    gallery
+        .when_i_use_the_example(Visual::DescriptionList)
+        .await;
+    gallery.then_focus_returns_to(Target::DescriptionList).await;
+    gallery.when_i_use_the_example(Visual::Icon).await;
+    gallery.then_focus_returns_to(Target::Icon).await;
+    gallery.when_i_use_the_example(Visual::Image).await;
+    gallery.then_focus_returns_to(Target::Image).await;
+    gallery.when_i_use_the_example(Visual::Marker).await;
+    gallery.then_focus_returns_to(Target::Marker).await;
+    gallery.when_i_use_the_example(Visual::Tag).await;
+    gallery.then_focus_returns_to(Target::Tag).await;
+}
+pub(crate) async fn siblings(mut gallery: SampleSteps<'_, impl VisualRoutes>) {
+    gallery.given_i_browse_components().await;
+    gallery.when_i_find_chart().await;
+    gallery.then_tuesday_has_seven_visits().await;
+    gallery.when_i_update_visits().await;
+    gallery.then_tuesday_has_nine_visits().await;
+    gallery.when_i_open(Target::Chart).await;
+    gallery.then_the_chart_is_read_only().await;
+    gallery.when_i_return_to_components().await;
+    gallery.when_i_find_carousel().await;
+    gallery.then_visits_is_the_first_image().await;
+    gallery.when_i_advance_the_preview().await;
+    gallery.then_i_see_trend().await;
+    gallery.when_i_reverse_the_preview().await;
+    gallery.then_i_see_visits().await;
+    gallery.when_i_open(Target::Carousel).await;
+    gallery.then_the_horizontal_carousel_appears();
+    gallery.when_i_return_to_components().await;
+    gallery.when_i_open(Target::Collapsible).await;
+    gallery.then_the_inner_control_is_unavailable().await;
+    gallery.when_i_expand_both_controls().await;
+    gallery.then_the_inner_content_appears().await;
+    gallery.when_i_close_the_outer_control().await;
+    gallery.then_the_inner_control_is_unavailable().await;
+    gallery.when_i_return_to_components().await;
+    gallery.when_i_open(Target::Shell).await;
+    gallery.when_i_choose_events().await;
+    gallery.then_events_replaces_activity().await;
+    gallery.when_i_choose_events().await;
+    gallery.then_only_events_remains_after_one_change().await;
+}

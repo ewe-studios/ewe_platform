@@ -132,20 +132,97 @@ pub(crate) enum Input {
     Keyboard,
 }
 
-pub(crate) trait ChartPanel {
-    async fn show(&mut self, example: Example);
-    async fn focus(&mut self, example: Example) -> bool;
-    async fn press(&mut self, key: GuideKey);
-    async fn remember_pointer_target(&mut self, example: Example);
-    async fn hover_over_remembered_target(&mut self);
-    async fn guide(&mut self, example: Example) -> Option<String>;
-    async fn summary(&mut self, example: Example) -> Option<String>;
-    async fn accessible_text_contains(&mut self, text: &str) -> bool;
-    async fn adjustment(&mut self) -> Option<String>;
-    async fn income_item(&mut self, report: AnnualReport, item: IncomeItem) -> Option<String>;
-    async fn report_flow(&mut self, report: AnnualReport, flow: Flow) -> Option<String>;
-    async fn increase_tuesday(&mut self, input: Input) -> bool;
-    async fn reset(&mut self) -> bool;
-    async fn go_back(&mut self) -> bool;
-    async fn preview_tuesday(&mut self) -> Option<String>;
+/// Distances from each edge of a plot to its viewport.
+#[derive(Debug)]
+pub(crate) struct Margins {
+    pub top: f32,
+    pub bottom: f32,
+    pub left: f32,
+    pub right: f32,
+}
+
+pub(crate) trait ChartPanel: ChartGallery {
+    fn scroll_to_chart(&mut self, example: Example) -> Option<Margins>;
+    fn prepare_guide(&mut self, example: Example) -> Result<Margins, String>;
+    fn press(&mut self, key: GuideKey);
+    fn dismiss_first_mark(&mut self, example: Example) -> Result<FirstMark, String>;
+    fn revisit_first_mark(&mut self) -> Result<(), String>;
+    fn guide(&mut self, example: Example) -> Option<String>;
+    fn summary(&mut self, example: Example) -> Option<String>;
+    fn accessibility_tree(&mut self) -> Option<String>;
+    fn adjustment(&mut self) -> Option<String>;
+    fn income_item(&mut self, report: AnnualReport, item: IncomeItem) -> Option<String>;
+    fn report_flow(&mut self, report: AnnualReport, flow: Flow) -> Option<String>;
+}
+
+/// What a reader can see after opening Chart.
+pub(crate) struct Opening {
+    pub title: Option<String>,
+    pub visitors: Option<String>,
+    pub desktop: Vec<f32>,
+    pub mobile: Vec<f32>,
+    pub update_present: bool,
+    pub reset_present: bool,
+}
+
+pub(crate) struct Preview {
+    pub tuesday: Option<String>,
+    pub summary: Option<String>,
+    pub accessible: String,
+}
+
+pub(crate) trait ChartGallery {
+    fn search_components(&mut self, query: &str) -> Result<Option<String>, String>;
+    fn preview(&mut self) -> Result<Preview, String>;
+    fn change_preview(&mut self, input: Input) -> Result<(), String>;
+    fn reset_preview(&mut self) -> Result<(), String>;
+    fn return_to_gallery(&mut self) -> Result<(), String>;
+    fn open_chart(&mut self) -> Result<Opening, String>;
+}
+
+pub(crate) struct FirstMark {
+    pub margins: Margins,
+    pub first: Option<String>,
+    pub after_escape: Option<String>,
+}
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Mark {
+    Slice,
+    Leader,
+    Fill,
+    CurrentMonday,
+    Current,
+    Monday,
+    Tuesday,
+    MondayBand,
+    TuesdayBand,
+    Series,
+    SeriesMonday,
+    SeriesBand,
+    Wick,
+    Positive,
+    Adjustment,
+    ThisWeek,
+    LastWeek,
+    Node(AnnualReport, IncomeItem),
+    Ribbon(AnnualReport, Flow),
+}
+#[derive(Debug, PartialEq)]
+pub(crate) struct Position {
+    pub x: f32,
+    pub y: f32,
+}
+pub(crate) struct CardPosition {
+    pub height: f32,
+    pub width: f32,
+    pub top: f32,
+    pub bottom: f32,
+    pub left: f32,
+    pub group_top: f32,
+    pub group_bottom: f32,
+}
+pub(crate) trait ChartGeometry: ChartPanel {
+    fn change_width(&mut self, width: f32);
+    fn card_position(&mut self, group: Example, example: Example) -> Option<CardPosition>;
+    fn shape(&mut self, example: Example, mark: Mark) -> Option<Vec<Position>>;
 }
