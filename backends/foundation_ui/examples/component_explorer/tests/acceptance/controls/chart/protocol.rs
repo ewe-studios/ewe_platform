@@ -160,11 +160,36 @@ pub(crate) struct Signed {
     pub positive: std::cmp::Ordering,
     pub correction: std::cmp::Ordering,
 }
-pub(crate) struct Weeks {
+pub(crate) struct Profiles {
     pub visible: bool,
     pub summary: Option<String>,
-    pub distinct: bool,
-    pub unchanged: Option<bool>,
+    pub alpha: Vec<(f32, f32)>,
+    pub beta: Vec<(f32, f32)>,
+}
+pub(crate) struct RadarCard {
+    pub title: Option<String>,
+    pub period: Option<String>,
+    pub finding: Option<String>,
+    pub note: Option<String>,
+    pub rings: Vec<f32>,
+    pub spokes: Vec<Spoke>,
+    pub series: Vec<Profile>,
+}
+pub(crate) struct Profile {
+    pub legend: Option<String>,
+    pub swatch: Option<u32>,
+    pub outline: Option<u32>,
+    pub fill: Option<u32>,
+    pub scores: Vec<(f32, f32)>,
+}
+pub(crate) struct Spoke {
+    pub label: Option<String>,
+    pub grade: Option<String>,
+    pub badge: Option<(f32, f32, f32)>,
+    pub angle: f32,
+    pub guide: Option<String>,
+    pub dots: Vec<(f32, f32)>,
+    pub marker: Option<f32>,
 }
 pub(crate) struct Curve {
     pub label: Option<String>,
@@ -214,7 +239,22 @@ pub(crate) struct RoundCard {
     pub neighbor: Option<u32>,
 }
 
+pub(crate) struct GridPalette {
+    pub dark: bool,
+    pub charts: Vec<GridInks>,
+}
+
+pub(crate) struct GridInks {
+    pub example: Example,
+    pub rings: Vec<u32>,
+    pub spokes: Vec<u32>,
+    pub outlines: Vec<u32>,
+    pub fills: Vec<u32>,
+}
+
 pub(crate) trait ChartPanel: ChartGallery {
+    fn compare_radar_appearances(&mut self) -> Result<[GridPalette; 2], String>;
+    fn inspect_radar_card(&mut self, example: Example) -> Result<RadarCard, String>;
     fn inspect_round_card(&mut self, example: Example) -> Result<RoundCard, String>;
 
     fn daily_visits(&mut self) -> Result<DailyVisits, String>;
@@ -237,7 +277,7 @@ pub(crate) trait ChartPanel: ChartGallery {
     fn dismiss_first_mark(&mut self, example: Example) -> Result<FirstMark, String>;
     fn revisit_first_mark(&mut self, example: Example) -> Result<Guide, String>;
     fn view_signed_bars(&mut self) -> Result<Signed, String>;
-    fn compare_weeks(&mut self) -> Result<Weeks, String>;
+    fn compare_profiles(&mut self) -> Result<Profiles, String>;
 }
 pub(crate) struct Baseline {
     pub equal_lengths: bool,

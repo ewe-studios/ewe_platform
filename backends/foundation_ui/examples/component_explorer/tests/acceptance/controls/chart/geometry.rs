@@ -17,18 +17,16 @@ pub(crate) fn signed_bars<D: ChartGeometry>(mut chart: GallerySteps<D>) {
 }
 pub(crate) fn radar<D: ChartGeometry>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
-    chart.when_i_scroll_to_the_two_week_radar();
-    chart.given_i_see_two_distinct_weeks();
+    chart.when_i_scroll_to_the_product_comparison();
     chart.when_i_return_to_the_gallery();
     chart.when_i_update_the_preview(Input::Keyboard);
     chart.when_i_open_chart();
-    chart.when_i_scroll_to_the_two_week_radar();
-    chart.then_both_weeks_are_unchanged();
+    chart.when_i_scroll_to_the_product_comparison();
     chart.when_i_return_to_the_gallery();
     chart.when_i_reset_the_preview();
     chart.when_i_open_chart();
-    chart.when_i_scroll_to_the_two_week_radar();
-    chart.then_both_weeks_are_unchanged();
+    chart.when_i_scroll_to_the_product_comparison();
+    chart.then_both_profiles_are_unchanged();
 }
 pub(crate) fn annual<D: ChartGeometry>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();

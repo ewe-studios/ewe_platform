@@ -43,7 +43,8 @@ pub(super) fn render(
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
-    let tint = drawing_tint(node, surface, dark);
+    let tint = drawing_tint(node, surface, dark, "drawing-color");
+    let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
     let entrance = entrance::Entrance::new(node, drawing);
     let drawing = Arc::clone(drawing);
     #[cfg(feature = "desktop-headless-tests")]
@@ -87,9 +88,7 @@ pub(super) fn render(
                     }
                     match path.build() {
                         Ok(path) => {
-                            let color = tint.map_or(mark.color, |rgb| {
-                                (rgb & 0xFFFF_FF00) | (mark.color & 0xFF)
-                            });
+                            let color = mark_color(&mark, tint, grid);
                             window.with_content_mask(clip, |window| {
                                 window.paint_path(path, rgba(color));
                             });
@@ -153,8 +152,16 @@ fn record_guide(
     );
 }
 
-fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<u32> {
-    super::style::value(node, &surface.utilities, "drawing-color", dark)
+fn mark_color(mark: &DrawingMark, tint: Option<u32>, grid: Option<u32>) -> u32 {
+    if let Some(ink) = grid.filter(|_| mark.name.contains("-ring-") || mark.name.contains("-axis-"))
+    {
+        return ink;
+    }
+    tint.map_or(mark.color, |rgb| (rgb & 0xFFFF_FF00) | (mark.color & 0xFF))
+}
+
+fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool, property: &str) -> Option<u32> {
+    super::style::value(node, &surface.utilities, property, dark)
         .and_then(|color| gpui::Rgba::try_from(color).ok())
         .map(u32::from)
 }

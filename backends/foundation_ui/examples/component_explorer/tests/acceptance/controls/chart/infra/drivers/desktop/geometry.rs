@@ -1,8 +1,8 @@
 //! Measure plot marks relative to the chart origin.
 use super::{flow_name, node_name, plot_name, px, size, Example, SimulatedChart};
 use crate::chart::protocol::{
-    AnnualReport, Bars, Card, ChartGeometry, Direction, Flow, IncomeItem, Report, Signed, Styles,
-    Weeks,
+    AnnualReport, Bars, Card, ChartGeometry, Direction, Flow, IncomeItem, Profiles, Report, Signed,
+    Styles,
 };
 use crate::chart::protocol::{
     AreaStyle, GalleryWidth, Layout, LineStyle, Outline, PieStyle, RadarStyle,
@@ -13,8 +13,7 @@ enum Mark {
     Slice,
     Leader,
     Fill,
-    CurrentMonday,
-    Current,
+    AlphaPerformance,
     January,
     June,
     Monday,
@@ -26,8 +25,8 @@ enum Mark {
     Wick,
     Positive,
     Adjustment,
-    ThisWeek,
-    LastWeek,
+    Alpha,
+    Beta,
     Node(AnnualReport, IncomeItem),
     Ribbon(AnnualReport, Flow),
 }
@@ -40,9 +39,9 @@ fn mark_name(example: Example, mark: Mark) -> String {
     let suffix = match mark {
         Mark::Slice => "0",
         Mark::Leader => "0-leader",
-        Mark::Fill => "current-fill",
-        Mark::CurrentMonday => "current-mon",
-        Mark::Current => "current",
+        Mark::Fill if matches!(example, Example::RadarWithLines) => "beta-fill",
+        Mark::Fill => "alpha-fill",
+        Mark::AlphaPerformance => "alpha-0",
         Mark::January => "jan",
         Mark::June => "jun",
         Mark::Monday => "mon",
@@ -54,8 +53,8 @@ fn mark_name(example: Example, mark: Mark) -> String {
         Mark::Wick => "mon-wick",
         Mark::Positive => return "chart-monday".into(),
         Mark::Adjustment => return "chart-adjustment".into(),
-        Mark::ThisWeek => return "chart-week".into(),
-        Mark::LastWeek => return "chart-prior".into(),
+        Mark::Alpha => "alpha",
+        Mark::Beta => "beta",
 
         Mark::Node(report, item) => return node_name(report, item),
         Mark::Ribbon(report, flow) => return flow_name(report, flow),
@@ -141,21 +140,15 @@ impl SimulatedChart {
             correction: d.x.total_cmp(&c.x),
         })
     }
-    pub(super) fn week_comparison(&mut self) -> Result<Weeks, String> {
+    pub(super) fn product_comparison(&mut self) -> Result<Profiles, String> {
         let plot = Example::TwoWeekRadar;
         let visible = self.reveal_plot(plot)?;
-        let pair = (
-            self.trace(plot, Mark::ThisWeek)?,
-            self.trace(plot, Mark::LastWeek)?,
-        );
-        let distinct = pair.0 != pair.1;
-        let unchanged = self.original.as_ref().map(|weeks| *weeks == pair);
-        self.original.get_or_insert(pair);
-        Ok(Weeks {
+        let series = |line: Vec<Position>| line.into_iter().map(|p| (p.x, p.y)).collect();
+        Ok(Profiles {
             visible,
             summary: self.summary(plot),
-            distinct,
-            unchanged,
+            alpha: series(self.trace(plot, Mark::Alpha)?),
+            beta: series(self.trace(plot, Mark::Beta)?),
         })
     }
 }
@@ -332,8 +325,8 @@ impl ChartGeometry for SimulatedChart {
         };
         let mut radar = RadarStyle {
             fill_corners: inspect(Example::Radar, Mark::Fill)?.len(),
-            dot_detail: inspect(Example::RadarWithDots, Mark::CurrentMonday)?.len(),
-            line_corners: inspect(Example::RadarWithLines, Mark::Current)?.len(),
+            dot_detail: inspect(Example::RadarWithDots, Mark::AlphaPerformance)?.len(),
+            line_corners: inspect(Example::RadarWithLines, Mark::Beta)?.len(),
             line_filled: false,
         };
         let rounded_detail = inspect(Example::RoundedBar, Mark::January)?.len();

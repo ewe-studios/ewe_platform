@@ -19,7 +19,7 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 3 | Browsers | All five shares match. Chrome has 63.4 percent. The center rounds this to 63 percent. |
 | 4 | Plans | All four counts match. Free has 6,420 of the 9,310 accounts. |
 | 5 | Regions | All five amounts match. North America contributes 128,400 of the 334,000 dollars. |
-| 6–9 | Product scores | Open. `radar_card` has three weekday values. Kit has six dimensions and two products. |
+| 6–9 | Product scores | All twelve product scores match. See the [six dimensions and grades](radar.md). |
 | 10 | Monthly revenue | All 12 amounts in `monthly` match. Total revenue is 582,300. |
 | 11 | Regions | Open. `chart` shares the signed weekday example with the preview. Kit has five regional revenues. |
 | 12 | Daily devices | `devices` uses the first eight dates from the same fixture as Kit. |
@@ -36,7 +36,7 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 33–36 | Daily stock prices | Open. `chart_families` supplies three candles. Kit supplies 40 trading days. |
 | 37–38 | Annual reports | `annual_charts` reads both years from a byte-identical copy of the Kit income statement. |
 
-Eleven cards use the corresponding data. The other 27 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Fifteen cards use the corresponding data. The other 23 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
 Keep the three weekday records for the editable preview.
 
 ## Visitors
