@@ -54,7 +54,13 @@ impl SimulatedChart {
                     .first()
                     .map(|point| f32::from(point.x - rect.left()) / f32::from(rect.size.width))
             });
+        let note_gap = self
+            .host
+            .named_bounds(&format!("{id}-finding"))
+            .zip(self.host.named_bounds(&format!("{id}-note")))
+            .map(|(finding, note)| f32::from(note.top() - finding.bottom()));
         Ok(MonthlyCard {
+            note_gap,
             trend_icon,
             title,
             period,

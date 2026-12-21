@@ -68,6 +68,34 @@ fn check_labels(card: &LabelSet) {
     }
 }
 
+fn check_time_frame(card: &LabelSet) {
+    let (plot_top, plot_height) = match card.example {
+        Some(Example::StackedArea | Example::PartialArea) => (72., 234.),
+        Some(
+            Example::SmoothLine
+            | Example::StraightLine
+            | Example::SteppedLine
+            | Example::LineWithDots
+            | Example::SmoothArea
+            | Example::LinearArea
+            | Example::GradientArea,
+        ) => (65., 240.),
+        _ => return,
+    };
+    for (part, actual, target) in [
+        ("plot top", card.plot_top, plot_top),
+        ("plot height", card.plot_height, plot_height),
+        ("footer", card.footer_tops[0], 339.),
+        ("note", card.footer_tops[1], 362.),
+    ] {
+        assert!(
+            (actual - target).abs() <= 0.5,
+            "{:?} {part} at {actual}, expected {target}",
+            card.example,
+        );
+    }
+}
+
 fn all_text_fits(label: &crate::chart::protocol::ChartLabel) -> bool {
     if label.kind == Detail::Swatch {
         return true;
@@ -126,6 +154,7 @@ impl<D: Reflow> GallerySteps<D> {
                 Example::Radar | Example::RadarWithDots => 232.,
                 Example::RadarWithLines | Example::TwoWeekRadar => 204.,
                 Example::Bar | Example::RoundedBar | Example::Annual(_) => 264.,
+                Example::StackedArea | Example::PartialArea => 234.,
                 Example::NegativeBar => 212.,
                 Example::StackedBar => 220.,
                 Example::RegionalBars
@@ -178,6 +207,8 @@ impl<D: Reflow> GallerySteps<D> {
             assert_eq!(current.example, first.example);
             check_labels(first);
             check_labels(current);
+            check_time_frame(first);
+            check_time_frame(current);
             assert_eq!(
                 current.labels.len(),
                 first.labels.len(),

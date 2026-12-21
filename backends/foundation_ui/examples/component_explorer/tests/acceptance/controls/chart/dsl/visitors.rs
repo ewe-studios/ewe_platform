@@ -15,6 +15,11 @@ impl<D: ChartPanel> GallerySteps<D> {
     pub(in crate::chart) fn then_the_appearance_changes(&self) {
         assert_eq!(self.initial_dark, Some(!self.daily.as_ref().unwrap().dark));
     }
+    pub(in crate::chart) fn then_visitors_uses_the_theme_surface(&self) {
+        let data = self.daily.as_ref().expect("Read Visitors");
+        let ink = if data.dark { 0x0a0a_0aff } else { 0xffff_ffff };
+        assert_eq!(data.card_ink, Some(ink));
+    }
     pub(in crate::chart) fn then_the_curves_span_the_ruled_plot(&self) {
         let data = self.daily.as_ref().unwrap();
         for curve in [&data.desktop, &data.mobile] {

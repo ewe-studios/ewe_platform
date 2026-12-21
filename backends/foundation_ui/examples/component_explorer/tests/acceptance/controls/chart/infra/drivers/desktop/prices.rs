@@ -88,6 +88,8 @@ impl SimulatedChart {
             .last()
             .map_or(f32::NAN, |(top, _)| f32::from(bounds.size.height) - top);
         Ok(Prices {
+            card_ink: self.swatch_ink(&format!("{root}-card")),
+            dark: self.host.is_dark(),
             tick_gap: self
                 .host
                 .named_bounds(&format!("{root}-tick-0"))

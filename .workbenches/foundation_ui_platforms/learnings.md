@@ -1753,3 +1753,33 @@ The 8-point Mac font needs 44.293 points for the largest change. The column has 
 Measure the start of the sign and the end of the arrow in the painted line.
 Only the excess advance comes from the space between them. Keep the 6-point distance from the node.
 Recheck the next larger size to catch unnecessary reductions on other lines.
+
+### Compare the Chart surface separately from the plotted colors (#2892)
+
+The Kit card uses its parent background. The native Chart class set a lighter dark background.
+The same class applies to the chart families. It has no uses outside Chart.
+A change to the dark surface preserves the source colors of the plotted series and the light surface.
+
+### Chart monthly lines and areas (#2804, #2882, #2883)
+
+The old monthly field inset each endpoint by four percent. This moved the December guide inside the plot.
+All eight baseline checks failed on that position. Both delivery modes had the same error.
+Fixed-width tick columns used the center of each column. Half-width edge columns align the labels with the plot ends.
+The window shadow can change when a different window receives focus. Use the first opaque pixel to measure the content origin.
+
+### Measure each time plot and its label row (#2880)
+
+The resize check applied a common 240-point height to the two time plots.
+The area correction moved six points from the plot to the label row.
+The combined frame still measures 267 points.
+The reference height check must distinguish these two plots from the monthly series.
+
+The Intraday Price note wraps at 246 points of available width.
+A second 20-point line reaches past the card edge if its start remains at 362 points.
+Two 18-point lines end at 398 points. This leaves room for the border.
+
+### Keep the monthly notes inside the card (#2883)
+
+The Active Subscriptions note needs two lines at 246 points of available width.
+A note starting at 362 points crossed the card edge by two points with the previous line spacing.
+Sharing the 18-point spacing with Intraday Price leaves the full wording visible. The plot and finding do not move.

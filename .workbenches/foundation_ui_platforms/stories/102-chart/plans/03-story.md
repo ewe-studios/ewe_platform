@@ -685,3 +685,57 @@ The owner approves a smaller numeric line only when its complete text exceeds th
 5. Repeat both periods with the platform font. Inspect every node after Replay.
 6. Keep the six-point gap beside the node. At the eight-point floor, reduce only the space after the arrow when necessary.
    Measure that space from the painted glyphs. Preserve the arrow, sign, digits and percent symbol.
+
+### Match the shared Chart card surface (#2892)
+
+Use the [dark Kit opening](../../../design/explorer-review/reference/dark/13-chart.jpg) and the [measured Mac comparison](../checks/04-acceptance/native/area-review/).
+Inspect `dark-01.png`. The converted dark background at (500, 210) is `#171717`. Kit shows `#0A0A0A`.
+
+1. Read the painted Visitors card before and after changing themes in `visitors_series`.
+2. Check the opaque white light surface and the opaque `#0A0A0A` dark surface in both desktop modes.
+3. Check the Intraday Price card as a second example.
+4. Set the shared Chart card surface. Keep the grid, fills, lines and unrelated panels unchanged.
+   Kit uses one transparent card over the story background.
+   See `crates/story/src/stories/chart_story/chart_story.rs`, lines 344–352 and 1677–1679.
+5. Run the Chart coverage and reference checks. Compare the corrected dark capture with the Kit opening.
+
+### Finish the monthly lines and flat areas (#2804, #2882, #2883)
+
+Compare [Kit view 12](../../../design/explorer-review/reference/light/13-chart-page12.jpg) with the earlier Mac result in `../checks/04-acceptance/native/light-14.png`.
+Compare [Kit view 14](../../../design/explorer-review/reference/light/13-chart-page14.jpg) with `../checks/04-acceptance/native/light-16.png`.
+Use the [original monthly values](../checks/04-acceptance/values.md#monthly-metrics) and the same examples in feature 03.
+The Kit source is `chart_story.rs`, lines 1104–1140 and 1174–1203.
+
+1. Compare the previous four-percent inset with the full plot width before the change.
+2. Keep four month labels and five money labels for Monthly Recurring Revenue. Show twelve months on the other three cards.
+3. Draw the recurring revenue curve and straight conversion line with a two-point stroke.
+4. Keep the two solid area fills at 30 percent opacity. Use a one-point outline.
+5. Keep Active Users smooth. Keep Sessions straight. Preserve each guide, the baseline, and Replay.
+6. Measure four dashed rules, one solid baseline and both footer lines. Compare both desktop paths.
+
+### Keep the full monthly note at 246 points (#2883)
+
+Compare the [line cards in view 12](../../../design/explorer-review/reference/light/13-chart-page12.jpg) with the [area cards in view 14](../../../design/explorer-review/reference/light/13-chart-page14.jpg).
+Use the full finding and note from each example. Preserve all seven monthly plot heights at 240 points.
+Keep the finding at 339 points and the note at 362 points from the card top.
+At 246 points of text width, allow a second note line to use the bottom padding.
+Check the label bounds, shaped lines and original wording in both desktop modes before and after resize.
+
+### Verify the area frame during resize (#2880)
+
+Use the [Visitors opening](../../../design/explorer-review/reference/light/13-chart.jpg) and [Intraday Price](../../../design/explorer-review/reference/light/13-chart-page14.jpg).
+The area projection reserves 9 points above the grid, 10 above the highest sample and 3 below the baseline.
+The sample span is 212 points. The plot height is 234 points. The time labels use 33 points.
+The plot and labels still occupy 267 points together.
+
+1. Retain the half-point tolerance for every measured height.
+2. Check the 234-point plot, the 72-point plot start and the 339-point footer start on both cards.
+3. Read both cards at the wide, reference, paired and single widths. Check the note starts at 362 points.
+4. Keep all other reference heights and the checks on the narrower layouts.
+5. Run `narrow_the_gallery` in both desktop modes.
+
+At 608 points the Intraday Price note wraps to two lines.
+Compare the wide [Kit plot](../../../design/explorer-review/reference/light/13-chart-page14.jpg) with the measured 608-point capture.
+The earlier 608-point image is `panel608-comparison/light-server-Chart-06.png` in the native review of tree `8ca22bea9`.
+Keep the 14-point font. Use 18-point line spacing and let the second line occupy the bottom inset.
+Keep the time plot, label row and footer positions unchanged. Leave the daily price cards unchanged.

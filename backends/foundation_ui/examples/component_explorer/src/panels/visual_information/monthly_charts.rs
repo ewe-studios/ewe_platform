@@ -121,6 +121,16 @@ impl Metric {
         } else {
             values.iter().copied().fold(0., f64::max)
         };
+        let area = matches!(self, Self::Users | Self::Sessions | Self::Comparison);
+        let chart = if area {
+            chart.with_full_width_area()
+        } else {
+            chart
+        };
+        let width = if area { 1. } else { 2. };
+        let chart = chart
+            .with_line_frame(26. / 240., 238. / 240., width / 240.)
+            .expect("The monthly plot has room for its stroke");
         let current = ChartSeries::new(format!("{id}-series"), label, values);
         match self {
             Self::Users => chart
@@ -142,9 +152,6 @@ impl Metric {
                     .with_hover_points()
                     .with_area_palette(vec![0x93c5_fd73, 0x3b82_f673])
                     .with_smoothing()
-                    .with_full_width_area()
-                    .with_line_frame(26. / 240., 238. / 240., 1. / 240.)
-                    .expect("Use the value frame above the month labels")
                     .area(&[prior, current], false)
             }
             _ => {
@@ -169,13 +176,6 @@ impl Metric {
                         LineShape::Straight,
                     ),
                 };
-                let chart = if matches!(self, Self::Deploys | Self::Subscriptions) {
-                    chart
-                        .with_line_frame(26. / 240., 238. / 240., 2. / 240.)
-                        .expect("The monthly plot has room for its stroke")
-                } else {
-                    chart
-                };
                 chart.with_line_palette(vec![ink]).line(&[current], shape)
             }
         }
@@ -197,22 +197,7 @@ impl Metric {
                 readings.push(foundation_ui_runtime::html! {<Text id={tooltip}>{tip}</Text>});
             }
         }
-        let aligned = matches!(self, Self::Subscriptions | Self::Deploys | Self::Comparison);
-        let field = if aligned {
-            point_field(&id, drawing, months)
-        } else {
-            field(&id, drawing, months, self == Self::Recurring)
-        };
-        let note_class = if aligned {
-            "chart-card-note visitor-note"
-        } else {
-            "chart-card-note"
-        };
-        let title_class = if aligned {
-            "month-title month-line-title"
-        } else {
-            "month-title"
-        };
+        let field = point_field(&id, drawing, months, self == Self::Recurring);
         let legend = (self == Self::Comparison).then(|| years(&id));
         let period = if self == Self::Deploys {
             "Per month, 2025"
@@ -234,7 +219,7 @@ impl Metric {
         let note = self.note(months);
         let body = foundation_ui_runtime::html! {<Stack>
         <Stack axis="horizontal" width="100%" height="48">
-        <Stack class={title_class}>
+        <Stack class="month-title month-line-title">
         <Text id={format!("{id}-heading")} class="chart-card-title">{title.to_owned()}</Text>
         <Text id={format!("{id}-period")} class="chart-card-note">{period.to_owned()}</Text>
         </Stack>{legend}
@@ -244,11 +229,11 @@ impl Metric {
         <Text id={format!("{id}-finding")} class="chart-card-finding">{finding}</Text>
         <Image id={format!("{id}-trend")} class={class.to_owned()} source={icon.to_owned()} width="16" height="16"/>
         </Stack>
-        <Text id={format!("{id}-note")} class={note_class}>{note}</Text>
+        <Text id={format!("{id}-note")} class="chart-card-note visitor-note chart-point-note">{note}</Text>
         <Stack class="chart-readings">{readings}</Stack>
         </Stack>};
         sample.children = body.children;
-        foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case">{sample}</Stack>}
+        foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case chart-point-frame">{sample}</Stack>}
     }
 }
 
@@ -266,51 +251,7 @@ fn years(id: &str) -> Html {
     </Stack>}
 }
 
-fn field(id: &str, drawing: Html, months: &[Observation; 12], money_axis: bool) -> Html {
-    let ticks = months.iter().enumerate().map(|(i,m)| {
-        let name = (!money_axis || matches!(i,0|4|7|11)).then(|| {
-            let month = m.month.clone();
-            foundation_ui_runtime::html! {
-                <Text id={format!("{id}-tick-{i}")} class="solid-category solid-center">{month}</Text>
-            }
-        });
-        foundation_ui_runtime::html! {<Stack class="solid-column">{name}</Stack>}
-    }).collect::<Vec<_>>();
-    let axis =
-        money_axis.then(|| {
-            let labels = (0..=4).rev().map(|i| {
-            let label = if i==0 { "$0".to_owned() } else { format!("${}K",14*i) };
-            let class = if i==0 { "solid-category" } else { "month-unit" };
-            foundation_ui_runtime::html! {
-                <Text id={format!("{id}-amount-{i}")} class={class.to_owned()}>{label}</Text>
-            }
-        }).collect::<Vec<_>>();
-            foundation_ui_runtime::html! {
-                <Stack width="32" height="240"><Stack class="month-top"/>{labels}</Stack>
-            }
-        });
-    let rules = (0..4)
-        .map(|_| {
-            foundation_ui_runtime::html! {
-                <Stack class="month-grid-row"><Stack class="month-grid"/></Stack>
-            }
-        })
-        .collect::<Vec<_>>();
-    foundation_ui_runtime::html! {
-        <Stack width="100%" axis="horizontal" height="264">
-            {axis}
-            <Stack class="solid-column">
-                <Stack width="100%" height="240">
-                    <Stack class="solid-overlay"><Stack class="month-plot-top"/>{rules}<Stack class="month-grid"/></Stack>
-                    {drawing}
-                </Stack>
-                <Stack class="visitor-axis" axis="horizontal">{ticks}</Stack>
-            </Stack>
-        </Stack>
-    }
-}
-
-fn point_field(id: &str, drawing: Html, months: &[Observation; 12]) -> Html {
+fn point_field(id: &str, drawing: Html, months: &[Observation; 12], money_axis: bool) -> Html {
     let ticks = months
         .iter()
         .enumerate()
@@ -328,6 +269,9 @@ fn point_field(id: &str, drawing: Html, months: &[Observation; 12]) -> Html {
                         <Text id={tick} class="month-edge-label solid-end">{month}</Text>
                     </Stack>
                 },
+                _ if money_axis && !matches!(i, 4 | 7) => foundation_ui_runtime::html! {
+                    <Stack class="solid-column"/>
+                },
                 _ => foundation_ui_runtime::html! {
                     <Stack class="solid-column">
                         <Text id={tick} class="solid-category solid-center">{month}</Text>
@@ -336,10 +280,26 @@ fn point_field(id: &str, drawing: Html, months: &[Observation; 12]) -> Html {
             }
         })
         .collect::<Vec<_>>();
+    let axis =
+        money_axis.then(|| {
+            let labels = (0..=4).rev().map(|i| {
+            let label = if i==0 { "$0".to_owned() } else { format!("${}K",14*i) };
+            let class = if i==0 { "solid-category solid-end" } else { "month-unit solid-end" };
+            foundation_ui_runtime::html! {
+                <Text id={format!("{id}-amount-{i}")} class={class.to_owned()}>{label}</Text>
+            }
+        }).collect::<Vec<_>>();
+            foundation_ui_runtime::html! {
+                <Stack width="32" height="240" class="month-money"><Stack class="month-top"/>{labels}</Stack>
+            }
+        });
     foundation_ui_runtime::html! {
-        <Stack width="100%" class="month-line-field">
-            {drawing}
-            <Stack class="visitor-axis" axis="horizontal">{ticks}</Stack>
+        <Stack width="100%" axis="horizontal" class="month-line-field">
+            {axis}
+            <Stack class="solid-column">
+                {drawing}
+                <Stack class="visitor-axis" axis="horizontal">{ticks}</Stack>
+            </Stack>
         </Stack>
     }
 }

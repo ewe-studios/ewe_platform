@@ -651,6 +651,56 @@ It passes the following nine examples in both local and signed desktop modes.
 - `annual_captions`, `annual_replayed_captions`, `replay_at_the_final_pair`
 - `trace_automotive`, `leave_for_ribbon`, `switch_automotive`
 
-The separate `narrow_the_gallery` checks fail outside the annual examples.
-The updated area checks expose a two-point overrun on the Stepped Line note in both modes.
+The first `narrow_the_gallery` checks found a two-point overrun in the Active Subscriptions note.
+The corrected checks passed in both desktop modes.
 The counts above exclude these two checks.
+
+#### Shared dark Chart surface (#2892)
+
+Compare `dark-01.png` in the [area review](native/area-review/) with the [dark Kit opening](../../../../design/explorer-review/reference/dark/13-chart.jpg).
+Kit applies the theme background to the story. Its card wrapper adds a border without a new fill.
+See `crates/story/src/stories/chart_story/chart_story.rs`, lines 344–352 and 1677–1679.
+The old light cards already measured `#FFFFFF`.
+Both native delivery modes measured `#171717` on the dark Visitors and Intraday Price cards.
+Use the dark Kit opening and the shared card source for the `#0A0A0A` target.
+Only the opening has a dedicated dark Kit reference.
+
+The `visitors_series` check reads the card fill before and after the theme switch.
+The `intraday_prices` check reads a second card in the current theme.
+The driver reads solid fills at the named card bounds. The outcome compares the saved colors.
+
+### Monthly line and flat area comparison (#2804, #2882, #2883)
+
+Use the light references on pages 12 and 14. The previous Mac captures are in `native/light-14.png` and `native/light-16.png`.
+Run `monthly_recurring`, `monthly_conversion`, `monthly_active_users` and `monthly_sessions` on the local and signed desktop paths.
+The earlier build failed all eight checks at the December guide position.
+The desktop driver reads the marks and measures the gap between the finding and note.
+The named outcome steps compare the saved measurements with the reference.
+
+Both delivery modes passed the seven monthly examples, Replay Line, Replay Area, card heights, Visitors and Intraday Price.
+On tree `4a3410d2c`, rerun `narrow_the_gallery`, `intraday_prices`, `monthly_active_users`, `monthly_sessions`, `monthly_subscriptions` and `monthly_year_change`.
+All twelve checks passed with local and signed delivery. Strict Clippy passed for the library and desktop test targets.
+The seven monthly plots start at 65 points and remain 240 points high.
+The findings start at 339 points. The notes start at 362 points.
+The earlier narrow Revenue vs Last Year image shows its arrow past the right border.
+November and December touch in the same image. Compare the corrected native capture before closing #2883.
+
+#### Time plot resize checks (#2880)
+
+The `narrow_the_gallery` check reads the same card measurements at 1200, reference, 608 and 607 points.
+Verify both Visitors and Intraday Price. Use the card top as the origin.
+The 234-point plot starts at 72. The time labels start at 306.
+The finding starts at 339. The note starts at 362.
+Keep the half-point tolerance for these measurements.
+
+The first runs failed at the old 240-point expectation on Visitors.
+Both runs then exposed a clipped Active Subscriptions note at 246 points of available width.
+At the same width the Intraday Price note wrapped. The plot became shorter and the footer moved up.
+Use 18-point line spacing and keep the 14-point font.
+The shared Chart note can use the bottom inset for its second line.
+Daily price cards keep their original spacing.
+
+The corrected `narrow_the_gallery` cases passed in both desktop modes on tree `4a3410d2c`.
+Both cases checked the wide, reference, paired and single layouts.
+Both time plots retained their height and footer positions within half a point at all four widths.
+The combined build passed strict lint. The Chart story coverage and visual reference checks also passed.

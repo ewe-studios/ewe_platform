@@ -8,6 +8,12 @@ const MONTHS: [&str; 12] = [
 fn compare(curve: &MonthlyCurve, name: &str, values: [f32; 12], maximum: f32, ink: u32) {
     assert_eq!(curve.outline, Some(ink));
     assert_eq!(curve.values.len(), 12);
+    assert_eq!(curve.heights.len(), 12);
+    assert!(
+        (curve.span - 1.).abs() < 0.001,
+        "{name} span {}",
+        curve.span
+    );
     for (((month, amount), reading), height) in MONTHS
         .into_iter()
         .zip(values)
@@ -16,14 +22,7 @@ fn compare(curve: &MonthlyCurve, name: &str, values: [f32; 12], maximum: f32, in
     {
         assert_eq!(reading, &format!("{name} · {month}: {amount}"));
         assert!(
-            (height
-                - if matches!(name, "Subscriptions" | "Deploys" | "2024" | "2025") {
-                    (2. + 212. * amount / maximum) / 240.
-                } else {
-                    0.04 + 0.92 * amount / maximum
-                })
-            .abs()
-                < 0.004,
+            (height - (2. + 212. * amount / maximum) / 240.).abs() < 0.004,
             "{reading} had height {height}"
         );
     }
@@ -40,7 +39,7 @@ pub(super) fn check_grid(grid: &[(f32, usize)], positions: [f32; 5]) {
         }
     }
 }
-fn check_stroke(line: &MonthlyCurve) {
+fn check_stroke(line: &MonthlyCurve, width: f32) {
     assert_eq!(line.point_centers.len(), 12);
     for (slot, center) in (0u16..).zip(&line.point_centers) {
         assert!(
@@ -53,12 +52,15 @@ fn check_stroke(line: &MonthlyCurve) {
         "{:?}",
         line.last_tick_height
     );
-    assert!((line.stroke.expect("Line width") - 2.).abs() < 0.05);
+    assert!((line.stroke.expect("Line width") - width).abs() < 0.05);
     check_grid(&line.grid, [16., 71.5, 127., 182.5, 238.]);
 }
 fn check_area(curve: &MonthlyCurve, fill: u32) {
+    check_stroke(curve, 1.);
+    assert_eq!(curve.gradient, [] as [u32; 0]);
+    assert!(curve.fade_angle.is_none());
     assert_eq!(curve.fill, Some(fill));
-    assert!((curve.baseline.expect("Read baseline") - 0.04).abs() < 0.004);
+    assert!((curve.baseline.expect("Read baseline") - 2. / 240.).abs() < 0.004);
 }
 impl<D: ChartPanel> GallerySteps<D> {
     pub(in crate::chart) fn when_i_compare_the_months(&mut self, example: Example) {
@@ -79,7 +81,7 @@ impl<D: ChartPanel> GallerySteps<D> {
     ) -> &MonthlyCard {
         let card = self.monthly.as_ref().expect("Inspect a monthly card");
         assert_eq!(card.title.as_deref(), Some(title));
-        if matches!(title, "Deploys" | "Active Subscriptions") {
+        if title != "Revenue vs Last Year" {
             assert!((card.december_x.expect("December guide") - 1.).abs() < 0.001);
         }
         assert_eq!(card.period.as_deref(), Some(period));
@@ -99,6 +101,11 @@ impl<D: ChartPanel> GallerySteps<D> {
             } else {
                 "#16A34A"
             })
+        );
+        assert!(
+            (card.note_gap.expect("Read note spacing") - 3.).abs() <= 1.,
+            "{title} note gap {:?}",
+            card.note_gap
         );
         assert_eq!(card.note.as_deref(), Some(note));
         assert_eq!(card.january.as_deref(), Some(january));
@@ -127,6 +134,7 @@ impl<D: ChartPanel> GallerySteps<D> {
             56000.,
             0x3b82_f6ff,
         );
+        check_stroke(line, 2.);
         assert!(line.vertices > 12);
     }
     pub(in crate::chart) fn then_i_read_conversion(&self) {
@@ -147,6 +155,7 @@ impl<D: ChartPanel> GallerySteps<D> {
             3.42,
             0x1d4e_d8ff,
         );
+        check_stroke(line, 2.);
         assert_eq!(line.vertices, 12);
     }
     pub(in crate::chart) fn then_i_read_subscriptions(&self) {
@@ -167,7 +176,7 @@ impl<D: ChartPanel> GallerySteps<D> {
             1707.,
             0x3b82_f6ff,
         );
-        check_stroke(line);
+        check_stroke(line, 2.);
         assert_eq!(line.vertices, 23);
         for (n, step) in (1_u16..).zip(line.path.windows(3).step_by(2)) {
             let x = f32::from(n) / 11.;
@@ -195,7 +204,7 @@ impl<D: ChartPanel> GallerySteps<D> {
         assert!(line.vertices > 12);
         assert_eq!(line.point_sizes.len(), 12);
         assert!(line.point_sizes.iter().all(|vertices| *vertices > 4));
-        check_stroke(line);
+        check_stroke(line, 2.);
         assert_eq!(line.point_extents.len(), 12);
         assert!(line.path.first().expect("January").0.abs() < 0.001);
         assert!((line.path.last().expect("December").0 - 1.).abs() < 0.001);

@@ -67,8 +67,13 @@ impl Card {
         } else {
             "chart-card-note"
         };
+        let frame = if partial {
+            "explorer-chart-case chart-point-frame"
+        } else {
+            "explorer-chart-case"
+        };
         let note = if partial {
-            "chart-card-note visitor-note"
+            "chart-card-note visitor-note chart-point-note"
         } else {
             "chart-card-note"
         };
@@ -98,7 +103,7 @@ impl Card {
         };
         sample.children = body.children;
         let sample = super::sample_actions::with_class(sample, "chart-body");
-        foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case">{sample}</Stack>}
+        foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class={frame}>{sample}</Stack>}
     }
 }
 

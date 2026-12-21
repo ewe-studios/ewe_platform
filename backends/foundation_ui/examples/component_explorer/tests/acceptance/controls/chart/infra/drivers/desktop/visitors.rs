@@ -177,6 +177,7 @@ impl SimulatedChart {
                 ))
             })
             .collect();
+        let card_ink = self.swatch_ink("chart-area-stacked-card");
         let top = |suffix: &str| {
             self.host
                 .named_bounds(&format!("chart-area-stacked-{suffix}"))
@@ -188,6 +189,7 @@ impl SimulatedChart {
             .named_bounds("visitor-tick-Apr-8")
             .ok_or("Missing April label")?;
         Ok(DailyVisits {
+            card_ink,
             range: self.scale_visits()?.1,
             tick_gap: f32::from(tick.top() - card.top()) - grid.last().ok_or("No baseline")?.0,
             period_top: top("period")?,

@@ -2031,5 +2031,34 @@ The Mac passes 18 annual checks on the candidate based on `f15451c01`.
 Both delivery modes preserve the complete amounts, change signs and percentage precision.
 Both use the measured space after the arrow only when the 8-point figure exceeds its column.
 Strict lint and format checks pass.
-The separate gallery resize check reaches a two-point overrun in the Stepped Line note in both modes.
-The monthly chart correction tracks that result separately.
+Both resize checks found a two-point overrun on the Active Subscriptions note.
+Both checks pass after the monthly note correction.
+
+### Match the shared dark Chart surface (#2892)
+
+The dark Kit card measures `#0A0A0A`. Both desktop paths previously painted `#171717`.
+The dark value now belongs to the shared Chart card class.
+The light value remains `#FFFFFF`. The plot palette stays unchanged.
+
+### Chart monthly lines and areas (#2804, #2882, #2883)
+
+The four remaining monthly examples have baseline captures in rows 14 and 16.
+The desktop checks now measure the final guide, plot span, path heights, strokes, grid and note gap.
+All eight negative checks detected the guide offset.
+The corrected desktop runs passed 24 checks. These checks include both Replay paths and the two theme checks.
+The follow-up build passed 12 checks across both delivery modes, including the two platform text resize checks.
+The shared note style keeps the text at 14 points with 18 points between lines.
+Both lines fit at 246 points of available width. The seven monthly plots keep their 240-point height.
+
+### Check the corrected time plots after resize (#2880)
+
+Both delivery modes reported a 234-point Visitors plot where the resize check expected 240.
+The check now uses the area frame on Visitors and Intraday Price.
+It measures the plot top, plot height, footer and note at each target width.
+
+The shared dark surface checks passed for Visitors and Intraday Price in local and signed delivery.
+The Visitors case reads the painted card in both themes. The Intraday Price case checks the opening theme.
+
+After the spacing correction, both resize checks passed on tree `4a3410d2c`.
+The two time plots retain their 234-point height and footer positions at all four widths.
+The combined build passed strict lint.

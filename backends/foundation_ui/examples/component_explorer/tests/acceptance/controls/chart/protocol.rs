@@ -208,6 +208,7 @@ pub(crate) struct Curve {
 }
 #[derive(Debug)]
 pub(crate) struct DailyVisits {
+    pub card_ink: Option<u32>,
     pub tick_gap: f32,
     pub range: f32,
     pub dark: bool,
@@ -281,6 +282,8 @@ pub(crate) struct Session {
     pub color: Option<u32>,
 }
 pub(crate) struct Prices {
+    pub card_ink: Option<u32>,
+    pub dark: bool,
     pub tick_gap: Option<f32>,
     pub width: Option<f32>,
     pub grid_bottom: f32,
@@ -715,6 +718,7 @@ pub(crate) struct SolidCard {
 }
 
 pub(crate) struct MonthlyCard {
+    pub note_gap: Option<f32>,
     pub december_x: Option<f32>,
     pub title: Option<String>,
     pub period: Option<String>,

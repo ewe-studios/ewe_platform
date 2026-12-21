@@ -54,17 +54,16 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
         let guide = match id {
             "chart-bar-negative-plot" => " column-guide series-guide mark-color-value",
             "chart-flows-plot" | "chart-flows-2024-plot" => " flow-guide",
-            "chart-line-plot"
-            | "chart-line-linear-plot"
-            | "chart-area-plot"
-            | "chart-area-linear-plot" => " shared-x-guide series-guide",
+            "chart-area-plot" | "chart-area-linear-plot" => {
+                " shared-x-guide series-guide point-guides month-line-grid area-outline"
+            }
             "chart-area-gradient-plot" => {
                 " shared-x-guide series-guide area-fade month-line-grid area-outline"
             }
             "chart-area-stacked-plot" | "chart-area-in-progress-plot" => {
                 " shared-x-guide area-fade visitor-grid"
             }
-            "chart-line-step-after-plot" => {
+            "chart-line-plot" | "chart-line-linear-plot" | "chart-line-step-after-plot" => {
                 " shared-x-guide series-guide point-guides month-line-grid"
             }
             "chart-line-dots-plot" => {

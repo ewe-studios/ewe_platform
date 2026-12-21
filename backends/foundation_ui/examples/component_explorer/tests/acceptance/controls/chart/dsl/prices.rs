@@ -63,6 +63,8 @@ impl<D: ChartPanel> GallerySteps<D> {
     }
     pub(in crate::chart) fn then_the_intraday_prices_match(&self) {
         let p = self.prices();
+        let ink = if p.dark { 0x0a0a_0aff } else { 0xffff_ffff };
+        assert_eq!(p.card_ink, Some(ink));
         assert_eq!(p.heading.as_deref(), Some("Intraday Price"));
         assert_eq!(p.period.as_deref(), Some("Today, in progress"));
         assert_eq!(
