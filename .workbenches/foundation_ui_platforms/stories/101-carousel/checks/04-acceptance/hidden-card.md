@@ -34,3 +34,11 @@ Run this command from the repository root for the opening cases.
 ```sh
 cargo test --locked --offline --profile uat -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- carousel::desktop::desktop_local::opening carousel::desktop::desktop_in_process_server::opening --test-threads=1
 ```
+
+## Verification on 21 December 2026
+
+Both revised opening tests fail with `Missing Carousel` when the card is hidden.
+Both pass after the worker restores the card.
+The 56 scenarios use only named steps. The driver opens the gallery before the step selects the visible card.
+All 112 original registrations pass across the local and in-process server modes.
+Formatting and strict Clippy checks pass. The production files stay unchanged.

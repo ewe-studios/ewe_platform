@@ -2,6 +2,8 @@
 
 ## Carousel opening on 21 December 2026
 
+The opening step must reveal the target in its viewport and click its center. An action name alone cannot establish visibility or focus.
+
 A registered action can survive a hidden card. Measure the visible card before sending pointer input. Keep the same desktop session for the resulting checks.
 
 ## Carousel desktop on 20 December 2026

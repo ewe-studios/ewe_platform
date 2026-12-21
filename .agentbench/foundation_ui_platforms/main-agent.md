@@ -898,3 +898,15 @@ All three inventories have assigned rework. The owner requests an automatic chec
 ## 211 · active
 
 The hidden Carousel card has no bounds or focus in either mode. Both old tests pass incorrectly. Preserve the 56 cases in each mode. The Carousel driver correction, Chart audit and Button comparison continue.
+
+## 212 · active
+
+The Chart plan includes all 96 gallery examples. The Button measurement confirms a 14 point offset. Continue the three assignments.
+
+## 213 · active
+
+I verified 99 Chart feature rows against the coverage table on the remote branch. Start the opening check in both modes.
+
+## 214 · active
+
+Verified the 112 Carousel cases and both Chart failures. Continue Visitors and Button checks.

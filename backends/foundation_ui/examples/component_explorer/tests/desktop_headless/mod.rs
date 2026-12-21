@@ -165,8 +165,6 @@ mod simulated_button;
 mod simulated_button_variants;
 #[path = "../infra/simulated_calendar.rs"]
 mod simulated_calendar;
-#[path = "../infra/simulated_carousel.rs"]
-mod simulated_carousel;
 #[path = "../infra/simulated_chart.rs"]
 mod simulated_chart;
 #[path = "../infra/simulated_checkbox.rs"]
