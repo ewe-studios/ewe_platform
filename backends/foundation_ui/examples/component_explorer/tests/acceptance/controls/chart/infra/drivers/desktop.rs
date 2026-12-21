@@ -169,6 +169,7 @@ impl SimulatedChart {
 impl ChartPanel for SimulatedChart {
     fn point_to_column(&mut self, reading: MonthlyReading) -> Result<PaintedTooltip, String> {
         let (chart, month) = match reading {
+            MonthlyReading::JanuarySignups => (Example::RoundedBar, "jan"),
             MonthlyReading::JanuaryRevenue => (Example::Bar, "jan"),
             MonthlyReading::JanuaryNet => (Example::NegativeBar, "jan"),
             MonthlyReading::JuneNet => (Example::NegativeBar, "jun"),

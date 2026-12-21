@@ -277,6 +277,7 @@ pub(crate) struct GridInks {
 
 #[derive(Clone, Copy)]
 pub(crate) enum MonthlyReading {
+    JanuarySignups,
     JanuaryRevenue,
     JanuaryNet,
     JuneNet,

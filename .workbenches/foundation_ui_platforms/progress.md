@@ -1674,3 +1674,10 @@ Local and signed desktop checks pass in the simulator.
 - Ten monthly checks pass on macOS. Six check pointer text. Four recheck Replay and both annual guide formats.
 - The regular desktop and headless builds pass strict native Clippy with the guide correction in `d1228acbf`.
 - Strict Clippy also passes for the shared interface and Explorer. Keep the 25 annual regression checks separate.
+
+### January Signups on 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) checks the [rounded January column](stories/102-chart/checks/04-acceptance/check.md#january-signups).
+- The old tooltip read `Jan: 437`. Both desktop modes rejected that reading.
+- The new example compares the full pointer text and leaves the summary and Replay intact.
+- The gallery now has 70 covered, 20 partial and six missing examples. Visual inspection of the rounded ends remains open.

@@ -268,3 +268,13 @@ and [net amount format](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be
 2. In a separate example, point inside the January surplus and then the June deficit.
 3. Check each month, year, sign and formatted amount. Keep keyboard readings and the annual total intact.
 4. Repeat on both desktop delivery paths. Recheck Replay and record the remaining visual differences.
+
+## Read January Signups on 21 December 2026
+
+Continue [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) with the [January pointer example](../features/03-story.md#scenarios).
+Use [the monthly metrics](../checks/04-acceptance/values.md#monthly-metrics), [the rounded chart](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+and the [Kit series name](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L870-L883).
+
+1. Open Chart. Point inside the rounded January column.
+2. Read Jan above Signups 437. Check the entire painted text in both desktop modes.
+3. Keep the keyboard summary and Replay behavior. Check the column radius separately.

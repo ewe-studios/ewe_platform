@@ -1421,3 +1421,9 @@ Check Tuesday before each comparison. Then compare both independent product prof
 The original bars reused their keyboard summaries as pointer text.
 This repeated each signed cash amount. It also omitted the year and the line break.
 Give each column a separate pointer reading. Keep the signed summary available for keyboard users.
+
+### Check the pointer and the summary separately on 21 December 2026
+
+Signups can have the correct January count and still show the wrong format.
+The summary needs the count. The tooltip also needs the series name on the next line.
+Use the named bar to read the painted tooltip and keep the Replay check for the summary.

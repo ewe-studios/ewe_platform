@@ -117,22 +117,21 @@ pub(super) fn monthly(key: &str) -> Html {
         };
         let name = format!("{id}-{}", month.to_ascii_lowercase());
         let reading = match key {
-            "bar" => Some(format!("{month}\nRevenue {amount}")),
+            "bar" => format!("{month}\nRevenue {amount}"),
+            "bar-rounded" => format!("{month}\nSignups {amount}"),
             "bar-negative" => {
                 let absolute =
                     u32::try_from(amount.unsigned_abs()).expect("Monthly net fits a 32-bit amount");
                 let magnitude = super::solid_bars::compact(absolute);
                 let sign = if amount < 0 { "-" } else { "" };
-                Some(format!("{month} 2025\nNet {sign}${magnitude}"))
+                format!("{month} 2025\nNet {sign}${magnitude}")
             }
-            _ => None,
+            _ => unreachable!("Known monthly series"),
         };
-        if let Some(text) = reading {
-            let tooltip = foundation_ui_runtime::html! {
-                <Text id={format!("{name}-tooltip")}>{text}</Text>
-            };
-            tooltips.push(tooltip);
-        }
+        let tooltip = foundation_ui_runtime::html! {
+            <Text id={format!("{name}-tooltip")}>{reading}</Text>
+        };
+        tooltips.push(tooltip);
         BarValue::new(name, caption, amount)
     })
     .collect::<Vec<_>>();

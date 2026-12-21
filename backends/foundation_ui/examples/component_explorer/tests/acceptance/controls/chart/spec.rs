@@ -52,6 +52,12 @@ pub(super) fn radar_summary_names_both_profiles<D: ChartPanel>(mut chart: Galler
     chart.then_the_radar_summary_names_both_profiles();
 }
 
+pub(super) fn january_signups<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_january_signups();
+    chart.then_i_read_january_signups();
+}
+
 pub(super) fn january_revenue<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
     chart.when_i_point_to_january_revenue();

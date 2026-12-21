@@ -14,6 +14,12 @@ impl<D: ChartPanel> GallerySteps<D> {
                 .expect("Point inside the monthly column"),
         );
     }
+    pub(super) fn when_i_point_to_january_signups(&mut self) {
+        self.point_to_column(MonthlyReading::JanuarySignups);
+    }
+    pub(super) fn then_i_read_january_signups(&self) {
+        self.check_tooltip("Jan\nSignups 437");
+    }
     pub(super) fn when_i_point_to_january_revenue(&mut self) {
         self.point_to_column(MonthlyReading::JanuaryRevenue);
     }

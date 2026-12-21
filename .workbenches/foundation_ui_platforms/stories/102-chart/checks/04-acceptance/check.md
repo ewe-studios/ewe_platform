@@ -51,9 +51,9 @@ This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Covered | 69 |
+| Covered | 70 |
 | Partial | 20 |
-| Missing | 7 |
+| Missing | 6 |
 
 The base and styling examples add two partial checks and one missing check.
 See the [two annual tooltips and preview independence](annual-guides.md).
@@ -93,3 +93,9 @@ The signed summary retains the full amounts. The pointer uses the compact amount
 | `june_cash_flow` | Net Cash Flow, June | Jun 2025 | Net -$900 |
 
 Check bar colors and the February scale separately.
+
+## January Signups
+
+Open [Signups](../../../../design/explorer-review/reference/light/13-chart-page4.jpg) in both desktop modes.
+Run `january_signups` to point inside the rounded January column.
+The tooltip shows `Jan` above `Signups 437`. Check the corner radii separately.
