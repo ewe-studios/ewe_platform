@@ -3533,3 +3533,41 @@ Feature 11 still requires a successful full master audit.
 Feature 15 retains #447 and the local release reviews for #2586 and #2792.
 Issue #2301 tracks the separate public release.
 Sixteen of 18 features meet their acceptance conditions. Sixteen of the 17 original Feature 15 issues are closed.
+
+## Targeted seven-package release on 21 December 2026
+
+Stable Cargo verifies the new NetIO 0.0.22 archive.
+All 28 redirect tests pass on the Mac.
+Workers 0.3.0 then fails to verify with 232 E0308 errors.
+The first failure is in `backends/cloudflare/workers/src/workers/mod.rs:6855`.
+The public API common 0.0.3 helper at `src/api_types.rs:168` expects the NetIO 0.0.21 prepared request.
+Workers builds the NetIO 0.0.22 request. The two types are incompatible.
+Cloudflare Deployment 0.5.0 does not reach archive verification.
+
+[Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810) tracks the new version boundary.
+The earlier #2307 repair verified API common 0.0.3 and shared Deployment 0.0.9.
+Fourteen body stream and re-export tests and 34 shared Deployment tests pass in that earlier record.
+The verified generated Access and Workers archives used compatible API common helpers.
+[Earlier package record](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) · [#2307](https://github.com/ewe-studios/ewe_platform/issues/2307)
+
+The owner approves release of the required packages from this Mac.
+Start with seven packages in dependency order.
+Verify NetIO, API common, shared Deployment, Access, Zones, Workers and Cloudflare Deployment.
+Confirm unused release versions and verify additional packages only when the public dependency graph requires them.
+Use the [workbench release plan](../../.workbenches/sandbox-agent-closure/RELEASE.md#targeted-public-package-release-on-21-december-2026).
+
+The local release checks for #2586, #2792 and #2810 remain open.
+Public publication stays under #2301.
+Feature 11 still requires a successful full master audit.
+
+
+### Public NetIO 0.0.22 on 21 December 2026
+
+The owner-directed Mac release publishes [NetIO 0.0.22](https://crates.io/crates/foundation_netio/0.0.22).
+The package uses source [`d9acf3869bb9ae7c33c8a48d056e3a0f3a39c659`](https://github.com/ewe-studios/ewe_platform/commit/d9acf3869bb9ae7c33c8a48d056e3a0f3a39c659).
+The public registry and verified temporary registry archive report the same SHA-256 checksum:
+
+`5dd81b5ac4f45edcc76c618d069d37d24aa8b466e4726540500186b7e2498dc7`
+
+The first package in the approved release sequence is available.
+The remaining six packages and any additional required dependencies still need verification before publication.

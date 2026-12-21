@@ -62,10 +62,16 @@ The public network library lacks the redirect control that Deployment requires.
 The public registry also lacks Workers 0.3.0.
 [Package results](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md) · [Network library issue](https://github.com/ewe-studios/ewe_platform/issues/2792)
 
-The owner directs publication of NetIO, Workers, and Deployment from the Mac in that dependency order.
-Run final archive checks. Verify each public registry version and checksum before the next publication.
-The [targeted release plan](RELEASE.md#targeted-public-package-release-on-21-december-2026) links all three package issues.
-Verify #2586 and #2792 with the local archives. Track public publication separately under #2301.
+The owner expands the Mac release plan to include required dependencies.
+Start with NetIO, API common, shared Deployment, Access, Zones, Workers and Cloudflare Deployment in dependency order.
+The new NetIO 0.0.22 archive and 28 redirect tests pass.
+The public release has the same checksum as the verified temporary registry archive.
+[NetIO publication receipt](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026)
+Workers verification fails with 232 type mismatches against public API common 0.0.3.
+That archive uses NetIO 0.0.21. New generated clients use NetIO 0.0.22.
+[Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810) tracks the recurrence of [#2307](https://github.com/ewe-studios/ewe_platform/issues/2307).
+The [targeted seven-package release plan](RELEASE.md#targeted-public-package-release-on-21-december-2026) records the order and archive gates.
+Verify #2586, #2792, and #2810 locally. Track public publication separately under #2301.
 
 ### Earlier matrix repair trace
 

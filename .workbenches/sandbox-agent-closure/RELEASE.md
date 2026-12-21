@@ -2,22 +2,35 @@
 
 ## Targeted public package release on 21 December 2026
 
-The owner directs the following three package releases from the Mac.
-Publish in dependency order. Confirm the current public registry versions before the version changes.
+The owner directs the required package releases from the Mac.
+Start with the seven packages below in dependency order.
+Publish additional packages only when the verified public dependency graph requires them.
+Confirm the current public registry versions before the version changes.
 
-| Order | Package | Required change |
+| Order | Package | Candidate or required change |
 | --- | --- | --- |
-| 1 | `foundation_netio` | Publish the redirect control needed by Deployment. [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) |
-| 2 | `foundation_cloudflare_workers` | Publish the corrected Workers 0.3.0 request types. [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) |
-| 3 | `foundation_deployment_cloudflare` | Publish a new release with the compatible public NetIO and Workers versions. [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) |
+| 1 | `foundation_netio` | [0.0.22](https://crates.io/crates/foundation_netio/0.0.22) is public, with redirect control. [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) |
+| 2 | `foundation_api_common` | 0.0.4, with the same NetIO request type. [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) |
+| 3 | `foundation_deployment` | 0.0.10, with the compatible API common re-export. |
+| 4 | `foundation_cloudflare_access` | Compatible generated request types. Confirm the unused release version. |
+| 5 | `foundation_cloudflare_zones` | Compatible generated request types. Confirm the unused release version. |
+| 6 | `foundation_cloudflare_workers` | 0.3.0, with the corrected creation request. [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) |
+| 7 | `foundation_deployment_cloudflare` | 0.5.0, with the compatible public dependency graph. [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) |
 
-The [private archive verification](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-package-compatibility-on-21-december-2026) passes on Apple Silicon.
-The public registry still needs compatible releases.
+The earlier [private archive verification](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-package-compatibility-on-21-december-2026) passes with the earlier candidate versions.
+The new NetIO 0.0.22 archive and 28 redirect tests pass.
+The public registry checksum matches the verified temporary registry archive.
+[Publication receipt](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026)
+Workers 0.3.0 fails with 232 type mismatches in the new grouped check.
+The public API common 0.0.3 archive still uses the NetIO 0.0.21 request type.
+[Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810) tracks this boundary failure.
+
 Verify each final archive with stable Cargo and the configured shared storage.
 Inspect normalized dependency versions, archive contents and checksum.
+Verify body streams, the common re-export, reservation and name-conflict tests, and authenticated redirects.
 After publication, confirm each version and checksum in the public registry before publishing its dependent package.
 Repeat the locked package verification against the published dependency graph.
-Verify #2586 and #2792 with the local archives. Track public publication separately under #2301.
+Verify #2586, #2792, and #2810 with the local archives. Track public publication separately under #2301.
 
 ## Confirmed repairs on master
 

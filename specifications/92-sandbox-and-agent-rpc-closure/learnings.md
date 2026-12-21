@@ -2306,3 +2306,14 @@ The firmware repair passes both strict feature profiles.
 A separate hosted audit reports an unused receiver and an unused import.
 The two closed issues have direct passing evidence. The full master audit remains a separate acceptance condition.
 [Closure record](progress.md#close-the-network-clock-and-private-firmware-issues-on-21-december-2026)
+
+## Public request type alignment on 21 December 2026
+
+A new NetIO archive can verify independently while its generated clients fail against an earlier public API common archive.
+The request types differ between the two versions.
+The new grouped archive check reports 232 type mismatches in Workers 0.3.0.
+The earlier #2307 repair updates API common, the shared Deployment re-export and the generated consumers together.
+The [seven-package plan](progress.md#targeted-seven-package-release-on-21-december-2026) repeats that dependency-boundary verification.
+[Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810)
+The public NetIO 0.0.22 checksum matches the verified temporary registry archive.
+[Publication receipt](progress.md#public-netio-0022-on-21-december-2026)
