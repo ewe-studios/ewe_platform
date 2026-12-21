@@ -2,7 +2,7 @@
 
 use super::protocol::{AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input};
 
-use super::protocol::{Guide, Layout, Preview, Report, Signed, Styles, Weeks};
+use super::protocol::{Guide, Layout, Preview, Profiles, Report, Signed, Styles};
 
 impl<D: ChartPanel> GallerySteps<D> {
     pub(super) fn given_i_open_the_chart_detail(&mut self) {
@@ -126,21 +126,21 @@ impl<D: ChartPanel> GallerySteps<D> {
         );
     }
 
-    pub(super) fn when_i_scroll_to_the_two_week_radar(&mut self) {
-        let weeks = self.gallery.compare_weeks().expect("View both weeks");
-        self.weeks = Some(weeks);
+    pub(super) fn when_i_scroll_to_the_product_comparison(&mut self) {
+        let profiles = self.gallery.compare_profiles().expect("View both profiles");
+        self.profiles.push(profiles);
     }
 
-    pub(super) fn then_the_radar_summary_names_both_weeks(&self) {
-        assert!(self.weeks.as_ref().expect("View both weeks").visible);
+    pub(super) fn then_the_radar_summary_names_both_profiles(&self) {
+        assert!(self.profiles.last().expect("View both profiles").visible);
         let summary = self
-            .weeks
-            .as_ref()
+            .profiles
+            .last()
             .expect("View radar")
             .summary
             .as_deref()
-            .expect("Read the two-week radar summary");
-        assert!(summary.contains("Current week") && summary.contains("Prior week"));
+            .expect("Read the two-product radar summary");
+        assert!(summary.contains("Alpha") && summary.contains("Beta"));
     }
 
     pub(super) fn then_the_report_shows_its_period_revenue_and_income_items(
@@ -216,6 +216,7 @@ impl<D: ChartPanel> GallerySteps<D> {
 
 pub(crate) struct GallerySteps<D> {
     gallery: D,
+    monthly: Option<super::protocol::MonthlyCard>,
     solid: Option<super::protocol::SolidCard>,
     prices: Option<super::protocol::Prices>,
     round: Option<super::protocol::RoundCard>,
@@ -229,7 +230,9 @@ pub(crate) struct GallerySteps<D> {
     cards: Option<Layout>,
     styles: Option<Styles>,
     report: Option<Report>,
-    weeks: Option<Weeks>,
+    profiles: Vec<Profiles>,
+    grid_palettes: Option<[super::protocol::GridPalette; 2]>,
+    radar: Option<super::protocol::RadarCard>,
     signed: Option<Signed>,
     preview: Option<Preview>,
 }
@@ -238,6 +241,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
     pub(crate) fn new(gallery: D) -> Self {
         Self {
             gallery,
+            monthly: None,
             solid: None,
             round: None,
             prices: None,
@@ -251,7 +255,9 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             cards: None,
             styles: None,
             report: None,
-            weeks: None,
+            profiles: Vec::new(),
+            radar: None,
+            grid_palettes: None,
             signed: None,
             preview: None,
         }
@@ -398,7 +404,9 @@ mod geometry;
 
 mod replay;
 
+mod monthly;
 mod prices;
+mod radar;
 mod round;
 mod solid;
 mod visitors;

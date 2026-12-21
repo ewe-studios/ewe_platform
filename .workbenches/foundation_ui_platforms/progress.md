@@ -1,5 +1,11 @@
 # Progress
 
+## Monthly lines and areas on 21 December 2026
+
+The [seven monthly examples](stories/102-chart/checks/04-acceptance/monthly-lines.md) use 96 original readings.
+The comparison shows the current year first and retains the annual footer after a monthly reading.
+Desktop verification continues in both modes. Keep the remaining visual comparisons open under issue 2804.
+
 ## Chart prices on 21 December 2026, issue #2804
 
 The [price readings](stories/102-chart/checks/04-acceptance/prices.md) use the original 391 minutes and 40 sessions.
@@ -1633,3 +1639,20 @@ The [four circular charts](stories/102-chart/checks/04-acceptance/round.md) use 
 The comparison leaves 27 data differences under issue 2804. The editable preview keeps its own input.
 The two simulated desktop modes pass all eight circular chart checks across two runs.
 Five regression checks also pass. No live capture comparison took place.
+
+## Shaded charts on 21 December 2026
+
+The [six shaded charts](stories/102-chart/checks/04-acceptance/gradients.md) use 59 source values under issue 2804.
+The desktop checks cover all six pointer examples and both February readings.
+The editable preview keeps its three weekdays.
+
+
+## Radar chart inputs on 21 December 2026
+
+The [four radar charts](stories/102-chart/checks/04-acceptance/radar.md) use the twelve Kit product scores.
+Eight desktop cases expose the obsolete weekly charts on the original build.
+The replacement uses six dimensions and one common scale. Issue 2804 still tracks seven remaining data differences.
+All eight new radar checks and sixteen regression checks pass.
+The final driver rerun covers twelve of these checks in both desktop modes.
+The [radar grid checks](stories/102-chart/checks/04-acceptance/radar.md#grid-colors) cover both appearances.
+Local and signed desktop checks pass in the simulator.

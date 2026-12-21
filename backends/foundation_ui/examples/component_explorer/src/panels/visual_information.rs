@@ -1,6 +1,6 @@
 //! Demonstrate native visual information with local sample data.
 
-use std::num::{NonZeroU32, NonZeroUsize};
+use std::num::NonZeroUsize;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
@@ -36,7 +36,9 @@ use super::{
 mod carousel_gallery;
 mod chart_card;
 mod chart_replay;
+mod monthly_charts;
 mod price_charts;
+mod radar_charts;
 mod round_charts;
 mod solid_bars;
 pub(crate) use chart_replay::chart_toolbar;
@@ -977,7 +979,7 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         7
     };
     if detail {
-        let mut gallery = chart_families(tuesday);
+        let mut gallery = chart_families();
         chart_replay::animate(&mut gallery, state.chart_generation);
         return gallery;
     }
@@ -1002,34 +1004,28 @@ fn chart_group(first: &str, cards: Vec<Html>) -> Html {
     foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-cases" axis="horizontal">{cards}</Stack> }
 }
 
-fn chart_families(tuesday: u32) -> Html {
+fn chart_families() -> Html {
+    use monthly_charts::Metric;
     let stacked = chart_group("area-stacked", vec![visitors_card()]);
     let pies = pie_charts();
-    let radars = chart_group(
-        "radar",
-        vec![
-            radar_card("radar", RadarStyle::Filled, tuesday),
-            radar_card("radar-multiple", RadarStyle::Filled, tuesday),
-            radar_card("radar-dots", RadarStyle::Dots, tuesday),
-            radar_card("radar-lines-only", RadarStyle::LinesOnly, tuesday),
-        ],
-    );
-    let bars = bar_cards(tuesday);
+    let radars = chart_group("radar", radar_charts::cards());
+    let bars = bar_cards();
+    let months = monthly_charts::months();
     let lines = chart_group(
         "line",
         vec![
-            traffic_card("line", "Smooth line", tuesday),
-            traffic_card("line-linear", "Straight line", tuesday),
-            traffic_card("line-step-after", "Stepped line", tuesday),
-            traffic_card("line-dots", "Line with points", tuesday),
+            Metric::Recurring.render(&months),
+            Metric::Conversion.render(&months),
+            Metric::Subscriptions.render(&months),
+            Metric::Deploys.render(&months),
         ],
     );
     let areas = chart_group(
         "area",
         vec![
-            traffic_card("area", "Smooth area", tuesday),
-            traffic_card("area-linear", "Linear area", tuesday),
-            traffic_card("area-gradient", "Area gradient", tuesday),
+            Metric::Users.render(&months),
+            Metric::Sessions.render(&months),
+            Metric::Comparison.render(&months),
             price_charts::intraday(),
         ],
     );
@@ -1102,86 +1098,7 @@ fn visitors_card() -> Html {
     )
 }
 
-fn traffic_card(key: &str, title: &str, tuesday: u32) -> Html {
-    let id = format!("chart-{key}");
-    let mut chart = CartesianChart::new(
-        id.clone(),
-        title.to_owned(),
-        vec![
-            ChartCategory::new("mon", "Monday"),
-            ChartCategory::new("tue", "Tuesday"),
-            ChartCategory::new("wed", "Wednesday"),
-        ],
-    );
-    let current = ChartSeries::new(
-        format!("{id}-series"),
-        "Desktop",
-        vec![4., f64::from(tuesday), 5.],
-    );
-    let mobile = ChartSeries::new(format!("{id}-mobile"), "Mobile", vec![3., 2., 4.]);
-    let sample = match key {
-        "stacked" => chart.stacked_bars(&[current, mobile]),
-        "line" => chart.with_smoothing().line(&[current], LineShape::Straight),
-        "line-linear" => chart.line(&[current], LineShape::Straight),
-        "line-step-after" => chart.line(&[current], LineShape::Stepped),
-        "line-dots" => chart.with_dots().line(&[current], LineShape::Straight),
-        _ => {
-            chart = match key {
-                "area" => chart.with_smoothing(),
-                "area-gradient" => chart.with_gradient(),
-                "area-linear" => chart,
-                _ => unreachable!("Known traffic chart"),
-            };
-            chart.area(&[current], false)
-        }
-    };
-    chart_card(key, sample.expect("Valid traffic series"))
-}
-
-fn radar_card(key: &str, style: RadarStyle, tuesday: u32) -> Html {
-    let id = format!("chart-{key}");
-    let max = NonZeroU32::new(10).unwrap();
-    let radar = RadarChart::new(
-        id.clone(),
-        vec![
-            RadarAxis::new("mon", "Monday", [0., -1.], max).expect("Monday axis"),
-            RadarAxis::new("tue", "Tuesday", [0.86, 0.5], max).expect("Tuesday axis"),
-            RadarAxis::new("wed", "Wednesday", [-0.86, 0.5], max).expect("Wednesday axis"),
-        ],
-    )
-    .with_style(style);
-    let multiple = key == "radar-multiple";
-    let name = if multiple {
-        "chart-week".to_owned()
-    } else {
-        format!("{id}-current")
-    };
-    let label = match key {
-        "radar-dots" => "Current week with points",
-        "radar-lines-only" => "Current week outline",
-        _ => "Current week",
-    };
-    let mut series = vec![RadarSeries::new(name, label, vec![4, tuesday, 5])];
-    if multiple {
-        series.push(RadarSeries::new("chart-prior", "Prior week", vec![7, 3, 8]));
-    }
-    chart_card(key, radar.render(&series))
-}
-
-fn bar_cards(tuesday: u32) -> Html {
-    use BarFill::{Diagonal, Gradient, PerBar};
-    use BarOrigin::{Bottom, Left, Right, Top};
-    let bar = |key: &str, title: &str, origin, fill| {
-        let id = format!("chart-{key}");
-        let sample = BarChart::new(id.clone(), format!("{id}-summary"), title.to_owned())
-            .with_style(origin, fill, key == "bar-rounded")
-            .render(&[
-                BarValue::new(format!("{id}-mon"), "Monday", 4),
-                BarValue::new(format!("{id}-tue"), "Tuesday", i64::from(tuesday)),
-                BarValue::new(format!("{id}-wed"), "Wednesday", 5),
-            ]);
-        chart_card(key, sample)
-    };
+fn bar_cards() -> Html {
     chart_group(
         "bar",
         vec![
@@ -1194,22 +1111,12 @@ fn bar_cards(tuesday: u32) -> Html {
             solid_bars::products(),
             solid_bars::pages(),
             chart_replay::monthly("bar-negative"),
-            bar("bar-gradient-bottom", "Bottom gradient", Bottom, Gradient),
-            bar("bar-gradient-top", "Top gradient", Top, Gradient),
-            bar("bar-gradient-left", "Left gradient", Left, Gradient),
-            bar("bar-gradient-right", "Right gradient", Right, Gradient),
-            bar(
-                "bar-gradient-per-bar",
-                "Individual gradients",
-                Bottom,
-                PerBar,
-            ),
-            bar(
-                "bar-gradient-diagonal",
-                "Diagonal gradient",
-                Bottom,
-                Diagonal,
-            ),
+            solid_bars::downloads(),
+            solid_bars::refunds(),
+            solid_bars::shaded_pages(),
+            solid_bars::shaded_products(),
+            solid_bars::sessions(),
+            solid_bars::orders(),
         ],
     )
 }

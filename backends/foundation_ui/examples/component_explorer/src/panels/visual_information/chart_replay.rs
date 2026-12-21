@@ -47,14 +47,31 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             "bar-right" | "bar-gradient-right" => "right",
             _ => "reveal",
         };
-        let guide = if matches!(
-            id,
-            "chart-area-stacked-plot" | "chart-area-in-progress-plot"
-        ) || id.starts_with("chart-candles")
-        {
-            " shared-x-guide"
-        } else {
-            ""
+        let guide = match id {
+            "chart-line-plot"
+            | "chart-line-linear-plot"
+            | "chart-line-dots-plot"
+            | "chart-line-step-after-plot"
+            | "chart-area-plot"
+            | "chart-area-linear-plot"
+            | "chart-area-gradient-plot" => " shared-x-guide series-guide",
+            name if matches!(
+                name,
+                "chart-area-stacked-plot" | "chart-area-in-progress-plot"
+            ) || name.starts_with("chart-candles") =>
+            {
+                " shared-x-guide"
+            }
+            "chart-bar-gradient-bottom-plot" | "chart-bar-gradient-top-plot" => {
+                " shade-across column-guide"
+            }
+            "chart-bar-gradient-left-plot" | "chart-bar-gradient-right-plot" => {
+                " shade-down row-guide"
+            }
+            "chart-bar-gradient-per-bar-plot" => " shade-round column-guide",
+            "chart-bar-gradient-diagonal-plot" => " shade-diagonal column-guide",
+            _ if kind == "radial" => " spoke-guide",
+            _ => "",
         };
         tree.attributes.push((
             "class".into(),

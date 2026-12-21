@@ -1,5 +1,12 @@
 # Findings
 
+## Monthly lines and areas on 21 December 2026
+
+The old gallery drew three weekdays for seven different metrics. The input file already contained the twelve months.
+A scale that starts at the lowest sample exaggerates small differences. Start the monthly scales at zero.
+December grows from 41,000 to 61,500. Compute the 50% change before rounding the amounts for display.
+The full year grows from 424,500 to 582,300. Keep the annual 37.2% separate from the monthly reading.
+
 ## Chart prices on 21 December 2026, issue #2804
 
 The price chart needs 312 observed points but 391 positions. Use 311 intervals from the 390 available intervals.
@@ -1380,3 +1387,24 @@ A rounded share cannot supply the source count for a tooltip.
 Use the original value to calculate the sector angle and the percentage shown to the user.
 A ring needs a radial hit test. Distance to a rectangle center can select an empty hole or gap.
 Text placed outside a drawing can have zero width. Reserve a label area before placing the text.
+
+## Shaded bar guides on 21 December 2026
+
+A pointer above a short bar can be closer to a neighboring bar.
+Compare the horizontal distance for columns and the vertical distance for rows.
+For a diagonal transition, project both corners on the full plot. A repeated gradient restarts the light color on each bar.
+
+
+## Radar inspection on 21 December 2026
+
+Distance to the nearest score can select the wrong dimension near the center.
+Compare angles and draw both product readings on the selected spoke.
+Keep the Product Score table independent of the preview visit count.
+A point on the outline has a direction and a distance. Check both against the reference.
+
+## Radar grid color on 21 December 2026
+
+The window can change appearance without replacing a drawing.
+Resolve the ring and spoke colors at paint time.
+Read the actual color sent to the painter after the theme changes.
+Keep the two product series independent of the grid color.

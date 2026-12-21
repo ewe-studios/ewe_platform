@@ -74,15 +74,24 @@ pub enum LineShape {
     Stepped,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Samples {
+    Diamond,
+    Dot,
+    OnHover,
+}
+
 /// A chart that shares the same categories across its series.
 #[derive(Clone, Debug)]
 pub struct CartesianChart {
     header: Header,
     categories: Vec<ChartCategory>,
     smooth: bool,
-    dots: bool,
+    samples: Samples,
     gradient: bool,
     area_palette: Vec<u32>,
+    line_scale: Option<LinearScale>,
+    line_palette: Vec<u32>,
     extent: f32,
 }
 
@@ -98,9 +107,11 @@ impl CartesianChart {
             header: Header::new(name, title),
             categories,
             smooth: false,
-            dots: false,
+            samples: Samples::Diamond,
             gradient: false,
             area_palette: Vec::new(),
+            line_scale: None,
+            line_palette: Vec::new(),
             extent: 1.,
         }
     }
@@ -112,10 +123,36 @@ impl CartesianChart {
         self
     }
 
+    /// Fix the range for all line series. Reject reversed or nonfinite bounds.
+    /// By default the lowest and highest values define the range.
+    #[must_use]
+    pub fn with_line_range(mut self, minimum: f64, maximum: f64) -> Option<Self> {
+        if minimum >= maximum {
+            return None;
+        }
+        self.line_scale = Some(LinearScale::new(maximum, minimum)?);
+        Some(self)
+    }
+
+    /// Supply line colors in red, green, blue and alpha byte order.
+    /// Additional series keep the standard palette.
+    #[must_use]
+    pub fn with_line_palette(mut self, colors: Vec<u32>) -> Self {
+        self.line_palette = colors;
+        self
+    }
+
+    /// Keep the sample positions available to guides without drawing permanent diamonds.
+    #[must_use]
+    pub fn with_hover_points(mut self) -> Self {
+        self.samples = Samples::OnHover;
+        self
+    }
+
     /// Draw large circular data points.
     #[must_use]
     pub fn with_dots(mut self) -> Self {
-        self.dots = true;
+        self.samples = Samples::Dot;
         self
     }
 
@@ -152,11 +189,13 @@ impl CartesianChart {
         if self.categories.len() < 2 {
             return None;
         }
-        let scale = y_scale(
-            series
-                .iter()
-                .flat_map(|series| series.values.iter().copied()),
-        );
+        let scale = self.line_scale.or_else(|| {
+            y_scale(
+                series
+                    .iter()
+                    .flat_map(|series| series.values.iter().copied()),
+            )
+        });
         let mut samples = Vec::new();
         let mut marks: Vec<_> = series
             .iter()
@@ -173,7 +212,12 @@ impl CartesianChart {
                         ]
                     })
                     .collect();
-                samples.extend(self.datum_marks(series, &points, color(index)));
+                let ink = self
+                    .line_palette
+                    .get(index)
+                    .copied()
+                    .unwrap_or_else(|| color(index));
+                samples.extend(self.datum_marks(series, &points, ink));
                 let points = if self.smooth && shape == LineShape::Straight {
                     variants::smooth(&points)
                 } else {
@@ -191,7 +235,7 @@ impl CartesianChart {
                 }
                 DrawingMark {
                     name: series.category.name.to_string(),
-                    color: color(index),
+                    color: ink,
                     stroke_width: 0.012,
                     commands,
                 }
@@ -345,12 +389,12 @@ impl CartesianChart {
             .iter()
             .zip(points)
             .map(|(category, &point)| {
-                let point_mark = if self.dots { variants::dot } else { datum_mark };
-                point_mark(
-                    format!("{}-{}", series.category.name, category.name),
-                    color,
-                    point,
-                )
+                let name = format!("{}-{}", series.category.name, category.name);
+                match self.samples {
+                    Samples::Dot => variants::dot(name, color, point),
+                    Samples::Diamond => datum_mark(name, color, point),
+                    Samples::OnHover => datum_mark(name, color & 0xffff_ff00, point),
+                }
             })
             .collect()
     }

@@ -166,3 +166,74 @@ and [exact input tables](../checks/04-acceptance/values.md#regions).
 3. Match the region ring shades. Show the correct periods, findings and notes.
 4. Keep signed visits and their existing checks with the editable preview.
 5. Retain keyboard and pointer inspection. Report any gaps in label paint and layout.
+
+## Shaded bars on 21 December 2026
+
+Compare [Downloads](../../../design/explorer-review/reference/light/13-chart-page7.jpg),
+[Refunds and Page Views](../../../design/explorer-review/reference/light/13-chart-page8.jpg),
+[Top Products and Sessions](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+and [Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg).
+Read the [monthly values](../checks/04-acceptance/values.md#monthly-metrics),
+[pages](../checks/04-acceptance/values.md#pages) and [products](../checks/04-acceptance/values.md#products).
+Keep the [pointer examples](../../111-bar-chart/features/03-story.md#compare-the-bar-label-with-the-pointer-value).
+Use the Kit [shading helper](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L493-L501)
+and [six examples](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L982-L1102).
+
+1. Check the current three weekday values against the 59 source amounts.
+2. Share the data and alignment rules with the solid bars. Leave the editable visits preview alone.
+3. Show four month ticks under Downloads. Display each amount in compact form.
+4. Fade across the width of each vertical bar and across the height of each horizontal bar.
+5. Use the Kit range from full opacity to 70 percent. Give Sessions four rounded corners of six points each.
+6. Project the Orders bar corners on the plot diagonal. Use one 45-degree transition across the plot.
+7. Opt these plots into native gradient painting. Keep the normal drawing path for other controls.
+8. Read the painted colors and bounds. Compare category order, labels, directions, scales and tooltips in both desktop modes.
+
+
+## Radar charts on 21 December 2026
+
+Compare the [four cards](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
+and [second view](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+with the [twelve scores](../checks/04-acceptance/values.md#product-scores)
+and [spoke examples](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade).
+Use the [Kit cards](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L686-L802),
+[original scores](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/product-scores.json)
+and [drawing and inspection rules](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/radar_chart.rs).
+
+1. Check the current plots against the six clockwise dimensions and both products.
+2. Keep the supplied values independent of the editable preview. Use 100 as the maximum.
+3. Show four grid rings, except for the five rings behind the Beta outline.
+4. Use a 64-point radius for Review Grades. Place each grade four points below its name.
+5. Support the Kit colors, fills and labels through optional radar drawing settings. Keep existing defaults.
+6. Select the nearest spoke by angle. Show both product readings together on Alpha vs Beta.
+7. Verify captions, score positions, keyboard inspection, pointer readings and preview independence in both desktop modes.
+
+## Radar grid colors on 21 December 2026
+
+Use [the radar reference](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+The [light grid](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L28)
+uses [neutral 200](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L346).
+The [dark grid](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L236)
+uses [neutral 800](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L400).
+Both use 60 percent opacity.
+
+1. Read the actual stroke colors for every ring and spoke in all four cards.
+2. Use the Explorer theme control to change appearance. Repeat the readings in the new appearance.
+3. Apply the appearance color only to the grid. Keep each product stroke and fill unchanged.
+4. Check the same observations in local and signed desktop modes.
+
+## Monthly lines and areas on 21 December 2026
+
+Compare the [monthly source](../checks/04-acceptance/values.md#monthly-metrics) with cards 25 through 31 for [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Use the approved [examples](../features/03-story.md#read-the-two-year-comparison) and these original Kit images.
+
+[![Revenue and conversion](../../../design/explorer-review/reference/light/13-chart-page11.jpg)](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+[![Subscriptions and deploys](../../../design/explorer-review/reference/light/13-chart-page12.jpg)](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
+[![Users and sessions](../../../design/explorer-review/reference/light/13-chart-page13.jpg)](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+[![Comparison with last year](../../../design/explorer-review/reference/light/13-chart-page14.jpg)](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+
+1. Reproduce the weekday examples in both desktop modes through the visible gallery.
+2. Keep the editable preview separate. Use the twelve original months and the existing named plot targets.
+3. Draw the four line shapes, two flat areas and the two fading areas. Check monthly points and baseline positions.
+4. Read the pointer at January and December. Compare both years before rounding the displayed change.
+5. Keep measurements and input in the driver. Compare saved observations in immutable outcome steps.
+6. Run guide, order and geometry regressions. Record which comparisons still need real window captures.

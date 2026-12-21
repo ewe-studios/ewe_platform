@@ -160,11 +160,36 @@ pub(crate) struct Signed {
     pub positive: std::cmp::Ordering,
     pub correction: std::cmp::Ordering,
 }
-pub(crate) struct Weeks {
+pub(crate) struct Profiles {
     pub visible: bool,
     pub summary: Option<String>,
-    pub distinct: bool,
-    pub unchanged: Option<bool>,
+    pub alpha: Vec<(f32, f32)>,
+    pub beta: Vec<(f32, f32)>,
+}
+pub(crate) struct RadarCard {
+    pub title: Option<String>,
+    pub period: Option<String>,
+    pub finding: Option<String>,
+    pub note: Option<String>,
+    pub rings: Vec<f32>,
+    pub spokes: Vec<Spoke>,
+    pub series: Vec<Profile>,
+}
+pub(crate) struct Profile {
+    pub legend: Option<String>,
+    pub swatch: Option<u32>,
+    pub outline: Option<u32>,
+    pub fill: Option<u32>,
+    pub scores: Vec<(f32, f32)>,
+}
+pub(crate) struct Spoke {
+    pub label: Option<String>,
+    pub grade: Option<String>,
+    pub badge: Option<(f32, f32, f32)>,
+    pub angle: f32,
+    pub guide: Option<String>,
+    pub dots: Vec<(f32, f32)>,
+    pub marker: Option<f32>,
 }
 pub(crate) struct Curve {
     pub label: Option<String>,
@@ -237,9 +262,25 @@ pub(crate) struct Prices {
     pub between: Option<String>,
     pub final_guide_x: Option<f32>,
 }
+pub(crate) struct GridPalette {
+    pub dark: bool,
+    pub charts: Vec<GridInks>,
+}
+
+pub(crate) struct GridInks {
+    pub example: Example,
+    pub rings: Vec<u32>,
+    pub spokes: Vec<u32>,
+    pub outlines: Vec<u32>,
+    pub fills: Vec<u32>,
+}
+
 pub(crate) trait ChartPanel: ChartGallery {
+    fn inspect_month(&mut self, example: Example) -> Result<MonthlyCard, String>;
     fn inspect_solid_card(&mut self, example: Example) -> Result<SolidCard, String>;
     fn inspect_prices(&mut self, example: Example) -> Result<Prices, String>;
+    fn compare_radar_appearances(&mut self) -> Result<[GridPalette; 2], String>;
+    fn inspect_radar_card(&mut self, example: Example) -> Result<RadarCard, String>;
     fn inspect_round_card(&mut self, example: Example) -> Result<RoundCard, String>;
 
     fn daily_visits(&mut self) -> Result<DailyVisits, String>;
@@ -262,7 +303,7 @@ pub(crate) trait ChartPanel: ChartGallery {
     fn dismiss_first_mark(&mut self, example: Example) -> Result<FirstMark, String>;
     fn revisit_first_mark(&mut self, example: Example) -> Result<Guide, String>;
     fn view_signed_bars(&mut self) -> Result<Signed, String>;
-    fn compare_weeks(&mut self) -> Result<Weeks, String>;
+    fn compare_profiles(&mut self) -> Result<Profiles, String>;
 }
 pub(crate) struct Baseline {
     pub equal_lengths: bool,
@@ -385,7 +426,7 @@ pub(crate) struct Styles {
     pub bars: [Bars; 4],
     pub negative: Direction,
     pub gradient_corners: usize,
-    pub diagonal: bool,
+    pub diagonal: Option<f32>,
     pub line: LineStyle,
     pub area: AreaStyle,
     pub narrow: std::cmp::Ordering,
@@ -438,7 +479,18 @@ pub(crate) struct Statement {
     pub bottom: f32,
 }
 
+#[derive(Debug)]
+pub(crate) struct Shade {
+    pub angle: f32,
+    pub stops: [u32; 2],
+    pub lightness: [f32; 2],
+    pub hue: [f32; 2],
+    pub radii: [f32; 4],
+    pub breadth: f32,
+    pub length: f32,
+}
 pub(crate) struct SolidBar {
+    pub shade: Option<Shade>,
     pub reading: Option<String>,
     pub axis_label: Option<String>,
     pub value_label: Option<String>,
@@ -451,6 +503,7 @@ pub(crate) struct SolidBar {
     pub outline_size: usize,
 }
 pub(crate) struct SolidCard {
+    pub second_tooltip: Option<String>,
     pub title: Option<String>,
     pub period: Option<String>,
     pub finding: Option<String>,
@@ -459,4 +512,33 @@ pub(crate) struct SolidCard {
     pub bars: Vec<SolidBar>,
     pub tooltip: Option<String>,
     pub pointer: Option<String>,
+}
+
+pub(crate) struct MonthlyCard {
+    pub title: Option<String>,
+    pub period: Option<String>,
+    pub note: Option<String>,
+    pub trend: Option<String>,
+    pub curves: Vec<MonthlyCurve>,
+    pub january: Option<String>,
+    pub december: Option<String>,
+    pub ticks: Vec<String>,
+    pub amounts: Vec<String>,
+    pub years: Vec<(String, u32)>,
+    pub trend_icon: Option<String>,
+    pub december_dots: usize,
+    pub footer_after: Option<String>,
+    pub icon_after: Option<String>,
+    pub icon_color: Option<String>,
+    pub change_ink: Option<u32>,
+}
+pub(crate) struct MonthlyCurve {
+    pub values: Vec<String>,
+    pub heights: Vec<f32>,
+    pub outline: Option<u32>,
+    pub fill: Option<u32>,
+    pub gradient: Vec<u32>,
+    pub point_sizes: Vec<usize>,
+    pub baseline: Option<f32>,
+    pub vertices: usize,
 }

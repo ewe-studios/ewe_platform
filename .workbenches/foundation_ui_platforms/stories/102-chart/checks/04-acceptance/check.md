@@ -69,4 +69,11 @@ See the [19 sector values and four pointer checks](round.md).
 
 See the [five solid bar examples and their source totals](solid-bars.md).
 
+See the [six shaded charts and pointer readings](gradients.md).
+
 The [price checks](prices.md) cover the intraday trace and all four daily candle cards.
+
+
+See the [six dimensions and 24 radar tooltips](radar.md).
+
+See the [seven monthly examples and the two revenue comparisons](monthly-lines.md).

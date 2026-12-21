@@ -10,6 +10,7 @@ use gpui::{
 
 use super::{DesktopNode, Surface};
 
+mod bar_shading;
 mod entrance;
 mod guide;
 mod sector;
@@ -43,8 +44,10 @@ pub(super) fn render(
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
-    let tint = drawing_tint(node, surface, dark);
+    let tint = drawing_tint(node, surface, dark, "drawing-color");
+    let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
     let entrance = entrance::Entrance::new(node, drawing);
+    let shading = bar_shading::Shading::new(node, surface, dark);
     let drawing = Arc::clone(drawing);
     #[cfg(feature = "desktop-headless-tests")]
     let name = node.name().map(str::to_owned);
@@ -66,13 +69,7 @@ pub(super) fn render(
                 let clip = frame.as_ref().and_then(|frame| frame.mask(bounds));
                 for original in &drawing.marks {
                     let mark = sector::highlight(original, selected.as_ref(), bounds.size.width);
-                    let mut path = if mark.stroke_width > 0.0 {
-                        PathBuilder::stroke(
-                            bounds.size.width.min(bounds.size.height) * mark.stroke_width,
-                        )
-                    } else {
-                        PathBuilder::fill()
-                    };
+                    let mut path = mark_path(&mark, bounds);
                     #[cfg(feature = "desktop-headless-tests")]
                     let mut points = Vec::new();
                     for command in &mark.commands {
@@ -87,11 +84,15 @@ pub(super) fn render(
                     }
                     match path.build() {
                         Ok(path) => {
-                            let color = tint.map_or(mark.color, |rgb| {
-                                (rgb & 0xFFFF_FF00) | (mark.color & 0xFF)
-                            });
+                            let color = mark_color(&mark, tint, grid);
                             window.with_content_mask(clip, |window| {
-                                window.paint_path(path, rgba(color));
+                                if let Some(quad) = shading.as_ref().and_then(|style| {
+                                    style.quad(&mark, bounds, frame.as_ref(), color)
+                                }) {
+                                    window.paint_quad(quad);
+                                } else {
+                                    window.paint_path(path, rgba(color));
+                                }
                             });
                             #[cfg(feature = "desktop-headless-tests")]
                             if let Some(name) = name.as_ref() {
@@ -153,10 +154,26 @@ fn record_guide(
     );
 }
 
-fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<u32> {
-    super::style::value(node, &surface.utilities, "drawing-color", dark)
+fn mark_color(mark: &DrawingMark, tint: Option<u32>, grid: Option<u32>) -> u32 {
+    if let Some(ink) = grid.filter(|_| mark.name.contains("-ring-") || mark.name.contains("-axis-"))
+    {
+        return ink;
+    }
+    tint.map_or(mark.color, |rgb| (rgb & 0xFFFF_FF00) | (mark.color & 0xFF))
+}
+
+fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool, property: &str) -> Option<u32> {
+    super::style::value(node, &surface.utilities, property, dark)
         .and_then(|color| gpui::Rgba::try_from(color).ok())
         .map(u32::from)
+}
+
+fn mark_path(mark: &DrawingMark, bounds: Bounds<Pixels>) -> PathBuilder {
+    if mark.stroke_width > 0.0 {
+        PathBuilder::stroke(bounds.size.width.min(bounds.size.height) * mark.stroke_width)
+    } else {
+        PathBuilder::fill()
+    }
 }
 
 fn append_command(
