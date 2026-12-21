@@ -1880,3 +1880,10 @@ A short radar reading fits between the two rows of names and grades.
 The original chart reserves 40 percent of each session interval for spacing.
 The selection uses the remaining 60 percent up to 30 points, independent of the candle body ratio.
 Check the painted band against the wick and plot limits. A correct tooltip alone cannot confirm the selection width.
+
+### Measure selection during movement
+
+A settled image cannot show when a sector moves. The previous pie chart changes the other slices on the first frame.
+Both desktop modes show an immediate opacity change from 255 to 165.
+Sample the first frame, the next position and a change in direction with the same clock.
+The gradient example can show the correct January tooltip without a selection band. Check the band separately.

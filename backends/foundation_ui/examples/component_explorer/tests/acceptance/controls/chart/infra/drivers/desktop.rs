@@ -153,6 +153,7 @@ mod replay;
 mod ribbons;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
 mod bar_details;
+mod bar_motion;
 mod hover;
 mod monthly;
 mod prices;
@@ -160,6 +161,7 @@ mod radar;
 mod reading;
 mod round;
 mod scroll;
+mod sector_motion;
 mod solid;
 mod visitors;
 impl SimulatedChart {

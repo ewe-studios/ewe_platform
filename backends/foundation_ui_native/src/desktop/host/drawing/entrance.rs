@@ -15,6 +15,7 @@ type Start = Rc<Cell<Option<Instant>>>;
 struct Cycle {
     start: Start,
     highlight: super::highlight::Highlight,
+    sectors: super::sector::Motion,
 }
 type Starts = BTreeMap<(String, u64), Cycle>;
 
@@ -34,6 +35,19 @@ impl Clocks {
         Some(
             self.state(node.name()?, cycle(node).unwrap_or_default())
                 .highlight,
+        )
+    }
+    pub(super) fn sectors(
+        &self,
+        node: &DesktopNode,
+        guides: &super::guide::Guides,
+    ) -> Option<super::sector::Motion> {
+        if !guides.candidates.iter().any(|d| d.sector.is_some()) {
+            return None;
+        }
+        Some(
+            self.state(node.name()?, cycle(node).unwrap_or_default())
+                .sectors,
         )
     }
     fn state(&self, name: &str, cycle: u64) -> Cycle {

@@ -68,6 +68,26 @@ macro_rules! annual_reports {
 macro_rules! chart_examples {
     ($server:literal) => {
         register_case!($server, Kit, radar_clearance, radar_clearance);
+        register_case!(
+            $server, Kit, monthly_bands, moving_bars,
+            &[Example::Bar, Example::RegionalBars, Example::RoundedBar, Example::NegativeBar]
+        );
+        register_case!(
+            $server, Kit, solid_bands, moving_bars,
+            &[Example::BarFromBottom, Example::BarFromTop, Example::BarFromLeft, Example::BarFromRight]
+        );
+        register_case!(
+            $server, Kit, gradient_bands, moving_bars,
+            &[Example::GradientBarFromBottom, Example::GradientBarFromTop, Example::GradientBarFromLeft, Example::GradientBarFromRight]
+        );
+        register_case!(
+            $server, Kit, custom_bands, moving_bars,
+            &[Example::PerBarGradient, Example::DiagonalGradient]
+        );
+        register_case!(
+            $server, Kit, stack_band, moving_bars,
+            &[Example::StackedBar]
+        );
         register_case!($server, Kit, point_boundary, point_boundary);
         register_case!($server, Narrow, every_pointer, every_pointer);
         register_case!(
@@ -132,6 +152,7 @@ macro_rules! chart_examples {
         register_case!($server, Kit, sparse_daily_prices, sparse_daily_prices);
         register_case!($server, Narrow, sparse_daily_prices_compact, sparse_daily_prices);
         register_case!($server, Kit, visitors_to_organic_search, visitors_to_organic_search);
+        register_case!($server, Kit, moving_sectors, moving_sectors);
         register_case!($server, Kit, traffic_sources, traffic_sources);
         register_case!($server, Kit, browser_share, browser_share);
         register_case!($server, Kit, plan_mix, plan_mix);

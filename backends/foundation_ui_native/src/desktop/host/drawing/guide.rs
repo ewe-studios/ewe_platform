@@ -1,5 +1,8 @@
 //! Match plot guides to the values available in the named view.
 
+mod bar;
+pub(super) use bar::Bars;
+
 use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 
 use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit};
@@ -21,6 +24,7 @@ pub(super) struct Datum {
     band: Option<super::stack::Band>,
     radial_limit: Option<f32>,
     session_pitch: Option<f32>,
+    category: bool,
     ink: u32,
     series: bool,
     color_value: bool,
@@ -79,6 +83,7 @@ pub(super) struct Guides {
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     fit: DrawingFit,
     shared_x: bool,
+    pub(super) bars: Option<Bars>,
     pub(super) highlight: Option<super::highlight::Highlight>,
 }
 
@@ -97,6 +102,8 @@ impl Guides {
         let series = super::super::super::keyboard::has_class(node, "series-guide");
         let fade = super::super::super::keyboard::has_class(node, "area-fade");
         let point_guides = fade || super::super::super::keyboard::has_class(node, "point-guides");
+        let has = |class| super::super::super::keyboard::has_class(node, class);
+        let category = limit.is_none() && (has("column-guide") || has("row-guide"));
         let mut candidates = drawing
             .marks
             .iter()
@@ -121,6 +128,7 @@ impl Guides {
                     band: limit.and_then(|v| super::stack::Band::read(mark, v)),
                     radial_limit: None,
                     session_pitch: None,
+                    category,
                     series,
                     color_value: super::super::super::keyboard::has_class(node, "mark-color-value"),
                     ink: if fade { mark.color | 0xff } else { mark.color },
@@ -128,7 +136,6 @@ impl Guides {
                 })
             })
             .collect::<Vec<_>>();
-        let has = |class| super::super::super::keyboard::has_class(node, class);
         let shared_x = has("shared-x-guide");
         if shared_x && has("session-grid") {
             if let [first, second, ..] = candidates.as_slice() {
@@ -155,6 +162,11 @@ impl Guides {
         (!candidates.is_empty()).then(|| Self {
             axis,
             name,
+            bars: if category {
+                Bars::new(surface, node, &candidates, has("row-guide"))
+            } else {
+                None
+            },
             candidates: Rc::new(candidates),
             bounds: Rc::default(),
             fit: drawing.fit,
@@ -498,7 +510,7 @@ pub(super) fn paint(
         band.paint(window, bounds, dark);
         return vec![at];
     }
-    if datum.node.is_some() || datum.sector.is_some() {
+    if datum.category || datum.node.is_some() || datum.sector.is_some() {
         return vec![at];
     }
     let color = if dark {

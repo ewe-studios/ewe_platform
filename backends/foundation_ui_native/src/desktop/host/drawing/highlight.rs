@@ -74,7 +74,7 @@ impl Frame {
 }
 
 // Invert the time coordinate of the entry and exit cubic curves.
-fn ease(time: f32, x1: f32, x2: f32, y1: f32) -> f32 {
+pub(super) fn ease(time: f32, x1: f32, x2: f32, y1: f32) -> f32 {
     if time <= 0. || time >= 1. {
         return time;
     }
@@ -106,6 +106,38 @@ impl Highlight {
         dark: bool,
         window: &mut Window,
         cx: &App,
+    ) {
+        self.sample(
+            live,
+            bounds,
+            window,
+            cx,
+            |window, index, center, ink, opacity| {
+                if index == 0 && !self.radial {
+                    // Kit mixes 80% of the border with 20% of the foreground.
+                    let color = rgba(if dark { 0x5050_50FF } else { 0xB9B9_B9FF });
+                    super::plot::rule(
+                        window,
+                        bounds,
+                        (center.x - bounds.left()).min((bounds.size.width - px(1.)).max(px(0.))),
+                        true,
+                        true,
+                        color.opacity(opacity),
+                    );
+                }
+                marker(window, center, ink, dark, opacity);
+            },
+        );
+    }
+
+    // Sample the same glide and visibility curves for dots and category bands.
+    pub(super) fn sample(
+        &self,
+        live: &[Reading],
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &App,
+        mut paint: impl FnMut(&mut Window, usize, Point<Pixels>, u32, f32),
     ) {
         let now = self
             .sampled
@@ -150,19 +182,7 @@ impl Highlight {
             if opacity <= 0. {
                 continue;
             }
-            if index == 0 && !self.radial {
-                // Kit mixes 80% of the border with 20% of the foreground.
-                let color = rgba(if dark { 0x5050_50FF } else { 0xB9B9_B9FF });
-                super::plot::rule(
-                    window,
-                    bounds,
-                    (center.x - bounds.left()).min((bounds.size.width - px(1.)).max(px(0.))),
-                    true,
-                    true,
-                    color.opacity(opacity),
-                );
-            }
-            marker(window, center, ink, dark, opacity);
+            paint(window, index, center, ink, opacity);
         }
         if moving {
             window.request_animation_frame();

@@ -1,6 +1,8 @@
 //! Define the chart examples, input and observations.
 
+pub(crate) mod bar_motion;
 pub(crate) mod hover;
+pub(crate) mod sector_motion;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Example {

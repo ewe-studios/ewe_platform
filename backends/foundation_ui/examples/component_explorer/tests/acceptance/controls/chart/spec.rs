@@ -434,6 +434,25 @@ pub(super) fn visitors_to_organic_search<D: ChartPanel>(mut gallery: GalleryStep
     gallery.then_the_sector_extends_and_its_neighbors_fade();
 }
 
+pub(super) fn moving_sectors<
+    D: super::protocol::sector_motion::SectorPanel + super::protocol::hover::HoverPanel,
+>(
+    mut chart: GallerySteps<D>,
+) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_move_between_sectors_and_return();
+    chart.then_the_sectors_rise_and_settle_in_light_mode();
+    chart.then_the_holes_and_plan_gaps_stay_inactive();
+    chart.then_reduced_motion_selects_and_releases_immediately();
+    chart.when_i_switch_the_gallery_theme();
+    chart.when_i_move_between_sectors_and_return();
+    chart.then_the_sectors_rise_and_settle_in_dark_mode();
+    chart.then_the_holes_and_plan_gaps_stay_inactive();
+    chart.then_reduced_motion_selects_and_releases_immediately();
+}
+
 pub(super) fn traffic_sources<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_find_chart_in_the_component_gallery();
     gallery.when_i_open_chart();
@@ -923,6 +942,20 @@ pub(super) fn separate_months<D: super::protocol::Reflow>(mut chart: GalleryStep
     chart.then_every_card_fits_its_row(2);
     chart.then_the_months_are_separate_and_unbroken();
 }
+pub(super) fn moving_bars<D: super::protocol::bar_motion::BarMotion>(
+    mut chart: GallerySteps<D>,
+    examples: &[Example],
+) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_follow_the_bar_categories(examples);
+    chart.then_the_bands_follow_the_bars(examples, false);
+    chart.when_i_switch_the_gallery_theme();
+    chart.when_i_follow_the_bar_categories(examples);
+    chart.then_the_bands_follow_the_bars(examples, true);
+}
+
 pub(super) fn moving_markers<D: super::protocol::hover::HoverPanel>(
     mut chart: GallerySteps<D>,
     examples: &[Example],

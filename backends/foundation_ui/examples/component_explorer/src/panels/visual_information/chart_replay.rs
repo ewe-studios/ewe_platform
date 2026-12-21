@@ -70,10 +70,15 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
                 " shared-x-guide series-guide point-guides month-line-grid deploy-dots"
             }
             name if name.starts_with("chart-candles") => " shared-x-guide",
+            "chart-bar-regions-plot" | "chart-bar-top-plot" | "chart-bar-bottom-plot" => {
+                " column-guide"
+            }
+            "chart-bar-left-plot" | "chart-bar-right-plot" => " row-guide",
             "chart-bar-plot" => " revenue-bars column-guide",
             "chart-bar-rounded-plot" => " signup-bars column-guide",
-            "chart-bar-gradient-bottom-plot" => " shade-across column-guide download-focus",
-            "chart-bar-gradient-top-plot" => " shade-across column-guide",
+            "chart-bar-gradient-top-plot" | "chart-bar-gradient-bottom-plot" => {
+                " shade-across column-guide"
+            }
             "chart-bar-gradient-left-plot" | "chart-bar-gradient-right-plot" => {
                 " shade-down row-guide"
             }

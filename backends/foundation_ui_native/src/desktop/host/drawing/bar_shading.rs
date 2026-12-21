@@ -42,16 +42,10 @@ enum Axis {
 pub(super) struct Shading {
     axis: Axis,
     radius: Pixels,
-    focus: Option<(String, f32)>,
 }
 
 impl Shading {
-    pub(super) fn new(
-        node: &DesktopNode,
-        surface: &Surface,
-        dark: bool,
-        selected: Option<&super::guide::Datum>,
-    ) -> Option<Self> {
+    pub(super) fn new(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Self> {
         let value = |name| super::super::style::value(node, &surface.utilities, name, dark);
         let axis = if let Some(kind @ ("top" | "all")) = value("bar-corners") {
             Axis::Solid { all: kind == "all" }
@@ -66,20 +60,7 @@ impl Shading {
         let radius = px(value("bar-radius")
             .and_then(|v| v.parse().ok())
             .unwrap_or_default());
-        let focus = selected.and_then(|datum| {
-            Some((
-                datum.name.clone(),
-                value("bar-inactive-opacity")?
-                    .parse::<f32>()
-                    .ok()?
-                    .clamp(0., 1.),
-            ))
-        });
-        Some(Self {
-            axis,
-            radius,
-            focus,
-        })
+        Some(Self { axis, radius })
     }
 
     pub(super) fn quad(
@@ -148,21 +129,13 @@ impl Shading {
             Axis::Solid { .. } => return None,
             Axis::Across => (90., start, start.opacity(0.7)),
             Axis::Down => (0., start, start.opacity(0.7)),
-            Axis::Diagonal(end) => {
+            Axis::Diagonal(mut end) => {
+                end.a *= start.a;
                 let stop = |p| diagonal_color(start, end, plot, p);
                 (45., stop(bar.bottom_left()), stop(bar.top_right()))
             }
         };
-        let opacity = self
-            .focus
-            .as_ref()
-            .filter(|(name, _)| *name != mark.name)
-            .map_or(1., |(_, opacity)| *opacity);
-        let gradient = linear_gradient(
-            angle,
-            linear_color_stop(lo.opacity(opacity), 0.),
-            linear_color_stop(hi.opacity(opacity), 1.),
-        );
+        let gradient = linear_gradient(angle, linear_color_stop(lo, 0.), linear_color_stop(hi, 1.));
         Some(fill(bar, gradient).corner_radii(self.radius))
     }
 }

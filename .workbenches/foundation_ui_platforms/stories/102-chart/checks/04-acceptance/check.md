@@ -764,3 +764,34 @@ The [earlier desktop captures](../../../114-radar-chart/features/03-story.md#ins
 After the placement change, the Mac check passed in both modes.
 The local run took 75.77 seconds. The signed run took 75.92 seconds.
 The checks measure settled positions. They do not measure overlap during movement.
+
+### Follow bars and sectors
+
+Use the [bar cases](../../../111-bar-chart/features/03-story.md#follow-a-category) and [sector cases](../../../113-pie-chart/features/03-story.md#move-between-sectors).
+Run each case on a local desktop and a signed server desktop.
+
+1. Run `moving_sectors` on all four circular charts. Check entry, transfer, reversal and release.
+2. Check the first frame, the radius after 60 milliseconds and the settled radius. Leave gaps and holes inactive.
+3. Run `monthly_bands`, `solid_bands`, `gradient_bands`, `custom_bands` and `stack_band` on the 15 bar examples.
+4. Check selection, movement and exit in both themes. Repeat the selection with reduced motion.
+5. Verify that the selected category keeps its colors. Check the other bars and both ends of each gradient.
+6. Keep the stack readings and total together. Check the original `device_band` and `downloads_emphasis` examples.
+
+The original pie changes the opacity of adjacent slices immediately. The original Downloads example shows January without its band.
+Both modes reproduce these differences.
+
+#### Signed desktop images
+
+Open the [desktop captures](native/narrow-review/). Compare `shape-signed-light.jpg` and `shape-signed-dark.jpg`.
+Each image shows 12 selections. The run also checks the narrow candle example.
+The Mac records 116 frames across the two themes. All 54 selections match. All 26 exits clear the selection.
+The images show settled states. The timed tests check movement.
+
+#### Results on the Mac
+
+All 14 bar checks pass. All 12 sector checks and both `moving_traffic` checks pass.
+Both desktop modes select January and show Revenue 38400 on the original monthly example without a band.
+The updated version shows one band. It returns toward January when the pointer reverses.
+The timed sector tests pass on the first combined build.
+The final build combines two identical gradient branches and updates the bar tests.
+Strict Clippy passes. Cargo reports an unused workspace dependency and a linker warning.

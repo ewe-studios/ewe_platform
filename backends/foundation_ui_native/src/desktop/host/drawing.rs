@@ -54,7 +54,10 @@ pub(super) fn render(
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let highlight = guides.as_ref().and_then(|g| g.highlight.clone());
-    let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
+    let bars = guides.as_ref().and_then(|g| g.bars.clone());
+    let sectors = guides
+        .as_ref()
+        .and_then(|g| surface.drawing_clocks.sectors(node, g));
     let rules = Grid::new(node, surface, dark);
     let outline = stroke_setting(node, surface, dark);
     let radius = plot::dot_radius(node, surface, dark);
@@ -64,8 +67,7 @@ pub(super) fn render(
     let ribbons = flow::RibbonStyle::new(node, surface, dark, selected.as_ref());
     let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
     let entrance = entrance::Entrance::new(node, drawing, &surface.drawing_clocks);
-    let inset = bar_shading::plot_inset(node, surface, dark);
-    let shading = bar_shading::Shading::new(node, surface, dark, selected.as_ref());
+    let shading = bar_shading::Shading::new(node, surface, dark);
     let drawing = Arc::clone(drawing);
     #[cfg(feature = "desktop-headless-tests")]
     let name = node.name().map(str::to_owned);
@@ -73,13 +75,7 @@ pub(super) fn render(
     let measured = surface.painted_plots.clone();
     let view = view.child(
         canvas(
-            move |bounds, _, _| {
-                let bounds = inset(bounds);
-                if let Some(tracked) = tracked_bounds.as_ref() {
-                    tracked.set(Some(bounds));
-                }
-                bounds
-            },
+            plot_layout(node, surface, dark, guides.as_ref()),
             move |_, bounds, window, cx| {
                 let bounds = drawing_bounds(bounds, drawing.fit);
                 if let Some(grid) = &rules {
@@ -90,9 +86,18 @@ pub(super) fn render(
                     .map(|animation| animation.frame(bounds, window, cx));
                 let clip = frame.as_ref().and_then(|frame| frame.mask(bounds));
                 let layout = labels.as_ref().map(|labels| labels.layout(bounds, window));
+                let sectors = sectors
+                    .as_ref()
+                    .and_then(|motion| motion.frame(selected.as_ref(), window, cx));
+                let category = bars
+                    .as_ref()
+                    .and_then(|bars| bars.frame(selected.as_ref(), bounds, dark, window, cx));
                 for original in &drawing.marks {
                     let mut mark =
-                        sector::highlight(original, selected.as_ref(), bounds.size.width);
+                        sector::highlight(original, sectors.as_deref(), bounds.size.width);
+                    if let Some(category) = &category {
+                        category.dim(&mut mark);
+                    }
                     plot::size_dot(&mut mark, bounds, radius);
                     stack::constrain(&mut mark, bounds.size.width, limit);
                     let brush =
@@ -107,15 +112,10 @@ pub(super) fn render(
                     drop(points);
                     match path.build() {
                         Ok(path) => {
-                            window.with_content_mask(clip, |window| {
-                                if let Some(quad) = shading.as_ref().and_then(|style| {
-                                    style.quad(&mark, bounds, frame.as_ref(), brush.start)
-                                }) {
-                                    window.paint_quad(quad);
-                                } else {
-                                    window.paint_path(path, brush.background());
-                                }
+                            let quad = shading.as_ref().and_then(|style| {
+                                style.quad(&mark, bounds, frame.as_ref(), brush.start)
                             });
+                            paint_mark(window, clip, quad, path, brush);
                             #[cfg(feature = "desktop-headless-tests")]
                             if let Some(name) = name.as_ref() {
                                 let width = clip.map_or(bounds.size.width, |m| m.bounds.size.width);
@@ -144,6 +144,39 @@ pub(super) fn render(
         .size_full(),
     );
     attach_guides(guides, view, node, surface, cx, dark)
+}
+
+fn paint_mark(
+    window: &mut gpui::Window,
+    clip: Option<gpui::ContentMask<Pixels>>,
+    quad: Option<gpui::PaintQuad>,
+    path: gpui::Path,
+    brush: Brush,
+) {
+    window.with_content_mask(clip, |window| {
+        if let Some(quad) = quad {
+            window.paint_quad(quad);
+        } else {
+            window.paint_path(path, brush.background());
+        }
+    });
+}
+
+fn plot_layout(
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+    guides: Option<&guide::Guides>,
+) -> impl FnOnce(Bounds<Pixels>, &mut gpui::Window, &mut gpui::App) -> Bounds<Pixels> + 'static {
+    let tracked_bounds = guides.map(guide::Guides::bounds);
+    let inset = bar_shading::plot_inset(node, surface, dark);
+    move |bounds, _, _| {
+        let bounds = inset(bounds);
+        if let Some(tracked) = tracked_bounds {
+            tracked.set(Some(bounds));
+        }
+        bounds
+    }
 }
 
 fn attach_guides(

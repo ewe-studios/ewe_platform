@@ -271,6 +271,7 @@ impl<D: ChartPanel> GallerySteps<D> {
 pub(crate) struct GallerySteps<D> {
     gallery: D,
     readings: Vec<super::protocol::hover::RadarTip>,
+    bands: Vec<super::protocol::bar_motion::BarTrace>,
     markers: Vec<super::protocol::hover::HoverTrace>,
     revisited: Vec<(Example, super::protocol::FirstMark, Guide)>,
     boundary: [Option<String>; 3],
@@ -278,6 +279,7 @@ pub(crate) struct GallerySteps<D> {
     solid: Option<super::protocol::SolidCard>,
     prices: Option<super::protocol::Prices>,
     channel_move: Option<super::protocol::ChannelMove>,
+    sector_motion: Vec<super::protocol::sector_motion::SectorVisit>,
     round: Option<super::protocol::RoundCard>,
     initial_dark: Option<bool>,
     daily: Option<super::protocol::DailyVisits>,
@@ -328,12 +330,14 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
         Self {
             gallery,
             readings: Vec::new(),
+            bands: Vec::new(),
             markers: Vec::new(),
             revisited: Vec::new(),
             boundary: Default::default(),
             monthly: None,
             solid: None,
             channel_move: None,
+            sector_motion: Vec::new(),
             round: None,
             prices: None,
             daily: None,
@@ -517,6 +521,7 @@ mod families;
 mod replay;
 
 mod bar_details;
+mod bar_motion;
 mod devices;
 mod hover;
 mod monthly;
@@ -525,6 +530,7 @@ mod radar;
 mod reading;
 mod round;
 mod scroll;
+mod sector_motion;
 mod solid;
 mod visitors;
 
