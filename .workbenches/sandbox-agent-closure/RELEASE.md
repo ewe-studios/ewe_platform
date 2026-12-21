@@ -1,5 +1,35 @@
 # Sandbox and agent service release
 
+## Targeted public package release on 21 December 2026
+
+The owner directs the following three package releases from the Mac.
+Publish in dependency order. Confirm the current public registry versions before the version changes.
+
+| Order | Package | Required change |
+| --- | --- | --- |
+| 1 | `foundation_netio` | Publish the redirect control needed by Deployment. [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) |
+| 2 | `foundation_cloudflare_workers` | Publish the corrected Workers 0.3.0 request types. [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) |
+| 3 | `foundation_deployment_cloudflare` | Publish a new release with the compatible public NetIO and Workers versions. [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) |
+
+The [private archive verification](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-package-compatibility-on-21-december-2026) passes on Apple Silicon.
+The public registry still needs compatible releases.
+Verify each final archive with stable Cargo and the configured shared storage.
+Inspect normalized dependency versions, archive contents and checksum.
+After publication, confirm each version and checksum in the public registry before publishing its dependent package.
+Repeat the locked package verification against the published dependency graph.
+Verify #2586 and #2792 with the local archives. Track public publication separately under #2301.
+
+## Confirmed repairs on master
+
+| Failure | Repair and verification |
+| --- | --- |
+| [#2668](https://github.com/ewe-studios/ewe_platform/issues/2668) | The guest-services lint rejects an unused receiver. [#2667](https://github.com/ewe-studios/ewe_platform/pull/2667) merges at `644b6e844`. The Linux guest check and all 38 feature selections pass before merge. |
+| Unused `Ctx` import in the native file-system shim | [#2673](https://github.com/ewe-studios/ewe_platform/pull/2673) merges at `0297a5a86`. The import now requires the applicable features. [Original failing job](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812215484) |
+| [#2683](https://github.com/ewe-studios/ewe_platform/issues/2683) | The disconnect test now waits for tag publication after cleanup. [#2673](https://github.com/ewe-studios/ewe_platform/pull/2673) merges the fix. Twenty consecutive Mac checks pass. |
+
+All three repairs form part of current master `7f0275cff`.
+The full master verification remains a separate gate.
+
 GitHub publishes [version 0.0.10](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) on 16 December 2026.
 The release uses revision `4ccd0f2fd`. This revision precedes the native storage migration in pull request #2518.
 

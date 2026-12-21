@@ -450,3 +450,7 @@ The owner accepts the existing live key checks. Specification 100 closes its cur
 ## 109 · active
 
 The owner excludes unrelated foundation_ui issues from Specification 92. Only direct sandbox or agent serving impact counts for additional high-severity defects. The full master check remains separate.
+
+## 110 · active
+
+The owner accepts local verification for #2641 and #2456. Both close. Check #2586 and #2792 locally. Track public publication in #2301. Keep independent workflow failures separate.

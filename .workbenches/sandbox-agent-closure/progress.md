@@ -9,6 +9,7 @@
 | [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | [Both protected updates](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-alias-only-project-update-on-21-december-2026) pass. Both projects retain the previous version. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Confirm Feature 15 scope with the owner. | Sixteen of the 17 original issues are closed. Additional high-severity defects require demonstrated sandbox or agent-serving impact. | Resolve [#447](https://github.com/ewe-studios/ewe_platform/issues/447) and verify any other in-scope defects. Keep the full master gate for Feature 11. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Accept the local clock and firmware repair checks. | GitHub closes #2641 and #2456 as completed. | [Feature 15](../../specifications/92-sandbox-and-agent-rpc-closure/features/15-open-high-issues/feature.md#current-sandbox-verification-records) retains #447 and the local release reviews. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Trace two earlier lint failures and the image disconnect test. | Master `7f0275cff` contains all three repairs. | [Release plan and repairs](RELEASE.md#confirmed-repairs-on-master) retain the full master gate. |
 | [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
 
 ### Independent platform checks
@@ -58,8 +59,27 @@ The local Worker test covers competing claims. A hosted check with independent c
 
 Stable Cargo verifies the current network library, Workers and Deployment packages together in a private registry.
 The public network library lacks the redirect control that Deployment requires.
-The public registry also lacks Workers 0.3.0. Keep the release checks open until compatible versions are available.
+The public registry also lacks Workers 0.3.0.
 [Package results](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md) · [Network library issue](https://github.com/ewe-studios/ewe_platform/issues/2792)
+
+The owner directs publication of NetIO, Workers, and Deployment from the Mac in that dependency order.
+Run final archive checks. Verify each public registry version and checksum before the next publication.
+The [targeted release plan](RELEASE.md#targeted-public-package-release-on-21-december-2026) links all three package issues.
+Verify #2586 and #2792 with the local archives. Track public publication separately under #2301.
+
+### Earlier matrix repair trace
+
+[Issue #2668](https://github.com/ewe-studios/ewe_platform/issues/2668) closes after the guest-services lint repair.
+[Pull request #2667](https://github.com/ewe-studios/ewe_platform/pull/2667) merges at `644b6e844`.
+The repair keeps caller metadata in control builds. The Linux guest check passes.
+The unused `Ctx` import in the native file-system shim has a feature condition on master.
+[Pull request #2673](https://github.com/ewe-studios/ewe_platform/pull/2673) merges that repair at `0297a5a86`.
+The same merge closes [#2683](https://github.com/ewe-studios/ewe_platform/issues/2683).
+The image disconnect test waits for publication after cleanup. Twenty Mac repetition checks pass.
+[Original guest lint](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812216916) · [Original native import lint](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812215484) · [Original image test](https://github.com/ewe-studios/ewe_platform/actions/runs/50591506715/job/156116522326)
+
+Current master `7f0275cff` contains the three fixes.
+The full master run still requires a successful result.
 
 ### Public Windows package
 
