@@ -3790,4 +3790,7 @@ All 106 local references across seven pages pass.
 Browser checks cover direct links and the old task redirect at widths of 375 and 1280 pixels.
 These checks cover the source pages. They do not repeat the release tests.
 [Commit 76df5003](https://github.com/ewe-studios/ewe-sandbox/commit/76df5003ca6f1cfc6891dfe81b479aa48e568265) contains the merged guide.
-Verify the live pages after the [deployment run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/50750201352) succeeds.
+The [deployment run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/50750201352) succeeds.
+The [live page](https://ewe-studios.github.io/ewe-sandbox/) matches the reviewed source.
+Browser checks confirm navigation and the task recovery section at widths of 375 and 1280 pixels.
+All four installer files remain unchanged.
