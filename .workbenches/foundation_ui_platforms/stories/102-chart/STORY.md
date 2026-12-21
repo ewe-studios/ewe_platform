@@ -115,3 +115,9 @@ The application owns the data. The gallery owns its examples. The theme controls
 [Plot](../109-plot/STORY.md) · [AreaChart](../110-area-chart/STORY.md) · [BarChart](../111-bar-chart/STORY.md) · [LineChart](../112-line-chart/STORY.md) · [PieChart](../113-pie-chart/STORY.md) · [RadarChart](../114-radar-chart/STORY.md) · [CandlestickChart](../115-candlestick-chart/STORY.md) · [SankeyChart](../116-sankey-chart/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+### Follow a value with the pointer
+
+I can follow each selected point when I move between values on any chart.
+The [moving markers](features/03-story.md#follow-the-selected-points) identify each series by color.
+I can still compare two values at the same position.

@@ -1433,3 +1433,27 @@ Implementation requires owner approval. [Return to the story](../STORY.md).
 Check 24 scenarios and the four rows of the resize outline in both delivery modes.
 Reject extra controls, missing periods, incorrect data, clipped cards and an incomplete final row.
 The final row of bars at two columns contains one full-width Orders card.
+
+### Follow the selected points
+
+The owner approves the same point highlight across the Chart gallery on 21 December 2026.
+Use the [38 pointer examples](#read-values-with-the-pointer) for the targets and readings.
+A series is a set of related values. Each selected series has its own marker at its actual score.
+
+| Cards | Selection | Marker |
+| --- | --- | --- |
+| 1 | Visitors by date | Desktop and Mobile |
+| 6–9 | Nearest radar spoke | One per product, including both Alpha and Beta in the comparison |
+| 25–28 | Monthly line, step or dot | One at the selected reading |
+| 29–32 | Area by month or minute | One per series, including both years in the comparison |
+| 2–5, 10–24, 33–38 | Sector, bar, stack, candle or flow node | Retain the shape highlight and its tooltip |
+
+[Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) · [Radar](../../../design/explorer-review/reference/light/13-chart-page2.jpg) · [Monthly points](../../../design/explorer-review/reference/light/13-chart-page12.jpg) · [Area points](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+
+Given the pointer starts outside a plot, when I select a point, then its dot appears at that reading.
+The dot has an eight-point diameter and a one-point border in the background color.
+A ring in the series color grows to a diameter of 20 points at 20 percent opacity.
+When I change the selection, each dot and its ring move together without passing the new value.
+When I leave the plot, the rings shrink and all temporary markers fade.
+The six Review Grades dots and the fixed Deploys dots remain visible.
+With reduced motion, I see the final selection immediately.

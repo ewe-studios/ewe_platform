@@ -750,3 +750,19 @@ Keep the complete comparison finding. Check the gap, arrow size and distance fro
 Use the available space for wrapped regional keys. Keep the reference plot height and both comparison footer positions.
 Measure the six-point gap after the finding. Keep the 16-point side padding when both insets fit.
 Measure the left inset from the outer edge. Include the one-point border.
+
+### Verify point highlights across the gallery (#2897)
+
+The owner approves the [point examples](../features/03-story.md#follow-the-selected-points) for every graph.
+Use the linked images for the resting plots. Use the [Kit pointer code](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/plot/tooltip.rs#L468-L516) for motion.
+See the [radar travel example](../../114-radar-chart/plans/03-story.md#follow-each-product-marker).
+
+1. Repeat the 38 pointer readings in local and signed server views.
+2. Check each selected series on the 13 point charts. Keep shape selection on the other 25 charts.
+3. Use the shared desktop drawing path. Let the host supply the clock and schedule each frame.
+4. Start each marker at its first target. Fade in over 120 milliseconds.
+5. Use a spring with a 120-millisecond response and no overshoot between readings.
+6. Keep the last position during the 120-millisecond exit fade. Stop frame requests when motion ends.
+7. Measure painted dots, borders and rings before, during and after each move. Check both themes and reduced motion.
+8. Keep time, pointer input, frame capture and drawing measurements in the driver. Use only named steps in the scenarios.
+9. Confirm that the previous build fails the marker checks. Capture the corrected examples in a separate window.
