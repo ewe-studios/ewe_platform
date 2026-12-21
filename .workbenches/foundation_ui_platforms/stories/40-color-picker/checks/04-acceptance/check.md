@@ -72,3 +72,5 @@ The reading order check uses its location.
 | Commit #FF0000 | `commit_hex` |
 | Attempt an invalid hexadecimal edit | `reject_invalid_hex` |
 | Submit #GG0000 | `reject_invalid_hex` |
+
+See the [native image comparison](native/comparison.md) for the initial light page in both modes.
