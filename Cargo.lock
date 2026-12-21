@@ -6620,7 +6620,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_tasks"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6634,7 +6634,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_tenants"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6648,7 +6648,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_tokens"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6662,7 +6662,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_tracer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6687,7 +6687,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_waiting_rooms"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
