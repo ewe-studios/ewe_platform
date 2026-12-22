@@ -582,3 +582,7 @@ Worker fix_doctor confirms Windows job 157215824405 repeats all nine failures in
 ## 142 · active
 
 Worker fix_doctor confirms push 50886945262 reproduces Windows issue 1500 and Linux issue 2898. Full audit 50926005931 remains next. Dark Tower does not respond. Worker doctor_scope confirms thirteen checks pass on pull request 2910. Rust analysis continues. Issue 447 has no new Cargo result. Keep external checks pending.
+
+## 143 · active
+
+Worker fix_doctor confirms Linux job 157215824334 repeats issue 2542. Open pull request 2895 addresses issue 2898. Full audit 50926005931 remains next. Dark Tower does not respond. Worker doctor_scope confirms Rust analysis continues on pull request 2910 within recent workflow durations. Issue 447 has no new Cargo result. Keep external checks pending.
