@@ -586,3 +586,7 @@ Worker fix_doctor confirms push 50886945262 reproduces Windows issue 1500 and Li
 ## 143 · active
 
 Worker fix_doctor confirms Linux job 157215824334 repeats issue 2542. Open pull request 2895 addresses issue 2898. Full audit 50926005931 remains next. Dark Tower does not respond. Worker doctor_scope confirms Rust analysis continues on pull request 2910 within recent workflow durations. Issue 447 has no new Cargo result. Keep external checks pending.
+
+## 144 · active
+
+Worker doctor_scope confirms Rust analysis passes on pull request 2910. Fifteen checks pass and GitHub skips ten. GitHub still blocks the merge. The review commit lacks a signature. Master requires signatures. Issue 447 remains open after four dependency errors. Worker fix_doctor confirms full audit 50926005931 remains next. Dark Tower does not respond. Keep external checks pending.
