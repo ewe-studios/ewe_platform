@@ -1,6 +1,7 @@
 //! Demonstrate named choice, menu, and formatting controls.
 
 mod combobox;
+mod command;
 mod countries;
 mod dropdown;
 mod select;
@@ -55,6 +56,7 @@ pub(super) struct State {
     slider: sliders::Examples,
     select: select::Gallery,
     combobox: combobox::Gallery,
+    command: command::Gallery,
     dropdown: dropdown::Gallery,
     auto_update: bool,
     toggle: ToggleSample,
@@ -506,14 +508,18 @@ fn render<const SERVER: bool>(
         }
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
         "Select" => state.select.render::<SERVER>(),
-        "Combobox"
+        "Combobox" | "Command"
             if matches!(site, Site::Detail)
                 && surface == MountSurface::Native
                 && ctx
                     .get::<foundation_ui_wire::Platform>()
                     .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
         {
-            return state.combobox.render::<SERVER>()
+            return if key == "Command" {
+                state.command.render::<SERVER>()
+            } else {
+                state.combobox.render::<SERVER>()
+            };
         }
         "Combobox" | "Command" => render_picker::<SERVER>(key, state),
         "Radio" => render_radio::<SERVER>(&state.radio, site),
@@ -644,6 +650,9 @@ fn change<const SERVER: bool, T>(
     event: &Interaction<T>,
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
+        if let Some(update) = command::change::<SERVER, _>(ctx, document, event) {
+            return update;
+        }
         if let Some(update) = combobox::change::<SERVER, _>(ctx, document, event) {
             return update;
         }
@@ -817,7 +826,7 @@ fn title_command(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_command(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Search stocks and choose a result.")
+    foundation_i18n::text!(ctx, "A searchable list of commands and quick actions.")
 }
 
 fn title_dropdown(ctx: &Ctx) -> Cow<'static, str> {

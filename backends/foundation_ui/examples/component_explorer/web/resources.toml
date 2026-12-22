@@ -233,3 +233,31 @@ path = "explorer-media/loader.svg"
 [[resource]]
 name = "explorer-media/loader-circle.svg"
 path = "explorer-media/loader-circle.svg"
+
+[[resource]]
+name = "explorer-media/frame.svg"
+path = "explorer-media/frame.svg"
+
+[[resource]]
+name = "explorer-media/user.svg"
+path = "explorer-media/user.svg"
+
+[[resource]]
+name = "explorer-media/circle-user.svg"
+path = "explorer-media/circle-user.svg"
+
+[[resource]]
+name = "explorer-media/copy.svg"
+path = "explorer-media/copy.svg"
+
+[[resource]]
+name = "explorer-media/delete.svg"
+path = "explorer-media/delete.svg"
+
+[[resource]]
+name = "explorer-media/layout-dashboard.svg"
+path = "explorer-media/layout-dashboard.svg"
+
+[[resource]]
+name = "explorer-media/square-terminal.svg"
+path = "explorer-media/square-terminal.svg"

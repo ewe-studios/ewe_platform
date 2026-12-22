@@ -36,7 +36,6 @@ impl SettingsForms for SimulatedSettingsForms {
                 match key {
                     Key::Down => self.host.press_key("down"),
                     Key::Enter => self.host.press_key("enter"),
-                    Key::Escape => self.host.press_key("escape"),
                     Key::Left => self.host.press_key("left"),
                     Key::Right => self.host.press_key("right"),
                     Key::Up => self.host.press_key("up"),
@@ -121,9 +120,6 @@ target_names! {
     Target::InputGroupLockedSearch => "input-group-locked-search",
     Target::InputGroupSearchCount => "input-group-search-count",
     Target::PreviewInputGroupQuery => "gallery-input-group-query",
-    Target::StockChooser => "command-stock-trigger",
-    Target::StockQuery => "command-stock-query",
-    Target::EmptyStockResult => "command-stock-empty",
     Target::Save => "button-save",
     Target::SaveCount => "button-activation-count",
     Target::SaveStatus => "button-status",
@@ -224,7 +220,6 @@ target_names! {
 pub(crate) fn panel_name(panel: Panel) -> &'static str {
     match panel {
         Panel::InputGroup => "InputGroup",
-        Panel::Command => "Command",
         Panel::Button => "Button",
         Panel::Switch => "Switch",
         Panel::Radio => "Radio",

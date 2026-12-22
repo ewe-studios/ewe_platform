@@ -38,6 +38,7 @@ mod interactive;
 mod layout_input;
 mod live;
 pub use live::{run_live_remote_action, LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute};
+mod named_keys;
 mod overlay_input;
 mod popup;
 mod progress;
@@ -800,7 +801,7 @@ struct Surface {
     focus_origin: Option<u32>,
     active_layer: Option<u32>,
     tabs_were_narrow: bool,
-    tab_scroll_positions: BTreeMap<u32, usize>,
+    revealed_rows: BTreeMap<u32, usize>,
     reveal: tabs_focus::Reveal,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     requested_form_focus: Option<u32>,
@@ -887,7 +888,7 @@ impl Surface {
             focus_origin: None,
             active_layer: None,
             tabs_were_narrow: false,
-            tab_scroll_positions: BTreeMap::new(),
+            revealed_rows: BTreeMap::new(),
             reveal: tabs_focus::Reveal::default(),
             scroll_handles: BTreeMap::new(),
             requested_form_focus: None,
@@ -1922,46 +1923,55 @@ impl Render for Surface {
         );
         self.scroll_handles.retain(|id, _| scrolls.contains(id));
         self.viewport_requests.retain(|id, _| scrolls.contains(id));
-        self.tab_scroll_positions
-            .retain(|id, _| scrolls.contains(id));
+        self.revealed_rows.retain(|id, _| scrolls.contains(id));
         self.reveal = tabs_focus::Reveal::default();
         for id in scrolls {
-            if let Some(region) =
-                find_node_id(self.view.root(), id).filter(|node| node.tracks_focus_reveal())
-            {
-                self.reveal.collect(region);
+            let Some(strip) = find_node_id(self.view.root(), id) else {
+                continue;
+            };
+            if strip.tracks_focus_reveal() {
+                self.reveal.collect(strip);
             }
+            let selected = || {
+                strip.viewport_rows().position(|row| {
+                    row.tab_selected() == Some(true)
+                        || content_button(row)
+                            .is_some_and(|(button, _)| button.tab_selected() == Some(true))
+                })
+            };
             let handle = self.scroll_handles.entry(id).or_insert_with(|| {
                 let handle = gpui::ScrollHandle::new();
-                if let Some(row) = find_node_id(self.view.root(), id)
-                    .filter(|node| {
-                        style::value(node, &self.utilities, "reveal-selected-row", viewport.dark)
-                            == Some("true")
-                    })
-                    .and_then(|node| {
-                        node.viewport_rows()
-                            .position(|row| row.tab_selected() == Some(true))
-                    })
+                if style::value(strip, &self.utilities, "reveal-selected-row", viewport.dark)
+                    == Some("true")
                 {
-                    handle.scroll_to_item(row);
+                    if let Some(row) = selected() {
+                        handle.scroll_to_item(row);
+                    }
                 }
                 handle
             });
-            if let Some(strip) = find_node_id(self.view.root(), id).filter(|node| {
-                super::keyboard::has_class(node, foundation_ui::shared::tabs::TAB_SCROLL_CLASS)
-            }) {
+            let position = if super::keyboard::has_class(strip, "follow-selected-row") {
+                selected()
+            } else if super::keyboard::has_class(
+                strip,
+                foundation_ui::shared::tabs::TAB_SCROLL_CLASS,
+            ) {
                 let choices = || strip.children().iter().map(super::keyboard::tab_choice);
-                let position = choices()
+                choices()
                     .position(|tab| tab.is_some_and(|tab| Some(tab.id()) == focused))
                     .or_else(|| {
                         choices()
                             .position(|tab| tab.and_then(DesktopNode::tab_selected) == Some(true))
-                    });
-                if let Some(index) = position {
-                    if self.tab_scroll_positions.insert(id, index) != Some(index) {
-                        handle.scroll_to_item(index);
-                    }
+                    })
+            } else {
+                continue;
+            };
+            if let Some(index) = position {
+                if self.revealed_rows.insert(id, index) != Some(index) {
+                    handle.scroll_to_item(index);
                 }
+            } else {
+                self.revealed_rows.remove(&id);
             }
         }
         let mut inputs = Vec::new();
@@ -2684,18 +2694,6 @@ fn element_content(
             .and_then(|name| tabs_focus::find_control(surface.view.root(), name))
             .and_then(DesktopNode::tap_action)
             .map(|(action, event)| (action.to_owned(), event));
-        let suggestion = |prefix: &str| {
-            node.classes()
-                .split_ascii_whitespace()
-                .find_map(|class| class.strip_prefix(prefix))
-                .and_then(|name| tabs_focus::find_control(surface.view.root(), name))
-                .and_then(DesktopNode::tap_action)
-                .map(|(action, event)| (action.to_owned(), event))
-        };
-        let previous_match = suggestion("input-up-");
-        let next_match = suggestion("input-down-");
-        let accept_match = suggestion("editor-accept-");
-        let dismiss_match = suggestion("editor-dismiss-");
         let click_menu = menu.clone();
         let clear_on_escape = super::keyboard::has_class(node, CLEAR_ON_ESCAPE);
         let read_only = super::keyboard::has_class(node, READ_ONLY);
@@ -2760,19 +2758,9 @@ fn element_content(
                     {
                         return;
                     }
-                    if !searching && !key.keystroke.modifiers.modified() {
-                        let command = match name {
-                            "up" => previous_match.as_ref(),
-                            "down" => next_match.as_ref(),
-                            "enter" => accept_match.as_ref(),
-                            "escape" => dismiss_match.as_ref(),
-                            _ => None,
-                        };
-                        if let Some((action, event)) = command {
-                            view.activate(action.clone(), event.clone(), window, cx);
-                            cx.stop_propagation();
-                            return;
-                        }
+                    if !searching && named_keys::dispatch(view, id, key, window, cx) {
+                        cx.stop_propagation();
+                        return;
                     }
                     if clear_on_escape
                         && name == "escape"
@@ -3266,7 +3254,14 @@ fn element_content(
                 )
                 .on_key_down(
                     cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
-                        if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
+                        if key.is_held {
+                            return;
+                        }
+                        if named_keys::dispatch(view, event.node_id, key, window, cx) {
+                            cx.stop_propagation();
+                            return;
+                        }
+                        if matches!(key.keystroke.key.as_str(), "enter" | "space") {
                             let mut input = event.clone();
                             if file_row {
                                 let operation = if selected && key.keystroke.key == "enter" {
