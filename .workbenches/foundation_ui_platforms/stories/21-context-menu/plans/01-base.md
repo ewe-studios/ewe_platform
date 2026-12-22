@@ -18,3 +18,11 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Shared menu comparison
+
+Use the [feature](../features/01-base.md) and [Kit source](../research/01-source.md).
+The [Menu image](../../../design/explorer-review/reference/light/43-menu.jpg) shows the triggers. Use the source for open states.
+Register two independent targets. Request the second context menu through the public control. Check the open target and the inactive first target.
+Use a fresh driver without a renderer.
+Keep setup, input and measurements in the driver. Use explicit Given, When and Then steps.

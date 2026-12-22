@@ -20,3 +20,11 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Shared menu comparison
+
+Use the [feature](../features/02-styled-component.md) and [Kit source](../research/01-source.md).
+Kit has no capture for this menu. Use the application source for the open state.
+Compare the active Edit heading with idle File. Record the visible focus and fill for both headings.
+Repeat at wide and narrow widths in both light and dark themes.
+Keep setup, input and measurements in the driver. Use explicit Given, When and Then steps.

@@ -18,3 +18,11 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Shared menu comparison
+
+Use the [feature](../features/01-base.md) and [Kit source](../research/01-source.md).
+Kit has no capture for this menu. Use the application source for the open state.
+Start with File open. Send one Right key through the public control. Check that Edit alone opens and no action runs.
+Use a fresh driver without a renderer.
+Keep setup, input and measurements in the driver. Use explicit Given, When and Then steps.

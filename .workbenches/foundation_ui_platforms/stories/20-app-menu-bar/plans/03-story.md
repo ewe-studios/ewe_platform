@@ -18,3 +18,13 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Shared menu comparison
+
+Use the [feature](../features/03-story.md) and [Kit source](../research/01-source.md).
+Kit has no capture for this menu. Use the application source for the open state.
+Open Edit in the application menu bar. Press Escape. Check focus recovery, dismissal and the unchanged action count.
+Select Français, then Dark. Check that only Français and Dark remain selected in their respective menus.
+Use the application menu bar for these examples. The Edit popup in Menu has a different role.
+Record separate local and signed server results.
+Keep setup, input and measurements in the driver. Use explicit Given, When and Then steps.

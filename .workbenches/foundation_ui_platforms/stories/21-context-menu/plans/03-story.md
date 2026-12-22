@@ -18,3 +18,13 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Shared menu comparison
+
+Use the [feature](../features/03-story.md) and [Kit source](../research/01-source.md).
+The [Menu image](../../../design/explorer-review/reference/light/43-menu.jpg) shows the triggers. Use the source for open states.
+Press Escape in the first region. Check that the menu closes without an action.
+Open Settings, More, Even More and Deepest. Choose Leaf 2. Check the exact message in the feature.
+Open each lower region separately and check that neither offers Settings.
+Record separate local and signed server results.
+Keep setup, input and measurements in the driver. Use explicit Given, When and Then steps.

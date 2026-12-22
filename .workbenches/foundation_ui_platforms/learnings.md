@@ -60,6 +60,12 @@ The Carousel preview and detail use different controls. Exercise the preview bef
 An attempt to focus a control can change the result of a later check. Read its enabled state directly.
 Check focus before and after each observation. Read the active padding instead of estimating the width of text.
 
+## Shared menu evidence on 22 December 2026
+
+The Edit popup does not move focus between application menus.
+Use the application menu bar to check File and Edit. Check the language and appearance selections separately.
+The Kit image shows closed triggers. Compare the open menus with their source and the feature examples.
+
 ## Component plan review on 21 December 2026
 
 Earlier plan text still reports pauses after the owner approves the component audit. Check dated decisions against each plan.

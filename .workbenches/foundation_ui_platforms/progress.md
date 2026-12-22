@@ -64,6 +64,14 @@ The remaining visual and interaction comparisons stay open under issue 2804.
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
 Both modes reject the hidden card. The [verification record](stories/101-carousel/checks/04-acceptance/hidden-card.md) describes the checks.
 
+## Shared menus on 22 December 2026
+
+The three plans for each shared menu now cover its base behavior, themed control and application example.
+[App Menu Bar](stories/20-app-menu-bar/STORY.md) needs four executable examples.
+[Context Menu](stories/21-context-menu/STORY.md) needs target isolation, placement and dismissal checks.
+[Popup Menu](stories/22-popup-menu/STORY.md) needs checks for disabled actions, focus and wrapping.
+The existing Menu checks cover Leaf 2 and Rename. Record their delivery results separately.
+
 ## Component plan review on 21 December 2026
 
 The [Avatar plan](stories/99-avatar/plans/03-story.md) records the completed desktop comparison. Acceptance test corrections remain open.
