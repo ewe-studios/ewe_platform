@@ -69,6 +69,12 @@ Both modes reject the hidden card. The [verification record](stories/101-carouse
 The [Avatar plan](stories/99-avatar/plans/03-story.md) records the completed desktop comparison. Acceptance test corrections remain open.
 The [Combobox](stories/16-combobox/plans/03-story.md) and [DescriptionList](stories/50-description-list/plans/03-story.md) plans use the 20 December approval. Both need desktop verification.
 
+### Table rows on 22 December 2026
+
+[Table](stories/67-table/STORY.md) uses five columns. In Default, Status covers two columns. The total uses groups of three and two.
+The shared renderer now accepts named text cells and custom content such as a status tag.
+Three Mac tests check grouped headings, totals, invalid spans and border styles. The gallery still needs separate desktop checks.
+
 ## Carousel desktop on 20 December 2026
 
 The [Carousel audit](stories/101-carousel/plans/03-story.md#desktop-audit-for-issue-2639) covers all six groups.
