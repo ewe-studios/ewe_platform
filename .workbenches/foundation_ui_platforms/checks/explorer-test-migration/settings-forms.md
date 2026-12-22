@@ -119,7 +119,7 @@ The [driver](../../../../backends/foundation_ui/examples/component_explorer/test
 The [three Save examples][busy] enter Components and search for Button before any action.
 The Mac uses a separate process for each exact test name.
 Strict Clippy and the phase audit pass.
-All 155 workflow and integration checks pass. The separate run of 266 Button checks continues.
+All 421 checks pass. This includes 266 additional Button checks.
 
 - All 134 Settings and Forms checks pass.
 - All 12 Command and DropdownButton checks pass.

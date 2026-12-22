@@ -1532,7 +1532,7 @@ Two food examples use the Combobox driver. Three stock examples use the Command 
 The phase audit preserves every earlier action and expected result.
 The Mac uses a separate process for each exact test name.
 Strict Clippy and the phase audit pass.
-All 155 workflow and integration checks pass. The separate run of 266 Button checks continues.
+All 421 checks pass. This includes 266 additional Button checks.
 
 - All 134 Settings and Forms checks pass.
 - All 12 Command and DropdownButton checks pass.
