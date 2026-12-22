@@ -602,6 +602,12 @@ The [desktop cases](stories/17-command/checks/04-acceptance/check.md) cover the 
 The old stock search lacks all six headings. The revised gallery separates confirmed choices from search text.
 The Globe example checks the inner list and the position of the surrounding page.
 
+### Command search fields
+
+[Issue 2932](https://github.com/ewe-studios/ewe_platform/issues/2932) records an extra border and low placeholder text in the native view.
+The [desktop comparison](stories/17-command/checks/04-acceptance/check.md) checks the field, icon and text separately.
+The gallery uses the Kit padding and shows the caret only in a focused field.
+
 ## Correct the LineChart reference images
 
 Issue #2606 covers the incorrect line chart images. The first LineChart image now shows all four line plots.

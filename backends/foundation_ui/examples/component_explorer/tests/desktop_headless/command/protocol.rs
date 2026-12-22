@@ -56,6 +56,7 @@ pub(super) struct Page {
 }
 #[derive(Debug, Default)]
 pub(super) struct Reading {
+    pub field: Option<Field>,
     pub page: Page,
     pub items: Vec<Item>,
     pub groups: Vec<String>,
@@ -109,4 +110,25 @@ pub(super) enum Shortcut {
     Folders,
     NewFile,
     Copy,
+}
+
+#[derive(Debug)]
+pub(super) struct Field {
+    pub height: f32,
+    pub icon_size: [f32; 2],
+    pub center_error: f32,
+    pub text_center_error: Option<f32>,
+    pub borders: Vec<[f32; 4]>,
+    pub shadows: Vec<f32>,
+    pub marks: Vec<Mark>,
+}
+
+#[derive(Debug)]
+pub(super) struct Mark {
+    pub ink: u32,
+    pub width: f32,
+    pub height: f32,
+    pub inset: f32,
+    pub center_error: f32,
+    pub text_gap: f32,
 }

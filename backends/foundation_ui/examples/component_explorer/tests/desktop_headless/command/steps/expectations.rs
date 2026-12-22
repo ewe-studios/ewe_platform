@@ -279,3 +279,64 @@ impl<D> Steps<D> {
         result(&self.now, "section 0, row 0");
     }
 }
+fn editor(read: &Reading, focused: bool) {
+    let field = read.field.as_ref().expect("Read search field and icon");
+    assert_eq!(read.search_focused, focused);
+    let color = if read.page.dark {
+        0xfafa_faff
+    } else {
+        0x0a0a_0aff
+    };
+    let marks = field
+        .marks
+        .iter()
+        .filter(|m| m.ink == color && (m.width - 1.).abs() < 0.1)
+        .collect::<Vec<_>>();
+    assert_eq!(marks.len(), usize::from(focused), "{field:?}");
+    if focused {
+        let caret = marks[0];
+        assert!(
+            (caret.height - 14.).abs() <= 1. && caret.center_error.abs() <= 1.,
+            "{caret:?}"
+        );
+        if read.query.as_deref().is_some_and(|s| !s.is_empty()) {
+            assert!(caret.inset > 2. && caret.text_gap.abs() <= 3., "{caret:?}");
+        } else {
+            assert!(caret.inset.abs() <= 2., "{caret:?}");
+        }
+    }
+    assert!((field.height - 32.).abs() <= 1., "{field:?}");
+    assert!(
+        field.icon_size.iter().all(|v| (*v - 16.).abs() <= 1.),
+        "{field:?}"
+    );
+    assert!(field.center_error.abs() <= 2., "{field:?}");
+    assert!(
+        field.text_center_error.is_some_and(|v| v.abs() <= 2.),
+        "{field:?}"
+    );
+    assert!(
+        field.borders.iter().flatten().all(|width| *width == 0.),
+        "{field:?}"
+    );
+    assert!(field.shadows.iter().all(|alpha| *alpha == 0.), "{field:?}");
+}
+impl<D> Steps<D> {
+    pub(in crate::command) fn then_idle_editor(&self) {
+        editor(&self.now, false);
+    }
+    pub(in crate::command) fn then_typed_editor(&self) {
+        editor(&self.before, true);
+        editor(&self.now, true);
+        assert_eq!(self.now.query.as_deref(), Some("smile"));
+    }
+    pub(in crate::command) fn then_dialog_dismissed(&self) {
+        assert!(self.now.title.is_none() && self.now.height.is_none());
+        assert!(!self.now.search_focused);
+        assert!(self.now.field.is_none());
+        assert_eq!(self.now.page.last, self.before.page.last);
+    }
+    pub(in crate::command) fn then_open_editor(&self) {
+        editor(&self.now, true);
+    }
+}

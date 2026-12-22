@@ -562,6 +562,12 @@ Compare the visible edges of the row with the list bounds after each movement.
 Check that the outer page stays in place. A selected name alone cannot prove visibility.
 Check loading just before 400 milliseconds. Check the stock results at 400 milliseconds.
 
+### Measure the text inside the field
+
+The field and icon can have the same center while the placeholder sits below it.
+The synthetic font gives no painted glyph positions. Use platform text for these measurements.
+Compare the caret with the last typed character. Confirm that dismissal removes the field.
+
 ## Correct the LineChart reference images
 
 Monthly Revenue uses bars. Monthly Recurring Revenue uses a line and a separate data series.

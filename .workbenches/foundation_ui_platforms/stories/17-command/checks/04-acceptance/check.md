@@ -99,3 +99,28 @@ This changes only the test protocol, driver and quote outcome. Product files are
 Revision g5 passes strict Clippy. Both modes repeat `popular_amounts` and `moutai_company` on this revision.
 All four repeat checks pass. The table counts each registration once.
 These desktop checks do not establish an independent native screenshot comparison.
+
+## Command search fields on macOS (#2932)
+
+Each pair shows Kit on the left and the Metal rendering on the right.
+The capture uses a separate rendering of the mounted gallery at 1141 × 1399 points.
+The lower view moves the detail by 506 points.
+
+| View | Kit | Local | Signed server |
+| --- | --- | --- | --- |
+| Opening | [Reference](../../../../design/explorer-review/reference/light/19-command.jpg) | [Pair](native/local.png) | [Pair](native/in_process_server.png) |
+| Lower sections | [Reference](../../../../design/explorer-review/reference/light/19-command-page2.jpg) | [Pair](native/local-lower.png) | [Pair](native/in_process_server-lower.png) |
+
+The old fields showed a purple inner border. The corrected fields show only the separator when idle.
+At the opening, the search icon spans rows 231–242 in both images.
+Kit prompt ink spans rows 231–244. Explorer prompt ink spans rows 232–244.
+The Scrollable field repeats these measurements 870 points lower.
+The six section frames match the recorded vertical positions in both views.
+Both delivery modes produce identical pixels in each view.
+Explorer keeps its navigation, page title position, footer and related story link.
+The reference includes the pointer and a scrollbar. These captures omit transient pointer and scroll effects.
+
+The separate checks use platform fonts to measure painted text and the caret.
+Both modes pass `open_command`, `smile` and `open_menu`.
+They check the empty field, caret position after typing, dismissal and reopening.
+The caret measures 1 × 14 points. The idle captures do not show keyboard focus.

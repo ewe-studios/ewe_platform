@@ -149,6 +149,7 @@ impl Desktop {
             .zip(self.host.named_bounds("command-stock-empty-icon"))
             .map(|(label, icon)| (label.top() - icon.bottom()).into());
         Reading {
+            field: self.field(&query, base),
             page: self.page(),
             items,
             groups,
@@ -184,5 +185,76 @@ impl Desktop {
             empty_icon: self.image("command-stock-empty-icon"),
             empty_gap,
         }
+    }
+}
+use crate::command::protocol::{Field, Mark};
+impl Desktop {
+    fn field(&mut self, query: &str, base: &str) -> Option<Field> {
+        let input = self.host.named_bounds(query)?;
+        let icon = self.host.named_bounds(&format!("{base}-search"))?;
+        let scale = self.host.scale_factor();
+        let region = input.scale(scale);
+        let mut right = region.left().0;
+        let mut top = f32::INFINITY;
+        let mut bottom = f32::NEG_INFINITY;
+        for sprite in self.host.painted_monochrome_sprites() {
+            if region.contains(&sprite.bounds.center()) && sprite.color.a > 0. {
+                right = right.max(sprite.bounds.right().0);
+                top = top.min(sprite.bounds.top().0);
+                bottom = bottom.max(sprite.bounds.bottom().0);
+            }
+        }
+        let borders = self
+            .host
+            .painted_quads()
+            .into_iter()
+            .filter(|q| {
+                q.bounds.contains(&region.center())
+                    && region.contains(&q.bounds.center())
+                    && q.border_color.a > 0.
+            })
+            .map(|q| {
+                let b = q.border_widths;
+                [b.left.0, b.top.0, b.right.0, b.bottom.0].map(|w| w / scale)
+            })
+            .collect();
+        let shadows = self
+            .host
+            .painted_shadows()
+            .into_iter()
+            .filter(|s| {
+                s.shape_bounds.contains(&region.center())
+                    && region.contains(&s.shape_bounds.center())
+            })
+            .map(|s| s.color.a)
+            .collect();
+        let marks = self
+            .host
+            .painted_quads()
+            .iter()
+            .filter(|q| region.contains(&q.bounds.center()))
+            .filter_map(|q| {
+                let color = q.background.as_solid()?;
+                Some(Mark {
+                    ink: u32::from(color.to_rgb()),
+                    width: q.bounds.size.width.0 / scale,
+                    height: q.bounds.size.height.0 / scale,
+                    inset: (q.bounds.left().0 - region.left().0) / scale,
+                    center_error: (q.bounds.center().y.0 - region.center().y.0) / scale,
+                    text_gap: (q.bounds.left().0 - right) / scale,
+                })
+            })
+            .collect();
+        Some(Field {
+            marks,
+            height: input.size.height.into(),
+            icon_size: [icon.size.width.into(), icon.size.height.into()],
+            center_error: (input.center().y - icon.center().y).into(),
+            text_center_error: top
+                .is_finite()
+                .then(|| (f32::midpoint(top, bottom) - icon.scale(scale).center().y.0) / scale),
+            borders,
+            shadows,
+        })
     }
 }

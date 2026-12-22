@@ -3,6 +3,7 @@ pub(super) fn open_command<D: Commands>(mut gallery: Steps<D>) {
     gallery.given_gallery();
     gallery.when_open_command();
     gallery.then_six_sections_appear();
+    gallery.then_idle_editor();
 }
 pub(super) fn suggestions<D: Commands>(mut gallery: Steps<D>) {
     gallery.given_inline();
@@ -13,6 +14,7 @@ pub(super) fn smile<D: Commands>(mut gallery: Steps<D>) {
     gallery.given_inline();
     gallery.when_search("smile");
     gallery.then_emoji_is_selected();
+    gallery.then_typed_editor();
 }
 pub(super) fn confirm_smile<D: Commands>(mut gallery: Steps<D>) {
     gallery.given_smile_matches();
@@ -23,6 +25,11 @@ pub(super) fn open_menu<D: Commands>(mut gallery: Steps<D>) {
     gallery.given_detail();
     gallery.when_open_menu();
     gallery.then_dialog_focused();
+    gallery.then_open_editor();
+    gallery.when_dismiss();
+    gallery.then_dialog_dismissed();
+    gallery.when_open_menu();
+    gallery.then_open_editor();
 }
 pub(super) fn calculator<D: Commands>(mut gallery: Steps<D>) {
     gallery.given_menu();

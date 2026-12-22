@@ -21,8 +21,22 @@ fn root(p: Palette) -> &'static str {
 }
 impl Desktop {
     pub(super) async fn gallery(server: bool) -> Self {
+        Self::mount(server, false).await
+    }
+
+    /// Use the host font metrics when the example checks the painted text.
+    pub(super) async fn measured_gallery(server: bool) -> Self {
+        Self::mount(server, true).await
+    }
+
+    async fn mount(server: bool, platform_text: bool) -> Self {
         let (view, core) = crate::catalog(server).await;
-        let mut host = HeadlessDesktop::open_with_launch(
+        let open = if platform_text {
+            HeadlessDesktop::open_with_launch_and_platform_text
+        } else {
+            HeadlessDesktop::open_with_launch
+        };
+        let mut host = open(
             view,
             Some(core),
             size(px(1141.), px(1399.)),

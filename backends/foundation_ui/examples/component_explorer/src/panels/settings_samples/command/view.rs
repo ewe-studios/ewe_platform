@@ -207,7 +207,7 @@ impl Palette {
         };
         let focus = if active { "focus-on-update" } else { "" };
         let class = format!(
-            "kit-combo-search selectable-input {focus} editor-accept-{base}-confirm {}",
+            "kit-combo-search command-query selectable-input {focus} editor-accept-{base}-confirm {}",
             self.keys(key)
         );
         let field = Html::view_element(

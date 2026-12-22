@@ -2669,7 +2669,8 @@ fn element_content(
                 .into_iter()
                 .map(|icon| div().flex_none().child(icon)),
         )
-        .child(shown);
+        .child(shown)
+        .children(input_caret(node, surface, viewport.dark, &accessible_value));
         if source_buffer {
             field = field.overflow_y_scroll().restrict_scroll_to_axis();
         }
@@ -3802,6 +3803,60 @@ fn render_switch(
             .insert(name.to_owned(), accessible.is_disabled());
     }
     bind_checked_control(control, node, node.switch_action(), surface, cx)
+}
+
+/// Paint a single line caret for a borderless input with an explicit caret color.
+fn input_caret(
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+    text: &str,
+) -> Option<AnyElement> {
+    let color = style::value(node, &surface.utilities, "caret-color", dark)
+        .and_then(|ink| Rgba::try_from(ink).ok())?;
+    if text.contains('\n') || node.is_masked_input() || !node.is_enabled() {
+        return None;
+    }
+    let focus = surface.focus.get(&node.id())?.clone();
+    let draft = surface.editor_drafts.get(node.name()?);
+    if draft
+        .and_then(|draft| draft.visible_selection(text))
+        .is_some()
+    {
+        return None;
+    }
+    let offset = draft
+        .and_then(|draft| draft.caret(text))
+        .unwrap_or(text.len());
+    let value = gpui::SharedString::from(text.to_owned());
+    Some(
+        gpui::canvas(
+            |bounds, _, _| bounds,
+            move |_, bounds, window, _| {
+                if !focus.is_focused(window) {
+                    return;
+                }
+                let style = window.text_style();
+                let height = style.font_size.to_pixels(window.rem_size());
+                let x = if offset == 0 {
+                    px(0.)
+                } else {
+                    let runs = [style.to_run(value.len())];
+                    let line = window.text_system().shape_line(value, height, &runs, None);
+                    line.x_for_index(offset)
+                };
+                let left = (bounds.left() + x).min(bounds.right() - px(1.));
+                let origin = point(left, bounds.center().y - height / 2.);
+                let caret = gpui::Bounds::new(origin, gpui::size(px(1.), height));
+                window.paint_quad(gpui::fill(caret, color));
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .into_any_element(),
+    )
 }
 
 fn render_search_icon(color: Rgba) -> AnyElement {
