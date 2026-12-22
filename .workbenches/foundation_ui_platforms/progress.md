@@ -72,6 +72,13 @@ The three plans for each shared menu now cover its base behavior, themed control
 [Popup Menu](stories/22-popup-menu/STORY.md) needs checks for disabled actions, focus and wrapping.
 The existing Menu checks cover Leaf 2 and Rename. Record their delivery results separately.
 
+## Toolbar Group on 22 December 2026
+
+The [Toolbar Group plans](stories/25-toolbar-group/plans/03-story.md) now specify four separate checks.
+Check Italic from a clear state. Measure the gap between Document and History.
+Clear Bold with Italic active. Check Underline after selecting Georgia.
+The Toolbar tests still need results for these exact starting states.
+
 ## Component plan review on 21 December 2026
 
 The [Avatar plan](stories/99-avatar/plans/03-story.md) records the completed desktop comparison. Acceptance test corrections remain open.

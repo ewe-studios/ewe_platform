@@ -66,6 +66,12 @@ The Edit popup does not move focus between application menus.
 Use the application menu bar to check File and Edit. Check the language and appearance selections separately.
 The Kit image shows closed triggers. Compare the open menus with their source and the feature examples.
 
+## Toolbar Group on 22 December 2026
+
+A test that keeps Inter selected cannot detect a reset to Inter.
+Select Georgia before changing Underline. Check both the selected font and the appearance of each formatting control.
+Check group membership separately from the position of a divider.
+
 ## Component plan review on 21 December 2026
 
 Earlier plan text still reports pauses after the owner approves the component audit. Check dated decisions against each plan.
