@@ -103,6 +103,12 @@ Check the visible Components page after each command. A shared action name alone
 Earlier plan text still reports pauses after the owner approves the component audit. Check dated decisions against each plan.
 The Avatar comparison checks local and server output. Matching output alone does not prove a match with the Kit image.
 
+### Preserve the column positions in Table
+
+The Default header has four labels for five columns. Counting labels would put Amount above the payment method.
+Advance by each cell span and reject any row that does not cover all five columns.
+Both variants need the existing `static-table` class for the desktop table role.
+
 ## Carousel desktop on 20 December 2026
 
 The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.
