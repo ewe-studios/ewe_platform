@@ -57,7 +57,15 @@ fn is_menu(node: &DesktopNode) -> bool {
 }
 
 fn is_open_menu(node: &DesktopNode) -> bool {
-    is_menu(node) && picker_trigger(node).and_then(DesktopNode::tab_selected) == Some(true)
+    is_menu(node) && picker_trigger(node).is_some_and(menu_expanded)
+}
+
+pub(super) fn menu_expanded(node: &DesktopNode) -> bool {
+    if has_class(node, "split-trigger") {
+        has_class(node, "split-expanded")
+    } else {
+        node.tab_selected().unwrap_or_default()
+    }
 }
 
 fn is_disclosure(node: &DesktopNode) -> bool {
@@ -103,6 +111,9 @@ pub(super) fn is_radio_group(node: &DesktopNode) -> bool {
 }
 
 fn picker_trigger(picker: &DesktopNode) -> Option<&DesktopNode> {
+    if has_class(picker, "split-menu") {
+        return tab_choice(picker.children().first()?).filter(|button| !button.is_hidden());
+    }
     picker
         .children()
         .first()

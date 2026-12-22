@@ -80,6 +80,7 @@ mod detail_sidebar;
 mod dialog;
 #[path = "../integration/panels/dialog_simulated_desktop.rs"]
 mod dialog_integration;
+mod dropdown_button;
 #[path = "../acceptance/controls/editor/mod.rs"]
 mod editor;
 #[path = "../acceptance/controls/editor_diff/mod.rs"]

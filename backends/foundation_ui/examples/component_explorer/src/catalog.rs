@@ -798,6 +798,7 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Checkbox"
             | "Collapsible"
             | "DescriptionList"
+            | "DropdownButton"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -837,6 +838,7 @@ fn desktop_viewport_class(key: &str) -> &'static str {
             | "Checkbox"
             | "Collapsible"
             | "DescriptionList"
+            | "DropdownButton"
     ) {
         "explorer-results explorer-detail-viewport reveal-tab-focus"
     } else {
@@ -907,6 +909,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             | "Checkbox"
             | "Collapsible"
             | "DescriptionList"
+            | "DropdownButton"
     );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
@@ -1101,6 +1104,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Checkbox"
             | "Collapsible"
             | "DescriptionList"
+            | "DropdownButton"
             | "Tag"
             | "Tooltip"
             | "Kbd"

@@ -56,6 +56,19 @@ pub(super) fn group(
 ) -> AnyElement {
     let id = node.id();
     let active = surface.hovered_group == Some(id);
+    let view = if let Some(background) = style::value(
+        node,
+        &surface.utilities,
+        "group-hover-background",
+        viewport.dark,
+    )
+    .filter(|_| active)
+    .and_then(|value| Rgba::try_from(value).ok())
+    {
+        view.bg(background)
+    } else {
+        view
+    };
     let trigger = view
         .on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
             if *entered {

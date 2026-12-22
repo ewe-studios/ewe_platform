@@ -140,6 +140,16 @@ All 277 Button desktop cases pass across focused runs, including 132 icon cases.
 All 127 Date Picker and 16 Carousel checks pass. Strict Clippy, formatting and story coverage pass.
 Both windows use the same rebuilt server on port 8191. [Issue 2780](https://github.com/ewe-studios/ewe_platform/issues/2780) needs the unlocked Mac.
 
+### Dropdown Button desktop examples
+
+The [desktop checks](stories/04-dropdown-button/checks/04-acceptance/check.md) cover the Export, Save and Open latest actions.
+The gallery preview retains the original Export menu. Each detail case starts from the full gallery.
+
+### Dropdown Button opening on macOS
+
+The [capture pairs](stories/04-dropdown-button/checks/04-acceptance/check.md#dropdownbutton-opening-on-macos) show the three closed controls at Medium.
+The local and signed server runs match the vertical positions of all three Kit frames.
+
 ## Shared sidebar on 21 December 2026
 
 All 26 [sidebar checks](stories/98-welcome/checks/04-acceptance/check.md) pass in the simulated Mac desktop. Nine related checks also pass.

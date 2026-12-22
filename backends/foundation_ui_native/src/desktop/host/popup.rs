@@ -14,7 +14,7 @@ pub(super) struct Placement {
     element: AnyElement,
     edge: Option<Anchor>,
     bounded: bool,
-    dropdown: bool,
+    offset: Pixels,
 }
 
 impl Placement {
@@ -24,7 +24,18 @@ impl Placement {
             element,
             edge,
             bounded: has_class(node, "popup-bounded"),
-            dropdown: has_class(node, "popup-dropdown"),
+            offset: if has_class(node, "popup-dropdown") {
+                node.classes()
+                    .split_whitespace()
+                    .find_map(|class| {
+                        class
+                            .strip_prefix("popup-gap-")
+                            .and_then(super::style::points)
+                    })
+                    .unwrap_or(px(6.))
+            } else {
+                px(0.)
+            },
         }
     }
 }
@@ -237,11 +248,10 @@ impl Element for PopupTrigger {
                 window.defer_draw(popup.element, origin, 1, None);
                 continue;
             }
-            let offset = if popup.dropdown { px(6.) } else { px(0.) };
             let mut element = anchored()
                 .anchor(popup_edge)
                 .attach(bounds, trigger_edge)
-                .offset(point(px(0.), offset))
+                .offset(point(px(0.), popup.offset))
                 .snap_to_window_with_margin(Edges::all(px(8.)))
                 .child(popup.element)
                 .into_any_element();
