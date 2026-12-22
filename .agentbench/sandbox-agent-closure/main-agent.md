@@ -578,3 +578,7 @@ Worker fix_doctor records three macOS Greeting failures from job 157215824328 in
 ## 141 · active
 
 Worker fix_doctor confirms Windows job 157215824405 repeats all nine failures in issues 2905 and 2906. The same 64 tests pass. Full audit 50926005931 remains next. Dark Tower does not respond. Worker doctor_scope confirms thirteen checks pass on pull request 2910. Rust analysis continues. Issue 447 has no new Cargo result. Keep external checks pending.
+
+## 142 · active
+
+Worker fix_doctor confirms push 50886945262 reproduces Windows issue 1500 and Linux issue 2898. Full audit 50926005931 remains next. Dark Tower does not respond. Worker doctor_scope confirms thirteen checks pass on pull request 2910. Rust analysis continues. Issue 447 has no new Cargo result. Keep external checks pending.
