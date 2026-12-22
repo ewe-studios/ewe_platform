@@ -86,6 +86,27 @@ The remaining visual and interaction comparisons stay open under issue 2804.
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
 Both modes reject the hidden card. The [verification record](stories/101-carousel/checks/04-acceptance/hidden-card.md) describes the checks.
 
+## Shared menus on 22 December 2026
+
+The three plans for each shared menu now cover its base behavior, themed control and application example.
+[App Menu Bar](stories/20-app-menu-bar/STORY.md) needs four executable examples.
+[Context Menu](stories/21-context-menu/STORY.md) needs target isolation, placement and dismissal checks.
+[Popup Menu](stories/22-popup-menu/STORY.md) needs checks for disabled actions, focus and wrapping.
+The existing Menu checks cover Leaf 2 and Rename. Record their delivery results separately.
+
+## Toolbar Group on 22 December 2026
+
+The [Toolbar Group plans](stories/25-toolbar-group/plans/03-story.md) now specify four separate checks.
+Check Italic from a clear state. Measure the gap between Document and History.
+Clear Bold with Italic active. Check Underline after selecting Georgia.
+The Toolbar tests still need results for these exact starting states.
+
+## Application menu destination on 22 December 2026
+
+The owner selects the [Components page](stories/20-app-menu-bar/plans/03-story.md) for Open... and Open Website.
+Check the same action through Command-O. Start each example on Stories.
+[Issue 2947](https://github.com/ewe-studios/ewe_platform/issues/2947) tracks the application and window menu updates.
+
 ## Component plan review on 21 December 2026
 
 The [Avatar plan](stories/99-avatar/plans/03-story.md) records the completed desktop comparison. Acceptance test corrections remain open.
@@ -579,6 +600,14 @@ Chart now records the December comparison before and after rounding.
 
 The Mac preview reconnected. Field 11 returns to Field 10 without moving the outer form.
 The Diff and Button stories now include their full options. Shimmer lists its ten groups and exact text.
+
+### Prepare six desktop comparisons
+
+The [Kit audit](checks/explorer-coverage/kit-audit.md) identifies gaps in both menus, Settings, Table, Toolbar and Tree.
+Each updated plan links the original image and section measurements.
+The plans cover the existing examples. The implementation and desktop checks remain open.
+The base and style plans now link the same references for Native Menu, Settings, Table, Toolbar and Tree.
+[Native Menu](stories/23-native-menu/plans/03-story.md#deliver-the-host-menu) separates simulated requests from live system checks.
 
 ## Nested layout and time boundaries
 
