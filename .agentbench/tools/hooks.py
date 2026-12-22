@@ -142,7 +142,7 @@ def _runtime(root: Path) -> dict[Path, bytes]:
     scripts = Path(__file__).resolve().parent
     package = scripts.parent if scripts.name == "scripts" else scripts
     sources = {name: scripts / name for name in (
-        "letsagent.py", "registry.py", "delivery.py", "hooks.py", "reminders.py", "scheduler.py", "events.py",
+        "letsagent.py", "registry.py", "delivery.py", "pruning.py", "hooks.py", "reminders.py", "scheduler.py", "events.py",
         "adoption.py", "routing.py", "dispatcher.py", "discovery.py", "pointer.py")}
     for guide in ("main-agent", "worker-agent", "state-writer"):
         sources[f"agents/{guide}.md"] = package / "agents" / f"{guide}.md"
