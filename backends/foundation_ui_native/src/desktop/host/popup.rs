@@ -15,10 +15,21 @@ pub(super) struct Placement {
     edge: Option<Anchor>,
     bounded: bool,
     offset: Pixels,
+    menu: Option<MenuAnchor>,
+}
+
+enum MenuAnchor {
+    Trigger,
+    Branch,
+    Context(gpui::Point<Pixels>),
 }
 
 impl Placement {
-    pub(super) fn new(node: &DesktopNode, element: AnyElement) -> Self {
+    pub(super) fn new(
+        node: &DesktopNode,
+        element: AnyElement,
+        origin: Option<&super::menu_input::Origin>,
+    ) -> Self {
         let edge = edge(node);
         Self {
             element,
@@ -35,6 +46,17 @@ impl Placement {
                     .unwrap_or(px(6.))
             } else {
                 px(0.)
+            },
+            menu: if has_class(node, "menu-branch") {
+                Some(MenuAnchor::Branch)
+            } else if has_class(node, "menu-root") {
+                Some(
+                    origin
+                        .and_then(|origin| origin.position(node))
+                        .map_or(MenuAnchor::Trigger, MenuAnchor::Context),
+                )
+            } else {
+                None
             },
         }
     }
@@ -248,10 +270,27 @@ impl Element for PopupTrigger {
                 window.defer_draw(popup.element, origin, 1, None);
                 continue;
             }
-            let mut element = anchored()
-                .anchor(popup_edge)
-                .attach(bounds, trigger_edge)
-                .offset(point(px(0.), popup.offset))
+            let attachment = match popup.menu {
+                Some(MenuAnchor::Context(position)) => {
+                    anchored().anchor(popup_edge).position(position)
+                }
+                Some(MenuAnchor::Branch) => {
+                    let (pane, row) = match self.direction {
+                        DesktopDirection::LeftToRight => (Anchor::TopLeft, Anchor::TopRight),
+                        DesktopDirection::RightToLeft => (Anchor::TopRight, Anchor::TopLeft),
+                    };
+                    anchored().anchor(pane).attach(bounds, row)
+                }
+                Some(MenuAnchor::Trigger) => anchored()
+                    .anchor(popup_edge)
+                    .attach(bounds, trigger_edge)
+                    .offset(point(px(0.), px(3.))),
+                None => anchored()
+                    .anchor(popup_edge)
+                    .attach(bounds, trigger_edge)
+                    .offset(point(px(0.), popup.offset)),
+            };
+            let mut element = attachment
                 .snap_to_window_with_margin(Edges::all(px(8.)))
                 .child(popup.element)
                 .into_any_element();

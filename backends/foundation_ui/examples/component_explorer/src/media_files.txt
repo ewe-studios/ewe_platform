@@ -61,3 +61,5 @@ avatar-28998859.png
 avatar-20092316.jpg
 avatar-22312482.jpg
 avatar-150917089.png
+github.svg
+external-link.svg

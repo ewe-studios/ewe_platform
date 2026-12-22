@@ -97,7 +97,7 @@ pub(super) fn group(
         .filter(|child| has_class(child, "hover-tooltip"))
         .filter_map(|child| {
             element(child, surface, viewport, direction, cx)
-                .map(|tip| popup::Placement::new(child, tip))
+                .map(|tip| popup::Placement::new(child, tip, None))
         })
         .collect();
     popup::attach(trigger, tips, direction)

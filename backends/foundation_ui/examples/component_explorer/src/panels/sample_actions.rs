@@ -91,7 +91,12 @@ fn apply<const SERVER: bool, F: Family, S>(
         .ok_or_else(|| input_error("Choose a sample command"))?;
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, key)?;
-        if event.event_name != "tap" || !site.owns(document, &name(key, command), event) {
+        let target = if key == "Menu" && command.starts_with("edit:") {
+            "edit"
+        } else {
+            command
+        };
+        if event.event_name != "tap" || !site.owns(document, &name(key, target), event) {
             return Err(input_error("Activate the named sample command"));
         }
         match F::change(document, key, command)? {

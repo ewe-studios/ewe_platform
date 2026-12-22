@@ -227,9 +227,11 @@ macro_rules! examples {
             }
 
             SEARCH_MENU {
-                Given Detail(Panel::Menu);
+                Given Catalog;
 
                 Scenario choosing_search_from_the_menu_reports_search_opened:
+                    Given Enter(ComponentsTab);
+                    Given SubmitText(ComponentSearch, "menu");
                     Given Enter(OpenMenu);
                     When Enter(SearchCommand);
                     Then [

@@ -4,6 +4,7 @@ mod combobox;
 mod command;
 mod countries;
 mod dropdown;
+mod menu;
 mod select;
 mod sliders;
 
@@ -52,6 +53,7 @@ struct MenuSample {
 pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
+    gallery_menu: menu::Gallery,
     radio: RadioSample,
     slider: sliders::Examples,
     select: select::Gallery,
@@ -152,6 +154,14 @@ impl Family for Commands {
             ("Toolbar", "reset") => {
                 state.toolbar_bold = false;
                 state.picker.remove(key);
+            }
+            ("Menu", command)
+                if !matches!(
+                    command,
+                    "open" | "more" | "search" | "report" | "reset" | "locked"
+                ) =>
+            {
+                return state.gallery_menu.change(command)
             }
             ("Menu" | "NativeMenu" | "DropdownButton", action) => {
                 let menu = state.menu.entry(menu_key(key)?).or_default();
@@ -497,13 +507,16 @@ fn render<const SERVER: bool>(
     let action = change_action::<SERVER>();
     let button = |command, label| sample_actions::button::<SERVER, Commands>(key, command, label);
     let content = match key {
-        "DropdownButton"
+        "DropdownButton" | "Menu"
             if matches!(site, Site::Detail)
                 && surface == MountSurface::Native
                 && ctx
                     .get::<foundation_ui_wire::Platform>()
                     .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
         {
+            if key == "Menu" {
+                return state.gallery_menu.render::<SERVER>();
+            }
             state.dropdown.render::<SERVER>()
         }
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
@@ -853,7 +866,7 @@ fn title_menu(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_menu(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Open a menu and choose a named command.")
+    foundation_i18n::text!(ctx, "Popup menu and context menu")
 }
 
 fn title_native_menu(ctx: &Ctx) -> Cow<'static, str> {

@@ -10,7 +10,6 @@ pub(crate) enum Panel {
     Toggle,
     Toolbar,
     Select,
-    Menu,
     NativeMenu,
     Kbd,
     DatePicker,
