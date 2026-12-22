@@ -4,6 +4,15 @@ The pilot covers browser inspection and the named window evidence that each nati
 A live observation records a running application state. Replay runs rules against a saved observation.
 The [approved specification](../../specifications/runtime-design-checks.md) defines both operations.
 
+## Current baseline (22 December 2026)
+
+- The active checkout starts from `master` commit `3b6d3b123`.
+- `#1878` is closed on `master` with the desktop rendering library GPUI 0.3.0 pinned in `Cargo.toml`.
+- `#1879`, `#1885`, `#2155`, `#2158`, `#2165`, `#2205`, and `#2206` are closed on `master`.
+- [Issue 2164](https://github.com/ewe-studios/ewe_platform/issues/2164) remains open for Apple mobile operating system (iOS) Hello report export.
+- Active desktop verification targets macOS and Linux through Kiri containers.
+- This plan defers Windows verification because no Windows host is active.
+
 ## Current master validation
 
 The inspection source matches merged master commit `89f1b1a30` before this correction.

@@ -2,6 +2,22 @@
 
 The [approved specification](../../specifications/runtime-design-checks.md) defines the inspection contracts.
 
+## Active foundation_inspect session (22 December 2026)
+
+- A new `letsagent` session starts on branch `foundation_inspect` in `.worktrees/foundation_inspect` from `master` commit `3b6d3b123`.
+- Active Cargo storage for this checkout uses `/Volumes/MacSSD/worktrees/foundation_inspect/cache`.
+- On 22 December 2026, the owner approves the [shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md).
+- Approved scope covers macOS, Linux through Kiri containers, Web, and mobile.
+- The plan defers Windows implementation and verification because no Windows host is active.
+- Closed issues confirmed on `master`:
+  - `#1878`: `Cargo.toml` pins the desktop rendering library GPUI to version `0.3.0`.
+  - `#1879`, `#1885`, `#2155`, `#2158`, `#2165`, `#2205`, and `#2206` are closed.
+- Open items confirmed for this workstream:
+  - Implement the approved shared inspection driver across macOS, Linux through Kiri, Web, and mobile.
+  - Fix `#2164` for Apple mobile operating system (iOS) Hello report export.
+  - Complete the visible macOS browser pointer proof in `backends/foundation_browser/tests/mac_pointer.rs`.
+  - Implement adapters, evaluators, and acceptance suites for the 60 pending rules.
+
 ## Gallery browser validation on pull request 2178
 
 - All eight shared browser tests pass in headless Chrome on macOS. The run takes 37.83 seconds.
@@ -52,7 +68,7 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - Local logs are under `.gallery-acceptance.local/manual-gallery-perf/`. [Asset startup issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
 
 ```sh
-export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_inspect/cache
 export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 export GALLERY_PERF_PORTS=54682,64085
 export GALLERY_PERF_OUTPUT="$PWD/.gallery-acceptance.local/manual-gallery-perf"
@@ -78,7 +94,7 @@ PRIMAL_TEST_HEADFUL=0 cargo test --locked --profile uat -p ui_gallery --features
 - It contains `reproduce.md`, the scoped production probe, module hashes, sample durations and the separate copy results.
 
 ```sh
-export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_inspect/cache
 export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 export FOUNDATION_WASM_DIAGNOSTICS_DIR="$PWD/.gallery-acceptance.local/wasm-measurements"
 export FOUNDATION_WASM_DIAGNOSTICS_BINARIES=gallery-final.wasm,turso-embedded.wasm
@@ -100,7 +116,7 @@ cargo test --locked -p foundation_browser --features browser-tests --test wasm_d
 The navigation check uses the installed Mac Chrome application.
 
 ```sh
-export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_inspect/cache
 export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test navigation -- --test-threads=1
 ```

@@ -10,7 +10,9 @@ stack: [rust, javascript, swift, kotlin]
 
 [Capture the current interface, check an edit and replay the earlier evidence](GOAL.md).
 The owner assigns the complete inspection workstream to `inspection_owner` on 13 December 2026.
-The worker owns inspection implementation, tests, findings and delivery in the shared `.worktrees/foundation-ui-platforms` checkout.
+The active session runs on branch `foundation_inspect` in the `.worktrees/foundation_inspect` checkout.
+On 22 December 2026, the owner approves [the shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md) for macOS, Linux through Kiri containers, Web, and mobile.
+The plan defers Windows implementation and verification because no Windows host is active.
 The coordinator reviews the evidence against the [approved architecture](../../specifications/runtime-design-checks.md).
 
 ## Terms

@@ -1,9 +1,97 @@
 {
   "version": 1,
-  "revision": 2,
+  "revision": 10,
   "workbench": "foundation_inspect",
   "status": "active",
-  "agents": {},
+  "agents": {
+    "plan_records": {
+      "name": "plan_records",
+      "record": "workers/plan_records.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update shared-driver.md approval and refresh foundation_inspect workbench records for .worktrees/foundation_inspect, closed issues, and Mac plus Linux Kiri scope.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "f1a8538a-77af-4182-bea0-d761dadbc089",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "ios_export_2164": {
+      "name": "ios_export_2164",
+      "record": "workers/ios_export_2164.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix issue #2164 by exporting iOS inspection JSON reports in foundation_ui_native ios driver and adding unit tests.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "0275e402-6299-45a0-a391-e43a92f58088",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "driver_design": {
+      "name": "driver_design",
+      "record": "workers/driver_design.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Map exact existing Rust types, Cargo features, and module boundaries across foundation_inspect, foundation_ui, foundation_browser, and foundation_mobile for shared-driver.md implementation.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "72e0f33f-b50f-4789-b231-67094e120f5c",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    }
+  },
   "coordination": {
     "schedule": {
       "strategy": "repeating_backoff",
@@ -16,11 +104,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 0,
-    "last_event": 0,
+    "sequence": 4,
+    "last_event": 1,
     "reviewed_through": 0,
-    "remaining_work": "none",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 1,
+        "name": "plan_records",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/plan_records.md",
+        "outcome": "git diff --stat shows only the 4 requested workbench files; markdown link check passes.",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
@@ -29,7 +126,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 1,
+    "revision": 2,
     "resume_required": true,
     "pending": false,
     "history": [],
