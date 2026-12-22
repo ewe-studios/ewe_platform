@@ -1353,6 +1353,12 @@ The Apple check also records rapid search text loss and the signed Checkbox limi
 
 Editor Diff compares two read-only documents with changes on lines 10, 38, 44 and 51. Diff folds context independently of file disclosure. List hides three section indices.
 
+### Validate each source line before copying
+
+A selection from line 1 through line 3 can contain 1, 1 and 3. The count alone accepts that invalid selection.
+[Issue 2936](https://github.com/ewe-studios/ewe_platform/issues/2936) tracks this case. Require consecutive numbers on the selected side.
+Lowercase conversion can change the byte length of a character. Return match ranges in the original text.
+
 ## Explorer design history
 
 Commit 780e694a2 adds the approved prototype. Commit f4220cd22 removes its navigation plan during story reorganization. The prototype survives under design/gallery.
