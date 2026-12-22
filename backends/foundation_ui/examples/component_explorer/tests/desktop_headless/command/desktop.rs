@@ -2,8 +2,9 @@
 use super::{driver::Desktop, spec, steps::Steps};
 use foundation_core::valtron::valtron_test;
 macro_rules! register{
-    ($mode:ident,$server:literal,$($case:ident),+)=>{mod $mode{
+    ($mode:ident,$server:literal,[$($measured:ident),+],$($case:ident),+)=>{mod $mode{
         use super::*;
+        $(#[valtron_test] async fn $measured(){spec::$measured(Steps::new(Desktop::measured_gallery($server).await));})+
         $(#[valtron_test] async fn $case(){spec::$case(Steps::new(Desktop::gallery($server).await));})+
     }};
 }
@@ -12,11 +13,9 @@ macro_rules! gallery {
         register!(
             $mode,
             $server,
-            open_command,
+            [open_command, smile, open_menu],
             suggestions,
-            smile,
             confirm_smile,
-            open_menu,
             calculator,
             confirm_menu,
             dismiss_menu,

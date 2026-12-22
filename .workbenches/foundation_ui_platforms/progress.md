@@ -145,6 +145,11 @@ Both windows use the same rebuilt server on port 8191. [Issue 2780](https://gith
 The [desktop checks](stories/04-dropdown-button/checks/04-acceptance/check.md) cover the Export, Save and Open latest actions.
 The gallery preview retains the original Export menu. Each detail case starts from the full gallery.
 
+### Dropdown Button opening on macOS
+
+The [capture pairs](stories/04-dropdown-button/checks/04-acceptance/check.md#dropdownbutton-opening-on-macos) show the three closed controls at Medium.
+The local and signed server runs match the vertical positions of all three Kit frames.
+
 ## Shared sidebar on 21 December 2026
 
 All 26 [sidebar checks](stories/98-welcome/checks/04-acceptance/check.md) pass in the simulated Mac desktop. Nine related checks also pass.
@@ -606,6 +611,12 @@ Six features restore exact descriptions. The shared control stories now cover in
 The [desktop cases](stories/17-command/checks/04-acceptance/check.md) cover the six Command sections.
 The old stock search lacks all six headings. The revised gallery separates confirmed choices from search text.
 The Globe example checks the inner list and the position of the surrounding page.
+
+### Command search fields
+
+[Issue 2932](https://github.com/ewe-studios/ewe_platform/issues/2932) records an extra border and low placeholder text in the native view.
+The [desktop comparison](stories/17-command/checks/04-acceptance/check.md) checks the field, icon and text separately.
+The gallery uses the Kit padding and shows the caret only in a focused field.
 
 ## Correct the LineChart reference images
 

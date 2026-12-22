@@ -139,6 +139,11 @@ The simulated font puts the first Icons control at x288. Kit shows x307. Check b
 The preview opens a nested Export menu. The detail shows three split controls.
 Check each main action separately from its menu trigger. Verify both halves during hover and dismissal.
 
+### Check both routes to Export
+
+The combined gallery keeps the application preview and the split controls on separate routes.
+Verify both preview outcomes and open and dismiss the detail menu after combining the two pages.
+
 ## Shared sidebar on 21 December 2026
 
 Subtracting a fixed 255 from the frame position hides a one-point error. Measure the viewport origin and frame separately.
@@ -566,6 +571,12 @@ Restoring a previous scroll position after a keyboard command can hide the new s
 Compare the visible edges of the row with the list bounds after each movement.
 Check that the outer page stays in place. A selected name alone cannot prove visibility.
 Check loading just before 400 milliseconds. Check the stock results at 400 milliseconds.
+
+### Measure the text inside the field
+
+The field and icon can have the same center while the placeholder sits below it.
+The synthetic font gives no painted glyph positions. Use platform text for these measurements.
+Compare the caret with the last typed character. Confirm that dismissal removes the field.
 
 ## Correct the LineChart reference images
 

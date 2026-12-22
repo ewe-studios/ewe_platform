@@ -71,3 +71,17 @@ The local run took 1472.53 seconds. The signed server run took 1473.10 seconds.
 All 74 checks passed. Neither run skipped a selected case.
 Formatting and strict Clippy checks passed.
 These results cover executable cases. They do not certify a visual match.
+
+## DropdownButton opening on macOS
+
+Compare the [Kit reference](../../../../design/explorer-review/reference/light/26-dropdownbutton.jpg) with the [local pair](native/local.png) and [signed server pair](native/in_process_server.png).
+Each pair shows Kit on the left and the Metal rendering on the right.
+The capture uses a separate rendering of the mounted gallery at 1141 × 1399 points.
+
+Both modes pass `open_dropdown_button`.
+The three frame borders match the reference at rows 279–344, 425–490 and 571–628.
+Export, Save and Open latest appear in the same order.
+Explorer keeps its navigation, page title position, footer and related story link.
+Text edges and arrow strokes vary slightly.
+These images show the initial Medium size with the menus closed.
+They do not show the Shadow changes or pointer transitions.
