@@ -23,6 +23,12 @@ pub(super) type EditorLines = RefCell<BTreeMap<String, Vec<(usize, usize, gpui::
 pub(super) type FindButtons = Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>;
 
 impl HeadlessDesktop {
+    /// Count action requests sent by this surface, including requests that fail.
+    #[must_use]
+    pub fn action_count(&self) -> usize {
+        self.0.read(|surface, _| surface.action_count)
+    }
+
     /// Read the position of a Find button in the current frame.
     #[must_use]
     pub fn find_button(&self, label: &str) -> Option<Bounds<Pixels>> {

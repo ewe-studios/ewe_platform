@@ -53,6 +53,29 @@ pub fn launch_assets() -> LaunchAssets {
         "DescriptionList/repository-value",
         "https://github.com/longbridge/gpui-kit",
     )
+    .with_external_link(
+        "menu-item-about",
+        "Menu/item-about",
+        "https://github.com/longbridge/gpui-kit",
+    )
+    .with_external_link(
+        "menu-item-gpui-component",
+        "Menu/item-gpui-component",
+        "https://github.com/longbridge/gpui-kit",
+    )
+    .with_external_link("menu-item-zed", "Menu/item-zed", "https://zed.dev")
+    .with_external_link(
+        "menu-item-gpui-kit",
+        "Menu/item-gpui-kit",
+        "https://gpui-kit.com",
+    )
+    .with_external_link("menu-item-crates", "Menu/item-crates", "https://crates.io")
+    .with_external_link(
+        "menu-item-rust-docs",
+        "Menu/item-rust-docs",
+        "https://docs.rs",
+    )
+    .with_external_link("menu-item-docs-rs", "Menu/item-docs-rs", "https://docs.rs")
     .with_external_link("checkbox-terms-link", "terms", "https://github.com")
 }
 

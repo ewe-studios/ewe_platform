@@ -251,6 +251,10 @@ name = "explorer-media/copy.svg"
 path = "explorer-media/copy.svg"
 
 [[resource]]
+name = "explorer-media/github.svg"
+path = "explorer-media/github.svg"
+
+[[resource]]
 name = "explorer-media/delete.svg"
 path = "explorer-media/delete.svg"
 
@@ -261,3 +265,7 @@ path = "explorer-media/layout-dashboard.svg"
 [[resource]]
 name = "explorer-media/square-terminal.svg"
 path = "explorer-media/square-terminal.svg"
+
+[[resource]]
+name = "explorer-media/external-link.svg"
+path = "explorer-media/external-link.svg"

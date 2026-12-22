@@ -38,6 +38,7 @@ mod interactive;
 mod layout_input;
 mod live;
 pub use live::{run_live_remote_action, LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute};
+mod menu_input;
 mod named_keys;
 mod overlay_input;
 mod popup;
@@ -755,8 +756,10 @@ struct Surface {
     live: Option<live::Handle>,
     view: DesktopView,
     popups: BTreeMap<String, Vec<u32>>,
+    menu_panes: std::cell::RefCell<BTreeMap<u32, AnyElement>>,
     toasts: std::cell::RefCell<Vec<AnyElement>>,
     overlay_input: overlay_input::State,
+    context_origin: Option<menu_input::Origin>,
     color_preview: Option<color_input::Preview>,
     rating_hover: Option<u32>,
     hovered_group: Option<u32>,
@@ -766,6 +769,8 @@ struct Surface {
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
     checked_control_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
+    #[cfg(feature = "desktop-headless-tests")]
+    action_count: usize,
     external_links: ExternalLinks,
     exports: Exports,
     open_link: Option<LinkOpener>,
@@ -841,8 +846,10 @@ impl Surface {
         Self {
             live: None,
             popups: view.popup_index(),
+            menu_panes: std::cell::RefCell::default(),
             toasts: std::cell::RefCell::default(),
             overlay_input: overlay_input::State::default(),
+            context_origin: None,
             color_preview: None,
             rating_hover: None,
             hovered_group: None,
@@ -852,6 +859,8 @@ impl Surface {
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
             checked_control_disabled: std::cell::RefCell::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            action_count: 0,
             external_links: BTreeMap::new(),
             exports: BTreeMap::new(),
             open_link: None,
@@ -999,6 +1008,7 @@ impl Surface {
                 )
             })
             .map(str::to_owned)
+            .or_else(|| menu_input::return_target(self, event.node_id))
             .or_else(|| {
                 find_node_id(self.view.root(), event.node_id)?
                     .classes()
@@ -1052,6 +1062,10 @@ impl Surface {
         let Some(core) = self.core.clone() else {
             return;
         };
+        #[cfg(feature = "desktop-headless-tests")]
+        {
+            self.action_count += 1;
+        }
         self.track_overlay_close(&event);
         let export = self.export_action(&reference, &event);
         let completion = find_node_id(self.view.root(), event.node_id)
@@ -2081,6 +2095,7 @@ impl Render for Surface {
             .and_then(DesktopNode::name);
         self.time_entry.keep_partial_for(focused_name);
         self.overlay_input.update_focus(overlay_focus);
+        menu_input::prepare(self, viewport, cx);
         let modal = self
             .modal_focus
             .current()
@@ -2092,6 +2107,7 @@ impl Render for Surface {
             .size_full()
             .flex()
             .flex_col()
+            .on_mouse_down(gpui::MouseButton::Left, cx.listener(menu_input::outside))
             .on_mouse_move(cx.listener(layout_input::move_splitter))
             .on_action(cx.listener(Surface::native_menu_command))
             .on_action(cx.listener(|surface, _: &FocusNext, window, cx| {
@@ -2102,7 +2118,7 @@ impl Render for Surface {
             }))
             .on_key_down(
                 cx.listener(|surface, key: &gpui::KeyDownEvent, window, cx| {
-                    if key.is_held {
+                    if key.is_held || menu_input::key(surface, key, window, cx) {
                         return;
                     }
                     if key.keystroke.key == "escape" && surface.divider_drag.take().is_some() {
@@ -2410,7 +2426,11 @@ fn element(
             if overlay_input::is_local(popup) && !surface.overlay_input.shows(anchor) {
                 return None;
             }
-            let content = element_content(popup, surface, viewport, direction, cx)?;
+            let content = if menu_input::pane(popup) {
+                surface.menu_panes.borrow_mut().remove(id)?
+            } else {
+                element_content(popup, surface, viewport, direction, cx)?
+            };
             let bg = if viewport.dark {
                 gpui::rgb(0x0024_2431)
             } else {
@@ -2442,7 +2462,11 @@ fn element(
             };
             #[cfg(feature = "desktop-headless-tests")]
             let overlay = headless::measure(surface, popup, overlay);
-            Some(popup::Placement::new(popup, overlay))
+            Some(popup::Placement::new(
+                popup,
+                overlay,
+                surface.context_origin.as_ref(),
+            ))
         })
         .collect();
     Some(popup::attach(trigger, popups, direction))
@@ -3223,6 +3247,8 @@ fn element_content(
                         }
                     }),
                 );
+        } else if super::keyboard::has_class(node, "menu-region") {
+            button = button.focusable();
         } else if let Some((reference, event)) =
             node.tap_action().filter(|_| surface.core.is_some())
         {

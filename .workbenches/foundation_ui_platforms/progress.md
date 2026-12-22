@@ -563,6 +563,14 @@ The story, plan, evidence and feature now distinguish the 80-pixel command from 
 Dialog includes No animation. DatePicker covers fixed day offsets and Tabs covers all three closing commands.
 Chart now records the December comparison before and after rounding.
 
+### Menu desktop checks on 22 December 2026
+
+The [Menu results](stories/19-menu/checks/04-acceptance/check.md) show 36 passing cases per desktop mode on macOS.
+The driver opens each example through the visible catalog. It records input effects, menu bounds and focus.
+Both modes reach Leaf 2 with the normal stack size. The long list scrolls to More 99.
+The standalone build also passes ten focused checks and strict Clippy.
+Browser, mobile and live system menus need separate checks.
+
 ## Kit menus, chart names and live focus return
 
 The Mac preview reconnected. Field 11 returns to Field 10 without moving the outer form.

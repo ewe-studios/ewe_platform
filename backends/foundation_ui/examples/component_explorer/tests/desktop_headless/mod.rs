@@ -107,6 +107,7 @@ mod image_integration;
 mod input;
 #[path = "../integration/panels/input_simulated_desktop.rs"]
 mod input_integration;
+mod menu;
 #[path = "../acceptance/controls/message/mod.rs"]
 mod message;
 #[path = "../integration/panels/message_samples_simulated_desktop.rs"]

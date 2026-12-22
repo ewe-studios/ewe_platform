@@ -520,6 +520,14 @@ The Icons combobox uses single selection even though its renderer can describe a
 A single menu can mix options, separators and commands. Read all alternatives in source order.
 Chart uses the unrounded monthly values to calculate the percentage.
 
+### Menu depth, scrolling and keyboard focus
+
+Building each nested pane inside its parent exhausted the stack. Build the deepest pane first.
+The long popup measured 2,852 points because it grew with its contents. Constrain its viewport and scroll the items inside it.
+Read the visible trigger edge after scrolling. Check the position of the submenu against that edge.
+Restore focus to Edit after a toggle. Check the shortcut again after focus returns.
+A pointer that stays on one row must not send another request on each redraw.
+
 ## Kit menus, chart names and live focus return
 
 Menu entries, chart series and portrait names can differ from visible headings.
