@@ -1548,6 +1548,12 @@ The tests must expose the current sample mismatch before the product changes.
 
 I checked the original examples and corrected the first independent review findings. The four scenario files parse as Gherkin. Product verification remains open.
 
+### Diff source positions and copy
+
+[Diff](stories/80-diff/plans/03-story.md) keeps the original and modified line numbers when the layout changes.
+Six standalone Rust tests pass on macOS. They check copy, search, navigation, disclosure, context and conflict alternatives.
+The first four tests also pass through Cargo. The expanded package run and desktop checks remain open.
+
 ## Explorer design recovery
 
 The workbench now links the approved 15 December layout and the interactive prototype. Desktop implementation remains deferred until component acceptance.
