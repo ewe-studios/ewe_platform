@@ -72,6 +72,11 @@ A test that keeps Inter selected cannot detect a reset to Inter.
 Select Georgia before changing Underline. Check both the selected font and the appearance of each formatting control.
 Check group membership separately from the position of a divider.
 
+## Application menu destination on 22 December 2026
+
+Kit connects Open... and Open Website to one action. Its menu definition gives no destination.
+Check the visible Components page after each command. A shared action name alone cannot prove navigation.
+
 ## Component plan review on 21 December 2026
 
 Earlier plan text still reports pauses after the owner approves the component audit. Check dated decisions against each plan.

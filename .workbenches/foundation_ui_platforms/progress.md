@@ -79,6 +79,12 @@ Check Italic from a clear state. Measure the gap between Document and History.
 Clear Bold with Italic active. Check Underline after selecting Georgia.
 The Toolbar tests still need results for these exact starting states.
 
+## Application menu destination on 22 December 2026
+
+The owner selects the [Components page](stories/20-app-menu-bar/plans/03-story.md) for Open... and Open Website.
+Check the same action through Command-O. Start each example on Stories.
+[Issue 2947](https://github.com/ewe-studios/ewe_platform/issues/2947) tracks the application and window menu updates.
+
 ## Component plan review on 21 December 2026
 
 The [Avatar plan](stories/99-avatar/plans/03-story.md) records the completed desktop comparison. Acceptance test corrections remain open.
