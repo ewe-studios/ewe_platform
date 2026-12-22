@@ -1523,6 +1523,28 @@ See the [Sample route](checks/explorer-test-migration/sample-routes.md) and [Set
 
 The [independent inventory](checks/explorer-test-migration/review.md) distinguishes 142 frame checks from 3,214 simulated input cases and 124 integration checks.
 
+### Settings and forms desktop checks on 22 December 2026
+
+The [settings and forms checks](checks/explorer-test-migration/settings-forms.md) now separate actions from expected results.
+The driver records typed observations immediately after each action.
+The shared table contains 62 named outcomes.
+Two food examples use the Combobox driver. Three stock examples use the Command driver.
+The phase audit preserves every earlier action and expected result.
+The Mac uses a separate process for each exact test name.
+Strict Clippy and the phase audit pass.
+All 155 workflow and integration checks pass. The separate run of 266 Button checks continues.
+
+- All 134 Settings and Forms checks pass.
+- All 12 Command and DropdownButton checks pass.
+- All 9 Button integration checks pass.
+
+### Save preview in the Button catalog
+
+[Issue 2934](https://github.com/ewe-studios/ewe_platform/issues/2934) records the failed Save input in the desktop gallery.
+The catalog preview now shows the Save status and activation count.
+The three examples open Components and search for Button.
+The gallery still shows the separate Kit examples.
+
 ## Apple language verification
 
 The [Apple report](checks/explorer-test-migration/apple-language.md) records one passing signed Server command example and three passing search field tests.

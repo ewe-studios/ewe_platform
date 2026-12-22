@@ -1,7 +1,6 @@
 //! Send native desktop inputs and read the settings and forms examples.
 
 use foundation_ui_native::desktop::HeadlessDesktop;
-use std::future::{ready, Future};
 
 use crate::settings_workflows::protocol::{
     Action, Key, Panel, Preference, QuantityCase, SettingsForms, Target,
@@ -20,14 +19,14 @@ impl SimulatedSettingsForms {
 }
 
 impl SettingsForms for SimulatedSettingsForms {
-    fn act(&mut self, action: Action) -> impl Future<Output = bool> {
-        ready(match action {
+    fn act(&mut self, action: Action) -> bool {
+        match action {
             Action::Enter(target) => enter(&mut self.host, target_name(target)),
             Action::Click(target) => click(&mut self.host, target_name(target)),
             Action::Focus(target) => self.host.focus_named(target_name(target)),
             Action::Hover(target) => {
                 let Some(bounds) = self.host.named_bounds(target_name(target)) else {
-                    return ready(false);
+                    return false;
                 };
                 self.host.pointer_hover(bounds.center());
                 true
@@ -44,7 +43,17 @@ impl SettingsForms for SimulatedSettingsForms {
                 true
             }
             Action::SubmitText(target, text) => {
-                crate::type_into(&mut self.host, target_name(target), text);
+                if !self.host.focus_named(target_name(target)) {
+                    return false;
+                }
+                for key in text.chars() {
+                    if key == ' ' {
+                        self.host.press_key("space");
+                    } else {
+                        self.host.press_key(&key.to_string());
+                    }
+                }
+                self.host.press_key("enter");
                 true
             }
             Action::Erase(target) => erase(&mut self.host, target_name(target)),
@@ -54,27 +63,27 @@ impl SettingsForms for SimulatedSettingsForms {
                 }
                 true
             }
-        })
+        }
     }
 
-    fn shown(&mut self, target: Target) -> impl Future<Output = bool> {
-        ready(self.host.named_bounds(target_name(target)).is_some())
+    fn shown(&mut self, target: Target) -> bool {
+        self.host.named_bounds(target_name(target)).is_some()
     }
 
-    fn text(&mut self, target: Target) -> impl Future<Output = Option<String>> {
-        ready(self.host.named_text(target_name(target)))
+    fn text(&mut self, target: Target) -> Option<String> {
+        self.host.named_text(target_name(target))
     }
 
-    fn value(&mut self, target: Target) -> impl Future<Output = Option<String>> {
-        ready(self.host.named_value(target_name(target)))
+    fn value(&mut self, target: Target) -> Option<String> {
+        self.host.named_value(target_name(target))
     }
 
-    fn selected(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
-        ready(self.host.checked_flag(target_name(target)))
+    fn selected(&mut self, target: Target) -> Option<bool> {
+        self.host.checked_flag(target_name(target))
     }
 
-    fn focused(&mut self, target: Target) -> impl Future<Output = bool> {
-        ready(self.host.focused_name().as_deref() == Some(target_name(target)))
+    fn focused(&mut self, target: Target) -> bool {
+        self.host.focused_name().as_deref() == Some(target_name(target))
     }
 }
 
@@ -120,10 +129,10 @@ target_names! {
     Target::InputGroupLockedSearch => "input-group-locked-search",
     Target::InputGroupSearchCount => "input-group-search-count",
     Target::PreviewInputGroupQuery => "gallery-input-group-query",
-    Target::Save => "button-save",
-    Target::SaveCount => "button-activation-count",
-    Target::SaveStatus => "button-status",
-    Target::FinishSave => "button-finish",
+    Target::Save => "gallery-button-save",
+    Target::SaveCount => "gallery-button-activation-count",
+    Target::SaveStatus => "gallery-button-status",
+    Target::FinishSave => "gallery-button-finish",
     Target::EditableSwitch => "switch-enabled",
     Target::LockedSwitch => "switch-locked",
     Target::SwitchCount => "switch-activation-count",
@@ -220,7 +229,6 @@ target_names! {
 pub(crate) fn panel_name(panel: Panel) -> &'static str {
     match panel {
         Panel::InputGroup => "InputGroup",
-        Panel::Button => "Button",
         Panel::Switch => "Switch",
         Panel::Radio => "Radio",
         Panel::Settings => "Settings",

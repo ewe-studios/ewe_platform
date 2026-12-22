@@ -1383,6 +1383,23 @@ The Breadcrumb workflow requires a Home selection before input. The Kit example 
 The Bubble workflow accepts a visible reaction after input. That observation cannot detect a wrong action or count.
 Read both the gallery specification and the executable workflow before accepting a component.
 
+### Settings and forms desktop checks on 22 December 2026
+
+Three setup rows contained checks that had no separate example.
+Replaying When and Then inside Given hid this problem.
+A later action can replace text or move focus. Record the actual result immediately.
+Compare the saved results in Then. Give each distinct outcome its own name.
+The desktop host keeps a reference count on one thread.
+The test awaits driver setup and runs the native actions on that thread.
+The shared text helper also asserted focus during setup. The driver now reports the focus result to the scenario.
+
+### Save preview in the Button catalog
+
+The Button gallery has Press me. The application preview has Save and Finish.
+The preview hid the status and activation count by keeping only the first two rows.
+Keep both labels with the application controls. Search the catalog before sending Enter or a pointer click.
+Check the original messages and count after each action.
+
 ### Check proportions separately from content
 
 Both Breadcrumb frames measure 854 by 57 image pixels. The two paths share a center but occupy different widths.

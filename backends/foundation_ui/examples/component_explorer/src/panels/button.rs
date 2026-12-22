@@ -151,7 +151,8 @@ fn apply_gallery_action<const SERVER: bool>(
 
 pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let mut view = render::<SERVER>(state, ctx);
-    view.children.truncate(2);
+    // Keep the Save status and activation count with the application controls.
+    view.children.truncate(4);
     view.children[1].children.remove(0);
     view
 }
