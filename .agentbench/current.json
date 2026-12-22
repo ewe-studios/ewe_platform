@@ -1,8 +1,8 @@
 {
-  "workbench": "sandbox-agent-closure",
-  "branch": "sandbox-agent-closure",
-  "worktree": ".worktrees/sandbox-agent-closure",
-  "session_path": ".agentbench/sandbox-agent-closure",
-  "workbench_path": ".workbenches/sandbox-agent-closure",
-  "checkpoint": "a3c83c46fd6318d61fe0c06a3fe5c844e05cc72c"
+  "workbench": "foundation_inspect",
+  "branch": "foundation_inspect",
+  "worktree": ".worktrees/foundation_inspect",
+  "session_path": ".agentbench/foundation_inspect",
+  "workbench_path": ".workbenches/foundation_inspect",
+  "checkpoint": "38ef9ad4d3131e820523560583dd67d7b0b1cb13"
 }
