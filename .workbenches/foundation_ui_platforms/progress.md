@@ -2028,3 +2028,11 @@ Strict lint and formatting passed. The story coverage and visual reference check
 The native comparison of the opening, monthly lines and intraday area used source tree `8ca22bea9`.
 The light Visitors peak differs by one point. The dark card background and right edge still differ.
 Both sources specify the same Visitors blues. Compare captures after display profile conversion.
+
+## Desktop catalog search, issue 2505
+
+[The desktop navigation check](checks/desktop-navigation/check.md) holds the first reply while the user finishes typing.
+Before the fix, the catalog accepted only `c` in all six rapid entry examples.
+The host now sends the latest draft after a successful reply to the same search field.
+Both desktop modes pass rapid typing, Tab, clear, the Calendar filter and return from Button on the Mac.
+Strict Clippy passes for the desktop libraries and the simulated desktop tests.
