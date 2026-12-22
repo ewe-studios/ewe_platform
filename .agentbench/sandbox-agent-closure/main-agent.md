@@ -590,3 +590,7 @@ Worker fix_doctor confirms Linux job 157215824334 repeats issue 2542. Open pull 
 ## 144 · active
 
 Worker doctor_scope confirms Rust analysis passes on pull request 2910. Fifteen checks pass and GitHub skips ten. GitHub still blocks the merge. The review commit lacks a signature. Master requires signatures. Issue 447 remains open after four dependency errors. Worker fix_doctor confirms full audit 50926005931 remains next. Dark Tower does not respond. Keep external checks pending.
+
+## 145 · active
+
+Worker fix_doctor confirms the preceding run repeats macOS issue 2923 and Linux issue 2908. Audit 50926005931 remains next. Dark Tower does not respond. Pull request 2910 has fifteen passing checks and no failures. GitHub reports a merge restriction. Pull request 2893 has an unsigned review commit and a verified GitHub squash commit. Do not infer the exact restriction from the signature alone. Keep issue 447 open and external checks pending.
