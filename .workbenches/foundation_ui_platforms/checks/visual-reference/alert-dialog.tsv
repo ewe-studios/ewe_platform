@@ -1,0 +1,12 @@
+path	width	height	sha256	stories
+stories/76-alert-dialog/checks/04-acceptance/kit/confirm.png	2000	3500	dd988bcfa0f74eea528a53640bdcab7c41503ba1387047d311f4373cbe989ec9	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/default.png	2000	3500	cac96a72c3f9fb33ec560db84680d239ff811b69489e6c53ecbe570917026b8b	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/destructive.png	2000	3500	baeeb9fc81e184f7c9aaffdc465f40798c23d9bf3d6a26a860e9b22f64c29743	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/expiry.png	2000	3500	84ef60a96e6543cf948660a68d3f53b869d1488775910cf74575d05668af0e6c	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/gallery.png	2000	3500	5c7d5a890b838c5c02c2571d5e42b28c7a8d66014f3df3ed771708e2989d88b0	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/icon.png	2000	3500	ec69a04a47a9a878d7c43195f07ede4dad4e7691a131c8e09c92bef8eaada9a0	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/imperative.png	2000	3500	4853df460896b398e409d92e7eb08f4c024f45cf20105eb783e82c9341c58249	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/keyboard.png	2000	3500	ef383df1cc77c1642227159927457203cc231e66cce2431759f15064cd93b431	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/sync.png	2000	3500	23cc19f93e82a635cff717854ed9c1fd9f477f314a3e5436d6f6c5c55119fe20	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/untitled.png	2000	3500	50afb3780066502d70a79a77d7b42d045803991f5b64fa50d7a89d34504c1d40	76-alert-dialog
+stories/76-alert-dialog/checks/04-acceptance/kit/update.png	2000	3500	89f917ed44ad05bcfac08b39275d850c4ffeda9a5c3d37145b03d9576e9bbc0f	76-alert-dialog

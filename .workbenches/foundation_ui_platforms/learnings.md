@@ -1,5 +1,11 @@
 # Findings
 
+## Check the source of each image
+
+The Badge results link to desktop observations. Counting each observation as a Kit reference produces incorrect errors.
+Use the owning story and the resolved file path to identify desktop evidence.
+Check the eleven Alert Dialog reference images against their recorded dimensions and file contents.
+
 ## Explorer media inputs on 21 December 2026, issue #2818
 
 Issue #2849. The desktop list alone does not publish browser resources. Compare the staged bytes against the active source list.
