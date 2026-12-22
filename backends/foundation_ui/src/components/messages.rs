@@ -175,6 +175,22 @@ impl Clipboard {
         button
     }
 
+    /// Use a custom button face while keeping the accessible label and exact copy value.
+    #[must_use]
+    pub fn render_with_content(
+        &self,
+        value: impl Into<HtmlText>,
+        content: Html,
+        classes: &str,
+    ) -> Html {
+        self.0
+            .clone()
+            .with_utility_classes(classes.to_owned())
+            .append_class(CLIPBOARD_VALUE_CLASS)
+            .with_value(value)
+            .render_with_content(content, true)
+    }
+
     /// Send the action's text to the caller's clipboard writer.
     pub fn copy<T>(&self, value: &str, write: impl FnOnce(&str) -> T) -> T {
         write(value)

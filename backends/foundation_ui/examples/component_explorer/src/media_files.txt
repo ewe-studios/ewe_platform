@@ -12,6 +12,7 @@ info.svg
 bell.svg
 check.svg
 checkbox-minus.svg
+copy.svg
 sun.svg
 asterisk.svg
 sdk.svg

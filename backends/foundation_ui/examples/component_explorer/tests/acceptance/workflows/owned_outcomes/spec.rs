@@ -220,13 +220,6 @@ macro_rules! owned_workflow_examples {
                 collapsing_the_review_keeps_the_opening_line =>
                     Activate(BubbleDisclosure), [Text(BubbleDisclosure, "Show more"), Shown(BubbleAdvice, false), Text(BubbleReview, "The accessibility review found two focus states that need more contrast.")],
             }
-            CLIPBOARD(Frames) {
-                _ => Activate(Panel(PanelName::Clipboard)), [],
-                copying_the_brief_reports_the_copied_file_name =>
-                    Activate(ClipboardCopy), [Text(ClipboardConfirmation, "Copied: Project brief.pdf")],
-                resetting_clipboard_feedback_reports_ready_to_copy =>
-                    Activate(ClipboardReset), [Text(ClipboardConfirmation, "Ready to copy")],
-            }
             DIFF(Frames) {
                 _ => Activate(Panel(PanelName::Diff)), [],
                 _ => Activate(DiffNext), [],

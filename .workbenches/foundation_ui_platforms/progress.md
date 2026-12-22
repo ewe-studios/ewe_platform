@@ -50,6 +50,22 @@ All 147 headless desktop checks and both integration checks passed on the Mac.
 The signed session and catalog examples now separate registration, scenario steps, observations and host actions.
 Live comparison with the two reference images remains open.
 
+## Clipboard desktop on 21 December 2026
+
+Issue #2849. Register `copy.svg` in the browser resource list for Clipboard.
+This branch stages 47 matching files. With the four shared entries, the packager stages 51 matching files.
+
+
+Issue #2843 adds explicit setup and action steps. All 28 Clipboard examples now follow Given, When and Then in order.
+
+The [Clipboard examples](stories/46-clipboard/checks/04-acceptance/check.md) now include Copy value and the editable address.
+The preview keeps the project file and Reset. Each copy button has its own two-second check.
+The server and local tests use an isolated clipboard and a simulated clock.
+The desktop suite passed 27 cases in each mode and one rejected-action case. It skipped no cases.
+Exactly one announcement remained at 4999 milliseconds. It disappeared at 5000 milliseconds without an extra write.
+The [verification record](stories/46-clipboard/checks/04-acceptance/check.md) covers issues 2838, 2839, 2841 and 2842.
+Live capture and a dark reference comparison remain open.
+
 ## Chart geometry review on 21 December 2026
 
 All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
@@ -585,6 +601,12 @@ The resize examples include the last bars and the next group.
 
 The Mac Inspector now has measured pick and invalid edit states. Root records the active dark dialog and nested layer.
 The shared stories also specify frame edges, navigation motion, editor history, syntax and touch geometry.
+
+### Reject invalid window requests before platform dispatch
+
+[Issue 2908](https://github.com/ewe-studios/ewe_platform/issues/2908) records the Linux failure when the window number is zero.
+The shared inspector now validates requests before selecting the platform implementation.
+[Issue 2898](https://github.com/ewe-studios/ewe_platform/issues/2898) tracks the Explorer function length. A helper now selects the detail viewport.
 
 ## Color selection and shared control references
 

@@ -311,7 +311,7 @@ impl CurrentApplicationInspector {
     }
 }
 
-fn validate_request(request: &WindowRequest) -> Result<(), DesktopError> {
+pub(super) fn validate_request(request: &WindowRequest) -> Result<(), DesktopError> {
     if request.timeout_millis == 0
         || request.timeout_millis > i64::MAX as u64
         || request.window == Some(0)
