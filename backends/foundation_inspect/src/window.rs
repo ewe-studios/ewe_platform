@@ -4,12 +4,14 @@ use std::{collections::BTreeMap, io};
 
 use serde::{Deserialize, Serialize};
 
-use crate::shared::{BodyCopy, Heading, SNAPSHOT_VERSION, Snapshot};
+use crate::shared::{BodyCopy, Heading, Snapshot, SNAPSHOT_VERSION};
 
 /// The platform interface that supplies the window facts.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WindowSource {
+    /// Web document measured through browser inspection.
+    Web,
     /// GPUI window measured through the host accessibility service.
     Gpui,
     /// Android window measured through Android accessibility.
@@ -21,6 +23,7 @@ pub enum WindowSource {
 impl WindowSource {
     fn surface(self) -> &'static str {
         match self {
+            Self::Web => "web",
             Self::Gpui => "gpui",
             Self::Android => "android",
             Self::Ios => "ios",
@@ -36,6 +39,12 @@ pub enum CoordinateSpace {
     ScreenPoints,
     /// Pixels relative to the host screen origin.
     ScreenPixels,
+    /// Points relative to the selected window origin.
+    WindowPoints,
+    /// Pixels relative to the selected window origin.
+    WindowPixels,
+    /// Cascading Style Sheets (CSS) pixels relative to the browser viewport origin.
+    CssPixels,
 }
 
 /// A measured value or the reason why the adapter cannot supply it.
@@ -56,6 +65,18 @@ pub enum Unavailable {
     ElementNotReported,
     /// The observer does not report the element bounds.
     BoundsNotReported,
+    /// The observer does not report the hit-test bounds separately from accessibility bounds.
+    HitBoundsNotReported,
+    /// The observer does not report a platform role for the control.
+    RoleNotReported,
+    /// The observer does not report supported actions for the control.
+    ActionsNotReported,
+    /// The observer does not report keyboard focus order.
+    FocusOrderNotReported,
+    /// The observer does not report interactive control state.
+    StateNotReported,
+    /// The host does not support the requested capability.
+    CapabilityUnsupported,
     /// The observer has no complete set of semantic heading levels.
     HeadingLevelsNotReported,
     /// The observer cannot distinguish prose and list separators.

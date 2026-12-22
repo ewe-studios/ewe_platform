@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 10,
+  "revision": 18,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -68,6 +68,64 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Map exact existing Rust types, Cargo features, and module boundaries across foundation_inspect, foundation_ui, foundation_browser, and foundation_mobile for shared-driver.md implementation.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "72e0f33f-b50f-4789-b231-67094e120f5c",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "driver_core": {
+      "name": "driver_core",
+      "record": "workers/driver_core.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Unit 1: foundation_inspect::driver contracts, InspectionSession trait, activation matrix, and driver_contract tests.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "2d027e00-4faa-47c4-89c0-98fb66f76efc",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "browser_ax": {
+      "name": "browser_ax",
+      "record": "workers/browser_ax.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Unit 3a: extend foundation_browser with CDP accessibility discovery (computed roles, names, states, focus order, bounds) and tests.",
       "status": "active",
       "revision": 0,
       "resume_required": true,
@@ -82,7 +140,7 @@
       ],
       "worktree": ".worktrees/foundation_inspect",
       "worktree_owned": false,
-      "agent_id": "72e0f33f-b50f-4789-b231-67094e120f5c",
+      "agent_id": "a76a40e3-1334-499a-a084-0705758c9921",
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/foundation_inspect",
@@ -104,20 +162,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 4,
-    "last_event": 1,
-    "reviewed_through": 0,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 1,
-        "name": "plan_records",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/plan_records.md",
-        "outcome": "git diff --stat shows only the 4 requested workbench files; markdown link check passes.",
-        "revision": 1
-      }
-    ]
+    "sequence": 8,
+    "last_event": 3,
+    "reviewed_through": 3,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -126,7 +175,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 2,
+    "revision": 4,
     "resume_required": true,
     "pending": false,
     "history": [],

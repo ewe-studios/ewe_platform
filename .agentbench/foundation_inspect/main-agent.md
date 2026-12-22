@@ -15,3 +15,11 @@ Owner approves new letsagent session in .worktrees/foundation_inspect on branch 
 ## 2 · active
 
 Owner explicitly approves shared-driver.md for implementation on 22 December 2026 with macOS, Linux via Kiri, Web, and mobile scope (Windows deferred). Next action: check build storage and Kiri status, update workbench records, fix issue #2164, and implement shared driver contracts and adapters.
+
+## 3 · active
+
+Accepted plan_records and driver_design. Launching driver_core (Unit 1) and browser_ax (Unit 3a) while ios_export_2164 runs.
+
+## 4 · active
+
+Verified and accepted driver_core Unit 1. Committing foundation_inspect driver contracts and launching driver_handler (Unit 2).

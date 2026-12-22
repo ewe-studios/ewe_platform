@@ -14,6 +14,7 @@ crate-type = ["rlib", "cdylib"]
 
 [features]
 browser-tests = ["dep:foundation_browser", "dep:tempfile"]
+inspection-driver = []
 wasm = ["dep:foundation_wasm"]
 
 [dependencies]
@@ -43,6 +44,10 @@ required-features = ["browser-tests"]
 name = "live_browser"
 path = "tests/live_browser/mod.rs"
 required-features = ["browser-tests"]
+
+[[test]]
+name = "driver_contract"
+path = "tests/driver_contract/mod.rs"
 
 [[test]]
 name = "window_contract"
