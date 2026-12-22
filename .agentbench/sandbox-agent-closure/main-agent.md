@@ -570,3 +570,7 @@ Worker doctor_scope confirms the summary check passes on pull request 2910. Thir
 ## 139 · active
 
 Worker fix_doctor confirms Windows job 157215824406 reproduces linker issue 2903 on a second master revision. Full audit 50926005931 remains next. Dark Tower does not respond. Worker doctor_scope confirms thirteen checks pass on pull request 2910. Rust analysis remains pending. Issue 447 has no new Cargo result. Keep all external tasks pending.
+
+## 140 · active
+
+Worker fix_doctor records three macOS Greeting failures from job 157215824328 in issue 2937. Full audit 50926005931 remains next in the queue. Dark Tower does not respond. Worker doctor_scope confirms thirteen checks pass on pull request 2910. Rust analysis remains pending. Issue 447 has no new Cargo result. Keep external checks pending.
