@@ -125,6 +125,53 @@ impl Radio {
     }
 }
 
+/// Set the size for a toggle command. Medium keeps the default host size.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ToggleSize {
+    /// The smallest toggle size.
+    XSmall,
+    /// One step below medium.
+    Small,
+    /// The default toggle size.
+    #[default]
+    Medium,
+    /// One step above medium.
+    Large,
+}
+
+impl ToggleSize {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "toggle-xsmall",
+            Self::Small => "toggle-small",
+            Self::Medium => "toggle-medium",
+            Self::Large => "toggle-large",
+        }
+    }
+}
+
+/// Set the visual treatment for a toggle command.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ToggleVariant {
+    /// The standard toggle appearance.
+    #[default]
+    Default,
+    /// A minimal toggle with no resting border.
+    Ghost,
+    /// A toggle with an explicit border outline.
+    Outline,
+}
+
+impl ToggleVariant {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Default => "toggle-default",
+            Self::Ghost => "toggle-ghost",
+            Self::Outline => "toggle-outline",
+        }
+    }
+}
+
 /// A command with a persistent pressed state.
 #[derive(Clone, Debug)]
 pub struct Toggle {
@@ -132,7 +179,9 @@ pub struct Toggle {
     label: HtmlText,
     text: Option<HtmlText>,
     action: Cow<'static, str>,
-    classes: Option<Cow<'static, str>>,
+    size: Option<ToggleSize>,
+    variant: Option<ToggleVariant>,
+    utility_classes: Option<Cow<'static, str>>,
     attach_state: bool,
 }
 
@@ -149,7 +198,9 @@ impl Toggle {
             label: label.into(),
             text: None,
             action: action.into(),
-            classes: None,
+            size: None,
+            variant: None,
+            utility_classes: None,
             attach_state: false,
         }
     }
@@ -161,10 +212,24 @@ impl Toggle {
         self
     }
 
-    /// Add utility classes to the rendered toggle element.
+    /// Set the toggle size without changing its label or pressed state.
+    #[must_use]
+    pub const fn with_size(mut self, size: ToggleSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Set the toggle visual treatment.
+    #[must_use]
+    pub const fn with_variant(mut self, variant: ToggleVariant) -> Self {
+        self.variant = Some(variant);
+        self
+    }
+
+    /// Append caller-owned utility classes after the toggle classes.
     #[must_use]
     pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
-        self.classes = Some(classes.into());
+        self.utility_classes = Some(classes.into());
         self
     }
 
@@ -190,8 +255,22 @@ impl Toggle {
                 if enabled { "true" } else { "false" }.into(),
             ),
         ];
-        if let Some(classes) = &self.classes {
-            props.push(("class".into(), classes.clone().into()));
+        let mut classes = Vec::new();
+        if let Some(size) = self.size {
+            classes.push(size.class());
+        }
+        if let Some(variant) = self.variant {
+            classes.push(variant.class());
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(extra);
+        }
+        if !classes.is_empty() {
+            props.push(("class".into(), classes.join(" ").into()));
         }
         if enabled {
             props.push(("ewe:on:change".into(), self.action.clone().into()));

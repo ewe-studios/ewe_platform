@@ -1,4 +1,5 @@
 //! Share component rules across hosts. Enable `components` for application view controls.
+//! Enable `stories` for embedded story assets and component story definitions.
 //! Enable `web` for the existing browser controls.
 //! Enable `gpui-inspection` to inspect a desktop window.
 
@@ -21,6 +22,8 @@ pub mod components;
 ))]
 pub mod gpui;
 pub mod shared;
+#[cfg(feature = "stories")]
+pub mod stories;
 
 #[cfg(feature = "web")]
 pub mod web;

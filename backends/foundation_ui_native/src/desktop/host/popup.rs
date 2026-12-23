@@ -47,9 +47,9 @@ impl Placement {
             } else {
                 px(0.)
             },
-            menu: if has_class(node, "menu-branch") {
+            menu: if has_class(node, "menu-branch") || has_class(node, "app-menu-subpopup") {
                 Some(MenuAnchor::Branch)
-            } else if has_class(node, "menu-root") {
+            } else if has_class(node, "menu-root") || has_class(node, "app-menu-popup") {
                 Some(
                     origin
                         .and_then(|origin| origin.position(node))

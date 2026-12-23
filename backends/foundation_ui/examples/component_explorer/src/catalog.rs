@@ -27,6 +27,7 @@ use crate::{
     interrupt, language, message, order, panels, settings, visuals, workspace,
 };
 
+mod app_menu_bar;
 mod desktop;
 pub(crate) mod live;
 mod stories;
@@ -73,8 +74,10 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
         let category = category_control::<SERVER>(state, ctx, Section::Components);
         let menu_label = foundation_i18n::text!(render, "Open navigation");
         let theme_label = foundation_i18n::text!(render, "Toggle theme");
+        let menu_bar = app_menu_bar::render::<SERVER>(state);
         return foundation_ui_runtime::html! {
             <Stack id="component-catalog" class={class} lang={locale.tag()} dir={locale.direction()}>
+                {menu_bar}
                 <Stack id="catalog-header" axis="horizontal" class="gallery-header">
                     <Button id="catalog-menu" class="gallery-menu-button gallery-menu" a11y_label={menu_label} value={state.action_value("catalog-menu")} on:tap={desktop::Navigation::<SERVER>}>{"☰"}</Button>
                     <Stack class="gallery-brand" axis="horizontal">
@@ -1473,6 +1476,8 @@ pub(super) fn register<const SERVER: bool>(
 ) -> Result<(), foundation_ui_runtime::action::RegistrationError> {
     actions.register(Catalog::<SERVER>)?;
     actions.register(SelectSection::<SERVER>)?;
+    actions.register(app_menu_bar::AppMenuOpen::<SERVER>)?;
+    actions.register(app_menu_bar::AppMenuCommand::<SERVER>)?;
     actions.register(desktop::ToggleTheme::<SERVER>)?;
     actions.register(desktop::Navigation::<SERVER>)?;
     actions.register(SelectCategory::<SERVER>)?;
