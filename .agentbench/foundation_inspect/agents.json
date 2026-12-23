@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 62,
+  "revision": 63,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -358,9 +358,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Story 02 Feature 03 static HTML/SVG source observation and Story 04 four text/order rules in foundation_inspect.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -453,8 +453,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 32,
-    "last_event": 16,
+    "sequence": 33,
+    "last_event": 17,
     "reviewed_through": 15,
     "remaining_work": "unknown",
     "events": [
@@ -464,6 +464,14 @@
         "status": "completed",
         "record": ".agentbench/foundation_inspect/workers/validation_app_02.md",
         "outcome": "PRIMAL_TEST_HEADFUL=0 validation_app (5 passed), clippy -D warnings (0 warnings), fmt --check (pass).",
+        "revision": 1
+      },
+      {
+        "number": 17,
+        "name": "story04_text_and_source",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/story04_text_and_source.md",
+        "outcome": "cargo test --locked -p foundation_inspect (32 passed), clippy --all-targets -D warnings (0 warnings), rustfmt --check (pass).",
         "revision": 1
       }
     ]

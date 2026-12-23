@@ -49,5 +49,13 @@ required-features = ["browser-tests"]
 name = "window_contract"
 path = "tests/window_contract/mod.rs"
 
+[[test]]
+name = "source_capture"
+path = "tests/source_capture/mod.rs"
+
+[[test]]
+name = "text_rules"
+path = "tests/text_rules/mod.rs"
+
 [lints]
 workspace = true

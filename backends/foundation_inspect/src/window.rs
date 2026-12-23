@@ -249,6 +249,7 @@ impl WindowFacts {
             document: Some(self.window.clone()),
             headings,
             body_copy,
+            containers: None,
             notes,
         }
     }
