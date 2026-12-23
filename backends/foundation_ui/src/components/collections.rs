@@ -1267,3 +1267,6 @@ pub(super) fn scroll_rows(name: impl Into<HtmlText>, rows: impl IntoIterator<Ite
     viewport.children.extend(rows);
     viewport
 }
+
+mod grouped_table;
+pub use grouped_table::{TableCell, TableRow};

@@ -6,7 +6,7 @@ use gpui::{
     Stateful, StatefulInteractiveElement, Styled, StyledImage,
 };
 
-use super::{find_node_id, image_path, style, DesktopNode, Surface};
+use super::{find_node_id, style, DesktopNode, Surface};
 
 #[cfg(feature = "desktop-headless-tests")]
 pub(super) type ObservedFallbacks =
@@ -43,7 +43,11 @@ pub(super) fn render(
         #[cfg(feature = "desktop-headless-tests")]
         observed: surface.image_fallbacks.clone(),
     };
-    if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
+    if let Some(path) = surface
+        .clipboard
+        .source(node)
+        .and_then(|source| surface.image_paths.as_ref()?(source))
+    {
         if let Some(icon) = tinted_icon(&path, node, surface, viewport.dark, reduced) {
             return image.child(icon).into_any_element();
         }
