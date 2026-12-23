@@ -33,6 +33,7 @@ pub mod locator;
 pub mod observation;
 pub mod pause;
 pub mod runtime;
+pub mod snapshot_dom;
 pub mod storage;
 pub mod supervisor;
 #[cfg(unix)]
@@ -53,6 +54,11 @@ pub use geometry::Rect;
 pub use jsonrpc::{RpcEngine, RpcEngineConfig, WireProtocol};
 pub use locator::{Locator, LocatorAssertions};
 pub use pause::WaitConfig;
+pub use snapshot_dom::{
+    parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
+    SnapshotDom, SnapshotDomLimits, SnapshotElement, SnapshotElementMetrics, SnapshotMediaData,
+    SnapshotStats, NATIVES_STASH_JS, SNAPSHOT_PROBE_JS,
+};
 
 /// `#[wasm_ui_server]` — boot a server + browser for a test, with deterministic
 /// teardown (see the macro docs).

@@ -22,6 +22,9 @@ use serde_json::Value;
 use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
 use crate::browser::RequestRecording;
 use crate::error::{BrowserError, Result};
+use crate::snapshot_dom::{
+    ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult, SnapshotDom, SnapshotDomLimits,
+};
 
 /// A browser backend: the protocol-specific operations `Page`/`Locator` need.
 ///
@@ -60,6 +63,38 @@ pub(crate) trait Backend {
         Err(BrowserError::Unsupported {
             browser: "Firefox",
             operation: "observe accessibility tree",
+        })
+    }
+
+    /// Capture a CSP-safe serialized DOM snapshot from the live page.
+    fn capture_snapshot_dom(&self, _limits: &SnapshotDomLimits) -> Result<SnapshotDom> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "capture snapshot DOM",
+        })
+    }
+
+    /// Run a live viewport hit-test query at `(x, y)`.
+    fn probe_hit_test(&self, _x: f64, _y: f64) -> Result<ProbeHitTestResult> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "probe hit test",
+        })
+    }
+
+    /// Read readable linked stylesheets matching live elements.
+    fn probe_linked_stylesheets(&self) -> Result<ProbeStylesheetResult> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "probe linked stylesheets",
+        })
+    }
+
+    /// Read last-two-word client rectangles for a captured element identity.
+    fn probe_last_word_rects(&self, _element_id: u32) -> Result<ProbeWordRectsResult> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "probe last word rects",
         })
     }
 

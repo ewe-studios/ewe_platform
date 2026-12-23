@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 63,
+  "revision": 65,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -380,9 +380,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Story 03 Features 01-02 CSP-safe SnapshotDom, natives stash, and live probe in foundation_browser.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -439,6 +439,28 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "story05_typography_rules": {
+      "name": "story05_typography_rules",
+      "record": "workers/story05_typography_rules.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement all 15 Story 05 typography and rendered line-box rules and tests in foundation_inspect.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "fbf9e2cd-73d0-4a45-a965-373317de5076",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -453,8 +475,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 33,
-    "last_event": 17,
+    "sequence": 35,
+    "last_event": 18,
     "reviewed_through": 15,
     "remaining_work": "unknown",
     "events": [
@@ -472,6 +494,14 @@
         "status": "completed",
         "record": ".agentbench/foundation_inspect/workers/story04_text_and_source.md",
         "outcome": "cargo test --locked -p foundation_inspect (32 passed), clippy --all-targets -D warnings (0 warnings), rustfmt --check (pass).",
+        "revision": 1
+      },
+      {
+        "number": 18,
+        "name": "browser_snapshot_03",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/browser_snapshot_03.md",
+        "outcome": "foundation_browser tests (31 passed), PRIMAL_TEST_HEADFUL=0 snapshot_dom (5 passed), clippy --features browser-tests -D warnings (0 warnings), fmt --check (pass).",
         "revision": 1
       }
     ]

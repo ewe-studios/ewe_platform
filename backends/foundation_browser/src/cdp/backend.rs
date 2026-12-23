@@ -22,6 +22,10 @@ use crate::cdp::attach_page;
 use crate::error::{BrowserError, Result};
 use crate::geometry::Rect;
 use crate::jsonrpc::{RpcEngine, WireProtocol};
+use crate::snapshot_dom::{
+    parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
+    SnapshotDom, SnapshotDomLimits, NATIVES_STASH_JS, SNAPSHOT_PROBE_JS,
+};
 
 /// A CDP page backend: a borrowed engine + the attached `sessionId`.
 pub(crate) struct CdpBackend<'e> {
@@ -54,12 +58,24 @@ impl<'e> CdpBackend<'e> {
             json!({ "enabled": true }),
             Some(&session),
         )?;
+        // Stash native browser built-ins before any page script runs.
+        engine.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({ "source": NATIVES_STASH_JS }),
+            Some(&session),
+        )?;
         Ok(Self {
             engine,
             session,
             ctx,
             navigate_timeout,
         })
+    }
+
+    fn ensure_snapshot_probe(&self) -> Result<()> {
+        self.evaluate(NATIVES_STASH_JS)?;
+        self.evaluate(SNAPSHOT_PROBE_JS)?;
+        Ok(())
     }
 
     fn call(&self, method: &str, params: Value) -> Result<Value> {
@@ -104,6 +120,46 @@ impl Backend for CdpBackend<'_> {
             }
         }
         Ok(tree)
+    }
+
+    fn capture_snapshot_dom(&self, limits: &SnapshotDomLimits) -> Result<SnapshotDom> {
+        limits.validate()?;
+        self.ensure_snapshot_probe()?;
+        let options = json!({
+            "maxElements": limits.max_elements,
+            "maxBytes": limits.max_bytes,
+            "maxShadowDepth": limits.max_shadow_depth,
+        });
+        let raw_value = self.evaluate(&format!("window.__eweSnapshot.captureJson({options})"))?;
+        let raw_json = raw_value.as_str().ok_or_else(|| BrowserError::Protocol {
+            code: 0,
+            message: "window.__eweSnapshot.captureJson did not return a JSON string".into(),
+        })?;
+        parse_snapshot_dom(raw_json, limits)
+    }
+
+    fn probe_hit_test(&self, x: f64, y: f64) -> Result<ProbeHitTestResult> {
+        if !x.is_finite() || !y.is_finite() {
+            return Err(BrowserError::Protocol {
+                code: 0,
+                message: "probe_hit_test coordinates must be finite numbers".into(),
+            });
+        }
+        self.ensure_snapshot_probe()?;
+        let value = self.evaluate(&format!("window.__eweProbe.hitTest({x}, {y})"))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn probe_linked_stylesheets(&self) -> Result<ProbeStylesheetResult> {
+        self.ensure_snapshot_probe()?;
+        let value = self.evaluate("window.__eweProbe.linkedStylesheetText()")?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn probe_last_word_rects(&self, element_id: u32) -> Result<ProbeWordRectsResult> {
+        self.ensure_snapshot_probe()?;
+        let value = self.evaluate(&format!("window.__eweProbe.lastWordRects({element_id})"))?;
+        Ok(serde_json::from_value(value)?)
     }
 
     fn add_init_script(&self, script: &str) -> Result<()> {

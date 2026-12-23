@@ -502,6 +502,48 @@ impl Page<'_> {
         self.backend.observe_accessibility(limits)
     }
 
+    /// Capture a CSP-safe serialized DOM snapshot from the live page.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn capture_snapshot_dom(
+        &self,
+        limits: &crate::snapshot_dom::SnapshotDomLimits,
+    ) -> Result<crate::snapshot_dom::SnapshotDom> {
+        self.backend.capture_snapshot_dom(limits)
+    }
+
+    /// Run a live viewport hit-test query at `(x, y)` in CSS pixels.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn probe_hit_test(
+        &self,
+        x: f64,
+        y: f64,
+    ) -> Result<crate::snapshot_dom::ProbeHitTestResult> {
+        self.backend.probe_hit_test(x, y)
+    }
+
+    /// Read readable linked stylesheets matching live elements on this page.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn probe_linked_stylesheets(&self) -> Result<crate::snapshot_dom::ProbeStylesheetResult> {
+        self.backend.probe_linked_stylesheets()
+    }
+
+    /// Read last-two-word client rectangles for a captured element identity.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn probe_last_word_rects(
+        &self,
+        element_id: u32,
+    ) -> Result<crate::snapshot_dom::ProbeWordRectsResult> {
+        self.backend.probe_last_word_rects(element_id)
+    }
+
     /// Read the named collection and its selection through the browser tools.
     ///
     /// # Errors
