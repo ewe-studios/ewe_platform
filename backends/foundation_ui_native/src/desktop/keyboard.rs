@@ -114,10 +114,12 @@ fn picker_trigger(picker: &DesktopNode) -> Option<&DesktopNode> {
     if has_class(picker, "split-menu") {
         return tab_choice(picker.children().first()?).filter(|button| !button.is_hidden());
     }
-    picker
-        .children()
-        .first()
-        .filter(|node| node.kind() == NodeKind::BUTTON && !node.is_hidden())
+    let first = picker.children().first()?;
+    if has_class(first, "button-with-content") {
+        return tab_choice(first)
+            .filter(|button| button.kind() == NodeKind::BUTTON && !button.is_hidden());
+    }
+    Some(first).filter(|node| node.kind() == NodeKind::BUTTON && !node.is_hidden())
 }
 
 fn menu_commands(menu: &DesktopNode) -> impl Iterator<Item = &DesktopNode> {

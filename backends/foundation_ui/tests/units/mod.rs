@@ -5,3 +5,5 @@ mod bubble;
 #[cfg(feature = "components")]
 mod diff;
 mod input;
+#[cfg(feature = "components")]
+mod tree;

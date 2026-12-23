@@ -643,6 +643,21 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Return the text of a named element even when it is hidden from layout and paint.
+    #[must_use]
+    pub fn hidden_text(&self, name: &str) -> Option<String> {
+        fn find<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
+            if node.name() == Some(name) {
+                return Some(node);
+            }
+            node.children().iter().find_map(|child| find(child, name))
+        }
+        self.0.read(|surface, _| {
+            let node = find(surface.view.root(), name)?;
+            surface.display_text(node).map(str::to_owned)
+        })
+    }
+
     /// Read the bold spans from the same styled text runs that the host paints.
     #[must_use]
     pub fn bold_spans(&self, name: &str) -> Option<Vec<String>> {

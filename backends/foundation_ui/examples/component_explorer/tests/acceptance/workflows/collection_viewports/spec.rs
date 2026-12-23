@@ -132,7 +132,7 @@ impl<'a, D: CollectionPanel> CollectionSpec<'a, D> {
         self.given_the_project_brief_is_selected_and_focused().await;
         self.collection.when(OpenFileMenuShortcut).await;
         self.collection
-            .then(&[Text(FileMenuTitle, "Actions for Project brief.pdf")])
+            .then(&[Text(FileMenuTitle, "Open")])
             .await;
     }
 

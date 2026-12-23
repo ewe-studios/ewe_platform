@@ -3100,10 +3100,32 @@ fn element_content(
                 .aria_selected(node.tab_selected().unwrap_or(false));
             if let Some(depth) = collection_input::file_row_depth(node) {
                 let inset = px(12. + 16. * depth);
+                button = button
+                    .w_full()
+                    .h(px(34.))
+                    .rounded_md()
+                    .border_0()
+                    .items_center()
+                    .justify_start();
                 button = match direction {
-                    DesktopDirection::LeftToRight => button.pl(inset),
-                    DesktopDirection::RightToLeft => button.pr(inset),
+                    DesktopDirection::LeftToRight => button.pl(inset).pr(px(12.)),
+                    DesktopDirection::RightToLeft => button.pr(inset).pl(px(12.)),
                 };
+                if node.tab_selected() == Some(true) {
+                    button = button
+                        .bg(gpui::rgb(if viewport.dark {
+                            0x0027_272a
+                        } else {
+                            0x00f4_f4f5
+                        }))
+                        .text_color(gpui::rgb(if viewport.dark {
+                            0x00ff_ffff
+                        } else {
+                            0x0018_181b
+                        }));
+                } else {
+                    button = button.bg(gpui::transparent_black());
+                }
                 if node
                     .name()
                     .is_some_and(|name| surface.popups.contains_key(name))
@@ -3543,6 +3565,7 @@ fn element_content(
                 .border_1()
                 .rounded_md()
                 .p_1()
+                .overflow_hidden()
                 .border_color(gpui::rgb(border));
         }
     } else if super::keyboard::has_class(node, "tree-file-divider") {
