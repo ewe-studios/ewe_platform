@@ -492,6 +492,51 @@ impl Sheet {
     }
 }
 
+/// A named heading for a sheet or dialog surface.
+#[derive(Clone, Debug)]
+pub struct SheetTitle {
+    name: Cow<'static, str>,
+    title: HtmlText,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl SheetTitle {
+    /// Set the heading identity and visible title text.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, title: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            title: title.into(),
+            utility_classes: None,
+        }
+    }
+
+    /// Add caller-owned utility classes to the heading.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Render the `SheetTitle` element with its title text.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut attributes = alloc::vec![("id".into(), self.name.clone().into())];
+        if let Some(classes) = self
+            .utility_classes
+            .as_ref()
+            .filter(|classes| !classes.is_empty())
+        {
+            attributes.push(("class".into(), classes.clone().into()));
+        }
+        let mut node = Html::view_element("SheetTitle", attributes, false);
+        let mut text = Html::new();
+        text.text = Some(self.title.clone());
+        node.children.push(text);
+        node
+    }
+}
+
 /// One running sweep for a named loading status.
 #[derive(Clone, Debug)]
 pub struct Shimmer {
@@ -631,6 +676,43 @@ impl Spinner {
     }
 }
 
+/// Preferred placement of a tooltip relative to its trigger.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TooltipPlacement {
+    /// Above the trigger, aligned to the start edge.
+    TopLeft,
+    /// Above the trigger, centered.
+    #[default]
+    TopCenter,
+    /// Above the trigger, aligned to the end edge.
+    TopRight,
+    /// Below the trigger, aligned to the start edge.
+    BottomLeft,
+    /// Below the trigger, centered.
+    BottomCenter,
+    /// Below the trigger, aligned to the end edge.
+    BottomRight,
+    /// Left of the trigger, centered vertically.
+    LeftCenter,
+    /// Right of the trigger, centered vertically.
+    RightCenter,
+}
+
+impl TooltipPlacement {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::TopLeft => "popup-top-left",
+            Self::TopCenter => "popup-top-center",
+            Self::TopRight => "popup-top-right",
+            Self::BottomLeft => "popup-bottom-left",
+            Self::BottomCenter => "popup-bottom-center",
+            Self::BottomRight => "popup-bottom-right",
+            Self::LeftCenter => "popup-left-center",
+            Self::RightCenter => "popup-right-center",
+        }
+    }
+}
+
 /// An optional hint whose lifetime follows a supplied trigger.
 #[derive(Clone, Debug)]
 pub struct Tooltip {
@@ -638,6 +720,8 @@ pub struct Tooltip {
     label: HtmlText,
     visible: bool,
     desktop_trigger: bool,
+    placement: Option<TooltipPlacement>,
+    delay_ms: Option<u64>,
 }
 
 impl Tooltip {
@@ -649,6 +733,8 @@ impl Tooltip {
             label: label.into(),
             visible: false,
             desktop_trigger: false,
+            placement: None,
+            delay_ms: None,
         }
     }
 
@@ -656,6 +742,20 @@ impl Tooltip {
     #[must_use]
     pub const fn with_desktop_trigger(mut self) -> Self {
         self.desktop_trigger = true;
+        self
+    }
+
+    /// Set the preferred placement relative to the trigger.
+    #[must_use]
+    pub const fn with_placement(mut self, placement: TooltipPlacement) -> Self {
+        self.placement = Some(placement);
+        self
+    }
+
+    /// Set the show delay in milliseconds for desktop hover triggers.
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.delay_ms = Some(delay_ms);
         self
     }
 
@@ -687,20 +787,27 @@ impl Tooltip {
                     "tooltip",
                     self.label.clone(),
                 );
+                let mut classes = if local {
+                    format!("tooltip {DESKTOP_OVERLAY_TRIGGER_CLASS}")
+                } else {
+                    String::from("tooltip")
+                };
                 if let Some(name) = name {
-                    let classes = if local {
-                        format!("tooltip {DESKTOP_OVERLAY_TRIGGER_CLASS}")
-                    } else {
-                        String::from("tooltip")
-                    };
-                    let classes = popup_class(&classes, Some(name));
-                    if let Some((_, current)) = hint
-                        .attributes
-                        .iter_mut()
-                        .find(|(attribute, _)| attribute.name() == Some("class"))
-                    {
-                        *current = classes;
-                    }
+                    classes = format!("{classes} popup-anchor-{name}");
+                }
+                if let Some(placement) = self.placement {
+                    classes.push(' ');
+                    classes.push_str(placement.class());
+                }
+                if let Some(delay_ms) = self.delay_ms {
+                    classes = format!("{classes} tooltip-delay-{delay_ms}");
+                }
+                if let Some((_, current)) = hint
+                    .attributes
+                    .iter_mut()
+                    .find(|(attribute, _)| attribute.name() == Some("class"))
+                {
+                    *current = classes.into();
                 }
                 group.children.push(trigger);
                 group.children.push(hint);

@@ -215,6 +215,31 @@ pub enum TagShape {
     Square,
 }
 
+/// The size of a tag. Medium keeps the default host size.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TagSize {
+    /// The smallest tag size.
+    XSmall,
+    /// One step below medium.
+    Small,
+    /// The default tag size.
+    #[default]
+    Medium,
+    /// One step above medium.
+    Large,
+}
+
+impl TagSize {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "tag-xsmall",
+            Self::Small => "tag-small",
+            Self::Medium => "tag-medium",
+            Self::Large => "tag-large",
+        }
+    }
+}
+
 /// A named label with a semantic status palette.
 #[derive(Clone, Debug)]
 pub struct Tag {
@@ -223,6 +248,7 @@ pub struct Tag {
     variant: TagVariant,
     style: TagStyle,
     shape: TagShape,
+    size: Option<TagSize>,
     utility_classes: Option<Cow<'static, str>>,
 }
 
@@ -240,6 +266,7 @@ impl Tag {
             variant,
             style: TagStyle::default(),
             shape: TagShape::default(),
+            size: None,
             utility_classes: None,
         }
     }
@@ -249,6 +276,13 @@ impl Tag {
     pub fn with_appearance(mut self, style: TagStyle, shape: TagShape) -> Self {
         self.style = style;
         self.shape = shape;
+        self
+    }
+
+    /// Set the tag size without changing the label or status palette.
+    #[must_use]
+    pub const fn with_size(mut self, size: TagSize) -> Self {
+        self.size = Some(size);
         self
     }
 
@@ -271,6 +305,10 @@ impl Tag {
             TagShape::Square => "tag-square",
         };
         let mut classes = format!("tag {} {style} {shape}", self.variant.class());
+        if let Some(size) = self.size {
+            classes.push(' ');
+            classes.push_str(size.class());
+        }
         if let Some(extra) = &self.utility_classes {
             classes.push(' ');
             classes.push_str(extra);
