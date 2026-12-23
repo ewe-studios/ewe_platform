@@ -20,6 +20,10 @@ inspection-driver = [
   "dep:serde",
   "dep:serde_json",
 ]
+web-inspection = [
+  "inspection-driver",
+  "dep:foundation_browser",
+]
 gpui-inspection = [
   "dep:async-io",
   "dep:async-process",
@@ -45,6 +49,7 @@ foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.8", defaul
 foundation_wasm_ui = { path = "../foundation_wasm_ui", version = "0.1.14", default-features = false, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_browser = { workspace = true, optional = true }
 foundation_inspect = { workspace = true, optional = true }
 futures-lite = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
@@ -74,6 +79,9 @@ serial_test.workspace = true
 toml.workspace = true
 tracing.workspace = true
 tracing-test.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_context.workspace = true
 
 [[test]]
 name = "units"
@@ -107,3 +115,8 @@ required-features = ["inspection-driver"]
 name = "driver_handler"
 path = "tests/driver_handler/mod.rs"
 required-features = ["inspection-driver"]
+
+[[test]]
+name = "web_inspection"
+path = "tests/web_inspection/mod.rs"
+required-features = ["web-inspection"]

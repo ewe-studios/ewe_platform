@@ -3,6 +3,8 @@
 pub mod channel;
 pub mod driver;
 pub mod transport;
+#[cfg(feature = "web-inspection")]
+pub mod web;
 
 use core::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

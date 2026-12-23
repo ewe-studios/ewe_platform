@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 40,
+  "revision": 48,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -235,6 +235,64 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "story02_writer": {
+      "name": "story02_writer",
+      "record": "workers/story02_writer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Draft stories/02-shared-driver-and-source-capture/STORY.md and its three feature documents in STE for owner review.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "410eb054-6c00-499a-a084-a8e04f9a7b6b",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "web_adapter": {
+      "name": "web_adapter",
+      "record": "workers/web_adapter.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Unit 3b: foundation_ui::inspection::web adapter bridging foundation_browser Page and observe_accessibility to InspectionBackend and SharedInspectionHandler with headless Chromium tests.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "01379fe4-5a5a-49f2-8ba1-56de310e5c10",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -249,9 +307,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 19,
-    "last_event": 11,
-    "reviewed_through": 11,
+    "sequence": 23,
+    "last_event": 13,
+    "reviewed_through": 13,
     "remaining_work": "ready",
     "events": []
   },
@@ -262,7 +320,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 9,
+    "revision": 11,
     "resume_required": true,
     "pending": false,
     "history": [],

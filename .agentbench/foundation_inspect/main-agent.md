@@ -43,3 +43,11 @@ Accepted move_driver_to_ui. Committing boundary move and awaiting js_dedup_audit
 ## 9 · active
 
 Owner confirmed keeping @ewe-studios/foundation-inspect in foundation_inspect/js as single source without named-elements.js or duplicate copies. Committing js_dedup.
+
+## 10 · active
+
+Owner confirms Story 02 needs no design/ directory, uses Valtron, and builds HTML, GPUI, Android, and iOS test applications to prove inspection and verification tooling. Launching story02_writer and web_adapter (Unit 3b).
+
+## 11 · active
+
+Accepted web_adapter Unit 3b and story02_writer draft. Pushing web_adapter now; holding Story 02 drafts until owner confirms.
