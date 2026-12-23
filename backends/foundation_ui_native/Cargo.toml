@@ -26,6 +26,7 @@ desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/de
 desktop-test = ["dep:foundation_mobile", "dep:image", "desktop-hello", "tasks", "test-infrastructure"]
 desktop-test-control = ["desktop"]
 desktop-headless-tests = ["desktop", "gpui/test-support"]
+inspection-driver = ["dep:foundation_inspect", "foundation_ui/inspection-driver", "dep:serde", "dep:serde_json"]
 test-infrastructure = ["dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "foundation_ui/gpui-inspection", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 window-inspection-tests = ["dep:foundation_inspect", "dep:foundation_mobile", "foundation_ui/gpui-inspection"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
@@ -191,3 +192,7 @@ workspace = true
 name = "android_device_host"
 path = "tests/android_device_host/mod.rs"
 required-features = ["android-device-host"]
+
+[[test]]
+name = "inspection_activation"
+path = "tests/inspection_activation.rs"

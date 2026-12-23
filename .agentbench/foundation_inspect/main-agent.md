@@ -55,3 +55,7 @@ Accepted web_adapter Unit 3b and story02_writer draft. Pushing web_adapter now; 
 ## 12 · active
 
 Owner confirmed Story 02 (all four features) and the complete Story 02-11 roadmap covering all letsdesign checks and capabilities. Committing Story 02 and launching story03_writer and gpui_cli_driver (Unit 4).
+
+## 13 · active
+
+Accepted gpui_cli_driver Unit 4 and story03_writer draft. Pushing Unit 4 now; holding Story 03 drafts until owner confirms.

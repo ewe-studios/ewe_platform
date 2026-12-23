@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 49,
+  "revision": 56,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -293,6 +293,64 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "story03_writer": {
+      "name": "story03_writer",
+      "record": "workers/story03_writer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Draft Story 03 (in-browser extraction, SnapshotDom, live probe, visual pass, overlay, offscreen/live scan) STORY.md and feature documents for owner review.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "20779c0d-db5e-4dc2-aeb5-de274175d741",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "gpui_cli_driver": {
+      "name": "gpui_cli_driver",
+      "record": "workers/gpui_cli_driver.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Unit 4: GPUI inspection backend adapter in foundation_ui::gpui::inspection and --inspection-driver CLI activation plus four-state activation matrix tests in foundation_ui_native.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "6798cd15-5217-4149-a3e7-9a34655fbbd5",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -307,9 +365,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 23,
-    "last_event": 13,
-    "reviewed_through": 13,
+    "sequence": 27,
+    "last_event": 15,
+    "reviewed_through": 15,
     "remaining_work": "ready",
     "events": []
   },
@@ -320,7 +378,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 12,
+    "revision": 13,
     "resume_required": true,
     "pending": false,
     "history": [],

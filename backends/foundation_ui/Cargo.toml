@@ -24,6 +24,10 @@ web-inspection = [
   "inspection-driver",
   "dep:foundation_browser",
 ]
+gpui-inspection-driver = [
+  "gpui-inspection",
+  "inspection-driver",
+]
 gpui-inspection = [
   "dep:async-io",
   "dep:async-process",
@@ -120,3 +124,8 @@ required-features = ["inspection-driver"]
 name = "web_inspection"
 path = "tests/web_inspection/mod.rs"
 required-features = ["web-inspection"]
+
+[[test]]
+name = "gpui_driver"
+path = "tests/gpui_driver/mod.rs"
+required-features = ["gpui-inspection-driver"]
