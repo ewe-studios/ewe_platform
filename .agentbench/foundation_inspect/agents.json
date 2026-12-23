@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 65,
+  "revision": 67,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -402,9 +402,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Story 02 Unit 5 iOS and Android inspection backend adapters in foundation_mobile and foundation_ui.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -475,36 +475,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 35,
-    "last_event": 18,
-    "reviewed_through": 15,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 16,
-        "name": "validation_app_02",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/validation_app_02.md",
-        "outcome": "PRIMAL_TEST_HEADFUL=0 validation_app (5 passed), clippy -D warnings (0 warnings), fmt --check (pass).",
-        "revision": 1
-      },
-      {
-        "number": 17,
-        "name": "story04_text_and_source",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story04_text_and_source.md",
-        "outcome": "cargo test --locked -p foundation_inspect (32 passed), clippy --all-targets -D warnings (0 warnings), rustfmt --check (pass).",
-        "revision": 1
-      },
-      {
-        "number": 18,
-        "name": "browser_snapshot_03",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/browser_snapshot_03.md",
-        "outcome": "foundation_browser tests (31 passed), PRIMAL_TEST_HEADFUL=0 snapshot_dom (5 passed), clippy --features browser-tests -D warnings (0 warnings), fmt --check (pass).",
-        "revision": 1
-      }
-    ]
+    "sequence": 36,
+    "last_event": 19,
+    "reviewed_through": 19,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -513,7 +488,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 14,
+    "revision": 15,
     "resume_required": true,
     "pending": false,
     "history": [],

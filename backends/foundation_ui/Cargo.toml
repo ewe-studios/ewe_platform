@@ -129,3 +129,8 @@ required-features = ["web-inspection"]
 name = "gpui_driver"
 path = "tests/gpui_driver/mod.rs"
 required-features = ["gpui-inspection-driver"]
+
+[[test]]
+name = "mobile_inspection"
+path = "tests/mobile_inspection/mod.rs"
+required-features = ["inspection-driver"]
