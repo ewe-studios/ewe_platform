@@ -544,6 +544,29 @@ impl Page<'_> {
         self.backend.probe_last_word_rects(element_id)
     }
 
+    /// Render the isolated presentation overlay for finding markers on the live page.
+    ///
+    /// Every injected node carries `data-ewe-overlay="true"` so `capture_snapshot_dom`
+    /// excludes overlay elements from measurements.
+    ///
+    /// # Errors
+    /// Returns a configuration, protocol, JSON decoding, or unsupported-operation error.
+    pub fn set_overlay(
+        &self,
+        markers: &[crate::overlay_scan::OverlayFindingMarker],
+        config: &crate::overlay_scan::OverlayConfig,
+    ) -> Result<crate::overlay_scan::OverlayState> {
+        self.backend.set_overlay(markers, config)
+    }
+
+    /// Remove all presentation overlay elements, styles, and listeners from the live page.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn clear_overlay(&self) -> Result<crate::overlay_scan::OverlayState> {
+        self.backend.clear_overlay()
+    }
+
     /// Read the named collection and its selection through the browser tools.
     ///
     /// # Errors

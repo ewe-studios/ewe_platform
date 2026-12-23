@@ -22,6 +22,7 @@ use crate::cdp::attach_page;
 use crate::error::{BrowserError, Result};
 use crate::geometry::Rect;
 use crate::jsonrpc::{RpcEngine, WireProtocol};
+use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState, OVERLAY_JS};
 use crate::snapshot_dom::{
     parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
     SnapshotDom, SnapshotDomLimits, NATIVES_STASH_JS, SNAPSHOT_PROBE_JS,
@@ -75,6 +76,12 @@ impl<'e> CdpBackend<'e> {
     fn ensure_snapshot_probe(&self) -> Result<()> {
         self.evaluate(NATIVES_STASH_JS)?;
         self.evaluate(SNAPSHOT_PROBE_JS)?;
+        Ok(())
+    }
+
+    fn ensure_overlay(&self) -> Result<()> {
+        self.evaluate(NATIVES_STASH_JS)?;
+        self.evaluate(OVERLAY_JS)?;
         Ok(())
     }
 
@@ -159,6 +166,27 @@ impl Backend for CdpBackend<'_> {
     fn probe_last_word_rects(&self, element_id: u32) -> Result<ProbeWordRectsResult> {
         self.ensure_snapshot_probe()?;
         let value = self.evaluate(&format!("window.__eweProbe.lastWordRects({element_id})"))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn set_overlay(
+        &self,
+        markers: &[OverlayFindingMarker],
+        config: &OverlayConfig,
+    ) -> Result<OverlayState> {
+        config.validate()?;
+        self.ensure_overlay()?;
+        let markers_json = serde_json::to_string(markers)?;
+        let config_json = serde_json::to_string(config)?;
+        let value = self.evaluate(&format!(
+            "window.__eweOverlay.render({markers_json}, {config_json})"
+        ))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn clear_overlay(&self) -> Result<OverlayState> {
+        self.ensure_overlay()?;
+        let value = self.evaluate("window.__eweOverlay.remove()")?;
         Ok(serde_json::from_value(value)?)
     }
 

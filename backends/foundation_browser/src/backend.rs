@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
 use crate::browser::RequestRecording;
 use crate::error::{BrowserError, Result};
+use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState};
 use crate::snapshot_dom::{
     ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult, SnapshotDom, SnapshotDomLimits,
 };
@@ -95,6 +96,26 @@ pub(crate) trait Backend {
         Err(BrowserError::Unsupported {
             browser: "Firefox",
             operation: "probe last word rects",
+        })
+    }
+
+    /// Render the isolated presentation overlay for finding markers on the live page.
+    fn set_overlay(
+        &self,
+        _markers: &[OverlayFindingMarker],
+        _config: &OverlayConfig,
+    ) -> Result<OverlayState> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "render presentation overlay",
+        })
+    }
+
+    /// Remove all presentation overlay elements, styles, and listeners from the live page.
+    fn clear_overlay(&self) -> Result<OverlayState> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "clear presentation overlay",
         })
     }
 

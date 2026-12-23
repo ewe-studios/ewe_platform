@@ -801,6 +801,12 @@ pub const SNAPSHOT_PROBE_JS: &str = r#"(function () {
     return id;
   }
 
+  function isOverlayElement(el) {
+    if (!el || typeof el.getAttribute !== 'function') return false;
+    if (el.getAttribute('data-ewe-overlay') === 'true') return true;
+    return typeof el.closest === 'function' && !!el.closest('[data-ewe-overlay="true"]');
+  }
+
   var snapshotApi = {
     STYLE_PROPS: STYLE_PROPS,
     PSEUDO_PROPS: PSEUDO_PROPS,
@@ -836,7 +842,7 @@ pub const SNAPSHOT_PROBE_JS: &str = r#"(function () {
       var stack = [root];
       while (stack.length) {
         var el = stack.pop();
-        if (opts.exclude && opts.exclude(el)) continue;
+        if (isOverlayElement(el) || (opts.exclude && opts.exclude(el))) continue;
         var id = elements.length;
         if (id > maxElements) {
           return { error: 'page has more than ' + maxElements + ' elements' };
@@ -876,7 +882,7 @@ pub const SNAPSHOT_PROBE_JS: &str = r#"(function () {
         for (var t = tops.length - 1; t >= 0; t--) shadowStack.push(tops[t]);
         while (shadowStack.length) {
           var sel = shadowStack.pop();
-          if (opts.exclude && opts.exclude(sel)) continue;
+          if (isOverlayElement(sel) || (opts.exclude && opts.exclude(sel))) continue;
           if (elements.length > maxElements) {
             var dropped = elements.splice(mark);
             depths.splice(mark);
@@ -1130,10 +1136,15 @@ pub const SNAPSHOT_PROBE_JS: &str = r#"(function () {
 
     hitTest: function (x, y, capture) {
       var cap = capture || lastCapture;
-      var topEl = document.elementFromPoint(x, y);
-      var stackEls = typeof document.elementsFromPoint === 'function'
+      var rawTopEl = document.elementFromPoint(x, y);
+      var rawStackEls = typeof document.elementsFromPoint === 'function'
         ? Array.from(document.elementsFromPoint(x, y))
-        : (topEl ? [topEl] : []);
+        : (rawTopEl ? [rawTopEl] : []);
+      var stackEls = [];
+      for (var si = 0; si < rawStackEls.length; si++) {
+        if (!isOverlayElement(rawStackEls[si])) stackEls.push(rawStackEls[si]);
+      }
+      var topEl = (rawTopEl && !isOverlayElement(rawTopEl)) ? rawTopEl : (stackEls[0] || null);
       var idFor = function (el) {
         if (!el) return 0;
         if (cap && cap.ids) return cap.ids.get(el) || 0;

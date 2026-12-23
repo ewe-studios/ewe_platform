@@ -31,6 +31,7 @@ pub mod geometry;
 pub mod jsonrpc;
 pub mod locator;
 pub mod observation;
+pub mod overlay_scan;
 pub mod pause;
 pub mod runtime;
 pub mod snapshot_dom;
@@ -53,6 +54,12 @@ pub use error::{BrowserError, Result};
 pub use geometry::Rect;
 pub use jsonrpc::{RpcEngine, RpcEngineConfig, WireProtocol};
 pub use locator::{Locator, LocatorAssertions};
+pub use overlay_scan::{
+    OffscreenEnvelope, OffscreenMessage, OffscreenSessionConfig, OffscreenSessionManager,
+    OffscreenSessionRecord, OffscreenSessionState, OverlayConfig, OverlayFindingMarker,
+    OverlayState, VariantDiff, VariantLoop, VariantLoopStatus, VariantRecord,
+    OVERLAY_DATA_ATTRIBUTE, OVERLAY_JS,
+};
 pub use pause::WaitConfig;
 pub use snapshot_dom::{
     parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
