@@ -1152,18 +1152,7 @@ impl Surface {
                             surface.requested_form_focus = Some(target.id());
                         }
                         if let Some((handler, value)) = export {
-                            let task = cx.background_executor().spawn(handler(value));
-                            cx.spawn_in(window, async move |surface, cx| {
-                                if let Err(message) = task.await {
-                                    let _closed = surface.update_in(cx, |surface, _, cx| {
-                                        if surface.is_mounted() {
-                                            surface.error = Some(message);
-                                            cx.notify();
-                                        }
-                                    });
-                                }
-                            })
-                            .detach();
+                            Self::spawn_export_task(&handler, value, window, cx);
                         }
                         if let (Some(address), Some(open)) = (link, &surface.open_link) {
                             open(address, cx);
@@ -1179,6 +1168,26 @@ impl Surface {
                 }
                 cx.notify();
             });
+        })
+        .detach();
+    }
+
+    fn spawn_export_task(
+        handler: &ExportHandler,
+        value: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let task = cx.background_executor().spawn(handler(value));
+        cx.spawn_in(window, async move |surface, cx| {
+            if let Err(message) = task.await {
+                let _closed = surface.update_in(cx, |surface, _, cx| {
+                    if surface.is_mounted() {
+                        surface.error = Some(message);
+                        cx.notify();
+                    }
+                });
+            }
         })
         .detach();
     }
