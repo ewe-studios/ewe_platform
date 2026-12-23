@@ -54,16 +54,16 @@ struct MenuSample {
 pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
-    gallery_menu: menu::Gallery,
+    gallery_menu: Box<menu::Gallery>,
     radio: RadioSample,
-    slider: sliders::Examples,
-    select: select::Gallery,
-    combobox: combobox::Gallery,
-    command: command::Gallery,
-    dropdown: dropdown::Gallery,
+    slider: Box<sliders::Examples>,
+    select: Box<select::Gallery>,
+    combobox: Box<combobox::Gallery>,
+    command: Box<command::Gallery>,
+    dropdown: Box<dropdown::Gallery>,
     auto_update: bool,
     toggle: ToggleSample,
-    toolbar: toolbar::Gallery,
+    toolbar: Box<toolbar::Gallery>,
 }
 
 fn picker_prefix(key: &str) -> &'static str {
@@ -124,7 +124,7 @@ impl Family for Commands {
         let state = &mut doc.panel_state.settings_samples;
         match (key, command) {
             ("Settings", "reset") => state.auto_update = false,
-            ("Select", "reset") => state.select = select::Gallery::default(),
+            ("Select", "reset") => *state.select = select::Gallery::default(),
             ("Combobox" | "Command", "reset") => {
                 state.picker.remove(key);
             }
@@ -136,7 +136,7 @@ impl Family for Commands {
                     .ok_or_else(|| input_error("Choose a radio size"))?;
                 state.radio.size = *size;
             }
-            ("Slider", "reset") => state.slider = sliders::Examples::default(),
+            ("Slider", "reset") => *state.slider = sliders::Examples::default(),
             ("Slider", "options") => state.slider.options = !state.slider.options,
             ("Slider", "disabled") if state.slider.options => {
                 state.slider.disabled = !state.slider.disabled;
@@ -151,7 +151,7 @@ impl Family for Commands {
                 state.toggle.size = class;
             }
             ("Toolbar", "reset") => {
-                state.toolbar = toolbar::Gallery::default();
+                *state.toolbar = toolbar::Gallery::default();
             }
             ("Menu", command)
                 if !matches!(

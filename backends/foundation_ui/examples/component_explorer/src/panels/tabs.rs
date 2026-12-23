@@ -672,7 +672,7 @@ fn select<const SERVER: bool, T>(
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
             "reset" if site.owns(document, RESET, event) => {
-                document.panel_state.tabs = State::default();
+                *document.panel_state.tabs = State::default();
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
             value if site.owns(document, &format!("tabs-{value}"), event) => {
