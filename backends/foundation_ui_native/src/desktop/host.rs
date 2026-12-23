@@ -23,6 +23,7 @@ pub use headless::HeadlessDesktop;
 mod carousel_input;
 mod carousel_track;
 mod checkbox;
+mod clipboard;
 mod code_editor;
 mod collection_input;
 mod color_input;
@@ -805,6 +806,7 @@ struct Surface {
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     requested_form_focus: Option<u32>,
     time_entry: form_input::TimeEntry,
+    clipboard: clipboard::Feedback,
     disclosures: disclosure::Disclosures,
     viewport_anchors: Vec<viewport::Anchor>,
     viewport_restore: BTreeMap<u32, viewport::Restore>,
@@ -892,6 +894,7 @@ impl Surface {
             scroll_handles: BTreeMap::new(),
             requested_form_focus: None,
             time_entry: form_input::TimeEntry::default(),
+            clipboard: clipboard::Feedback::default(),
             disclosures: disclosure::Disclosures::default(),
             viewport_anchors: Vec::new(),
             viewport_restore: BTreeMap::new(),
@@ -1051,13 +1054,16 @@ impl Surface {
         let Some(core) = self.core.clone() else {
             return;
         };
+        let copy = clipboard::CopyAction::from_event(self, &event, window);
+        if !self.clipboard.allow(copy.as_ref(), cx) {
+            return;
+        }
         self.track_overlay_close(&event);
         let export = self.export_action(&reference, &event);
         let completion = find_node_id(self.view.root(), event.node_id)
             .is_some_and(|node| super::keyboard::has_class(node, "editor-completion-match"));
         let return_focus = self.return_focus_target(&event, window);
         let link = self.link_address(&reference, &event);
-        let clipboard_value = self.clipboard_value(&event);
         self.pending = true;
         self.error = None;
         #[cfg(feature = "desktop-test-control")]
@@ -1115,8 +1121,8 @@ impl Surface {
                         if let (Some(address), Some(open)) = (link, &surface.open_link) {
                             open(address, cx);
                         }
-                        if let Some(value) = clipboard_value {
-                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(value));
+                        if let Some(action) = copy {
+                            action.accepted(surface, window, cx);
                         }
                     }
                     Err(error) => surface.error = Some(error.to_string()),
@@ -1869,6 +1875,7 @@ impl Render for Surface {
         reason = "Surface rendering wires the frame and its related event handlers in one pass"
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.clipboard.expire(cx);
         self.disclosures.update(self.view.root(), window, cx);
         self.carousel_tracks
             .update(self.view.root(), self.pending, window, cx);
@@ -2358,7 +2365,7 @@ fn element(
     inherited_direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
-    if node.popup_anchor().is_some() {
+    if node.popup_anchor().is_some() || !surface.clipboard.shown(node) {
         return None;
     }
     let trigger = if let Some(reveal) = surface.disclosures.body(node) {

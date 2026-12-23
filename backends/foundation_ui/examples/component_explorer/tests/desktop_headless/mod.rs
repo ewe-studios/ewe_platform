@@ -57,7 +57,6 @@ mod chart_integration;
 mod chart_simulated_desktop;
 mod checkbox;
 mod checkbox_integration;
-#[path = "../acceptance/controls/clipboard/mod.rs"]
 mod clipboard;
 mod collapsible;
 #[path = "../integration/panels/collection_viewports_simulated_desktop.rs"]

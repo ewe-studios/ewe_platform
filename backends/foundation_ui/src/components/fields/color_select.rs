@@ -146,7 +146,7 @@ impl ColorSelect {
 
     /// Retain incomplete drafts without discarding the last valid preview.
     pub fn edit(&mut self, text: &str) {
-        text.clone_into(&mut self.draft);
+        alloc::borrow::ToOwned::clone_into(text, &mut self.draft);
         if let Some(value) = RgbColor::parse(text) {
             self.preview = Some(value);
             self.channels = ColorChannels::from_rgb(value);

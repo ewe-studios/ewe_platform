@@ -1,5 +1,11 @@
 # Progress
 
+## Separate desktop evidence from Kit images
+
+The [visual check](checks/visual-reference/check.md) distinguishes observed desktop images from required Kit references.
+The previous run reports 172 problems. The corrected check passes 118 stories and all 138 dedicated captures.
+Nine golden set tests pass. All 3,095 examples compile. The results describe the records and images only.
+
 ## Explorer media inputs on 21 December 2026, issue #2818
 
 Issue #2849. Add the book, processor, globe and palette icons to the browser resource list.
@@ -50,6 +56,22 @@ All 147 headless desktop checks and both integration checks passed on the Mac.
 The signed session and catalog examples now separate registration, scenario steps, observations and host actions.
 Live comparison with the two reference images remains open.
 
+## Clipboard desktop on 21 December 2026
+
+Issue #2849. Register `copy.svg` in the browser resource list for Clipboard.
+This branch stages 47 matching files. With the four shared entries, the packager stages 51 matching files.
+
+
+Issue #2843 adds explicit setup and action steps. All 28 Clipboard examples now follow Given, When and Then in order.
+
+The [Clipboard examples](stories/46-clipboard/checks/04-acceptance/check.md) now include Copy value and the editable address.
+The preview keeps the project file and Reset. Each copy button has its own two-second check.
+The server and local tests use an isolated clipboard and a simulated clock.
+The desktop suite passed 27 cases in each mode and one rejected-action case. It skipped no cases.
+Exactly one announcement remained at 4999 milliseconds. It disappeared at 5000 milliseconds without an extra write.
+The [verification record](stories/46-clipboard/checks/04-acceptance/check.md) covers issues 2838, 2839, 2841 and 2842.
+Live capture and a dark reference comparison remain open.
+
 ## Chart geometry review on 21 December 2026
 
 All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
@@ -64,10 +86,37 @@ The remaining visual and interaction comparisons stay open under issue 2804.
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
 Both modes reject the hidden card. The [verification record](stories/101-carousel/checks/04-acceptance/hidden-card.md) describes the checks.
 
+## Shared menus on 22 December 2026
+
+The three plans for each shared menu now cover its base behavior, themed control and application example.
+[App Menu Bar](stories/20-app-menu-bar/STORY.md) needs four executable examples.
+[Context Menu](stories/21-context-menu/STORY.md) needs target isolation, placement and dismissal checks.
+[Popup Menu](stories/22-popup-menu/STORY.md) needs checks for disabled actions, focus and wrapping.
+The existing Menu checks cover Leaf 2 and Rename. Record their delivery results separately.
+
+## Toolbar Group on 22 December 2026
+
+The [Toolbar Group plans](stories/25-toolbar-group/plans/03-story.md) now specify four separate checks.
+Check Italic from a clear state. Measure the gap between Document and History.
+Clear Bold with Italic active. Check Underline after selecting Georgia.
+The Toolbar tests still need results for these exact starting states.
+
+## Application menu destination on 22 December 2026
+
+The owner selects the [Components page](stories/20-app-menu-bar/plans/03-story.md) for Open... and Open Website.
+Check the same action through Command-O. Start each example on Stories.
+[Issue 2947](https://github.com/ewe-studios/ewe_platform/issues/2947) tracks the application and window menu updates.
+
 ## Component plan review on 21 December 2026
 
 The [Avatar plan](stories/99-avatar/plans/03-story.md) records the completed desktop comparison. Acceptance test corrections remain open.
 The [Combobox](stories/16-combobox/plans/03-story.md) and [DescriptionList](stories/50-description-list/plans/03-story.md) plans use the 20 December approval. Both need desktop verification.
+
+### Table rows on 22 December 2026
+
+[Table](stories/67-table/STORY.md) uses five columns. In Default, Status covers two columns. The total uses groups of three and two.
+The shared renderer now accepts named text cells and custom content such as a status tag.
+Three Mac tests check grouped headings, totals, invalid spans and border styles. The gallery still needs separate desktop checks.
 
 ## Carousel desktop on 20 December 2026
 
@@ -558,6 +607,14 @@ Chart now records the December comparison before and after rounding.
 The Mac preview reconnected. Field 11 returns to Field 10 without moving the outer form.
 The Diff and Button stories now include their full options. Shimmer lists its ten groups and exact text.
 
+### Prepare six desktop comparisons
+
+The [Kit audit](checks/explorer-coverage/kit-audit.md) identifies gaps in both menus, Settings, Table, Toolbar and Tree.
+Each updated plan links the original image and section measurements.
+The plans cover the existing examples. The implementation and desktop checks remain open.
+The base and style plans now link the same references for Native Menu, Settings, Table, Toolbar and Tree.
+[Native Menu](stories/23-native-menu/plans/03-story.md#deliver-the-host-menu) separates simulated requests from live system checks.
+
 ## Nested layout and time boundaries
 
 Issue #2611 corrects the Resizable height statement. The Mac divider moves past the printed limit.
@@ -585,6 +642,12 @@ The resize examples include the last bars and the next group.
 
 The Mac Inspector now has measured pick and invalid edit states. Root records the active dark dialog and nested layer.
 The shared stories also specify frame edges, navigation motion, editor history, syntax and touch geometry.
+
+### Reject invalid window requests before platform dispatch
+
+[Issue 2908](https://github.com/ewe-studios/ewe_platform/issues/2908) records the Linux failure when the window number is zero.
+The shared inspector now validates requests before selecting the platform implementation.
+[Issue 2898](https://github.com/ewe-studios/ewe_platform/issues/2898) tracks the Explorer function length. A helper now selects the detail viewport.
 
 ## Color selection and shared control references
 
@@ -1554,6 +1617,12 @@ The tests must expose the current sample mismatch before the product changes.
 ## Specify List, Editor, Editor Diff and Diff against Kit
 
 I checked the original examples and corrected the first independent review findings. The four scenario files parse as Gherkin. Product verification remains open.
+
+### Diff source positions and copy
+
+[Diff](stories/80-diff/plans/03-story.md) keeps the original and modified line numbers when the layout changes.
+Six standalone Rust tests pass on macOS. They check copy, search, navigation, disclosure, context and conflict alternatives.
+The first four tests also pass through Cargo. The expanded package run and desktop checks remain open.
 
 ## Explorer design recovery
 
