@@ -30,9 +30,15 @@ The coordinator reviews the evidence against the [approved architecture](../../s
 | 1 | [Capture the running interface](stories/01-capture-the-running-interface/STORY.md) | Identify the selected document or window and preserve its original measurements. |
 | 2 | [Observe the open view](stories/01-capture-the-running-interface/features/01-observe-the-open-view.md) | Recheck after an edit. Reproduce the old result from the old snapshot. |
 | 3 | [Measurement and replay plan](stories/01-capture-the-running-interface/plans/01-observe-the-open-view.md) | Distinguish complete evidence from absent or partial observations. |
-| 4 | [Shared driver plan for review](stories/01-capture-the-running-interface/plans/shared-driver.md) | Review one handler, private requests, explicit activation and platform adapters. |
-| 5 | [Rule coverage](coverage.md) | Track each of the 62 source rules, applicable surfaces, evidence and remaining tests. |
-| 6 | [Release conditions](RELEASE.md) | Require proof before claiming that a rule works on a host. |
+| 4 | [Shared driver plan (approved)](stories/01-capture-the-running-interface/plans/shared-driver.md) | Implement one handler, private requests, explicit activation and platform adapters. |
+| 5 | [Story 02: Shared driver, static source, and live validation apps](stories/02-shared-driver-and-source-capture/STORY.md) | Confirm activation, accessibility, isolated input, static source, and live cross-platform validation apps. |
+| 6 | Story 03: In-browser extraction and live probe (planned) | Deliver Content Security Policy (CSP)-safe `SnapshotDom`, natives stash, live probe, visual pass, overlay, and offscreen/live scan. |
+| 7 | Stories 04–08: 60 remaining catalog rules (planned) | Cover text and structure (4), typography (15), geometry (13), paint and contrast (17), and motion and events (7). |
+| 8 | Story 09: Design system tokens and drift validation (planned) | Parse `DESIGN.md` and sidecar tokens and validate the four design-system checks with tolerances. |
+| 9 | Story 10: Image engine, metrics, screenshots, comp diff, and fonts (planned) | Deliver raster processing, visual metrics, screenshots, `comp-diff`, hero/plate/source-pixel checks, and font fingerprinting. |
+| 10 | Story 11: Platform accessibility, mobile extraction, and region mapping (planned) | Verify keyboard order, touch targets, text scaling, theme, reduced motion, mobile extraction, and interaction checks. |
+| 11 | [Rule coverage](coverage.md) | Track each of the 62 source rules, applicable surfaces, evidence and remaining tests. |
+| 12 | [Release conditions](RELEASE.md) | Require proof before claiming that a rule works on a host. |
 
 The first two rules cover skipped headings and em dash use. The full catalog remains in scope.
 The source definitions set the thresholds and exemptions. Native adaptations require independent evidence.

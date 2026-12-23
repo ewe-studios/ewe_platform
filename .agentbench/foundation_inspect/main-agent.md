@@ -51,3 +51,7 @@ Owner confirms Story 02 needs no design/ directory, uses Valtron, and builds HTM
 ## 11 · active
 
 Accepted web_adapter Unit 3b and story02_writer draft. Pushing web_adapter now; holding Story 02 drafts until owner confirms.
+
+## 12 · active
+
+Owner confirmed Story 02 (all four features) and the complete Story 02-11 roadmap covering all letsdesign checks and capabilities. Committing Story 02 and launching story03_writer and gpui_cli_driver (Unit 4).
