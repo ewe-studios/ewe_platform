@@ -68,6 +68,10 @@ impl Button {
         self
     }
 
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
     pub(super) fn append_class(mut self, class: &'static str) -> Self {
         self.utility_classes = Some(match self.utility_classes {
             Some(classes) if !classes.is_empty() => format!("{classes} {class}").into(),

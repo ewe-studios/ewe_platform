@@ -38,9 +38,10 @@ mod generated {
     include!(concat!(env!("OUT_DIR"), "/i18n.catalog.rs"));
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Locale {
     English,
+    Chinese,
     French,
     Japanese,
     Arabic,
@@ -50,6 +51,7 @@ impl Locale {
     pub(super) const fn tag(self) -> &'static str {
         match self {
             Self::English => "en",
+            Self::Chinese => "zh",
             Self::French => "fr",
             Self::Japanese => "ja",
             Self::Arabic => "ar",
@@ -59,14 +61,20 @@ impl Locale {
     pub(super) const fn direction(self) -> &'static str {
         match self {
             Self::Arabic => "rtl",
-            Self::English | Self::French | Self::Japanese => "ltr",
+            Self::English | Self::Chinese | Self::French | Self::Japanese => "ltr",
         }
     }
 
     pub(super) fn from_tag(tag: &str) -> Option<Self> {
-        [Self::English, Self::French, Self::Japanese, Self::Arabic]
-            .into_iter()
-            .find(|locale| locale.tag() == tag)
+        [
+            Self::English,
+            Self::Chinese,
+            Self::French,
+            Self::Japanese,
+            Self::Arabic,
+        ]
+        .into_iter()
+        .find(|locale| locale.tag() == tag)
     }
 }
 
