@@ -26,7 +26,7 @@ num-traits = "0.2.19"
 foundation_context.workspace = true
 foundation_errstacks.workspace = true
 foundation_i18n = { workspace = true, features = ["context"] }
-foundation_ui = { workspace = true, features = ["components"] }
+foundation_ui = { workspace = true, features = ["stories"] }
 foundation_ui_runtime.workspace = true
 foundation_ui_wire.workspace = true
 serde.workspace = true

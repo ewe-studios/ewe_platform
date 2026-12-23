@@ -3,16 +3,15 @@
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 use foundation_resources::BundledLaunchAssets;
+use foundation_ui::stories::ExplorerMedia;
 use foundation_ui_native::desktop::{GeneratedTheme, LaunchAssets};
-
-use crate::media_files::MEDIA_FILES;
 
 /// Return the splash and exact image keys that Explorer shares with server views.
 #[must_use]
 pub fn launch_assets() -> LaunchAssets {
     let directory = Path::new(env!("OUT_DIR")).join("desktop-media");
-    let mut paths: BTreeMap<String, Arc<Path>> = MEDIA_FILES
-        .iter()
+    let mut paths: BTreeMap<String, Arc<Path>> = ExplorerMedia::directory()
+        .list()
         .map(|name| {
             let path = directory.join(name);
             (format!("/explorer-media/{name}"), Arc::from(path.as_path()))

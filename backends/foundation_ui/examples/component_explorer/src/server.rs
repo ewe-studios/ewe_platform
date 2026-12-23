@@ -142,8 +142,9 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
         )?;
     }
     mount_frame_cases(&mut app)?;
-    for (path, content) in visuals::ASSETS {
-        let mime = match std::path::Path::new(path)
+    for (name, content) in foundation_ui::stories::ExplorerMedia::directory().entries() {
+        let path = format!("/explorer-media/{name}");
+        let mime = match std::path::Path::new(name)
             .extension()
             .and_then(std::ffi::OsStr::to_str)
         {
@@ -153,7 +154,7 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
             _ => return Err(format!("Unsupported image type for {path}").into()),
         };
         app.router
-            .at(path, get(StaticAssetHandler::new(*content, mime)))?;
+            .at(&path, get(StaticAssetHandler::new(content, mime)))?;
     }
     for (name, contents) in BROWSER_MODULES {
         app.router.at(

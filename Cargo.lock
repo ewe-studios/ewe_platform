@@ -8279,6 +8279,8 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_inspect",
+ "foundation_macros",
+ "foundation_nostd",
  "foundation_signals",
  "foundation_ui_traits",
  "foundation_ui_wire",
