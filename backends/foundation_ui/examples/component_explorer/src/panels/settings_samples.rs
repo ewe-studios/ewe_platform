@@ -7,6 +7,7 @@ mod dropdown;
 mod menu;
 mod select;
 mod sliders;
+mod toolbar;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
 
@@ -15,7 +16,7 @@ use foundation_ui::{
     components::{
         menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
-        Switch, Toggle, Toolbar,
+        Switch, Toggle,
     },
     shared::ui_base::SwitchState,
 };
@@ -62,14 +63,13 @@ pub(super) struct State {
     dropdown: dropdown::Gallery,
     auto_update: bool,
     toggle: ToggleSample,
-    toolbar_bold: bool,
+    toolbar: toolbar::Gallery,
 }
 
 fn picker_prefix(key: &str) -> &'static str {
     match key {
         "Combobox" => "combobox-food",
         "Command" => "command-stock",
-        "Toolbar" => "toolbar-font",
         _ => unreachable!("Use a registered picker"),
     }
 }
@@ -81,7 +81,6 @@ fn options(key: &str) -> &'static [(&'static str, &'static str, bool)] {
             ("aapl", "AAPL – Apple", true),
             ("msft", "MSFT – Microsoft", true),
         ],
-        "Toolbar" => &[("serif", "Serif", true), ("sans", "Sans", true)],
         _ => &[],
     }
 }
@@ -152,8 +151,7 @@ impl Family for Commands {
                 state.toggle.size = class;
             }
             ("Toolbar", "reset") => {
-                state.toolbar_bold = false;
-                state.picker.remove(key);
+                state.toolbar = toolbar::Gallery::default();
             }
             ("Menu", command)
                 if !matches!(
@@ -552,25 +550,14 @@ fn render<const SERVER: bool>(
         }
         "Slider" => state.slider.render::<SERVER>(site, ctx),
         "Toggle" => render_toggle::<SERVER>(&state.toggle, site),
-        "Toolbar" => {
-            let picker = render_picker::<SERVER>(key, state);
-            let bold = Toggle::new("toolbar-bold", "Bold", action).render(state.toolbar_bold, true);
-            let mut toolbar = Toolbar::new("toolbar-format", "Formatting commands").render();
-            toolbar.children.extend([bold, picker]);
-            let status = if state.toolbar_bold {
-                "Bold on"
-            } else {
-                "Bold off"
-            };
-            foundation_ui_runtime::html! { <Stack>{toolbar}<Text id="toolbar-bold-status">{status}</Text></Stack> }
-        }
+        "Toolbar" => state.toolbar.render::<SERVER>(),
         "Kbd" => keyboard_hints(),
         _ => unreachable!("Render a registered settings panel"),
     };
     if matches!(site, Site::Preview)
         || matches!(
             key,
-            "Settings" | "Menu" | "NativeMenu" | "DropdownButton" | "Kbd" | "Select"
+            "Settings" | "Menu" | "NativeMenu" | "DropdownButton" | "Kbd" | "Select" | "Toolbar"
         )
     {
         return content;
@@ -596,7 +583,7 @@ fn change_picker<const SERVER: bool, T>(
     document: &mut Document,
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
-    for key in ["Combobox", "Command", "Toolbar"] {
+    for key in ["Combobox", "Command"] {
         let Ok(site) = Site::for_panel(document, key) else {
             continue;
         };
@@ -672,13 +659,16 @@ fn change<const SERVER: bool, T>(
         if let Some(update) = dropdown::change::<SERVER, _>(ctx, document, event) {
             return update;
         }
+        if let Some(update) = toolbar::change::<SERVER, _>(ctx, document, event) {
+            return update;
+        }
         if let Some(update) = change_picker::<SERVER, _>(ctx, document, event) {
             return update;
         }
         if Site::for_panel(document, "Select").is_ok() && select::owns(document, event) {
             return select::change::<SERVER, _>(ctx, document, event);
         }
-        let key = ["Radio", "Settings", "Slider", "Toggle", "Toolbar"]
+        let key = ["Radio", "Settings", "Slider", "Toggle"]
             .into_iter()
             .find(|&key| {
                 let Ok(site) = Site::for_panel(document, key) else {
@@ -733,7 +723,6 @@ fn change<const SERVER: bool, T>(
                 let name = field.ok_or_else(|| input_error("Choose a toggle"))?;
                 state.toggle.change(name, checked()?);
             }
-            "Toolbar" => state.toolbar_bold = checked()?,
             _ => return Err(input_error("Use a valid settings value")),
         }
         site.refresh::<SERVER>(ctx, document, key, fields(key))
@@ -772,7 +761,6 @@ fn fields(key: &str) -> &'static [&'static str] {
             "toggle-current-period",
             "toggle-current-formatting",
         ],
-        "Toolbar" => &["toolbar-bold", "toolbar-bold-status"],
         _ => &[],
     }
 }
@@ -925,7 +913,10 @@ fn title_toolbar(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_toolbar(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Format text and choose a font.")
+    foundation_i18n::text!(
+        ctx,
+        "Groups commands and controls into one keyboard-navigable row."
+    )
 }
 
 pub(super) const PANELS: &[Panel] = &[

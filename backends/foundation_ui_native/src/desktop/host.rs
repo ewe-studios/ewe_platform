@@ -4112,6 +4112,7 @@ fn render_toggle(
     let pressed = node.is_checked();
     let action = node.toggle_action();
     let label = node.label().unwrap_or_default().to_owned();
+    let display = node.text().map_or_else(|| label.clone(), str::to_owned);
     let mut button = style::apply(
         view.px_3().py_2().rounded_md().border_1(),
         node,
@@ -4119,15 +4120,22 @@ fn render_toggle(
         viewport,
     )
     .role(Role::Button)
-    .aria_label(label.clone())
+    .aria_label(label)
     .aria_toggled(if pressed {
         Toggled::True
     } else {
         Toggled::False
     })
     .aria_disabled(!node.is_enabled())
-    .child(label);
-    if pressed {
+    .child(display);
+    if pressed
+        && style::value(
+            node,
+            &surface.utilities,
+            "keep-button-palette",
+            viewport.dark,
+        ) != Some("true")
+    {
         button = button.bg(gpui::rgb(0x0024_57C5)).text_color(gpui::white());
     }
     if action.is_some() {

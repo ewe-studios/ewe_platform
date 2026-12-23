@@ -114,10 +114,17 @@ fn picker_trigger(picker: &DesktopNode) -> Option<&DesktopNode> {
     if has_class(picker, "split-menu") {
         return tab_choice(picker.children().first()?).filter(|button| !button.is_hidden());
     }
-    picker
-        .children()
-        .first()
-        .filter(|node| node.kind() == NodeKind::BUTTON && !node.is_hidden())
+    let first = picker.children().first().filter(|node| !node.is_hidden())?;
+    if first.kind() == NodeKind::BUTTON {
+        Some(first)
+    } else if first.kind() == NodeKind::STACK {
+        first
+            .children()
+            .first()
+            .filter(|node| node.kind() == NodeKind::BUTTON && !node.is_hidden())
+    } else {
+        None
+    }
 }
 
 fn menu_commands(menu: &DesktopNode) -> impl Iterator<Item = &DesktopNode> {
@@ -433,6 +440,12 @@ fn collect_toolbar_commands<'a>(node: &'a DesktopNode, entries: &mut Vec<&'a Des
     {
         if toolbar_command(child) {
             entries.push(child);
+        } else if is_picker(child) {
+            if let Some(trigger) = picker_trigger(child)
+                .filter(|trigger| trigger.is_enabled() && !trigger.is_hidden())
+            {
+                entries.push(trigger);
+            }
         } else if child.kind() == NodeKind::STACK && !is_radio_group(child) {
             collect_toolbar_commands(child, entries);
         }

@@ -242,6 +242,8 @@ mod tabs_integration;
 mod toggle;
 #[path = "../integration/panels/toggle_simulated_desktop.rs"]
 mod toggle_integration;
+#[path = "../acceptance/controls/toolbar/mod.rs"]
+mod toolbar;
 #[path = "../acceptance/controls/tree/mod.rs"]
 mod tree;
 #[path = "../integration/panels/tree_simulated_desktop.rs"]

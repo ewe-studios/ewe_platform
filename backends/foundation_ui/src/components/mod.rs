@@ -39,7 +39,14 @@ mod forms;
 pub use forms::{InputGroup, NumberInput, NumberInputRange, Textarea};
 
 mod choices;
-pub use choices::{Radio, RadioGroup, RadioSize, Rating, Step, Stepper, Toggle, Toolbar};
+pub use choices::{Radio, RadioGroup, RadioSize, Rating, Step, Stepper, Toggle};
+
+mod toolbar;
+pub use toolbar::{
+    Toolbar, ToolbarButton, ToolbarCombobox, ToolbarComboboxState, ToolbarGroup, ToolbarOption,
+    ToolbarSearch, ToolbarSelect, ToolbarSelectState, ToolbarSize, ToolbarToggle,
+    ToolbarToggleGroupState,
+};
 
 pub mod collections;
 pub mod messages;
