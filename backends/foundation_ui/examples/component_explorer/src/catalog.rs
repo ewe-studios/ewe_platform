@@ -797,6 +797,7 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Carousel"
             | "Combobox"
             | "Checkbox"
+            | "Clipboard"
             | "Collapsible"
             | "DescriptionList"
     ) {
@@ -835,6 +836,7 @@ fn desktop_viewport_class(key: &str) -> &'static str {
             | "Carousel"
             | "Combobox"
             | "Checkbox"
+            | "Clipboard"
             | "Collapsible"
             | "DescriptionList"
     ) {
@@ -904,6 +906,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             | "Carousel"
             | "Combobox"
             | "Checkbox"
+            | "Clipboard"
             | "Collapsible"
             | "DescriptionList"
     );
@@ -1097,6 +1100,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Carousel"
             | "Combobox"
             | "Checkbox"
+            | "Clipboard"
             | "Collapsible"
             | "DescriptionList"
             | "Tag"

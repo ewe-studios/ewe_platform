@@ -25,6 +25,12 @@ A tooltip does not imply a circular sector. Require a nonzero arc before using a
 The signed visits example belongs to the preview. Card 11 uses the same five categories as the regional ring.
 Compare exact values in the guide and compact labels separately. A rounded value cannot verify the underlying quantity.
 
+## Check the source of each image
+
+The Badge results link to desktop observations. Counting each observation as a Kit reference produces incorrect errors.
+Use the owning story and the resolved file path to identify desktop evidence.
+Check the eleven Alert Dialog reference images against their recorded dimensions and file contents.
+
 ## Explorer media inputs on 21 December 2026, issue #2818
 
 Issue #2849. The desktop list alone does not publish browser resources. Compare the staged bytes against the active source list.
@@ -70,6 +76,21 @@ The platform text system reproduced the expected 180 points.
 Check the Settings return in the preview because the gallery uses a different file group.
 Keep signed actions and catalog selectors in drivers. Compare the saved values in separate steps.
 
+## Clipboard desktop on 21 December 2026
+
+Issue #2849. The branch adds one icon. Its browser registration and the four shared entries have separate patches.
+
+
+Issue #2843 exposed twelve out-of-order examples. Checking only the names of the steps missed seven absent phases and five misplaced steps.
+
+A property refresh cannot add a notification child. Mount the notice first, then refresh its visibility and text.
+The clipboard reader combined an empty text entry and a missing entry. Read the typed string to distinguish these results.
+Count copy requests separately from writes. The rejecting fixture sends one request and writes nothing.
+Issue 2841 separates empty text from a missing clipboard entry.
+Issue 2842 concerns accessibility snapshots. Each snapshot uses a new clock.
+Transfer the remaining notification time to that clock. Never restart the timer on the active display.
+The application preview and gallery use separate value providers. Preserve spaces and accents in both.
+
 ## Chart geometry review on 21 December 2026
 
 A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.
@@ -85,10 +106,33 @@ The Carousel preview and detail use different controls. Exercise the preview bef
 An attempt to focus a control can change the result of a later check. Read its enabled state directly.
 Check focus before and after each observation. Read the active padding instead of estimating the width of text.
 
+## Shared menu evidence on 22 December 2026
+
+The Edit popup does not move focus between application menus.
+Use the application menu bar to check File and Edit. Check the language and appearance selections separately.
+The Kit image shows closed triggers. Compare the open menus with their source and the feature examples.
+
+## Toolbar Group on 22 December 2026
+
+A test that keeps Inter selected cannot detect a reset to Inter.
+Select Georgia before changing Underline. Check both the selected font and the appearance of each formatting control.
+Check group membership separately from the position of a divider.
+
+## Application menu destination on 22 December 2026
+
+Kit connects Open... and Open Website to one action. Its menu definition gives no destination.
+Check the visible Components page after each command. A shared action name alone cannot prove navigation.
+
 ## Component plan review on 21 December 2026
 
 Earlier plan text still reports pauses after the owner approves the component audit. Check dated decisions against each plan.
 The Avatar comparison checks local and server output. Matching output alone does not prove a match with the Kit image.
+
+### Preserve the column positions in Table
+
+The Default header has four labels for five columns. Counting labels would put Amount above the payment method.
+Advance by each cell span and reject any row that does not cover all five columns.
+Both variants need the existing `static-table` class for the desktop table role.
 
 ## Carousel desktop on 20 December 2026
 
@@ -540,6 +584,13 @@ Chart uses the unrounded monthly values to calculate the percentage.
 Menu entries, chart series and portrait names can differ from visible headings.
 Read nested menus and distinguish the visible sender from the avatar name.
 
+### Compare shared menu state at the correct entry points
+
+The Native Menu builder and Open Menu share the Word Wrap setting. The Menu Items example has no Word Wrap command.
+For the long Menu example, scroll before opening More 99. Verify the duplicate Item 99 action.
+Table requests different Invoice widths. The reference shows the same visible spacing in both sections.
+Measure each result separately.
+
 ## Nested layout and time boundaries
 
 Read the displayed label and measure the drag separately. Bottom grows to about 199 pixels in the recorded window.
@@ -569,6 +620,11 @@ At 608 pixels, the two Orders cards have different widths.
 
 Malformed JSON preserves the selected style. An unknown Rust method can coexist with valid changes.
 Issue #2610 tracks the stale Inspector diagnostic after Reset. Touch measurements come from Kit source only.
+
+### Keep the error type independent of the host
+
+The Linux inspector returned a platform error for window zero. The caller expects the shared request error.
+Validate the request before choosing a host. Check that the failing observation still releases the child process.
 
 ## Color selection and shared control references
 
@@ -1351,6 +1407,12 @@ The Apple check also records rapid search text loss and the signed Checkbox limi
 ## Specify List, Editor, Editor Diff and Diff against Kit
 
 Editor Diff compares two read-only documents with changes on lines 10, 38, 44 and 51. Diff folds context independently of file disclosure. List hides three section indices.
+
+### Validate each source line before copying
+
+A selection from line 1 through line 3 can contain 1, 1 and 3. The count alone accepts that invalid selection.
+[Issue 2936](https://github.com/ewe-studios/ewe_platform/issues/2936) tracks this case. Require consecutive numbers on the selected side.
+Lowercase conversion can change the byte length of a character. Return match ranges in the original text.
 
 ## Explorer design history
 

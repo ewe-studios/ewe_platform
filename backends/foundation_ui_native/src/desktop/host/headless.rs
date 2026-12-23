@@ -9,8 +9,8 @@ use gpui::{
 };
 
 use super::{
-    bind_focus_keys, find_node_id, image_path, DesktopNode, DesktopView, GeneratedTheme,
-    ImagePathLookup, LaunchAssets, NativeCore, NativeStyleValues, Surface,
+    bind_focus_keys, find_node_id, DesktopNode, DesktopView, GeneratedTheme, ImagePathLookup,
+    LaunchAssets, NativeCore, NativeStyleValues, Surface,
 };
 
 /// The desktop renderer with a simulated window and a fixed viewport.
@@ -432,15 +432,20 @@ impl HeadlessDesktop {
     /// Read the current resource key for a named image.
     #[must_use]
     pub fn image_source(&self, name: &str) -> Option<String> {
-        self.0
-            .read(|surface, _| visible(surface, name)?.image_source().map(str::to_owned))
+        self.0.read(|surface, _| {
+            surface
+                .clipboard
+                .source(visible(surface, name)?)
+                .map(str::to_owned)
+        })
     }
 
     /// Resolve one image key through the mounted view's configured registry.
     #[must_use]
     pub fn resolved_image_path(&self, name: &str) -> Option<Arc<std::path::Path>> {
-        self.0
-            .read(|surface, _| image_path(surface.image_paths.as_ref(), visible(surface, name)?))
+        self.0.read(|surface, _| {
+            surface.image_paths.as_ref()?(surface.clipboard.source(visible(surface, name)?)?)
+        })
     }
 
     /// Return the current selected flag of a named row.
@@ -472,21 +477,48 @@ impl HeadlessDesktop {
     /// Paint the current frame on the simulated platform and inspect its accessibility data.
     #[must_use]
     pub fn current_accessibility_tree(&self) -> Option<String> {
-        let (view, drafts, focus, utilities) = self.0.read(|surface, _| {
+        let (view, drafts, focus, utilities, notices) = self.0.read(|surface, cx| {
             (
                 surface.view.clone(),
                 surface.inputs.clone(),
                 surface.focused_draft,
                 surface.utilities.clone(),
+                surface.clipboard.remaining(cx),
             )
         });
-        Self::accessibility_frame(view, None, drafts, focus, utilities)
+        Self::accessibility_frame(view, None, drafts, focus, utilities, notices)
+    }
+
+    /// Seed the isolated test clipboard without invoking a copy action.
+    pub fn seed_clipboard(&mut self, text: &str) {
+        self.0.update(|_, _, cx| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.to_owned()));
+        });
+    }
+
+    /// Count copy callbacks dispatched to the application, including rejected requests.
+    #[must_use]
+    pub fn clipboard_request_count(&self) -> usize {
+        self.0.read(|surface, _| surface.clipboard.requests)
+    }
+
+    /// Count accepted copy commands that wrote to the simulated clipboard.
+    #[must_use]
+    pub fn clipboard_write_count(&self) -> usize {
+        self.0.read(|surface, _| surface.clipboard.writes)
     }
 
     /// Read text copied to the simulated platform clipboard.
     #[must_use]
     pub fn clipboard_text(&self) -> Option<String> {
-        self.0.read(|_, cx| cx.read_from_clipboard()?.text())
+        self.0.read(|_, cx| {
+            let item = cx.read_from_clipboard()?;
+            // ClipboardItem::text merges an empty string and an absent entry.
+            match item.entries.as_slice() {
+                [gpui::ClipboardEntry::String(value)] => Some(value.text.clone()),
+                _ => item.text(),
+            }
+        })
     }
 
     /// Read the active command error from the simulated desktop surface.
@@ -836,7 +868,14 @@ impl HeadlessDesktop {
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
     ) -> Option<String> {
-        Self::accessibility_frame(view, core, BTreeMap::new(), None, Rc::default())
+        Self::accessibility_frame(
+            view,
+            core,
+            BTreeMap::new(),
+            None,
+            Rc::default(),
+            BTreeMap::new(),
+        )
     }
 
     fn accessibility_frame(
@@ -845,15 +884,17 @@ impl HeadlessDesktop {
         drafts: BTreeMap<u32, String>,
         focus: Option<u32>,
         utilities: Rc<NativeStyleValues>,
+        notices: BTreeMap<String, std::time::Duration>,
     ) -> Option<String> {
         let mut cx = gpui::TestAppContext::single();
-        let (_, window) = cx.add_window_view(move |_, _| {
+        let (_, window) = cx.add_window_view(move |_, cx| {
             let mut surface = Surface::new(
                 view,
                 core,
                 utilities,
                 super::route_history::DEFAULT_CAPACITY,
             );
+            surface.clipboard.restore(notices, cx);
             surface.inputs = drafts;
             surface.focused_draft = focus;
             surface
@@ -1028,12 +1069,8 @@ impl HeadlessDesktop {
 }
 
 fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
-    fn visit<'a>(
-        node: &'a DesktopNode,
-        name: &str,
-        hovered: Option<u32>,
-    ) -> Option<&'a DesktopNode> {
-        if node.is_hidden() {
+    fn visit<'a>(node: &'a DesktopNode, name: &str, surface: &Surface) -> Option<&'a DesktopNode> {
+        if node.is_hidden() || !surface.clipboard.shown(node) {
             return None;
         }
         if node.name() == Some(name) {
@@ -1041,10 +1078,10 @@ fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
         }
         node.children()
             .iter()
-            .filter(|child| super::interactive::shown(node, child, hovered))
-            .find_map(|child| visit(child, name, hovered))
+            .filter(|child| super::interactive::shown(node, child, surface.hovered_group))
+            .find_map(|child| visit(child, name, surface))
     }
-    visit(surface.view.root(), name, surface.hovered_group)
+    visit(surface.view.root(), name, surface)
 }
 
 pub(super) type MeasuredBounds = Rc<RefCell<BTreeMap<String, Bounds<Pixels>>>>;
