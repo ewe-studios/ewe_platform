@@ -196,3 +196,8 @@ required-features = ["android-device-host"]
 [[test]]
 name = "inspection_activation"
 path = "tests/inspection_activation.rs"
+
+[[test]]
+name = "validation_app"
+path = "tests/validation_app/mod.rs"
+required-features = ["inspection-driver"]
