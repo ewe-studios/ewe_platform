@@ -491,6 +491,17 @@ impl Page<'_> {
         Ok(serde_json::from_value(value)?)
     }
 
+    /// Discover the computed accessibility tree without changing focus.
+    ///
+    /// # Errors
+    /// Returns a protocol or unsupported-operation error.
+    pub fn observe_accessibility(
+        &self,
+        limits: &crate::accessibility::AccessibilityLimits,
+    ) -> Result<crate::accessibility::AccessibilityTree> {
+        self.backend.observe_accessibility(limits)
+    }
+
     /// Read the named collection and its selection through the browser tools.
     ///
     /// # Errors

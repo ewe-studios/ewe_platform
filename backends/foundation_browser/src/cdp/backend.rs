@@ -13,10 +13,14 @@ use base64::Engine as _;
 use foundation_context::Ctx;
 use serde_json::{json, Value};
 
+use crate::accessibility::{
+    extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityTree,
+};
 use crate::backend::Backend;
 use crate::browser::{BrowserRequest, RequestRecording};
 use crate::cdp::attach_page;
 use crate::error::{BrowserError, Result};
+use crate::geometry::Rect;
 use crate::jsonrpc::{RpcEngine, WireProtocol};
 
 /// A CDP page backend: a borrowed engine + the attached `sessionId`.
@@ -70,6 +74,36 @@ impl Backend for CdpBackend<'_> {
             json!({ "width": width, "height": height, "deviceScaleFactor": 1, "mobile": false }),
         )?;
         Ok(())
+    }
+
+    fn observe_accessibility(&self, limits: &AccessibilityLimits) -> Result<AccessibilityTree> {
+        self.call("Accessibility.enable", json!({}))?;
+        let depth = i32::try_from(limits.max_depth.saturating_add(1)).unwrap_or(i32::MAX);
+        let ax_response = self.call("Accessibility.getFullAXTree", json!({ "depth": depth }))?;
+        let dom_metadata = self
+            .call("DOM.getDocument", json!({ "depth": -1, "pierce": true }))
+            .map_or_default(|doc| extract_dom_metadata(&doc));
+        let mut tree = parse_cdp_ax_tree(&ax_response, &dom_metadata, limits)?;
+        for node in &mut tree.nodes {
+            if node.state.hidden || node.bounds.is_some() {
+                continue;
+            }
+            let Some(backend_id) = node.backend_dom_node_id else {
+                continue;
+            };
+            if !dom_metadata.contains_key(&backend_id) {
+                continue;
+            }
+            if let Ok(box_res) =
+                self.call("DOM.getBoxModel", json!({ "backendNodeId": backend_id }))
+            {
+                node.bounds = box_res
+                    .get("model")
+                    .and_then(|m| m.get("border").or_else(|| m.get("content")))
+                    .and_then(Rect::from_quad);
+            }
+        }
+        Ok(tree)
     }
 
     fn add_init_script(&self, script: &str) -> Result<()> {

@@ -19,6 +19,7 @@ use std::{path::PathBuf, time::Duration};
 
 use serde_json::Value;
 
+use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
 use crate::browser::RequestRecording;
 use crate::error::{BrowserError, Result};
 
@@ -51,6 +52,14 @@ pub(crate) trait Backend {
         Err(BrowserError::Unsupported {
             browser: "Firefox",
             operation: "set desktop viewport",
+        })
+    }
+
+    /// Discover the computed accessibility tree without changing focus.
+    fn observe_accessibility(&self, _limits: &AccessibilityLimits) -> Result<AccessibilityTree> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "observe accessibility tree",
         })
     }
 

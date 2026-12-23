@@ -20,6 +20,7 @@
 
 #![allow(clippy::module_name_repetitions)]
 
+pub mod accessibility;
 pub(crate) mod backend;
 pub(crate) mod bidi;
 pub mod browser;
@@ -38,6 +39,10 @@ pub mod supervisor;
 pub mod test;
 pub mod web;
 
+pub use accessibility::{
+    extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityNode,
+    AccessibilityState, AccessibilityTree, DomNodeMetadata,
+};
 pub use browser::{
     BrowserDriver, BrowserRequest, CollectionElement, CollectionObservation, DocumentObservation,
     ElementObservation, ImageObservation, Page, RequestRecording,

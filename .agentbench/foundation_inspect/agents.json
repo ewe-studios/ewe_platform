@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 18,
+  "revision": 28,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -40,7 +40,7 @@
       "role": "worker",
       "assignment": "Fix issue #2164 by exporting iOS inspection JSON reports in foundation_ui_native ios driver and adding unit tests.",
       "status": "active",
-      "revision": 0,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -126,9 +126,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement Unit 3a: extend foundation_browser with CDP accessibility discovery (computed roles, names, states, focus order, bounds) and tests.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -141,6 +141,35 @@
       "worktree": ".worktrees/foundation_inspect",
       "worktree_owned": false,
       "agent_id": "a76a40e3-1334-499a-a084-0705758c9921",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "driver_handler": {
+      "name": "driver_handler",
+      "record": "workers/driver_handler.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Unit 2: shared InspectionHandler, bounded in-process channel, private session transport, handle/revision validation, and cancellation in foundation_ui.",
+      "status": "active",
+      "revision": 2,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "8343f373-8b36-403b-bfdd-adb1d0b0e4c7",
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/foundation_inspect",
@@ -162,11 +191,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 8,
-    "last_event": 3,
-    "reviewed_through": 3,
-    "remaining_work": "ready",
-    "events": []
+    "sequence": 13,
+    "last_event": 7,
+    "reviewed_through": 6,
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 7,
+        "name": "browser_ax",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/browser_ax.md",
+        "outcome": "cargo test -p foundation_browser (27 passed), PRIMAL_TEST_HEADFUL=0 --features browser-tests --test accessibility (5 passed), clippy -D warnings (0 warnings), fmt --check (pass).",
+        "revision": 3
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
@@ -175,7 +213,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 4,
+    "revision": 5,
     "resume_required": true,
     "pending": false,
     "history": [],
