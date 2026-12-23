@@ -1,8 +1,0 @@
-{
-  "workbench": "sandbox-agent-closure",
-  "branch": "sandbox-agent-closure",
-  "worktree": ".worktrees/sandbox-agent-closure",
-  "session_path": ".agentbench/sandbox-agent-closure",
-  "workbench_path": ".workbenches/sandbox-agent-closure",
-  "checkpoint": "a3c83c46fd6318d61fe0c06a3fe5c844e05cc72c"
-}
