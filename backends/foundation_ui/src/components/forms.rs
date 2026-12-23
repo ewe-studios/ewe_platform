@@ -264,6 +264,13 @@ impl Textarea {
         Self(TextInput::new(name, label))
     }
 
+    /// Send accepted changes to the registered action.
+    #[must_use]
+    pub fn with_change(mut self, action: impl Into<Cow<'static, str>>) -> Self {
+        self.0 = self.0.with_change(action);
+        self
+    }
+
     /// Send a submission on Enter. Without this action, Enter adds a newline.
     #[must_use]
     pub fn with_submit(mut self, action: impl Into<Cow<'static, str>>) -> Self {
@@ -276,4 +283,200 @@ impl Textarea {
     pub fn render(&self, draft: impl Into<HtmlText>, enabled: bool) -> Html {
         self.0.render_as("Textarea", draft, enabled)
     }
+}
+
+/// Where a form field places its visible label relative to its control.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum FormLabelPlacement {
+    /// Place the visible label before the control.
+    #[default]
+    Above,
+    /// Place the visible label after the control.
+    Below,
+}
+
+/// A named form field that pairs a visible label and supporting text with a control.
+#[derive(Clone, Debug)]
+pub struct FormField {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    label_placement: FormLabelPlacement,
+    helper: Option<HtmlText>,
+    error: Option<HtmlText>,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl FormField {
+    /// Define the field container identity and its visible label.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            label_placement: FormLabelPlacement::Above,
+            helper: None,
+            error: None,
+            utility_classes: None,
+        }
+    }
+
+    /// Place the visible label above or below the wrapped control.
+    #[must_use]
+    pub const fn with_label_placement(mut self, placement: FormLabelPlacement) -> Self {
+        self.label_placement = placement;
+        self
+    }
+
+    /// Show optional helper text after the control.
+    #[must_use]
+    pub fn with_helper(mut self, helper: impl Into<HtmlText>) -> Self {
+        self.helper = Some(helper.into());
+        self
+    }
+
+    /// Show optional validation error text after the control.
+    #[must_use]
+    pub fn with_error(mut self, error: impl Into<HtmlText>) -> Self {
+        self.error = Some(error.into());
+        self
+    }
+
+    /// Append caller-owned utility classes after the field class.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Render the field container around the supplied control.
+    #[must_use]
+    pub fn render(&self, control: Html) -> Html {
+        let mut classes = alloc::string::String::from("form-field");
+        if self.error.is_some() {
+            classes.push_str(" form-field-invalid");
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
+        let mut container = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("class".into(), classes.into()),
+            ],
+            false,
+        );
+        let label = text_element(
+            format!("{}-label", self.name),
+            "form-field-label",
+            self.label.clone(),
+        );
+        match self.label_placement {
+            FormLabelPlacement::Above => {
+                container.children.push(label);
+                container.children.push(control);
+            }
+            FormLabelPlacement::Below => {
+                container.children.push(control);
+                container.children.push(label);
+            }
+        }
+        if let Some(helper) = &self.helper {
+            container.children.push(text_element(
+                format!("{}-helper", self.name),
+                "form-field-helper",
+                helper.clone(),
+            ));
+        }
+        if let Some(error) = &self.error {
+            container.children.push(text_element(
+                format!("{}-error", self.name),
+                "form-field-error",
+                error.clone(),
+            ));
+        }
+        container
+    }
+}
+
+/// A named form container that groups rendered fields and actions.
+#[derive(Clone, Debug)]
+pub struct Form {
+    name: Cow<'static, str>,
+    fields: Vec<Html>,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl Form {
+    /// Define the form container identity.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            name: name.into(),
+            fields: Vec::new(),
+            utility_classes: None,
+        }
+    }
+
+    /// Append one rendered field or action node to the form.
+    #[must_use]
+    pub fn with_field(mut self, field: Html) -> Self {
+        self.fields.push(field);
+        self
+    }
+
+    /// Append multiple rendered field or action nodes in order.
+    #[must_use]
+    pub fn with_fields(mut self, fields: impl IntoIterator<Item = Html>) -> Self {
+        self.fields.extend(fields);
+        self
+    }
+
+    /// Append caller-owned utility classes after the form class.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Render the form container with all added children in order.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut classes = alloc::string::String::from("form");
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
+        let mut container = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("class".into(), classes.into()),
+            ],
+            false,
+        );
+        container.children.extend(self.fields.iter().cloned());
+        container
+    }
+}
+
+fn text_element(id: alloc::string::String, class: &'static str, content: HtmlText) -> Html {
+    let mut node = Html::view_element(
+        "Text",
+        vec![("id".into(), id.into()), ("class".into(), class.into())],
+        false,
+    );
+    let mut value = Html::new();
+    value.text = Some(content);
+    node.children.push(value);
+    node
 }
