@@ -1,6 +1,7 @@
 //! Compare a single set of labels across fill, shape and size choices.
 use super::super::examples::section;
 use super::{b, Html, Tag, TagShape, TagStyle, TagVariant};
+use foundation_ui::components::visuals::TagSize;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) enum Size {
@@ -28,6 +29,15 @@ impl Size {
             Self::XSmall | Self::Small => "example-tag-small",
             Self::Medium => "example-tag-medium",
             Self::Large => "example-tag-large",
+        }
+    }
+
+    const fn tag_size(self) -> TagSize {
+        match self {
+            Self::XSmall => TagSize::XSmall,
+            Self::Small => TagSize::Small,
+            Self::Medium => TagSize::Medium,
+            Self::Large => TagSize::Large,
         }
     }
 }
@@ -70,6 +80,7 @@ fn row(name: &str, size: Size) -> Html {
         let palette = if outline { "outline" } else { "filled" };
         Tag::new(format!("tag-{name}-{key}"), label, variant)
             .with_appearance(style, shape)
+            .with_size(size.tag_size())
             .with_utility_classes(format!(
                 "{} {edges} example-{palette}-{key} {}-{key}",
                 size.class(),
@@ -89,6 +100,7 @@ fn colors(size: Size) -> Html {
     .map(|label| {
         let key = label.to_ascii_lowercase();
         Tag::new(format!("tag-color-{key}"), label, TagVariant::Primary)
+            .with_size(size.tag_size())
             .with_utility_classes(format!("{} example-soft example-color-{key}", size.class()))
             .render()
     })

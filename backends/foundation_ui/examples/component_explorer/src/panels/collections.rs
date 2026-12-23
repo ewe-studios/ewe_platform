@@ -17,7 +17,7 @@ use foundation_ui::components::{
     fields::FOCUS_ON_UPDATE_CLASS,
     navigation::{Separator, SeparatorAxis},
     visuals::{DrawingCommand, DrawingMark, Icon},
-    Button, TextInput,
+    Button, CancelButton, TextInput,
 };
 use foundation_ui::shared::rows::VirtualListViewport;
 use foundation_ui_runtime::{
@@ -954,24 +954,18 @@ fn tree_actions<const SERVER: bool>(state: &State, ctx: &Ctx, row: &str) -> Opti
         sample_actions::with_class(divider, "tree-file-divider"),
         item("delete", delete).render(),
     ]);
-    let mut close = Html::view_element(
-        "CancelButton",
-        vec![
-            ("id".into(), "tree-close-menu".into()),
-            (
-                "value".into(),
-                sample_actions::value("Tree", "close-menu").into(),
-            ),
-            (
-                "ewe:on:tap".into(),
-                sample_actions::action::<SERVER, Samples>().into(),
-            ),
-        ],
-        SERVER,
-    );
-    let mut label = Html::new();
-    label.text = Some(foundation_i18n::text!(ctx, "Close file menu").into());
-    close.children.push(label);
+    let close = CancelButton::new(
+        "tree-close-menu",
+        foundation_i18n::text!(ctx, "Close file menu"),
+        sample_actions::action::<SERVER, Samples>(),
+    )
+    .with_value(sample_actions::value("Tree", "close-menu"));
+    let close = if SERVER {
+        close.with_action_state()
+    } else {
+        close
+    };
+    let close = close.render(true);
     let mut popup = Popover::new("tree-file-menu", title.clone()).with_anchor(row.to_owned());
     popup.open();
     popup.render(foundation_ui_runtime::html! {

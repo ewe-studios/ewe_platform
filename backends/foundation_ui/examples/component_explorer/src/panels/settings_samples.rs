@@ -15,7 +15,7 @@ use foundation_ui::{
     components::{
         menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
-        Switch, Toggle, Toolbar,
+        Switch, Toggle, ToggleSize, ToggleVariant, Toolbar,
     },
     shared::ui_base::SwitchState,
 };
@@ -419,16 +419,29 @@ impl ToggleSample {
     }
 }
 
+fn toggle_size(class: &str) -> ToggleSize {
+    match class {
+        "button-demo-xs" => ToggleSize::XSmall,
+        "button-demo-small" => ToggleSize::Small,
+        "button-demo-large" => ToggleSize::Large,
+        _ => ToggleSize::Medium,
+    }
+}
+
 fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
-    let row = |options: &[(&'static str, &'static str)], style: &'static str| {
+    let scale = toggle_size(state.size);
+    let row = |options: &[(&'static str, &'static str)],
+               variant: ToggleVariant,
+               style: &'static str| {
+        let classes = format!("{style} {}", state.size);
         options
             .iter()
             .map(|&(name, label)| {
-                let mut control = Toggle::new(name, label, change_action::<SERVER>())
-                    .render(state.pressed.contains(name), true);
-                crate::catalog::sample_class(&mut control, state.size);
-                crate::catalog::sample_class(&mut control, style);
-                control
+                Toggle::new(name, label, change_action::<SERVER>())
+                    .with_size(scale)
+                    .with_variant(variant)
+                    .with_utility_classes(classes.clone())
+                    .render(state.pressed.contains(name), true)
             })
             .collect::<Vec<_>>()
     };
@@ -437,6 +450,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
             ("toggle-preview", "Preview"),
             ("toggle-favorite", "★ Favorite"),
         ],
+        ToggleVariant::Ghost,
         "button-demo-ghost",
     );
     let default_row = foundation_ui_runtime::html! {
@@ -459,6 +473,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
             ("toggle-ghost-inbox", "📥 Inbox"),
             ("toggle-ghost-check", "✓ Check"),
         ],
+        ToggleVariant::Ghost,
         "button-demo-ghost",
     );
     let outline = row(
@@ -467,12 +482,13 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
             ("toggle-outline-inbox", "📥 Inbox"),
             ("toggle-outline-check", "✓ Check"),
         ],
+        ToggleVariant::Outline,
         "button-demo-default",
     );
     let segment = "button-demo-default button-demo-segment";
-    let formats = row(&FORMATS, segment);
-    let periods = row(&PERIODS, segment);
-    let densities = row(&DENSITIES, "button-demo-ghost");
+    let formats = row(&FORMATS, ToggleVariant::Outline, segment);
+    let periods = row(&PERIODS, ToggleVariant::Outline, segment);
+    let densities = row(&DENSITIES, ToggleVariant::Ghost, "button-demo-ghost");
     let period = state.summary(&PERIODS);
     let formatting = state.summary(&FORMATS);
     foundation_ui_runtime::html! {

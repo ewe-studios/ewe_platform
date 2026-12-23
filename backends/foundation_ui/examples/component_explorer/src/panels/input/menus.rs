@@ -4,7 +4,7 @@ use crate::{
     catalog::replace_sample_target,
     document::{input_error, Document},
 };
-use foundation_ui::components::{messages::CLIPBOARD_VALUE_CLASS, overlays::Popover};
+use foundation_ui::components::{messages::CLIPBOARD_VALUE_CLASS, overlays::Popover, CancelButton};
 
 const MENU: &str = "input-context";
 const OPEN: &str = "input-context-open";
@@ -62,17 +62,13 @@ fn popup<const SERVER: bool>(
     action: &str,
     items: Vec<Html>,
 ) -> Option<Html> {
-    let mut close = Html::view_element(
-        "CancelButton",
-        vec![
-            ("id".into(), CLOSE.into()),
-            ("ewe:on:tap".into(), action.to_owned().into()),
-        ],
-        SERVER,
-    );
-    let mut text = Html::new();
-    text.text = Some(foundation_i18n::text!(ctx, "Cancel").into());
-    close.children.push(text);
+    let close = CancelButton::new(CLOSE, foundation_i18n::text!(ctx, "Cancel"), action.to_owned());
+    let close = if SERVER {
+        close.with_action_state()
+    } else {
+        close
+    };
+    let close = close.render(true);
     let mut menu = Popover::new("input-popup", foundation_i18n::text!(ctx, "Field actions"))
         .with_anchor(anchor);
     menu.open();

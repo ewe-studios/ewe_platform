@@ -3,7 +3,10 @@ use super::super::examples::section;
 use super::{control, sample_actions, Html, Site, Tooltip};
 use crate::document::{input_error, with_state};
 use foundation_ui::{
-    components::{messages::Clipboard, Checkbox, CheckboxSize, Radio, Switch, SwitchSize, Toggle},
+    components::{
+        messages::Clipboard, overlays::TooltipPlacement, Checkbox, CheckboxSize, Radio, Switch,
+        SwitchSize, Toggle,
+    },
     shared::ui_base::{CheckState, SwitchState},
 };
 use foundation_ui_runtime::{
@@ -69,7 +72,13 @@ fn change<const SERVER: bool, T>(
     })?
 }
 
-fn tip(id: &str, hint: &'static str, trigger: Html, placement: &str) -> Html {
+fn tip(
+    id: &str,
+    hint: &'static str,
+    trigger: Html,
+    placement: Option<TooltipPlacement>,
+    delay_ms: Option<u64>,
+) -> Html {
     let style = match id {
         "check-hint" | "radio-hint" => "kit-hint-option",
         "switch-hint" => "kit-hint-switch",
@@ -89,17 +98,14 @@ fn tip(id: &str, hint: &'static str, trigger: Html, placement: &str) -> Html {
     ) {
         trigger = sample_actions::with_class(trigger, &format!("kit-{id}"));
     }
-    let mut group = Tooltip::new(format!("tooltip-{id}"), hint)
-        .with_desktop_trigger()
-        .render(Some(trigger));
-    if let Some(pane) = group.children.iter_mut().find(|child| {
-        child.attributes.iter().any(|(key, value)| {
-            key.name() == Some("id") && value.as_ref() == format!("tooltip-{id}")
-        })
-    }) {
-        *pane = sample_actions::with_class(std::mem::replace(pane, Html::new()), placement);
+    let mut tooltip = Tooltip::new(format!("tooltip-{id}"), hint).with_desktop_trigger();
+    if let Some(placement) = placement {
+        tooltip = tooltip.with_placement(placement);
     }
-    group
+    if let Some(delay_ms) = delay_ms {
+        tooltip = tooltip.with_delay_ms(delay_ms);
+    }
+    tooltip.render(Some(trigger))
 }
 
 fn buttons<const SERVER: bool>() -> Html {
@@ -108,19 +114,22 @@ fn buttons<const SERVER: bool>() -> Html {
         "search-hint",
         "This is a search Button.",
         make("search", "Search"),
-        "popup-right-center tooltip-delay-500",
+        Some(TooltipPlacement::RightCenter),
+        Some(500),
     );
     let info = tip(
         "info-hint",
         "This is a tooltip with Action for display keybinding.  Control+Shift+Delete",
         make("info", "Info"),
-        "popup-top-center tooltip-delay-500",
+        Some(TooltipPlacement::TopCenter),
+        Some(500),
     );
     let hover = tip(
         "hover-hint",
         "This tooltip prefers the right side.",
         make("right", "Hover me"),
-        "popup-left-center tooltip-delay-500",
+        Some(TooltipPlacement::LeftCenter),
+        Some(500),
     );
     let row = foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="16">{search}{info}{hover}</Stack>};
     section(
@@ -137,27 +146,23 @@ fn delay<const SERVER: bool>() -> Html {
             "immediate",
             "Immediate",
             "Shows as soon as the pointer enters.",
-            "tooltip-delay-0",
+            0,
         ),
         (
             "default",
             "Default",
             "Shows after the application default delay.",
-            "tooltip-delay-500",
+            500,
         ),
-        (
-            "slow",
-            "Slow",
-            "Shows after 1 second.",
-            "tooltip-delay-1000",
-        ),
+        ("slow", "Slow", "Shows after 1 second.", 1000),
     ]
-    .map(|(id, label, hint, class)| {
+    .map(|(id, label, hint, delay_ms)| {
         tip(
             &format!("{id}-hint"),
             hint,
             control::<SERVER>("Tooltip", id, label),
-            class,
+            None,
+            Some(delay_ms),
         )
     })
     .to_vec();
@@ -172,8 +177,9 @@ fn delay<const SERVER: bool>() -> Html {
 }
 
 fn selection(state: &Examples, action: &str) -> (Html, Html, Html) {
-    let mut checkbox = Checkbox::new("tooltip-checkbox", "Remember me", action.to_owned())
+    let checkbox = Checkbox::new("tooltip-checkbox", "Remember me", action.to_owned())
         .with_size(CheckboxSize::Small)
+        .with_visible_label()
         .render(
             if state.unchecked {
                 CheckState::Unchecked
@@ -182,7 +188,6 @@ fn selection(state: &Examples, action: &str) -> (Html, Html, Html) {
             },
             true,
         );
-    checkbox.children.push(Html::text("Remember me"));
     let check = section(
         "tooltip-checkbox",
         "Checkbox",
@@ -191,7 +196,8 @@ fn selection(state: &Examples, action: &str) -> (Html, Html, Html) {
             "check-hint",
             "This is a tooltip",
             checkbox,
-            "popup-top-center tooltip-delay-500",
+            Some(TooltipPlacement::TopCenter),
+            Some(500),
         ),
     );
     let radio = Radio::new(
@@ -209,7 +215,8 @@ fn selection(state: &Examples, action: &str) -> (Html, Html, Html) {
             "radio-hint",
             "This is a radio button",
             radio,
-            "popup-top-center tooltip-delay-500",
+            Some(TooltipPlacement::TopCenter),
+            Some(500),
         ),
     );
     let switch = Switch::new("tooltip-switch", "Switch", action.to_owned())
@@ -227,7 +234,8 @@ fn selection(state: &Examples, action: &str) -> (Html, Html, Html) {
             "switch-hint",
             "This is a switch",
             switch,
-            "popup-top-center tooltip-delay-500",
+            Some(TooltipPlacement::TopCenter),
+            Some(500),
         ),
     );
     (check, choice, switch)
@@ -249,13 +257,15 @@ pub(super) fn render<const SERVER: bool>(state: &Examples) -> Html {
         "bold-hint",
         "Toggle bold",
         toggle("tooltip-bold", "Bold"),
-        "popup-top-center tooltip-delay-500",
+        Some(TooltipPlacement::TopCenter),
+        Some(500),
     );
     let heart = tip(
         "favorite-hint",
         "Toggle favorite",
         toggle("tooltip-favorite", "♡"),
-        "popup-top-center tooltip-delay-500",
+        Some(TooltipPlacement::TopCenter),
+        Some(500),
     );
     let toggles = section(
         "tooltip-toggle",
@@ -272,7 +282,8 @@ pub(super) fn render<const SERVER: bool>(state: &Examples) -> Html {
             "copy-hint",
             "Copy to clipboard",
             copy,
-            "popup-top-center tooltip-delay-500",
+            Some(TooltipPlacement::TopCenter),
+            Some(500),
         ),
     );
     let (custom, removed) = extra::<SERVER>(state);
@@ -290,7 +301,8 @@ fn extra<const SERVER: bool>(state: &Examples) -> (Html, Html) {
             "custom-hint",
             "This is a default tooltip style by GPUI.  Control+Shift+Delete",
             control::<SERVER>("Tooltip", "custom", "Hover me"),
-            "popup-top-center tooltip-delay-500",
+            Some(TooltipPlacement::TopCenter),
+            Some(500),
         ),
     );
     let replaceable = if state.removed {
@@ -306,7 +318,8 @@ fn extra<const SERVER: bool>(state: &Examples) -> (Html, Html) {
                 control::<SERVER>("Tooltip", "remove", "Remove me"),
                 "remove-trigger",
             ),
-            "popup-top-center tooltip-delay-500",
+            Some(TooltipPlacement::TopCenter),
+            Some(500),
         )
     };
     let removed = section(

@@ -6,7 +6,7 @@ use foundation_context::Ctx;
 use foundation_ui::components::{
     collections::{DataTable, Scrollbar},
     messages::SELECTABLE_DOCUMENT_CLASS,
-    Button, Dialog, TextInput,
+    Button, CancelButton, Dialog, SheetTitle, TextInput,
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
@@ -147,20 +147,14 @@ fn button<const SERVER: bool>(name: &'static str, label: Cow<'static, str>) -> H
 }
 
 fn cancel<const SERVER: bool>(name: &'static str, label: Cow<'static, str>) -> Html {
-    let mut button = Html::view_element(
-        "CancelButton",
-        vec![
-            ("id".into(), name.into()),
-            ("a11y_label".into(), label.clone().into()),
-            ("class".into(), "explorer-share-secondary".into()),
-            ("ewe:on:tap".into(), activation::<SERVER>().into()),
-        ],
-        SERVER,
-    );
-    let mut text = Html::new();
-    text.text = Some(label.into());
-    button.children.push(text);
-    button
+    let button = CancelButton::new(name, label, activation::<SERVER>())
+        .with_utility_classes("explorer-share-secondary");
+    let button = if SERVER {
+        button.with_action_state()
+    } else {
+        button
+    };
+    button.render(true)
 }
 
 fn field<const SERVER: bool>(name: &'static str, label: Cow<'static, str>, value: &str) -> Html {
@@ -252,11 +246,8 @@ fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html
         Example::Width => foundation_i18n::text!(ctx, "Settings"),
         Example::Text => foundation_i18n::text!(ctx, "TextView Dialog"),
     };
-    let title = (example != Example::Untitled).then(|| {
-        foundation_ui_runtime::html! {
-            <SheetTitle id="dialog-title">{label.clone()}</SheetTitle>
-        }
-    });
+    let title = (example != Example::Untitled)
+        .then(|| SheetTitle::new("dialog-title", label.clone()).render());
     let body = body::<SERVER>(example, state, ctx);
     // Only a CancelButton accepts Escape. The restart prompt requires an explicit choice.
     let close = if example == Example::Restart {
@@ -275,9 +266,10 @@ fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html
     .map(|label| button::<SERVER>(CONFIRM, label));
     let other = state.other.then(|| {
         let title = foundation_i18n::text!(ctx, "Other Dialog");
+        let heading = SheetTitle::new("dialog-other-title", title.clone()).render();
         let back = cancel::<SERVER>(BACK, foundation_i18n::text!(ctx, "Cancel"));
-        Dialog::new("dialog-other", title.clone()).render(foundation_ui_runtime::html! {
-            <Stack spacing="12"><SheetTitle>{title}</SheetTitle>{back}</Stack>
+        Dialog::new("dialog-other", title).render(foundation_ui_runtime::html! {
+            <Stack spacing="12">{heading}{back}</Stack>
         })
     });
     let content = foundation_ui_runtime::html! {
