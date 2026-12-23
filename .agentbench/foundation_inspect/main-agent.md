@@ -27,3 +27,7 @@ Verified and accepted driver_core Unit 1. Committing foundation_inspect driver c
 ## 5 · active
 
 All three workers (ios_export_2164, browser_ax, driver_handler) finished writing code and formatting cleanly, but final cargo test and clippy runs are blocked by /Volumes/MacSSD being 100% full (32 MiB free). Waiting for owner approval on which target directory on /Volumes/MacSSD to clean.
+
+## 6 · active
+
+Verified and pushed browser_ax (0acf97aa5), ios_export_2164 (d59f0ba17), and committing driver_handler Unit 2 next. Awaiting owner confirmation on Story 02-09 breakdown before writing new stories.
