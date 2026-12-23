@@ -13,6 +13,16 @@ A **hit region** describes the clickable or tappable target area, which can diff
 Windows host implementation and live verification stay deferred until a Windows host is active.
 See [Story 02](../STORY.md).
 
+## Domain models
+
+- **Control node**: Identified by window name and `node_id` within one discovery snapshot. Stores parent link, author name, computed name, role, actions, states, focus order, and redacted private values. Immutable per discovery query.
+- **Geometry record**: Keyed 1-to-1 to a control node (`node_id`). Stores layout bounds, origin, scale factor, units, and a separate hit region. Immutable per discovery query.
+- **Semantic mismatch**: Identified by `mismatch_id` for one control node (`node_id`). Records authored declaration and platform accessibility value when they conflict. Immutable after discovery.
+- **Action receipt**: Identified by `receipt_id` under one session (`session_id`). Records target, action kind, delivered event count, observed change, and focus preservation. Transitions from dispatched to succeeded, canceled, denied, deferred, or failed.
+- **Platform verification status**: Identified by `platform`. Marks Web, macOS desktop, Linux container desktop, Android, and iOS as active, and marks Windows as deferred with a reason.
+
+See [Data models for host accessibility and isolated input](../plans/data-models/02-host-accessibility-and-isolated-input.md).
+
 ## Scenarios
 
 ```gherkin

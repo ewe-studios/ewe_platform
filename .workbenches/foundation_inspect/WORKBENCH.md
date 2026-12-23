@@ -15,6 +15,10 @@ On 22 December 2026, the owner approves [the shared driver plan](stories/01-capt
 The plan defers Windows implementation and verification because no Windows host is active.
 The coordinator reviews the evidence against the [approved architecture](../../specifications/runtime-design-checks.md).
 
+## Rust runtime
+
+Valtron (confirmed by the owner on 23 December 2026; use `#[valtron::test]` for asynchronous Rust tests).
+
 ## Terms
 
 - An observation records a measured value, unit, target and source.
@@ -32,13 +36,17 @@ The coordinator reviews the evidence against the [approved architecture](../../s
 | 3 | [Measurement and replay plan](stories/01-capture-the-running-interface/plans/01-observe-the-open-view.md) | Distinguish complete evidence from absent or partial observations. |
 | 4 | [Shared driver plan (approved)](stories/01-capture-the-running-interface/plans/shared-driver.md) | Implement one handler, private requests, explicit activation and platform adapters. |
 | 5 | [Story 02: Shared driver, static source, and live validation apps](stories/02-shared-driver-and-source-capture/STORY.md) | Confirm activation, accessibility, isolated input, static source, and live cross-platform validation apps. |
-| 6 | Story 03: In-browser extraction and live probe (planned) | Deliver Content Security Policy (CSP)-safe `SnapshotDom`, natives stash, live probe, visual pass, overlay, and offscreen/live scan. |
-| 7 | Stories 04–08: 60 remaining catalog rules (planned) | Cover text and structure (4), typography (15), geometry (13), paint and contrast (17), and motion and events (7). |
-| 8 | Story 09: Design system tokens and drift validation (planned) | Parse `DESIGN.md` and sidecar tokens and validate the four design-system checks with tolerances. |
-| 9 | Story 10: Image engine, metrics, screenshots, comp diff, and fonts (planned) | Deliver raster processing, visual metrics, screenshots, `comp-diff`, hero/plate/source-pixel checks, and font fingerprinting. |
-| 10 | Story 11: Platform accessibility, mobile extraction, and region mapping (planned) | Verify keyboard order, touch targets, text scaling, theme, reduced motion, mobile extraction, and interaction checks. |
-| 11 | [Rule coverage](coverage.md) | Track each of the 62 source rules, applicable surfaces, evidence and remaining tests. |
-| 12 | [Release conditions](RELEASE.md) | Require proof before claiming that a rule works on a host. |
+| 6 | [Story 03: In-browser extraction and live probe](stories/03-in-browser-extraction-and-live-probe/STORY.md) | Deliver Content Security Policy (CSP)-safe `SnapshotDom`, natives stash, live probe, visual pass, overlay, and offscreen/live scan. |
+| 7 | [Story 04: Text, order, and container structure](stories/04-text-order-and-container-structure/STORY.md) | Implement the four pending text and structure rules plus pilot source completion. |
+| 8 | [Story 05: Typography and line layout](stories/05-typography-and-line-layout/STORY.md) | Implement all 15 typography and rendered line-box rules. |
+| 9 | [Story 06: Geometry, containment, and hit order](stories/06-geometry-containment-and-hit-order/STORY.md) | Implement all 13 geometry, spacing, overflow, and hit-occlusion rules. |
+| 10 | [Story 07: Paint, layers, and visible contrast](stories/07-paint-layers-and-visible-contrast/STORY.md) | Implement all 17 paint, border, shadow, glow, background, and contrast rules. |
+| 11 | [Story 08: Motion, load state, and runtime events](stories/08-motion-load-state-and-runtime-events/STORY.md) | Implement all 7 animation, broken-image, script-error, and hidden-at-rest rules. |
+| 12 | [Story 09: Design system tokens and drift validation](stories/09-design-tokens-and-drift-validation/STORY.md) | Parse `DESIGN.md` and sidecar tokens and validate the four design-system checks with tolerances. |
+| 13 | [Story 10: Image engine, metrics, screenshots, comp diff, and fonts](stories/10-image-engine-metrics-comp-and-fonts/STORY.md) | Deliver raster processing, visual metrics, screenshots, `comp-diff`, hero/plate/source-pixel checks, and font fingerprinting. |
+| 14 | [Story 11: Platform accessibility, mobile extraction, and region mapping](stories/11-platform-accessibility-mobile-and-regions/STORY.md) | Verify keyboard order, touch targets, text scaling, theme, reduced motion, mobile extraction, and interaction checks. |
+| 15 | [Rule coverage](coverage.md) | Track each of the 62 source rules, applicable surfaces, evidence and remaining tests. |
+| 16 | [Release conditions](RELEASE.md) | Require proof before claiming that a rule works on a host. |
 
 The first two rules cover skipped headings and em dash use. The full catalog remains in scope.
 The source definitions set the thresholds and exemptions. Native adaptations require independent evidence.

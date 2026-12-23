@@ -11,6 +11,15 @@ An **`unknown` result** reports that required source evidence is missing or inco
 A **`not-applicable` result** reports that a rule has no meaning on the inspected source surface and gives the reason.
 See [Story 02](../STORY.md).
 
+## Domain models
+
+- **Source snapshot**: Identified by `snapshot_id`. Stores surface (`html` or `svg`), file path, and configured observation limits. Immutable once parsed without a browser.
+- **Heading entry**: Keyed by `(snapshot_id, document_order_index)`. Stores heading level (1 to 6), trimmed text, source location, and nearest authored footer identity. Immutable child of a source snapshot.
+- **Copy measurement**: Keyed 1-to-1 to a source snapshot (`snapshot_id`). Records normalized text, decoded em-dash count, Chinese double-dash count, separator count, and scan completeness. Immutable after capture.
+- **Rule outcome**: Identified by `(snapshot_id, rule_id, settings_digest)`. Reports status (`pass`, `fail`, `advisory`, `unknown`, or `not-applicable`), severity, measurements, and reason. Produced identically on replay.
+
+See [Data models for static source observation](../plans/data-models/03-static-source-observation.md).
+
 ## Scenarios
 
 ```gherkin

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 56,
+  "revision": 57,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -378,7 +378,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 13,
+    "revision": 14,
     "resume_required": true,
     "pending": false,
     "history": [],

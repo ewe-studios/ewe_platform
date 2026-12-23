@@ -12,6 +12,14 @@ A **missing-evidence state** omits a required observation (such as numbered head
 A **release build** compiles the validation application without driver support or visible inspection markers.
 See [Story 02](../STORY.md).
 
+## Domain models
+
+- **Validation state**: Identified by `(platform, state_name)`. Represents a live `passing`, `failing`, `edited_clear`, or `missing_evidence` view on a real host. Transitions from `failing` to `edited_clear` via isolated session input.
+- **Live snapshot pair**: Identified by `pair_id` for one platform and rule settings digest. Links immutable before-edit snapshot A and after-edit snapshot B. Preserves snapshot A unchanged for deterministic replay.
+- **Release audit record**: Identified by `audit_id` for one platform release build. Records network tooling request count, open channel count, visible marker count, and normal accessibility status. Transitions from running to passed or failed.
+
+See [Data models for live cross-platform validation application](../plans/data-models/04-live-cross-platform-validation-app.md).
+
 ## Scenarios
 
 ```gherkin

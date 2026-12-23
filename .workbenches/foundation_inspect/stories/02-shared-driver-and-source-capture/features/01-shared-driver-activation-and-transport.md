@@ -10,6 +10,15 @@ A **handle** identifies one control in one named window at one specific view rev
 Both an **in-process channel** and an **external private channel** connect callers to the same shared driver handler.
 See [Story 02](../STORY.md).
 
+## Domain models
+
+- **Activation state**: Keyed per launched process (`activation_key`). Combines build support (`off` or `on`) and launch switch (`off` or `on`). Determines startup behavior; immutable after launch.
+- **Capability set**: Owned 1-to-1 by an active driver session (`capability_set_id`). Lists protocol version, supported observations, input actions, and foreground activation permission. Immutable during the session.
+- **Driver session**: Identified by `session_id`. Binds one private channel (`in_process` or `external_private`) to one capability set and active control handles. Transitions from opening through capability reporting, active dispatch, closing, to closed.
+- **Control handle**: Identified by `handle_id`. Belongs to one owning driver session (`session_id`), one named window, and one `view_revision`. Becomes stale on view update and is released when the session closes.
+
+See [Data models for shared driver activation and transport](../plans/data-models/01-shared-driver-activation-and-transport.md).
+
 ## Scenarios
 
 ```gherkin
