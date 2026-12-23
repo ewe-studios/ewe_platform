@@ -185,7 +185,7 @@ impl Clipboard {
     ) -> Html {
         self.0
             .clone()
-            .with_utility_classes(classes.to_string())
+            .with_utility_classes(String::from(classes))
             .append_class(CLIPBOARD_VALUE_CLASS)
             .with_value(value)
             .render_with_content(content, true)

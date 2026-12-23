@@ -2551,7 +2551,7 @@ fn element_content(
         view = view.accessibility_id(name.to_owned());
     }
     let view = style::place_inline(view, node, &surface.utilities, viewport.dark, direction);
-    let view = color_input::swatch(view, node, cx);
+    let view = color_input::swatch(view, node, viewport.dark, cx);
     let mut view = overlay_input::trigger(view, node, surface, cx);
     if super::keyboard::has_class(
         node,
@@ -3257,7 +3257,7 @@ fn element_content(
         } else if super::keyboard::has_class(node, "menu-region") {
             button = button.focusable();
         } else if let Some((reference, event)) =
-            node.tap_action().filter(|_| surface.core.is_some())
+            color_input::tap(node, viewport.dark).filter(|_| surface.core.is_some())
         {
             let click_reference = reference.to_owned();
             let click_event = event.clone();

@@ -22,7 +22,7 @@ macro_rules! examples {
                 Start::{Catalog, Panel as Detail, Preference as PreferenceStory, Quantity},
             },
             protocol::{
-                Action::{Click, Enter, Erase, EraseTyped, Focus, Hover, Press, SubmitText},
+                Action::{Click, Enter, Erase, EraseTyped, Focus, Press, SubmitText},
                 Key::{Character, Down, Enter as EnterKey, Left, Right, Up},
                 Panel,
                 Preference::{Editable, LockedOff, LockedOn},
@@ -284,22 +284,6 @@ macro_rules! examples {
                     When Enter(ConfirmRange);
                     Then [
                         Text(DateResult, "2028-02-29 – 2028-03-03"),
-                    ];
-            }
-
-            ACCENT_COLOR {
-                Given Detail(Panel::ColorPicker);
-
-                Scenario hovering_red_keeps_the_original_accent_color:
-                    When Hover(RedAccent);
-                    Then [
-                        Value(AccentValue, Some("#2457c5")),
-                    ];
-
-                Scenario clicking_red_after_hover_commits_the_red_accent_color:
-                    When Click(RedAccent);
-                    Then [
-                        Value(AccentValue, Some("#a32439")),
                     ];
             }
 

@@ -624,6 +624,13 @@ Validate the request before choosing a host. Check that the failing observation 
 The empty color field adds its hexadecimal preview after a color becomes available. This changes the panel height.
 A blue preview can coexist with a red selection until the user accepts a new color.
 
+### Preserve partial color input
+
+Rebuilding the picker after the first digit drops keyboard focus. Keep incomplete input in the active editor.
+Round the measured color channels before comparison. Truncation can reduce a channel by one unit.
+Check the width and height of the caret separately from the size of the field.
+Start with the visible gallery. A registered action alone cannot show that a user can reach the control.
+
 ## Shared controls and exact Command searches
 
 The stock query “a” returns nine matches. The initial visible rows omit the final two until scrolling.
@@ -1523,3 +1530,8 @@ The lower scroll limit can put a plot above the viewport. Check visibility befor
 The chart data table previously increased the Visitors card height to 6246 points.
 Keep a complete accessible alternative outside the visible drawing layout.
 A 15-point inset lets a second card fit at 607 points. Measure both insets at each column change.
+
+### Distinguish references from results
+
+The file scan cannot check the execution of a scenario. A shared example can run under another component name.
+Check each [unresolved reference](checks/acceptance-rework/2026-12-21/references.tsv) against the test registration and the original example.
