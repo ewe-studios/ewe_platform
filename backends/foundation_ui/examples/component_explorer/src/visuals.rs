@@ -153,6 +153,34 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/bell.svg"),
     ),
     (
+        "/explorer-media/frame.svg",
+        include_bytes!("../web/explorer-media/frame.svg"),
+    ),
+    (
+        "/explorer-media/user.svg",
+        include_bytes!("../web/explorer-media/user.svg"),
+    ),
+    (
+        "/explorer-media/circle-user.svg",
+        include_bytes!("../web/explorer-media/circle-user.svg"),
+    ),
+    (
+        "/explorer-media/copy.svg",
+        include_bytes!("../web/explorer-media/copy.svg"),
+    ),
+    (
+        "/explorer-media/delete.svg",
+        include_bytes!("../web/explorer-media/delete.svg"),
+    ),
+    (
+        "/explorer-media/layout-dashboard.svg",
+        include_bytes!("../web/explorer-media/layout-dashboard.svg"),
+    ),
+    (
+        "/explorer-media/square-terminal.svg",
+        include_bytes!("../web/explorer-media/square-terminal.svg"),
+    ),
+    (
         "/explorer-media/check.svg",
         include_bytes!("../web/explorer-media/check.svg"),
     ),
@@ -255,6 +283,14 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
         "/explorer-media/ellipsis.svg",
         include_bytes!("../web/explorer-media/ellipsis.svg"),
+    ),
+    (
+        "/explorer-media/trending-down.svg",
+        include_bytes!("../web/explorer-media/trending-down.svg"),
+    ),
+    (
+        "/explorer-media/trending-up.svg",
+        include_bytes!("../web/explorer-media/trending-up.svg"),
     ),
     (
         "/explorer-media/file.svg",

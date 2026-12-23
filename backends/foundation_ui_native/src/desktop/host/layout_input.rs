@@ -59,14 +59,20 @@ fn bind_context(
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
     let id = node.id();
+    let region = has_class(node, "menu-region");
     let view = view.on_mouse_down(
         MouseButton::Right,
-        cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
+        cx.listener(move |surface, press: &MouseDownEvent, window, cx| {
             let root = surface.view.root();
             let command = super::collection_input::tree_context(root, id)
                 .or_else(|| button_context(root, id));
             if let Some((action, event)) = command {
                 let action = action.to_owned();
+                if region {
+                    surface.context_origin = find_node_id(root, id)
+                        .and_then(DesktopNode::name)
+                        .map(|name| super::menu_input::Origin::new(name, press.position));
+                }
                 surface.focus_node(id, window, cx);
                 surface.activate(action, event, window, cx);
                 cx.stop_propagation();
@@ -97,7 +103,11 @@ fn bind_context(
             .filter(|node| has_context(node))
             .and_then(DesktopNode::tap_action)
         {
-            event.value = format!("{command}:{}", event.value);
+            if region {
+                surface.context_origin = None;
+            } else {
+                event.value = format!("{command}:{}", event.value);
+            }
             surface.activate(action.to_owned(), event, window, cx);
             cx.stop_propagation();
         }
@@ -111,7 +121,9 @@ fn has_context(node: &DesktopNode) -> bool {
 fn button_context(root: &DesktopNode, id: u32) -> Option<(&str, crate::EventInput)> {
     let button = find_node_id(root, id).filter(|node| has_context(node))?;
     let (action, mut event) = button.tap_action()?;
-    event.value = format!("context:{}", event.value);
+    if !has_class(button, "menu-region") {
+        event.value = format!("context:{}", event.value);
+    }
     Some((action, event))
 }
 
@@ -207,6 +219,7 @@ pub(super) fn bind_drag_and_drop(
     if !node.is_enabled() || surface.core.is_none() {
         return view;
     }
+    view = super::menu_input::button(view, node, cx);
     if has_class(node, "tree-item") || has_context(node) {
         let root = surface.view.root();
         let rtl = super::match_node_direction(root, node.id(), super::DesktopDirection::default())

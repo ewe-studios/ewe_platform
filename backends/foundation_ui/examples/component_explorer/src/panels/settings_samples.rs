@@ -1,7 +1,10 @@
 //! Demonstrate named choice, menu, and formatting controls.
 
 mod combobox;
+mod command;
 mod countries;
+mod dropdown;
+mod menu;
 mod select;
 mod sliders;
 
@@ -50,10 +53,13 @@ struct MenuSample {
 pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
+    gallery_menu: menu::Gallery,
     radio: RadioSample,
     slider: sliders::Examples,
     select: select::Gallery,
     combobox: combobox::Gallery,
+    command: command::Gallery,
+    dropdown: dropdown::Gallery,
     auto_update: bool,
     toggle: ToggleSample,
     toolbar_bold: bool,
@@ -148,6 +154,14 @@ impl Family for Commands {
             ("Toolbar", "reset") => {
                 state.toolbar_bold = false;
                 state.picker.remove(key);
+            }
+            ("Menu", command)
+                if !matches!(
+                    command,
+                    "open" | "more" | "search" | "report" | "reset" | "locked"
+                ) =>
+            {
+                return state.gallery_menu.change(command)
             }
             ("Menu" | "NativeMenu" | "DropdownButton", action) => {
                 let menu = state.menu.entry(menu_key(key)?).or_default();
@@ -493,16 +507,32 @@ fn render<const SERVER: bool>(
     let action = change_action::<SERVER>();
     let button = |command, label| sample_actions::button::<SERVER, Commands>(key, command, label);
     let content = match key {
-        "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
-        "Select" => state.select.render::<SERVER>(),
-        "Combobox"
+        "DropdownButton" | "Menu"
             if matches!(site, Site::Detail)
                 && surface == MountSurface::Native
                 && ctx
                     .get::<foundation_ui_wire::Platform>()
                     .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
         {
-            return state.combobox.render::<SERVER>()
+            if key == "Menu" {
+                return state.gallery_menu.render::<SERVER>();
+            }
+            state.dropdown.render::<SERVER>()
+        }
+        "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
+        "Select" => state.select.render::<SERVER>(),
+        "Combobox" | "Command"
+            if matches!(site, Site::Detail)
+                && surface == MountSurface::Native
+                && ctx
+                    .get::<foundation_ui_wire::Platform>()
+                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
+        {
+            return if key == "Command" {
+                state.command.render::<SERVER>()
+            } else {
+                state.combobox.render::<SERVER>()
+            };
         }
         "Combobox" | "Command" => render_picker::<SERVER>(key, state),
         "Radio" => render_radio::<SERVER>(&state.radio, site),
@@ -633,7 +663,13 @@ fn change<const SERVER: bool, T>(
     event: &Interaction<T>,
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
+        if let Some(update) = command::change::<SERVER, _>(ctx, document, event) {
+            return update;
+        }
         if let Some(update) = combobox::change::<SERVER, _>(ctx, document, event) {
+            return update;
+        }
+        if let Some(update) = dropdown::change::<SERVER, _>(ctx, document, event) {
             return update;
         }
         if let Some(update) = change_picker::<SERVER, _>(ctx, document, event) {
@@ -803,7 +839,7 @@ fn title_command(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_command(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Search stocks and choose a result.")
+    foundation_i18n::text!(ctx, "A searchable list of commands and quick actions.")
 }
 
 fn title_dropdown(ctx: &Ctx) -> Cow<'static, str> {
@@ -811,7 +847,10 @@ fn title_dropdown(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_dropdown(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Export directly or choose a report.")
+    foundation_i18n::text!(
+        ctx,
+        "A button with an attached dropdown menu for additional options."
+    )
 }
 
 fn title_kbd(ctx: &Ctx) -> Cow<'static, str> {
@@ -827,7 +866,7 @@ fn title_menu(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_menu(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Open a menu and choose a named command.")
+    foundation_i18n::text!(ctx, "Popup menu and context menu")
 }
 
 fn title_native_menu(ctx: &Ctx) -> Cow<'static, str> {

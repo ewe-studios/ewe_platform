@@ -1,6 +1,8 @@
 //! Named controls for dates, time, colors, verification codes, and questions.
 
+mod color_select;
 mod month;
+pub use color_select::{ColorChannels, ColorSelect};
 
 use alloc::{
     borrow::Cow,

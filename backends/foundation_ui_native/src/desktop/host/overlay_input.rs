@@ -167,6 +167,15 @@ pub(super) fn pane(
     node: &DesktopNode,
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
+    if super::menu_input::pane(node) {
+        use gpui::Styled;
+        // The menu supplies its own border and padding.
+        let frame = view
+            .border(gpui::px(0.))
+            .p_0()
+            .bg(gpui::transparent_black());
+        return super::menu_input::keep_open(frame, cx);
+    }
     if has_class(node, "popover") && has_class(node, "dismiss-on-trigger") && !is_local(node) {
         let id = node.id();
         return view.on_mouse_down_out(cx.listener(move |surface, _, window, cx| {

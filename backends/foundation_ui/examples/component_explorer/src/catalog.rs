@@ -774,10 +774,12 @@ fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
 }
 
 fn desktop_description(panel: &panels::Panel, render: &Context) -> std::borrow::Cow<'static, str> {
-    if panel.key == "Checkbox" {
-        foundation_i18n::text!(render.inner(), "Select one or more independent options.")
-    } else {
-        panel.description(render.inner())
+    match panel.key {
+        "Chart" => foundation_i18n::text!(render.inner(), "Beautiful Charts & Graphs."),
+        "Checkbox" => {
+            foundation_i18n::text!(render.inner(), "Select one or more independent options.")
+        }
+        _ => panel.description(render.inner()),
     }
 }
 
@@ -794,10 +796,14 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Command"
             | "Checkbox"
             | "Clipboard"
             | "Collapsible"
+            | "ColorPicker"
             | "DescriptionList"
+            | "DropdownButton"
+            | "Menu"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -833,10 +839,14 @@ fn desktop_viewport_class(key: &str) -> &'static str {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Command"
             | "Checkbox"
             | "Clipboard"
             | "Collapsible"
+            | "ColorPicker"
             | "DescriptionList"
+            | "DropdownButton"
+            | "Menu"
     ) {
         "explorer-results explorer-detail-viewport reveal-tab-focus"
     } else {
@@ -903,10 +913,14 @@ fn desktop_panel_detail<const SERVER: bool>(
             | "Breadcrumb"
             | "Carousel"
             | "Combobox"
+            | "Command"
             | "Checkbox"
             | "Clipboard"
             | "Collapsible"
+            | "ColorPicker"
             | "DescriptionList"
+            | "DropdownButton"
+            | "Menu"
     );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
@@ -1097,10 +1111,14 @@ fn gallery_controls(key: &str) -> bool {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Command"
             | "Checkbox"
             | "Clipboard"
             | "Collapsible"
+            | "ColorPicker"
             | "DescriptionList"
+            | "DropdownButton"
+            | "Menu"
             | "Tag"
             | "Tooltip"
             | "Kbd"

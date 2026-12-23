@@ -114,5 +114,8 @@ fn unicode_search_returns_original_byte_boundaries_after_lowercase_expansion() {
     assert_eq!(Document::matches(source, "i"), vec![4..6]);
     assert_eq!(Document::matches(source, "É"), vec![6..8, 9..11]);
     assert_eq!(Document::matches(source, "i\u{307}É"), vec![4..8]);
-    assert_eq!(Document::matches(source, ""), Vec::new());
+    assert_eq!(
+        Document::matches(source, ""),
+        Vec::<core::ops::Range<usize>>::new()
+    );
 }

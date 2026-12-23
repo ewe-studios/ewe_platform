@@ -10,6 +10,13 @@ globe.svg
 cpu.svg
 info.svg
 bell.svg
+frame.svg
+user.svg
+circle-user.svg
+copy.svg
+delete.svg
+layout-dashboard.svg
+square-terminal.svg
 check.svg
 checkbox-minus.svg
 copy.svg
@@ -38,6 +45,8 @@ close.svg
 select-search.svg
 chevron-down.svg
 ellipsis.svg
+trending-down.svg
+trending-up.svg
 file.svg
 folder.svg
 folder-open.svg
@@ -55,3 +64,5 @@ avatar-28998859.png
 avatar-20092316.jpg
 avatar-22312482.jpg
 avatar-150917089.png
+github.svg
+external-link.svg

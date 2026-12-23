@@ -31,3 +31,15 @@ Record input, observed result and comparison for each case. Report any mismatch 
 This example shares `ChartStory`. Kit has no separate RadarChart registration. Compare Product Score, Alpha vs Beta, Review Grades and Beta Profile. Check the dots on Review Grades.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+### Follow each product marker
+
+The owner approves this correction for all four profiles in [the radar example](../features/03-story.md#follow-a-product-between-spokes).
+Use the [original radar drawing](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/radar_chart.rs#L630-L689).
+Follow the [shared point plan](../../102-chart/plans/03-story.md#verify-point-highlights-across-the-gallery-2897).
+
+1. Select a spoke halfway between the center and its label.
+2. Check one temporary marker per product at the score. Keep the fixed Review Grades dots.
+3. Move from Performance to Reliability. Check both paths before the markers reach the new scores.
+4. Move outside the plot. Check the shrinking rings and the final plot without temporary markers.
+5. Repeat with reduced motion. Verify that the final frame appears immediately.

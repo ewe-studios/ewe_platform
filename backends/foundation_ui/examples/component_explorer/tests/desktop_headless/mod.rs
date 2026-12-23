@@ -63,7 +63,9 @@ mod collapsible;
 mod collection_viewports_integration;
 #[path = "../acceptance/workflows/collection_viewports/mod.rs"]
 mod collection_workflow;
+mod color_picker;
 mod combobox;
+mod command;
 #[path = "../acceptance/controls/datatable/mod.rs"]
 mod datatable;
 #[path = "../integration/panels/datatable_simulated_desktop.rs"]
@@ -78,6 +80,7 @@ mod detail_sidebar;
 mod dialog;
 #[path = "../integration/panels/dialog_simulated_desktop.rs"]
 mod dialog_integration;
+mod dropdown_button;
 #[path = "../acceptance/controls/editor/mod.rs"]
 mod editor;
 #[path = "../acceptance/controls/editor_diff/mod.rs"]
@@ -104,6 +107,7 @@ mod image_integration;
 mod input;
 #[path = "../integration/panels/input_simulated_desktop.rs"]
 mod input_integration;
+mod menu;
 #[path = "../acceptance/controls/message/mod.rs"]
 mod message;
 #[path = "../integration/panels/message_samples_simulated_desktop.rs"]

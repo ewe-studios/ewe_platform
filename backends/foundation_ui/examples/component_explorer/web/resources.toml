@@ -71,6 +71,13 @@ name = "explorer-media/ellipsis.svg"
 path = "explorer-media/ellipsis.svg"
 
 [[resource]]
+name = "explorer-media/trending-down.svg"
+path = "explorer-media/trending-down.svg"
+[[resource]]
+name = "explorer-media/trending-up.svg"
+path = "explorer-media/trending-up.svg"
+
+[[resource]]
 name = "explorer-media/file.svg"
 path = "explorer-media/file.svg"
 
@@ -237,3 +244,39 @@ path = "explorer-media/loader.svg"
 [[resource]]
 name = "explorer-media/loader-circle.svg"
 path = "explorer-media/loader-circle.svg"
+
+[[resource]]
+name = "explorer-media/frame.svg"
+path = "explorer-media/frame.svg"
+
+[[resource]]
+name = "explorer-media/user.svg"
+path = "explorer-media/user.svg"
+
+[[resource]]
+name = "explorer-media/circle-user.svg"
+path = "explorer-media/circle-user.svg"
+
+[[resource]]
+name = "explorer-media/copy.svg"
+path = "explorer-media/copy.svg"
+
+[[resource]]
+name = "explorer-media/github.svg"
+path = "explorer-media/github.svg"
+
+[[resource]]
+name = "explorer-media/delete.svg"
+path = "explorer-media/delete.svg"
+
+[[resource]]
+name = "explorer-media/layout-dashboard.svg"
+path = "explorer-media/layout-dashboard.svg"
+
+[[resource]]
+name = "explorer-media/square-terminal.svg"
+path = "explorer-media/square-terminal.svg"
+
+[[resource]]
+name = "explorer-media/external-link.svg"
+path = "explorer-media/external-link.svg"

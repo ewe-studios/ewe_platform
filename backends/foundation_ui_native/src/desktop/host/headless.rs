@@ -23,6 +23,21 @@ pub(super) type EditorLines = RefCell<BTreeMap<String, Vec<(usize, usize, gpui::
 pub(super) type FindButtons = Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>;
 
 impl HeadlessDesktop {
+    /// Count action requests sent by this surface, including requests that fail.
+    #[must_use]
+    pub fn action_count(&self) -> usize {
+        self.0.read(|surface, _| surface.action_count)
+    }
+
+    /// Hold the next successful action reply until the caller releases it.
+    ///
+    /// # Errors
+    /// A previous reply hold still awaits an action.
+    pub fn hold_next_reply(&mut self) -> Result<super::DesktopReplyHold, super::DesktopError> {
+        self.0
+            .update(|surface, _, _| super::control::arm_reply_hold(surface))
+    }
+
     /// Read the position of a Find button in the current frame.
     #[must_use]
     pub fn find_button(&self, label: &str) -> Option<Bounds<Pixels>> {
@@ -85,6 +100,13 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Return the opacity passed to the named text element in this frame.
+    #[must_use]
+    pub fn label_opacity(&self, name: &str) -> Option<f32> {
+        self.0
+            .read(|surface, _| surface.label_opacities.borrow().get(name).copied())
+    }
+
     /// Read the drawing width inside its reveal mask before the enclosing viewport clips it.
     #[must_use]
     pub fn plot_paint_width(&self, plot: &str) -> Option<Pixels> {
@@ -93,6 +115,18 @@ impl HeadlessDesktop {
             paints.iter().find_map(|((name, _), paint)| {
                 (name == plot && paint.color.is_some()).then_some(paint.paint_width)
             })
+        })
+    }
+
+    /// Read the stroke width in points from the last paint of a named path.
+    #[must_use]
+    pub fn plot_stroke_width(&self, plot: &str, mark: &str) -> Option<Pixels> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .map(|paint| paint.stroke)
         })
     }
 
@@ -120,12 +154,65 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Return the gradient angle in degrees and the two red, green, blue and alpha color stops.
+    #[must_use]
+    pub fn plot_mark_gradient(&self, plot: &str, mark: &str) -> Option<(f32, u32, u32)> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .and_then(|paint| paint.gradient)
+        })
+    }
+
     /// Read the named value selected on a chart.
     #[must_use]
     pub fn plot_guide_label(&self, plot: &str) -> Option<String> {
         self.0.read(|surface, _| {
             let choice = surface.plot_guides.get(plot)?;
             visible(surface, &choice.name)?.text().map(str::to_owned)
+        })
+    }
+
+    /// Shape a label at its requested size before clipping or spacing adjustments.
+    pub fn shape_plot_text(&mut self, text: &str, point_size: Pixels) -> gpui::ShapedLine {
+        self.0.update(|_, window, _| {
+            let run = gpui::TextRun {
+                len: text.len(),
+                font: window.text_style().font(),
+                color: gpui::black(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window
+                .text_system()
+                .shape_line(text.to_owned().into(), point_size, &[run], None)
+        })
+    }
+
+    /// Read the text painted at a named chart label after width fitting.
+    #[must_use]
+    pub fn painted_plot_label(&self, plot: &str, label: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), label.to_owned()))
+                .and_then(|mark| mark.tooltip.clone())
+        })
+    }
+
+    /// Read the tooltip that accompanies the guide in the last painted plot.
+    #[must_use]
+    pub fn painted_plot_tooltip(&self, plot: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), "$guide".into()))
+                .and_then(|mark| mark.tooltip.clone())
         })
     }
 
@@ -481,6 +568,22 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Read the explicit font weight for a named element in the current appearance.
+    #[must_use]
+    pub fn named_font_weight(&mut self, name: &str) -> Option<u16> {
+        self.0.update(|surface, window, _| {
+            let node = visible(surface, name)?;
+            super::super::style::value(
+                node,
+                &surface.utilities,
+                "font-weight",
+                surface.is_dark(window),
+            )?
+            .parse()
+            .ok()
+        })
+    }
+
     /// Read the horizontal padding utility for the named element and current appearance.
     #[must_use]
     pub fn named_horizontal_padding(&mut self, name: &str) -> Option<Pixels> {
@@ -511,6 +614,22 @@ impl HeadlessDesktop {
     pub fn named_input_placeholder(&self, name: &str) -> Option<String> {
         self.0
             .read(|surface, _| visible(surface, name)?.placeholder().map(str::to_owned))
+    }
+
+    /// Read a static label after the renderer wraps or shortens its text.
+    #[must_use]
+    pub fn named_label_layout(&self, name: &str) -> Option<gpui::TextLayout> {
+        self.named_bounds(name)?;
+        self.0
+            .read(|surface, _| surface.label_layouts.borrow().get(name).cloned())
+    }
+
+    /// Read the font that shapes the first run of a static label.
+    #[must_use]
+    pub fn named_label_font(&self, name: &str) -> Option<gpui::Font> {
+        let lines = self.named_label_layout(name)?.line_layouts();
+        let id = lines.first()?.unwrapped_layout.runs.first()?.font_id;
+        self.0.read(|_, cx| cx.text_system().get_font_for_id(id))
     }
 
     /// Return the text of a visible named element.
@@ -798,6 +917,50 @@ impl HeadlessDesktop {
     pub fn named_bounds(&self, name: &str) -> Option<Bounds<Pixels>> {
         self.0
             .read(|surface, _| surface.measured_bounds.borrow().get(name).copied())
+    }
+
+    /// Read buttons and editors in document order. Include controls without names.
+    /// Each pair contains the editor flag and the control label.
+    #[must_use]
+    pub fn displayed_controls(&self, root: &str) -> Vec<(bool, String)> {
+        fn visit(node: &DesktopNode, hovered: Option<u32>, controls: &mut Vec<(bool, String)>) {
+            use super::NodeKind;
+            for child in node.children() {
+                if child.is_hidden() || !super::interactive::shown(node, child, hovered) {
+                    continue;
+                }
+                let editor = child.is_text_field()
+                    || matches!(child.kind(), NodeKind::SLIDER | NodeKind::RANGE_SLIDER);
+                let button = matches!(
+                    child.kind(),
+                    NodeKind::BUTTON
+                        | NodeKind::TOOLBAR_BUTTON
+                        | NodeKind::CHECKMARK_BUTTON
+                        | NodeKind::DESTRUCTIVE_BUTTON
+                        | NodeKind::SUBMIT_BUTTON
+                        | NodeKind::CANCEL_BUTTON
+                        | NodeKind::TOGGLE_BUTTON
+                );
+                if editor || button || child.tap_action().is_some() {
+                    controls.push((
+                        editor,
+                        child
+                            .label()
+                            .or_else(|| child.text())
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ));
+                }
+                visit(child, hovered, controls);
+            }
+        }
+        self.0.read(|surface, _| {
+            let mut result = Vec::new();
+            if let Some(node) = visible(surface, root) {
+                visit(node, surface.hovered_group, &mut result);
+            }
+            result
+        })
     }
 
     /// List each displayed descendant and its nearest named ancestor in document order.

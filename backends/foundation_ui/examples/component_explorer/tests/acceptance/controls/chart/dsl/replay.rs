@@ -5,6 +5,7 @@ use std::time::Duration;
 
 pub(super) struct Playback {
     example: Example,
+    control: crate::chart::protocol::ReplayControl,
     before: ReplayFrame,
     current: Option<ReplayFrame>,
 }
@@ -15,6 +16,18 @@ impl<D: ChartPanel> GallerySteps<D> {
             .settle(example, motion)
             .expect("Settle the visible chart");
         let control = self.gallery.replay_control().expect("Find Replay");
+        self.playback = Some(Playback {
+            example,
+            control,
+            before,
+            current: None,
+        });
+    }
+    pub(in crate::chart) fn then_the_chart_is_ready_to_replay(&self) {
+        let state = self.playback.as_ref().expect("Read the settled plot");
+        let control = &state.control;
+        let before = &state.before;
+        let example = state.example;
         assert_eq!(control.label.as_deref(), Some("Replay"));
         assert_eq!(
             control.icon.as_deref(),
@@ -26,13 +39,8 @@ impl<D: ChartPanel> GallerySteps<D> {
             assert_eq!(before.columns.len(), 12);
             assert!(before.columns.iter().all(|n| n.abs() > 0.));
         }
-        self.playback = Some(Playback {
-            example,
-            before,
-            current: None,
-        });
     }
-    pub(in crate::chart) fn given_the_last_card_is_visible(&mut self) {
+    pub(in crate::chart) fn when_i_view_the_last_card(&mut self) {
         self.settle(
             Example::Annual(crate::chart::protocol::AnnualReport::Year2024),
             Motion::Normal,
@@ -57,11 +65,13 @@ impl<D: ChartPanel> GallerySteps<D> {
             assert!((after.bottom - 855.).abs() <= 2., "{after:?}");
         }
     }
-    pub(in crate::chart) fn given_both_statements_are_visible(&mut self) {
+    pub(in crate::chart) fn when_i_let_both_statements_settle(&mut self) {
         self.settle(
             Example::Annual(crate::chart::protocol::AnnualReport::Year2025),
             Motion::Normal,
         );
+    }
+    pub(in crate::chart) fn then_both_statements_are_complete(&self) {
         let reports = &self
             .playback
             .as_ref()
@@ -92,8 +102,10 @@ impl<D: ChartPanel> GallerySteps<D> {
             assert!((after.revealed - fraction).abs() < 0.002, "{after:?}");
         }
     }
-    pub(in crate::chart) fn given_signups_and_devices_have_settled(&mut self) {
+    pub(in crate::chart) fn when_i_let_signups_and_devices_settle(&mut self) {
         self.settle(Example::RoundedBar, Motion::Normal);
+    }
+    pub(in crate::chart) fn then_signups_and_all_device_segments_are_visible(&self) {
         let frame = &self.playback.as_ref().unwrap().before;
         assert_eq!(
             frame.device_row_offset,
@@ -104,8 +116,10 @@ impl<D: ChartPanel> GallerySteps<D> {
         assert!(frame.stack.iter().all(|height| *height > 0.));
         assert!(frame.summary.contains("Jan: 437"));
     }
-    pub(in crate::chart) fn given_revenue_with_reduced_motion(&mut self) {
+    pub(in crate::chart) fn when_i_view_revenue_with_reduced_motion(&mut self) {
         self.settle(Example::Bar, Motion::Reduced);
+    }
+    pub(in crate::chart) fn then_january_revenue_is_visible(&self) {
         assert!(self
             .playback
             .as_ref()
@@ -114,7 +128,7 @@ impl<D: ChartPanel> GallerySteps<D> {
             .summary
             .contains("Jan: 38400"));
     }
-    pub(in crate::chart) fn given_cash_flow_has_settled(&mut self) {
+    pub(in crate::chart) fn when_i_let_cash_flow_settle(&mut self) {
         self.settle(Example::NegativeBar, Motion::Normal);
     }
     pub(in crate::chart) fn when_i_choose_replay(&mut self) {
