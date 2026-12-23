@@ -18,3 +18,13 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Shared menu comparison
+
+Use the [feature](../features/03-story.md) and [Kit source](../research/01-source.md).
+The [Menu image](../../../design/explorer-review/reference/light/43-menu.jpg) shows the triggers. Use the source for open states.
+Choose Rename once. Verify dismissal and the selected action.
+Move down from Item 4 to Item 0. Check that the caption still reads “Total 100 items”.
+Check reverse movement, disabled rows, labels and separators. Check submenu movement on both sides of the parent.
+Record separate local and signed server results.
+Keep setup, input and measurements in the driver. Use explicit Given, When and Then steps.

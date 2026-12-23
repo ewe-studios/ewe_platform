@@ -26,6 +26,7 @@ pub use dialog::Dialog;
 pub use picture::Picture;
 
 pub mod charts;
+pub mod diff;
 pub mod dock;
 pub mod editor;
 pub mod editor_diff;

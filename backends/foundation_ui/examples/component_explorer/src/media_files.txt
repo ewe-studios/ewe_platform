@@ -19,6 +19,7 @@ layout-dashboard.svg
 square-terminal.svg
 check.svg
 checkbox-minus.svg
+copy.svg
 sun.svg
 asterisk.svg
 sdk.svg

@@ -115,3 +115,6 @@ mod slider_gesture;
 
 #[cfg(feature = "components")]
 mod desktop_layout;
+
+#[cfg(feature = "components")]
+mod grouped_table;
