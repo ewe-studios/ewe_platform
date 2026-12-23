@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 36,
+  "revision": 40,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -206,6 +206,35 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "js_dedup": {
+      "name": "js_dedup",
+      "record": "workers/js_dedup.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Remove named-elements.js from foundation_inspect/js, eliminate duplicate runtimes/inspection/*.js copies via foundation_inspect embedded-js, and verify foundation_wasm_jsruntime, foundation_wasm_ui, and foundation_inspect.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "749331c3-ed03-4c81-9a2b-3f57ab91a263",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -220,9 +249,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 17,
-    "last_event": 10,
-    "reviewed_through": 10,
+    "sequence": 19,
+    "last_event": 11,
+    "reviewed_through": 11,
     "remaining_work": "ready",
     "events": []
   },
@@ -233,7 +262,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 8,
+    "revision": 9,
     "resume_required": true,
     "pending": false,
     "history": [],

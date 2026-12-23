@@ -1,5 +1,7 @@
 //! Deterministic checks over recorded interface observations.
 
+#[cfg(feature = "embedded-js")]
+pub mod embedded;
 pub mod shared;
 pub mod window;
 

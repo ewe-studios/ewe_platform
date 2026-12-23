@@ -13,22 +13,23 @@ autotests = false
 crate-type = ["rlib", "cdylib"]
 
 [features]
-browser-tests = ["dep:foundation_browser", "dep:tempfile"]
+browser-tests = []
+embedded-js = []
 wasm = ["dep:foundation_wasm"]
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_browser = { workspace = true, optional = true }
-tempfile = { workspace = true, optional = true }
-
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", optional = true, features = ["web"] }
 
 [dev-dependencies]
 ewe_specs = "0.4.0"
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_browser = { workspace = true }
+tempfile = { workspace = true }
 
 [[test]]
 name = "acceptance"

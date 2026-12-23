@@ -39,3 +39,7 @@ Owner confirms Option 1 boundary: keep foundation_inspect strictly rules and obs
 ## 8 · active
 
 Accepted move_driver_to_ui. Committing boundary move and awaiting js_dedup_audit.
+
+## 9 · active
+
+Owner confirmed keeping @ewe-studios/foundation-inspect in foundation_inspect/js as single source without named-elements.js or duplicate copies. Committing js_dedup.

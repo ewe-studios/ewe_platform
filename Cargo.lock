@@ -8561,6 +8561,7 @@ dependencies = [
 name = "foundation_wasm_jsruntime"
 version = "0.0.1"
 dependencies = [
+ "foundation_inspect",
  "foundation_macros",
  "foundation_nostd",
  "foundation_wasm",
