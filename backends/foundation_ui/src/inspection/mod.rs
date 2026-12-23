@@ -1,6 +1,7 @@
 //! Shared inspection handler, bounded in-process channel, and private session transport.
 
 pub mod channel;
+pub mod driver;
 pub mod transport;
 
 use core::future::Future;
@@ -9,7 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use foundation_inspect::shared::Snapshot;
 
 pub use channel::{in_process_session, InProcessSession, InProcessSessionRunner};
-pub use foundation_inspect::driver::*;
+pub use driver::*;
 #[cfg(unix)]
 pub use transport::{external_unix_session, serve_unix_session};
 pub use transport::{

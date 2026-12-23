@@ -3,10 +3,9 @@
 use core::fmt;
 use core::future::Future;
 
+use foundation_inspect::shared::Snapshot;
+use foundation_inspect::window::{Bounds, CaptureScope, CoordinateSpace, Fact, WindowSource};
 use serde::{Deserialize, Serialize};
-
-use crate::shared::Snapshot;
-use crate::window::{Bounds, CaptureScope, CoordinateSpace, Fact, WindowSource};
 
 /// The inspection driver protocol version understood by this crate.
 pub const PROTOCOL_VERSION: u32 = 1;

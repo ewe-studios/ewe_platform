@@ -8,13 +8,13 @@ use std::io::{self, BufRead, Write};
 use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
 
-use foundation_inspect::driver::{
-    ActionReceipt, Capabilities, ControlTree, DriverError, DriverLimits, InspectionSession,
-    ObservationRequest, Scope, TargetedAction,
-};
 use foundation_inspect::shared::Snapshot;
 use serde::{Deserialize, Serialize};
 
+use crate::inspection::driver::{
+    ActionReceipt, Capabilities, ControlTree, DriverError, DriverLimits, InspectionSession,
+    ObservationRequest, Scope, TargetedAction,
+};
 use crate::inspection::{InspectionBackend, SharedInspectionHandler};
 
 /// Typed request frame sent over the private external session transport.

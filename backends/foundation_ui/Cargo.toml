@@ -99,6 +99,11 @@ path = "tests/gpui_inspection/mod.rs"
 required-features = ["gpui-inspection"]
 
 [[test]]
+name = "driver_contract"
+path = "tests/driver_contract/mod.rs"
+required-features = ["inspection-driver"]
+
+[[test]]
 name = "driver_handler"
 path = "tests/driver_handler/mod.rs"
 required-features = ["inspection-driver"]

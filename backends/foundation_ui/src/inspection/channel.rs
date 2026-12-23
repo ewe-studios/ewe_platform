@@ -6,12 +6,12 @@ use core::task::{Context, Poll, Waker};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use foundation_inspect::driver::{
+use foundation_inspect::shared::Snapshot;
+
+use crate::inspection::driver::{
     ActionReceipt, Capabilities, ControlTree, DriverError, InspectionSession, ObservationRequest,
     Scope, TargetedAction,
 };
-use foundation_inspect::shared::Snapshot;
-
 use crate::inspection::{InspectionBackend, SharedInspectionHandler};
 
 enum SendError {

@@ -2,16 +2,16 @@ use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
-use foundation_inspect::driver::{
+use foundation_inspect::shared::{Snapshot, SNAPSHOT_VERSION};
+use foundation_inspect::window::{
+    Bounds, CaptureScope, CoordinateSpace, Fact, Unavailable, WindowSource,
+};
+use foundation_ui::inspection::{
     has_inspection_driver_flag, resolve_activation, ActionInput, ActionReceipt, ActionTarget,
     ActivationOutcome, Capabilities, ControlAction, ControlHandle, ControlNode, ControlRole,
     ControlState, ControlTree, DriverActivation, DriverError, DriverLimits, EvidenceFamily,
     InspectionSession, KeyModifier, ObservationRequest, Scope, SemanticMismatchKind, SessionId,
     TargetedAction, ViewRevision, INSPECTION_DRIVER_FLAG, PROTOCOL_VERSION,
-};
-use foundation_inspect::shared::{Snapshot, SNAPSHOT_VERSION};
-use foundation_inspect::window::{
-    Bounds, CaptureScope, CoordinateSpace, Fact, Unavailable, WindowSource,
 };
 
 fn sample_handle(session: &str, window: &str, revision: u64, control_id: &str) -> ControlHandle {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 31,
+  "revision": 36,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -177,6 +177,35 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "move_driver_to_ui": {
+      "name": "move_driver_to_ui",
+      "record": "workers/move_driver_to_ui.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Move driver.rs and driver_contract tests from foundation_inspect into foundation_ui::inspection and verify both crates pass tests, clippy, and fmt.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "ae2de31e-7dfb-4cdc-b0cd-45f35a3d4346",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -191,9 +220,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 15,
-    "last_event": 9,
-    "reviewed_through": 9,
+    "sequence": 17,
+    "last_event": 10,
+    "reviewed_through": 10,
     "remaining_work": "ready",
     "events": []
   },
@@ -204,7 +233,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 6,
+    "revision": 8,
     "resume_required": true,
     "pending": false,
     "history": [],

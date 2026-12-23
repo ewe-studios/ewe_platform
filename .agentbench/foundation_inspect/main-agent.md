@@ -31,3 +31,11 @@ All three workers (ios_export_2164, browser_ax, driver_handler) finished writing
 ## 6 · active
 
 Verified and pushed browser_ax (0acf97aa5), ios_export_2164 (d59f0ba17), and committing driver_handler Unit 2 next. Awaiting owner confirmation on Story 02-09 breakdown before writing new stories.
+
+## 7 · active
+
+Owner confirms Option 1 boundary: keep foundation_inspect strictly rules and observation types, move driver.rs to foundation_ui::inspection, and move runtime-only named-elements.js to foundation_wasm_jsruntime while deduplicating JS files.
+
+## 8 · active
+
+Accepted move_driver_to_ui. Committing boundary move and awaiting js_dedup_audit.
