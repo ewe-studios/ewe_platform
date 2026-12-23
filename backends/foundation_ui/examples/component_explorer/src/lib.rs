@@ -13,8 +13,6 @@ pub mod desktop_assets;
 mod document;
 mod interrupt;
 pub mod language;
-#[cfg(feature = "desktop")]
-mod media_files;
 mod message;
 mod order;
 mod panels;

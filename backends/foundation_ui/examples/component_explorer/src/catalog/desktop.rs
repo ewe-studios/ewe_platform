@@ -106,7 +106,8 @@ impl<const SERVER: bool> RenderPlatform for ToggleTheme<SERVER> {
             let render = super::render_context(ctx, state);
             state
                 .mounted_view()?
-                .refresh(&render, ctx.receiver(), &view, &["component-catalog"])
+                .refresh(&render, ctx.receiver(), &view, &["component-catalog"])?;
+            super::app_menu_bar::refresh::<SERVER>(ctx, state)
         })?
     }
 }

@@ -243,6 +243,23 @@ impl DesktopView {
             .then_some((reference, input))
     }
 
+    /// Project the mounted `AppMenuBar`, if present, into GPUI system menus.
+    #[must_use]
+    pub fn app_menu_bar_menus(&self) -> Option<Vec<gpui::Menu>> {
+        let bar = find_by_class(&self.0, "app-menu-bar")?;
+        let mut menus = Vec::new();
+        collect_app_bar_menus(bar, &mut menus);
+        Some(menus)
+    }
+
+    /// Resolve a keyboard shortcut token (such as `"primary-o"`) from the mounted `AppMenuBar`.
+    #[must_use]
+    pub(super) fn app_menu_shortcut_action(&self, stroke: &str) -> Option<(&str, EventInput)> {
+        let bar = find_by_class(&self.0, "app-menu-bar")?;
+        let class = format!("menu-shortcut-{stroke}");
+        find_enabled_shortcut(bar, &class)
+    }
+
     pub(crate) fn region_instance(&self, name: &str) -> Option<Arc<()>> {
         let path = find_path(&self.0, &Selector::Named(name.to_owned()))?;
         let node = path
@@ -1501,4 +1518,100 @@ impl DesktopNode {
     pub fn children(&self) -> &[Self] {
         &self.children
     }
+}
+
+fn has_token(node: &DesktopNode, token: &str) -> bool {
+    node.classes()
+        .split_ascii_whitespace()
+        .any(|class| class == token)
+}
+
+fn find_by_class<'a>(node: &'a DesktopNode, class: &str) -> Option<&'a DesktopNode> {
+    if has_token(node, class) {
+        return Some(node);
+    }
+    node.children()
+        .iter()
+        .find_map(|child| find_by_class(child, class))
+}
+
+fn collect_app_bar_menus(node: &DesktopNode, out: &mut Vec<gpui::Menu>) {
+    if has_token(node, "app-menu-group") {
+        out.push(project_menu_node(node));
+        return;
+    }
+    for child in node.children() {
+        collect_app_bar_menus(child, out);
+    }
+}
+
+fn project_menu_node(node: &DesktopNode) -> gpui::Menu {
+    let trigger = node
+        .children()
+        .first()
+        .filter(|child| has_token(child, "menu-trigger"));
+    let title = node
+        .label()
+        .or_else(|| trigger.and_then(DesktopNode::text))
+        .unwrap_or_default()
+        .to_owned();
+    let entries = node
+        .children()
+        .iter()
+        .find(|child| has_token(child, "menu-entries"));
+    let disabled = !node.is_enabled()
+        || trigger.is_some_and(|button| !button.is_enabled())
+        || entries.is_none_or(|container| container.children().is_empty());
+    let items = entries.map_or_else(Vec::new, |container| {
+        container
+            .children()
+            .iter()
+            .filter_map(project_menu_entry)
+            .collect()
+    });
+    gpui::Menu::new(title).disabled(disabled).items(items)
+}
+
+fn project_menu_entry(node: &DesktopNode) -> Option<gpui::MenuItem> {
+    if has_token(node, "menu-separator") {
+        return Some(gpui::MenuItem::separator());
+    }
+    if has_token(node, "menu") {
+        return Some(gpui::MenuItem::submenu(project_menu_node(node)));
+    }
+    if has_token(node, "menu-item") {
+        let label = node
+            .text()
+            .or_else(|| node.label())
+            .unwrap_or_default()
+            .to_owned();
+        let name = node.name().unwrap_or_default().to_owned();
+        let (reference, value) = match node.tap_action() {
+            Some((action, input)) => (action.to_owned(), input.value),
+            None => (
+                String::new(),
+                node.value().unwrap_or_default().to_owned(),
+            ),
+        };
+        return Some(
+            gpui::MenuItem::action(label, NativeMenuCommand::new(name, reference, value))
+                .checked(node.tab_selected().unwrap_or(false))
+                .disabled(!node.is_enabled()),
+        );
+    }
+    None
+}
+
+fn find_enabled_shortcut<'a>(
+    node: &'a DesktopNode,
+    class: &str,
+) -> Option<(&'a str, EventInput)> {
+    if has_token(node, "menu-item") && has_token(node, class) {
+        if let Some(action) = node.tap_action() {
+            return Some(action);
+        }
+    }
+    node.children()
+        .iter()
+        .find_map(|child| find_enabled_shortcut(child, class))
 }

@@ -12,6 +12,7 @@ description = "Shared user interface component rules and platform adapters."
 [features]
 default = []
 components = ["dep:foundation_ui_traits"]
+stories = ["components", "dep:foundation_macros", "dep:foundation_nostd"]
 web = ["dep:foundation_signals", "dep:foundation_ui_traits", "dep:foundation_ui_wire", "dep:foundation_wasm_ui"]
 gpui = ["dep:gpui"]
 gpui-inspection = [
@@ -32,6 +33,8 @@ gpui-inspection = [
 
 [dependencies]
 libm.workspace = true
+foundation_macros = { workspace = true, optional = true }
+foundation_nostd = { path = "../foundation_nostd", version = "0.0.10", optional = true }
 # The browser adapter uses the single-threaded signal runtime without the standard library.
 foundation_signals = { path = "../foundation_signals", version = "0.0.8", default-features = false, features = ["single_threaded"], optional = true }
 foundation_ui_traits = { workspace = true, optional = true }

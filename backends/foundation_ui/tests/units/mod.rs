@@ -6,4 +6,8 @@ mod bubble;
 mod diff;
 mod input;
 #[cfg(feature = "components")]
+mod primitives;
+#[cfg(feature = "stories")]
+mod stories;
+#[cfg(feature = "components")]
 mod tree;

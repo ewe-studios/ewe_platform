@@ -31,6 +31,7 @@ pub struct Checkbox {
     action: Cow<'static, str>,
     attach_state: bool,
     size: Option<CheckboxSize>,
+    visible_label: bool,
 }
 
 impl Checkbox {
@@ -55,6 +56,7 @@ impl Checkbox {
             action: action.into(),
             attach_state: false,
             size: None,
+            visible_label: false,
         }
     }
 
@@ -62,6 +64,13 @@ impl Checkbox {
     #[must_use]
     pub fn with_size(mut self, size: CheckboxSize) -> Self {
         self.size = Some(size);
+        self
+    }
+
+    /// Display the accessible label as visible text inside the checkbox element.
+    #[must_use]
+    pub const fn with_visible_label(mut self) -> Self {
+        self.visible_label = true;
         self
     }
 
@@ -116,7 +125,13 @@ impl Checkbox {
         if enabled {
             attributes.push(("ewe:on:change".into(), self.action.clone().into()));
         }
-        Html::view_element("Checkbox", attributes, self.attach_state && enabled)
+        let mut node = Html::view_element("Checkbox", attributes, self.attach_state && enabled);
+        if self.visible_label {
+            let mut label = Html::new();
+            label.text = Some(self.accessibility_label.clone());
+            node.children.push(label);
+        }
+        node
     }
 }
 

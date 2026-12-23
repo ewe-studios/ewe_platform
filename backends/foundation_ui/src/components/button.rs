@@ -16,6 +16,7 @@ pub struct Button {
     selected: Option<bool>,
     value: Option<HtmlText>,
     attach_state: bool,
+    cancel: bool,
 }
 
 impl Button {
@@ -35,6 +36,16 @@ impl Button {
         }
     }
 
+    /// Create a named cancel button that renders as a `CancelButton` element.
+    #[must_use]
+    pub fn cancel(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self::new(name, label, action).as_cancel()
+    }
+
     /// Create a button that can receive focus without sending an action or view state.
     #[must_use]
     pub fn passive(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
@@ -46,6 +57,7 @@ impl Button {
             selected: None,
             value: None,
             attach_state: false,
+            cancel: false,
         }
     }
 
@@ -54,6 +66,10 @@ impl Button {
     pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
         self.utility_classes = Some(classes.into());
         self
+    }
+
+    pub(super) fn name(&self) -> &str {
+        &self.name
     }
 
     pub(super) fn append_class(mut self, class: &'static str) -> Self {
@@ -76,6 +92,13 @@ impl Button {
     #[must_use]
     pub fn as_link(self, key: impl Into<HtmlText>) -> Self {
         self.append_class("external-link").with_value(key)
+    }
+
+    /// Render this button as a `CancelButton` element without changing its wire contract.
+    #[must_use]
+    pub const fn as_cancel(mut self) -> Self {
+        self.cancel = true;
+        self
     }
 
     /// Send the caller-owned value with the activation action.
@@ -118,8 +141,13 @@ impl Button {
         if let Some(action) = action {
             attributes.push(("ewe:on:tap".into(), action.clone().into()));
         }
+        let tag = if self.cancel {
+            "CancelButton"
+        } else {
+            "Button"
+        };
         let mut button =
-            Html::view_element("Button", attributes, self.attach_state && action.is_some());
+            Html::view_element(tag, attributes, self.attach_state && action.is_some());
         let mut text = Html::new();
         text.text = Some(self.label.clone());
         button.children.push(text);
@@ -132,6 +160,49 @@ impl Button {
     pub fn render_with_content(&self, content: Html, enabled: bool) -> Html {
         let button = self.clone().append_class("button-with-content-trigger");
         button_content_layout(button.render(enabled), content)
+    }
+}
+
+/// A named dismiss button that renders the `CancelButton` wire element.
+#[derive(Clone, Debug)]
+pub struct CancelButton(Button);
+
+impl CancelButton {
+    /// Create a named cancel button with a label and activation action.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self(Button::cancel(name, label, action))
+    }
+
+    /// Apply caller-owned utility classes to the cancel button on supported hosts.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.0 = self.0.with_utility_classes(classes);
+        self
+    }
+
+    /// Send the caller-owned value with the activation action.
+    #[must_use]
+    pub fn with_value(mut self, value: impl Into<HtmlText>) -> Self {
+        self.0 = self.0.with_value(value);
+        self
+    }
+
+    /// Attach signed view state to the activation action.
+    #[must_use]
+    pub fn with_action_state(mut self) -> Self {
+        self.0 = self.0.with_action_state();
+        self
+    }
+
+    /// Render the `CancelButton` element and enable activation when `enabled` is true.
+    #[must_use]
+    pub fn render(&self, enabled: bool) -> Html {
+        self.0.render(enabled)
     }
 }
 

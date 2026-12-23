@@ -6,8 +6,6 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use crate::shared::ui_base::RADIO_GROUP_CLASS;
 
-use super::Button;
-
 /// Set the indicator and label size for a radio option.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RadioSize {
@@ -127,12 +125,64 @@ impl Radio {
     }
 }
 
+/// Set the size for a toggle command. Medium keeps the default host size.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ToggleSize {
+    /// The smallest toggle size.
+    XSmall,
+    /// One step below medium.
+    Small,
+    /// The default toggle size.
+    #[default]
+    Medium,
+    /// One step above medium.
+    Large,
+}
+
+impl ToggleSize {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "toggle-xsmall",
+            Self::Small => "toggle-small",
+            Self::Medium => "toggle-medium",
+            Self::Large => "toggle-large",
+        }
+    }
+}
+
+/// Set the visual treatment for a toggle command.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ToggleVariant {
+    /// The standard toggle appearance.
+    #[default]
+    Default,
+    /// A minimal toggle with no resting border.
+    Ghost,
+    /// A toggle with an explicit border outline.
+    Outline,
+}
+
+impl ToggleVariant {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Default => "toggle-default",
+            Self::Ghost => "toggle-ghost",
+            Self::Outline => "toggle-outline",
+        }
+    }
+}
+
 /// A command with a persistent pressed state.
 #[derive(Clone, Debug)]
 pub struct Toggle {
     name: Cow<'static, str>,
     label: HtmlText,
+    text: Option<HtmlText>,
     action: Cow<'static, str>,
+    size: Option<ToggleSize>,
+    variant: Option<ToggleVariant>,
+    utility_classes: Option<Cow<'static, str>>,
+    attach_state: bool,
 }
 
 impl Toggle {
@@ -146,8 +196,48 @@ impl Toggle {
         Self {
             name: name.into(),
             label: label.into(),
+            text: None,
             action: action.into(),
+            size: None,
+            variant: None,
+            utility_classes: None,
+            attach_state: false,
         }
+    }
+
+    /// Set the visible text separately from the accessible name.
+    #[must_use]
+    pub fn with_text(mut self, text: impl Into<HtmlText>) -> Self {
+        self.text = Some(text.into());
+        self
+    }
+
+    /// Set the toggle size without changing its label or pressed state.
+    #[must_use]
+    pub const fn with_size(mut self, size: ToggleSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Set the toggle visual treatment.
+    #[must_use]
+    pub const fn with_variant(mut self, variant: ToggleVariant) -> Self {
+        self.variant = Some(variant);
+        self
+    }
+
+    /// Append caller-owned utility classes after the toggle classes.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Attach the receiving view state to toggle requests.
+    #[must_use]
+    pub fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
+        self
     }
 
     /// Expose the current pressed value and the action that requests its inverse.
@@ -165,10 +255,29 @@ impl Toggle {
                 if enabled { "true" } else { "false" }.into(),
             ),
         ];
+        let mut classes = Vec::new();
+        if let Some(size) = self.size {
+            classes.push(size.class());
+        }
+        if let Some(variant) = self.variant {
+            classes.push(variant.class());
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(extra);
+        }
+        if !classes.is_empty() {
+            props.push(("class".into(), classes.join(" ").into()));
+        }
         if enabled {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
-        Html::view_element("ToggleButton", props, false)
+        let mut control = Html::view_element("ToggleButton", props, self.attach_state && enabled);
+        control.text = self.text.clone();
+        control
     }
 }
 
@@ -306,53 +415,6 @@ fn choice_group(name: Cow<'static, str>, label: &HtmlText, vertical: bool) -> Ht
         ],
         false,
     )
-}
-
-/// A named toolbar whose commands keep their own identities and enabled states.
-#[derive(Clone, Debug)]
-pub struct Toolbar {
-    name: Cow<'static, str>,
-    label: HtmlText,
-    commands: Vec<(Button, bool)>,
-}
-
-impl Toolbar {
-    /// Set the accessible name of the command group.
-    #[must_use]
-    pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
-        Self {
-            name: name.into(),
-            label: label.into(),
-            commands: Vec::new(),
-        }
-    }
-
-    /// Add a named command with its own availability.
-    #[must_use]
-    pub fn with_command(mut self, button: Button, enabled: bool) -> Self {
-        self.commands.push((button, enabled));
-        self
-    }
-
-    /// Render a toolbar and keep the caller's command order.
-    #[must_use]
-    pub fn render(&self) -> Html {
-        let mut toolbar = Html::view_element(
-            "Toolbar",
-            vec![
-                ("id".into(), self.name.clone().into()),
-                ("a11y_label".into(), self.label.clone()),
-                ("axis".into(), "horizontal".into()),
-            ],
-            false,
-        );
-        toolbar.children.extend(
-            self.commands
-                .iter()
-                .map(|(button, enabled)| button.render(*enabled)),
-        );
-        toolbar
-    }
 }
 
 /// A controlled group of named radio options with one shared tab stop.
