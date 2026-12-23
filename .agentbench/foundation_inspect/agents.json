@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 28,
+  "revision": 29,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -39,9 +39,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Fix issue #2164 by exporting iOS inspection JSON reports in foundation_ui_native ios driver and adding unit tests.",
-      "status": "active",
-      "revision": 2,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -191,8 +191,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 13,
-    "last_event": 7,
+    "sequence": 14,
+    "last_event": 8,
     "reviewed_through": 6,
     "remaining_work": "unknown",
     "events": [
@@ -202,6 +202,14 @@
         "status": "completed",
         "record": ".agentbench/foundation_inspect/workers/browser_ax.md",
         "outcome": "cargo test -p foundation_browser (27 passed), PRIMAL_TEST_HEADFUL=0 --features browser-tests --test accessibility (5 passed), clippy -D warnings (0 warnings), fmt --check (pass).",
+        "revision": 3
+      },
+      {
+        "number": 8,
+        "name": "ios_export_2164",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/ios_export_2164.md",
+        "outcome": "ios_simulator_tests (6 passed), inspection_spec --no-run (pass), clippy -D warnings (0 warnings).",
         "revision": 3
       }
     ]

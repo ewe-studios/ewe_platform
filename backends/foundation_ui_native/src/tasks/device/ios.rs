@@ -177,6 +177,38 @@ impl Simulator {
         Ok(attachment.clone())
     }
 
+    /// Export each named attachment from an Xcode result bundle into `output`.
+    ///
+    /// Each entry maps one destination file name to one attachment filter.
+    /// Every filter must match one attachment.
+    ///
+    /// # Errors
+    /// Returns a directory, tool, copy, or attachment count error.
+    pub async fn export_named_attachments(
+        &self,
+        staging: &Path,
+        result: &Path,
+        output: &Path,
+        exports: &[(&str, &str)],
+    ) -> Result<Vec<PathBuf>, TaskError> {
+        let output_dir = output.to_path_buf();
+        blocking::unblock(move || fs::create_dir_all(output_dir))
+            .await
+            .map_err(TaskError::operation)?;
+        let mut retained = Vec::with_capacity(exports.len());
+        for &(name, filter) in exports {
+            let directory = staging.join(format!("export-{name}"));
+            let attachment = self.export_attachment(&directory, result, filter).await?;
+            let destination = output.join(name);
+            let copy_target = destination.clone();
+            blocking::unblock(move || fs::copy(attachment, copy_target))
+                .await
+                .map_err(TaskError::operation)?;
+            retained.push(destination);
+        }
+        Ok(retained)
+    }
+
     fn apple_command(&self, program: &str) -> Result<ProcessCommand, TaskError> {
         let environment = self.ctx.require::<NativeBuildEnv>()?;
         Ok(environment.with_apple_environment(ProcessCommand::new(program)))

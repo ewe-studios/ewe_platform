@@ -9,7 +9,7 @@ use foundation_inspect::window::{
     Capture, CaptureScope, CoordinateSpace, WindowFacts, WindowReport, WindowSource,
 };
 
-/// Read the text that an XCTest observation attached.
+/// Read the text that an `XCTest` observation attached.
 ///
 /// # Errors
 /// Returns the file read error.
@@ -88,7 +88,7 @@ pub fn classify_border_color<T: Copy>(actual: [u8; 3], expected: &[(T, [u8; 3])]
 pub enum Device {
     /// Android accessibility with an optional display capture.
     Android,
-    /// XCTest with an optional capture of its selected window.
+    /// `XCTest` with an optional capture of its selected window.
     Ios,
 }
 
