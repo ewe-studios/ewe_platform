@@ -285,6 +285,14 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/ellipsis.svg"),
     ),
     (
+        "/explorer-media/trending-down.svg",
+        include_bytes!("../web/explorer-media/trending-down.svg"),
+    ),
+    (
+        "/explorer-media/trending-up.svg",
+        include_bytes!("../web/explorer-media/trending-up.svg"),
+    ),
+    (
         "/explorer-media/file.svg",
         include_bytes!("../web/explorer-media/file.svg"),
     ),

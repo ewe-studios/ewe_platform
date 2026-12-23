@@ -774,10 +774,12 @@ fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
 }
 
 fn desktop_description(panel: &panels::Panel, render: &Context) -> std::borrow::Cow<'static, str> {
-    if panel.key == "Checkbox" {
-        foundation_i18n::text!(render.inner(), "Select one or more independent options.")
-    } else {
-        panel.description(render.inner())
+    match panel.key {
+        "Chart" => foundation_i18n::text!(render.inner(), "Beautiful Charts & Graphs."),
+        "Checkbox" => {
+            foundation_i18n::text!(render.inner(), "Select one or more independent options.")
+        }
+        _ => panel.description(render.inner()),
     }
 }
 

@@ -16,6 +16,11 @@ use crate::document::{input_error, with_state, Document};
 use super::Site;
 
 pub(super) fn with_class(mut node: Html, classes: &str) -> Html {
+    add_classes(&mut node, classes);
+    node
+}
+
+pub(super) fn add_classes(node: &mut Html, classes: &str) {
     if let Some((_, current)) = node
         .attributes
         .iter_mut()
@@ -26,7 +31,6 @@ pub(super) fn with_class(mut node: Html, classes: &str) -> Html {
         node.attributes
             .push(("class".into(), classes.to_owned().into()));
     }
-    node
 }
 
 pub(super) enum Update {

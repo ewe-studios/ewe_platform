@@ -1,0 +1,5 @@
+period	mode	crop_digest_prefix	column_1_pt	column_2_pt	column_3_pt	column_4_pt	column_5_pt
+2025	wide-local	63e61dfbb9141c3	-0.625	-0.5	-0.625	0.0	-0.5
+2025	wide-server	63e61dfbb9141c3	-0.625	-0.5	-0.625	0.0	-0.5
+2024	wide-local	0ce7b09c6f036d5	-0.875	-0.5	-0.875	-0.25	-0.5
+2024	wide-server	0ce7b09c6f036d5	-0.875	-0.5	-0.875	-0.25	-0.5

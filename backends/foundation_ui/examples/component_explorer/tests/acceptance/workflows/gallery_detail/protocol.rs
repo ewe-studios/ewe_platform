@@ -50,7 +50,16 @@ pub(crate) enum Action {
 #[derive(Debug)]
 pub(crate) struct InputRejected;
 
+pub(crate) enum AfterTyping {
+    Stay,
+    Tab,
+    Clear,
+}
+
 pub(crate) trait GalleryDetailPanel {
+    async fn rapid_search(&mut self, query: &str, finish: AfterTyping)
+        -> Result<(), InputRejected>;
+    async fn has_card(&mut self, name: &str) -> bool;
     async fn act(&mut self, action: Action) -> Result<(), InputRejected>;
     async fn is_shown(&mut self, target: Target) -> bool;
     async fn has_focus(&mut self, target: Target) -> bool;

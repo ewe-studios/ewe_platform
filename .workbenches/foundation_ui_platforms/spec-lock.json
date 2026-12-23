@@ -345,9 +345,9 @@
     },
     {
       "path": ".workbenches/foundation_ui_platforms/stories/102-chart/STORY.md",
-      "commit": "3f397c0d60b8b6748af773b6775d36e64d1af85c",
-      "blob": "9b35c9bcfd3cace14ead973f26fafbf11d7eaee0",
-      "sha256": "b4dcb80269558829e28c1b69a5d8606d9b6cec0652cdcfa6dac6805226e4ad14"
+      "commit": "4ec981907373f39808ab4976988ab4fa375e22d0",
+      "blob": "93440f1661777276b2ae1a6db1a6199c18aaffdf",
+      "sha256": "389fb3e698cdba02b1672ff7170ec997696bc375f3018c38fcf8f43debf8c189"
     },
     {
       "path": ".workbenches/foundation_ui_platforms/stories/102-chart/checks/02-visual-reference/references.tsv",
@@ -369,9 +369,9 @@
     },
     {
       "path": ".workbenches/foundation_ui_platforms/stories/102-chart/features/03-story.md",
-      "commit": "3f397c0d60b8b6748af773b6775d36e64d1af85c",
-      "blob": "da57793059740a253d8e37a10a82299f5fbbeec2",
-      "sha256": "96e3be19a70d4056a42e52bbdbbad32c4365ea903e96158d7707561c26fadce6"
+      "commit": "4ec981907373f39808ab4976988ab4fa375e22d0",
+      "blob": "8bbea7104b71736ce627e105d3b49ca2cd83fe51",
+      "sha256": "158dc938a9e68d20a462f3bb9c261fccda5e39839eedc70f32dc11995aa7861f"
     },
     {
       "path": ".workbenches/foundation_ui_platforms/stories/103-icon/STORY.md",

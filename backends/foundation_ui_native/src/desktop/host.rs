@@ -48,6 +48,7 @@ mod push;
 mod rich_label;
 mod route_history;
 mod scrollbar;
+mod search;
 mod selectable_text;
 mod slider;
 mod tabs_focus;
@@ -767,6 +768,8 @@ struct Surface {
     #[cfg(feature = "desktop-headless-tests")]
     menu_marks: headless::MenuMarks,
     #[cfg(feature = "desktop-headless-tests")]
+    label_layouts: std::cell::RefCell<BTreeMap<String, gpui::TextLayout>>,
+    #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
     checked_control_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
@@ -775,6 +778,9 @@ struct Surface {
     external_links: ExternalLinks,
     exports: Exports,
     open_link: Option<LinkOpener>,
+    drawing_clocks: drawing::Clocks,
+    #[cfg(feature = "desktop-headless-tests")]
+    label_opacities: std::cell::RefCell<BTreeMap<String, f32>>,
     #[cfg(feature = "desktop-headless-tests")]
     painted_plots: drawing::PaintedPlots,
     #[cfg(feature = "desktop-headless-tests")]
@@ -828,6 +834,7 @@ struct Surface {
     #[cfg(feature = "desktop-test-control")]
     reply_gate: Option<control::ReplyGate>,
     pending: bool,
+    pending_search: Option<search::Request>,
     error: Option<String>,
     streams: Option<Rc<DesktopStreams>>,
     stream_tasks: BTreeMap<u32, MountedStream>,
@@ -858,6 +865,8 @@ impl Surface {
             #[cfg(feature = "desktop-headless-tests")]
             menu_marks: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
+            label_layouts: std::cell::RefCell::default(),
+            #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
             checked_control_disabled: std::cell::RefCell::default(),
@@ -866,6 +875,9 @@ impl Surface {
             external_links: BTreeMap::new(),
             exports: BTreeMap::new(),
             open_link: None,
+            drawing_clocks: drawing::Clocks::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            label_opacities: std::cell::RefCell::default(),
             #[cfg(feature = "desktop-headless-tests")]
             painted_plots: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
@@ -920,6 +932,7 @@ impl Surface {
             #[cfg(feature = "desktop-test-control")]
             reply_gate: None,
             pending: false,
+            pending_search: None,
             error: None,
             streams: None,
             stream_tasks: BTreeMap::new(),
@@ -1037,6 +1050,23 @@ impl Surface {
             .map(str::to_owned)
     }
 
+    fn reload_requested(&mut self, event: &EventInput, cx: &mut Context<Self>) -> bool {
+        if let Some(handle) = &self.live {
+            if event.event_name == "tap"
+                && find_node_id(self.view.root(), event.node_id).and_then(DesktopNode::name)
+                    == Some(handle.button.as_str())
+            {
+                self.pending_search = None;
+                if let Err(error) = handle.reload() {
+                    self.error = Some(error.to_string());
+                    cx.notify();
+                }
+                return true;
+            }
+        }
+        false
+    }
+
     fn activate(
         &mut self,
         reference: String,
@@ -1047,17 +1077,8 @@ impl Surface {
         if !self.allows_event(&event) {
             return;
         }
-        if let Some(handle) = &self.live {
-            if event.event_name == "tap"
-                && find_node_id(self.view.root(), event.node_id).and_then(DesktopNode::name)
-                    == Some(handle.button.as_str())
-            {
-                if let Err(error) = handle.reload() {
-                    self.error = Some(error.to_string());
-                    cx.notify();
-                }
-                return;
-            }
+        if self.reload_requested(&event, cx) {
+            return;
         }
         if self.pending || !self.is_mounted() {
             return;
@@ -1079,6 +1100,7 @@ impl Surface {
             .is_some_and(|node| super::keyboard::has_class(node, "editor-completion-match"));
         let return_focus = self.return_focus_target(&event, window);
         let link = self.link_address(&reference, &event);
+        self.pending_search = search::Request::start(self, &event, &reference);
         self.pending = true;
         self.error = None;
         #[cfg(feature = "desktop-test-control")]
@@ -1098,6 +1120,10 @@ impl Surface {
                     return;
                 }
                 surface.pending = false;
+                let edit = surface
+                    .pending_search
+                    .take()
+                    .and_then(|search| search.newer_edit(surface));
                 let placed =
                     response.and_then(|update| surface.apply_update(update, None, window, cx));
                 match placed {
@@ -1135,6 +1161,9 @@ impl Surface {
                         }
                         if let (Some(address), Some(open)) = (link, &surface.open_link) {
                             open(address, cx);
+                        }
+                        if let Some((search, value)) = edit {
+                            search.send_latest(surface, value, window, cx);
                         }
                         if let Some(action) = copy {
                             action.accepted(surface, window, cx);
@@ -1666,6 +1695,10 @@ impl Surface {
         cx: &Context<Self>,
     ) -> Result<(), DesktopError> {
         let replaces_surface = mount.is_none() && update.has_full_view();
+        if replaces_surface {
+            // A separate navigation or reload cancels any unfinished search.
+            self.pending_search = None;
+        }
         let focused = self.focused_node(window);
         self.route_history.observe_focus(self.view.root(), focused);
         let routes_before =
@@ -1915,9 +1948,14 @@ impl Render for Surface {
         #[cfg(feature = "desktop-headless-tests")]
         self.menu_marks.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
+        self.label_layouts.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.checked_control_disabled.borrow_mut().clear();
+        self.drawing_clocks.begin_frame();
+        #[cfg(feature = "desktop-headless-tests")]
+        self.label_opacities.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.painted_plots.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
@@ -3465,6 +3503,16 @@ fn element_content(
             label = label.a11y_synthetic_children(move |builder| {
                 set_live_region_accessibility(builder.parent_node(), priority);
             });
+        }
+        if let Some(value) = surface.drawing_clocks.label_opacity(node, cx) {
+            label = label.opacity(value);
+        }
+        #[cfg(feature = "desktop-headless-tests")]
+        if let Some(name) = node.name() {
+            surface
+                .label_opacities
+                .borrow_mut()
+                .insert(name.to_owned(), label.style().opacity.unwrap_or(1.));
         }
         return Some(selectable_text::render(
             label,

@@ -74,14 +74,34 @@ pub enum LineShape {
     Stepped,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Samples {
+    Diamond,
+    Dot,
+    OnHover,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct LineFrame {
+    top: f32,
+    bottom: f32,
+    stroke: f32,
+}
+
 /// A chart that shares the same categories across its series.
 #[derive(Clone, Debug)]
 pub struct CartesianChart {
     header: Header,
     categories: Vec<ChartCategory>,
     smooth: bool,
-    dots: bool,
+    samples: Samples,
     gradient: bool,
+    full_width_area: bool,
+    line_frame: Option<LineFrame>,
+    stack_palette: Vec<u32>,
+    area_palette: Vec<u32>,
+    line_scale: Option<LinearScale>,
+    line_palette: Vec<u32>,
     extent: f32,
 }
 
@@ -97,8 +117,14 @@ impl CartesianChart {
             header: Header::new(name, title),
             categories,
             smooth: false,
-            dots: false,
+            samples: Samples::Diamond,
             gradient: false,
+            full_width_area: false,
+            line_frame: None,
+            stack_palette: Vec::new(),
+            area_palette: Vec::new(),
+            line_scale: None,
+            line_palette: Vec::new(),
             extent: 1.,
         }
     }
@@ -110,10 +136,81 @@ impl CartesianChart {
         self
     }
 
+    /// Fix the range for all line series. Reject reversed or nonfinite bounds.
+    /// By default the lowest and highest values define the range.
+    #[must_use]
+    pub fn with_line_range(mut self, minimum: f64, maximum: f64) -> Option<Self> {
+        if minimum >= maximum {
+            return None;
+        }
+        self.line_scale = Some(LinearScale::new(maximum, minimum)?);
+        Some(self)
+    }
+
+    /// Supply line colors in red, green, blue and alpha byte order.
+    /// Additional series keep the standard palette.
+    #[must_use]
+    pub fn with_line_palette(mut self, colors: Vec<u32>) -> Self {
+        self.line_palette = colors;
+        self
+    }
+
+    /// Start areas at the left edge. Use the full configured extent without the usual side margins.
+    #[must_use]
+    pub fn with_full_width_area(mut self) -> Self {
+        self.full_width_area = true;
+        self
+    }
+
+    /// Place a line across the full plot. Supply vertical bounds as fractions of its height.
+    /// Full-width areas can use this frame for both the fill and the outline.
+    /// The stroke width is a fraction of the shorter side.
+    #[must_use]
+    pub fn with_line_frame(mut self, top: f32, bottom: f32, stroke: f32) -> Option<Self> {
+        if !(0.0..=1.0).contains(&top)
+            || !(top..=1.0).contains(&bottom)
+            || top >= bottom
+            || !(0.0..=1.0).contains(&stroke)
+            || stroke <= 0.0
+        {
+            return None;
+        }
+        self.line_frame = Some(LineFrame {
+            top,
+            bottom,
+            stroke,
+        });
+        Some(self)
+    }
+
+    fn area_y(&self, scale: Option<LinearScale>, value: f64) -> f32 {
+        if let (true, Some(frame)) = (self.full_width_area, self.line_frame) {
+            let y = coordinate(scale.and_then(|s| s.fraction(value)).unwrap_or(0.5));
+            frame.top + (frame.bottom - frame.top) * y
+        } else {
+            position(scale, value)
+        }
+    }
+
+    fn area_x(&self, index: usize, count: usize) -> f32 {
+        if self.full_width_area {
+            drawing_index(index) / drawing_index(count - 1) * self.extent
+        } else {
+            axis_point(index, count, self.extent)
+        }
+    }
+
+    /// Keep the sample positions available to guides without drawing permanent diamonds.
+    #[must_use]
+    pub fn with_hover_points(mut self) -> Self {
+        self.samples = Samples::OnHover;
+        self
+    }
+
     /// Draw large circular data points.
     #[must_use]
     pub fn with_dots(mut self) -> Self {
-        self.dots = true;
+        self.samples = Samples::Dot;
         self
     }
 
@@ -121,6 +218,15 @@ impl CartesianChart {
     #[must_use]
     pub fn with_gradient(mut self) -> Self {
         self.gradient = true;
+        self
+    }
+
+    /// Use an opaque outline and the supplied fill for each area.
+    /// Each value stores red, green, blue and alpha bytes in this order.
+    /// A gradient fades from this alpha to zero at the baseline.
+    #[must_use]
+    pub fn with_area_palette(mut self, fills: Vec<u32>) -> Self {
+        self.area_palette = fills;
         self
     }
 
@@ -141,11 +247,13 @@ impl CartesianChart {
         if self.categories.len() < 2 {
             return None;
         }
-        let scale = y_scale(
-            series
-                .iter()
-                .flat_map(|series| series.values.iter().copied()),
-        );
+        let scale = self.line_scale.or_else(|| {
+            y_scale(
+                series
+                    .iter()
+                    .flat_map(|series| series.values.iter().copied()),
+            )
+        });
         let mut samples = Vec::new();
         let mut marks: Vec<_> = series
             .iter()
@@ -156,15 +264,32 @@ impl CartesianChart {
                     .iter()
                     .enumerate()
                     .map(|(category, &value)| {
-                        [
-                            axis_point(category, self.categories.len(), self.extent),
-                            position(scale, value),
-                        ]
+                        let count = self.categories.len();
+                        if let Some(frame) = self.line_frame {
+                            let x = drawing_index(category) / drawing_index(count - 1);
+                            let y =
+                                coordinate(scale.and_then(|s| s.fraction(value)).unwrap_or(0.5));
+                            [x * self.extent, frame.top + (frame.bottom - frame.top) * y]
+                        } else {
+                            [
+                                axis_point(category, count, self.extent),
+                                position(scale, value),
+                            ]
+                        }
                     })
                     .collect();
-                samples.extend(self.datum_marks(series, &points, color(index)));
+                let ink = self
+                    .line_palette
+                    .get(index)
+                    .copied()
+                    .unwrap_or_else(|| color(index));
+                samples.extend(self.datum_marks(series, &points, ink));
                 let points = if self.smooth && shape == LineShape::Straight {
-                    variants::smooth(&points)
+                    if self.line_frame.is_some() {
+                        variants::natural(&points)
+                    } else {
+                        variants::smooth(&points)
+                    }
                 } else {
                     points
                 };
@@ -180,8 +305,8 @@ impl CartesianChart {
                 }
                 DrawingMark {
                     name: series.category.name.to_string(),
-                    color: color(index),
-                    stroke_width: 0.012,
+                    color: ink,
+                    stroke_width: self.line_frame.map_or(0.012, |frame| frame.stroke),
                     commands,
                 }
             })
@@ -210,24 +335,22 @@ impl CartesianChart {
                     .iter()
                     .enumerate()
                     .map(|(category, pair)| {
-                        [
-                            axis_point(category, count, self.extent),
-                            position(scale, pair[1]),
-                        ]
+                        [self.area_x(category, count), self.area_y(scale, pair[1])]
                     })
                     .collect();
-                samples.extend(self.datum_marks(series, &tops, color(index)));
+                let fill = self.area_palette.get(index).copied();
+                let ink = fill.map_or_else(|| color(index), |c| c | 0xff);
+                samples.extend(self.datum_marks(series, &tops, ink));
                 let baseline = band
                     .iter()
                     .enumerate()
                     .map(|(category, pair)| {
-                        [
-                            axis_point(category, count, self.extent),
-                            position(scale, pair[0]),
-                        ]
+                        [self.area_x(category, count), self.area_y(scale, pair[0])]
                     })
                     .collect::<Vec<_>>();
-                let (tops, baseline) = if self.smooth {
+                let (tops, baseline) = if self.smooth && self.full_width_area {
+                    (variants::natural(&tops), variants::natural(&baseline))
+                } else if self.smooth {
                     (variants::smooth(&tops), variants::smooth(&baseline))
                 } else {
                     (tops, baseline)
@@ -239,13 +362,40 @@ impl CartesianChart {
                     .collect::<Vec<_>>();
                 let mut area = polygon(
                     series.category.name.to_string(),
-                    color(index) & 0xffff_ffb0,
+                    fill.unwrap_or(ink & 0xffff_ffb0),
                     0.,
                     &points,
                 );
                 if self.gradient {
-                    samples.extend(variants::area_gradient(&area, &tops, &baseline));
+                    samples.extend(variants::area_gradient(
+                        &area,
+                        &tops,
+                        &baseline,
+                        fill.map(|c| c & 255),
+                    ));
                     area.color &= 0xffff_ff00;
+                }
+                if fill.is_some() {
+                    samples.push(DrawingMark {
+                        name: format!("{}-stroke", area.name),
+                        color: ink,
+                        stroke_width: if self.full_width_area {
+                            self.line_frame.map_or(0.003, |f| f.stroke)
+                        } else {
+                            0.006
+                        },
+                        commands: tops
+                            .into_iter()
+                            .enumerate()
+                            .map(|(i, p)| {
+                                if i == 0 {
+                                    DrawingCommand::Move(p)
+                                } else {
+                                    DrawingCommand::Line(p)
+                                }
+                            })
+                            .collect(),
+                    });
                 }
                 area
             })
@@ -253,6 +403,14 @@ impl CartesianChart {
         marks.extend(samples);
         self.header
             .render(DrawingFit::Stretch, marks, self.readings(series))
+    }
+
+    /// Set the fill colors of stacked bars in series order.
+    /// Each color contains red, green, blue and alpha bytes. Extra series keep their default colors.
+    #[must_use]
+    pub fn with_stack_palette(mut self, fills: Vec<u32>) -> Self {
+        self.stack_palette = fills;
+        self
     }
 
     /// Draw stacked bars with separate positive and negative baselines.
@@ -272,7 +430,10 @@ impl CartesianChart {
                 let right = (drawing_index(column) + 0.82) / count;
                 marks.push(polygon(
                     format!("{}-{}", series.category.name, category.name),
-                    color(index),
+                    self.stack_palette
+                        .get(index)
+                        .copied()
+                        .unwrap_or_else(|| color(index)),
                     0.0,
                     &[[left, start], [right, start], [right, end], [left, end]],
                 ));
@@ -309,12 +470,12 @@ impl CartesianChart {
             .iter()
             .zip(points)
             .map(|(category, &point)| {
-                let point_mark = if self.dots { variants::dot } else { datum_mark };
-                point_mark(
-                    format!("{}-{}", series.category.name, category.name),
-                    color,
-                    point,
-                )
+                let name = format!("{}-{}", series.category.name, category.name);
+                match self.samples {
+                    Samples::Dot => variants::dot(name, color, point),
+                    Samples::Diamond => datum_mark(name, color, point),
+                    Samples::OnHover => datum_mark(name, color & 0xffff_ff00, point),
+                }
             })
             .collect()
     }
@@ -387,6 +548,8 @@ pub struct PieChart {
     inner_radius: f64,
     pad: f64,
     leaders: bool,
+    shades: Vec<u32>,
+    label_radius: Option<f64>,
 }
 
 impl PieChart {
@@ -398,7 +561,27 @@ impl PieChart {
             inner_radius: 0.0,
             pad: 0.,
             leaders: false,
+            shades: Vec::new(),
+            label_radius: None,
         }
+    }
+
+    /// Supply one red, green, blue and alpha value for each sector.
+    #[must_use]
+    pub fn with_sector_colors(mut self, shades: Vec<u32>) -> Self {
+        self.shades = shades;
+        self
+    }
+
+    /// Use bent leaders and set the ring radius as a fraction of the drawing width.
+    #[must_use]
+    pub fn with_outside_labels(mut self, radius: f64) -> Option<Self> {
+        if !(0.0..0.45).contains(&radius) || radius == 0. {
+            return None;
+        }
+        self.leaders = true;
+        self.label_radius = Some(radius);
+        Some(self)
     }
 
     /// Set the ratio between the inner and outer radii.
@@ -449,15 +632,28 @@ impl PieChart {
             if end > start {
                 let inset = (self.pad * 0.5).min((end - start) * 0.45);
                 let (start, end) = (start + inset, end - inset);
-                let outer = if self.leaders { 0.35 } else { 0.45 };
+                let outer = self
+                    .label_radius
+                    .unwrap_or(if self.leaders { 0.35 } else { 0.45 });
                 if self.leaders {
                     let middle = f64::midpoint(start, end);
-                    marks.push(stroke(
+                    let mut line = stroke(
                         format!("{}-leader", slice.category.name),
                         color(index),
                         arc_point(middle, outer),
                         arc_point(middle, 0.49),
-                    ));
+                    );
+                    if self.label_radius.is_some() {
+                        let elbow = arc_point(middle, 0.45);
+                        line.stroke_width = 0.004;
+                        line.color = 0x8888_8855;
+                        line.commands[1] = DrawingCommand::Line(elbow);
+                        line.commands.push(DrawingCommand::Line([
+                            if elbow[0] < 0.5 { 0.01 } else { 0.99 },
+                            elbow[1],
+                        ]));
+                    }
+                    marks.push(line);
                 }
                 let mut commands = vec![DrawingCommand::Move(arc_point(start, outer))];
                 arc_commands(&mut commands, start, end, outer);
@@ -471,7 +667,11 @@ impl PieChart {
                 commands.push(DrawingCommand::Close);
                 marks.push(DrawingMark {
                     name: slice.category.name.to_string(),
-                    color: color(index),
+                    color: self
+                        .shades
+                        .get(index)
+                        .copied()
+                        .unwrap_or_else(|| color(index)),
                     stroke_width: 0.0,
                     commands,
                 });

@@ -71,6 +71,13 @@ name = "explorer-media/ellipsis.svg"
 path = "explorer-media/ellipsis.svg"
 
 [[resource]]
+name = "explorer-media/trending-down.svg"
+path = "explorer-media/trending-down.svg"
+[[resource]]
+name = "explorer-media/trending-up.svg"
+path = "explorer-media/trending-up.svg"
+
+[[resource]]
 name = "explorer-media/file.svg"
 path = "explorer-media/file.svg"
 

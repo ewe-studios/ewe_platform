@@ -1,5 +1,6 @@
 use super::protocol::{
     Action::{self, *},
+    AfterTyping,
     Component::{self, Calendar, Input},
     GalleryDetailPanel, InputRejected, ScrollArea,
     Search::{self, Catalog, DetailRail},
@@ -87,6 +88,42 @@ impl<'a, D: GalleryDetailPanel> GalleryDetail<'a, D> {
         self.given_narrow_input_search_rejects_focus().await;
         let result = self.0.act(Focus(DetailRow(Input))).await;
         Self::then_input_is_rejected(&result);
+    }
+
+    pub(super) async fn when_i_type_chart_without_waiting(&mut self) {
+        self.0
+            .rapid_search("chart", AfterTyping::Stay)
+            .await
+            .expect("Enter the complete search");
+    }
+
+    pub(super) async fn when_i_type_chart_and_tab_away(&mut self) {
+        self.0
+            .rapid_search("chart", AfterTyping::Tab)
+            .await
+            .expect("Move on during search");
+    }
+    pub(super) async fn when_i_type_chart_and_clear_the_search(&mut self) {
+        self.0
+            .rapid_search("chart", AfterTyping::Clear)
+            .await
+            .expect("Clear the search");
+    }
+    pub(super) async fn then_search_does_not_take_focus_back(&mut self) {
+        assert!(!self.0.has_focus(SearchField(Catalog)).await);
+    }
+    pub(super) async fn then_the_catalog_returns(&mut self) {
+        self.then(&[Observation::Query(Catalog, "")]).await;
+        assert!(self.0.has_card("Chart").await);
+        assert!(self.0.has_card("Checkbox").await);
+        assert!(self.0.has_card("Switch").await);
+        assert!(self.0.has_card("Input").await);
+    }
+    pub(super) async fn then_i_see_chart_without_the_partial_matches(&mut self) {
+        self.then(&[Observation::Query(Catalog, "chart")]).await;
+        assert!(self.0.has_card("Chart").await);
+        assert!(!self.0.has_card("Checkbox").await);
+        assert!(!self.0.has_card("Switch").await);
     }
 
     pub(super) async fn when(&mut self, action: Action) {

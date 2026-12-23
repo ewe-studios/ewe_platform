@@ -20,6 +20,8 @@ The blue Automotive nodes sit near (351, 778) and (692, 770). B means billions o
 [See the scenarios for A flow statement preserves node identity when the period changes](#scenario-reference-1).
 
 The narrow view abbreviates some node captions. Keep the full name in the tooltip.
+Apply the [annual numeric fit examples](../../102-chart/features/03-story.md#read-the-complete-annual-figures-when-the-panel-narrows).
+Keep each amount and percentage complete. Only numeric lines that overflow may use 8 through 10 points.
 The two card summaries stay in place when moving between years.
 
 

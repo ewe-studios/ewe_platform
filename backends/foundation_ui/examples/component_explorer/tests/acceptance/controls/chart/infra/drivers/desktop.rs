@@ -4,11 +4,12 @@ use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{Pixels, Point};
 
 use crate::chart::protocol::{
-    AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input, Margins, Preview,
+    AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input, Margins, MonthlyReading,
+    PaintedTooltip, Preview,
 };
-use crate::chart::protocol::{Baseline, Guide, Signed, Weeks};
+use crate::chart::protocol::{Baseline, Guide, Profiles, Signed};
 use crate::chart_desktop::reveal;
-use crate::simulated_chart::{flow_name, node_name, plot_name, summary_name};
+use crate::simulated_chart::{example_name, flow_name, node_name, plot_name, summary_name};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Viewport {
@@ -16,11 +17,12 @@ pub(crate) enum Viewport {
     Narrow,
     Tall,
     Kit,
+    PlatformText,
 }
 
 pub(crate) struct SimulatedChart {
     host: HeadlessDesktop,
-    original: Option<(Vec<geometry::Position>, Vec<geometry::Position>)>,
+
     pointer_target: Option<Point<Pixels>>,
     viewport: Viewport,
 }
@@ -29,11 +31,23 @@ impl SimulatedChart {
     pub(crate) async fn setup(server: bool, viewport: Viewport) -> Self {
         Self {
             host: {
-                let mut host = crate::explorer(server).await;
+                let mut host = if matches!(viewport, Viewport::PlatformText) {
+                    let (view, core) = crate::catalog(server).await;
+                    HeadlessDesktop::open_with_launch_and_platform_text(
+                        view,
+                        Some(core),
+                        size(px(1320.), px(900.)),
+                        crate::native_theme().expect("Read Explorer styles"),
+                        &crate::launch_assets(),
+                        !server,
+                    )
+                } else {
+                    crate::explorer(server).await
+                };
                 host.set_reduce_motion(true);
                 host
             },
-            original: None,
+
             pointer_target: None,
             viewport,
         }
@@ -70,6 +84,12 @@ impl SimulatedChart {
     fn dismiss(&mut self, example: Example) -> Result<crate::chart::protocol::FirstMark, String> {
         let margins = self.prepare_guide(example)?;
         self.press(GuideKey::Home);
+        // Keyboard guides visit the links before the first pointer target.
+        if matches!(example, Example::Annual(_)) {
+            for _ in Flow::ALL {
+                self.press(GuideKey::Right);
+            }
+        }
         let first = self.guide(example);
         self.pointer_target = self
             .host
@@ -126,9 +146,263 @@ impl SimulatedChart {
     }
 }
 
+mod captions;
+mod devices;
+mod families;
 mod replay;
+mod ribbons;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
+mod bar_details;
+mod bar_motion;
+mod hover;
+mod monthly;
+mod prices;
+mod radar;
+mod reading;
+mod round;
+mod scroll;
+mod sector_motion;
+mod solid;
+mod visitors;
+impl SimulatedChart {
+    fn point_inside_mark(
+        &mut self,
+        example: Example,
+        mark: &str,
+    ) -> Result<PaintedTooltip, String> {
+        if !self.reveal_plot(example)? {
+            return Err(format!("Cannot expose {example:?}"));
+        }
+        let plot = plot_name(example);
+        let points = self
+            .host
+            .plot_mark_points(&plot, mark)
+            .ok_or_else(|| format!("Missing mark {mark}"))?;
+        let start = points.first().ok_or("Empty mark")?;
+        let (mut left, mut right, mut top, mut bottom) = (start.x, start.x, start.y, start.y);
+        for p in &points {
+            left = left.min(p.x);
+            right = right.max(p.x);
+            top = top.min(p.y);
+            bottom = bottom.max(p.y);
+        }
+        self.host
+            .pointer_hover(gpui::point((left + right) / 2., (top + bottom) / 2.));
+        self.host.surface_error().map_or(Ok(()), Err)?;
+        Ok(PaintedTooltip {
+            text: self.host.painted_plot_tooltip(&plot),
+        })
+    }
+}
+
 impl ChartPanel for SimulatedChart {
+    fn grid_readings(&mut self) -> Result<Vec<crate::chart::protocol::GridReading>, String> {
+        use Example::{
+            BarFromBottom, BarFromLeft, BarFromRight, BarFromTop, Candles, DiagonalGradient,
+            GradientBarFromBottom, GradientBarFromLeft, GradientBarFromRight, GradientBarFromTop,
+            InsetCandles, NarrowCandles, NegativeBar, PerBarGradient, RegionalBars, StackedBar,
+            WideCandles,
+        };
+        let mut readings = Vec::new();
+        for example in [
+            RegionalBars,
+            StackedBar,
+            BarFromBottom,
+            BarFromTop,
+            BarFromLeft,
+            BarFromRight,
+            NegativeBar,
+            GradientBarFromBottom,
+            GradientBarFromTop,
+            GradientBarFromLeft,
+            GradientBarFromRight,
+            PerBarGradient,
+            DiagonalGradient,
+            Candles,
+            NarrowCandles,
+            WideCandles,
+            InsetCandles,
+        ] {
+            if !self.reveal_plot(example)? {
+                return Err(format!("Cannot reveal {example:?}"));
+            }
+            let rect = self
+                .host
+                .named_bounds(&plot_name(example))
+                .ok_or_else(|| format!("Missing {example:?}"))?;
+            let vertical = matches!(
+                example,
+                BarFromLeft | BarFromRight | GradientBarFromLeft | GradientBarFromRight
+            );
+            let (w, h) = (f32::from(rect.size.width), f32::from(rect.size.height));
+            let (extent, span, lines) = if vertical {
+                (w, h, self.grid_lines(rect, rect.left(), true))
+            } else {
+                (h, w, self.horizontal_grid(rect, rect.top()))
+            };
+            readings.push(crate::chart::protocol::GridReading {
+                example,
+                extent,
+                span,
+                lines,
+            });
+        }
+        Ok(readings)
+    }
+
+    fn inspect_statement_accounts(&mut self) -> Result<Vec<PaintedTooltip>, String> {
+        let mut readings = Vec::new();
+        for report in [AnnualReport::Year2025, AnnualReport::Year2024] {
+            for item in IncomeItem::ALL {
+                readings.push(self.point_to_income(report, item)?);
+            }
+        }
+        Ok(readings)
+    }
+    fn read_statements(&mut self) -> Result<Vec<crate::chart::protocol::IncomePage>, String> {
+        self.appearances()
+    }
+    fn read_compact_statements(
+        &mut self,
+    ) -> Result<Vec<crate::chart::protocol::IncomePage>, String> {
+        self.compact_income()
+    }
+    fn replay_statements(&mut self) -> Result<Vec<crate::chart::protocol::IncomePage>, String> {
+        self.repeated_income()
+    }
+    fn point_to_column(&mut self, reading: MonthlyReading) -> Result<PaintedTooltip, String> {
+        let (chart, month) = match reading {
+            MonthlyReading::JanuarySignups => (Example::RoundedBar, "jan"),
+            MonthlyReading::JanuaryRevenue => (Example::Bar, "jan"),
+            MonthlyReading::JanuaryNet => (Example::NegativeBar, "jan"),
+            MonthlyReading::JuneNet => (Example::NegativeBar, "jun"),
+        };
+        self.point_inside_mark(chart, &format!("chart-{}-{month}", example_name(chart)))
+    }
+
+    fn view_statements(&mut self) -> Result<crate::chart::protocol::FlowReading, String> {
+        self.expose_statements()
+    }
+    fn inspect_automotive(
+        &mut self,
+        report: AnnualReport,
+    ) -> Result<crate::chart::protocol::FlowReading, String> {
+        self.inspect_band(report, None)
+    }
+    fn follow_automotive_link(&mut self) -> Result<crate::chart::protocol::FlowReading, String> {
+        self.inspect_band(AnnualReport::Year2025, Some(Flow::AutomotiveRevenue))
+    }
+    fn inspect_daily_devices(
+        &mut self,
+    ) -> Result<Vec<crate::chart::protocol::DeviceStack>, String> {
+        self.device_week()
+    }
+    fn point_to_last_device_stack(
+        &mut self,
+    ) -> Result<crate::chart::protocol::DeviceReading, String> {
+        self.inspect_last_stack()
+    }
+    fn read_device_band(
+        &mut self,
+        date_strip: bool,
+    ) -> Result<crate::chart::protocol::DeviceReading, String> {
+        self.inspect_device_band(date_strip)
+    }
+    fn read_device_legend(
+        &mut self,
+        narrow: bool,
+    ) -> Result<crate::chart::protocol::DeviceLegend, String> {
+        self.inspect_device_legend(narrow)
+    }
+    fn point_to_income(
+        &mut self,
+        report: AnnualReport,
+        item: IncomeItem,
+    ) -> Result<PaintedTooltip, String> {
+        self.point_inside_mark(Example::Annual(report), &node_name(report, item))
+    }
+
+    fn inspect_month(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::MonthlyCard, String> {
+        self.monthly_card(example)
+    }
+    fn inspect_solid_card(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::SolidCard, String> {
+        self.solid_card(example)
+    }
+    fn inspect_prices(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::Prices, String> {
+        self.observe_prices(example)
+    }
+
+    fn compare_radar_appearances(
+        &mut self,
+    ) -> Result<[crate::chart::protocol::GridPalette; 2], String> {
+        let initial = self.radar_palette()?;
+        if !self.host.enter_named("catalog-theme") {
+            return Err("Cannot activate Toggle theme".into());
+        }
+        self.host.redraw();
+        Ok([initial, self.radar_palette()?])
+    }
+    fn inspect_radar_card(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::RadarCard, String> {
+        self.radar_card(example)
+    }
+    fn point_inside_channel(
+        &mut self,
+        channel: &str,
+    ) -> Result<crate::chart::protocol::ChannelMove, String> {
+        self.move_to_channel(channel)
+    }
+    fn inspect_round_card(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::RoundCard, String> {
+        self.round_card(example)
+    }
+    fn daily_visits(
+        &mut self,
+        change_theme: bool,
+    ) -> Result<crate::chart::protocol::DailyVisits, String> {
+        self.cash_theme(change_theme)?;
+        self.observe_days()
+    }
+    fn inspect_visits(
+        &mut self,
+        date: &str,
+    ) -> Result<crate::chart::protocol::VisitorGuide, String> {
+        self.point_to_day(date)
+    }
+    fn view_candles(&mut self) -> Result<Vec<crate::chart::protocol::CandleLabel>, String> {
+        self.candle_labels()
+    }
+    fn scroll_to_reports(&mut self) -> Result<crate::chart::protocol::AnnualPair, String> {
+        self.annual_pair()
+    }
+    fn compare_captions(&mut self) -> Result<[crate::chart::protocol::ChartCaptions; 2], String> {
+        let initial = self.captions()?;
+        if !self.host.enter_named("catalog-theme") {
+            return Err("Cannot activate Toggle theme".into());
+        }
+        self.host.redraw();
+        Ok([initial, self.captions()?])
+    }
+    fn replay_visible_chart(
+        &mut self,
+        example: Example,
+        motion: Motion,
+    ) -> Result<crate::chart::protocol::FamilyPlayback, String> {
+        self.play_visible(example, motion)
+    }
     fn replay_control(&mut self) -> Option<ReplayControl> {
         self.toolbar()
     }
@@ -199,8 +473,8 @@ impl ChartPanel for SimulatedChart {
     fn view_signed_bars(&mut self) -> Result<Signed, String> {
         self.signed_bars()
     }
-    fn compare_weeks(&mut self) -> Result<Weeks, String> {
-        self.week_comparison()
+    fn compare_profiles(&mut self) -> Result<Profiles, String> {
+        self.product_comparison()
     }
 }
 fn baseline(desktop: &[f32], mobile: &[f32]) -> Option<Baseline> {
@@ -341,4 +615,6 @@ impl crate::chart::protocol::ChartGallery for SimulatedChart {
     }
 }
 
+mod cash_flow;
 mod geometry;
+mod reflow;

@@ -499,7 +499,7 @@ fn named_tap(surface: &Surface, name: &str) -> Result<(String, EventInput), Desk
     Ok((reference.to_owned(), event))
 }
 
-fn arm_reply_hold(surface: &mut Surface) -> Result<DesktopReplyHold, DesktopError> {
+pub(super) fn arm_reply_hold(surface: &mut Surface) -> Result<DesktopReplyHold, DesktopError> {
     if surface.reply_gate.is_some() {
         return Err(failure(
             "The desktop window already has an action or reply hold",

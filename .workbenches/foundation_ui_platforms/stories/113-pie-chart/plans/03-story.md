@@ -31,3 +31,14 @@ Record input, observed result and comparison for each case. Report any mismatch 
 This example shares `ChartStory`. Kit has no separate PieChart registration. Compare Traffic Sources, Browser Share, Plan Mix and Revenue by Region. Check the gaps between the Plan Mix slices.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+### Animate sector selection
+
+The owner approves the [sector examples](../features/03-story.md#move-between-sectors) on 21 December 2026.
+Compare the [original sector behavior](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/pie_chart.rs#L525-L568).
+
+1. Use the original spring with a 180-millisecond response for selection and release.
+2. Keep the center hole and each gap inactive. Preserve the original tooltip text.
+3. Check the radius and opacity during movement, after a direction change and after exit.
+4. Check all four cards in both desktop modes. Keep Replay separate from pointer motion.
+5. Repeat with reduced motion. Check the final state immediately.

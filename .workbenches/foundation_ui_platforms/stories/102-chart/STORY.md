@@ -81,6 +81,17 @@ Each summary follows its own series. Scrolling preserves the order of chart grou
 
 ## Gallery comparison
 
+I need the rendered charts to match the original Kit examples in both local and signed server views.
+I can distinguish a change on the renewal date from a smooth trend with monthly observations.
+I can see where trading stops and which part of the day has no price yet.
+I can follow each income stream by color and distinguish the two years by their labels.
+
+Use the [original drawing rules and images](features/03-story.md#compare-the-original-kit-drawings) for cards 1, 27, 28, 32, 37 and 38.
+Check the local Kit implementation and its data before changing any of these cards.
+Compare the rendered result with the reference at the same width and theme.
+Check the settled view again after Replay. Record differences even when values and pointer readings pass.
+
+
 [Visual checks](checks/04-acceptance/visuals.md) cover each group, toolbar action, period and note.
 Compare the [data tables](checks/04-acceptance/values.md) in Local and signed Server modes.
 
@@ -104,3 +115,9 @@ The application owns the data. The gallery owns its examples. The theme controls
 [Plot](../109-plot/STORY.md) · [AreaChart](../110-area-chart/STORY.md) · [BarChart](../111-bar-chart/STORY.md) · [LineChart](../112-line-chart/STORY.md) · [PieChart](../113-pie-chart/STORY.md) · [RadarChart](../114-radar-chart/STORY.md) · [CandlestickChart](../115-candlestick-chart/STORY.md) · [SankeyChart](../116-sankey-chart/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+### Follow a value with the pointer
+
+I can follow each selected point when I move between values on any chart.
+The [moving markers](features/03-story.md#follow-the-selected-points) identify each series by color.
+I can still compare two values at the same position.

@@ -135,3 +135,22 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+### Follow a product between spokes
+
+[Compare the four radar cards](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+Use the [shared pointer behavior](../../102-chart/features/03-story.md#follow-the-selected-points) for each marker.
+
+Given I select Performance on Alpha vs Beta, I see markers at 88 and 72.
+When I move to Reliability, the Alpha marker moves to 81 and the Beta marker moves to 90.
+Then each ring follows its own dot. The grid stays still.
+Product Score and Review Grades show only Alpha. Beta Profile shows only Beta.
+When I leave Review Grades, the temporary ring disappears and all six grade dots remain.
+
+### Inspect the four desktop examples
+
+Open the [desktop captures](../../102-chart/checks/04-acceptance/native/narrow-review/). Compare `radar-light.png` and `radar-dark.png`.
+
+Compare Performance and Reliability. Check the two marker colors on Alpha vs Beta. Check all six fixed dots after exit.
+
+For the signed session, compare `radar-signed-light.png` and `radar-signed-dark.png` in the same folder.

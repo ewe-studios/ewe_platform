@@ -45,6 +45,8 @@ close.svg
 select-search.svg
 chevron-down.svg
 ellipsis.svg
+trending-down.svg
+trending-up.svg
 file.svg
 folder.svg
 folder-open.svg
