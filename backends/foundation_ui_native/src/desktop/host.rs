@@ -20,6 +20,7 @@ mod headless;
 #[cfg(feature = "desktop-headless-tests")]
 pub use headless::HeadlessDesktop;
 
+mod app_menu_bar;
 mod carousel_input;
 mod carousel_track;
 mod checkbox;
@@ -761,6 +762,7 @@ struct Surface {
     menu_panes: std::cell::RefCell<BTreeMap<u32, AnyElement>>,
     toasts: std::cell::RefCell<Vec<AnyElement>>,
     overlay_input: overlay_input::State,
+    app_menu_bar: app_menu_bar::State,
     context_origin: Option<menu_input::Origin>,
     color_preview: Option<color_input::Preview>,
     rating_hover: Option<u32>,
@@ -858,6 +860,7 @@ impl Surface {
             menu_panes: std::cell::RefCell::default(),
             toasts: std::cell::RefCell::default(),
             overlay_input: overlay_input::State::default(),
+            app_menu_bar: app_menu_bar::State::default(),
             context_origin: None,
             color_preview: None,
             rating_hover: None,
@@ -1076,6 +1079,9 @@ impl Surface {
     ) {
         if !self.allows_event(&event) {
             return;
+        }
+        if self.app_menu_bar.is_open() {
+            self.app_menu_bar.close();
         }
         if self.reload_requested(&event, cx) {
             return;
@@ -1307,6 +1313,7 @@ impl Surface {
         cx: &mut Context<Self>,
     ) {
         if let Some((action, event)) = self.view.native_menu_action(command) {
+            self.app_menu_bar.close();
             self.activate(action.to_owned(), event, window, cx);
             cx.stop_propagation();
         }
@@ -1726,6 +1733,7 @@ impl Surface {
         let loading = popup::loading(self);
         let previous_progress = progress::pending(self);
         self.view.apply(update, mount)?;
+        self.app_menu_bar.invalidate_menus();
         if let Some(target) = form_input::requested_focus(self.view.root())
             .into_iter()
             .filter(|target| !previous_form_focus.contains(target))
@@ -1923,6 +1931,10 @@ impl Render for Surface {
         reason = "Surface rendering wires the frame and its related event handlers in one pass"
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.app_menu_bar.sync_from_view(&self.view, cx);
+        self.popups = self.view.popup_index();
+        self.app_menu_bar
+            .merge_popups(self.view.root(), &mut self.popups);
         self.clipboard.expire(cx);
         self.disclosures.update(self.view.root(), window, cx);
         self.carousel_tracks
@@ -2041,7 +2053,14 @@ impl Render for Surface {
                 .or_insert_with(|| cx.focus_handle().tab_stop(true));
         }
         let mut buttons = BTreeSet::new();
-        collect_button_keys(self.view.root(), &mut buttons, false, self.hovered_group);
+        collect_button_keys(
+            self.view.root(),
+            self.view.root(),
+            &mut buttons,
+            false,
+            self.hovered_group,
+            &self.app_menu_bar,
+        );
         self.comparison.sync(self.view.root());
         // A disabled control keeps existing focus until the next navigation step.
         let retained = focused
@@ -2163,7 +2182,10 @@ impl Render for Surface {
             }))
             .on_key_down(
                 cx.listener(|surface, key: &gpui::KeyDownEvent, window, cx| {
-                    if key.is_held || menu_input::key(surface, key, window, cx) {
+                    if key.is_held
+                        || app_menu_bar::key(surface, key, window, cx)
+                        || menu_input::key(surface, key, window, cx)
+                    {
                         return;
                     }
                     if key.keystroke.key == "escape" && surface.divider_drag.take().is_some() {
@@ -2532,7 +2554,9 @@ fn element_content(
     inherited_direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
-    if node.is_hidden() || style::hidden_in_viewport(node, &surface.utilities, viewport) {
+    if surface.app_menu_bar.is_hidden(surface.view.root(), node)
+        || style::hidden_in_viewport(node, &surface.utilities, viewport)
+    {
         return None;
     }
     let direction = node.direction().unwrap_or(inherited_direction);
@@ -3074,6 +3098,40 @@ fn element_content(
             }
         } else if super::keyboard::has_class(node, "tabs-responsive-more") {
             button = button.aria_expanded(node.tab_selected().unwrap_or_default());
+        } else if super::keyboard::has_class(node, "app-menu-trigger") {
+            let active = surface
+                .app_menu_bar
+                .is_trigger_open(surface.view.root(), node);
+            button = button.role(Role::Button).aria_expanded(active);
+            button = if active {
+                button
+                    .bg(gpui::rgb(if viewport.dark {
+                        0x0027_272a
+                    } else {
+                        0x00e4_e4e7
+                    }))
+                    .border_1()
+                    .border_color(gpui::rgb(if viewport.dark {
+                        0x00b7_aaff
+                    } else {
+                        0x0058_44cc
+                    }))
+                    .text_color(gpui::rgb(if viewport.dark {
+                        0x00fa_fafa
+                    } else {
+                        0x0017_1717
+                    }))
+            } else {
+                button
+                    .bg(gpui::transparent_black())
+                    .border_1()
+                    .border_color(gpui::transparent_black())
+                    .text_color(gpui::rgb(if viewport.dark {
+                        0x00d4_d4d8
+                    } else {
+                        0x0027_272a
+                    }))
+            };
         } else if super::keyboard::has_class(node, "disclosure-trigger")
             || super::keyboard::has_class(node, "menu-trigger")
         {
@@ -3349,6 +3407,7 @@ fn element_content(
                     }),
                 );
         }
+        let button = app_menu_bar::button(button, node, cx);
         return Some(
             layout_input::bind_drag_and_drop(button, node, surface, cx).into_any_element(),
         );
@@ -3591,9 +3650,12 @@ fn element_content(
             .filter_map(|child| element(child, surface, viewport, direction, cx));
         let bars = scrollbar::axes(node);
         let prop = |key| style::value(node, &surface.utilities, key, viewport.dark);
-        let horizontal = prop("scroll-direction") == Some("horizontal");
+        let horizontal = prop("scroll-direction") == Some("horizontal")
+            || super::keyboard::has_class(node, "app-menu-bar");
         let scroll = view.flex().flex_col().min_h_0().min_w_0();
-        let scroll = if super::keyboard::has_class(node, "choice-fixed-results") {
+        let scroll = if super::keyboard::has_class(node, "choice-fixed-results")
+            || super::keyboard::has_class(node, "app-menu-bar")
+        {
             scroll.flex_none()
         } else if style::value(node, &surface.utilities, "scroll-sizing", viewport.dark)
             == Some("content")
@@ -4349,12 +4411,14 @@ impl From<&DesktopNode> for ButtonFocusKey {
 }
 
 fn collect_button_keys(
+    root: &DesktopNode,
     node: &DesktopNode,
     out: &mut BTreeSet<ButtonFocusKey>,
     inside_document: bool,
     hovered: Option<u32>,
+    app_menu_bar: &app_menu_bar::State,
 ) {
-    if node.is_hidden() {
+    if app_menu_bar.is_hidden(root, node) {
         return;
     }
     let inside_document = inside_document || selectable_text::document(node);
@@ -4385,7 +4449,7 @@ fn collect_button_keys(
     }
     for child in node.children() {
         if interactive::shown(node, child, hovered) {
-            collect_button_keys(child, out, inside_document, hovered);
+            collect_button_keys(root, child, out, inside_document, hovered, app_menu_bar);
         }
     }
 }

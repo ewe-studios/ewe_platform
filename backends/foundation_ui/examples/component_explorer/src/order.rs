@@ -94,7 +94,9 @@ impl Order {
     fn set_quantity(&mut self, locale: Locale, draft: &str) {
         draft.clone_into(&mut self.quantity);
         let format = match locale {
-            Locale::English | Locale::Japanese => WholeNumberFormat::new(&[','], '0'),
+            Locale::English | Locale::Chinese | Locale::Japanese => {
+                WholeNumberFormat::new(&[','], '0')
+            }
             Locale::French => WholeNumberFormat::new(&['\u{202f}', '\u{00a0}'], '0'),
             Locale::Arabic => WholeNumberFormat::new(&['\u{066c}'], '٠'),
         };
