@@ -182,7 +182,7 @@ const PANELS: &[(&str, &[Step])] = &[
     ),
     (
         "Clipboard",
-        &[Tap("clipboard-copy"), Tap("clipboard-reset")],
+        &[Tap("clipboard-default-copy"), Tap("clipboard-copy")],
     ),
     (
         "Diff",
