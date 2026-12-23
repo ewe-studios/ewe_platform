@@ -179,18 +179,18 @@ macro_rules! examples {
             TOOLBAR_FONT {
                 Given Detail(Panel::Toolbar);
 
-                Scenario clicking_toolbar_bold_turns_it_on:
+                Scenario clicking_toolbar_bold_clears_it:
                     When Click(ToolbarBold);
                     Then [
-                        Text(ToolbarBoldStatus, "Bold on"),
+                        Selected(ToolbarBold, false),
                     ];
 
-                Scenario choosing_serif_after_opening_the_font_menu_with_down_sets_serif:
+                Scenario choosing_georgia_after_opening_the_font_menu_with_down_sets_georgia:
                     Given Focus(FontChooser);
                     Given Press(Down);
-                    When Enter(SerifFont);
+                    When Enter(GeorgiaFont);
                     Then [
-                        Value(ToolbarFont, Some("serif")),
+                        Value(ToolbarFont, Some("georgia")),
                     ];
             }
 

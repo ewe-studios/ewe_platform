@@ -2,23 +2,13 @@
 
 use std::num::{NonZeroU32, NonZeroUsize};
 
-use foundation_context::{
-    env::{EntropySourceExt, Env},
-    Ctx,
-};
+use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui::components::collections::{
     DataTable, Empty, List, Pagination, Scrollbar, ScrollbarAxis, ScrollbarPlacement, Table,
-    TableHeader, Tree, TreeEntry, VirtualList,
+    TableHeader, VirtualList,
 };
-use foundation_ui::components::menus::{Menu, MenuCommand, MenuEntry};
-use foundation_ui::components::overlays::Popover;
-use foundation_ui::components::{
-    fields::FOCUS_ON_UPDATE_CLASS,
-    navigation::{Separator, SeparatorAxis},
-    visuals::{DrawingCommand, DrawingMark, Icon},
-    Button, CancelButton, TextInput,
-};
+use foundation_ui::components::{menus::MenuCommand, Button, TextInput};
 use foundation_ui::shared::rows::VirtualListViewport;
 use foundation_ui_runtime::{
     action::{
@@ -41,6 +31,7 @@ use super::{
 const ROW_LIMIT: NonZeroUsize = NonZeroUsize::new(8).unwrap();
 mod pages;
 mod stock;
+mod tree;
 
 const TABLE_VIEWPORT: &str = "data-table-viewport";
 const INITIAL_TABLE_ROWS: usize = 14;
@@ -66,51 +57,13 @@ pub(super) struct State {
     opposite_edges: bool,
     wide: bool,
     bordered: bool,
-    tree_open: bool,
-    tree_filter: String,
-    tree_selection: Option<String>,
-    tree_menu: TreeMenu,
-    tree_last: Option<(TreeCommand, String)>,
-    tree_command_count: usize,
+    tree: tree::State,
     virtual_list: Option<VirtualList>,
-}
-
-#[derive(Debug, Default, PartialEq, Eq)]
-enum TreeMenu {
-    #[default]
-    Closed,
-    Actions(String),
-    Copy(String),
-}
-
-impl TreeMenu {
-    fn target(&self) -> Option<&str> {
-        match self {
-            Self::Closed => None,
-            Self::Actions(row) | Self::Copy(row) => Some(row),
-        }
-    }
-}
-
-#[derive(Debug)]
-enum TreeCommand {
-    Open,
-    Rename,
-    CopyName,
-    CopyPath,
-    Delete,
 }
 
 impl super::State {
     pub(crate) fn dismiss_tree_menu(&mut self) {
-        self.collections.tree_menu = TreeMenu::Closed;
-    }
-}
-
-impl State {
-    fn record_tree_command(&mut self, command: TreeCommand, target: String) {
-        self.tree_last = Some((command, target));
-        self.tree_command_count = self.tree_command_count.saturating_add(1);
+        self.collections.tree.dismiss_menu();
     }
 }
 
@@ -158,50 +111,7 @@ impl Family for Samples {
             }
             ("Table", "change-style") => state.bordered = !state.bordered,
             ("Table", "reset") => state.bordered = false,
-            ("Tree", "open-documents") => {
-                state.tree_open = !state.tree_open;
-                state.tree_menu = TreeMenu::Closed;
-            }
-            ("Tree", "close-menu") => state.tree_menu = TreeMenu::Closed,
-            ("Tree", "actions") => {
-                let row = state
-                    .tree_selection
-                    .clone()
-                    .ok_or_else(|| input_error("Select a tree entry"))?;
-                state.tree_menu = TreeMenu::Actions(row);
-            }
-            ("Tree", "copy") => {
-                state.tree_menu = match &state.tree_menu {
-                    TreeMenu::Actions(row) => TreeMenu::Copy(row.clone()),
-                    TreeMenu::Copy(row) => TreeMenu::Actions(row.clone()),
-                    TreeMenu::Closed => return Err(input_error("Open the file menu")),
-                };
-            }
-            ("Tree", action) if action != "reset" => {
-                let target = state
-                    .tree_menu
-                    .target()
-                    .ok_or_else(|| input_error("Open the file menu"))?;
-                let copying = matches!(state.tree_menu, TreeMenu::Copy(_));
-                let choice = match action {
-                    "open" if target != "tree-select-documents" => TreeCommand::Open,
-                    "rename" => TreeCommand::Rename,
-                    "copy-name" if copying => TreeCommand::CopyName,
-                    "copy-path" if copying => TreeCommand::CopyPath,
-                    "delete" => TreeCommand::Delete,
-                    _ => return Err(input_error("Choose an available tree command")),
-                };
-                state.record_tree_command(choice, target.to_owned());
-                state.tree_menu = TreeMenu::Closed;
-            }
-            ("Tree", "reset") => {
-                state.tree_filter.clear();
-                state.tree_open = false;
-                state.tree_selection = None;
-                state.tree_last = None;
-                state.tree_command_count = 0;
-                state.tree_menu = TreeMenu::Closed;
-            }
+            ("Tree", command) => state.tree.handle_sample_command(command)?,
             _ => return Err(input_error("Choose a named collection command")),
         }
         Ok(Update::Replace)
@@ -285,22 +195,13 @@ fn update_collection_search<const SERVER: bool>(
 ) -> ActionResult {
     let site = Site::for_panel(document, key)?;
     let state = &mut document.panel_state.collections;
-    let results = match key {
-        "Empty" => {
-            value.clone_into(&mut state.empty_query);
-            "empty-results"
-        }
-        "Tree" => {
-            value.clone_into(&mut state.tree_filter);
-            state.tree_selection = None;
-            state.tree_menu = TreeMenu::Closed;
-            "tree-results"
-        }
-        _ => {
-            value.clone_into(&mut state.list_query);
-            state.list_row = None;
-            "list-results"
-        }
+    let results = if key == "Empty" {
+        value.clone_into(&mut state.empty_query);
+        "empty-results"
+    } else {
+        value.clone_into(&mut state.list_query);
+        state.list_row = None;
+        "list-results"
     };
     crate::catalog::replace_sample_target::<SERVER>(ctx, document, key, site, results)
 }
@@ -356,65 +257,6 @@ fn update_selected_row(state: &mut State, key: &str, value: &str) {
     }
 }
 
-fn tree_roots(state: &State, ctx: &Ctx) -> Vec<&'static str> {
-    let filter = state.tree_filter.trim().to_lowercase();
-    ["tree-select-documents", "tree-select-notes"]
-        .into_iter()
-        .filter(|key| {
-            tree_target(ctx, key, false)
-                .to_lowercase()
-                .contains(&filter)
-        })
-        .collect()
-}
-
-fn change_tree(state: &mut State, ctx: &Ctx, value: &str) -> Result<(), ErrorTrace<ActionError>> {
-    let (operation, row) = value.split_once(':').unwrap_or(("click", value));
-    match operation {
-        "context" => {
-            state.tree_menu = TreeMenu::Actions(row.to_owned());
-            return Ok(());
-        }
-        "rename" if state.tree_selection.as_deref() == Some(row) => {
-            state.record_tree_command(TreeCommand::Rename, row.to_owned());
-        }
-        "expand" => state.tree_open = true,
-        "collapse" => state.tree_open = false,
-        "choose" => {
-            let roots = tree_roots(state, ctx);
-            let key = match roots.as_slice() {
-                [] => return Ok(()),
-                [only] => *only,
-                [first, second] => {
-                    let env = ctx
-                        .get::<Env>()
-                        .ok_or_else(|| input_error("The explorer environment is unavailable"))?;
-                    let [choice] = env
-                        .entropy()
-                        .fill_new()
-                        .map_err(|_| input_error("Cannot select a tree item"))?;
-                    if choice & 1 == 0 {
-                        *first
-                    } else {
-                        *second
-                    }
-                }
-                _ => unreachable!("The file sample has two roots"),
-            };
-            state.tree_selection = Some(key.to_owned());
-        }
-        "click" | "select" => {
-            if operation == "click" && row == "tree-select-documents" {
-                state.tree_open = !state.tree_open;
-            }
-            state.tree_selection = Some(row.to_owned());
-        }
-        _ => return Err(input_error("Choose a visible tree item")),
-    }
-    state.tree_menu = TreeMenu::Closed;
-    Ok(())
-}
-
 fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T>) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let value = event.input_value.as_str();
@@ -451,14 +293,10 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             return update_table_viewport::<SERVER>(ctx, document, value);
         }
         if matches!(event.event_name.as_str(), "change" | "submit") {
-            let key = [
-                ("Empty", "empty-search"),
-                ("List", "list-search"),
-                ("Tree", "tree-filter"),
-            ]
-            .into_iter()
-            .find_map(|(key, name)| owns(key, name).then_some(key))
-            .ok_or_else(|| input_error("Search a named collection"))?;
+            let key = [("Empty", "empty-search"), ("List", "list-search")]
+                .into_iter()
+                .find_map(|(key, name)| owns(key, name).then_some(key))
+                .ok_or_else(|| input_error("Search a named collection"))?;
             return update_collection_search::<SERVER>(ctx, document, key, value);
         }
         let key = collection_key(value, owns);
@@ -495,7 +333,7 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             }
             let state = &mut document.panel_state.collections;
             if key == "Tree" {
-                change_tree(state, ctx.inner(), value)?;
+                state.tree.change(ctx.inner(), value)?;
             } else {
                 update_selected_row(state, key, value);
             }
@@ -746,233 +584,6 @@ fn table<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     foundation_ui_runtime::html! { <Stack class="explorer-collection-rail explorer-detail-flow">{table}<Text id="table-style">{style}</Text>{change}</Stack> }
 }
 
-fn tree_icon(name: &'static str, folder: Option<bool>) -> Html {
-    use DrawingCommand::{Line as L, Move as M};
-    let mut commands = match folder {
-        None => vec![
-            M([0.22, 0.08]),
-            L([0.58, 0.08]),
-            L([0.8, 0.3]),
-            L([0.8, 0.92]),
-            L([0.22, 0.92]),
-            L([0.22, 0.08]),
-            M([0.58, 0.08]),
-            L([0.58, 0.3]),
-            L([0.8, 0.3]),
-        ],
-        Some(_) => vec![
-            M([0.09, 0.82]),
-            L([0.09, 0.18]),
-            L([0.38, 0.18]),
-            L([0.49, 0.29]),
-            L([0.85, 0.29]),
-            L([0.85, 0.47]),
-        ],
-    };
-    match folder {
-        Some(true) => commands.extend([
-            M([0.09, 0.82]),
-            L([0.22, 0.47]),
-            L([0.95, 0.47]),
-            L([0.82, 0.82]),
-            L([0.09, 0.82]),
-        ]),
-        Some(false) => commands.extend([L([0.85, 0.82]), L([0.09, 0.82])]),
-        None => {}
-    }
-    Icon::new(name, "")
-        .render_inline(vec![DrawingMark {
-            name: name.into(),
-            color: 0x7286_a3ff,
-            stroke_width: 0.06,
-            commands,
-        }])
-        .expect("Use finite file icon geometry")
-}
-
-fn tree<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let roots = tree_roots(state, ctx);
-    let entries = roots.iter().map(|&key| {
-        let root = TreeEntry::new(key, tree_target(ctx, key, false));
-        if key == "tree-select-documents" {
-            let icon = if state.tree_open {
-                "tree-folder-open"
-            } else {
-                "tree-folder-closed"
-            };
-            root.with_icon(tree_icon(icon, Some(state.tree_open)))
-                .with_child(
-                    TreeEntry::new("tree-select-brief", "Project brief.pdf")
-                        .with_icon(tree_icon("tree-brief-icon", None)),
-                )
-        } else {
-            root.with_icon(tree_icon("tree-notes-icon", None))
-        }
-    });
-    let mut tree = Tree::new("tree-rows", entries, row_action::<SERVER>())
-        .with_file_rows()
-        .with_expansion_action(
-            row_action::<SERVER>(),
-            foundation_i18n::text!(ctx, "Open Documents"),
-            foundation_i18n::text!(ctx, "Close Documents"),
-        )
-        .with_context_action(row_action::<SERVER>());
-    if state.tree_open {
-        tree.expand("tree-select-documents");
-    }
-    if let Some(row) = state.tree_selection.as_deref() {
-        tree.select(row);
-    }
-    let rows = tree.render();
-    let summary = tree.selected().map_or_else(
-        || foundation_i18n::text!(ctx, "No selected file"),
-        |row| foundation_i18n::text!(ctx, "Selected: {name}", name = tree_target(ctx, row, false)),
-    );
-    let instructions = foundation_i18n::text!(
-        ctx,
-        "Press Space to select. Press Enter to rename a selected item. Right-click for actions. The border shows keyboard focus."
-    );
-    let filter = search_field::<SERVER>(
-        "tree-filter",
-        &state.tree_filter,
-        foundation_i18n::text!(ctx, "Filter root items"),
-    );
-    let choose = Button::new(
-        "tree-select-item",
-        foundation_i18n::text!(ctx, "Select Item"),
-        row_action::<SERVER>(),
-    )
-    .with_value("choose:root");
-    let choose = if SERVER {
-        choose.with_action_state()
-    } else {
-        choose
-    }
-    .render(true);
-    let open = control::<SERVER>(
-        "Tree",
-        "open-documents",
-        foundation_i18n::text!(ctx, "Toggle Documents"),
-    );
-    let context = tree.selected().map(|row| {
-        let path = tree_target(ctx, row, true);
-        let index = tree
-            .selected_index()
-            .expect("A visible selection has a row index");
-        let position = foundation_i18n::text!(ctx, "Selected Index: {index}", index = index);
-        let actions = control::<SERVER>("Tree", "actions", foundation_i18n::text!(ctx, "Actions"));
-        foundation_ui_runtime::html! {
-            <Stack axis="horizontal" spacing="12">
-                <Text id="tree-index">{position}</Text>
-                <Text id="tree-path" class="tree-file-secondary">{path}</Text>{actions}
-            </Stack>
-        }
-    });
-    let popup = state
-        .tree_menu
-        .target()
-        .and_then(|row| tree_actions::<SERVER>(state, ctx, row));
-    let count = foundation_i18n::text!(ctx, "Commands: {count}", count = state.tree_command_count);
-    let result = tree_result(state, ctx);
-    foundation_ui_runtime::html! {
-        <Stack spacing="6">
-            <Text id="tree-instructions">{instructions}</Text>
-            <Stack axis="horizontal" spacing="8">{choose}{filter}{open}</Stack>
-            <Stack id="tree-results" spacing="6">
-                {rows}{context}{popup}<Text id="tree-current">{summary}</Text>
-                <Text id="tree-action-count">{count}</Text>{result}
-            </Stack>
-        </Stack>
-    }
-}
-
-fn tree_target(ctx: &Ctx, row: &str, path: bool) -> String {
-    let folder = foundation_i18n::text!(ctx, "Documents");
-    match row {
-        "tree-select-notes" => "Notes.txt".to_owned(),
-        "tree-select-brief" if path => format!("{folder}/Project brief.pdf"),
-        "tree-select-brief" => "Project brief.pdf".to_owned(),
-        _ => folder.to_string(),
-    }
-}
-
-fn tree_actions<const SERVER: bool>(state: &State, ctx: &Ctx, row: &str) -> Option<Html> {
-    let title = foundation_i18n::text!(
-        ctx,
-        "Actions for {target}",
-        target = tree_target(ctx, row, false)
-    );
-    let item = |command, label| {
-        let entry = MenuCommand::new(
-            sample_actions::name("Tree", command),
-            label,
-            sample_actions::action::<SERVER, Samples>(),
-            sample_actions::value("Tree", command),
-        );
-        if SERVER {
-            entry.with_action_state()
-        } else {
-            entry
-        }
-    };
-    let copy = foundation_i18n::text!(ctx, "Copy");
-    let name = foundation_i18n::text!(ctx, "Name");
-    let path = foundation_i18n::text!(ctx, "Path");
-    let open = foundation_i18n::text!(ctx, "Open");
-    let rename = foundation_i18n::text!(ctx, "Rename");
-    let delete = foundation_i18n::text!(ctx, "Delete");
-    let submenu = Menu::new(
-        "tree-copy-menu",
-        copy.clone(),
-        sample_actions::button::<SERVER, Samples>("Tree", "copy", copy),
-        vec![
-            MenuEntry::Command(item("copy-name", name)),
-            MenuEntry::Command(item("copy-path", path)),
-        ],
-    );
-    let mut commands = Html::view_element(
-        "Stack",
-        vec![("class".into(), "menu-entries tree-file-commands".into())],
-        false,
-    );
-    let rename = item("rename", rename).render();
-    if row == "tree-select-documents" {
-        commands
-            .children
-            .push(sample_actions::with_class(rename, FOCUS_ON_UPDATE_CLASS));
-    } else {
-        commands.children.push(sample_actions::with_class(
-            item("open", open).render(),
-            FOCUS_ON_UPDATE_CLASS,
-        ));
-        commands.children.push(rename);
-    }
-    let divider =
-        Separator::new("tree-delete-divider", SeparatorAxis::Horizontal, false).render(None);
-    commands.children.extend([
-        submenu.render(matches!(state.tree_menu, TreeMenu::Copy(_))),
-        sample_actions::with_class(divider, "tree-file-divider"),
-        item("delete", delete).render(),
-    ]);
-    let close = CancelButton::new(
-        "tree-close-menu",
-        foundation_i18n::text!(ctx, "Close file menu"),
-        sample_actions::action::<SERVER, Samples>(),
-    )
-    .with_value(sample_actions::value("Tree", "close-menu"));
-    let close = if SERVER {
-        close.with_action_state()
-    } else {
-        close
-    };
-    let close = close.render(true);
-    let mut popup = Popover::new("tree-file-menu", title.clone()).with_anchor(row.to_owned());
-    popup.open();
-    popup.render(foundation_ui_runtime::html! {
-        <Stack width="260"><Text id="tree-menu-target">{title}</Text>{commands}{close}</Stack>
-    })
-}
-
 fn virtual_list<const SERVER: bool>() -> VirtualList {
     VirtualList::new(VIRTUAL_REGION, ROW_LIMIT, row_action::<SERVER>())
         .with_viewport(ROW_HEIGHT, row_action::<SERVER>())
@@ -1054,7 +665,7 @@ fn render<const SERVER: bool>(
         "Pagination" => state.pages.render::<SERVER>(),
         "Scrollbar" => scrollbar::<SERVER>(state, ctx),
         "Table" => table::<SERVER>(state, ctx),
-        "Tree" => tree::<SERVER>(state, ctx),
+        "Tree" => return state.tree.render::<SERVER>(ctx),
         "VirtualList" => return virtual_sample::<SERVER>(state, ctx),
         _ => unreachable!("Render a registered collection sample"),
     };
@@ -1154,13 +765,10 @@ fn collection_key(value: &str, owns: impl Fn(&'static str, &str) -> bool) -> &'s
         "List"
     } else if match value.split_once(':').unwrap_or(("click", value)) {
         ("choose", "root") => owns("Tree", "tree-select-item"),
-        ("expand" | "collapse", "tree-select-documents") => {
-            owns("Tree", "tree-select-documents-expansion")
+        ("expand" | "collapse", row) if tree::is_folder(row) => {
+            owns("Tree", &format!("{row}-expansion"))
         }
-        (
-            operation,
-            row @ ("tree-select-documents" | "tree-select-brief" | "tree-select-notes"),
-        ) => match operation {
+        (operation, row) if tree::is_known_row(row) => match operation {
             "context" => owns("Tree", &format!("{row}-context")),
             "select" | "rename" | "click" => owns("Tree", row),
             _ => false,
@@ -1171,24 +779,6 @@ fn collection_key(value: &str, owns: impl Fn(&'static str, &str) -> bool) -> &'s
     } else {
         "Pagination"
     }
-}
-
-fn tree_result(state: &State, ctx: &Ctx) -> Option<Html> {
-    state.tree_last.as_ref().map(|(choice, row)| {
-        let target = tree_target(ctx, row, matches!(choice, TreeCommand::CopyPath));
-        let message = match choice {
-            TreeCommand::Open => foundation_i18n::text!(ctx, "Open: {target}", target = target),
-            TreeCommand::Rename => foundation_i18n::text!(ctx, "Rename: {target}", target = target),
-            TreeCommand::CopyName => {
-                foundation_i18n::text!(ctx, "Copy Name: {target}", target = target)
-            }
-            TreeCommand::CopyPath => {
-                foundation_i18n::text!(ctx, "Copy Path: {target}", target = target)
-            }
-            TreeCommand::Delete => foundation_i18n::text!(ctx, "Delete: {target}", target = target),
-        };
-        foundation_ui_runtime::html! { <Text id="tree-last-action">{message}</Text> }
-    })
 }
 
 fn stock_command<const SERVER: bool>(

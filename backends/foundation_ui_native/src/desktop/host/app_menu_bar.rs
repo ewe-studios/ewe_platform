@@ -452,51 +452,7 @@ fn handle_open_key(
             }
             false
         }
-        "left" => {
-            if let Some(open_sub) = surface.app_menu_bar.open_submenu.clone() {
-                let in_sub = focused.is_some_and(|id| {
-                    surface
-                        .app_menu_bar
-                        .open_menu
-                        .as_deref()
-                        .and_then(|menu| find_group_by_name(surface.view.root(), menu))
-                        .and_then(|group| find_submenu_by_name(group, &open_sub))
-                        .and_then(|sub| {
-                            sub.children()
-                                .iter()
-                                .find(|child| has_class(child, "app-menu-subpopup"))
-                        })
-                        .is_some_and(|popup| find_node_id(popup, id).is_some())
-                });
-                if in_sub {
-                    let trigger_id = surface
-                        .app_menu_bar
-                        .open_menu
-                        .as_deref()
-                        .and_then(|menu| find_group_by_name(surface.view.root(), menu))
-                        .and_then(|group| find_submenu_by_name(group, &open_sub))
-                        .and_then(group_trigger)
-                        .map(DesktopNode::id);
-                    surface.app_menu_bar.open_submenu = None;
-                    if let Some(target) = trigger_id {
-                        surface.focus_node(target, window, cx);
-                    }
-                    cx.notify();
-                    cx.stop_propagation();
-                    return true;
-                }
-            }
-            if let Some(target) = surface
-                .app_menu_bar
-                .switch_group(surface.view.root(), false)
-            {
-                surface.focus_node(target, window, cx);
-                cx.notify();
-                cx.stop_propagation();
-                return true;
-            }
-            false
-        }
+        "left" => handle_open_left_key(surface, focused, window, cx),
         "down" | "up" => {
             let forward = key == "down";
             if let Some(target) = next_popup_item(surface, focused, forward) {
@@ -507,37 +463,94 @@ fn handle_open_key(
             }
             false
         }
-        "enter" | "space" => {
-            let Some(node) = focused.and_then(|id| find_node_id(surface.view.root(), id)) else {
-                return false;
-            };
-            if has_class(node, "menu-submenu") {
-                if let Some(sub) = find_node_id(surface.view.root(), node.parent())
-                    .filter(|parent| has_class(parent, "app-menu-submenu"))
-                {
-                    surface.app_menu_bar.open_submenu(sub);
-                    if let Some(first) = first_submenu_item(sub) {
-                        surface.focus_node(first, window, cx);
-                    }
-                    cx.notify();
-                    cx.stop_propagation();
-                    return true;
-                }
-            }
-            if has_class(node, "menu-item") && is_inside_app_menu_bar(surface.view.root(), node.id())
-            {
-                if let Some((action, event)) = node.tap_action() {
-                    let action = action.to_owned();
-                    surface.app_menu_bar.close();
-                    surface.activate(action, event, window, cx);
-                    cx.stop_propagation();
-                    return true;
-                }
-            }
-            false
-        }
+        "enter" | "space" => handle_open_activate_key(surface, focused, window, cx),
         _ => false,
     }
+}
+
+fn handle_open_left_key(
+    surface: &mut Surface,
+    focused: Option<u32>,
+    window: &mut Window,
+    cx: &mut Context<Surface>,
+) -> bool {
+    if let Some(open_sub) = surface.app_menu_bar.open_submenu.clone() {
+        let in_sub = focused.is_some_and(|id| {
+            surface
+                .app_menu_bar
+                .open_menu
+                .as_deref()
+                .and_then(|menu| find_group_by_name(surface.view.root(), menu))
+                .and_then(|group| find_submenu_by_name(group, &open_sub))
+                .and_then(|sub| {
+                    sub.children()
+                        .iter()
+                        .find(|child| has_class(child, "app-menu-subpopup"))
+                })
+                .is_some_and(|popup| find_node_id(popup, id).is_some())
+        });
+        if in_sub {
+            let trigger_id = surface
+                .app_menu_bar
+                .open_menu
+                .as_deref()
+                .and_then(|menu| find_group_by_name(surface.view.root(), menu))
+                .and_then(|group| find_submenu_by_name(group, &open_sub))
+                .and_then(group_trigger)
+                .map(DesktopNode::id);
+            surface.app_menu_bar.open_submenu = None;
+            if let Some(target) = trigger_id {
+                surface.focus_node(target, window, cx);
+            }
+            cx.notify();
+            cx.stop_propagation();
+            return true;
+        }
+    }
+    if let Some(target) = surface
+        .app_menu_bar
+        .switch_group(surface.view.root(), false)
+    {
+        surface.focus_node(target, window, cx);
+        cx.notify();
+        cx.stop_propagation();
+        return true;
+    }
+    false
+}
+
+fn handle_open_activate_key(
+    surface: &mut Surface,
+    focused: Option<u32>,
+    window: &mut Window,
+    cx: &mut Context<Surface>,
+) -> bool {
+    let Some(node) = focused.and_then(|id| find_node_id(surface.view.root(), id)) else {
+        return false;
+    };
+    if has_class(node, "menu-submenu") {
+        if let Some(sub) = find_node_id(surface.view.root(), node.parent())
+            .filter(|parent| has_class(parent, "app-menu-submenu"))
+        {
+            surface.app_menu_bar.open_submenu(sub);
+            if let Some(first) = first_submenu_item(sub) {
+                surface.focus_node(first, window, cx);
+            }
+            cx.notify();
+            cx.stop_propagation();
+            return true;
+        }
+    }
+    if has_class(node, "menu-item") && is_inside_app_menu_bar(surface.view.root(), node.id()) {
+        if let Some((action, event)) = node.tap_action() {
+            let action = action.to_owned();
+            surface.app_menu_bar.close();
+            surface.activate(action, event, window, cx);
+            cx.stop_propagation();
+            return true;
+        }
+    }
+    false
 }
 
 fn first_initially_open_group(root: &DesktopNode) -> Option<&str> {
@@ -566,7 +579,7 @@ fn enabled_groups(root: &DesktopNode) -> Vec<&DesktopNode> {
         return out;
     };
     collect_groups(bar, &mut out);
-    out.retain(|group| group_trigger(group).is_some_and(|trigger| trigger.is_enabled()));
+    out.retain(|group| group_trigger(group).is_some_and(DesktopNode::is_enabled));
     out
 }
 

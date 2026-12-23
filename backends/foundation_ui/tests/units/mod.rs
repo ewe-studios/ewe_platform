@@ -9,3 +9,5 @@ mod input;
 mod primitives;
 #[cfg(feature = "stories")]
 mod stories;
+#[cfg(feature = "components")]
+mod tree;

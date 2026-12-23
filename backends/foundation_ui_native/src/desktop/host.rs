@@ -1152,18 +1152,7 @@ impl Surface {
                             surface.requested_form_focus = Some(target.id());
                         }
                         if let Some((handler, value)) = export {
-                            let task = cx.background_executor().spawn(handler(value));
-                            cx.spawn_in(window, async move |surface, cx| {
-                                if let Err(message) = task.await {
-                                    let _closed = surface.update_in(cx, |surface, _, cx| {
-                                        if surface.is_mounted() {
-                                            surface.error = Some(message);
-                                            cx.notify();
-                                        }
-                                    });
-                                }
-                            })
-                            .detach();
+                            Self::spawn_export_task(&handler, value, window, cx);
                         }
                         if let (Some(address), Some(open)) = (link, &surface.open_link) {
                             open(address, cx);
@@ -1179,6 +1168,26 @@ impl Surface {
                 }
                 cx.notify();
             });
+        })
+        .detach();
+    }
+
+    fn spawn_export_task(
+        handler: &ExportHandler,
+        value: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let task = cx.background_executor().spawn(handler(value));
+        cx.spawn_in(window, async move |surface, cx| {
+            if let Err(message) = task.await {
+                let _closed = surface.update_in(cx, |surface, _, cx| {
+                    if surface.is_mounted() {
+                        surface.error = Some(message);
+                        cx.notify();
+                    }
+                });
+            }
         })
         .detach();
     }
@@ -3099,39 +3108,7 @@ fn element_content(
         } else if super::keyboard::has_class(node, "tabs-responsive-more") {
             button = button.aria_expanded(node.tab_selected().unwrap_or_default());
         } else if super::keyboard::has_class(node, "app-menu-trigger") {
-            let active = surface
-                .app_menu_bar
-                .is_trigger_open(surface.view.root(), node);
-            button = button.role(Role::Button).aria_expanded(active);
-            button = if active {
-                button
-                    .bg(gpui::rgb(if viewport.dark {
-                        0x0027_272a
-                    } else {
-                        0x00e4_e4e7
-                    }))
-                    .border_1()
-                    .border_color(gpui::rgb(if viewport.dark {
-                        0x00b7_aaff
-                    } else {
-                        0x0058_44cc
-                    }))
-                    .text_color(gpui::rgb(if viewport.dark {
-                        0x00fa_fafa
-                    } else {
-                        0x0017_1717
-                    }))
-            } else {
-                button
-                    .bg(gpui::transparent_black())
-                    .border_1()
-                    .border_color(gpui::transparent_black())
-                    .text_color(gpui::rgb(if viewport.dark {
-                        0x00d4_d4d8
-                    } else {
-                        0x0027_272a
-                    }))
-            };
+            button = style_app_menu_trigger(button, node, surface, viewport.dark);
         } else if super::keyboard::has_class(node, "disclosure-trigger")
             || super::keyboard::has_class(node, "menu-trigger")
         {
@@ -3153,33 +3130,7 @@ fn element_content(
                 button.role(Role::MenuItem)
             };
         } else if super::keyboard::has_class(node, "tree-item") {
-            button = button
-                .role(Role::TreeItem)
-                .aria_selected(node.tab_selected().unwrap_or(false));
-            if let Some(depth) = collection_input::file_row_depth(node) {
-                let inset = px(12. + 16. * depth);
-                button = match direction {
-                    DesktopDirection::LeftToRight => button.pl(inset),
-                    DesktopDirection::RightToLeft => button.pr(inset),
-                };
-                if node
-                    .name()
-                    .is_some_and(|name| surface.popups.contains_key(name))
-                {
-                    button = button
-                        .bg(gpui::rgb(if viewport.dark {
-                            0x0031_4874
-                        } else {
-                            0x00db_eafe
-                        }))
-                        .text_color(if viewport.dark {
-                            gpui::white()
-                        } else {
-                            gpui::black()
-                        })
-                        .border_color(gpui::rgb(0x003b_82f6));
-                }
-            }
+            button = style_tree_item(button, node, surface, viewport.dark, direction);
         } else if super::keyboard::has_class(node, "data-table-header") {
             button = button.role(Role::ColumnHeader);
             if super::keyboard::has_class(node, "data-table-sort-ascending") {
@@ -3602,6 +3553,7 @@ fn element_content(
                 .border_1()
                 .rounded_md()
                 .p_1()
+                .overflow_hidden()
                 .border_color(gpui::rgb(border));
         }
     } else if super::keyboard::has_class(node, "tree-file-divider") {
@@ -4164,6 +4116,76 @@ fn render_checkbox(
     bind_checked_control(control, node, action, surface, cx)
 }
 
+#[inline(never)]
+fn style_app_menu_trigger(
+    mut button: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+) -> Stateful<Div> {
+    let active = surface
+        .app_menu_bar
+        .is_trigger_open(surface.view.root(), node);
+    button = button.role(Role::Button).aria_expanded(active);
+    if active {
+        button
+            .bg(gpui::rgb(if dark { 0x0027_272a } else { 0x00e4_e4e7 }))
+            .border_1()
+            .border_color(gpui::rgb(if dark { 0x00b7_aaff } else { 0x0058_44cc }))
+            .text_color(gpui::rgb(if dark { 0x00fa_fafa } else { 0x0017_1717 }))
+    } else {
+        button
+            .bg(gpui::transparent_black())
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .text_color(gpui::rgb(if dark { 0x00d4_d4d8 } else { 0x0027_272a }))
+    }
+}
+
+#[inline(never)]
+fn style_tree_item(
+    mut button: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+    direction: DesktopDirection,
+) -> Stateful<Div> {
+    button = button
+        .role(Role::TreeItem)
+        .aria_selected(node.tab_selected().unwrap_or(false));
+    if let Some(depth) = collection_input::file_row_depth(node) {
+        let inset = px(12. + 16. * depth);
+        button = button
+            .w_full()
+            .h(px(34.))
+            .rounded_md()
+            .border_0()
+            .items_center()
+            .justify_start();
+        button = match direction {
+            DesktopDirection::LeftToRight => button.pl(inset).pr(px(12.)),
+            DesktopDirection::RightToLeft => button.pr(inset).pl(px(12.)),
+        };
+        if node.tab_selected() == Some(true) {
+            button = button
+                .bg(gpui::rgb(if dark { 0x0027_272a } else { 0x00f4_f4f5 }))
+                .text_color(gpui::rgb(if dark { 0x00ff_ffff } else { 0x0018_181b }));
+        } else {
+            button = button.bg(gpui::transparent_black());
+        }
+        if node
+            .name()
+            .is_some_and(|name| surface.popups.contains_key(name))
+        {
+            button = button
+                .bg(gpui::rgb(if dark { 0x0031_4874 } else { 0x00db_eafe }))
+                .text_color(if dark { gpui::white() } else { gpui::black() })
+                .border_color(gpui::rgb(0x003b_82f6));
+        }
+    }
+    button
+}
+
 fn render_toggle(
     view: Stateful<Div>,
     node: &DesktopNode,
@@ -4174,6 +4196,7 @@ fn render_toggle(
     let pressed = node.is_checked();
     let action = node.toggle_action();
     let label = node.label().unwrap_or_default().to_owned();
+    let display = node.text().map_or_else(|| label.clone(), str::to_owned);
     let mut button = style::apply(
         view.px_3().py_2().rounded_md().border_1(),
         node,
@@ -4181,15 +4204,22 @@ fn render_toggle(
         viewport,
     )
     .role(Role::Button)
-    .aria_label(label.clone())
+    .aria_label(label)
     .aria_toggled(if pressed {
         Toggled::True
     } else {
         Toggled::False
     })
     .aria_disabled(!node.is_enabled())
-    .child(label);
-    if pressed {
+    .child(display);
+    if pressed
+        && style::value(
+            node,
+            &surface.utilities,
+            "keep-button-palette",
+            viewport.dark,
+        ) != Some("true")
+    {
         button = button.bg(gpui::rgb(0x0024_57C5)).text_color(gpui::white());
     }
     if action.is_some() {

@@ -1,6 +1,6 @@
 //! Named menu commands, nested menus, and split buttons.
 
-use alloc::{borrow::Cow, format, vec, vec::Vec};
+use alloc::{borrow::Cow, boxed::Box, format, vec, vec::Vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
@@ -113,6 +113,16 @@ impl MenuCommand {
     /// Render the named command in a Foundation view.
     #[must_use]
     pub fn render(&self) -> Html {
+        self.button().render(self.enabled)
+    }
+
+    /// Render the named command with custom visible content.
+    #[must_use]
+    pub fn render_with_content(&self, content: Html) -> Html {
+        self.button().render_with_content(content, self.enabled)
+    }
+
+    fn button(&self) -> Button {
         let classes: Cow<'static, str> = match &self.shortcut {
             Some(shortcut) if !shortcut.is_empty() => {
                 format!("menu-item menu-shortcut-{shortcut}").into()
@@ -128,7 +138,7 @@ impl MenuCommand {
         if self.attach_state {
             button = button.with_action_state();
         }
-        button.render(self.enabled)
+        button
     }
 }
 
@@ -149,6 +159,7 @@ pub struct Menu {
     name: Cow<'static, str>,
     label: HtmlText,
     trigger: Button,
+    trigger_content: Option<Box<Html>>,
     entries: Vec<MenuEntry>,
     enabled: bool,
 }
@@ -166,9 +177,17 @@ impl Menu {
             name: name.into(),
             label: label.into(),
             trigger,
+            trigger_content: None,
             entries,
             enabled: true,
         }
+    }
+
+    /// Set custom visible content inside the menu trigger button.
+    #[must_use]
+    pub fn with_trigger_content(mut self, content: Html) -> Self {
+        self.trigger_content = Some(Box::new(content));
+        self
     }
 
     /// Set whether the menu can open and dispatch commands.
@@ -344,13 +363,15 @@ impl Menu {
             ],
             false,
         );
-        view.children.push(
-            self.trigger
-                .clone()
-                .append_class("menu-trigger")
-                .with_selected(expanded)
-                .render(available),
-        );
+        let trigger = self
+            .trigger
+            .clone()
+            .append_class("menu-trigger")
+            .with_selected(expanded);
+        view.children.push(match &self.trigger_content {
+            Some(content) => trigger.render_with_content((**content).clone(), available),
+            None => trigger.render(available),
+        });
         if available && (open || retain_commands) {
             let mut entries = Html::view_element(
                 "Stack",

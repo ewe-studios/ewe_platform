@@ -55,7 +55,7 @@ pub(super) fn file_menu_target(
         return None;
     }
     let node = find_node_id(root, focused)?;
-    let parent = find_node_id(root, node.parent())?;
+    let parent = branch_parent(root, node)?;
     let group = if has_class(node, "menu-trigger") {
         find_node_id(root, parent.parent())?
     } else {
@@ -68,11 +68,12 @@ pub(super) fn file_menu_target(
         .children()
         .iter()
         .filter_map(|entry| {
-            let command = if has_class(entry, "menu") {
+            let candidate = if has_class(entry, "menu") {
                 entry.children().first()?
             } else {
                 entry
             };
+            let command = super::content_button(candidate).map_or(candidate, |(trigger, _)| trigger);
             (command.is_enabled() && !command.is_hidden() && command.tap_action().is_some())
                 .then_some(command.id())
         })

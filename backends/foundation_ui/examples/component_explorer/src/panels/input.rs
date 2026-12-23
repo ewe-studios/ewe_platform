@@ -324,7 +324,7 @@ fn submit<const SERVER: bool, T>(
             return result;
         }
         if site.owns(document, RESET, event) && event.event_name == "tap" {
-            document.panel_state.input = State::default();
+            *document.panel_state.input = State::default();
             return site.replace::<SERVER>(ctx, document, "Input");
         }
         if site.owns(document, CLEAR_EXAMPLE, event) && event.event_name == "tap" {
