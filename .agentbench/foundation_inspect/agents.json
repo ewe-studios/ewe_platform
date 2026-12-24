@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "revision": 189,
+  "revision": 190,
   "workbench": "foundation_inspect",
-  "status": "active",
+  "status": "stopped",
   "agents": {},
   "coordination": {
     "schedule": {
@@ -28,9 +28,9 @@
     "parent": null,
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
-    "status": "active",
-    "revision": 30,
-    "resume_required": true,
+    "status": "completed",
+    "revision": 31,
+    "resume_required": false,
     "pending": false,
     "history": [],
     "worktree": ".worktrees/foundation_inspect",

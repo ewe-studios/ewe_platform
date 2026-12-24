@@ -127,3 +127,8 @@ Completed Rust, Swift, and Kotlin in-process performAction support with shared J
 ## 30 · active
 
 All 7 in-process mobile capabilities are exposed and verified across Rust (JsonInProcessBridge + MobileCaptureProvider), iOS (Swift dispatchCommandJson), and Android (Kotlin dispatchCommandJson/dispatchCommandJsonSync).
+
+## 31 · completed
+
+Owner requests closure
+Workers: 0
