@@ -4,9 +4,12 @@
 //! Enable `gpui-inspection` to inspect a desktop window.
 
 #![cfg_attr(
-    not(all(
-        any(feature = "gpui", feature = "gpui-inspection"),
-        any(target_os = "linux", target_os = "macos", target_os = "windows")
+    not(any(
+        feature = "stories",
+        all(
+            any(feature = "gpui", feature = "gpui-inspection"),
+            any(target_os = "linux", target_os = "macos", target_os = "windows")
+        )
     )),
     no_std
 )]

@@ -84,6 +84,6 @@ pub fn launch_assets() -> LaunchAssets {
 /// Reports a parse error in the bundled native style manifest.
 pub fn native_theme() -> Result<GeneratedTheme, String> {
     GeneratedTheme::from_static("", &[])
-        .with_native_manifest(include_str!("../native-theme.json"))
+        .with_native_manifest(foundation_ui::stories::explorer::NATIVE_THEME_JSON)
         .map_err(|error| error.to_string())
 }

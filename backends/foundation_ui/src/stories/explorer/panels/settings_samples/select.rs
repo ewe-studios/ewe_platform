@@ -1,0 +1,455 @@
+//! Keep the menu, current choice and reports in one gallery state.
+use super::super::inputs::section;
+use super::{
+    change_action, countries::COUNTRIES, input_error, replace_sample_target, ActionResult, Context,
+    Document, Html, Interaction, Site,
+};
+use crate::components::pickers::{
+    Select, SelectActions, SelectClearButton, SelectDismissButton, SelectGroup, SelectOption,
+    SelectSize, SelectState,
+};
+use crate::components::{Button, TextInput};
+use std::num::NonZeroU32;
+
+type Rows = &'static [(&'static str, &'static str)];
+const FRUITS: Rows = &[
+    ("apple", "Apple"),
+    ("orange", "Orange"),
+    ("banana", "Banana"),
+    ("grape", "Grape"),
+    ("pineapple", "Pineapple"),
+    (
+        "watermelon",
+        "Watermelon & This is a long long long long long long long long long title",
+    ),
+    ("avocado", "Avocado"),
+];
+const FRAMEWORKS: Rows = &[
+    ("gpui", "GPUI"),
+    ("iced", "Iced"),
+    ("egui", "egui"),
+    ("makepad", "Makepad"),
+    ("slint", "Slint"),
+    ("qt", "QT"),
+    ("imgui", "ImGui"),
+    ("cocoa", "Cocoa"),
+    ("winui", "WinUI"),
+];
+const LANGUAGES: Rows = &[
+    ("rust", "Rust"),
+    ("go", "Go"),
+    ("cpp", "C++"),
+    ("javascript", "JavaScript"),
+];
+const REGIONS: Rows = &[
+    ("cn", "CN"),
+    ("us", "US"),
+    ("hk", "HK"),
+    ("jp", "JP"),
+    ("kr", "KR"),
+];
+const FIELDS: [(&str, &str, &str, Rows); 8] = [
+    (
+        "select-country",
+        "Search and clear",
+        "Search options and clear the value.",
+        COUNTRIES,
+    ),
+    (
+        "select-fruit",
+        "Menu width",
+        "Set trigger and menu widths independently.",
+        FRUITS,
+    ),
+    (
+        "select-locked",
+        "Disabled",
+        "Keep the selected value visible.",
+        FRUITS,
+    ),
+    (
+        "select-interface",
+        "Title prefix",
+        "Prefix the selected value.",
+        FRAMEWORKS,
+    ),
+    (
+        "select-compact",
+        "Menu height",
+        "Limit the popup height.",
+        FRAMEWORKS,
+    ),
+    (
+        "select-language",
+        "Search",
+        "Filter options from the popup.",
+        LANGUAGES,
+    ),
+    ("select-empty", "Empty", "Render a custom empty state.", &[]),
+    (
+        "select-region",
+        "Custom appearance",
+        "Compose an appearance-free select with another control.",
+        REGIONS,
+    ),
+];
+const SIZES: [(&str, SelectSize); 4] = [
+    ("select-size-extra-small", SelectSize::XSmall),
+    ("select-size-small", SelectSize::Small),
+    ("select-size-medium", SelectSize::Medium),
+    ("select-size-large", SelectSize::Large),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MenuPopup {
+    Size,
+    Options,
+}
+
+#[derive(Debug)]
+pub(super) struct Gallery {
+    states: [SelectState; 8],
+    menu_open: Option<MenuPopup>,
+    phone: String,
+    disabled: bool,
+    size: SelectSize,
+    sent: Option<String>,
+}
+
+impl Default for Gallery {
+    fn default() -> Self {
+        Self {
+            states: [
+                SelectState::with_selected("AR"),
+                SelectState::new(),
+                SelectState::new(),
+                SelectState::with_selected("gpui"),
+                SelectState::with_selected("gpui"),
+                SelectState::new(),
+                SelectState::new(),
+                SelectState::with_selected("cn"),
+            ],
+            menu_open: None,
+            phone: String::new(),
+            disabled: false,
+            size: SelectSize::Medium,
+            sent: None,
+        }
+    }
+}
+
+fn command<const SERVER: bool>(
+    name: &'static str,
+    label: impl Into<String>,
+    enabled: bool,
+) -> Html {
+    let button = Button::new(name, label.into(), change_action::<SERVER>())
+        .with_value(name)
+        .with_utility_classes(match name {
+            "select-size" => "input-gallery-size",
+            "select-options" => "input-gallery-size input-gallery-options",
+            "select-send" => "input-gallery-send",
+            _ => "input-gallery-choice",
+        });
+    let button = if SERVER {
+        button.with_action_state()
+    } else {
+        button
+    };
+    button.render(enabled)
+}
+
+fn option(&(key, label): &(&'static str, &'static str), with_code: bool) -> SelectOption {
+    let entry = SelectOption::new(key.to_ascii_lowercase(), label);
+    if with_code {
+        entry.with_trigger_label(format!("{label} ({key})"))
+    } else {
+        entry
+    }
+}
+
+fn build_select<const SERVER: bool>(index: usize, size: SelectSize) -> Select {
+    let (name, _, _, rows) = FIELDS[index];
+    let actions = SelectActions::single(change_action::<SERVER>());
+    let placeholder = if index == 5 {
+        "Language"
+    } else {
+        "Please select"
+    };
+    let mut select = if index == 0 {
+        let mut select = Select::new(name, placeholder, actions, Vec::new());
+        for group in rows.chunk_by(|a, b| a.1.chars().next() == b.1.chars().next()) {
+            let initial = group[0]
+                .1
+                .chars()
+                .next()
+                .expect("Country names have initials")
+                .to_string();
+            select = select.with_group(SelectGroup::new(
+                format!("group-{initial}"),
+                initial,
+                group.iter().map(|row| option(row, true)).collect(),
+            ));
+        }
+        select
+            .with_plain_trigger_when_selected(true)
+            .with_clear_trigger_width(248)
+            .with_clear_button(SelectClearButton::new(
+                "select-clear-country",
+                "Clear",
+                "/explorer-media/close.svg",
+            ))
+    } else {
+        Select::new(
+            name,
+            placeholder,
+            actions,
+            rows.iter().map(|row| option(row, false)).collect(),
+        )
+    };
+
+    let height = if index == 4 { 96 } else { 240 };
+    select = select
+        .with_size(size)
+        .with_searchable(matches!(index, 0 | 1 | 5))
+        .with_results_panel(NonZeroU32::new(height).expect("Menu height is positive"))
+        .with_empty_label("No Data")
+        .with_menu_width(if index == 1 { 420 } else { 280 })
+        .with_trigger_width(if index == 7 { 102 } else { 280 })
+        .with_label_width(if index == 7 { 56 } else { 234 })
+        .with_max_title_chars(34)
+        .with_dismiss_button(SelectDismissButton::new(
+            "select-dismiss",
+            "Close",
+            "select-dismiss",
+        ))
+        .with_action_state(SERVER);
+
+    if index == 1 {
+        select = select
+            .with_option_width(400)
+            .with_trigger_icon("/explorer-media/select-search.svg", "Search");
+    }
+    if matches!(index, 3 | 4) {
+        select = select.with_title_prefix("UI: ");
+    } else if index == 5 {
+        select = select.with_title_prefix("Language: ");
+    }
+    select
+}
+
+impl Gallery {
+    fn enabled(&self, index: usize) -> bool {
+        index == 7 || (index != 2 && !self.disabled)
+    }
+
+    fn label(&self, index: usize) -> Option<&'static str> {
+        let selected = self.states[index].selected()?;
+        FIELDS[index]
+            .3
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(selected))
+            .map(|&(_, label)| label)
+    }
+
+    fn close_all(&mut self) {
+        self.menu_open = None;
+        for state in &mut self.states {
+            state.close();
+        }
+    }
+
+    fn example<const SERVER: bool>(&self, index: usize) -> Html {
+        let (prefix, title, caption, _) = FIELDS[index];
+        let select = build_select::<SERVER>(index, self.size);
+        let control = select.render(&self.states[index], self.enabled(index));
+        let body = match index {
+            7 => {
+                let phone = TextInput::new("select-phone", "Your phone number")
+                    .with_placeholder("Your phone number")
+                    .with_change(change_action::<SERVER>())
+                    .with_utility_classes("input-gallery-phone")
+                    .render(self.phone.clone());
+                let send = command::<SERVER>("select-send", "Send", true);
+                let receipt = self.sent.clone().map(
+                    |text| foundation_ui_runtime::html! {<Text id="select-sent">{text}</Text>},
+                );
+                foundation_ui_runtime::html! {
+                    <Stack>
+                        <Stack axis="horizontal" align="center" class="input-gallery-region">{control}{phone}{send}</Stack>
+                        {receipt}
+                    </Stack>
+                }
+            }
+            _ => control,
+        };
+        section(prefix, title, caption, body)
+    }
+
+    fn reports(&self) -> Html {
+        let country = format!("Country: {:?}", self.states[0].selected());
+        let fruit = format!("fruit: {:?}", self.label(1));
+        let interface = format!("UI: {:?}", self.label(3));
+        let language = format!("Language: {:?}", self.label(5));
+        let body = foundation_ui_runtime::html! {
+            <Stack class="input-gallery-lines">
+                <Text id="select-country-summary">{country}</Text>
+                <Text id="select-fruit-summary">{fruit}</Text>
+                <Text id="select-interface-summary">{interface}</Text>
+                <Text id="select-language-summary">{language}</Text>
+                <Text id="select-other-text">{"This is other text."}</Text>
+            </Stack>
+        };
+        section(
+            "select-values",
+            "Values",
+            "Read selected values from state.",
+            body,
+        )
+    }
+
+    pub(super) fn render<const SERVER: bool>(&self) -> Html {
+        let size = command::<SERVER>("select-size", format!("Size: {}", self.size.label()), true);
+        let options = command::<SERVER>("select-options", "Options", true);
+        let menu = match self.menu_open {
+            Some(MenuPopup::Size) => SIZES
+                .map(|(id, option)| command::<SERVER>(id, option.label(), true))
+                .to_vec(),
+            Some(MenuPopup::Options) => vec![command::<SERVER>(
+                "select-disabled",
+                if self.disabled {
+                    "✓ Disabled"
+                } else {
+                    "Disabled"
+                },
+                true,
+            )],
+            None => vec![],
+        };
+        let fields = (0..FIELDS.len())
+            .map(|i| self.example::<SERVER>(i))
+            .collect::<Vec<_>>();
+        let reports = self.reports();
+        foundation_ui_runtime::html! {
+            <Stack spacing="16">
+                <Stack align="end" class="input-gallery-toolbar"><Stack axis="horizontal">{size}{options}</Stack>{menu}</Stack>
+                <Stack spacing="40">{fields}{reports}</Stack>
+            </Stack>
+        }
+    }
+
+    fn activate(&mut self, target: &str) -> bool {
+        let previous_menu = self.menu_open;
+        let any_field_open = self.states.iter().any(SelectState::is_open);
+        let mut next_menu = None;
+        match target {
+            "select-dismiss" if any_field_open => {}
+            "select-size" => {
+                next_menu = (previous_menu != Some(MenuPopup::Size)).then_some(MenuPopup::Size);
+            }
+            "select-options" => {
+                next_menu =
+                    (previous_menu != Some(MenuPopup::Options)).then_some(MenuPopup::Options);
+            }
+            "select-disabled" if previous_menu == Some(MenuPopup::Options) => {
+                self.disabled = !self.disabled;
+            }
+            "select-clear-country" if !self.disabled => {
+                self.states[0].clear();
+            }
+            "select-send" => {
+                let prefix = build_select::<false>(7, self.size)
+                    .formatted_title(self.states[7].selected());
+                self.sent = Some(format!("{prefix} {}", self.phone));
+            }
+            _ if previous_menu == Some(MenuPopup::Size) => {
+                let Some(&(_, size)) = SIZES.iter().find(|(id, _)| *id == target) else {
+                    return false;
+                };
+                self.size = size;
+            }
+            _ => return false,
+        }
+        self.close_all();
+        self.menu_open = next_menu;
+        true
+    }
+}
+
+pub(super) fn change<const SERVER: bool, T>(
+    ctx: &Context,
+    document: &mut Document,
+    event: &Interaction<T>,
+) -> ActionResult {
+    let site = Site::for_panel(document, "Select")?;
+    let owns = |id: &str| site.owns(document, id, event);
+    let input = event.input_value.as_str();
+    if event.event_name == "change" && owns("select-phone") {
+        input.clone_into(&mut document.panel_state.settings_samples.select.phone);
+        return Ok(());
+    }
+    for (index, (name, _, _, rows)) in FIELDS.iter().enumerate() {
+        let current = &document.panel_state.settings_samples.select;
+        if !current.enabled(index) {
+            continue;
+        }
+        let open = current.states[index].is_open();
+        if event.event_name == "tap" && owns(&format!("{name}-trigger")) {
+            let state = &mut document.panel_state.settings_samples.select;
+            state.close_all();
+            if !open {
+                state.states[index].open();
+            }
+            return site.replace::<SERVER>(ctx, document, "Select");
+        }
+        if !open {
+            continue;
+        }
+        if event.event_name == "change" && owns(&format!("{name}-query")) {
+            document.panel_state.settings_samples.select.states[index].set_query(input);
+            return replace_sample_target::<SERVER>(
+                ctx,
+                document,
+                "Select",
+                site,
+                &format!("{name}-results"),
+            );
+        }
+        if matches!(event.event_name.as_str(), "tap" | "change") && owns(&format!("{name}-{input}"))
+        {
+            let query = current.states[index].query();
+            let select = build_select::<SERVER>(index, current.size);
+            if !select.matches_query(input, query) {
+                return Err(input_error("Choose a visible option"));
+            }
+            let &(key, _) = rows
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(input))
+                .ok_or_else(|| input_error("Choose a visible option"))?;
+            let state = &mut document.panel_state.settings_samples.select;
+            state.states[index].choose(key);
+            return site.replace::<SERVER>(ctx, document, "Select");
+        }
+    }
+    if event.event_name == "tap"
+        && owns(input)
+        && document.panel_state.settings_samples.select.activate(input)
+    {
+        return site.replace::<SERVER>(ctx, document, "Select");
+    }
+    Err(input_error("Activate an enabled Select control"))
+}
+
+pub(super) fn owns<T>(document: &Document, event: &Interaction<T>) -> bool {
+    let Ok(site) = Site::for_panel(document, "Select") else {
+        return false;
+    };
+    let named = |id: &str| site.owns(document, id, event);
+    named("select-phone")
+        || (event.input_value.starts_with("select-") && named(event.input_value.as_str()))
+        || FIELDS.iter().any(|(base, _, _, _)| {
+            named(&format!("{base}-trigger"))
+                || named(&format!("{base}-query"))
+                || named(&format!("{base}-{}", event.input_value))
+        })
+}

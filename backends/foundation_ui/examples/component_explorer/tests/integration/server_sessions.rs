@@ -863,6 +863,18 @@ async fn signed_info_icon_restores_after_loading() {
     );
     for (step, loading) in [false, true, false].into_iter().enumerate() {
         if step > 0 {
+            let menu = named(&view, "button-options");
+            let menu_action = menu["actions"]["TAP"]
+                .as_str()
+                .expect("Options menu accepts a tap");
+            let mut menu_event = signed_field_input(&frame, &view, "button-options");
+            menu_event.event_name = "tap".into();
+            menu_event.value = menu["props"]["VALUE"].as_str().unwrap().into();
+            frame = server
+                .dispatch_request(&connection, signed_action(menu_action, menu_event))
+                .await;
+            assert!(view.receive(&frame));
+
             let option = named(&view, "button-option-loading");
             let action = option["actions"]["TAP"]
                 .as_str()

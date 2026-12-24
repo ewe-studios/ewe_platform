@@ -1,7 +1,6 @@
 use std::{env, fs, io, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    foundation_i18n_build::build()?;
     prepare_media()?;
     Ok(())
 }

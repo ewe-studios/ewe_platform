@@ -59,3 +59,16 @@ fn explorer_entry_point_exposes_same_media_directory() {
         !path.is_empty() && !bytes.is_empty() && EXPLORER_MEDIA.get(path) == Some(bytes)
     }));
 }
+
+#[test]
+fn explorer_exposes_registry_theme_and_panels() {
+    assert_ne!(explorer::NATIVE_THEME_JSON, "");
+    assert!(explorer::NATIVE_THEME_JSON.trim_start().starts_with('{'));
+    assert_ne!(explorer::REFERENCE_PANELS.len(), 0);
+    let local_actions = explorer::registry::<false>().expect("local explorer registry");
+    let server_actions = explorer::registry::<true>().expect("server explorer registry");
+    let local_count = local_actions.declarations().count();
+    let server_count = server_actions.declarations().count();
+    assert!(local_count > 0);
+    assert_eq!(local_count, server_count);
+}
