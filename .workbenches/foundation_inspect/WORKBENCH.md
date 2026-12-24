@@ -45,8 +45,9 @@ Valtron (confirmed by the owner on 23 December 2026; use `#[valtron::test]` for 
 | 12 | [Story 09: Design system tokens and drift validation](stories/09-design-tokens-and-drift-validation/STORY.md) | Parse `DESIGN.md` and sidecar tokens and validate the four design-system checks with tolerances. |
 | 13 | [Story 10: Image engine, metrics, screenshots, comp diff, and fonts](stories/10-image-engine-metrics-comp-and-fonts/STORY.md) | Deliver raster processing, visual metrics, screenshots, `comp-diff`, hero/plate/source-pixel checks, and font fingerprinting. |
 | 14 | [Story 11: Platform accessibility, mobile extraction, and region mapping](stories/11-platform-accessibility-mobile-and-regions/STORY.md) | Verify keyboard order, touch targets, text scaling, theme, reduced motion, mobile extraction, and interaction checks. |
-| 15 | [Rule coverage](coverage.md) | Track each of the 62 source rules, applicable surfaces, evidence and remaining tests. |
-| 16 | [Release conditions](RELEASE.md) | Require proof before claiming that a rule works on a host. |
+| 15 | [Story 12: In-process mobile observation and live frame streaming](stories/12-in-process-mobile-observation-and-streaming/STORY.md) | Deliver feature-gated iOS and Android in-process capture, zero-prompt live streaming, lossless Portable Network Graphics (PNG) gating, and opt-in host adapters after Stories 01–11 pass verification. |
+| 16 | [Rule coverage](coverage.md) | Track each of the 62 source rules, applicable surfaces, evidence and remaining tests. |
+| 17 | [Release conditions](RELEASE.md) | Require proof before claiming that a rule works on a host. |
 
 The first two rules cover skipped headings and em dash use. The full catalog remains in scope.
 The source definitions set the thresholds and exemptions. Native adaptations require independent evidence.

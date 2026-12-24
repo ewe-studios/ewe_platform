@@ -15,6 +15,7 @@ They keep original observations to reproduce the earlier finding.
 - [09 — Validate design tokens against authored systems](stories/09-design-tokens-and-drift-validation/STORY.md)
 - [10 — Measure images, screenshots, comps, and fonts](stories/10-image-engine-metrics-comp-and-fonts/STORY.md)
 - [11 — Verify platform accessibility, mobile extraction, and region mapping](stories/11-platform-accessibility-mobile-and-regions/STORY.md)
+- [12 — In-process mobile observation and live frame streaming](stories/12-in-process-mobile-observation-and-streaming/STORY.md)
 - [Approved architecture](../../specifications/runtime-design-checks.md)
 
 [Work order and owner](WORKBENCH.md) · [Rule coverage](coverage.md)

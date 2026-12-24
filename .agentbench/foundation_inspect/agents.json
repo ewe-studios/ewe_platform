@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 127,
+  "revision": 132,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -973,6 +973,64 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "final_macos_kiri_verify_after_closure": {
+      "name": "final_macos_kiri_verify_after_closure",
+      "record": "workers/final_macos_kiri_verify_after_closure.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run final fresh-agent verification sweep on macOS and Kiri Linux across all modified crates and check PR #2960 status.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "469e6ea5-31a8-4729-b062-3fb53c34dc47",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "story12_spec_author": {
+      "name": "story12_spec_author",
+      "record": "workers/story12_spec_author.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Draft Story 12 (In-Process Mobile Observation and Live Frame Streaming) in .workbenches/foundation_inspect following letsbegin format and link it in GOAL.md and WORKBENCH.md.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "748527ec-f5cb-484c-b6bc-afacb5b0b025",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -987,8 +1045,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 84,
-    "last_event": 42,
+    "sequence": 87,
+    "last_event": 43,
     "reviewed_through": 37,
     "remaining_work": "unknown",
     "events": [
@@ -1030,6 +1088,14 @@
         "status": "completed",
         "record": ".agentbench/foundation_inspect/workers/desktop_validation_binary.md",
         "outcome": "macOS feature-off 2/2, feature-on 2/2, clippy -D warnings (both), cargo fmt --check PASS; Kiri Linux x86_64 feature-off 2/2, feature-on 2/2 PASS",
+        "revision": 1
+      },
+      {
+        "number": 43,
+        "name": "story12_spec_author",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/story12_spec_author.md",
+        "outcome": "Created 6 Story 12 files and updated GOAL.md and WORKBENCH.md in ASD-STE100 Simplified Technical English",
         "revision": 1
       }
     ]
