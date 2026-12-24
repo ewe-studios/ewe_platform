@@ -23,6 +23,7 @@ use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
 use crate::browser::RequestRecording;
 use crate::error::{BrowserError, Result};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState};
+use crate::screenshots::{ScreenshotCapture, ScreenshotLimits, ScreenshotMode};
 use crate::snapshot_dom::{
     ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult, SnapshotDom, SnapshotDomLimits,
 };
@@ -124,6 +125,18 @@ pub(crate) trait Backend {
 
     /// Capture a full-page PNG screenshot (raw bytes).
     fn screenshot_png(&self) -> Result<Vec<u8>>;
+
+    /// Capture a PNG screenshot in the requested mode with enforced limits.
+    fn capture_screenshot_mode(
+        &self,
+        _mode: &ScreenshotMode,
+        _limits: &ScreenshotLimits,
+    ) -> Result<ScreenshotCapture> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "capture screenshot mode",
+        })
+    }
 
     /// Trusted left click (press + release) at viewport `(x, y)`.
     fn click_at(&self, x: f64, y: f64) -> Result<()>;

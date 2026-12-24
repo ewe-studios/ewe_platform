@@ -686,6 +686,18 @@ impl Page<'_> {
         Ok(())
     }
 
+    /// Capture a Portable Network Graphics (PNG) screenshot in the requested mode.
+    ///
+    /// # Errors
+    /// Returns a limit, selector, protocol, or unsupported-operation error.
+    pub fn capture_screenshot_mode(
+        &self,
+        mode: &crate::screenshots::ScreenshotMode,
+        limits: &crate::screenshots::ScreenshotLimits,
+    ) -> Result<crate::screenshots::ScreenshotCapture> {
+        self.backend.capture_screenshot_mode(mode, limits)
+    }
+
     /// Wait until the server-driven DOM has SETTLED — no applied frame for
     /// `quiet_ms` — or `timeout_ms` elapses. Reads the runtime's always-on frame
     /// instrument (`globalThis.__primalFrames`, bumped by `Patcher.route`), so it

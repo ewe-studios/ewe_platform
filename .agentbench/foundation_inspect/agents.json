@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 88,
+  "revision": 89,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -599,9 +599,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement Story 10 Feature 01 viewport, clip, full-page, stitched, and element screenshots in foundation_browser.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -650,8 +650,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 52,
-    "last_event": 25,
+    "sequence": 53,
+    "last_event": 26,
     "reviewed_through": 24,
     "remaining_work": "unknown",
     "events": [
@@ -661,6 +661,14 @@
         "status": "completed",
         "record": ".agentbench/foundation_inspect/workers/workbench_sync_wave3.md",
         "outcome": "0 broken links across all 3 files; 62 rows verified in coverage.md.",
+        "revision": 1
+      },
+      {
+        "number": 26,
+        "name": "story10_screenshots",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/story10_screenshots.md",
+        "outcome": "foundation_browser (37 passed), PRIMAL_TEST_HEADFUL=0 screenshots (4 passed), clippy --no-deps -D warnings (0 warnings), fmt --check (pass).",
         "revision": 1
       }
     ]

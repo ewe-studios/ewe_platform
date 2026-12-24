@@ -34,6 +34,7 @@ pub mod observation;
 pub mod overlay_scan;
 pub mod pause;
 pub mod runtime;
+pub mod screenshots;
 pub mod snapshot_dom;
 pub mod storage;
 pub mod supervisor;
@@ -61,6 +62,9 @@ pub use overlay_scan::{
     OVERLAY_DATA_ATTRIBUTE, OVERLAY_JS,
 };
 pub use pause::WaitConfig;
+pub use screenshots::{
+    decode_png_dimensions, normalize_clip, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
+};
 pub use snapshot_dom::{
     parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
     SnapshotDom, SnapshotDomLimits, SnapshotElement, SnapshotElementMetrics, SnapshotMediaData,
