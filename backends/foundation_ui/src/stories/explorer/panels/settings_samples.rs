@@ -5,7 +5,9 @@ mod command;
 mod countries;
 mod dropdown;
 mod menu;
+mod native_menu;
 mod select;
+mod settings_gallery;
 mod sliders;
 mod toolbar;
 
@@ -61,6 +63,8 @@ pub(super) struct State {
     combobox: Box<combobox::Gallery>,
     command: Box<command::Gallery>,
     dropdown: Box<dropdown::Gallery>,
+    native_menu: Box<native_menu::Gallery>,
+    settings_gallery: Box<settings_gallery::Gallery>,
     auto_update: bool,
     toggle: ToggleSample,
     toolbar: Box<toolbar::Gallery>,
@@ -510,6 +514,25 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
     }
 }
 
+fn render_legacy_settings<const SERVER: bool>(
+    state: &State,
+    action: String,
+    reset: Html,
+) -> Html {
+    let switch = Switch::new("settings-auto-update", "Auto Update", action).render(SwitchState {
+        checked: state.auto_update,
+        enabled: true,
+    });
+    let status = if state.auto_update {
+        "Auto Update on"
+    } else {
+        "Auto Update off"
+    };
+    foundation_ui_runtime::html! {
+        <Stack>{switch}<Text id="settings-auto-update-status">{status}</Text>{reset}</Stack>
+    }
+}
+
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
@@ -533,6 +556,22 @@ fn render<const SERVER: bool>(
             }
             state.dropdown.render::<SERVER>()
         }
+        "NativeMenu"
+            if matches!(site, Site::Detail)
+                && surface == MountSurface::Native
+                && ctx
+                    .get::<foundation_ui_wire::Platform>()
+                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
+        {
+            let gallery = state.native_menu.render::<SERVER>();
+            let legacy = render_menu::<SERVER>(key, state);
+            return foundation_ui_runtime::html! {
+                <Stack class="kit-combo-section" spacing="0">
+                    {gallery}
+                    <Stack class="kit-combo-commands" axis="horizontal">{legacy}</Stack>
+                </Stack>
+            };
+        }
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
         "Select" => state.select.render::<SERVER>(),
         "Combobox" | "Command"
@@ -550,19 +589,25 @@ fn render<const SERVER: bool>(
         }
         "Combobox" | "Command" => render_picker::<SERVER>(key, state),
         "Radio" => render_radio::<SERVER>(&state.radio, site),
+        "Settings"
+            if matches!(site, Site::Detail)
+                && surface == MountSurface::Native
+                && ctx
+                    .get::<foundation_ui_wire::Platform>()
+                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
+        {
+            let legacy = render_legacy_settings::<SERVER>(
+                state,
+                action,
+                button("reset", "Reset example").render(true),
+            );
+            return state
+                .settings_gallery
+                .render::<SERVER>(document, Some(legacy));
+        }
         "Settings" => {
-            let switch =
-                Switch::new("settings-auto-update", "Auto Update", action).render(SwitchState {
-                    checked: state.auto_update,
-                    enabled: true,
-                });
             let reset = button("reset", "Reset example").render(true);
-            let status = if state.auto_update {
-                "Auto Update on"
-            } else {
-                "Auto Update off"
-            };
-            foundation_ui_runtime::html! { <Stack>{switch}<Text id="settings-auto-update-status">{status}</Text>{reset}</Stack> }
+            render_legacy_settings::<SERVER>(state, action, reset)
         }
         "Slider" => state.slider.render::<SERVER>(site, ctx),
         "Toggle" => render_toggle::<SERVER>(&state.toggle, site),
@@ -676,6 +721,12 @@ fn change<const SERVER: bool, T>(
             return update;
         }
         if let Some(update) = toolbar::change::<SERVER, _>(ctx, document, event) {
+            return update;
+        }
+        if let Some(update) = native_menu::change::<SERVER, _>(ctx, document, event) {
+            return update;
+        }
+        if let Some(update) = settings_gallery::change::<SERVER, _>(ctx, document, event) {
             return update;
         }
         if let Some(update) = change_picker::<SERVER, _>(ctx, document, event) {
@@ -878,7 +929,10 @@ fn title_native_menu(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_native_menu(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Choose a nested menu command.")
+    foundation_i18n::text!(
+        ctx,
+        "A menu rendered by the operating system. Unlike `PopupMenu`, it is drawn by the OS and can extend beyond the window bounds — useful for small windows."
+    )
 }
 
 fn title_radio(ctx: &Ctx) -> Cow<'static, str> {
@@ -905,7 +959,10 @@ fn title_settings_panel(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_settings_panel(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Change a saved preference and reset it.")
+    foundation_i18n::text!(
+        ctx,
+        "A collection of settings groups and items for the application."
+    )
 }
 
 fn title_slider(ctx: &Ctx) -> Cow<'static, str> {

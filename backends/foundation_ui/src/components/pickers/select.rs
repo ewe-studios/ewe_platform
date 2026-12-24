@@ -610,16 +610,20 @@ impl Select {
             .find(|option| option.value.as_ref().eq_ignore_ascii_case(selected))
     }
 
-    /// Compute the formatted trigger title for `selected`.
-    #[must_use]
-    pub fn formatted_title(&self, selected: Option<&str>) -> String {
+    fn full_title(&self, selected: Option<&str>) -> String {
         let Some(option) = self.find_option(selected) else {
             return self.placeholder.as_ref().to_owned();
         };
-        let title = match &self.title_prefix {
+        match &self.title_prefix {
             Some(prefix) => format!("{}{}", prefix.as_ref(), option.display_title()),
             None => option.display_title().to_owned(),
-        };
+        }
+    }
+
+    /// Compute the formatted trigger title for `selected`.
+    #[must_use]
+    pub fn formatted_title(&self, selected: Option<&str>) -> String {
+        let title = self.full_title(selected);
         if let Some(max_chars) = self.max_title_chars {
             if title.chars().count() > max_chars {
                 let keep = max_chars.saturating_sub(3);
@@ -709,7 +713,13 @@ impl Select {
         enabled: bool,
         has_selection: bool,
     ) -> Html {
-        let title = self.formatted_title(selected);
+        let plain = (self.plain_trigger_when_selected && has_selection)
+            || self.trigger_icon.is_none();
+        let button_title = if plain {
+            self.formatted_title(selected)
+        } else {
+            self.full_title(selected)
+        };
         let class = if enabled {
             self.trigger_class.clone()
         } else {
@@ -717,7 +727,7 @@ impl Select {
         };
         let mut button = Button::new(
             format!("{}-trigger", self.name),
-            title.clone(),
+            button_title,
             self.actions.toggle.clone(),
         )
         .with_value(if open { "close" } else { "open" })
@@ -740,14 +750,13 @@ impl Select {
             }
         };
 
-        let plain = (self.plain_trigger_when_selected && has_selection)
-            || self.trigger_icon.is_none();
         if plain {
             let mut view = button.render(enabled);
             apply_dimensions(&mut view);
             return view;
         }
 
+        let face_title = self.formatted_title(selected);
         let icon_asset = self
             .trigger_icon
             .as_ref()
@@ -764,7 +773,7 @@ impl Select {
         }
         let mut label_node = Html::view_element("Text", label_attrs, false);
         label_node.children.push(Html {
-            text: Some(title.into()),
+            text: Some(face_title.into()),
             ..Html::new()
         });
         let mut face = Html::view_element(
@@ -860,7 +869,8 @@ impl Select {
         content.children = popup_items;
 
         let mut popup = Popover::new(format!("{}-menu", self.name), self.popup_label.clone())
-            .with_anchor(format!("{}-trigger", self.name));
+            .with_anchor(format!("{}-trigger", self.name))
+            .with_utility_classes("dismiss-on-trigger");
         popup.open();
         popup.render(content).expect("The select menu is open")
     }

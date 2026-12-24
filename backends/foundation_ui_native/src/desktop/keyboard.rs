@@ -522,11 +522,7 @@ fn collect_pickers(node: &DesktopNode, scopes: &mut Vec<PickerScope>) {
             let first = if is_menu(node) {
                 menu_commands(node).next()
             } else {
-                node.children().iter().find(|child| {
-                    child.kind() == NodeKind::SEARCH_INPUT
-                        && child.is_enabled()
-                        && !child.is_hidden()
-                })
+                first_search_input(node)
             };
             let focus_on_open = first.map_or(trigger.id(), DesktopNode::id);
             scopes.push(PickerScope {
@@ -545,6 +541,21 @@ fn collect_pickers(node: &DesktopNode, scopes: &mut Vec<PickerScope>) {
     for child in node.children() {
         collect_pickers(child, scopes);
     }
+}
+
+fn first_search_input(node: &DesktopNode) -> Option<&DesktopNode> {
+    for child in node.children() {
+        if child.is_hidden() || !child.is_enabled() || is_popup_control(child) {
+            continue;
+        }
+        if child.kind() == NodeKind::SEARCH_INPUT {
+            return Some(child);
+        }
+        if let Some(found) = first_search_input(child) {
+            return Some(found);
+        }
+    }
+    None
 }
 
 fn collect_members(node: &DesktopNode, members: &mut Vec<u32>) {

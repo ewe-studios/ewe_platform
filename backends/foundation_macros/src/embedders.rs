@@ -343,27 +343,27 @@ fn impl_embeddable_file(
                     }
 
                     impl foundation_nostd::embeddable::FileData for #struct_name {
-                        fn read_utf8(&self) -> Option<Vec<u8>> {
+                        fn read_utf8(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
                             use std::io::Read;
 
                             let mut handle = File::open(#target_file_path_tokens).expect("read target file");
-                            let mut data_bytes = vec![];
+                            let mut data_bytes = std::vec![];
                             handle.read_to_end(&mut data_bytes).expect("should have read file bytes");
 
                             Some(data_bytes)
                         }
 
-                        fn read_utf16(&self) -> Option<Vec<u8>> {
+                        fn read_utf16(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
                             use std::io::Read;
 
                             let mut handle = File::open(#target_file_path_tokens).expect("read target file: #target_file_tokens");
-                            let mut data_string = String::new();
+                            let mut data_string = std::string::String::new();
                             handle.read_to_string(&mut data_string).expect("should have read file bytes");
 
                             Some(data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect())
@@ -397,15 +397,17 @@ fn impl_embeddable_file(
                     }
 
                     impl foundation_nostd::embeddable::FileData for #struct_name {
-                        fn read_utf8(&self) -> Option<Vec<u8>> {
-                            let mut data: Vec<u8> = Vec::with_capacity(Self::_DATA_U8.len());
+                        fn read_utf8(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
+                            let mut data: foundation_nostd::alloc::vec::Vec<u8> =
+                                foundation_nostd::alloc::vec::Vec::with_capacity(Self::_DATA_U8.len());
                             data.extend_from_slice(Self::_DATA_U8);
                             Some(data)
                         }
 
-                        fn read_utf16(&self) -> Option<Vec<u8>> {
+                        fn read_utf16(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             if Self::_DATA_UTF16.is_some() {
-                                let mut data: Vec<u16> = Vec::with_capacity(Self::_DATA_U16.len());
+                                let mut data: foundation_nostd::alloc::vec::Vec<u16> =
+                                    foundation_nostd::alloc::vec::Vec::with_capacity(Self::_DATA_U16.len());
                                 data.extend_from_slice(Self::_DATA_U16);
                                 return Some(data);
                             }
@@ -425,7 +427,7 @@ fn impl_embeddable_file(
                     }
 
                     impl foundation_nostd::embeddable::FileData for #struct_name {
-                        fn read_utf8(&self) -> Option<Vec<u8>> {
+                        fn read_utf8(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -434,19 +436,19 @@ fn impl_embeddable_file(
                             use flate2::write::GzEncoder;
                             use flate2::Compression;
 
-                            let mut data_bytes: Vec<u8> = vec![];
+                            let mut data_bytes: std::vec::Vec<u8> = std::vec![];
 
                             let mut handle = File::open(#target_file_path_tokens).expect("read target file: #target_file_tokens");
                             handle.read_to_end(&mut data_bytes).expect("should have read file bytes");
 
-                            let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+                            let mut encoder = GzEncoder::new(std::vec::Vec::new(), Compression::default());
                             encoder.write_all(data_bytes.as_slice()).expect("written data");
 
                             let generated = encoder.finish().expect("should finish encoding");
                             Some(generated)
                         }
 
-                        fn read_utf16(&self) -> Option<Vec<u8>> {
+                        fn read_utf16(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -455,14 +457,14 @@ fn impl_embeddable_file(
                             use flate2::write::GzEncoder;
                             use flate2::Compression;
 
-                            let mut data_string = String::new();
+                            let mut data_string = std::string::String::new();
 
                             let mut handle = File::open(#target_file_path_tokens).expect("read target file: #target_file_tokens");
                             handle.read_to_string(&mut data_string).expect("should have read file bytes");
 
-                            let data_utf16: Vec<u8> = data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+                            let data_utf16: std::vec::Vec<u8> = data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
 
-                            let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+                            let mut encoder = GzEncoder::new(std::vec::Vec::new(), Compression::default());
                             encoder.write_all(data_utf16.as_slice()).expect("written data");
 
                             Some(encoder.finish().expect("should finish encoding"))
@@ -497,17 +499,19 @@ fn impl_embeddable_file(
                     }
 
                     impl foundation_nostd::embeddable::FileData for #struct_name {
-                        fn read_utf8(&self) -> Option<Vec<u8>> {
-                            let mut data: Vec<u8> = Vec::with_capacity(Self::_DATA_U8.len());
+                        fn read_utf8(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
+                            let mut data: foundation_nostd::alloc::vec::Vec<u8> =
+                                foundation_nostd::alloc::vec::Vec::with_capacity(Self::_DATA_U8.len());
                             data.extend_from_slice(Self::_DATA_U8);
                             Some(data)
                         }
 
-                        fn read_utf16(&self) -> Option<Vec<u8>> {
+                        fn read_utf16(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             if Self::_DATA_UTF16.is_none() {
                                 return None;
                             }
-                            let mut data: Vec<u16> = Vec::with_capacity(Self::_DATA_UTF16.len());
+                            let mut data: foundation_nostd::alloc::vec::Vec<u16> =
+                                foundation_nostd::alloc::vec::Vec::with_capacity(Self::_DATA_UTF16.len());
                             data.extend_from_slice(Self::_DATA_UTF16);
                             Some(data)
                         }
@@ -525,7 +529,7 @@ fn impl_embeddable_file(
                     }
 
                     impl foundation_nostd::embeddable::FileData for #struct_name {
-                        fn read_utf8(&self) -> Option<Vec<u8>> {
+                        fn read_utf8(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -534,19 +538,19 @@ fn impl_embeddable_file(
                             use flate2::write::GzEncoder;
                             use flate2::Compression;
 
-                            let mut data_bytes: Vec<u8> = vec![];
+                            let mut data_bytes: std::vec::Vec<u8> = std::vec![];
 
                             let mut handle = File::open(#target_file_path_tokens).expect("read target file: #target_file_tokens");
                             handle.read_to_end(&mut data_bytes).expect("should have read file bytes");
 
-                            let mut writer = brotli::CompressorWriter::new(Vec::new(), 4096, 11, 22);
+                            let mut writer = brotli::CompressorWriter::new(std::vec::Vec::new(), 4096, 11, 22);
                             writer.write_all(data_bytes.as_slice()).expect("written data");
                             writer.flush().expect("flushed data");
 
                             Some(writer.into_inner())
                         }
 
-                        fn read_utf16(&self) -> Option<Vec<u8>> {
+                        fn read_utf16(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -555,14 +559,14 @@ fn impl_embeddable_file(
                             use flate2::write::GzEncoder;
                             use flate2::Compression;
 
-                            let mut data_string = String::new();
+                            let mut data_string = std::string::String::new();
 
                             let mut handle = File::open(#target_file_path_tokens).expect("read target file: #target_file_tokens");
                             handle.read_to_string(&mut data_string).expect("should have read file bytes");
 
-                            let data_utf16: Vec<u8> = data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+                            let data_utf16: std::vec::Vec<u8> = data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
 
-                            let mut writer = brotli::CompressorWriter::new(Vec::new(), 4096, 11, 22);
+                            let mut writer = brotli::CompressorWriter::new(std::vec::Vec::new(), 4096, 11, 22);
                             writer.write_all(data_utf16.as_slice()).expect("written data");
                             writer.flush().expect("flushed data");
 
@@ -598,17 +602,19 @@ fn impl_embeddable_file(
                     }
 
                     impl foundation_nostd::embeddable::FileData for #struct_name {
-                        fn read_utf8(&self) -> Option<Vec<u8>> {
-                            let mut data: Vec<u8> = Vec::with_capacity(Self::_DATA_U8.len());
+                        fn read_utf8(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
+                            let mut data: foundation_nostd::alloc::vec::Vec<u8> =
+                                foundation_nostd::alloc::vec::Vec::with_capacity(Self::_DATA_U8.len());
                             data.extend_from_slice(Self::_DATA_U8);
                             Some(data)
                         }
 
-                        fn read_utf16(&self) -> Option<Vec<u8>> {
+                        fn read_utf16(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             if Self::_DATA_UTF16.is_none() {
                                 return None;
                             }
-                            let mut data: Vec<u16> = Vec::with_capacity(Self::_DATA_UTF16.len());
+                            let mut data: foundation_nostd::alloc::vec::Vec<u16> =
+                                foundation_nostd::alloc::vec::Vec::with_capacity(Self::_DATA_UTF16.len());
                             data.extend_from_slice(Self::_DATA_UTF16);
                             Some(data)
                         }
@@ -805,11 +811,11 @@ fn impl_embeddable_directory(
             }
 
             impl foundation_nostd::embeddable::FileData for #struct_name {
-                fn read_utf8(&self) -> Option<Vec<u8>> {
+                fn read_utf8(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                     None
                 }
 
-                fn read_utf16(&self) -> Option<Vec<u8>> {
+                fn read_utf16(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                     None
                 }
             }
@@ -841,7 +847,7 @@ fn impl_embeddable_directory(
                     impl foundation_nostd::embeddable::DirectoryData for #struct_name {
                         const FILES_DATA: &'static [foundation_nostd::embeddable::StaticDirectoryData] = &[];
 
-                        fn read_utf8_for(&self, target: &str) -> Option<Vec<u8>> {
+                        fn read_utf8_for(&self, target: &str) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -859,13 +865,13 @@ fn impl_embeddable_directory(
                             }
 
                             let mut handle = File::open(target_location).expect("read target file");
-                            let mut data_bytes = vec![];
+                            let mut data_bytes = std::vec![];
                             handle.read_to_end(&mut data_bytes).expect("should have read file bytes");
 
                             Some(data_bytes)
                         }
 
-                        fn read_utf16_for(&self, target: &str) -> Option<Vec<u8>> {
+                        fn read_utf16_for(&self, target: &str) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -884,7 +890,7 @@ fn impl_embeddable_directory(
 
                             let mut handle = File::open(target_location).expect("read target file");
 
-                            let mut data_string = String::new();
+                            let mut data_string = std::string::String::new();
                             handle.read_to_string(&mut data_string).expect("should have read file bytes");
 
                             Some(data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect())
@@ -903,7 +909,7 @@ fn impl_embeddable_directory(
                     impl foundation_nostd::embeddable::DirectoryData for #struct_name {
                         const FILES_DATA: &'static [foundation_nostd::embeddable::StaticDirectoryData] = &[];
 
-                        fn read_utf8_for(&self, target: &str) -> Option<Vec<u8>> {
+                        fn read_utf8_for(&self, target: &str) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -912,7 +918,7 @@ fn impl_embeddable_directory(
                             use flate2::write::GzEncoder;
                             use flate2::Compression;
 
-                            let mut data_bytes: Vec<u8> = vec![];
+                            let mut data_bytes: std::vec::Vec<u8> = std::vec![];
 
                             let root_directory = std::path::Path::new(Self::_ROOT_DIRECTORY);
                             let target_location = root_directory.join(target);
@@ -928,14 +934,14 @@ fn impl_embeddable_directory(
                             let mut handle = File::open(target_location).expect("read target file: #target_file_tokens");
                             handle.read_to_end(&mut data_bytes).expect("should have read file bytes");
 
-                            let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+                            let mut encoder = GzEncoder::new(std::vec::Vec::new(), Compression::default());
                             encoder.write_all(data_bytes.as_slice()).expect("written data");
 
                             let generated = encoder.finish().expect("should finish encoding");
                             Some(generated)
                         }
 
-                        fn read_utf16_for(&self, _: &str) -> Option<Vec<u8>> {
+                        fn read_utf16_for(&self, _: &str) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -944,7 +950,7 @@ fn impl_embeddable_directory(
                             use flate2::write::GzEncoder;
                             use flate2::Compression;
 
-                            let mut data_string = String::new();
+                            let mut data_string = std::string::String::new();
 
                             let root_directory = std::path::Path::new(Self::_ROOT_DIRECTORY);
                             let target_location = root_directory.join(target);
@@ -960,9 +966,9 @@ fn impl_embeddable_directory(
                             let mut handle = File::open(target_location).expect("read target file: #target_file_tokens");
                             handle.read_to_string(&mut data_string).expect("should have read file bytes");
 
-                            let data_utf16: Vec<u8> = data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+                            let data_utf16: std::vec::Vec<u8> = data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
 
-                            let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+                            let mut encoder = GzEncoder::new(std::vec::Vec::new(), Compression::default());
                             encoder.write_all(data_utf16.as_slice()).expect("written data");
 
                             Some(encoder.finish().expect("should finish encoding"))
@@ -981,7 +987,7 @@ fn impl_embeddable_directory(
                     impl foundation_nostd::embeddable::DirectoryData for #struct_name {
                         const FILES_DATA: &'static [foundation_nostd::embeddable::StaticDirectoryData] = &[];
 
-                        fn read_utf8_for(&self, _: &str) -> Option<Vec<u8>> {
+                        fn read_utf8_for(&self, _: &str) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -990,7 +996,7 @@ fn impl_embeddable_directory(
                             use flate2::write::GzEncoder;
                             use flate2::Compression;
 
-                            let mut data_bytes: Vec<u8> = vec![];
+                            let mut data_bytes: std::vec::Vec<u8> = std::vec![];
 
                             let root_directory = std::path::Path::new(Self::_ROOT_DIRECTORY);
                             let target_location = root_directory.join(target);
@@ -1006,14 +1012,14 @@ fn impl_embeddable_directory(
                             let mut handle = File::open(target_location).expect("read target file: #target_file_tokens");
                             handle.read_to_end(&mut data_bytes).expect("should have read file bytes");
 
-                            let mut writer = brotli::CompressorWriter::new(Vec::new(), 4096, 11, 22);
+                            let mut writer = brotli::CompressorWriter::new(std::vec::Vec::new(), 4096, 11, 22);
                             writer.write_all(data_bytes.as_slice()).expect("written data");
                             writer.flush().expect("flushed data");
 
                             Some(writer.into_inner())
                         }
 
-                        fn read_utf16_for(&self, _: &str) -> Option<Vec<u8>> {
+                        fn read_utf16_for(&self, _: &str) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                             extern crate std;
 
                             use std::fs::File;
@@ -1022,7 +1028,7 @@ fn impl_embeddable_directory(
                             use flate2::write::GzEncoder;
                             use flate2::Compression;
 
-                            let mut data_string = String::new();
+                            let mut data_string = std::string::String::new();
 
                             let root_directory = std::path::Path::new(Self::_ROOT_DIRECTORY);
                             let target_location = root_directory.join(target);
@@ -1038,9 +1044,9 @@ fn impl_embeddable_directory(
                             let mut handle = File::open(target_location).expect("read target file: #target_file_tokens");
                             handle.read_to_string(&mut data_string).expect("should have read file bytes");
 
-                            let data_utf16: Vec<u8> = data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+                            let data_utf16: std::vec::Vec<u8> = data_string.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
 
-                            let mut writer = brotli::CompressorWriter::new(Vec::new(), 4096, 11, 22);
+                            let mut writer = brotli::CompressorWriter::new(std::vec::Vec::new(), 4096, 11, 22);
                             writer.write_all(data_utf16.as_slice()).expect("written data");
                             writer.flush().expect("flushed data");
 
@@ -1078,11 +1084,11 @@ fn impl_embeddable_directory(
         }
 
         impl foundation_nostd::embeddable::FileData for #struct_name {
-            fn read_utf8(&self) -> Option<Vec<u8>> {
+            fn read_utf8(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                 None
             }
 
-            fn read_utf16(&self) -> Option<Vec<u8>> {
+            fn read_utf16(&self) -> Option<foundation_nostd::alloc::vec::Vec<u8>> {
                 None
             }
         }

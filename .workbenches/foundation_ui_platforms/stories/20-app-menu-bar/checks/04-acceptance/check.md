@@ -24,6 +24,12 @@ All acceptance checks pass on macOS in Local mode and in-process signed Server m
    - Command: `CARGO_HOME=/Volumes/MacSSD/worktrees/pr-fix-command-settings/cache cargo test --locked -p component_explorer --all-features --test desktop_headless app_menu_bar -- --test-threads=8`
    - Result: Pass (16 passed, 0 failed; 8 Local, 8 in-process signed Server).
 
+5. External signed Server session test (without a desktop renderer):
+   - File: [toolbar_and_menus.rs](../../../../../../backends/foundation_ui/examples/component_explorer/tests/integration/server_sessions/toolbar_and_menus.rs) (`signed_app_menu_bar_updates_locale_theme_and_catalog_section`)
+   - Command: `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -p component_explorer --test integration -- server_sessions::toolbar_and_menus`
+   - Result: Pass (4 passed, 0 failed across `toolbar_and_menus`).
+   - Scope: Verify `server:component_catalog`, disabled `app-menu-documentation`, `app-menu-language-fr`, `app-menu-appearance-dark`, `catalog-stories`, `app-menu-open`, tampered `StateRejected`, and invalid `InvalidInput`.
+
 ## Scenario matrix
 
 | Scenario | Local | Signed Server | Observed result |

@@ -37,6 +37,11 @@ The ten examples outside this table keep their existing cases. Run each example 
 - Repository checkout case (`Inspect the first repository entries`): the desktop Explorer mounts the fixed `gpui-component` browser sample and does not load a live Mac checkout directory.
 - Live visual comparison: light and dark theme screenshots at `1141 x 1399` and manual lower-edge crop inspection (`theme-schema.json`) remain open for visual review.
 
+## Observed results (2026-12-24, `foundation-ui/stories-embedded-media`)
+
+- `foundation_ui` tests (`cargo test --locked -p foundation_ui --features stories`): 145 passed, 0 failed (includes 5 `tree::*` unit tests).
+- `component_explorer` integration tests (`cargo test --locked -p component_explorer --test integration -- panels server_sessions::diff_table_tree`): 19 passed, 0 failed (covers `Tree` in `panels::collections::collection_details_demonstrate_the_eight_named_controls`, open-all-28 local and server checks, and `signed_tree_updates_expansion_selection_and_menu_independently`).
+
 ## Desktop verification limits
 
 The desktop host opens the same Explorer in both modes. It exposes the fixed `gpui-component` browser sample in both delivery modes and does not load a captured Mac directory.

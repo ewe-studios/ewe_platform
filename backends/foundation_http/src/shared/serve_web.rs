@@ -9,7 +9,17 @@ use foundation_netio::shared::http::{SimpleIncomingRequest, SimpleMethod};
 
 use crate::shared::app::HttpApp;
 use crate::shared::context::Ctx;
+use crate::shared::router::IntoHandler;
 use crate::shared::web_conn::{WebConn, WebConnectionResult};
+
+/// Identifies a [`WebServe`] handler during `IntoHandler` type inference.
+pub struct Web;
+
+impl<T: WebServe + 'static> IntoHandler<Web, Arc<dyn WebServe>> for T {
+    fn into_handler(self) -> Arc<dyn WebServe> {
+        Arc::new(self)
+    }
+}
 
 /// Web/browser handler — receives a typed `WebConn` for building
 /// structured responses without HTTP wire format.

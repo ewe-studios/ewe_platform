@@ -49,3 +49,6 @@ mod desktop_observer_tests;
 mod infra;
 #[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
 mod integration;
+
+#[cfg(all(feature = "visual-inspect", not(target_family = "wasm")))]
+mod visual_compare_tests;

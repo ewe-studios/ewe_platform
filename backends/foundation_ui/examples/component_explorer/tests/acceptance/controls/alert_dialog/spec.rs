@@ -340,9 +340,9 @@ impl<D: Gallery> Steps<D> {
     pub(super) fn scroll_from_default_to_prevent_close(&mut self) {
         self.0.resize(1141., 1399.);
         let first = self.read(DRAFT.id, DRAFT.trigger);
-        near(first.y, 220.);
+        near(first.y, 252.);
         near(first.middle(), 698.);
-        near(self.rect("alert-dialog-notice-frame").y, 1358.);
+        near(self.rect("alert-dialog-notice-frame").y, 1390.);
         assert!(self.0.bounds(SYNC.id).is_none_or(|r| r.y >= 1370.));
         self.0
             .scroll(first.middle(), first.y + first.height / 2., -660.);
@@ -445,7 +445,7 @@ impl<D: Gallery> Steps<D> {
             if let Some(y) = previous {
                 near(frame.y - y, 165.);
             } else {
-                near(frame.y, 203.);
+                near(frame.y, 235.);
             }
             previous = Some(frame.y);
             if e.trigger == "Delete Account" {

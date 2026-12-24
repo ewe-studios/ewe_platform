@@ -18,6 +18,7 @@ wasm-bindgen = { version = "0.2", optional = true }
 
 [build-dependencies]
 foundation_resources = { path = "../../../../foundation_resources", version = "=0.2.1", default-features = false, features = ["browser-package"] }
+foundation_ui = { path = "../../..", default-features = false, features = ["stories"] }
 app_identity = { path = "../application", default-features = false }
 
 [workspace]

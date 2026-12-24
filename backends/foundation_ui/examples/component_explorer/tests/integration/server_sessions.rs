@@ -35,8 +35,10 @@ mod button;
 mod calendar;
 mod carousel;
 mod combobox;
+mod diff_table_tree;
 mod editors;
 mod live;
+mod toolbar_and_menus;
 
 struct Panel {
     server: SessionServer,

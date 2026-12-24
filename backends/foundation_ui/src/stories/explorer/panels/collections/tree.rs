@@ -90,7 +90,7 @@ impl State {
             foundation_i18n::text!(ctx, "Select Item"),
             action,
         )
-        .with_utility_classes("kit-tree-select-btn")
+        .with_utility_classes("kit-tree-select-btn center-face")
         .with_value("choose:root");
         let choose = if SERVER {
             choose.with_action_state()

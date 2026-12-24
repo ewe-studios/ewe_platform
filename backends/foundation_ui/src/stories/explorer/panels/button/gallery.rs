@@ -425,8 +425,10 @@ fn demo_button<const SERVER: bool>(state: &State, demo: Demo, joined: &str) -> H
     let size = [12, 14, 16, 24][state.size];
     let tint = match demo.tone {
         Tone::Primary if !demo.outline => "button-inverse-icon",
-        Tone::Danger if icon_only || demo.outline => "button-danger-icon",
-        Tone::Danger => "button-light-icon",
+        Tone::Danger => "button-danger-icon",
+        Tone::Warning => "button-warning-icon",
+        Tone::Success => "button-success-icon",
+        Tone::Info => "button-info-icon",
         Tone::Ghost => "button-ghost-icon",
         Tone::Custom => "button-custom-icon",
         _ => "button-neutral-icon",

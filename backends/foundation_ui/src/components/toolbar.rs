@@ -618,13 +618,16 @@ impl ToolbarSelect {
     #[must_use]
     pub fn render(&self, selected: Option<&str>, open: bool, enabled: bool) -> Html {
         let open = open && enabled;
-        let display = selected
+        let selected_label = selected
             .and_then(|value| self.options.iter().find(|opt| opt.value() == value))
-            .map_or_else(|| self.placeholder.clone(), |opt| opt.label.clone());
+            .map(|opt| opt.label.clone());
+        let muted = selected_label.is_none();
+        let display = selected_label.unwrap_or_else(|| self.placeholder.clone());
         let trigger_id = format!("{}-trigger", self.name);
         let face = picker_trigger_face(
             &self.name,
             display.clone(),
+            muted,
             self.chevron_icon.as_ref(),
         );
         let mut trigger_btn =
@@ -700,6 +703,7 @@ impl ToolbarSelect {
 pub struct ToolbarCombobox {
     name: Cow<'static, str>,
     label: HtmlText,
+    placeholder: HtmlText,
     query_label: HtmlText,
     query_placeholder: HtmlText,
     action: Cow<'static, str>,
@@ -719,9 +723,11 @@ impl ToolbarCombobox {
         action: impl Into<Cow<'static, str>>,
         options: Vec<ToolbarOption>,
     ) -> Self {
+        let label = label.into();
         Self {
             name: name.into(),
-            label: label.into(),
+            placeholder: label.clone(),
+            label,
             query_label: HtmlText::from("Filter options"),
             query_placeholder: HtmlText::from("Search..."),
             action: action.into(),
@@ -731,6 +737,13 @@ impl ToolbarCombobox {
             size: ToolbarSize::Medium,
             attach_state: false,
         }
+    }
+
+    /// Override the closed trigger placeholder shown when no option is selected.
+    #[must_use]
+    pub fn with_placeholder(mut self, placeholder: impl Into<HtmlText>) -> Self {
+        self.placeholder = placeholder.into();
+        self
     }
 
     /// Set the accessible label for the popup filter field.
@@ -823,16 +836,18 @@ impl ToolbarCombobox {
     #[must_use]
     pub fn render(&self, selected: Option<&str>, open: bool, query: &str, enabled: bool) -> Html {
         let open = open && enabled;
-        let display = selected
+        let selected_label = selected
             .and_then(|value| self.options.iter().find(|opt| opt.value() == value))
-            .map_or_else(|| HtmlText::from(""), |opt| opt.label.clone());
+            .map(|opt| opt.label.clone());
+        let muted = selected_label.is_none();
+        let display = selected_label.unwrap_or_else(|| self.placeholder.clone());
         let trigger_a11y = if display.as_ref().is_empty() {
             self.label.clone()
         } else {
             display.clone()
         };
         let trigger_id = format!("{}-trigger", self.name);
-        let face = picker_trigger_face(&self.name, display, self.chevron_icon.as_ref());
+        let face = picker_trigger_face(&self.name, display, muted, self.chevron_icon.as_ref());
         let mut trigger_btn =
             Button::new(trigger_id.clone(), trigger_a11y, self.action.clone())
                 .with_value(if open { "close" } else { "open" })
@@ -908,7 +923,7 @@ impl ToolbarCombobox {
     }
 }
 
-fn picker_trigger_face(prefix: &str, display: HtmlText, chevron_icon: &str) -> Html {
+fn picker_trigger_face(prefix: &str, display: HtmlText, muted: bool, chevron_icon: &str) -> Html {
     let mut face = Html::view_element(
         "Stack",
         vec![
@@ -919,11 +934,16 @@ fn picker_trigger_face(prefix: &str, display: HtmlText, chevron_icon: &str) -> H
         ],
         false,
     );
+    let label_class = if muted {
+        "toolbar-picker-label kit-combo-muted"
+    } else {
+        "toolbar-picker-label"
+    };
     let mut label = Html::view_element(
         "Text",
         vec![
             ("id".into(), format!("{prefix}-label").into()),
-            ("class".into(), "toolbar-picker-label".into()),
+            ("class".into(), label_class.into()),
         ],
         false,
     );

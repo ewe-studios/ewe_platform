@@ -30,6 +30,7 @@ use super::{
 mod attachment_gallery;
 mod bubble_gallery;
 mod clipboard_gallery;
+mod diff_gallery;
 mod editor;
 mod editor_diff;
 
@@ -55,6 +56,7 @@ pub(super) struct State {
     copy_source: Option<String>,
     diff: Option<Diff>,
     unchanged: bool,
+    diff_gallery: diff_gallery::Gallery,
     editor_diff: editor_diff::State,
     editor: editor::State,
     message_retried: bool,
@@ -120,15 +122,19 @@ impl<const SERVER: bool> Family for Samples<SERVER> {
                 } else {
                     diff.previous_change();
                 }
+                state.diff_gallery.change(command)?;
             }
             ("Diff", "unchanged") => {
                 state.unchanged = true;
                 state.diff = None;
+                state.diff_gallery.change("unchanged")?;
             }
             ("Diff", "reset") => {
                 state.unchanged = false;
                 state.diff = None;
+                state.diff_gallery.change("reset")?;
             }
+            ("Diff", command) => return state.diff_gallery.change(command),
             ("EditorDiff", _) => return editor_diff::change(&mut state.editor_diff, command),
             ("Editor", _) => return editor::change(&mut state.editor, command),
             ("Message", "retry-file") => state.message_retried = true,
@@ -219,6 +225,11 @@ fn field<const SERVER: bool, T>(
         }
         if let Some(result) = editor::field::<SERVER, _>(ctx, document, event) {
             return result;
+        }
+        if let Ok(site) = Site::for_panel(document, "Diff") {
+            if matches!(site, Site::Detail) && diff_gallery::owns_field(document, site, event) {
+                return diff_gallery::field::<SERVER, _>(ctx, document, event);
+            }
         }
         let site = Site::for_panel(document, "Clipboard")?;
         if matches!(site, Site::Detail)
@@ -460,6 +471,7 @@ fn render<const SERVER: bool>(
         "Bubble" => bubble::<SERVER>(state, ctx),
         "Clipboard" if gallery => return state.clipboard_gallery.render::<SERVER>(),
         "Clipboard" => clipboard::<SERVER>(state, ctx),
+        "Diff" if gallery => return state.diff_gallery.render::<SERVER>(ctx),
         "Diff" => diff::<SERVER>(state, ctx),
         "EditorDiff" => editor_diff::view::<SERVER>(&state.editor_diff, ctx, site),
         "Editor" => editor::view::<SERVER>(&state.editor, ctx, site),
@@ -515,7 +527,7 @@ pub(super) const PANELS: &[Panel] = &[
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Inspect the next change and compare an unchanged file."
+                "Readonly unified and Git patches, merge conflicts and source files, with review comments."
             )
         },
         "message-remove",

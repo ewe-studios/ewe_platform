@@ -17,9 +17,8 @@ pub struct Immediate;
 /// Identifies a function that returns a future.
 pub struct Deferred;
 
-impl<H: Serve> IntoHandler<Existing> for H {
-    type Stored = Arc<dyn Serve>;
-    fn into_handler(self) -> Self::Stored {
+impl<H: Serve> IntoHandler<Existing, Arc<dyn Serve>> for H {
+    fn into_handler(self) -> Arc<dyn Serve> {
         Arc::new(self)
     }
 }
@@ -45,23 +44,21 @@ where
     }
 }
 
-impl<F> IntoHandler<Immediate> for F
+impl<F> IntoHandler<Immediate, Arc<dyn Serve>> for F
 where
     F: Fn(Ctx, SimpleIncomingRequest, Connection) -> ConnectionResult + Send + Sync + 'static,
 {
-    type Stored = Arc<dyn Serve>;
-    fn into_handler(self) -> Self::Stored {
+    fn into_handler(self) -> Arc<dyn Serve> {
         Arc::new(Function::<_, Immediate>(self, PhantomData))
     }
 }
 
-impl<F, Fut> IntoHandler<Deferred> for F
+impl<F, Fut> IntoHandler<Deferred, Arc<dyn Serve>> for F
 where
     F: Fn(Ctx, SimpleIncomingRequest, Connection) -> Fut + Send + Sync + 'static,
     Fut: Future<Output = ServeOutcome> + Send + 'static,
 {
-    type Stored = Arc<dyn Serve>;
-    fn into_handler(self) -> Self::Stored {
+    fn into_handler(self) -> Arc<dyn Serve> {
         Arc::new(Function::<_, Deferred>(self, PhantomData))
     }
 }

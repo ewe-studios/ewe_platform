@@ -337,7 +337,7 @@ impl<D: ToolbarDriver> Steps<D> {
         assert_eq!(self.now.underline.checked, Some(false));
         assert_eq!(self.now.font_label, "Inter");
         assert_eq!(self.now.market_label, "All markets");
-        assert_eq!(self.now.order_label, "");
+        assert_eq!(self.now.order_label, "Order status");
     }
 
     pub(super) fn then_right_arrows_visited_all_controls_without_activation(&self) {
@@ -408,7 +408,7 @@ impl<D: ToolbarDriver> Steps<D> {
         assert_eq!(self.now.market_picker.value.as_deref(), Some("hk"));
         assert!(!self.now.market_menu_open);
         assert_eq!(self.now.bold.checked, Some(true));
-        assert_eq!(self.now.order_label, "");
+        assert_eq!(self.now.order_label, "Order status");
         assert_eq!(self.now.order_picker.value, None);
     }
 
@@ -565,7 +565,7 @@ impl<D: ToolbarDriver> Steps<D> {
         assert_eq!(self.now.underline.checked, Some(false));
         assert_eq!(self.now.font_label, "Inter");
         assert_eq!(self.now.market_label, "All markets");
-        assert_eq!(self.now.order_label, "");
+        assert_eq!(self.now.order_label, "Order status");
         assert_eq!(self.now.order_picker.value, None);
         assert_eq!(self.now.search_input.placeholder.as_deref(), Some("Search"));
         assert_eq!(self.now.size_trigger.text, "Size: Medium");

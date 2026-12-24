@@ -34,6 +34,15 @@ mod breadcrumb;
 mod breadcrumb_integration;
 #[path = "../acceptance/controls/bubble/mod.rs"]
 mod bubble;
+mod bucket_b;
+#[path = "../acceptance/controls/diff/mod.rs"]
+mod diff;
+#[path = "../acceptance/controls/native_menu/mod.rs"]
+mod native_menu;
+#[path = "../acceptance/controls/settings/mod.rs"]
+mod settings;
+#[path = "../acceptance/controls/table/mod.rs"]
+mod table;
 #[path = "../integration/panels/bubble_simulated_desktop.rs"]
 mod bubble_integration;
 #[path = "../acceptance/controls/button/mod.rs"]

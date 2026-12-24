@@ -31,6 +31,7 @@ use super::{
 const ROW_LIMIT: NonZeroUsize = NonZeroUsize::new(8).unwrap();
 mod pages;
 mod stock;
+mod table_gallery;
 mod tree;
 
 const TABLE_VIEWPORT: &str = "data-table-viewport";
@@ -57,6 +58,7 @@ pub(super) struct State {
     opposite_edges: bool,
     wide: bool,
     bordered: bool,
+    table_gallery: table_gallery::Gallery,
     tree: tree::State,
     virtual_list: Option<VirtualList>,
 }
@@ -109,8 +111,15 @@ impl Family for Samples {
                 state.opposite_edges = false;
                 state.wide = false;
             }
-            ("Table", "change-style") => state.bordered = !state.bordered,
-            ("Table", "reset") => state.bordered = false,
+            ("Table", "change-style") => {
+                state.bordered = !state.bordered;
+                state.table_gallery.change("change-style")?;
+            }
+            ("Table", "reset") => {
+                state.bordered = false;
+                state.table_gallery.change("reset")?;
+            }
+            ("Table", command) => return state.table_gallery.change(command),
             ("Tree", command) => state.tree.handle_sample_command(command)?,
             _ => return Err(input_error("Choose a named collection command")),
         }
@@ -653,17 +662,23 @@ fn virtual_sample<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
-    _: MountSurface,
-    _: Site,
+    surface: MountSurface,
+    site: Site,
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.collections;
+    let gallery = surface == MountSurface::Native
+        && matches!(site, Site::Detail)
+        && ctx
+            .get::<foundation_ui_wire::Platform>()
+            .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop);
     let content = match key {
         "DataTable" => data_table::<SERVER>(state, ctx),
         "Empty" => empty::<SERVER>(state, ctx),
         "List" => list::<SERVER>(state, ctx),
         "Pagination" => state.pages.render::<SERVER>(),
         "Scrollbar" => scrollbar::<SERVER>(state, ctx),
+        "Table" if gallery => return state.table_gallery.render::<SERVER>(ctx),
         "Table" => table::<SERVER>(state, ctx),
         "Tree" => return state.tree.render::<SERVER>(ctx),
         "VirtualList" => return virtual_sample::<SERVER>(state, ctx),
@@ -727,7 +742,9 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Table",
         |ctx| foundation_i18n::text!(ctx, "Table"),
-        |ctx| foundation_i18n::text!(ctx, "Keep shared headings when the border style changes."),
+        |ctx| {
+            foundation_i18n::text!(ctx, "A basic table component for directly rendering tabular data.")
+        },
         "collection-insert",
         Category::Collections,
         [render::<false>, render::<true>],

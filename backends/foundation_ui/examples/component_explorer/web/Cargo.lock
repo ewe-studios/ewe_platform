@@ -762,6 +762,7 @@ dependencies = [
  "component_explorer",
  "foundation_core",
  "foundation_resources",
+ "foundation_ui",
  "foundation_wasm_ui",
  "wasm-bindgen",
 ]

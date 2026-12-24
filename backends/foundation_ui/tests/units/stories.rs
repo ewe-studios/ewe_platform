@@ -4,7 +4,7 @@ const PNG_SIGNATURE: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
 #[test]
 fn explorer_media_lists_embedded_assets() {
-    let media = ExplorerMedia;
+    let media = ExplorerMedia::directory();
     let paths: Vec<&str> = media.list().collect();
 
     assert!(!media.is_empty());
@@ -18,7 +18,7 @@ fn explorer_media_lists_embedded_assets() {
 
 #[test]
 fn explorer_media_returns_real_svg_and_png_bytes() {
-    let media = ExplorerMedia;
+    let media = ExplorerMedia::directory();
 
     let svg = media.get("check.svg").expect("check.svg is embedded");
     let svg_text = core::str::from_utf8(svg).expect("SVG asset is valid UTF-8");

@@ -94,14 +94,19 @@ where
     pub async fn read_colors_across_wrapped_lines(&mut self) {
         let page = self.tags.open().await;
         let colors = &page.groups[4];
-        for item in &colors[..10] {
+        let split = colors
+            .iter()
+            .position(|item| item.y > colors[0].y)
+            .expect("Colors wrap onto a second line");
+        assert!(split >= 10 && split < colors.len(), "Unexpected wrap at {split}");
+        for item in &colors[..split] {
             assert_eq!(item.y, colors[0].y);
         }
-        for item in &colors[10..] {
-            assert_eq!(item.y, colors[10].y);
+        for item in &colors[split..] {
+            assert_eq!(item.y, colors[split].y);
         }
-        assert!(colors[10].y > colors[0].y);
-        assert_eq!(colors[10].x, colors[0].x);
+        assert!(colors[split].y > colors[0].y);
+        assert_eq!(colors[split].x, colors[0].x);
     }
 }
 pub(super) use tag_cases as cases;

@@ -103,10 +103,18 @@ fn toolbar_group_keeps_independent_toggle_states_and_accessible_label() {
 
     let bold = find_by_id(&group, "toolbar-bold").expect("Bold toggle must exist");
     let italic = find_by_id(&group, "toolbar-italic").expect("Italic toggle must exist");
+    assert_eq!(attr(bold, "a11y_label"), Some("Bold"));
     assert_eq!(attr(bold, "checked"), Some("false"));
-    assert_eq!(bold.text.as_deref(), Some("B"));
+    assert_eq!(
+        bold.children.first().and_then(|c| c.text.as_deref()),
+        Some("B")
+    );
+    assert_eq!(attr(italic, "a11y_label"), Some("Italic"));
     assert_eq!(attr(italic, "checked"), Some("true"));
-    assert_eq!(italic.text.as_deref(), Some("I"));
+    assert_eq!(
+        italic.children.first().and_then(|c| c.text.as_deref()),
+        Some("I")
+    );
 }
 
 #[test]
@@ -218,5 +226,11 @@ fn toolbar_renders_three_separators_and_mixed_controls_with_size_classes() {
             Some("toolbar-order-status"),
             Some("toolbar-spacer"),
         ]
+    );
+    let order_label = find_by_id(&bar, "toolbar-order-status-label")
+        .expect("Order status placeholder label must exist");
+    assert_eq!(
+        order_label.children.first().and_then(|c| c.text.as_deref()),
+        Some("Order status")
     );
 }

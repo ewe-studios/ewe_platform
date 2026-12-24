@@ -1089,7 +1089,7 @@ impl HeadlessDesktop {
     }
 }
 
-fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
+pub(super) fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
     fn visit<'a>(node: &'a DesktopNode, name: &str, surface: &Surface) -> Option<&'a DesktopNode> {
         if surface.app_menu_bar.is_hidden(surface.view.root(), node)
             || !surface.clipboard.shown(node)

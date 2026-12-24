@@ -88,6 +88,12 @@ path = "tests/desktop_headless/mod.rs"
 required-features = ["desktop-headless-acceptance"]
 
 [[test]]
+name = "desktop_visual_compare"
+path = "tests/desktop_visual_compare.rs"
+harness = false
+required-features = ["desktop-headless-acceptance"]
+
+[[test]]
 name = "controls_spec"
 path = "tests/controls_spec.rs"
 

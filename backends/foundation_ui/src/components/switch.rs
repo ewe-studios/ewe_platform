@@ -21,6 +21,8 @@ pub enum SwitchColor {
     Primary,
     Success,
     Destructive,
+    /// Neutral monochrome track for settings and quiet surfaces.
+    Neutral,
 }
 
 /// A named on or off control for a Foundation application view.
@@ -118,6 +120,7 @@ impl Switch {
             SwitchColor::Primary => "",
             SwitchColor::Success => "switch-success",
             SwitchColor::Destructive => "switch-destructive",
+            SwitchColor::Neutral => "switch-neutral",
         };
         let label = if self.hide_label { "switch-bare" } else { "" };
         if self.size.is_some() || self.color != SwitchColor::Primary || self.hide_label {

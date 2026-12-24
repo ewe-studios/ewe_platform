@@ -806,7 +806,10 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "ColorPicker"
             | "DescriptionList"
             | "DropdownButton"
+            | "Kbd"
             | "Menu"
+            | "Settings"
+            | "Tag"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -850,6 +853,7 @@ fn desktop_viewport_class(key: &str) -> &'static str {
             | "DescriptionList"
             | "DropdownButton"
             | "Menu"
+            | "Settings"
     ) {
         "explorer-results explorer-detail-viewport reveal-tab-focus"
     } else {
@@ -924,6 +928,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             | "DescriptionList"
             | "DropdownButton"
             | "Menu"
+            | "Settings"
     );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
@@ -1128,6 +1133,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Pagination"
             | "Rating"
             | "Select"
+            | "Settings"
     )
 }
 

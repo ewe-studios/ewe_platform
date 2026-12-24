@@ -11,8 +11,12 @@ use foundation_context::{
 };
 use foundation_ui_http::{
     http::{
-        get, native::handlers::static_asset::StaticAssetHandler, shared::app::HttpApp, Serve,
-        ShutdownSignal,
+        get,
+        native::handlers::{
+            embedded_directory::EmbeddedDirectoryHandler, static_asset::StaticAssetHandler,
+        },
+        shared::app::HttpApp,
+        Serve, ShutdownSignal,
     },
     serve_view, ActionRegistryRouteHandler, Html, MediaHtmlRoute, Response, ViewError, ViewRequest,
 };
@@ -190,20 +194,13 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
         )?;
     }
     mount_frame_cases(&mut app)?;
-    for (name, content) in foundation_ui::stories::ExplorerMedia::directory().entries() {
-        let path = format!("/explorer-media/{name}");
-        let mime = match std::path::Path::new(name)
-            .extension()
-            .and_then(std::ffi::OsStr::to_str)
-        {
-            Some("svg") => "image/svg+xml",
-            Some("jpg" | "jpeg") => "image/jpeg",
-            Some("png") => "image/png",
-            _ => return Err(format!("Unsupported image type for {path}").into()),
-        };
-        app.router
-            .at(&path, get(StaticAssetHandler::new(content, mime)))?;
-    }
+    app.router.at(
+        "/explorer-media/*",
+        get(EmbeddedDirectoryHandler::new(
+            foundation_ui::stories::ExplorerMedia::directory(),
+            "/explorer-media/",
+        )),
+    )?;
     for (name, contents) in BROWSER_MODULES {
         app.router.at(
             &format!("{ASSETS}{name}"),

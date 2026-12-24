@@ -19,6 +19,10 @@ pub use control::{DesktopControl, DesktopReplyHold};
 mod headless;
 #[cfg(feature = "desktop-headless-tests")]
 pub use headless::HeadlessDesktop;
+#[cfg(all(feature = "desktop-headless-tests", target_os = "macos"))]
+mod visual;
+#[cfg(all(feature = "desktop-headless-tests", target_os = "macos"))]
+pub use visual::{VisualAppearance, VisualDesktop, VisualDesktopOptions};
 
 mod app_menu_bar;
 mod carousel_input;
@@ -793,6 +797,8 @@ struct Surface {
     find_buttons: headless::FindButtons,
     appearance: AppearancePreference,
     #[cfg(feature = "desktop-headless-tests")]
+    forced_dark: Option<bool>,
+    #[cfg(feature = "desktop-headless-tests")]
     image_fallbacks: image::ObservedFallbacks,
     plot_guides: drawing::PlotGuides,
     core: Option<Arc<NativeCore>>,
@@ -890,6 +896,8 @@ impl Surface {
             #[cfg(feature = "desktop-headless-tests")]
             find_buttons: Rc::default(),
             appearance: AppearancePreference::System,
+            #[cfg(feature = "desktop-headless-tests")]
+            forced_dark: None,
             #[cfg(feature = "desktop-headless-tests")]
             image_fallbacks: Rc::default(),
             plot_guides: BTreeMap::new(),
@@ -1241,10 +1249,19 @@ impl Surface {
         None
     }
 
+    fn base_dark(&self, window: &Window) -> bool {
+        #[cfg(feature = "desktop-headless-tests")]
+        if let Some(dark) = self.forced_dark {
+            return dark;
+        }
+        dark_appearance(window)
+    }
+
     fn is_dark(&self, window: &Window) -> bool {
+        let dark = self.base_dark(window);
         match self.appearance {
-            AppearancePreference::System => dark_appearance(window),
-            AppearancePreference::Opposite => !dark_appearance(window),
+            AppearancePreference::System => dark,
+            AppearancePreference::Opposite => !dark,
         }
     }
 
@@ -1551,6 +1568,11 @@ impl Surface {
         }
         if node.checkbox_state().is_some()
             && super::keyboard::has_class(node, "checkbox-show-label")
+        {
+            return node.text().or_else(|| node.label());
+        }
+        if node.kind() == NodeKind::RADIO
+            && !matches!(node.children(), [icon] if icon.kind() == NodeKind::IMAGE)
         {
             return node.text().or_else(|| node.label());
         }
@@ -1953,7 +1975,7 @@ impl Render for Surface {
             self.view.root(),
             &self.utilities,
             "window-appearance",
-            dark_appearance(window),
+            self.base_dark(window),
         ) {
             Some("system") => self.appearance = AppearancePreference::System,
             Some("opposite") => self.appearance = AppearancePreference::Opposite,
@@ -2372,17 +2394,21 @@ fn render_modal(
             .p_5()
             .rounded_lg()
             .bg(if viewport.dark {
-                gpui::rgb(0x0024_2431)
+                gpui::rgb(0x0018_181B)
             } else {
                 gpui::rgb(0x00FF_FFFF)
             })
             .text_color(if viewport.dark {
-                gpui::rgb(0x00F1_F4FB)
+                gpui::rgb(0x00FA_FAFA)
             } else {
                 gpui::rgb(0x0017_243B)
             })
             .border_1()
-            .border_color(gpui::rgb(0x00DD_D1DF)),
+            .border_color(if viewport.dark {
+                gpui::rgb(0x0027_272A)
+            } else {
+                gpui::rgb(0x00DD_D1DF)
+            }),
         node,
         &surface.utilities,
         viewport,
@@ -2508,7 +2534,7 @@ fn element(
                 element_content(popup, surface, viewport, direction, cx)?
             };
             let bg = if viewport.dark {
-                gpui::rgb(0x0024_2431)
+                gpui::rgb(0x0018_181B)
             } else {
                 gpui::rgb(0x00FF_FFFF)
             };
@@ -2518,7 +2544,11 @@ fn element(
                 .bg(bg)
                 .rounded_md()
                 .border_1()
-                .border_color(gpui::rgb(0x0077_6985))
+                .border_color(if viewport.dark {
+                    gpui::rgb(0x0027_272A)
+                } else {
+                    gpui::rgb(0x0077_6985)
+                })
                 .p_2()
                 .child(content);
             let overlay = if super::keyboard::has_class(popup, "popup-primary") {
@@ -4212,6 +4242,9 @@ fn render_toggle(
     })
     .aria_disabled(!node.is_enabled())
     .child(display);
+    if super::keyboard::has_class(node, "center-face") {
+        button = button.flex().justify_center().items_center();
+    }
     if pressed
         && style::value(
             node,

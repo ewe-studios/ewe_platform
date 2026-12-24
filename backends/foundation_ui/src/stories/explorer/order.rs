@@ -9,10 +9,8 @@ use std::{borrow::Cow, ops::RangeInclusive};
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use crate::{
-    components::TextInput,
-    shared::whole_number::{WholeNumberError, WholeNumberFormat},
-};
+use foundation_i18n::{NumberError, NumberFormat};
+use crate::components::TextInput;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -68,7 +66,7 @@ pub(super) struct Order {
     case: OrderCase,
     allowed: RangeInclusive<u64>,
     quantity: String,
-    feedback: Option<WholeNumberError>,
+    feedback: Option<NumberError>,
     accepted: Option<u64>,
 }
 
@@ -96,14 +94,8 @@ impl Order {
 
     fn set_quantity(&mut self, locale: Locale, draft: &str) {
         draft.clone_into(&mut self.quantity);
-        let format = match locale {
-            Locale::English | Locale::Chinese | Locale::Japanese => {
-                WholeNumberFormat::new(&[','], '0')
-            }
-            Locale::French => WholeNumberFormat::new(&['\u{202f}', '\u{00a0}'], '0'),
-            Locale::Arabic => WholeNumberFormat::new(&['\u{066c}'], '٠'),
-        };
-        match format.parse(draft, self.allowed.clone()) {
+        let format = NumberFormat::for_locale(locale.tag());
+        match format.parse_u64(draft, self.allowed.clone()) {
             Ok(quantity) => {
                 self.feedback = None;
                 self.accepted = Some(quantity);
@@ -117,10 +109,10 @@ fn feedback(order: &Order, ctx: &Ctx) -> Html {
     let min = *order.allowed.start();
     let max = *order.allowed.end();
     let help = match order.feedback {
-        Some(WholeNumberError::InvalidFormat) => {
+        Some(NumberError::Empty | NumberError::Invalid) => {
             foundation_i18n::text!(ctx, "Quantity must contain a whole number.")
         }
-        Some(WholeNumberError::OutOfRange) => {
+        Some(NumberError::OutOfRange) => {
             foundation_i18n::text!(
                 ctx,
                 "Quantity must be between {min} and {max}.",

@@ -47,6 +47,7 @@ impl SwitchView<'_> {
         if let Some(name) = self.name {
             view = view.accessibility_id(name.to_owned());
         }
+        let neutral = has("switch-neutral");
         let track_color = match (self.state.checked, self.dark) {
             (true, dark) if has("switch-success") => {
                 if dark {
@@ -62,9 +63,18 @@ impl SwitchView<'_> {
                     0x00C3_283D
                 }
             }
+            (true, true) if neutral => 0x00FA_FAFA,
+            (true, false) if neutral => 0x0018_181B,
+            (false, true) if neutral => 0x0027_272A,
+            (false, false) if neutral => 0x00E4_E4E7,
             (true, _) => 0x0024_5CCC,
             (false, true) => 0x0059_5D67,
             (false, false) => 0x0062_6570,
+        };
+        let thumb_color = match (self.state.checked, self.dark) {
+            (true, true) if neutral => gpui::rgb(0x0018_181B).into(),
+            (false, true) if neutral => gpui::rgb(0x0009_090B).into(),
+            _ => gpui::white(),
         };
         let mut track = div()
             .flex()
@@ -78,7 +88,7 @@ impl SwitchView<'_> {
         if self.state.checked {
             track = track.justify_end();
         }
-        let track = track.child(div().size(px(height - 4.)).rounded_full().bg(gpui::white()));
+        let track = track.child(div().size(px(height - 4.)).rounded_full().bg(thumb_color));
         let control = view
             .flex()
             .items_center()
