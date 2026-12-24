@@ -1,13 +1,14 @@
 //! Cut the test session's connections without stopping the shared server.
 
 use std::{
-    io,
+    io::{self, Read as _, Write as _},
     net::{Shutdown, SocketAddr, TcpListener, TcpStream},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
     },
     thread,
+    time::Duration,
 };
 
 pub(super) struct Relay {
@@ -19,6 +20,14 @@ pub(super) struct Relay {
 
 impl Relay {
     pub(super) fn start() -> Self {
+        Self::start_with_throttle(None)
+    }
+
+    pub(super) fn start_throttled(chunk_bytes: usize, delay: Duration) -> Self {
+        Self::start_with_throttle(Some((chunk_bytes.max(1), delay)))
+    }
+
+    fn start_with_throttle(throttle: Option<(usize, Duration)>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let stopped = Arc::new(AtomicBool::new(false));
@@ -40,7 +49,18 @@ impl Relay {
                 thread::spawn(move || {
                     thread::scope(|scope| {
                         scope.spawn(|| {
-                            let _ = io::copy(&mut request, &mut forward);
+                            if let Some((chunk_bytes, delay)) = throttle {
+                                let mut buffer = vec![0u8; chunk_bytes];
+                                while let Ok(read) = request.read(&mut buffer) {
+                                    if read == 0 || forward.write_all(&buffer[..read]).is_err() {
+                                        break;
+                                    }
+                                    let _ = forward.flush();
+                                    thread::sleep(delay);
+                                }
+                            } else {
+                                let _ = io::copy(&mut request, &mut forward);
+                            }
                             let _ = forward.shutdown(Shutdown::Write);
                         });
                         let _ = io::copy(&mut upstream, &mut incoming);
