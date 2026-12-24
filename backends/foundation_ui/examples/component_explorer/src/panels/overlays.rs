@@ -2,9 +2,12 @@
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use foundation_ui::components::overlays::{
-    Alert, HoverCard, Notification, Popover, Progress, ProgressFormat, Severity, Sheet, SheetEdge,
-    Shimmer, Skeleton, Spinner, Tooltip,
+use foundation_ui::components::{
+    overlays::{
+        Alert, HoverCard, Notification, Popover, Progress, ProgressFormat, Severity, Sheet,
+        SheetEdge, SheetTitle, Shimmer, Skeleton, Spinner, Tooltip,
+    },
+    CancelButton,
 };
 use foundation_ui_runtime::{
     action::{ActionError, ActionRegistry, RegistrationError},
@@ -118,22 +121,9 @@ fn control<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlTe
 }
 
 fn cancel<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>) -> Html {
-    let mut button = Html::view_element(
-        "CancelButton",
-        vec![
-            ("id".into(), sample_actions::name(key, command).into()),
-            ("value".into(), sample_actions::value(key, command).into()),
-            (
-                "ewe:on:tap".into(),
-                sample_actions::action::<SERVER, Samples>().into(),
-            ),
-        ],
-        SERVER,
-    );
-    let mut text = Html::new();
-    text.text = Some(label.into());
-    button.children.push(text);
-    button
+    sample_actions::button::<SERVER, Samples>(key, command, label)
+        .as_cancel()
+        .render(true)
 }
 
 fn hover_card<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
@@ -440,21 +430,18 @@ mod popover_examples {
         with_class(input.render(value.to_owned()), FOCUS_ON_UPDATE_CLASS)
     }
     fn close<const SERVER: bool>(ctx: &Ctx) -> Html {
-        let label = foundation_i18n::text!(ctx, "Close");
-        let mut node = Html::view_element(
-            "CancelButton",
-            vec![
-                ("id".into(), "popover-close".into()),
-                ("value".into(), "popover-close".into()),
-                ("a11y_label".into(), label.clone().into()),
-                ("ewe:on:tap".into(), action::<SERVER>().into()),
-            ],
-            SERVER,
-        );
-        let mut text = Html::new();
-        text.text = Some(label.into());
-        node.children.push(text);
-        node
+        let button = super::CancelButton::new(
+            "popover-close",
+            foundation_i18n::text!(ctx, "Close"),
+            action::<SERVER>(),
+        )
+        .with_value("popover-close");
+        let button = if SERVER {
+            button.with_action_state()
+        } else {
+            button
+        };
+        button.render(true)
     }
 
     fn list<const SERVER: bool>(state: &Examples, ctx: &Ctx) -> Html {
@@ -961,9 +948,10 @@ fn sheet<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let panel = state.sheet_open.then(|| {
         let mut sheet = Sheet::new("sheet-end-panel", foundation_i18n::text!(ctx, "File options"), SheetEdge::End);
         sheet.open();
+        let title = SheetTitle::new("sheet-end-title", "File options").render();
         let close = cancel::<SERVER>("Sheet", "close", foundation_i18n::text!(ctx, "Close sheet"));
         sheet.render(foundation_ui_runtime::html! {
-            <Stack width="180" spacing="8"><SheetTitle>File options</SheetTitle><Text>Project brief</Text>{close}</Stack>
+            <Stack width="180" spacing="8">{title}<Text>Project brief</Text>{close}</Stack>
         })
     }).flatten();
     foundation_ui_runtime::html! { <Stack>{opener}{panel}</Stack> }
