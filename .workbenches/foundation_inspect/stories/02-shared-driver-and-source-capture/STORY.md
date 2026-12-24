@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-24
+---
+
 # Connect the shared driver, observe static source, and validate live applications
 
 ## Context

@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-24
+---
+
 # Extract page snapshots and probe live browser interfaces
 
 ## Context

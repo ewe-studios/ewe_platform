@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-24
+---
+
 # Evaluate typography and line layout
 
 ## Context

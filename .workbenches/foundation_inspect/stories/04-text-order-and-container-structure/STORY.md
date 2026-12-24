@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-24
+---
+
 # Evaluate text order and container structure
 
 ## Context

@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-24
+---
+
 # In-process mobile observation and live frame streaming
 
 ## Context

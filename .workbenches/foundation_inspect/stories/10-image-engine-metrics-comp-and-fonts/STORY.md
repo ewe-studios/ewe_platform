@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-24
+---
+
 # Measure images, compare comps, verify hero plates, and match fonts
 
 ## Context

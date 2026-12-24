@@ -12,7 +12,7 @@
   "letsagent.py": "923a97d86b8f23f1f221a9bcfe6e228fe98aab1914c7e67cb839479117d661ce",
   "registry.py": "d47076ad6544aef1e27fb8121f1c36312cc4c0e38a57a77ba69bfc8cbdf00cd0",
   "reminders.py": "54cb6c4e01de3c69c6819919d43009df6323e636b71e735ec3e59e098c40a06e",
-  "routing.py": "1422c47d5a90f575058fab2dd734b54c20234f97187b5769586d95db746ad4d7",
+  "routing.py": "20d3bde8d7932094899c1ac3f0c5df8d4981c37cef3319f8fd2cae3d78aaa875",
   "scheduler.py": "3c6ad3e768d337320714fc83d2d6e68548bf013a4d7401ea2d8cee803005d54b",
   "templates/checkpoint.md": "f9519fcb7b6420bc662bc60d28680150a2b6f7a4f01a0c9919971807b1b45797",
   "templates/letsbegin/GOAL.md": "6c47e7e359cf73d35001ce1d8efec3ced2393410a86c794f3ba8c3b9a4fc5661",
@@ -20,5 +20,5 @@
   "templates/letsbegin/WORKBENCH.md": "3ba463a89eed6cbcb62eae69e35a59e7342b16f2f7d79b291d641a2658e6cb73",
   "templates/letsbegin/learnings.md": "f6b3d20e8959d579305a466154841bbd931d33d78af85f5436c68821d06db325",
   "templates/letsbegin/progress.md": "ba63002d08dfad224b3db5f79bd1bf28e15e16cd53e968522edd41a13f0fad68",
-  "verification.py": "5e2965bff894acc125a33e8a41fe6ae5c4d45cbb7c3bd3b1696eb48757fd4868"
+  "verification.py": "1acb75d37a8c387078d47cd65000facb489ca781f3c4b253c8f2e372aa906c88"
 }

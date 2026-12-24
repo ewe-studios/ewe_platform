@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-24
+---
+
 # Measure motion, load state, and runtime events
 
 ## Context

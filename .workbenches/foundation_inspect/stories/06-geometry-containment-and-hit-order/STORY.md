@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-24
+---
+
 # Inspect geometry, containment, and hit order
 
 ## Context
