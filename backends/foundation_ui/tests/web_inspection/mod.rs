@@ -935,6 +935,10 @@ fn snapshot_from_dom_populates_paint_motion_and_design_tokens() {
         evaluate("bounce-easing", &snapshot, &settings).status,
         Status::Advisory
     );
+    assert_eq!(
+        evaluate("broken-image", &snapshot, &settings).status,
+        Status::Fail
+    );
     let motion = snapshot.motion.as_deref().expect("motion observation");
     let images = motion
         .image_candidates
@@ -1137,9 +1141,8 @@ fn live_chromium_snapshot_dom_evaluates_paint_motion_and_design_tokens() {
                     .all(|(name, _)| !name.eq_ignore_ascii_case("src")),
                 "broken live image must omit usable src attribute"
             );
-            // Note: broken-image currently scopes to static markup surfaces in foundation_inspect.
             let broken_image_check = evaluate("broken-image", &snapshot, &settings);
-            assert_eq!(broken_image_check.status, Status::NotApplicable);
+            assert_eq!(broken_image_check.status, Status::Fail);
 
             // Design-token rules stay NotApplicable until a DESIGN.md record is attached.
             assert_eq!(
