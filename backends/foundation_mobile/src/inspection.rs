@@ -677,7 +677,7 @@ fn invalid_data(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 
-fn is_sensitive_role(role: &str) -> bool {
+pub(crate) fn is_sensitive_role(role: &str) -> bool {
     matches!(
         role.trim().to_ascii_lowercase().as_str(),
         "password"

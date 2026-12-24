@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 146,
+  "revision": 148,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1096,9 +1096,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement Story 12 Rust in-process mobile capture contracts, lossless PNG frame invariant, live stream config/limits, opt-in external tooling adapters, and 4-layer spec-by-example tests in backends/foundation_mobile.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1154,9 +1154,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Build visible HTML validation app with images, nested divs, occluded text, password input, and live Chromium test validating DOM snapshots, lossless PNG image comparison, and streaming snapshots to file.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1190,8 +1190,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 95,
-    "last_event": 46,
+    "sequence": 97,
+    "last_event": 48,
     "reviewed_through": 45,
     "remaining_work": "unknown",
     "events": [
@@ -1201,6 +1201,22 @@
         "status": "completed",
         "record": ".agentbench/foundation_inspect/workers/story12_ios_android_inprocess.md",
         "outcome": "iOS Simulator swiftc -typecheck PASS; macOS swiftc -typecheck PASS; ./gradlew :device-host:compileKotlin :device-host:standaloneJar BUILD SUCCESSFUL; kotlinc InProcessAndroidWindowObserver.kt against android.jar PASS",
+        "revision": 1
+      },
+      {
+        "number": 47,
+        "name": "web_visible_validation_app",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/web_visible_validation_app.md",
+        "outcome": "PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_ui_native --features inspection-driver --test validation_app 6/6 PASS; clippy -D warnings PASS; rustfmt --check PASS",
+        "revision": 1
+      },
+      {
+        "number": 48,
+        "name": "story12_rust_and_adapters",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/story12_rust_and_adapters.md",
+        "outcome": "macOS and Kiri Linux x86_64 foundation_mobile --features inspection 12/12 PASS (5 in_process_capture_spec + 7 inspection_tests); clippy -D warnings PASS; cargo fmt --check PASS",
         "revision": 1
       }
     ]
