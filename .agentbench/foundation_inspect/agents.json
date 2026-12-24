@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 115,
+  "revision": 116,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -872,34 +872,9 @@
     },
     "sequence": 74,
     "last_event": 37,
-    "reviewed_through": 34,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 35,
-        "name": "story11_spec_by_example",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story11_spec_by_example.md",
-        "outcome": "cargo check --no-default-features (pass), platform_behavior_spec (20 passed), clippy --no-deps -D warnings (0 warnings), fmt --check (pass).",
-        "revision": 1
-      },
-      {
-        "number": 36,
-        "name": "story04_09_spec_by_example",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story04_09_spec_by_example.md",
-        "outcome": "cargo test --locked -p foundation_inspect (140 passed), clippy --all-targets -D warnings (0 warnings), rustfmt --check (pass).",
-        "revision": 1
-      },
-      {
-        "number": 37,
-        "name": "story03_spec_by_example",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story03_spec_by_example.md",
-        "outcome": "browser_extraction_spec (7 contract passed), PRIMAL_TEST_HEADFUL=0 --features browser-tests (14 passed), clippy --no-deps -D warnings (0 warnings), fmt --check (pass).",
-        "revision": 1
-      }
-    ]
+    "reviewed_through": 37,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -908,7 +883,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 22,
+    "revision": 23,
     "resume_required": true,
     "pending": false,
     "history": [],

@@ -12,6 +12,7 @@ use crate::shared::tokens::parser::{
 };
 
 const DESIGN_NAMES: &[&str] = &["DESIGN.md", "Design.md", "design.md"];
+const SIDECAR_NAMES: &[&str] = &["DESIGN.json", "Design.json", "design.json"];
 const FALLBACK_DIRS: &[&str] = &[".agents/context", "docs"];
 const PROJECT_ROOT_MARKERS: &[&str] = &[".git", "package.json", ".impeccable"];
 const MONOREPO_MARKERS: &[&str] = &["pnpm-workspace.yaml", "turbo.json", "nx.json", "lerna.json"];
@@ -84,8 +85,8 @@ pub fn resolve_design_md_path(dir: &Path) -> Option<DesignMdLocation> {
 ///
 /// Order:
 /// 1. `<design_root>/.workbenches/<workbench>/design/core/design.json` (when `workbench` is set)
-/// 2. `<design_root>/DESIGN.json`
-/// 3. `<context_dir>/DESIGN.json`
+/// 2. `<design_root>/DESIGN.json`, `Design.json`, or `design.json`
+/// 3. `<context_dir>/DESIGN.json`, `Design.json`, or `design.json`
 #[must_use]
 pub fn resolve_design_sidecar_path(
     design_root: &Path,
@@ -119,10 +120,14 @@ pub fn resolve_design_sidecar_path(
             );
         }
     }
-    candidates.push(design_root.join("DESIGN.json"));
-    let ctx_candidate = context_dir.join("DESIGN.json");
-    if !candidates.contains(&ctx_candidate) {
-        candidates.push(ctx_candidate);
+    for name in SIDECAR_NAMES {
+        candidates.push(design_root.join(name));
+    }
+    for name in SIDECAR_NAMES {
+        let ctx_candidate = context_dir.join(name);
+        if !candidates.contains(&ctx_candidate) {
+            candidates.push(ctx_candidate);
+        }
     }
     candidates.into_iter().find(|path| path.is_file())
 }

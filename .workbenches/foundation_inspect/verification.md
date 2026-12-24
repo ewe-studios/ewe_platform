@@ -6,31 +6,31 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## macOS and Kiri Linux verification (24 December 2026)
 
-This run verifies the `foundation_inspect` branch through commit `0c6bff56a` on both macOS and Kiri Linux (`x86_64-unknown-linux-gnu`) using image `ewestudios/ewe-platform-ci:latest`.
+This run verifies PR #2960 (`foundation_inspect` branch) across all six crates on both macOS and Kiri Linux (`x86_64-unknown-linux-gnu`) using image `ewestudios/ewe-platform-ci:latest`.
 
-### macOS results
+### macOS results (`PRIMAL_TEST_HEADFUL=0`)
 
 | Crate or suite | Passing tests | Scope |
 | --- | --- | --- |
-| `foundation_inspect` | 124 | Source capture, all 62 catalog rules (`all_62_catalog_rules_are_registered_in_evaluate`), Story 10 `image_engine` (9), acceptance, and window contract tests. |
-| `foundation_ui` | 23 unit/integration + 7 live Chromium `web_inspection` | Shared driver contracts, `SharedInspectionHandler`, `SnapshotDom` to `Snapshot` bridge, Story 11 platform behavior, and live browser web inspection. |
-| `foundation_browser` | 37 unit/integration + 4 live Chromium `screenshots` + live Chromium `accessibility`, `snapshot_dom`, and `overlay_scan` | Browser transport, Story 10 screenshot modes, Content Security Policy (CSP)-safe Document Object Model (DOM) snapshots, and overlay scanning. |
+| `foundation_inspect` | 140 | Source capture (8), all 62 catalog rules across text (13), typography (19), geometry (26), paint (20), motion (10), tokens (8), Story 10 `image_engine` (9), `catalog_rules_spec` `ewe_specs` suite (16), acceptance (9), and window contract (2). |
+| `foundation_ui` | 43 unit/spec + 9 live Chromium `web_inspection` | Shared driver contracts (8), handler (5), mobile adapters (3), platform behavior (7), Story 11 `platform_behavior_spec` (20), and live headless Chromium `web_inspection` (9, including `broken-image`, `low-contrast`, `bounce-easing`, and design tokens). |
+| `foundation_browser` | 44 unit/spec + 32 live Chromium (`browser-tests`) | Browser transport, CDP accessibility (5), CSP-safe `SnapshotDom` (5), overlay/variant loop (4), Story 10 screenshots (4), and `browser_extraction_spec` (14: 7 contract + 7 live Chromium). |
 | `foundation_mobile` | 7 | Mobile control-tree reports, sensitive-field redaction, and device inspection helpers. |
-| `foundation_ui_native` | 5 live Chromium `validation_app` + 6 `ios_simulator_tests` + 6 `inspection_activation` | Live validation application harness, Apple mobile operating system (iOS) simulator tests, and GPUI inspection activation. |
-| `foundation_wasm_jsruntime` | 4 | Embedded inspection tool modules and bundle verification. |
+| `foundation_ui_native` | 27 driver/spec + 5 live Chromium `validation_app` + 6 `ios_simulator_tests` | Story 02 `inspection_driver_spec` Valtron `ewe_specs` suite (24 across `in_process` and `external_ndjson`), `inspection_activation` (3), live Chromium `validation_app` (5), and iOS simulator export tests (6). |
+| `foundation_wasm_jsruntime` & `foundation_wasm_ui` | 4 + `wasm-bundle:runtime --check` | Embedded inspection modules and single-source runtime bundle verification (exit 0). |
 
-### Kiri Linux results (`ewestudios/ewe-platform-ci:latest` at `0c6bff56a`)
+### Kiri Linux results (`ewestudios/ewe-platform-ci:latest`, `x86_64-unknown-linux-gnu`)
 
-All 198 of 198 tests and `foundation_ui --no-default-features` pass on `x86_64-unknown-linux-gnu` with exit code `0`.
+All 271 of 271 Linux tests and `foundation_ui --no-default-features` pass with exit code `0` after fixing case-sensitive `design.json` sidecar discovery in `discovery.rs`.
 
 | Crate | Passing tests |
 | --- | --- |
-| `foundation_inspect` | 124 |
-| `foundation_browser` | 37 |
-| `foundation_ui` (`inspection-driver` + `--no-default-features` check) | 23 |
+| `foundation_inspect` | 140 |
+| `foundation_browser` | 44 |
+| `foundation_ui` (`inspection-driver` + `web_inspection` contract + `--no-default-features` check) | 49 |
+| `foundation_ui_native` (`inspection_activation` + `inspection_driver_spec`) | 27 |
 | `foundation_mobile` (`inspection`) | 7 |
 | `foundation_wasm_jsruntime` | 4 |
-| `foundation_ui_native` (`inspection_activation`) | 3 |
 
 ## Current baseline (22 December 2026)
 

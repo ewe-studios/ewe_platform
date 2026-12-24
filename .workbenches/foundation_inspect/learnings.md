@@ -1,5 +1,13 @@
 # Foundation Inspect learnings
 
+## Keep crate boundaries passive and verify case-sensitive Linux paths
+
+- Keep `foundation_inspect` strictly passive: rules, observation snapshots, window facts, static source capture, and pure-Rust image metrics.
+- Place `InspectionSession`, `SharedInspectionHandler`, and private transports in `foundation_ui::inspection` so `foundation_inspect` stays free of platform drivers.
+- Embed the five browser rule modules from `foundation_inspect::embedded` instead of copying them into `foundation_wasm_jsruntime/runtimes/inspection/`.
+- Keep `Snapshot::default()` so adding optional rule-family fields never breaks downstream crates.
+- Check all case variants (`DESIGN.json`, `Design.json`, `design.json`) when discovering design sidecar files. macOS hides uppercase-only bugs because its filesystem is case-insensitive, while Kiri Linux catches them immediately.
+
 ## Distinguish loader and image copies
 
 Turso packages a WebAssembly (Wasm) binary as Base64 text inside its browser module.

@@ -22,7 +22,11 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
   - The `SnapshotDom` to `Snapshot` bridge lands in `foundation_ui::inspection::web` (`d5855dd6f`). All 7 of 7 live headless Chromium tests pass.
   - Stories 08 and 09 land 7 motion and event rules, `DESIGN.md` and sidecar discovery, and 4 design-system token rules (`7b78d18a8`). All 62 of 62 catalog rules are implemented in Rust, and all 115 of 115 `foundation_inspect` tests pass.
   - Story 10 pure-Rust image engine, visual metrics, `comp-diff`, hero/source-pixels checks, and font lettering fingerprinting land in `foundation_inspect` (`0c6bff56a`, 124 of 124 `foundation_inspect` tests pass).
-  - Final Kiri Linux (`x86_64-unknown-linux-gnu`) verification sweep at commit `0c6bff56a` passes 198 of 198 tests across all 6 crates (`foundation_inspect` 124, `foundation_browser` 37, `foundation_ui` 23 + `--no-default-features` check, `foundation_mobile` 7, `foundation_wasm_jsruntime` 4, `foundation_ui_native` 3).
+  - Pull Request #2960 opens against `master` (`foundation_inspect` -> `master`, closes `#2164`).
+  - Story 07–09 paint, motion/events, and design-token extraction land in `WebInspectionBackend` (`139b1063d`, `0f9523217`, 9/9 live headless Chromium tests passing including `broken-image`).
+  - Strict four-layer `spec-by-example` acceptance suites land across all stories: `inspection_driver_spec` (24 Valtron `ewe_specs` scenarios in `foundation_ui_native`, `9af039cfc`), `platform_behavior_spec` (20 scenarios in `foundation_ui`, `c4a2eaeb5`), `catalog_rules_spec` (16 `ewe_specs` scenarios in `foundation_inspect`, `45805ba12`), and `browser_extraction_spec` (14 contract + live Chromium scenarios in `foundation_browser`, `6cb4a2c3c`).
+  - Fixed case-sensitive Linux `design.json` sidecar discovery in `discovery.rs` caught by Kiri Linux.
+  - Final Kiri Linux (`x86_64-unknown-linux-gnu`) verification sweep passes 271 of 271 tests across all 6 crates, and macOS passes all live headless Chromium suites (46 tests) plus `wasm-bundle:runtime --check`.
 - Closed issues confirmed on `master`:
   - `#1878`: `Cargo.toml` pins the desktop rendering library GPUI to version `0.3.0`.
   - `#1879`, `#1885`, `#2155`, `#2158`, `#2165`, `#2205`, and `#2206` are closed.

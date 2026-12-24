@@ -95,3 +95,7 @@ All planned Stories 02-11 foundation units, 62/62 catalog rules, Story 10 image 
 ## 22 · active
 
 Committed Story 07-09 web SnapshotDom extraction (139b1063d) and Story 02 spec-by-example suite (24 Valtron scenarios) to PR #2960.
+
+## 23 · active
+
+Completed all Stories 02-11 implementations, all 62/62 catalog rules, all four strict spec-by-example acceptance suites (74 new scenarios across foundation_ui_native, foundation_ui, foundation_inspect, and foundation_browser), fixed Linux case-sensitive design.json sidecar discovery, and verified 271/271 Kiri Linux tests plus 46/46 macOS live headless Chromium tests on PR #2960.
