@@ -1,6 +1,7 @@
 //! Shared inspection handler, bounded in-process channel, and private session transport.
 
 pub mod android;
+pub mod behavior;
 pub mod channel;
 pub mod driver;
 pub mod ios;
@@ -20,6 +21,7 @@ use foundation_inspect::window::{
 use serde::{Deserialize, Serialize};
 
 pub use android::{AndroidInspectionBackend, AndroidInspectionConfig};
+pub use behavior::*;
 pub use channel::{in_process_session, InProcessSession, InProcessSessionRunner};
 pub use driver::*;
 pub use ios::{IosInspectionBackend, IosInspectionConfig};

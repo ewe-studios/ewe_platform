@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 71,
+  "revision": 81,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -483,6 +483,93 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "story06_geometry_rules": {
+      "name": "story06_geometry_rules",
+      "record": "workers/story06_geometry_rules.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement all 13 Story 06 geometry, spacing, overflow, and hit-occlusion rules in foundation_inspect.",
+      "status": "active",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": "bec18c9a-a00f-4476-98ff-7e2f055cfc38",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "e555d5e0-d99b-4ae4-b49a-f0164d47de0f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "story11_platform_behavior": {
+      "name": "story11_platform_behavior",
+      "record": "workers/story11_platform_behavior.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 11 keyboard/focus/assistive parity, responsive preference checks, and region mapping in foundation_ui::inspection::behavior.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": "8f53490d-038c-40f4-b802-3f2ea89c7829",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "e0197033-c8b5-42f8-9c16-539737dbd037",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "kiri_linux_verify": {
+      "name": "kiri_linux_verify",
+      "record": "workers/kiri_linux_verify.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Linux builds and tests in a Kiri container across foundation_browser, foundation_mobile, foundation_ui, and foundation_ui_native.",
+      "status": "active",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": "c79d0da6-54fe-485f-a92f-983010185f64",
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "b0eb9a40-6c65-4ea7-8b7e-74ba48494f95",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -497,11 +584,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 39,
-    "last_event": 21,
+    "sequence": 46,
+    "last_event": 22,
     "reviewed_through": 21,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 22,
+        "name": "story11_platform_behavior",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/story11_platform_behavior.md",
+        "outcome": "cargo check --no-default-features (pass), platform_behavior (7 passed), clippy --no-deps -D warnings (0 warnings), cargo fmt --check (pass).",
+        "revision": 2
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
