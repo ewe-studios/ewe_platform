@@ -153,6 +153,10 @@ name = "foundation-desktop-greeting"
 path = "tests/acceptance/greeting/app/desktop.rs"
 required-features = ["desktop-hello"]
 
+[[bin]]
+name = "inspect_validation_app"
+path = "src/bin/inspect_validation_app.rs"
+
 [[test]]
 name = "hello_spec"
 path = "tests/acceptance/hello/mod.rs"
@@ -206,3 +210,7 @@ required-features = ["inspection-driver"]
 name = "inspection_driver_spec"
 path = "tests/inspection_driver_spec/mod.rs"
 required-features = ["inspection-driver"]
+
+[[test]]
+name = "validation_binary"
+path = "tests/validation_binary.rs"
