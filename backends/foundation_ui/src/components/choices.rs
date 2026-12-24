@@ -276,7 +276,7 @@ impl Toggle {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
         let mut control = Html::view_element("ToggleButton", props, self.attach_state && enabled);
-        control.text = self.text.clone();
+        control.text.clone_from(&self.text);
         control
     }
 }

@@ -989,6 +989,10 @@ impl ToolbarGroup {
 
     /// Add a button command with its enabled state.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the owned-value builder method signature."
+    )]
     pub fn with_command(mut self, button: Button, enabled: bool) -> Self {
         self.items.push(button.render(enabled));
         self
@@ -996,6 +1000,10 @@ impl ToolbarGroup {
 
     /// Add a toolbar button with its enabled state.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the owned-value builder method signature."
+    )]
     pub fn with_toolbar_button(mut self, button: ToolbarButton, enabled: bool) -> Self {
         self.items.push(button.render(enabled));
         self
@@ -1003,6 +1011,10 @@ impl ToolbarGroup {
 
     /// Add a toggle command with its pressed and enabled states.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the owned-value builder method signature."
+    )]
     pub fn with_toggle(mut self, toggle: Toggle, pressed: bool, enabled: bool) -> Self {
         self.items.push(toggle.render(pressed, enabled));
         self
@@ -1010,6 +1022,10 @@ impl ToolbarGroup {
 
     /// Add a toolbar toggle with its pressed and enabled states.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the owned-value builder method signature."
+    )]
     pub fn with_toolbar_toggle(
         mut self,
         toggle: ToolbarToggle,
@@ -1127,6 +1143,10 @@ impl Toolbar {
 
     /// Add a named command with its own availability.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the owned-value builder method signature."
+    )]
     pub fn with_command(mut self, button: Button, enabled: bool) -> Self {
         self.items.push(button.render(enabled));
         self
@@ -1134,6 +1154,10 @@ impl Toolbar {
 
     /// Add a toolbar button with its own availability.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the owned-value builder method signature."
+    )]
     pub fn with_toolbar_button(mut self, button: ToolbarButton, enabled: bool) -> Self {
         self.items.push(button.render(enabled));
         self
@@ -1141,6 +1165,10 @@ impl Toolbar {
 
     /// Add a named group of related toolbar controls.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the owned-value builder method signature."
+    )]
     pub fn with_group(mut self, group: ToolbarGroup) -> Self {
         self.items.push(group.render());
         self

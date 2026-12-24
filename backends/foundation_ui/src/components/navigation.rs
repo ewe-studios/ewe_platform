@@ -773,10 +773,11 @@ impl Accordion {
                     &self.icon_suffix,
                     false,
                 );
-                let mut tile = node("Stack", alloc::format!("{id}-tile").into(), "accordion-tile");
-                tile.attributes.push(("align".into(), "center".into()));
-                tile.children.push(glyph);
-                Some(tile)
+                let mut icon_tile =
+                    node("Stack", alloc::format!("{id}-tile").into(), "accordion-tile");
+                icon_tile.attributes.push(("align".into(), "center".into()));
+                icon_tile.children.push(glyph);
+                Some(icon_tile)
             }
         };
         let trailing = enabled.then(|| {

@@ -1,4 +1,4 @@
-//! Unit tests for rich Menu and DropdownButton rendering APIs.
+//! Unit tests for rich `Menu` and `DropdownButton` rendering.
 
 use foundation_ui::components::{
     menus::{

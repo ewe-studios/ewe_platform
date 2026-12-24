@@ -332,7 +332,7 @@ impl MenuCommand {
     pub fn render_rich(&self, check_side: MenuCheckSide, icons: &MenuIcons) -> Html {
         let rich = self.rich.as_deref();
         let ink = self.rich_ink(rich);
-        let extra = self.rich_extra_class(rich);
+        let extra = Self::rich_extra_class(rich);
         let face = self.render_rich_face(rich, check_side, icons, ink);
         let mut classes = String::from("menu-item center-face kit-menu-row");
         if !extra.is_empty() {
@@ -366,7 +366,7 @@ impl MenuCommand {
         }
     }
 
-    fn rich_extra_class(&self, rich: Option<&MenuCommandRich>) -> &'static str {
+    fn rich_extra_class(rich: Option<&MenuCommandRich>) -> &'static str {
         if rich.is_some_and(|r| r.has(MenuCommandRich::SUBMENU_INDICATOR)) {
             "menu-submenu"
         } else if rich.is_some_and(|r| r.has(MenuCommandRich::LINK)) {

@@ -333,7 +333,7 @@ impl Pagination {
             prefix,
             "previous",
             "Previous",
-            &action,
+            action.clone(),
             options,
             page > 1,
             false,
@@ -346,7 +346,7 @@ impl Pagination {
                         prefix,
                         &format!("ellipsis-{}-{number}", prior + 1),
                         "More pages",
-                        &action,
+                        action.clone(),
                         options,
                         true,
                         false,
@@ -356,7 +356,7 @@ impl Pagination {
                     prefix,
                     &format!("page-{number}"),
                     &number.to_string(),
-                    &action,
+                    action.clone(),
                     options,
                     number != page,
                     number == page,
@@ -368,7 +368,7 @@ impl Pagination {
             prefix,
             "next",
             "Next",
-            &action,
+            action,
             options,
             page < total,
             false,
@@ -459,7 +459,7 @@ fn render_pagination_button(
     prefix: &str,
     suffix: &str,
     label: &str,
-    action: &Cow<'static, str>,
+    action: Cow<'static, str>,
     options: &PaginationOptions,
     available: bool,
     selected: bool,
@@ -468,7 +468,7 @@ fn render_pagination_button(
     let compact = options.compact;
     let enabled = options.enabled;
     let id = format!("{prefix}-{suffix}");
-    let button = Button::new(id.clone(), String::from(label), action.clone())
+    let button = Button::new(id.clone(), String::from(label), action)
         .with_value(id.clone())
         .with_selected(selected)
         .with_utility_classes(if selected {
