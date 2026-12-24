@@ -28,6 +28,7 @@ fn paint_snapshot(surface: &str, paint: Option<PaintObservation>) -> Snapshot {
         geometry: None,
         paint: paint.map(Box::new),
         notes: Vec::new(),
+        ..Snapshot::default()
     }
 }
 

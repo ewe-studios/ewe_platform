@@ -4,10 +4,12 @@ mod aphoristic_cadence;
 mod em_dash_overuse;
 mod geometry;
 mod marketing_buzzword;
+mod motion;
 mod paint;
 mod repeated_container_text;
 mod skipped_heading;
 mod theater_slop_phrase;
+mod tokens;
 mod typography;
 
 pub use geometry::{
@@ -18,6 +20,13 @@ pub use geometry::{
     ProseEdgeSpan, ScrollerCard, ScrollerTrack, SideFlags, SideValues, SpacingSampleSet,
     TextSpillPath, TextSpillSample,
 };
+pub use motion::{
+    ad_tech_vendor, bounce_names_only_pulse, decode_react_invariant, image_source_is_missing,
+    is_cursor_glyph, is_round_dot_radius, media_play_interrupted, names_image_source,
+    parse_cubic_beziers, react_recoverable_hydration_error, CaretCandidate, HiddenRootScrollProbe,
+    ImageSourceCandidate, KeyframeBehaviorSummary, MarqueeLoopCandidate, MotionObservation,
+    MotionSample, PageScriptErrorEvent, RevealVisibilityTally, SAFE_TAGS,
+};
 pub use paint::{
     channel_spread, color_to_hex, composite_color_over, contrast_ratio, family_names_heavy_face,
     hue_degrees, lightness_saturation, parse_css_color, ratio_label, relative_luminance,
@@ -27,6 +36,15 @@ pub use paint::{
     RadialSpotlightSample, RadialStopSample, RasterBuriedForm, RasterLayerSample,
     RepeatingGradientSample, RgbaColor, RootCreamSample, ShadowElementSample, ShadowLayerSample,
     ShadowProperty, StripeDeclaration, StripeForm, TextContrastSample,
+};
+pub use tokens::{
+    build_design_system_record, design_system_start_dir, extract_radius_tokens, find_design_root,
+    is_monorepo_root, load_design_system, monorepo_owns_path, normalize_font_name,
+    parse_design_color, parse_frontmatter, parse_yaml_subset, primary_font, resolve_design_md_path,
+    resolve_design_sidecar_path, resolve_length_px, split_font_stack, AllowedColor,
+    AllowedFontSize, AllowedRadius, ColorTokenSample, DesignMdLocation, DesignRootLocation,
+    DesignSystemObservation, DesignSystemRecord, FontSizeTokenSample, FontTokenSample,
+    RadiusTokenSample, GENERIC_FONTS,
 };
 pub use typography::{
     is_brand_font_on_own_domain, is_cjk_char, is_cjk_text, is_word_space_free_script,
@@ -172,6 +190,12 @@ pub struct Snapshot {
     /// Paint, border, shadow, background, and visible contrast observations, when supplied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paint: Option<Box<PaintObservation>>,
+    /// Motion, asset loading, runtime error, and rest visibility observations, when supplied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<Box<MotionObservation>>,
+    /// Design system record and sampled token declarations, when supplied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design_system: Option<Box<DesignSystemObservation>>,
     /// Limits or evidence gaps reported by the adapter.
     #[serde(default)]
     pub notes: Vec<String>,
@@ -190,6 +214,8 @@ impl Default for Snapshot {
             typography: None,
             geometry: None,
             paint: None,
+            motion: None,
+            design_system: None,
             notes: Vec::new(),
         }
     }
@@ -663,6 +689,56 @@ pub struct RuleSettings {
     pub buried_raster_wash_min_alpha: f64,
     /// Exclusive upper element opacity bound for `buried-raster`.
     pub buried_raster_max_opacity: f64,
+    /// Minimum allowed `y1`/`y2` control point for `bounce-easing` `cubic-bezier()`.
+    pub bounce_bezier_y_min: f64,
+    /// Maximum allowed `y1`/`y2` control point for `bounce-easing` `cubic-bezier()`.
+    pub bounce_bezier_y_max: f64,
+    /// Minimum box width and height in px for `pulsing-dot`.
+    pub pulsing_dot_min_px: f64,
+    /// Maximum box width and height in px for `pulsing-dot`.
+    pub pulsing_dot_max_px: f64,
+    /// Maximum longest-to-shortest side aspect ratio for `pulsing-dot`.
+    pub pulsing_dot_max_aspect: f64,
+    /// Minimum percentage border radius qualifying as round for `pulsing-dot`.
+    pub pulsing_dot_min_radius_pct: f64,
+    /// Minimum pixel border radius treated as a pill in `pulsing-dot`.
+    pub pulsing_dot_pill_radius_px: f64,
+    /// Minimum radius-to-shortest-side ratio qualifying as round in `pulsing-dot` and `blinking-cursor`.
+    pub pulsing_dot_min_radius_ratio: f64,
+    /// Maximum browser page top in px elevating `pulsing-dot` to error severity.
+    pub pulsing_dot_hero_top_px: f64,
+    /// Maximum browser page top in px scanned by `blinking-cursor`.
+    pub cursor_first_viewport_px: f64,
+    /// Maximum browser page top in px elevating `blinking-cursor` to warning severity.
+    pub cursor_hero_top_px: f64,
+    /// Minimum horizontal translation travel percentage for `marquee`.
+    pub marquee_min_travel_pct: f64,
+    /// Maximum scanned byte window for a static `<img>` start tag in `broken-image`.
+    pub broken_image_max_tag_bytes: u32,
+    /// Maximum unique load-time script errors collected by `script-error`.
+    pub script_error_max_collected: u32,
+    /// Maximum message length in characters before React invariant decoding in `script-error`.
+    pub script_error_max_message_chars: u32,
+    /// Maximum reported findings per classification bucket in `script-error`.
+    pub script_error_class_cap: u32,
+    /// Minimum counted UTF-16 characters before `content-hidden-at-rest` can fail.
+    pub content_hidden_min_total_chars: u32,
+    /// Minimum hidden UTF-16 characters before `content-hidden-at-rest` can fail.
+    pub content_hidden_min_hidden_chars: u32,
+    /// Exclusive hidden-to-total character share threshold for `content-hidden-at-rest`.
+    pub content_hidden_max_share: f64,
+    /// Maximum absolute RGB channel delta (of 255) for `design-system-color`.
+    pub design_system_color_channel_tolerance: f64,
+    /// Maximum absolute alpha delta for shadow colors in `design-system-color`.
+    pub design_system_shadow_alpha_tolerance: f64,
+    /// Maximum alpha treated as effectively transparent in `design-system-color`.
+    pub design_system_color_min_alpha: f64,
+    /// Maximum absolute pixel difference for `design-system-radius`.
+    pub design_system_radius_tolerance_px: f64,
+    /// Minimum pixel radius allowed as a pill when `DESIGN.md` declares a pill radius.
+    pub design_system_pill_radius_px: f64,
+    /// Maximum absolute pixel difference for `design-system-font-size`.
+    pub design_system_font_size_tolerance_px: f64,
 }
 
 impl Default for RuleSettings {
@@ -904,6 +980,31 @@ impl Default for RuleSettings {
             organic_path_min_curves: 3,
             buried_raster_wash_min_alpha: 0.9,
             buried_raster_max_opacity: 0.15,
+            bounce_bezier_y_min: -0.1,
+            bounce_bezier_y_max: 1.1,
+            pulsing_dot_min_px: 2.0,
+            pulsing_dot_max_px: 16.0,
+            pulsing_dot_max_aspect: 1.5,
+            pulsing_dot_min_radius_pct: 40.0,
+            pulsing_dot_pill_radius_px: 999.0,
+            pulsing_dot_min_radius_ratio: 0.4,
+            pulsing_dot_hero_top_px: 900.0,
+            cursor_first_viewport_px: 1200.0,
+            cursor_hero_top_px: 900.0,
+            marquee_min_travel_pct: 20.0,
+            broken_image_max_tag_bytes: 8192,
+            script_error_max_collected: 50,
+            script_error_max_message_chars: 160,
+            script_error_class_cap: 3,
+            content_hidden_min_total_chars: 200,
+            content_hidden_min_hidden_chars: 150,
+            content_hidden_max_share: 0.3,
+            design_system_color_channel_tolerance: 6.0,
+            design_system_shadow_alpha_tolerance: 0.02,
+            design_system_color_min_alpha: 0.05,
+            design_system_radius_tolerance_px: 0.5,
+            design_system_pill_radius_px: 99.0,
+            design_system_font_size_tolerance_px: 0.5,
         }
     }
 }
@@ -1024,6 +1125,12 @@ pub fn evaluate(rule: &str, snapshot: &Snapshot, settings: &RuleSettings) -> Che
                     return result;
                 }
                 if let Some(result) = paint::evaluate_paint_rule(rule, snapshot, settings) {
+                    return result;
+                }
+                if let Some(result) = motion::evaluate_motion_rule(rule, snapshot, settings) {
+                    return result;
+                }
+                if let Some(result) = tokens::evaluate_token_rule(rule, snapshot, settings) {
                     return result;
                 }
             }

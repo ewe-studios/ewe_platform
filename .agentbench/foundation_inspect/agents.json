@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 94,
+  "revision": 96,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -643,9 +643,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement Story 08 (7 motion/load/event rules) and Story 09 (DESIGN.md discovery, design.json sidecar, and 4 design-system token rules) to reach 62/62 catalog rules.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -694,20 +694,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 57,
-    "last_event": 28,
-    "reviewed_through": 27,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 28,
-        "name": "snapshot_dom_bridge",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/snapshot_dom_bridge.md",
-        "outcome": "PRIMAL_TEST_HEADFUL=0 web_inspection (7 passed), clippy --no-deps -D warnings (0 warnings), fmt --check (pass).",
-        "revision": 1
-      }
-    ]
+    "sequence": 58,
+    "last_event": 29,
+    "reviewed_through": 29,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -716,7 +707,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 18,
+    "revision": 19,
     "resume_required": true,
     "pending": false,
     "history": [],

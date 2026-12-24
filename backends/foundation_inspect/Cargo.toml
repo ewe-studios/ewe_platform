@@ -69,5 +69,13 @@ path = "tests/geometry_rules/mod.rs"
 name = "paint_rules"
 path = "tests/paint_rules/mod.rs"
 
+[[test]]
+name = "motion_rules"
+path = "tests/motion_rules/mod.rs"
+
+[[test]]
+name = "token_rules"
+path = "tests/token_rules/mod.rs"
+
 [lints]
 workspace = true

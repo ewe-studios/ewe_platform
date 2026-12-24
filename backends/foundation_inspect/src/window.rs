@@ -249,11 +249,8 @@ impl WindowFacts {
             document: Some(self.window.clone()),
             headings,
             body_copy,
-            containers: None,
-            typography: None,
-            geometry: None,
-            paint: None,
             notes,
+            ..Snapshot::default()
         }
     }
 }

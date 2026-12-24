@@ -24,10 +24,8 @@ fn body_snapshot(surface: &str, text: Option<&str>) -> Snapshot {
             truncated_reason: None,
         }),
         containers: None,
-        typography: None,
-        geometry: None,
-        paint: None,
         notes: Vec::new(),
+        ..Snapshot::default()
     }
 }
 
@@ -333,10 +331,8 @@ fn repeated_container_text_ignores_hidden_slides_skip_regions_and_oversized_card
             ],
             truncated_reason: None,
         }),
-        typography: None,
-        geometry: None,
-        paint: None,
         notes: Vec::new(),
+        ..Snapshot::default()
     };
     let result = evaluate(
         "repeated-container-text",

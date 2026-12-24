@@ -79,3 +79,7 @@ Completed Wave 3: Story 06 (13 geometry rules), Story 11 (platform behavior and 
 ## 18 · active
 
 Completed Wave 4: Story 07 (17 paint/contrast rules -> 51/62 catalog rules), Story 10 screenshots, and Wave 3 workbench sync. Launching Stories 08 and 09 (final 11 catalog rules).
+
+## 19 · active
+
+All 62/62 catalog rules are now implemented and verified (115 foundation_inspect tests). Committing Stories 08 and 09 and launching Story 10 raster/metrics/comp-diff/fonts engine.
