@@ -392,10 +392,10 @@ pub(crate) fn evaluate_broken_image(snapshot: &Snapshot, settings: &RuleSettings
     let Some(candidates) = extract_motion_slice(
         snapshot,
         &MotionSurfacePolicy {
-            allowed_surfaces: &["server", "html", "svg"],
+            allowed_surfaces: &["browser", "server", "html", "svg"],
             unknown_surfaces: &[],
             unknown_surface_note: "",
-            inapplicable_note: "broken-image inspects static markup attributes only and does not check live HTTP 404 responses.",
+            inapplicable_note: "broken-image inspects static markup attributes only and does not apply to native surfaces.",
             missing_note: "Static image candidates are unavailable for broken-image.",
         },
         |motion| motion.image_candidates.as_deref(),

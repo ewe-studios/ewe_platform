@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 113,
+  "revision": 114,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -819,9 +819,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Enable browser surface for broken-image and build Stories 04-10 spec-by-example acceptance suite in foundation_inspect.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -870,8 +870,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 72,
-    "last_event": 35,
+    "sequence": 73,
+    "last_event": 36,
     "reviewed_through": 34,
     "remaining_work": "unknown",
     "events": [
@@ -881,6 +881,14 @@
         "status": "completed",
         "record": ".agentbench/foundation_inspect/workers/story11_spec_by_example.md",
         "outcome": "cargo check --no-default-features (pass), platform_behavior_spec (20 passed), clippy --no-deps -D warnings (0 warnings), fmt --check (pass).",
+        "revision": 1
+      },
+      {
+        "number": 36,
+        "name": "story04_09_spec_by_example",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/story04_09_spec_by_example.md",
+        "outcome": "cargo test --locked -p foundation_inspect (140 passed), clippy --all-targets -D warnings (0 warnings), rustfmt --check (pass).",
         "revision": 1
       }
     ]

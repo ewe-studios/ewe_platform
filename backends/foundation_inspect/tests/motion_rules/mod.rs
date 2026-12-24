@@ -562,9 +562,46 @@ fn broken_image_flags_missing_empty_hash_and_honors_alternates_and_dynamic_bindi
     assert_eq!(res.findings[2].snippet.as_deref(), Some("<img src=\"#\">"));
     assert!(res.notes.iter().any(|n| n.contains("404")));
 
-    let browser = motion_snapshot("browser", Some(MotionObservation::default()));
+    let browser_missing = motion_snapshot("browser", Some(MotionObservation::default()));
     assert_eq!(
-        evaluate("broken-image", &browser, &RuleSettings::default()).status,
+        evaluate("broken-image", &browser_missing, &RuleSettings::default()).status,
+        Status::Unknown
+    );
+
+    let browser_failing = motion_snapshot(
+        "browser",
+        Some(MotionObservation {
+            image_candidates: Some(vec![
+                ImageSourceCandidate {
+                    selector: Some("img.hero".into()),
+                    file_extension: ".html".into(),
+                    raw_tag: Some("<img src=\"\" alt=\"Hero\">".into()),
+                    line: 20,
+                    ..Default::default()
+                },
+                ImageSourceCandidate {
+                    selector: Some("img.logo".into()),
+                    file_extension: ".html".into(),
+                    raw_tag: Some("<img src=\"/logo.svg\" alt=\"Logo\">".into()),
+                    line: 21,
+                    ..Default::default()
+                },
+            ]),
+            ..Default::default()
+        }),
+    );
+    let browser_res = evaluate("broken-image", &browser_failing, &RuleSettings::default());
+    assert_eq!(browser_res.status, Status::Fail);
+    assert_eq!(browser_res.severity, Severity::Warning);
+    assert_eq!(browser_res.findings.len(), 1);
+    assert_eq!(
+        browser_res.findings[0].selector.as_deref(),
+        Some("img.hero")
+    );
+
+    let native = motion_snapshot("ios", Some(MotionObservation::default()));
+    assert_eq!(
+        evaluate("broken-image", &native, &RuleSettings::default()).status,
         Status::NotApplicable
     );
 }

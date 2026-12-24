@@ -81,5 +81,9 @@ path = "tests/token_rules/mod.rs"
 name = "image_engine"
 path = "tests/image_engine/mod.rs"
 
+[[test]]
+name = "catalog_rules_spec"
+path = "tests/catalog_rules_spec/mod.rs"
+
 [lints]
 workspace = true
