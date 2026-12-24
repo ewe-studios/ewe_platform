@@ -6,7 +6,7 @@ use foundation_browser::{
     resolve_browser, AccessibilityNode, AccessibilityState, AccessibilityTree, LaunchConfig, Rect,
 };
 use foundation_context::Ctx;
-use foundation_inspect::shared::SNAPSHOT_VERSION;
+use foundation_inspect::shared::{evaluate, RuleSettings, Status, SNAPSHOT_VERSION};
 use foundation_inspect::window::{Bounds, CoordinateSpace, Fact, Unavailable, WindowSource};
 use foundation_ui::inspection::web::{
     convert_accessibility_tree, map_aria_role, WebInspectionBackend, WebInspectionConfig,
@@ -483,8 +483,14 @@ fn live_chromium_web_inspection_session_discovers_performs_and_observes() {
                 .await
                 .expect("observe web snapshot");
             assert_eq!(snapshot.version, SNAPSHOT_VERSION);
-            assert_eq!(snapshot.surface, "web");
+            assert_eq!(snapshot.surface, "browser");
             assert_eq!(snapshot.target, "main");
+            let heading_check = evaluate("skipped-heading", &snapshot, &RuleSettings::default());
+            assert_ne!(heading_check.status, Status::NotApplicable);
+            assert_eq!(heading_check.status, Status::Pass);
+            let em_dash_check = evaluate("em-dash-overuse", &snapshot, &RuleSettings::default());
+            assert_ne!(em_dash_check.status, Status::NotApplicable);
+            assert_eq!(em_dash_check.status, Status::Pass);
             let headings = snapshot.headings.expect("web headings");
             assert_eq!(headings.len(), 1);
             assert_eq!(headings[0].text, "Account Settings");

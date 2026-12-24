@@ -67,3 +67,7 @@ Owner approved all Stories 02-11 (29 features and 29 data-model plans) and direc
 ## 15 · active
 
 All four Wave-1 workers completed and verified. Committing mobile_adapters_02 while story05_typography_rules runs.
+
+## 16 · active
+
+Accepted Story 05 typography rules (51 tests) and web.rs surface fix (4 live Chromium tests). Committing both now.

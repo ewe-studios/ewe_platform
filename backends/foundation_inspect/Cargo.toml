@@ -57,5 +57,9 @@ path = "tests/source_capture/mod.rs"
 name = "text_rules"
 path = "tests/text_rules/mod.rs"
 
+[[test]]
+name = "typography_rules"
+path = "tests/typography_rules/mod.rs"
+
 [lints]
 workspace = true

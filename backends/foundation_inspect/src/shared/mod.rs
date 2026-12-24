@@ -6,6 +6,17 @@ mod marketing_buzzword;
 mod repeated_container_text;
 mod skipped_heading;
 mod theater_slop_phrase;
+mod typography;
+
+pub use typography::{
+    is_brand_font_on_own_domain, is_cjk_char, is_cjk_text, is_word_space_free_script,
+    overused_font_name, primary_font_from_stack, resolve_serif, CasingSample,
+    DisplayHeadlineRecord, FinePrintTier, FontFaceStatus, FontStackObservation, FontStackSummary,
+    HeadingGapSample, JustificationSample, LeadingExemption, LeadingSample, MicroTextSample,
+    ProseLineBoxSample, RenderedFontFace, RoleSizeSample, TrackingSample, TypographyObservation,
+    UiTextRole, WrappingBalanceSample, WrappingTargetKind, CSS_GENERIC_FONTS,
+    GENERIC_SERIF_SKIP_FONTS, KNOWN_SERIF_FONTS, OVERUSED_FONTS, OVERUSED_SYSTEM_FACES,
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -114,7 +125,7 @@ pub struct ContainerObservation {
 }
 
 /// The observations collected for one application state.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Snapshot {
     /// The data contract version.
     pub version: u32,
@@ -132,13 +143,16 @@ pub struct Snapshot {
     /// The container tree, when the adapter supplies it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub containers: Option<ContainerObservation>,
+    /// Typography and rendered line-box observations, when the adapter supplies them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub typography: Option<Box<TypographyObservation>>,
     /// Limits or evidence gaps reported by the adapter.
     #[serde(default)]
     pub notes: Vec<String>,
 }
 
 /// Caller settings for rule evaluation.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct RuleSettings {
     /// Maximum heading excerpt length in Unicode Transformation Format (UTF) 16 code units.
@@ -167,6 +181,108 @@ pub struct RuleSettings {
     pub repeated_text_max_descendants: u32,
     /// Maximum text prefix length in UTF-16 code units for repeated-container-text messages.
     pub repeated_text_snippet_limit_utf16: u32,
+    /// Minimum qualifying text elements required before browser `overused-font` triggers.
+    pub overused_font_min_elements: u32,
+    /// Minimum character or letter share required before browser `overused-font` triggers.
+    pub overused_font_min_char_share: f64,
+    /// Minimum settled roles required to evaluate `flat-type-hierarchy`.
+    pub type_hierarchy_min_roles: u32,
+    /// Smallest allowed largest adjacent size ratio for `flat-type-hierarchy`.
+    pub type_hierarchy_min_step_ratio: f64,
+    /// Share below the top count that causes a non-`h1` heading role to drop on near-tie.
+    pub type_role_near_tie: f64,
+    /// Font weight gap above body weight that separates headings by weight.
+    pub type_hierarchy_weight_step: f64,
+    /// Share of headings that must satisfy `type_hierarchy_weight_step` for advisory demotion.
+    pub type_hierarchy_weight_share: f64,
+    /// Minimum font size in pixels included in the `flat-type-hierarchy` ladder.
+    pub type_hierarchy_min_font_px: f64,
+    /// Exclusive upper font size bound in pixels for the `flat-type-hierarchy` ladder.
+    pub type_hierarchy_max_font_px: f64,
+    /// Minimum font size in pixels for `italic-serif-display`.
+    pub italic_serif_min_font_px: f64,
+    /// Minimum font size in pixels for `oversized-h1`.
+    pub oversized_h1_min_font_px: f64,
+    /// Minimum UTF-16 character count for `oversized-h1`.
+    pub oversized_h1_min_chars: u32,
+    /// Minimum viewport height ratio for browser `oversized-h1` dominance.
+    pub oversized_h1_min_viewport_height_ratio: f64,
+    /// Minimum viewport area ratio for browser `oversized-h1` dominance.
+    pub oversized_h1_min_viewport_area_ratio: f64,
+    /// Minimum body text size floor in pixels for `tiny-text`.
+    pub tiny_text_floor_px: f64,
+    /// Exclusive minimum direct text length in UTF-16 units for `tiny-text`.
+    pub tiny_text_min_own_chars: u32,
+    /// Exclusive minimum total text length in UTF-16 units for `tiny-text`.
+    pub tiny_text_min_total_chars: u32,
+    /// Functional interface text floor in pixels for `undersized-ui-text`.
+    pub ui_text_floor_px: f64,
+    /// Non-interactive smallprint floor in pixels for `undersized-ui-text`.
+    pub smallprint_text_floor_px: f64,
+    /// Floor tolerance in pixels for `undersized-ui-text` thousandth-pixel comparison.
+    pub ui_text_floor_tolerance_px: f64,
+    /// Minimum direct text length in UTF-16 units for `undersized-ui-text`.
+    pub ui_text_min_own_chars: u32,
+    /// Maximum direct text length in UTF-16 units qualifying as short-own UI text.
+    pub ui_text_short_own_max_chars: u32,
+    /// Font size in pixels where display tracking threshold starts.
+    pub tracking_display_font_px: f64,
+    /// Strict lower bound in `em` for body-scale `extreme-negative-tracking`.
+    pub crushed_tracking_em: f64,
+    /// Strict lower bound in `em` for display-scale `extreme-negative-tracking`.
+    pub crushed_tracking_em_display: f64,
+    /// Exclusive minimum total text length in UTF-16 units for tracking rules.
+    pub tracking_min_total_chars: u32,
+    /// Strict upper bound in `em` for `wide-tracking`.
+    pub wide_tracking_em: f64,
+    /// Minimum rounded line-height ratio for `tight-leading`.
+    pub tight_leading_min_ratio: f64,
+    /// Exclusive upper font size bound in pixels for `tight-leading`.
+    pub leading_display_type_px: f64,
+    /// Exclusive minimum text length in UTF-16 units for `tight-leading`.
+    pub leading_min_text_chars: u32,
+    /// Minimum direct UTF-16 character count for `all-caps-body`.
+    pub all_caps_min_chars: u32,
+    /// Exclusive minimum direct text length in UTF-16 units for `all-caps-body`.
+    pub all_caps_min_direct_chars: u32,
+    /// Maximum estimated characters per line considered narrow for `justified-text`.
+    pub justify_narrow_chars_per_line: f64,
+    /// Estimated average character width in `em` for `justified-text`.
+    pub justify_avg_char_width_em: f64,
+    /// Default maximum target characters per line for `line-length`.
+    pub line_length_max: f64,
+    /// Overage in characters added to `line_length_max` before a line counts as long.
+    pub line_length_overage: f64,
+    /// Minimum long rendered lines required to flag `line-length`.
+    pub line_length_min_long_lines: u32,
+    /// Minimum qualifying headings on a page before `heading-rhythm` reports.
+    pub heading_rhythm_min_violations: u32,
+    /// Minimum below gap in pixels for `heading-rhythm` candidates.
+    pub heading_rhythm_min_below_px: f64,
+    /// Maximum below gap in pixels for `heading-rhythm` candidates.
+    pub heading_rhythm_max_below_px: f64,
+    /// Minimum pixel deficit between below and above gaps for crowded `heading-rhythm`.
+    pub heading_rhythm_min_deficit_px: f64,
+    /// Ratio threshold for crowded `heading-rhythm` (`above < below * ratio`).
+    pub heading_rhythm_crowded_ratio: f64,
+    /// Pixel slack for even-gap `heading-rhythm` under running prose.
+    pub heading_rhythm_even_slack_px: f64,
+    /// Minimum heading text length in UTF-16 units for `heading-rhythm`.
+    pub heading_rhythm_min_text_chars: u32,
+    /// Maximum last-line fill ratio of widest line for `straggler`.
+    pub straggler_max_fill: f64,
+    /// Minimum widest-line character count for `straggler`.
+    pub straggler_min_column_chars: f64,
+    /// Maximum lines balanced by `text-wrap: balance` before `straggler` still evaluates.
+    pub straggler_balance_max_lines: u32,
+    /// Minimum word count for `straggler` and `unbalanced-heading`.
+    pub wrapping_min_words: u32,
+    /// Maximum line count evaluated by `unbalanced-heading`.
+    pub unbalanced_heading_max_lines: u32,
+    /// Minimum tail-to-previous-line ratio for `unbalanced-heading`.
+    pub unbalanced_heading_min_tail_ratio: f64,
+    /// Minimum widest-line character count for single-face `unbalanced-heading`.
+    pub unbalanced_heading_min_column_chars: f64,
 }
 
 impl Default for RuleSettings {
@@ -185,6 +301,57 @@ impl Default for RuleSettings {
             repeated_text_max_len_utf16: 48,
             repeated_text_max_descendants: 250,
             repeated_text_snippet_limit_utf16: 40,
+            overused_font_min_elements: 20,
+            overused_font_min_char_share: 0.05,
+            type_hierarchy_min_roles: 3,
+            type_hierarchy_min_step_ratio: 1.25,
+            type_role_near_tie: 0.25,
+            type_hierarchy_weight_step: 200.0,
+            type_hierarchy_weight_share: 0.8,
+            type_hierarchy_min_font_px: 8.0,
+            type_hierarchy_max_font_px: 200.0,
+            italic_serif_min_font_px: 48.0,
+            oversized_h1_min_font_px: 72.0,
+            oversized_h1_min_chars: 40,
+            oversized_h1_min_viewport_height_ratio: 0.28,
+            oversized_h1_min_viewport_area_ratio: 0.25,
+            tiny_text_floor_px: 12.0,
+            tiny_text_min_own_chars: 10,
+            tiny_text_min_total_chars: 20,
+            ui_text_floor_px: 11.0,
+            smallprint_text_floor_px: 10.0,
+            ui_text_floor_tolerance_px: 0.1,
+            ui_text_min_own_chars: 2,
+            ui_text_short_own_max_chars: 20,
+            tracking_display_font_px: 40.0,
+            crushed_tracking_em: -0.07,
+            crushed_tracking_em_display: -0.09,
+            tracking_min_total_chars: 20,
+            wide_tracking_em: 0.05,
+            tight_leading_min_ratio: 1.3,
+            leading_display_type_px: 24.0,
+            leading_min_text_chars: 50,
+            all_caps_min_chars: 80,
+            all_caps_min_direct_chars: 10,
+            justify_narrow_chars_per_line: 45.0,
+            justify_avg_char_width_em: 0.5,
+            line_length_max: 80.0,
+            line_length_overage: 5.0,
+            line_length_min_long_lines: 2,
+            heading_rhythm_min_violations: 2,
+            heading_rhythm_min_below_px: 6.0,
+            heading_rhythm_max_below_px: 160.0,
+            heading_rhythm_min_deficit_px: 12.0,
+            heading_rhythm_crowded_ratio: 0.75,
+            heading_rhythm_even_slack_px: 0.5,
+            heading_rhythm_min_text_chars: 3,
+            straggler_max_fill: 0.30,
+            straggler_min_column_chars: 30.0,
+            straggler_balance_max_lines: 6,
+            wrapping_min_words: 3,
+            unbalanced_heading_max_lines: 3,
+            unbalanced_heading_min_tail_ratio: 0.35,
+            unbalanced_heading_min_column_chars: 20.0,
         }
     }
 }
@@ -254,6 +421,51 @@ pub fn evaluate(rule: &str, snapshot: &Snapshot, settings: &RuleSettings) -> Che
             theater_slop_phrase::ID => return theater_slop_phrase::evaluate(snapshot, settings),
             repeated_container_text::ID => {
                 return repeated_container_text::evaluate(snapshot, settings);
+            }
+            typography::hierarchy::OVERUSED_FONT_ID => {
+                return typography::hierarchy::evaluate_overused_font(snapshot, settings);
+            }
+            typography::hierarchy::FLAT_TYPE_HIERARCHY_ID => {
+                return typography::hierarchy::evaluate_flat_type_hierarchy(snapshot, settings);
+            }
+            typography::hierarchy::ITALIC_SERIF_DISPLAY_ID => {
+                return typography::hierarchy::evaluate_italic_serif_display(snapshot, settings);
+            }
+            typography::hierarchy::OVERSIZED_H1_ID => {
+                return typography::hierarchy::evaluate_oversized_h1(snapshot, settings);
+            }
+            typography::hierarchy::TINY_TEXT_ID => {
+                return typography::hierarchy::evaluate_tiny_text(snapshot, settings);
+            }
+            typography::hierarchy::UNDERSIZED_UI_TEXT_ID => {
+                return typography::hierarchy::evaluate_undersized_ui_text(snapshot, settings);
+            }
+            typography::spacing::EXTREME_NEGATIVE_TRACKING_ID => {
+                return typography::spacing::evaluate_extreme_negative_tracking(snapshot, settings);
+            }
+            typography::spacing::WIDE_TRACKING_ID => {
+                return typography::spacing::evaluate_wide_tracking(snapshot, settings);
+            }
+            typography::spacing::TIGHT_LEADING_ID => {
+                return typography::spacing::evaluate_tight_leading(snapshot, settings);
+            }
+            typography::spacing::ALL_CAPS_BODY_ID => {
+                return typography::spacing::evaluate_all_caps_body(snapshot, settings);
+            }
+            typography::spacing::JUSTIFIED_TEXT_ID => {
+                return typography::spacing::evaluate_justified_text(snapshot, settings);
+            }
+            typography::lines::LINE_LENGTH_ID => {
+                return typography::lines::evaluate_line_length(snapshot, settings);
+            }
+            typography::lines::HEADING_RHYTHM_ID => {
+                return typography::lines::evaluate_heading_rhythm(snapshot, settings);
+            }
+            typography::lines::STRAGGLER_ID => {
+                return typography::lines::evaluate_straggler(snapshot, settings);
+            }
+            typography::lines::UNBALANCED_HEADING_ID => {
+                return typography::lines::evaluate_unbalanced_heading(snapshot, settings);
             }
             _ => {}
         }

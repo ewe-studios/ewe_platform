@@ -250,6 +250,7 @@ impl WindowFacts {
             headings,
             body_copy,
             containers: None,
+            typography: None,
             notes,
         }
     }

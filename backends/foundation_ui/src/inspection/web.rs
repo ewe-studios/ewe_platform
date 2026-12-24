@@ -944,6 +944,7 @@ fn handle_observe(
                 text: payload.body_text,
                 separator_count: 0,
                 separator_limits: Vec::new(),
+                truncated_reason: None,
             }),
         )
     } else {
@@ -977,11 +978,13 @@ fn handle_observe(
 
     Ok(Snapshot {
         version: SNAPSHOT_VERSION,
-        surface: "web".to_owned(),
+        surface: "browser".to_owned(),
         target: request.window_name.clone(),
         document,
         headings,
         body_copy,
+        containers: None,
+        typography: None,
         notes,
     })
 }
