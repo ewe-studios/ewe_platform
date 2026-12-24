@@ -2,8 +2,10 @@
 
 use alloc::{
     borrow::Cow,
+    boxed::Box,
     format,
     string::{String, ToString},
+    vec,
     vec::Vec,
 };
 use core::ops::Range;
@@ -12,9 +14,142 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     collections::{named, scroll_rows, text},
+    visuals::Icon,
     Button, TextInput, Textarea,
 };
 use crate::shared::attachment::{AttachmentAttempt, AttachmentRetry, AttachmentStatus};
+
+/// Visual size scale for a file attachment chip.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AttachmentSize {
+    /// Extra-small chip geometry.
+    XSmall,
+    /// Small chip geometry.
+    Small,
+    /// Standard chip geometry.
+    #[default]
+    Medium,
+    /// Large chip geometry.
+    Large,
+}
+
+impl AttachmentSize {
+    const fn token(self) -> &'static str {
+        match self {
+            Self::XSmall => "xsmall",
+            Self::Small => "small",
+            Self::Medium => "medium",
+            Self::Large => "large",
+        }
+    }
+
+    const fn icon_dimension(self) -> &'static str {
+        match self {
+            Self::XSmall => "14",
+            Self::Small => "16",
+            Self::Medium => "20",
+            Self::Large => "24",
+        }
+    }
+}
+
+/// Visual transfer state for a Kit attachment card.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AttachmentState {
+    /// Ready attachment with default media or file icon.
+    #[default]
+    Ready,
+    /// Queued attachment awaiting upload start.
+    Pending,
+    /// Active upload with an optional completion percentage (0 to 100).
+    Uploading(Option<u8>),
+    /// Post-upload processing state.
+    Processing,
+    /// Completed upload state.
+    Complete,
+    /// Recoverable transfer failure.
+    Failed,
+    /// Rejected attachment that cannot be sent.
+    Rejected,
+}
+
+/// Icon asset sources used by Kit attachment cards.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AttachmentIcons {
+    /// Close icon for the remove action.
+    pub close: Cow<'static, str>,
+    /// Retry icon for failed attachments.
+    pub retry: Cow<'static, str>,
+    /// Rejected indicator icon.
+    pub rejected: Cow<'static, str>,
+    /// Indeterminate spinner icon.
+    pub spinner: Cow<'static, str>,
+    /// Complete checkmark icon.
+    pub complete: Cow<'static, str>,
+    /// Default file document icon.
+    pub file: Cow<'static, str>,
+}
+
+impl AttachmentIcons {
+    /// Build standard icon paths under the given asset directory prefix.
+    #[must_use]
+    pub fn from_root(root: &str) -> Self {
+        let root = root.trim_end_matches('/');
+        Self {
+            close: format!("{root}/close.svg").into(),
+            retry: format!("{root}/refresh-cw.svg").into(),
+            rejected: format!("{root}/ban.svg").into(),
+            spinner: format!("{root}/spinner.svg").into(),
+            complete: format!("{root}/circle-check.svg").into(),
+            file: format!("{root}/file-text.svg").into(),
+        }
+    }
+}
+
+impl Default for AttachmentIcons {
+    fn default() -> Self {
+        Self {
+            close: Cow::Borrowed("/explorer-media/close.svg"),
+            retry: Cow::Borrowed("/explorer-media/refresh-cw.svg"),
+            rejected: Cow::Borrowed("/explorer-media/ban.svg"),
+            spinner: Cow::Borrowed("/explorer-media/spinner.svg"),
+            complete: Cow::Borrowed("/explorer-media/circle-check.svg"),
+            file: Cow::Borrowed("/explorer-media/file-text.svg"),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+enum AttachmentKind {
+    ImageTile {
+        source: HtmlText,
+    },
+    FileChip {
+        description: HtmlText,
+        size: AttachmentSize,
+    },
+    PreviewCard {
+        source: HtmlText,
+        description: HtmlText,
+    },
+}
+
+#[derive(Clone, Debug)]
+struct AttachmentCard {
+    kind: AttachmentKind,
+    presentation: AttachmentState,
+    remove_button: Option<Button>,
+    retry_button: Option<Button>,
+    retry_link: Option<Button>,
+    open_button: Option<Button>,
+    press_action: Option<(Cow<'static, str>, HtmlText)>,
+    tooltip: Option<HtmlText>,
+    shimmer_title: bool,
+    overlay: Option<Box<Html>>,
+    media_class: Option<Cow<'static, str>>,
+    card_class: Option<Cow<'static, str>>,
+    icons: AttachmentIcons,
+}
 
 /// One named attachment with separate retry and remove actions.
 #[derive(Clone, Debug)]
@@ -24,6 +159,7 @@ pub struct Attachment {
     retry: Button,
     remove: Button,
     state: AttachmentRetry,
+    card: Option<AttachmentCard>,
 }
 
 impl Attachment {
@@ -44,7 +180,205 @@ impl Attachment {
             remove: Button::new(format!("{name}-remove"), remove_label, remove_action),
             name,
             state: AttachmentRetry::default(),
+            card: None,
         }
+    }
+
+    /// Create a square image tile attachment card.
+    #[must_use]
+    pub fn tile(name: impl Into<Cow<'static, str>>, source: impl Into<HtmlText>) -> Self {
+        Self::with_card(
+            name.into(),
+            "".into(),
+            AttachmentKind::ImageTile {
+                source: source.into(),
+            },
+        )
+    }
+
+    /// Create a horizontal file chip attachment card.
+    #[must_use]
+    pub fn file(
+        name: impl Into<Cow<'static, str>>,
+        title: impl Into<HtmlText>,
+        description: impl Into<HtmlText>,
+    ) -> Self {
+        Self::with_card(
+            name.into(),
+            title.into(),
+            AttachmentKind::FileChip {
+                description: description.into(),
+                size: AttachmentSize::Medium,
+            },
+        )
+    }
+
+    /// Create a vertical preview attachment card.
+    #[must_use]
+    pub fn preview(
+        name: impl Into<Cow<'static, str>>,
+        source: impl Into<HtmlText>,
+        title: impl Into<HtmlText>,
+        description: impl Into<HtmlText>,
+    ) -> Self {
+        Self::with_card(
+            name.into(),
+            title.into(),
+            AttachmentKind::PreviewCard {
+                source: source.into(),
+                description: description.into(),
+            },
+        )
+    }
+
+    fn with_card(name: Cow<'static, str>, file: HtmlText, kind: AttachmentKind) -> Self {
+        let retry = Button::passive(format!("{name}-retry"), "Retry");
+        let remove = Button::passive(format!("{name}-remove"), "Remove");
+        Self {
+            name,
+            file,
+            retry,
+            remove,
+            state: AttachmentRetry::default(),
+            card: Some(AttachmentCard {
+                kind,
+                presentation: AttachmentState::Ready,
+                remove_button: None,
+                retry_button: None,
+                retry_link: None,
+                open_button: None,
+                press_action: None,
+                tooltip: None,
+                shimmer_title: false,
+                overlay: None,
+                media_class: None,
+                card_class: None,
+                icons: AttachmentIcons::default(),
+            }),
+        }
+    }
+
+    /// Set the geometry size scale for a file chip card.
+    #[must_use]
+    pub fn with_size(mut self, size: AttachmentSize) -> Self {
+        if let Some(card) = &mut self.card {
+            if let AttachmentKind::FileChip { size: current, .. } = &mut card.kind {
+                *current = size;
+            }
+        }
+        self
+    }
+
+    /// Set the visual transfer state for a Kit attachment card.
+    #[must_use]
+    pub fn with_state(mut self, state: AttachmentState) -> Self {
+        if let Some(card) = &mut self.card {
+            card.presentation = state;
+        }
+        self
+    }
+
+    /// Enable the hover remove button on a Kit attachment card.
+    #[must_use]
+    pub fn with_remove_action(mut self, button: Button) -> Self {
+        if let Some(card) = &mut self.card {
+            card.remove_button = Some(button);
+        }
+        self
+    }
+
+    /// Set the retry button shown inside a failed tile or file chip.
+    #[must_use]
+    pub fn with_retry_action(mut self, button: Button) -> Self {
+        if let Some(card) = &mut self.card {
+            card.retry_button = Some(button);
+        }
+        self
+    }
+
+    /// Set the inline retry link shown next to the description on a failed file chip.
+    #[must_use]
+    pub fn with_retry_link(mut self, button: Button) -> Self {
+        if let Some(card) = &mut self.card {
+            card.retry_link = Some(button);
+        }
+        self
+    }
+
+    /// Set the open action button rendered on a preview card.
+    #[must_use]
+    pub fn with_open_action(mut self, button: Button) -> Self {
+        if let Some(card) = &mut self.card {
+            card.open_button = Some(button);
+        }
+        self
+    }
+
+    /// Make a preview card pressable with the given action reference and payload value.
+    #[must_use]
+    pub fn with_press_action(
+        mut self,
+        action: impl Into<Cow<'static, str>>,
+        value: impl Into<HtmlText>,
+    ) -> Self {
+        if let Some(card) = &mut self.card {
+            card.press_action = Some((action.into(), value.into()));
+        }
+        self
+    }
+
+    /// Attach a hover tooltip to a removable Kit attachment card.
+    #[must_use]
+    pub fn with_tooltip(mut self, tooltip: impl Into<HtmlText>) -> Self {
+        if let Some(card) = &mut self.card {
+            card.tooltip = Some(tooltip.into());
+        }
+        self
+    }
+
+    /// Toggle the animated shimmer style on the attachment title.
+    #[must_use]
+    pub fn with_shimmer_title(mut self, shimmer: bool) -> Self {
+        if let Some(card) = &mut self.card {
+            card.shimmer_title = shimmer;
+        }
+        self
+    }
+
+    /// Set custom overlay content painted over an image tile preview.
+    #[must_use]
+    pub fn with_overlay(mut self, overlay: Html) -> Self {
+        if let Some(card) = &mut self.card {
+            card.overlay = Some(Box::new(overlay));
+        }
+        self
+    }
+
+    /// Override the media container tint class on a file chip.
+    #[must_use]
+    pub fn with_media_class(mut self, class: impl Into<Cow<'static, str>>) -> Self {
+        if let Some(card) = &mut self.card {
+            card.media_class = Some(class.into());
+        }
+        self
+    }
+
+    /// Append a custom variant class to the card surface.
+    #[must_use]
+    pub fn with_card_class(mut self, class: impl Into<Cow<'static, str>>) -> Self {
+        if let Some(card) = &mut self.card {
+            card.card_class = Some(class.into());
+        }
+        self
+    }
+
+    /// Override the icon asset paths used by a Kit attachment card.
+    #[must_use]
+    pub fn with_icons(mut self, icons: AttachmentIcons) -> Self {
+        if let Some(card) = &mut self.card {
+            card.icons = icons;
+        }
+        self
     }
 
     /// Start one retry and return its identity.
@@ -68,12 +402,24 @@ impl Attachment {
         self.state.status()
     }
 
+    /// Render the Kit attachment card view when configured, or fall back to the basic view.
+    #[must_use]
+    pub fn render_card(&self) -> Html {
+        if let Some(card) = &self.card {
+            return self.render_kit_card(card);
+        }
+        self.render().unwrap_or_default()
+    }
+
     /// Render the file and available actions. Removed files have no view.
     #[must_use]
     pub fn render(&self) -> Option<Html> {
         let status = self.status();
         if status == AttachmentStatus::Removed {
             return None;
+        }
+        if let Some(card) = &self.card {
+            return Some(self.render_kit_card(card));
         }
         let mut group = named("Stack", self.name.clone(), Some(self.file.clone()));
         group.children.push(text(self.file.clone()));
@@ -84,6 +430,353 @@ impl Attachment {
         }
         group.children.push(self.remove.render(true));
         Some(group)
+    }
+
+    fn render_kit_card(&self, card: &AttachmentCard) -> Html {
+        match &card.kind {
+            AttachmentKind::ImageTile { source } => self.render_tile(card, source),
+            AttachmentKind::FileChip { description, size } => {
+                self.render_chip(card, description, *size)
+            }
+            AttachmentKind::PreviewCard {
+                source,
+                description,
+            } => self.render_preview(card, source, description),
+        }
+    }
+
+    fn render_tile(&self, card: &AttachmentCard, source: &HtmlText) -> Html {
+        let media = Self::artwork(&self.name, source, "56");
+        let layer = match card.presentation {
+            AttachmentState::Uploading(Some(progress)) => Some((
+                "att-layer att-upload",
+                Self::ring(&self.name, "att-white", progress),
+            )),
+            AttachmentState::Failed => card.retry_button.as_ref().map(|button| {
+                (
+                    "att-layer att-failure",
+                    Self::retry_control(button, card.icons.retry.clone(), true),
+                )
+            }),
+            AttachmentState::Rejected => Some((
+                "att-layer att-failure",
+                Self::icon(
+                    format!("{}-icon", self.name),
+                    card.icons.rejected.clone(),
+                    "20",
+                    "att-white",
+                ),
+            )),
+            _ => card
+                .overlay
+                .as_ref()
+                .map(|item| ("att-layer", (**item).clone())),
+        };
+        let mut tile = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("class".into(), "att-tile".into()),
+            ],
+            false,
+        );
+        tile.children.push(media);
+        if let Some((class, item)) = layer {
+            let mut overlay = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), class.into()),
+                    ("align".into(), "center".into()),
+                ],
+                false,
+            );
+            overlay.children.push(item);
+            tile.children.push(overlay);
+        }
+        self.wrap_removable(card, tile)
+    }
+
+    fn render_chip(
+        &self,
+        card: &AttachmentCard,
+        description: &HtmlText,
+        size: AttachmentSize,
+    ) -> Html {
+        let size_token = size.token();
+        let symbol = format!("{}-icon", self.name);
+        let content = match card.presentation {
+            AttachmentState::Uploading(Some(progress)) => {
+                Self::ring(&self.name, "att-ink", progress)
+            }
+            AttachmentState::Uploading(None) | AttachmentState::Processing => Self::icon(
+                symbol,
+                card.icons.spinner.clone(),
+                "20",
+                "spinner-ring att-ink",
+            ),
+            AttachmentState::Failed => card.retry_button.as_ref().map_or_else(
+                || Self::icon(symbol, card.icons.retry.clone(), "20", "att-error"),
+                |button| Self::retry_control(button, card.icons.retry.clone(), false),
+            ),
+            AttachmentState::Rejected => {
+                Self::icon(symbol, card.icons.rejected.clone(), "20", "att-error")
+            }
+            AttachmentState::Complete => {
+                Self::icon(symbol, card.icons.complete.clone(), "20", "att-success")
+            }
+            AttachmentState::Ready | AttachmentState::Pending => Self::icon(
+                symbol,
+                card.icons.file.clone(),
+                size.icon_dimension(),
+                "att-ink",
+            ),
+        };
+        let tint = card.media_class.as_deref().unwrap_or("att-subtle");
+        let mut media_box = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-media", self.name).into()),
+                (
+                    "class".into(),
+                    format!("att-media att-media-{size_token} {tint}").into(),
+                ),
+                ("align".into(), "center".into()),
+            ],
+            false,
+        );
+        media_box.children.push(content);
+        let copy = self.render_metadata(card, description, size_token, "att-content");
+        let state_variant = match card.presentation {
+            AttachmentState::Pending => "att-pending",
+            AttachmentState::Failed | AttachmentState::Rejected => "att-invalid",
+            _ => "",
+        };
+        let variant = match (card.card_class.as_deref(), state_variant) {
+            (Some(custom), "") => Cow::Borrowed(custom),
+            (Some(custom), state) => Cow::Owned(format!("{custom} {state}")),
+            (None, state) => Cow::Borrowed(state),
+        };
+        let mut chip = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                (
+                    "class".into(),
+                    format!("att-file att-file-{size_token} {variant}").into(),
+                ),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+            ],
+            false,
+        );
+        chip.children.push(media_box);
+        chip.children.push(copy);
+        if matches!(card.presentation, AttachmentState::Uploading(Some(_))) {
+            chip.children.push(Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{}-bar", self.name).into()),
+                    ("class".into(), "att-bar".into()),
+                ],
+                false,
+            ));
+        }
+        self.wrap_removable(card, chip)
+    }
+
+    fn render_preview(
+        &self,
+        card: &AttachmentCard,
+        source: &HtmlText,
+        description: &HtmlText,
+    ) -> Html {
+        let media = Self::artwork(&self.name, source, "102");
+        let copy = self.render_metadata(card, description, "medium", "att-wide");
+        let mut attributes = vec![
+            ("id".into(), self.name.clone().into()),
+            ("class".into(), "pressable att-preview".into()),
+            ("spacing".into(), "10".into()),
+        ];
+        if let Some((action, value)) = &card.press_action {
+            attributes.push(("value".into(), value.clone()));
+            attributes.push(("ewe:on:tap".into(), action.clone().into()));
+        }
+        let mut preview = Html::view_element("Stack", attributes, false);
+        preview.children.push(media);
+        preview.children.push(copy);
+        if let Some(open) = &card.open_button {
+            preview
+                .children
+                .push(open.clone().append_class("att-button att-open").render(true));
+        }
+        preview
+    }
+
+    fn render_metadata(
+        &self,
+        card: &AttachmentCard,
+        description: &HtmlText,
+        size: &str,
+        container_class: &'static str,
+    ) -> Html {
+        let shimmer = if card.shimmer_title {
+            "shimmer shimmer-running att-shimmer"
+        } else {
+            ""
+        };
+        let mut title = text(self.file.clone());
+        title.attributes.extend([
+            ("id".into(), format!("{}-title", self.name).into()),
+            (
+                "class".into(),
+                format!("att-line att-ink att-title-{size} {shimmer}").into(),
+            ),
+        ]);
+        let color = if matches!(
+            card.presentation,
+            AttachmentState::Failed | AttachmentState::Rejected
+        ) {
+            "att-error"
+        } else {
+            "att-muted"
+        };
+        let mut detail = text(description.clone());
+        detail.attributes.extend([
+            ("id".into(), format!("{}-description", self.name).into()),
+            (
+                "class".into(),
+                format!("att-line att-detail-{size} {color}").into(),
+            ),
+        ]);
+        let detail = if let Some(link) = &card.retry_link {
+            let mut sep = text("·".into());
+            sep.attributes.push(("class".into(), "att-error".into()));
+            let mut row = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("spacing".into(), "4".into()),
+                ],
+                false,
+            );
+            row.children.extend([
+                detail,
+                sep,
+                link.clone()
+                    .append_class("att-button att-error att-link")
+                    .render(true),
+            ]);
+            row
+        } else {
+            detail
+        };
+        let mut block = Html::view_element(
+            "Stack",
+            vec![
+                ("class".into(), container_class.into()),
+                ("spacing".into(), "2".into()),
+            ],
+            false,
+        );
+        block.children.extend([title, detail]);
+        block
+    }
+
+    fn wrap_removable(&self, card: &AttachmentCard, surface: Html) -> Html {
+        let Some(remove) = &card.remove_button else {
+            return surface;
+        };
+        let cross = Self::icon(
+            format!("{}-icon", remove.name()),
+            card.icons.close.clone(),
+            "10",
+            "att-ink",
+        );
+        let remove_node = remove
+            .clone()
+            .append_class("att-button att-remove")
+            .render_with_content(cross, true);
+        let mut anchor = Html::view_element(
+            "Stack",
+            vec![("class".into(), "hover-only att-remove-anchor".into())],
+            false,
+        );
+        anchor.children.push(remove_node);
+        let mut wrapper = Html::view_element(
+            "Stack",
+            vec![("class".into(), "hover-group att-wrapper".into())],
+            false,
+        );
+        wrapper.children.extend([surface, anchor]);
+        if let Some(tip_text) = &card.tooltip {
+            let mut tip = text(tip_text.clone());
+            tip.attributes.extend([
+                ("id".into(), format!("{}-tooltip", self.name).into()),
+                ("class".into(), "hover-tooltip att-tooltip".into()),
+            ]);
+            wrapper.children.push(tip);
+        }
+        wrapper
+    }
+
+    fn artwork(name: &str, source: &HtmlText, size: &'static str) -> Html {
+        Html::view_element(
+            "Image",
+            vec![
+                ("id".into(), format!("{name}-media").into()),
+                ("source".into(), source.clone()),
+                ("class".into(), "att-cover".into()),
+                ("width".into(), size.into()),
+                ("height".into(), size.into()),
+            ],
+            false,
+        )
+    }
+
+    fn icon(id: String, source: Cow<'static, str>, size: &'static str, class: &str) -> Html {
+        let mut node = Icon::new(id, "")
+            .with_utility_classes(format!("icon-tint {class}"))
+            .render(source);
+        node.attributes.extend([
+            ("width".into(), size.into()),
+            ("height".into(), size.into()),
+        ]);
+        node
+    }
+
+    fn ring(name: &str, style: &str, progress: u8) -> Html {
+        Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{name}-ring").into()),
+                (
+                    "class".into(),
+                    format!("progress-ring att-ring {style}").into(),
+                ),
+                ("value".into(), progress.to_string().into()),
+            ],
+            false,
+        )
+    }
+
+    fn retry_control(button: &Button, icon_source: Cow<'static, str>, image: bool) -> Html {
+        let size = if image { "12" } else { "20" };
+        let class = if image {
+            "att-button att-retry-image"
+        } else {
+            "att-button att-retry-file"
+        };
+        let arrow = Self::icon(
+            format!("{}-icon", button.name()),
+            icon_source,
+            size,
+            "att-error",
+        );
+        button
+            .clone()
+            .append_class(class)
+            .render_with_content(arrow, true)
     }
 }
 
