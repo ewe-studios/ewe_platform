@@ -91,3 +91,7 @@ Story 10 image engine committed. Running final Kiri Linux verification sweep acr
 ## 21 · active
 
 All planned Stories 02-11 foundation units, 62/62 catalog rules, Story 10 image engine, Story 11 platform behavior, and macOS plus Kiri Linux (198/198) verification are complete and pushed on foundation_inspect.
+
+## 22 · active
+
+Committed Story 07-09 web SnapshotDom extraction (139b1063d) and Story 02 spec-by-example suite (24 Valtron scenarios) to PR #2960.

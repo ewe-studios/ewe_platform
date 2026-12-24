@@ -201,3 +201,8 @@ path = "tests/inspection_activation.rs"
 name = "validation_app"
 path = "tests/validation_app/mod.rs"
 required-features = ["inspection-driver"]
+
+[[test]]
+name = "inspection_driver_spec"
+path = "tests/inspection_driver_spec/mod.rs"
+required-features = ["inspection-driver"]

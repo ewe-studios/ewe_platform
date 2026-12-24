@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 107,
+  "revision": 109,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -775,9 +775,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Build strict spec-by-example Story 02 acceptance suite (scenarios -> DSL -> protocol drivers -> fixtures) in foundation_ui_native.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -804,20 +804,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 67,
-    "last_event": 33,
-    "reviewed_through": 32,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 33,
-        "name": "web_snapshot_paint_motion_tokens",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/web_snapshot_paint_motion_tokens.md",
-        "outcome": "PRIMAL_TEST_HEADFUL=0 web_inspection (9 passed), clippy -D warnings (0 warnings), cargo fmt --check (pass).",
-        "revision": 1
-      }
-    ]
+    "sequence": 68,
+    "last_event": 34,
+    "reviewed_through": 34,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -826,7 +817,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 21,
+    "revision": 22,
     "resume_required": true,
     "pending": false,
     "history": [],
