@@ -256,7 +256,7 @@ public struct MobileControlTreeReport: Codable, Equatable, Sendable {
   }
 }
 
-#if os(iOS)
+#if os(iOS) && canImport(XCTest)
 import XCTest
 
 internal enum IOSControlTreeCapture {

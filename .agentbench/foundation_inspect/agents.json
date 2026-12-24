@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 161,
+  "revision": 170,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1263,6 +1263,122 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "final_polish_and_records_sync": {
+      "name": "final_polish_and_records_sync",
+      "record": "workers/final_polish_and_records_sync.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Guard MobileControlTree.swift XCTest import with canImport(XCTest), verify Swift app and XCTest builds, and update workbench verification.md, progress.md, and learnings.md with Story 12 and live cross-platform proofs.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "25b32ba0-d911-4cde-abb4-cbe4d6c88420",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "final_full_sweep_all_stories": {
+      "name": "final_full_sweep_all_stories",
+      "record": "workers/final_full_sweep_all_stories.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run final fresh-agent verification sweep across all 12 stories on Kiri Linux x86_64 and macOS (live headless Chromium, GPUI/validation binary, foundation_mobile Story 12, wasm-bundle check).",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "f9050f34-5191-4f57-af0f-bf3658e34976",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "ios_live_interact_and_diff": {
+      "name": "ios_live_interact_and_diff",
+      "record": "workers/ios_live_interact_and_diff.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run live iOS Simulator interactive test: before capture, click/type/toggle controls, after capture, password redaction check, CADisplayLink 3-frame burst, and before/after PNG pixel diff.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "758f988a-c3b6-49aa-becd-fe336fae0ed9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "android_live_interact_and_diff": {
+      "name": "android_live_interact_and_diff",
+      "record": "workers/android_live_interact_and_diff.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Boot ewe_inspect_avd, run live Android APK interactive test via real adb tap/text using MobileControlTree bounds, capture before/after PixelCopy PNGs and control trees, verify password redaction and pixel diff.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "39795c2f-2b06-4a6a-95e6-22880d098b53",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1277,11 +1393,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 104,
-    "last_event": 52,
+    "sequence": 109,
+    "last_event": 53,
     "reviewed_through": 52,
-    "remaining_work": "none",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 53,
+        "name": "final_polish_and_records_sync",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/final_polish_and_records_sync.md",
+        "outcome": "iOS non-test app swiftc -typecheck PASS; iOS XCTest swiftc -typecheck PASS; macOS swiftc -typecheck PASS; updated verification.md, progress.md, learnings.md",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
