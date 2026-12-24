@@ -65,9 +65,18 @@ def _native_command(state: dict, session: str | None = None) -> str:
 
 
 def _request(state: dict) -> str:
-    tool = ("Use CronList and CronCreate" if state["owner"][0] == "claude"
-            else "Use the current session's timer and list tools")
+    owner = state["owner"][0]
     deadline = datetime.fromtimestamp(state["deadline"]).astimezone().isoformat()
+    if owner == "antigravity":
+        return (f"Use manage_task (list) and schedule (DurationSeconds). "
+                f"Check for this key first. Create one cancellable one-shot timer in this session. "
+                f"Set DurationSeconds for one run at or just after {deadline}. Use this private prompt: "
+                f"Run `python3 -B .agentbench/tools/letsagent.py reminder-tick --key {state['key']}`. "
+                f"{RECEIPT_GUIDANCE} For a current result, also follow the next timer request. "
+                f"Verify the task identifier with manage_task (list). Run {_native_command(state)} confirm --job-id ID. "
+                f"If this deadline is unsupported, run {_native_command(state)} enable --scheduler system.")
+    tool = ("Use CronList and CronCreate" if owner == "claude"
+            else "Use the current session's timer and list tools")
     return (f"{tool}. Check for this key first. Create one cancellable job in this session. "
             f"Schedule one run at or just after {deadline} (recurring=false). Use this private prompt: "
             f"Run `python3 -B .agentbench/tools/letsagent.py reminder-tick --key {state['key']}`. "
@@ -84,7 +93,11 @@ def _cancel(root: Path, state: dict) -> str:
     if state["backend"] == "native":
         if state.get("job_id"):
             job = shlex.quote(state["job_id"])
-            tool = "CronDelete" if state["owner"][0] == "claude" else "the timer cancellation tool"
+            owner = state["owner"][0]
+            if owner == "antigravity":
+                return (f"Cancellation pending. In the original session, use manage_task (kill) for task {job} only. "
+                        f"Verify removal or expiry with manage_task (list). Run {_native_command(state)} removed --job-id {job}.")
+            tool = "CronDelete" if owner == "claude" else "the timer cancellation tool"
             return (f"Cancellation pending. In the original session, use {tool} for job {job} only. "
                     f"Verify removal or expiry in the job list. Run {_native_command(state)} removed --job-id {job}.")
     else:
@@ -127,7 +140,7 @@ def _activate(root: Path, path: Path, state: dict) -> str:
     if not state.get("key"):
         backend = state["mode"]
         if backend == "auto":
-            backend = "native" if state["owner"][0] == "claude" else "system"
+            backend = "native" if state["owner"][0] in ("claude", "antigravity") else "system"
         if backend == "system":
             backend = scheduler.choose()
         state.update(key=secrets.token_hex(16), backend=backend)
