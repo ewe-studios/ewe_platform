@@ -71,3 +71,21 @@ fn story12_empty_and_missing_action_targets_return_typed_capture_errors() {
     let mut driver = RustMobileCaptureDriver::default();
     scenarios::empty_and_missing_action_targets_return_typed_capture_errors(&mut driver);
 }
+
+#[test]
+fn story12_json_bridge_executes_all_seven_in_process_capabilities_end_to_end() {
+    let mut driver = RustMobileCaptureDriver::default();
+    scenarios::json_bridge_executes_all_seven_in_process_capabilities_end_to_end(&mut driver);
+}
+
+#[test]
+fn story12_json_bridge_capture_lossless_png_rejects_invalid_and_oversized_png() {
+    let mut driver = RustMobileCaptureDriver::default();
+    scenarios::json_bridge_capture_lossless_png_rejects_invalid_and_oversized_png(&mut driver);
+}
+
+#[test]
+fn story12_in_process_command_json_round_trip_matches_wire_schema() {
+    let mut driver = RustMobileCaptureDriver::default();
+    scenarios::in_process_command_json_round_trip_matches_wire_schema(&mut driver);
+}

@@ -5,8 +5,9 @@
 
 use foundation_mobile::capture::{
     AccessibilityAuditDiagnostic, BoundedFrameRing, ExternalAdapterKind, ExternalAdapterSpec,
-    InProcessActionReceipt, InProcessActionRequest, InProcessCaptureConfig, LiveFramePacket,
-    LiveStreamConfig, MobileCaptureError, SynchronizedMobileFrame,
+    InProcessActionReceipt, InProcessActionRequest, InProcessCaptureConfig, InProcessCommand,
+    LiveFramePacket, LiveStreamBatch, LiveStreamConfig, LiveStreamStatus, MobileCaptureError,
+    SynchronizedMobileFrame,
 };
 use foundation_mobile::inspection::{Device, MobileControlTree};
 use serde_json::Value;
@@ -102,4 +103,52 @@ pub(crate) trait MobileCaptureProtocol {
         target_id: &str,
         request: &InProcessActionRequest,
     ) -> Result<InProcessActionReceipt, MobileCaptureError>;
+
+    /// Stage an in-process mobile host backed by [`foundation_mobile::capture::JsonInProcessBridge`].
+    fn stage_json_in_process_host(
+        &mut self,
+        device: Device,
+        staged: StagedHostFrame,
+        config: InProcessCaptureConfig,
+    );
+
+    /// Capture only the mobile control tree for `window` on `device`.
+    fn capture_control_tree_in_process(
+        &mut self,
+        device: Device,
+        window: &str,
+    ) -> Result<MobileControlTree, MobileCaptureError>;
+
+    /// Capture only a lossless PNG frame for `window` on `device`.
+    fn capture_lossless_png_in_process(
+        &mut self,
+        device: Device,
+        window: &str,
+    ) -> Result<Vec<u8>, MobileCaptureError>;
+
+    /// Start a remote live observation stream on `device` for `window`.
+    fn start_remote_live_stream_in_process(
+        &mut self,
+        device: Device,
+        window: &str,
+        config: LiveStreamConfig,
+    ) -> Result<LiveStreamStatus, MobileCaptureError>;
+
+    /// Drain buffered frames from the active remote live observation stream on `device`.
+    fn drain_remote_live_stream_in_process(
+        &mut self,
+        device: Device,
+    ) -> Result<LiveStreamBatch, MobileCaptureError>;
+
+    /// Stop the active remote live observation stream on `device`.
+    fn stop_remote_live_stream_in_process(
+        &mut self,
+        device: Device,
+    ) -> Result<LiveStreamStatus, MobileCaptureError>;
+
+    /// Encode and decode one [`InProcessCommand`] through its wire JSON format.
+    fn round_trip_in_process_command_json(
+        &mut self,
+        command: &InProcessCommand,
+    ) -> Result<(Value, InProcessCommand), MobileCaptureError>;
 }

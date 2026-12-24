@@ -113,3 +113,37 @@ pub(crate) fn empty_and_missing_action_targets_return_typed_capture_errors<
     dsl.when_i_dispatch_invalid_and_missing_action_requests();
     dsl.then_typed_mobile_capture_errors_are_returned();
 }
+
+/// All seven in-process capabilities execute end-to-end over the JSON command bridge.
+pub(crate) fn json_bridge_executes_all_seven_in_process_capabilities_end_to_end<
+    P: MobileCaptureProtocol,
+>(
+    driver: &mut P,
+) {
+    let mut dsl = MobileCaptureDsl::new(driver);
+    dsl.given_json_in_process_ios_and_android_hosts();
+    dsl.when_i_exercise_all_seven_capabilities_through_json_bridge();
+    dsl.then_all_seven_capabilities_succeed_with_invariants_enforced();
+}
+
+/// Standalone lossless PNG capture over the JSON bridge rejects invalid and oversized PNGs.
+pub(crate) fn json_bridge_capture_lossless_png_rejects_invalid_and_oversized_png<
+    P: MobileCaptureProtocol,
+>(
+    driver: &mut P,
+) {
+    let mut dsl = MobileCaptureDsl::new(driver);
+    dsl.given_json_hosts_with_invalid_and_oversized_png_payloads();
+    dsl.when_i_capture_invalid_and_oversized_lossless_pngs();
+    dsl.then_invalid_and_oversized_pngs_are_rejected();
+}
+
+/// All seven in-process wire commands round-trip through JSON with exact Swift and Kotlin keys.
+pub(crate) fn in_process_command_json_round_trip_matches_wire_schema<P: MobileCaptureProtocol>(
+    driver: &mut P,
+) {
+    let mut dsl = MobileCaptureDsl::new(driver);
+    dsl.given_all_seven_in_process_wire_commands();
+    dsl.when_i_round_trip_all_in_process_commands_as_json();
+    dsl.then_in_process_command_wire_json_matches_swift_and_kotlin_schema();
+}

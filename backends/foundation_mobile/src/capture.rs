@@ -39,6 +39,31 @@ impl FrameEncoding {
         }
     }
 
+    /// Return the wire JavaScript Object Notation (JSON) label for this frame encoding.
+    #[must_use]
+    pub const fn wire_str(self) -> &'static str {
+        match self {
+            Self::LosslessPng => "lossless-png",
+            Self::LossyObservationStream => "lossy-observation-stream",
+        }
+    }
+
+    /// Parse a frame encoding from a wire or media label.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::CaptureFailed`] when the label is unknown.
+    pub fn from_wire_str(value: &str) -> Result<Self, MobileCaptureError> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "lossless-png" | "image/png" => Ok(Self::LosslessPng),
+            "lossy-observation-stream" | "video/observation-stream" => {
+                Ok(Self::LossyObservationStream)
+            }
+            _ => Err(MobileCaptureError::CaptureFailed {
+                reason: format!("unknown frame encoding '{value}'"),
+            }),
+        }
+    }
+
     /// Return whether this encoding is lossless PNG.
     #[must_use]
     pub const fn is_lossless(self) -> bool {
@@ -90,6 +115,22 @@ impl AccessibilityAuditSeverity {
             Self::Unavailable => "unavailable",
         }
     }
+
+    /// Parse an audit severity label from JSON.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::CaptureFailed`] when the severity label is unknown.
+    pub fn from_str_name(value: &str) -> Result<Self, MobileCaptureError> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "error" => Ok(Self::Error),
+            "warning" => Ok(Self::Warning),
+            "info" => Ok(Self::Info),
+            "unavailable" => Ok(Self::Unavailable),
+            _ => Err(MobileCaptureError::CaptureFailed {
+                reason: format!("unknown accessibility audit severity '{value}'"),
+            }),
+        }
+    }
 }
 
 /// Optional platform accessibility audit diagnostic attached to a synchronized capture.
@@ -134,6 +175,45 @@ impl AccessibilityAuditDiagnostic {
             target_id: None,
             summary: summary.into(),
         }
+    }
+
+    /// Encode this accessibility audit diagnostic as a JSON object.
+    #[must_use]
+    pub fn to_json_value(&self) -> Value {
+        let mut obj = Map::new();
+        obj.insert("rule".to_owned(), Value::String(self.rule.clone()));
+        obj.insert(
+            "severity".to_owned(),
+            Value::String(self.severity.as_str().to_owned()),
+        );
+        if let Some(target_id) = &self.target_id {
+            obj.insert("target_id".to_owned(), Value::String(target_id.clone()));
+        }
+        obj.insert("summary".to_owned(), Value::String(self.summary.clone()));
+        Value::Object(obj)
+    }
+
+    /// Parse an accessibility audit diagnostic from a JSON object.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::CaptureFailed`] when required fields are missing or invalid.
+    pub fn from_json_value(value: &Value) -> Result<Self, MobileCaptureError> {
+        let obj = value
+            .as_object()
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: "audit diagnostic must be a JSON object".to_owned(),
+            })?;
+        let rule = required_capture_string(obj, "rule")?;
+        let severity_name = required_capture_string(obj, "severity")?;
+        let severity = AccessibilityAuditSeverity::from_str_name(&severity_name)?;
+        let target_id = optional_capture_string(obj, "target_id")?;
+        let summary = required_capture_string(obj, "summary")?;
+        Ok(Self {
+            rule,
+            severity,
+            target_id,
+            summary,
+        })
     }
 }
 
@@ -370,14 +450,7 @@ impl SynchronizedMobileFrame {
                 reason: err.to_string(),
             })?;
 
-        for node in &self.control_tree.nodes {
-            let sensitive_node = node.sensitive || is_sensitive_role(&node.role);
-            if sensitive_node && (node.value.is_some() || !node.redacted_value) {
-                return Err(MobileCaptureError::UnredactedSensitiveControl {
-                    node_id: node.id.clone(),
-                });
-            }
-        }
+        verify_control_tree_redaction(&self.control_tree)?;
 
         Ok(())
     }
@@ -402,11 +475,19 @@ impl SynchronizedMobileFrame {
     }
 }
 
-fn validate_png_ihdr(
-    bytes: &[u8],
-    expected_width: u32,
-    expected_height: u32,
-) -> Result<(), MobileCaptureError> {
+fn verify_control_tree_redaction(tree: &MobileControlTree) -> Result<(), MobileCaptureError> {
+    for node in &tree.nodes {
+        let sensitive_node = node.sensitive || is_sensitive_role(&node.role);
+        if sensitive_node && (node.value.is_some() || !node.redacted_value) {
+            return Err(MobileCaptureError::UnredactedSensitiveControl {
+                node_id: node.id.clone(),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn validate_png_signature_and_ihdr(bytes: &[u8]) -> Result<(u32, u32), MobileCaptureError> {
     if bytes.len() < 24 {
         return Err(MobileCaptureError::InvalidPngHeader {
             reason: "PNG payload is shorter than the 24-byte signature and IHDR header".to_owned(),
@@ -424,6 +505,15 @@ fn validate_png_ihdr(
             reason: "PNG IHDR width and height must be positive".to_owned(),
         });
     }
+    Ok((width, height))
+}
+
+fn validate_png_ihdr(
+    bytes: &[u8],
+    expected_width: u32,
+    expected_height: u32,
+) -> Result<(), MobileCaptureError> {
+    let (width, height) = validate_png_signature_and_ihdr(bytes)?;
     if width != expected_width || height != expected_height {
         return Err(MobileCaptureError::InvalidPngHeader {
             reason: format!(
@@ -1228,6 +1318,405 @@ impl MobileCaptureRequest {
     }
 }
 
+/// Status returned after starting or stopping a remote live observation stream.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LiveStreamStatus {
+    /// Whether the remote live observation stream is running.
+    pub running: bool,
+    /// Total count of dropped frames reported by the remote stream.
+    pub dropped_frames: u64,
+}
+
+/// Batch of throttled observation frames drained from a remote live stream.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiveStreamBatch {
+    /// Whether the remote live observation stream is running.
+    pub running: bool,
+    /// Total count of dropped frames reported by the remote stream.
+    pub dropped_frames: u64,
+    /// Drained live observation frame packets.
+    pub frames: Vec<LiveFramePacket>,
+}
+
+/// Wire command dispatched to an in-process iOS or Android mobile host.
+#[derive(Clone, Debug, PartialEq)]
+pub enum InProcessCommand {
+    /// Capture the current mobile control hierarchy for one window.
+    CaptureControlTree {
+        /// Native window, scene, or activity identifier.
+        window: String,
+    },
+    /// Capture one lossless Portable Network Graphics (PNG) image for one window.
+    CaptureLosslessPng {
+        /// Native window, scene, or activity identifier.
+        window: String,
+    },
+    /// Capture one synchronized control tree and lossless PNG frame.
+    CaptureSynchronizedFrame {
+        /// Native window, scene, or activity identifier.
+        window: String,
+        /// Monotonic capture revision identifier.
+        revision: u64,
+        /// Whether to include optional accessibility audit diagnostics.
+        include_accessibility_audit: bool,
+    },
+    /// Execute one control action on the mobile host.
+    PerformAction {
+        /// Monotonic revision assigned to this action.
+        revision: u64,
+        /// Validated action request payload.
+        request: InProcessActionRequest,
+    },
+    /// Start a bounded live observation stream on the mobile host.
+    StartLiveStream {
+        /// Native window, scene, or activity identifier.
+        window: String,
+        /// Maximum frames per second emitted by the host.
+        max_fps: u32,
+        /// Maximum buffered frames kept by the host ring.
+        max_buffered_frames: usize,
+        /// Maximum payload size in bytes for one streamed frame.
+        max_frame_bytes: usize,
+    },
+    /// Drain buffered observation frames from the active remote live stream.
+    DrainLiveStream,
+    /// Stop the active remote live observation stream.
+    StopLiveStream,
+}
+
+impl InProcessCommand {
+    /// Return the canonical kebab-case wire command name.
+    #[must_use]
+    pub const fn command_name(&self) -> &'static str {
+        match self {
+            Self::CaptureControlTree { .. } => "capture-control-tree",
+            Self::CaptureLosslessPng { .. } => "capture-lossless-png",
+            Self::CaptureSynchronizedFrame { .. } => "capture-synchronized-frame",
+            Self::PerformAction { .. } => "perform-action",
+            Self::StartLiveStream { .. } => "start-live-stream",
+            Self::DrainLiveStream => "drain-live-stream",
+            Self::StopLiveStream => "stop-live-stream",
+        }
+    }
+
+    /// Encode this wire command as a JSON object matching Swift and Kotlin hosts.
+    #[must_use]
+    pub fn to_json_value(&self) -> Value {
+        let mut obj = Map::new();
+        obj.insert(
+            "command".to_owned(),
+            Value::String(self.command_name().to_owned()),
+        );
+        match self {
+            Self::CaptureControlTree { window } | Self::CaptureLosslessPng { window } => {
+                obj.insert("window".to_owned(), Value::String(window.clone()));
+            }
+            Self::CaptureSynchronizedFrame {
+                window,
+                revision,
+                include_accessibility_audit,
+            } => {
+                obj.insert("window".to_owned(), Value::String(window.clone()));
+                obj.insert("revision".to_owned(), serde_json::json!(revision));
+                obj.insert(
+                    "include_accessibility_audit".to_owned(),
+                    Value::Bool(*include_accessibility_audit),
+                );
+            }
+            Self::PerformAction { revision, request } => {
+                obj.insert("revision".to_owned(), serde_json::json!(revision));
+                obj.insert("request".to_owned(), request.to_json_value());
+            }
+            Self::StartLiveStream {
+                window,
+                max_fps,
+                max_buffered_frames,
+                max_frame_bytes,
+            } => {
+                obj.insert("window".to_owned(), Value::String(window.clone()));
+                obj.insert("max_fps".to_owned(), serde_json::json!(max_fps));
+                obj.insert(
+                    "max_buffered_frames".to_owned(),
+                    serde_json::json!(max_buffered_frames),
+                );
+                obj.insert(
+                    "max_frame_bytes".to_owned(),
+                    serde_json::json!(max_frame_bytes),
+                );
+            }
+            Self::DrainLiveStream | Self::StopLiveStream => {}
+        }
+        Value::Object(obj)
+    }
+
+    /// Parse and validate a wire command from a JSON object.
+    ///
+    /// # Errors
+    /// Returns a typed [`MobileCaptureError`] when the command name or fields are missing or invalid.
+    pub fn from_json_value(value: &Value) -> Result<Self, MobileCaptureError> {
+        let obj = value
+            .as_object()
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: "in-process command must be a JSON object".to_owned(),
+            })?;
+        let command = required_capture_string(obj, "command")?;
+        match command.as_str() {
+            "capture-control-tree" => {
+                let window = required_non_empty_window(obj)?;
+                Ok(Self::CaptureControlTree { window })
+            }
+            "capture-lossless-png" => {
+                let window = required_non_empty_window(obj)?;
+                Ok(Self::CaptureLosslessPng { window })
+            }
+            "capture-synchronized-frame" => {
+                let window = required_non_empty_window(obj)?;
+                let revision = required_capture_u64(obj, "revision")?;
+                let include_accessibility_audit =
+                    optional_capture_bool(obj, "include_accessibility_audit")?.unwrap_or(false);
+                Ok(Self::CaptureSynchronizedFrame {
+                    window,
+                    revision,
+                    include_accessibility_audit,
+                })
+            }
+            "perform-action" => {
+                let revision = required_capture_u64(obj, "revision")?;
+                let request_value = obj.get("request").ok_or_else(|| {
+                    MobileCaptureError::ActionFailed(
+                        "perform-action command requires a request object".to_owned(),
+                    )
+                })?;
+                let request = InProcessActionRequest::from_json_value(request_value)?;
+                Ok(Self::PerformAction { revision, request })
+            }
+            "start-live-stream" => {
+                let window = required_non_empty_window(obj)?;
+                let max_fps = required_capture_u32(obj, "max_fps")?;
+                let max_buffered_frames = required_capture_usize(obj, "max_buffered_frames")?;
+                let max_frame_bytes = required_capture_usize(obj, "max_frame_bytes")?;
+                LiveStreamConfig::default()
+                    .with_max_fps(max_fps)
+                    .with_max_buffered_frames(max_buffered_frames)
+                    .with_max_frame_bytes(max_frame_bytes)
+                    .validate()?;
+                Ok(Self::StartLiveStream {
+                    window,
+                    max_fps,
+                    max_buffered_frames,
+                    max_frame_bytes,
+                })
+            }
+            "drain-live-stream" => Ok(Self::DrainLiveStream),
+            "stop-live-stream" => Ok(Self::StopLiveStream),
+            _ => Err(MobileCaptureError::CaptureFailed {
+                reason: format!("unknown in-process command '{command}'"),
+            }),
+        }
+    }
+}
+
+/// Encode raw bytes as a standard Request for Comments (RFC) 4648 base64 string.
+#[must_use]
+pub fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut output = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = chunk.get(1).copied().unwrap_or(0);
+        let b2 = chunk.get(2).copied().unwrap_or(0);
+        let triple = (u32::from(b0) << 16) | (u32::from(b1) << 8) | u32::from(b2);
+
+        output.push(char::from(TABLE[((triple >> 18) & 0x3F) as usize]));
+        output.push(char::from(TABLE[((triple >> 12) & 0x3F) as usize]));
+        if chunk.len() > 1 {
+            output.push(char::from(TABLE[((triple >> 6) & 0x3F) as usize]));
+        } else {
+            output.push('=');
+        }
+        if chunk.len() > 2 {
+            output.push(char::from(TABLE[(triple & 0x3F) as usize]));
+        } else {
+            output.push('=');
+        }
+    }
+    output
+}
+
+/// Decode a standard RFC 4648 base64 string into raw bytes.
+///
+/// # Errors
+/// Returns [`MobileCaptureError::CaptureFailed`] when the input has invalid characters or padding.
+pub fn decode_base64(input: &str) -> Result<Vec<u8>, MobileCaptureError> {
+    let cleaned: Vec<u8> = input
+        .bytes()
+        .filter(|byte| !byte.is_ascii_whitespace())
+        .collect();
+    if cleaned.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !cleaned.len().is_multiple_of(4) {
+        return Err(MobileCaptureError::CaptureFailed {
+            reason: "base64 input length must be a multiple of 4".to_owned(),
+        });
+    }
+
+    let mut output = Vec::with_capacity((cleaned.len() / 4) * 3);
+    let total_chunks = cleaned.len() / 4;
+    for (chunk_idx, chunk) in cleaned.as_chunks::<4>().0.iter().enumerate() {
+        let is_last = chunk_idx + 1 == total_chunks;
+        let pad_len = match (chunk[2] == b'=', chunk[3] == b'=') {
+            (false, false) => 0,
+            (false, true) if is_last => 1,
+            (true, true) if is_last => 2,
+            _ => {
+                return Err(MobileCaptureError::CaptureFailed {
+                    reason: "invalid base64 padding".to_owned(),
+                });
+            }
+        };
+
+        let v0 = decode_base64_sextet(chunk[0])?;
+        let v1 = decode_base64_sextet(chunk[1])?;
+        let v2 = if pad_len == 2 {
+            0
+        } else {
+            decode_base64_sextet(chunk[2])?
+        };
+        let v3 = if pad_len >= 1 {
+            0
+        } else {
+            decode_base64_sextet(chunk[3])?
+        };
+
+        if pad_len == 2 && (v1 & 0x0F) != 0 {
+            return Err(MobileCaptureError::CaptureFailed {
+                reason: "non-zero trailing bits in base64 input".to_owned(),
+            });
+        }
+        if pad_len == 1 && (v2 & 0x03) != 0 {
+            return Err(MobileCaptureError::CaptureFailed {
+                reason: "non-zero trailing bits in base64 input".to_owned(),
+            });
+        }
+
+        let triple =
+            (u32::from(v0) << 18) | (u32::from(v1) << 12) | (u32::from(v2) << 6) | u32::from(v3);
+
+        output.push(((triple >> 16) & 0xFF) as u8);
+        if pad_len < 2 {
+            output.push(((triple >> 8) & 0xFF) as u8);
+        }
+        if pad_len == 0 {
+            output.push((triple & 0xFF) as u8);
+        }
+    }
+    Ok(output)
+}
+
+fn decode_base64_sextet(byte: u8) -> Result<u8, MobileCaptureError> {
+    match byte {
+        b'A'..=b'Z' => Ok(byte - b'A'),
+        b'a'..=b'z' => Ok(byte - b'a' + 26),
+        b'0'..=b'9' => Ok(byte - b'0' + 52),
+        b'+' => Ok(62),
+        b'/' => Ok(63),
+        _ => Err(MobileCaptureError::CaptureFailed {
+            reason: format!("invalid base64 character '{}'", char::from(byte)),
+        }),
+    }
+}
+
+fn required_capture_string(
+    obj: &Map<String, Value>,
+    key: &str,
+) -> Result<String, MobileCaptureError> {
+    obj.get(key)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| MobileCaptureError::CaptureFailed {
+            reason: format!("missing or non-string field '{key}'"),
+        })
+}
+
+fn optional_capture_string(
+    obj: &Map<String, Value>,
+    key: &str,
+) -> Result<Option<String>, MobileCaptureError> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.clone())),
+        Some(_) => Err(MobileCaptureError::CaptureFailed {
+            reason: format!("expected string for optional field '{key}'"),
+        }),
+    }
+}
+
+fn required_non_empty_window(obj: &Map<String, Value>) -> Result<String, MobileCaptureError> {
+    let window = required_capture_string(obj, "window")?;
+    if window.trim().is_empty() {
+        return Err(MobileCaptureError::InvalidTargetId {
+            reason: "window identifier must not be empty".to_owned(),
+        });
+    }
+    Ok(window)
+}
+
+fn required_capture_bool(obj: &Map<String, Value>, key: &str) -> Result<bool, MobileCaptureError> {
+    obj.get(key)
+        .and_then(Value::as_bool)
+        .ok_or_else(|| MobileCaptureError::CaptureFailed {
+            reason: format!("missing or non-boolean field '{key}'"),
+        })
+}
+
+fn optional_capture_bool(
+    obj: &Map<String, Value>,
+    key: &str,
+) -> Result<Option<bool>, MobileCaptureError> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(value)) => Ok(Some(*value)),
+        Some(_) => Err(MobileCaptureError::CaptureFailed {
+            reason: format!("expected boolean for optional field '{key}'"),
+        }),
+    }
+}
+
+fn required_capture_u64(obj: &Map<String, Value>, key: &str) -> Result<u64, MobileCaptureError> {
+    obj.get(key)
+        .and_then(Value::as_u64)
+        .ok_or_else(|| MobileCaptureError::CaptureFailed {
+            reason: format!("missing or non-integer field '{key}'"),
+        })
+}
+
+fn required_capture_u32(obj: &Map<String, Value>, key: &str) -> Result<u32, MobileCaptureError> {
+    let raw = required_capture_u64(obj, key)?;
+    u32::try_from(raw).map_err(|_| MobileCaptureError::CaptureFailed {
+        reason: format!("field '{key}' exceeds u32 range"),
+    })
+}
+
+fn required_capture_usize(
+    obj: &Map<String, Value>,
+    key: &str,
+) -> Result<usize, MobileCaptureError> {
+    let raw = required_capture_u64(obj, key)?;
+    usize::try_from(raw).map_err(|_| MobileCaptureError::CaptureFailed {
+        reason: format!("field '{key}' exceeds usize range"),
+    })
+}
+
+fn required_capture_f64(obj: &Map<String, Value>, key: &str) -> Result<f64, MobileCaptureError> {
+    obj.get(key)
+        .and_then(Value::as_f64)
+        .filter(|value| value.is_finite())
+        .ok_or_else(|| MobileCaptureError::CaptureFailed {
+            reason: format!("missing or non-finite numeric field '{key}'"),
+        })
+}
+
 /// Shared capture and live streaming provider contract for in-process and external mobile hosts.
 pub trait MobileCaptureProvider {
     /// Return whether this provider runs in process or through an opt-in external adapter.
@@ -1235,6 +1724,18 @@ pub trait MobileCaptureProvider {
 
     /// Return the target mobile platform served by this provider.
     fn device(&self) -> Device;
+
+    /// Capture the current mobile control hierarchy for `window`.
+    ///
+    /// # Errors
+    /// Returns a typed [`MobileCaptureError`] when capture, validation, or redaction fails.
+    fn capture_control_tree(&self, window: &str) -> Result<MobileControlTree, MobileCaptureError>;
+
+    /// Capture one lossless PNG frame for `window` and validate its header and byte limit.
+    ///
+    /// # Errors
+    /// Returns a typed [`MobileCaptureError`] when the PNG header is invalid, lossy, or oversized.
+    fn capture_lossless_png(&self, window: &str) -> Result<Vec<u8>, MobileCaptureError>;
 
     /// Capture one synchronized [`MobileControlTree`] and frame according to `request`.
     ///
@@ -1254,6 +1755,28 @@ pub trait MobileCaptureProvider {
         &mut self,
         config: LiveStreamConfig,
     ) -> Result<BoundedFrameRing, MobileCaptureError>;
+
+    /// Start a bounded remote live observation stream on the mobile host for `window`.
+    ///
+    /// # Errors
+    /// Returns a typed [`MobileCaptureError`] when `config` is invalid or streaming fails.
+    fn start_remote_live_stream(
+        &self,
+        window: &str,
+        config: LiveStreamConfig,
+    ) -> Result<LiveStreamStatus, MobileCaptureError>;
+
+    /// Drain buffered observation frames from the active remote live stream.
+    ///
+    /// # Errors
+    /// Returns a typed [`MobileCaptureError`] when draining fails or frame purpose is invalid.
+    fn drain_remote_live_stream(&self) -> Result<LiveStreamBatch, MobileCaptureError>;
+
+    /// Stop the active remote live observation stream on the mobile host.
+    ///
+    /// # Errors
+    /// Returns a typed [`MobileCaptureError`] when stopping the stream fails.
+    fn stop_remote_live_stream(&self) -> Result<LiveStreamStatus, MobileCaptureError>;
 
     /// Execute one mobile control action and return a structured receipt.
     ///
@@ -1289,12 +1812,474 @@ pub trait InProcessCaptureBridge: Send {
         revision: u64,
         request: &InProcessActionRequest,
     ) -> Result<InProcessActionReceipt, MobileCaptureError>;
+
+    /// Capture only the mobile control tree for `window`.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError`] when the bridge does not implement standalone tree capture
+    /// or the host reports an error.
+    fn capture_control_tree(
+        &self,
+        _device: Device,
+        _window: &str,
+    ) -> Result<MobileControlTree, MobileCaptureError> {
+        Err(MobileCaptureError::CaptureFailed {
+            reason: "bridge does not implement capture_control_tree".to_owned(),
+        })
+    }
+
+    /// Capture only a lossless PNG frame for `window`.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError`] when the bridge does not implement standalone PNG capture
+    /// or the host reports an error.
+    fn capture_lossless_png(
+        &self,
+        _device: Device,
+        _window: &str,
+    ) -> Result<Vec<u8>, MobileCaptureError> {
+        Err(MobileCaptureError::CaptureFailed {
+            reason: "bridge does not implement capture_lossless_png".to_owned(),
+        })
+    }
+
+    /// Start a bounded remote live observation stream on the mobile host.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError`] when the bridge does not implement remote live streaming
+    /// or the host rejects the request.
+    fn start_remote_live_stream(
+        &self,
+        _device: Device,
+        _window: &str,
+        _config: LiveStreamConfig,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        Err(MobileCaptureError::CaptureFailed {
+            reason: "bridge does not implement start_remote_live_stream".to_owned(),
+        })
+    }
+
+    /// Drain buffered frames from the active remote live observation stream.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError`] when the bridge does not implement remote live streaming
+    /// or draining fails.
+    fn drain_remote_live_stream(
+        &self,
+        _device: Device,
+    ) -> Result<LiveStreamBatch, MobileCaptureError> {
+        Err(MobileCaptureError::CaptureFailed {
+            reason: "bridge does not implement drain_remote_live_stream".to_owned(),
+        })
+    }
+
+    /// Stop the active remote live observation stream on the mobile host.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError`] when the bridge does not implement remote live streaming
+    /// or stopping fails.
+    fn stop_remote_live_stream(
+        &self,
+        _device: Device,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        Err(MobileCaptureError::CaptureFailed {
+            reason: "bridge does not implement stop_remote_live_stream".to_owned(),
+        })
+    }
+}
+
+/// JSON command bridge that dispatches [`InProcessCommand`] payloads to a Swift or Kotlin host.
+///
+/// Wraps any `dispatchCommandJson`-compatible closure so Rust callers can invoke all seven
+/// in-process mobile capabilities over the shared wire protocol.
+pub struct JsonInProcessBridge<F>
+where
+    F: Fn(&str) -> Result<String, MobileCaptureError> + Send,
+{
+    dispatch: F,
+    config: InProcessCaptureConfig,
+}
+
+impl<F> JsonInProcessBridge<F>
+where
+    F: Fn(&str) -> Result<String, MobileCaptureError> + Send,
+{
+    /// Create a JSON command bridge with default [`InProcessCaptureConfig`] limits.
+    #[must_use]
+    pub fn new(dispatch: F) -> Self {
+        Self {
+            dispatch,
+            config: InProcessCaptureConfig::default(),
+        }
+    }
+
+    /// Override the capture limits enforced by this JSON bridge.
+    #[must_use]
+    pub const fn with_config(mut self, config: InProcessCaptureConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// Return the active [`InProcessCaptureConfig`] limits for this bridge.
+    #[must_use]
+    pub const fn config(&self) -> &InProcessCaptureConfig {
+        &self.config
+    }
+
+    fn send_command(
+        &self,
+        command: &InProcessCommand,
+        is_action: bool,
+    ) -> Result<Map<String, Value>, MobileCaptureError> {
+        let payload = serde_json::to_string(&command.to_json_value()).map_err(|err| {
+            MobileCaptureError::CaptureFailed {
+                reason: format!("failed to serialize command JSON: {err}"),
+            }
+        })?;
+        let raw_response = (self.dispatch)(&payload)?;
+        let parsed: Value = serde_json::from_str(&raw_response).map_err(|err| {
+            MobileCaptureError::CaptureFailed {
+                reason: format!("failed to parse host response JSON: {err}"),
+            }
+        })?;
+        let obj = parsed
+            .as_object()
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: "host response must be a JSON object".to_owned(),
+            })?;
+        let ok = required_capture_bool(obj, "ok")?;
+        if !ok {
+            let reason = optional_capture_string(obj, "error")?
+                .unwrap_or_else(|| "unknown host command error".to_owned());
+            return if is_action {
+                Err(MobileCaptureError::ActionFailed(reason))
+            } else {
+                Err(MobileCaptureError::CaptureFailed { reason })
+            };
+        }
+        Ok(obj.clone())
+    }
+}
+
+impl<F> InProcessCaptureBridge for JsonInProcessBridge<F>
+where
+    F: Fn(&str) -> Result<String, MobileCaptureError> + Send,
+{
+    fn capture(
+        &mut self,
+        device: Device,
+        revision: u64,
+        request: &MobileCaptureRequest,
+    ) -> Result<SynchronizedMobileFrame, MobileCaptureError> {
+        request.config.validate()?;
+        let command = InProcessCommand::CaptureSynchronizedFrame {
+            window: request.target_id.clone(),
+            revision,
+            include_accessibility_audit: request.config.include_accessibility_audit,
+        };
+        let obj = self.send_command(&command, false)?;
+        decode_synchronized_frame_response(&obj, device, request)
+    }
+
+    fn perform_action(
+        &self,
+        _device: Device,
+        revision: u64,
+        request: &InProcessActionRequest,
+    ) -> Result<InProcessActionReceipt, MobileCaptureError> {
+        request.validate()?;
+        let command = InProcessCommand::PerformAction {
+            revision,
+            request: request.clone(),
+        };
+        let obj = self.send_command(&command, true)?;
+        let receipt_value = obj.get("receipt").ok_or_else(|| {
+            MobileCaptureError::ActionFailed("host response missing 'receipt' object".to_owned())
+        })?;
+        InProcessActionReceipt::from_json_value(receipt_value)
+    }
+
+    fn capture_control_tree(
+        &self,
+        device: Device,
+        window: &str,
+    ) -> Result<MobileControlTree, MobileCaptureError> {
+        validate_window_name(window)?;
+        let command = InProcessCommand::CaptureControlTree {
+            window: window.to_owned(),
+        };
+        let obj = self.send_command(&command, false)?;
+        decode_control_tree_response(&obj, device)
+    }
+
+    fn capture_lossless_png(
+        &self,
+        _device: Device,
+        window: &str,
+    ) -> Result<Vec<u8>, MobileCaptureError> {
+        self.config.validate()?;
+        validate_window_name(window)?;
+        let command = InProcessCommand::CaptureLosslessPng {
+            window: window.to_owned(),
+        };
+        let obj = self.send_command(&command, false)?;
+        decode_lossless_png_response(&obj, self.config.max_png_bytes)
+    }
+
+    fn start_remote_live_stream(
+        &self,
+        _device: Device,
+        window: &str,
+        config: LiveStreamConfig,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        validate_window_name(window)?;
+        config.validate()?;
+        let command = InProcessCommand::StartLiveStream {
+            window: window.to_owned(),
+            max_fps: config.max_fps,
+            max_buffered_frames: config.max_buffered_frames,
+            max_frame_bytes: config.max_frame_bytes,
+        };
+        let obj = self.send_command(&command, false)?;
+        decode_stream_status_response(&obj)
+    }
+
+    fn drain_remote_live_stream(
+        &self,
+        _device: Device,
+    ) -> Result<LiveStreamBatch, MobileCaptureError> {
+        let obj = self.send_command(&InProcessCommand::DrainLiveStream, false)?;
+        decode_stream_batch_response(&obj)
+    }
+
+    fn stop_remote_live_stream(
+        &self,
+        _device: Device,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        let obj = self.send_command(&InProcessCommand::StopLiveStream, false)?;
+        decode_stream_status_response(&obj)
+    }
+}
+
+fn validate_window_name(window: &str) -> Result<(), MobileCaptureError> {
+    if window.trim().is_empty() {
+        return Err(MobileCaptureError::InvalidTargetId {
+            reason: "window identifier must not be empty".to_owned(),
+        });
+    }
+    Ok(())
+}
+
+fn decode_control_tree_response(
+    obj: &Map<String, Value>,
+    expected_device: Device,
+) -> Result<MobileControlTree, MobileCaptureError> {
+    let tree_value =
+        obj.get("control_tree")
+            .ok_or_else(|| MobileCaptureError::InvalidControlTree {
+                reason: "host response missing 'control_tree' object".to_owned(),
+            })?;
+    let tree = MobileControlTree::from_json_value(tree_value).map_err(|err| {
+        MobileCaptureError::InvalidControlTree {
+            reason: err.to_string(),
+        }
+    })?;
+    if tree.device != expected_device {
+        return Err(MobileCaptureError::InvalidControlTree {
+            reason: format!(
+                "control_tree device '{}' does not match expected '{}'",
+                tree.device.as_str(),
+                expected_device.as_str()
+            ),
+        });
+    }
+    verify_control_tree_redaction(&tree)?;
+    Ok(tree)
+}
+
+fn decode_lossless_png_response(
+    obj: &Map<String, Value>,
+    max_png_bytes: usize,
+) -> Result<Vec<u8>, MobileCaptureError> {
+    let encoding_str = required_capture_string(obj, "encoding")?;
+    let encoding = FrameEncoding::from_wire_str(&encoding_str)?;
+    if encoding != FrameEncoding::LosslessPng {
+        return Err(MobileCaptureError::LossyFrameRejectedForAssertion);
+    }
+    let width = required_capture_u32(obj, "width")?;
+    let height = required_capture_u32(obj, "height")?;
+    let png_base64 = required_capture_string(obj, "png_base64")?;
+    let png_bytes = decode_base64(&png_base64)?;
+    if png_bytes.len() > max_png_bytes {
+        return Err(MobileCaptureError::FrameExceedsByteLimit {
+            actual: png_bytes.len(),
+            max: max_png_bytes,
+        });
+    }
+    validate_png_ihdr(&png_bytes, width, height)?;
+    Ok(png_bytes)
+}
+
+fn decode_synchronized_frame_response(
+    obj: &Map<String, Value>,
+    expected_device: Device,
+    request: &MobileCaptureRequest,
+) -> Result<SynchronizedMobileFrame, MobileCaptureError> {
+    let frame_obj = obj.get("frame").and_then(Value::as_object).ok_or_else(|| {
+        MobileCaptureError::CaptureFailed {
+            reason: "host response missing 'frame' object".to_owned(),
+        }
+    })?;
+
+    let device_name = required_capture_string(frame_obj, "device")?;
+    let device =
+        Device::from_str_name(&device_name).map_err(|err| MobileCaptureError::CaptureFailed {
+            reason: err.to_string(),
+        })?;
+    if device != expected_device {
+        return Err(MobileCaptureError::InvalidControlTree {
+            reason: format!(
+                "frame device '{}' does not match expected '{}'",
+                device.as_str(),
+                expected_device.as_str()
+            ),
+        });
+    }
+
+    let window = required_non_empty_window(frame_obj)?;
+    let revision = required_capture_u64(frame_obj, "revision")?;
+    let width = required_capture_u32(frame_obj, "width")?;
+    let height = required_capture_u32(frame_obj, "height")?;
+    let scale_factor = required_capture_f64(frame_obj, "scale_factor")?;
+    let encoding_str = required_capture_string(frame_obj, "encoding")?;
+    let encoding = FrameEncoding::from_wire_str(&encoding_str)?;
+
+    if let Some(assertion_eligible) = optional_capture_bool(frame_obj, "assertion_eligible")? {
+        if request.purpose == FramePurpose::VisualAssertion && !assertion_eligible {
+            return Err(MobileCaptureError::LossyFrameRejectedForAssertion);
+        }
+    }
+
+    let tree_value =
+        frame_obj
+            .get("control_tree")
+            .ok_or_else(|| MobileCaptureError::InvalidControlTree {
+                reason: "frame object missing 'control_tree'".to_owned(),
+            })?;
+    let control_tree = MobileControlTree::from_json_value(tree_value).map_err(|err| {
+        MobileCaptureError::InvalidControlTree {
+            reason: err.to_string(),
+        }
+    })?;
+
+    let png_base64 = required_capture_string(frame_obj, "png_base64")?;
+    let png_bytes = decode_base64(&png_base64)?;
+
+    let audit_diagnostics = match frame_obj.get("audit_diagnostics") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(AccessibilityAuditDiagnostic::from_json_value)
+            .collect::<Result<Vec<_>, _>>()?,
+        Some(_) => {
+            return Err(MobileCaptureError::CaptureFailed {
+                reason: "expected array for 'audit_diagnostics'".to_owned(),
+            });
+        }
+    };
+
+    let frame = SynchronizedMobileFrame {
+        device,
+        window,
+        revision,
+        control_tree,
+        png_bytes,
+        width,
+        height,
+        scale_factor,
+        encoding,
+        capture_mode: CaptureMode::InProcess,
+        audit_diagnostics,
+    };
+
+    if frame.png_bytes.len() > request.config.max_png_bytes {
+        return Err(MobileCaptureError::FrameExceedsByteLimit {
+            actual: frame.png_bytes.len(),
+            max: request.config.max_png_bytes,
+        });
+    }
+    if request.purpose == FramePurpose::VisualAssertion {
+        frame.validate_for_visual_assertion()?;
+    } else {
+        verify_control_tree_redaction(&frame.control_tree)?;
+    }
+
+    Ok(frame)
+}
+
+fn decode_stream_status_response(
+    obj: &Map<String, Value>,
+) -> Result<LiveStreamStatus, MobileCaptureError> {
+    let running = required_capture_bool(obj, "running")?;
+    let dropped_frames = required_capture_u64(obj, "dropped_frames")?;
+    Ok(LiveStreamStatus {
+        running,
+        dropped_frames,
+    })
+}
+
+fn decode_stream_batch_response(
+    obj: &Map<String, Value>,
+) -> Result<LiveStreamBatch, MobileCaptureError> {
+    let running = required_capture_bool(obj, "running")?;
+    let dropped_frames = required_capture_u64(obj, "dropped_frames")?;
+    let raw_frames = obj.get("frames").and_then(Value::as_array).ok_or_else(|| {
+        MobileCaptureError::CaptureFailed {
+            reason: "drain-live-stream response missing 'frames' array".to_owned(),
+        }
+    })?;
+    let mut frames = Vec::with_capacity(raw_frames.len());
+    for raw_frame in raw_frames {
+        let frame_obj = raw_frame
+            .as_object()
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: "live stream frame entry must be a JSON object".to_owned(),
+            })?;
+        if let Some(assertion_eligible) = optional_capture_bool(frame_obj, "assertion_eligible")? {
+            if assertion_eligible {
+                return Err(MobileCaptureError::InvalidStreamPurpose);
+            }
+        }
+        let sequence = required_capture_u64(frame_obj, "sequence")?;
+        let timestamp_ms = required_capture_u64(frame_obj, "timestamp_ms")?;
+        let width = required_capture_u32(frame_obj, "width")?;
+        let height = required_capture_u32(frame_obj, "height")?;
+        let encoding_str = required_capture_string(frame_obj, "encoding")?;
+        let encoding = FrameEncoding::from_wire_str(&encoding_str)?;
+        let payload_base64 = required_capture_string(frame_obj, "payload_base64")?;
+        let payload = decode_base64(&payload_base64)?;
+        frames.push(LiveFramePacket {
+            sequence,
+            timestamp_ms,
+            width,
+            height,
+            encoding,
+            purpose: FramePurpose::LiveObservation,
+            payload,
+        });
+    }
+    Ok(LiveStreamBatch {
+        running,
+        dropped_frames,
+        frames,
+    })
 }
 
 /// Default in-process mobile capture provider backed by an injected native runtime bridge.
 pub struct InProcessMobileProvider {
     device: Device,
     revision: AtomicU64,
+    config: InProcessCaptureConfig,
     bridge: Box<dyn InProcessCaptureBridge>,
 }
 
@@ -1305,8 +2290,22 @@ impl InProcessMobileProvider {
         Self {
             device,
             revision: AtomicU64::new(0),
+            config: InProcessCaptureConfig::default(),
             bridge,
         }
+    }
+
+    /// Override the default [`InProcessCaptureConfig`] used by standalone capture methods.
+    #[must_use]
+    pub const fn with_config(mut self, config: InProcessCaptureConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// Return the active [`InProcessCaptureConfig`] for this provider.
+    #[must_use]
+    pub const fn config(&self) -> &InProcessCaptureConfig {
+        &self.config
     }
 
     fn next_revision(&self) -> u64 {
@@ -1323,6 +2322,37 @@ impl MobileCaptureProvider for InProcessMobileProvider {
 
     fn device(&self) -> Device {
         self.device
+    }
+
+    fn capture_control_tree(&self, window: &str) -> Result<MobileControlTree, MobileCaptureError> {
+        validate_window_name(window)?;
+        let mut tree = self.bridge.capture_control_tree(self.device, window)?;
+        tree.redact_sensitive();
+        if tree.device != self.device {
+            return Err(MobileCaptureError::InvalidControlTree {
+                reason: "control_tree device does not match provider device".to_owned(),
+            });
+        }
+        tree.validate()
+            .map_err(|err| MobileCaptureError::InvalidControlTree {
+                reason: err.to_string(),
+            })?;
+        verify_control_tree_redaction(&tree)?;
+        Ok(tree)
+    }
+
+    fn capture_lossless_png(&self, window: &str) -> Result<Vec<u8>, MobileCaptureError> {
+        self.config.validate()?;
+        validate_window_name(window)?;
+        let png_bytes = self.bridge.capture_lossless_png(self.device, window)?;
+        if png_bytes.len() > self.config.max_png_bytes {
+            return Err(MobileCaptureError::FrameExceedsByteLimit {
+                actual: png_bytes.len(),
+                max: self.config.max_png_bytes,
+            });
+        }
+        let _ = validate_png_signature_and_ihdr(&png_bytes)?;
+        Ok(png_bytes)
     }
 
     fn capture_synchronized(
@@ -1356,6 +2386,31 @@ impl MobileCaptureProvider for InProcessMobileProvider {
         BoundedFrameRing::new(config)
     }
 
+    fn start_remote_live_stream(
+        &self,
+        window: &str,
+        config: LiveStreamConfig,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        validate_window_name(window)?;
+        config.validate()?;
+        self.bridge
+            .start_remote_live_stream(self.device, window, config)
+    }
+
+    fn drain_remote_live_stream(&self) -> Result<LiveStreamBatch, MobileCaptureError> {
+        let batch = self.bridge.drain_remote_live_stream(self.device)?;
+        for packet in &batch.frames {
+            if packet.purpose != FramePurpose::LiveObservation || packet.is_assertion_eligible() {
+                return Err(MobileCaptureError::InvalidStreamPurpose);
+            }
+        }
+        Ok(batch)
+    }
+
+    fn stop_remote_live_stream(&self) -> Result<LiveStreamStatus, MobileCaptureError> {
+        self.bridge.stop_remote_live_stream(self.device)
+    }
+
     fn perform_action(
         &self,
         request: &InProcessActionRequest,
@@ -1384,6 +2439,74 @@ pub trait ExternalAdapterBridge: Send {
         request: &MobileCaptureRequest,
     ) -> Result<SynchronizedMobileFrame, MobileCaptureError>;
 
+    /// Capture only the mobile control tree when the external adapter supports it.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::CaptureFailed`] by default when unsupported.
+    fn capture_control_tree(
+        &self,
+        _spec: &ExternalAdapterSpec,
+        _target_id: &str,
+        _window: &str,
+    ) -> Result<MobileControlTree, MobileCaptureError> {
+        Err(MobileCaptureError::CaptureFailed {
+            reason: "external adapter does not support standalone control tree capture".to_owned(),
+        })
+    }
+
+    /// Capture only a lossless PNG frame when the external adapter supports it.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::CaptureFailed`] by default when unsupported.
+    fn capture_lossless_png(
+        &self,
+        _spec: &ExternalAdapterSpec,
+        _target_id: &str,
+        _window: &str,
+    ) -> Result<Vec<u8>, MobileCaptureError> {
+        Err(MobileCaptureError::CaptureFailed {
+            reason: "external adapter does not support standalone lossless PNG capture".to_owned(),
+        })
+    }
+
+    /// Start a remote live observation stream when the external adapter supports it.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::LiveStreamUnsupported`] by default.
+    fn start_remote_live_stream(
+        &self,
+        spec: &ExternalAdapterSpec,
+        _target_id: &str,
+        _window: &str,
+        _config: LiveStreamConfig,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        Err(MobileCaptureError::LiveStreamUnsupported(spec.kind))
+    }
+
+    /// Drain frames from a remote live observation stream when the external adapter supports it.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::LiveStreamUnsupported`] by default.
+    fn drain_remote_live_stream(
+        &self,
+        spec: &ExternalAdapterSpec,
+        _target_id: &str,
+    ) -> Result<LiveStreamBatch, MobileCaptureError> {
+        Err(MobileCaptureError::LiveStreamUnsupported(spec.kind))
+    }
+
+    /// Stop a remote live observation stream when the external adapter supports it.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::LiveStreamUnsupported`] by default.
+    fn stop_remote_live_stream(
+        &self,
+        spec: &ExternalAdapterSpec,
+        _target_id: &str,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        Err(MobileCaptureError::LiveStreamUnsupported(spec.kind))
+    }
+
     /// Execute one control action through the external adapter when supported.
     ///
     /// # Errors
@@ -1405,6 +2528,7 @@ pub struct ExternalAdapterProvider {
     spec: ExternalAdapterSpec,
     target_id: String,
     revision: AtomicU64,
+    config: InProcessCaptureConfig,
     bridge: Box<dyn ExternalAdapterBridge>,
 }
 
@@ -1436,8 +2560,16 @@ impl ExternalAdapterProvider {
             spec,
             target_id: trimmed.to_owned(),
             revision: AtomicU64::new(0),
+            config: InProcessCaptureConfig::default(),
             bridge,
         })
+    }
+
+    /// Override the default [`InProcessCaptureConfig`] used by standalone capture methods.
+    #[must_use]
+    pub const fn with_config(mut self, config: InProcessCaptureConfig) -> Self {
+        self.config = config;
+        self
     }
 
     /// Return the active capability and transport specification for this adapter.
@@ -1466,6 +2598,44 @@ impl MobileCaptureProvider for ExternalAdapterProvider {
 
     fn device(&self) -> Device {
         self.spec.device_kind
+    }
+
+    fn capture_control_tree(&self, window: &str) -> Result<MobileControlTree, MobileCaptureError> {
+        validate_window_name(window)?;
+        let mut tree = self
+            .bridge
+            .capture_control_tree(&self.spec, &self.target_id, window)?;
+        tree.redact_sensitive();
+        if tree.device != self.spec.device_kind {
+            return Err(MobileCaptureError::InvalidControlTree {
+                reason: "control_tree device does not match adapter device".to_owned(),
+            });
+        }
+        tree.validate()
+            .map_err(|err| MobileCaptureError::InvalidControlTree {
+                reason: err.to_string(),
+            })?;
+        verify_control_tree_redaction(&tree)?;
+        Ok(tree)
+    }
+
+    fn capture_lossless_png(&self, window: &str) -> Result<Vec<u8>, MobileCaptureError> {
+        self.config.validate()?;
+        validate_window_name(window)?;
+        if !self.spec.supports_lossless_png {
+            return Err(MobileCaptureError::LossyFrameRejectedForAssertion);
+        }
+        let png_bytes = self
+            .bridge
+            .capture_lossless_png(&self.spec, &self.target_id, window)?;
+        if png_bytes.len() > self.config.max_png_bytes {
+            return Err(MobileCaptureError::FrameExceedsByteLimit {
+                actual: png_bytes.len(),
+                max: self.config.max_png_bytes,
+            });
+        }
+        let _ = validate_png_signature_and_ihdr(&png_bytes)?;
+        Ok(png_bytes)
     }
 
     fn capture_synchronized(
@@ -1502,6 +2672,43 @@ impl MobileCaptureProvider for ExternalAdapterProvider {
             return Err(MobileCaptureError::LiveStreamUnsupported(self.spec.kind));
         }
         BoundedFrameRing::new(config)
+    }
+
+    fn start_remote_live_stream(
+        &self,
+        window: &str,
+        config: LiveStreamConfig,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        validate_window_name(window)?;
+        if !self.spec.supports_live_stream {
+            return Err(MobileCaptureError::LiveStreamUnsupported(self.spec.kind));
+        }
+        config.validate()?;
+        self.bridge
+            .start_remote_live_stream(&self.spec, &self.target_id, window, config)
+    }
+
+    fn drain_remote_live_stream(&self) -> Result<LiveStreamBatch, MobileCaptureError> {
+        if !self.spec.supports_live_stream {
+            return Err(MobileCaptureError::LiveStreamUnsupported(self.spec.kind));
+        }
+        let batch = self
+            .bridge
+            .drain_remote_live_stream(&self.spec, &self.target_id)?;
+        for packet in &batch.frames {
+            if packet.purpose != FramePurpose::LiveObservation || packet.is_assertion_eligible() {
+                return Err(MobileCaptureError::InvalidStreamPurpose);
+            }
+        }
+        Ok(batch)
+    }
+
+    fn stop_remote_live_stream(&self) -> Result<LiveStreamStatus, MobileCaptureError> {
+        if !self.spec.supports_live_stream {
+            return Err(MobileCaptureError::LiveStreamUnsupported(self.spec.kind));
+        }
+        self.bridge
+            .stop_remote_live_stream(&self.spec, &self.target_id)
     }
 
     fn perform_action(

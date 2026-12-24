@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 186,
+  "revision": 188,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1444,9 +1444,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Expose all 7 in-process mobile capabilities (control-tree, lossless-png, synchronized-frame, perform-action, start/drain/stop live stream) plus InProcessCommand/InProcessResponse and JsonInProcessBridge in foundation_mobile::capture.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1509,20 +1509,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 119,
-    "last_event": 59,
-    "reviewed_through": 58,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 59,
-        "name": "mobile_full_json_command_dispatcher",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/mobile_full_json_command_dispatcher.md",
-        "outcome": "iOS non-test/XCTest/macOS swiftc -typecheck PASS; Android kotlinc PASS; live iPhone 18 Pro 7/7 commands ok=true, 3 drained live stream frames, 0 secret leaks",
-        "revision": 1
-      }
-    ]
+    "sequence": 120,
+    "last_event": 60,
+    "reviewed_through": 60,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1531,7 +1522,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 29,
+    "revision": 30,
     "resume_required": true,
     "pending": false,
     "history": [],

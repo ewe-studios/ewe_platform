@@ -6,14 +6,16 @@
 use std::{collections::BTreeMap, sync::Mutex};
 
 use foundation_mobile::capture::{
-    BoundedFrameRing, CaptureMode, ExternalAdapterBridge, ExternalAdapterKind,
-    ExternalAdapterProvider, ExternalAdapterRegistry, ExternalAdapterSpec, FrameEncoding,
-    InProcessActionKind, InProcessActionReceipt, InProcessActionRequest, InProcessCaptureBridge,
-    InProcessCaptureConfig, InProcessMobileProvider, LiveFramePacket, LiveStreamConfig,
-    MobileCaptureError, MobileCaptureProvider, MobileCaptureRequest, SynchronizedMobileFrame,
+    encode_base64, AccessibilityAuditDiagnostic, BoundedFrameRing, CaptureMode,
+    ExternalAdapterBridge, ExternalAdapterKind, ExternalAdapterProvider, ExternalAdapterRegistry,
+    ExternalAdapterSpec, FrameEncoding, FramePurpose, InProcessActionKind, InProcessActionReceipt,
+    InProcessActionRequest, InProcessCaptureBridge, InProcessCaptureConfig, InProcessCommand,
+    InProcessMobileProvider, JsonInProcessBridge, LiveFramePacket, LiveStreamBatch,
+    LiveStreamConfig, LiveStreamStatus, MobileCaptureError, MobileCaptureProvider,
+    MobileCaptureRequest, SynchronizedMobileFrame,
 };
 use foundation_mobile::inspection::{Device, MobileControlTree};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::protocol::{MobileCaptureProtocol, StagedHostFrame};
 
@@ -133,6 +135,242 @@ impl ExternalAdapterBridge for StagedExternalBridge {
             encoding,
             capture_mode: CaptureMode::ExternalAdapter(spec.kind),
             audit_diagnostics: Vec::new(),
+        })
+    }
+}
+
+struct FakeJsonMobileHost {
+    device: Device,
+    staged: StagedHostFrame,
+    stream_running: bool,
+    stream_ring: Option<BoundedFrameRing>,
+    stream_dropped_frames: u64,
+}
+
+impl FakeJsonMobileHost {
+    fn new(device: Device, staged: StagedHostFrame) -> Self {
+        Self {
+            device,
+            staged,
+            stream_running: false,
+            stream_ring: None,
+            stream_dropped_frames: 0,
+        }
+    }
+
+    fn dispatch_command_json(&mut self, command_json: &str) -> Result<String, MobileCaptureError> {
+        let value: Value = serde_json::from_str(command_json).map_err(|err| {
+            MobileCaptureError::CaptureFailed {
+                reason: format!("invalid command JSON: {err}"),
+            }
+        })?;
+        let command = InProcessCommand::from_json_value(&value)?;
+        let response = match command {
+            InProcessCommand::CaptureControlTree { window } => {
+                self.handle_capture_control_tree(&window)
+            }
+            InProcessCommand::CaptureLosslessPng { window } => {
+                self.handle_capture_lossless_png(&window)
+            }
+            InProcessCommand::CaptureSynchronizedFrame {
+                window,
+                revision,
+                include_accessibility_audit,
+            } => self.handle_capture_synchronized_frame(
+                &window,
+                revision,
+                include_accessibility_audit,
+            ),
+            InProcessCommand::PerformAction { revision, request } => {
+                self.handle_perform_action(revision, &request)
+            }
+            InProcessCommand::StartLiveStream {
+                window,
+                max_fps,
+                max_buffered_frames,
+                max_frame_bytes,
+            } => self.handle_start_live_stream(
+                &window,
+                max_fps,
+                max_buffered_frames,
+                max_frame_bytes,
+            )?,
+            InProcessCommand::DrainLiveStream => self.handle_drain_live_stream(),
+            InProcessCommand::StopLiveStream => self.handle_stop_live_stream(),
+        };
+        Ok(response.to_string())
+    }
+
+    fn handle_capture_control_tree(&self, window: &str) -> Value {
+        if window == self.staged.window {
+            json!({
+                "ok": true,
+                "control_tree": self.staged.tree.to_json_value(),
+            })
+        } else {
+            json!({ "ok": false, "error": format!("unknown window '{window}'") })
+        }
+    }
+
+    fn handle_capture_lossless_png(&self, window: &str) -> Value {
+        if window == self.staged.window {
+            json!({
+                "ok": true,
+                "png_base64": encode_base64(&self.staged.png_bytes),
+                "width": self.staged.width,
+                "height": self.staged.height,
+                "encoding": FrameEncoding::LosslessPng.wire_str(),
+            })
+        } else {
+            json!({ "ok": false, "error": format!("unknown window '{window}'") })
+        }
+    }
+
+    fn handle_capture_synchronized_frame(
+        &self,
+        window: &str,
+        revision: u64,
+        include_accessibility_audit: bool,
+    ) -> Value {
+        let audits: Vec<Value> = if include_accessibility_audit {
+            self.staged
+                .audits
+                .iter()
+                .map(AccessibilityAuditDiagnostic::to_json_value)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        json!({
+            "ok": true,
+            "frame": {
+                "device": self.device.as_str(),
+                "window": window,
+                "revision": revision,
+                "width": self.staged.width,
+                "height": self.staged.height,
+                "scale_factor": self.staged.tree.scale_factor,
+                "encoding": FrameEncoding::LosslessPng.wire_str(),
+                "assertion_eligible": true,
+                "control_tree": self.staged.tree.to_json_value(),
+                "png_base64": encode_base64(&self.staged.png_bytes),
+                "audit_diagnostics": audits,
+            }
+        })
+    }
+
+    fn handle_perform_action(&mut self, revision: u64, request: &InProcessActionRequest) -> Value {
+        let Some(node) = self.staged.tree.nodes.iter_mut().find(|node| {
+            node.id == request.target_id
+                || node.author_id.as_deref() == Some(request.target_id.as_str())
+        }) else {
+            return json!({
+                "ok": false,
+                "error": format!("target '{}' not found", request.target_id),
+            });
+        };
+        match request.action {
+            InProcessActionKind::Click | InProcessActionKind::Activate => {
+                node.selected = Some(true);
+            }
+            InProcessActionKind::TypeText => {
+                node.value.clone_from(&request.text);
+                if node.sensitive {
+                    node.redacted_value = false;
+                }
+            }
+            InProcessActionKind::Toggle => {
+                node.checked = Some(!node.checked.unwrap_or(false));
+            }
+            InProcessActionKind::Scroll => {
+                if !node.sensitive {
+                    let dx = request.scroll_dx.unwrap_or(0.0);
+                    let dy = request.scroll_dy.unwrap_or(0.0);
+                    node.value = Some(format!("scroll:{dx},{dy}"));
+                }
+            }
+        }
+        json!({
+            "ok": true,
+            "receipt": {
+                "device": self.device.as_str(),
+                "target_id": request.target_id,
+                "action": request.action.as_str(),
+                "applied": true,
+                "revision": revision,
+                "focus_preserved": true,
+                "error": Value::Null,
+            }
+        })
+    }
+
+    fn handle_start_live_stream(
+        &mut self,
+        window: &str,
+        max_fps: u32,
+        max_buffered_frames: usize,
+        max_frame_bytes: usize,
+    ) -> Result<Value, MobileCaptureError> {
+        if window == self.staged.window {
+            let config = LiveStreamConfig::default()
+                .with_max_fps(max_fps)
+                .with_max_buffered_frames(max_buffered_frames)
+                .with_max_frame_bytes(max_frame_bytes);
+            let mut ring = BoundedFrameRing::new(config)?;
+            for seq in 0..4_u64 {
+                let _ = ring.push(LiveFramePacket {
+                    sequence: seq,
+                    timestamp_ms: seq * 100,
+                    width: 320,
+                    height: 640,
+                    encoding: FrameEncoding::LossyObservationStream,
+                    purpose: FramePurpose::LiveObservation,
+                    payload: vec![u8::try_from(seq).expect("seq fits u8"); 16],
+                });
+            }
+            self.stream_dropped_frames = ring.dropped_frames();
+            self.stream_ring = Some(ring);
+            self.stream_running = true;
+            Ok(json!({
+                "ok": true,
+                "running": true,
+                "dropped_frames": 0,
+            }))
+        } else {
+            Ok(json!({ "ok": false, "error": format!("unknown window '{window}'") }))
+        }
+    }
+
+    fn handle_drain_live_stream(&mut self) -> Value {
+        let mut frames = Vec::new();
+        if let Some(ring) = self.stream_ring.as_mut() {
+            while let Some(packet) = ring.pop() {
+                frames.push(json!({
+                    "sequence": packet.sequence,
+                    "timestamp_ms": packet.timestamp_ms,
+                    "width": packet.width,
+                    "height": packet.height,
+                    "encoding": packet.encoding.wire_str(),
+                    "assertion_eligible": false,
+                    "payload_base64": encode_base64(&packet.payload),
+                }));
+            }
+        }
+        json!({
+            "ok": true,
+            "running": self.stream_running,
+            "dropped_frames": self.stream_dropped_frames,
+            "frames": frames,
+        })
+    }
+
+    fn handle_stop_live_stream(&mut self) -> Value {
+        self.stream_running = false;
+        self.stream_ring = None;
+        json!({
+            "ok": true,
+            "running": false,
+            "dropped_frames": self.stream_dropped_frames,
         })
     }
 }
@@ -303,5 +541,101 @@ impl MobileCaptureProtocol for RustMobileCaptureDriver {
         let mut provider =
             ExternalAdapterProvider::new(kind, target_id, &self.external_registry, bridge)?;
         provider.start_live_stream(config)
+    }
+
+    fn stage_json_in_process_host(
+        &mut self,
+        device: Device,
+        staged: StagedHostFrame,
+        config: InProcessCaptureConfig,
+    ) {
+        let host = Mutex::new(FakeJsonMobileHost::new(device, staged));
+        let bridge = JsonInProcessBridge::new(move |command_json| {
+            let mut guard = host.lock().map_err(|_| MobileCaptureError::CaptureFailed {
+                reason: "fake JSON mobile host lock poisoned".to_owned(),
+            })?;
+            guard.dispatch_command_json(command_json)
+        })
+        .with_config(config);
+        let provider = InProcessMobileProvider::new(device, Box::new(bridge)).with_config(config);
+        self.in_process_providers.insert(device.as_str(), provider);
+    }
+
+    fn capture_control_tree_in_process(
+        &mut self,
+        device: Device,
+        window: &str,
+    ) -> Result<MobileControlTree, MobileCaptureError> {
+        let provider = self
+            .in_process_providers
+            .get(device.as_str())
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: format!("no staged in-process host for {}", device.as_str()),
+            })?;
+        provider.capture_control_tree(window)
+    }
+
+    fn capture_lossless_png_in_process(
+        &mut self,
+        device: Device,
+        window: &str,
+    ) -> Result<Vec<u8>, MobileCaptureError> {
+        let provider = self
+            .in_process_providers
+            .get(device.as_str())
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: format!("no staged in-process host for {}", device.as_str()),
+            })?;
+        provider.capture_lossless_png(window)
+    }
+
+    fn start_remote_live_stream_in_process(
+        &mut self,
+        device: Device,
+        window: &str,
+        config: LiveStreamConfig,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        let provider = self
+            .in_process_providers
+            .get(device.as_str())
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: format!("no staged in-process host for {}", device.as_str()),
+            })?;
+        provider.start_remote_live_stream(window, config)
+    }
+
+    fn drain_remote_live_stream_in_process(
+        &mut self,
+        device: Device,
+    ) -> Result<LiveStreamBatch, MobileCaptureError> {
+        let provider = self
+            .in_process_providers
+            .get(device.as_str())
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: format!("no staged in-process host for {}", device.as_str()),
+            })?;
+        provider.drain_remote_live_stream()
+    }
+
+    fn stop_remote_live_stream_in_process(
+        &mut self,
+        device: Device,
+    ) -> Result<LiveStreamStatus, MobileCaptureError> {
+        let provider = self
+            .in_process_providers
+            .get(device.as_str())
+            .ok_or_else(|| MobileCaptureError::CaptureFailed {
+                reason: format!("no staged in-process host for {}", device.as_str()),
+            })?;
+        provider.stop_remote_live_stream()
+    }
+
+    fn round_trip_in_process_command_json(
+        &mut self,
+        command: &InProcessCommand,
+    ) -> Result<(Value, InProcessCommand), MobileCaptureError> {
+        let wire = command.to_json_value();
+        let parsed = InProcessCommand::from_json_value(&wire)?;
+        Ok((wire, parsed))
     }
 }

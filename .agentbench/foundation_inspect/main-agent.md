@@ -123,3 +123,7 @@ All 12 stories verified across Kiri Linux, macOS, Web Chromium, live iOS Simulat
 ## 29 · active
 
 Completed Rust, Swift, and Kotlin in-process performAction support with shared JSON wire schema and full verification across macOS, Kiri Linux, and live iOS Simulator.
+
+## 30 · active
+
+All 7 in-process mobile capabilities are exposed and verified across Rust (JsonInProcessBridge + MobileCaptureProvider), iOS (Swift dispatchCommandJson), and Android (Kotlin dispatchCommandJson/dispatchCommandJsonSync).

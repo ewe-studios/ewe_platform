@@ -8,8 +8,9 @@ use foundation_inspect::window::Bounds;
 use foundation_mobile::capture::{
     AccessibilityAuditDiagnostic, AccessibilityAuditSeverity, BoundedFrameRing, CaptureMode,
     ExternalAdapterKind, ExternalAdapterSpec, FrameEncoding, FramePurpose, InProcessActionKind,
-    InProcessActionReceipt, InProcessActionRequest, InProcessCaptureConfig, LiveFramePacket,
-    LiveStreamConfig, MobileCaptureError, StreamDropPolicy, SynchronizedMobileFrame,
+    InProcessActionReceipt, InProcessActionRequest, InProcessCaptureConfig, InProcessCommand,
+    LiveFramePacket, LiveStreamBatch, LiveStreamConfig, LiveStreamStatus, MobileCaptureError,
+    StreamDropPolicy, SynchronizedMobileFrame,
 };
 use foundation_mobile::inspection::{
     Device, MobileActionKind, MobileControlNode, MobileControlTree,
@@ -46,6 +47,15 @@ pub(crate) struct MobileCaptureDsl<'a, P> {
     missing_target_error: Option<MobileCaptureError>,
     missing_text_error: Option<MobileCaptureError>,
     external_action_error: Option<MobileCaptureError>,
+    standalone_trees: Vec<MobileControlTree>,
+    standalone_pngs: Vec<Vec<u8>>,
+    stream_start_statuses: Vec<LiveStreamStatus>,
+    stream_batches: Vec<LiveStreamBatch>,
+    stream_stop_statuses: Vec<LiveStreamStatus>,
+    invalid_png_error: Option<MobileCaptureError>,
+    oversized_png_error: Option<MobileCaptureError>,
+    staged_commands: Vec<InProcessCommand>,
+    round_tripped_commands: Vec<(Value, InProcessCommand)>,
 }
 
 impl<'a, P: MobileCaptureProtocol> MobileCaptureDsl<'a, P> {
@@ -73,6 +83,15 @@ impl<'a, P: MobileCaptureProtocol> MobileCaptureDsl<'a, P> {
             missing_target_error: None,
             missing_text_error: None,
             external_action_error: None,
+            standalone_trees: Vec::new(),
+            standalone_pngs: Vec::new(),
+            stream_start_statuses: Vec::new(),
+            stream_batches: Vec::new(),
+            stream_stop_statuses: Vec::new(),
+            invalid_png_error: None,
+            oversized_png_error: None,
+            staged_commands: Vec::new(),
+            round_tripped_commands: Vec::new(),
         }
     }
 
@@ -846,6 +865,320 @@ impl<'a, P: MobileCaptureProtocol> MobileCaptureDsl<'a, P> {
             self.external_action_error,
             Some(MobileCaptureError::ActionUnsupported)
         );
+    }
+
+    pub(crate) fn given_json_in_process_ios_and_android_hosts(&mut self) {
+        "json-bridge-secret-42".clone_into(&mut self.secret_input);
+        let config = InProcessCaptureConfig::default();
+
+        let ios_png = encode_solid_png(64, 64, [10, 20, 30]);
+        let ios_tree = sample_interactive_tree(Device::Ios, "ios-json-scene", 3.0);
+        let ios_audits = vec![AccessibilityAuditDiagnostic::new(
+            "hitRegion",
+            AccessibilityAuditSeverity::Warning,
+            Some("submit-btn".to_owned()),
+            "Button hit region is smaller than 44 by 44 points",
+        )];
+        self.driver.stage_json_in_process_host(
+            Device::Ios,
+            StagedHostFrame {
+                window: "ios-json-scene".to_owned(),
+                tree: ios_tree,
+                png_bytes: ios_png,
+                width: 64,
+                height: 64,
+                audits: ios_audits,
+            },
+            config,
+        );
+
+        let android_png = encode_solid_png(64, 64, [30, 40, 50]);
+        let android_tree = sample_interactive_tree(Device::Android, "JsonMainActivity", 2.0);
+        let android_audits = vec![AccessibilityAuditDiagnostic::new(
+            "TouchTargetSizeCheck",
+            AccessibilityAuditSeverity::Error,
+            Some("submit-btn".to_owned()),
+            "Touch target is smaller than 48 by 48 dp",
+        )];
+        self.driver.stage_json_in_process_host(
+            Device::Android,
+            StagedHostFrame {
+                window: "JsonMainActivity".to_owned(),
+                tree: android_tree,
+                png_bytes: android_png,
+                width: 64,
+                height: 64,
+                audits: android_audits,
+            },
+            config,
+        );
+    }
+
+    #[track_caller]
+    pub(crate) fn when_i_exercise_all_seven_capabilities_through_json_bridge(&mut self) {
+        let sync_config = InProcessCaptureConfig::default().with_accessibility_audit(true);
+        let stream_config = LiveStreamConfig::default()
+            .with_max_fps(10)
+            .with_max_buffered_frames(2)
+            .with_max_frame_bytes(1024);
+
+        for (device, window) in [
+            (Device::Ios, "ios-json-scene"),
+            (Device::Android, "JsonMainActivity"),
+        ] {
+            let tree = self
+                .driver
+                .capture_control_tree_in_process(device, window)
+                .expect("capture control tree over JSON bridge");
+            self.standalone_trees.push(tree);
+
+            let png = self
+                .driver
+                .capture_lossless_png_in_process(device, window)
+                .expect("capture lossless PNG over JSON bridge");
+            self.standalone_pngs.push(png);
+
+            let before = self
+                .driver
+                .capture_in_process(device, window, sync_config)
+                .expect("capture synchronized before frame over JSON bridge");
+            self.before_frames.push(before);
+
+            let type_receipt = self
+                .driver
+                .perform_in_process_action(
+                    device,
+                    &InProcessActionRequest::type_text("password-input", self.secret_input.clone()),
+                )
+                .expect("dispatch type-text over JSON bridge");
+            let toggle_receipt = self
+                .driver
+                .perform_in_process_action(
+                    device,
+                    &InProcessActionRequest::toggle("remember-toggle"),
+                )
+                .expect("dispatch toggle over JSON bridge");
+            let click_receipt = self
+                .driver
+                .perform_in_process_action(device, &InProcessActionRequest::click("submit-btn"))
+                .expect("dispatch click over JSON bridge");
+            match device {
+                Device::Ios => {
+                    self.ios_action_receipts
+                        .extend([type_receipt, toggle_receipt, click_receipt]);
+                }
+                Device::Android => {
+                    self.android_action_receipts.extend([
+                        type_receipt,
+                        toggle_receipt,
+                        click_receipt,
+                    ]);
+                }
+            }
+
+            let after = self
+                .driver
+                .capture_in_process(device, window, sync_config)
+                .expect("capture synchronized after frame over JSON bridge");
+            self.after_frames.push(after);
+
+            let started = self
+                .driver
+                .start_remote_live_stream_in_process(device, window, stream_config)
+                .expect("start remote live stream over JSON bridge");
+            self.stream_start_statuses.push(started);
+
+            let batch = self
+                .driver
+                .drain_remote_live_stream_in_process(device)
+                .expect("drain remote live stream over JSON bridge");
+            self.stream_batches.push(batch);
+
+            let stopped = self
+                .driver
+                .stop_remote_live_stream_in_process(device)
+                .expect("stop remote live stream over JSON bridge");
+            self.stream_stop_statuses.push(stopped);
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn then_all_seven_capabilities_succeed_with_invariants_enforced(&mut self) {
+        assert_eq!(self.standalone_trees.len(), 2);
+        for tree in &self.standalone_trees {
+            let password = tree
+                .nodes
+                .iter()
+                .find(|node| node.id == "password-input")
+                .expect("password node");
+            assert!(password.sensitive);
+            assert!(password.redacted_value);
+            assert_eq!(password.value, None);
+        }
+
+        assert_eq!(self.standalone_pngs.len(), 2);
+        for png in &self.standalone_pngs {
+            assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        }
+
+        self.then_receipts_increment_revision_and_contain_no_secret_plaintext();
+        self.then_after_capture_shows_updated_controls_with_password_redacted();
+
+        for after in &self.after_frames {
+            assert_eq!(after.audit_diagnostics.len(), 1);
+        }
+
+        assert_eq!(self.stream_start_statuses.len(), 2);
+        assert_eq!(self.stream_batches.len(), 2);
+        assert_eq!(self.stream_stop_statuses.len(), 2);
+        for ((started, batch), stopped) in self
+            .stream_start_statuses
+            .iter()
+            .zip(&self.stream_batches)
+            .zip(&self.stream_stop_statuses)
+        {
+            assert!(started.running);
+            assert_eq!(started.dropped_frames, 0);
+
+            assert!(batch.running);
+            assert_eq!(batch.dropped_frames, 2);
+            assert_eq!(batch.frames.len(), 2);
+            for packet in &batch.frames {
+                assert!(!packet.is_assertion_eligible());
+                assert_eq!(packet.purpose, FramePurpose::LiveObservation);
+                assert_eq!(packet.encoding, FrameEncoding::LossyObservationStream);
+                assert_eq!(
+                    packet.reject_for_visual_assertion(),
+                    Err(MobileCaptureError::LossyFrameRejectedForAssertion)
+                );
+            }
+
+            assert!(!stopped.running);
+            assert_eq!(stopped.dropped_frames, 2);
+        }
+    }
+
+    pub(crate) fn given_json_hosts_with_invalid_and_oversized_png_payloads(&mut self) {
+        let ios_tree = sample_tree_with_password(Device::Ios, "bad-png-scene", 2.0);
+        self.driver.stage_json_in_process_host(
+            Device::Ios,
+            StagedHostFrame {
+                window: "bad-png-scene".to_owned(),
+                tree: ios_tree,
+                png_bytes: vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10],
+                width: 32,
+                height: 32,
+                audits: Vec::new(),
+            },
+            InProcessCaptureConfig::default(),
+        );
+
+        let android_tree = sample_tree_with_password(Device::Android, "OversizedActivity", 2.0);
+        let valid_png = encode_solid_png(64, 64, [120, 130, 140]);
+        self.driver.stage_json_in_process_host(
+            Device::Android,
+            StagedHostFrame {
+                window: "OversizedActivity".to_owned(),
+                tree: android_tree,
+                png_bytes: valid_png,
+                width: 64,
+                height: 64,
+                audits: Vec::new(),
+            },
+            InProcessCaptureConfig::default().with_max_png_bytes(32),
+        );
+    }
+
+    pub(crate) fn when_i_capture_invalid_and_oversized_lossless_pngs(&mut self) {
+        self.invalid_png_error = self
+            .driver
+            .capture_lossless_png_in_process(Device::Ios, "bad-png-scene")
+            .err();
+        self.oversized_png_error = self
+            .driver
+            .capture_lossless_png_in_process(Device::Android, "OversizedActivity")
+            .err();
+    }
+
+    #[track_caller]
+    pub(crate) fn then_invalid_and_oversized_pngs_are_rejected(&mut self) {
+        assert!(matches!(
+            self.invalid_png_error,
+            Some(MobileCaptureError::InvalidPngHeader { .. })
+        ));
+        assert!(matches!(
+            self.oversized_png_error,
+            Some(MobileCaptureError::FrameExceedsByteLimit { max: 32, .. })
+        ));
+    }
+
+    pub(crate) fn given_all_seven_in_process_wire_commands(&mut self) {
+        self.staged_commands = vec![
+            InProcessCommand::CaptureControlTree {
+                window: "MainWindow".to_owned(),
+            },
+            InProcessCommand::CaptureLosslessPng {
+                window: "MainWindow".to_owned(),
+            },
+            InProcessCommand::CaptureSynchronizedFrame {
+                window: "MainWindow".to_owned(),
+                revision: 7,
+                include_accessibility_audit: true,
+            },
+            InProcessCommand::PerformAction {
+                revision: 8,
+                request: InProcessActionRequest::type_text("email-input", "owner@example.com"),
+            },
+            InProcessCommand::StartLiveStream {
+                window: "MainWindow".to_owned(),
+                max_fps: 10,
+                max_buffered_frames: 2,
+                max_frame_bytes: 2_097_152,
+            },
+            InProcessCommand::DrainLiveStream,
+            InProcessCommand::StopLiveStream,
+        ];
+    }
+
+    #[track_caller]
+    pub(crate) fn when_i_round_trip_all_in_process_commands_as_json(&mut self) {
+        for command in &self.staged_commands {
+            let pair = self
+                .driver
+                .round_trip_in_process_command_json(command)
+                .expect("round-trip InProcessCommand JSON");
+            self.round_tripped_commands.push(pair);
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn then_in_process_command_wire_json_matches_swift_and_kotlin_schema(&mut self) {
+        assert_eq!(
+            self.round_tripped_commands.len(),
+            self.staged_commands.len()
+        );
+        let expected_names = [
+            "capture-control-tree",
+            "capture-lossless-png",
+            "capture-synchronized-frame",
+            "perform-action",
+            "start-live-stream",
+            "drain-live-stream",
+            "stop-live-stream",
+        ];
+        for ((original, (wire, parsed)), expected_name) in self
+            .staged_commands
+            .iter()
+            .zip(&self.round_tripped_commands)
+            .zip(expected_names)
+        {
+            assert_eq!(parsed, original);
+            let obj = wire.as_object().expect("command JSON object");
+            assert_eq!(
+                obj.get("command").and_then(Value::as_str),
+                Some(expected_name)
+            );
+        }
     }
 }
 
