@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 137,
+  "revision": 146,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1060,6 +1060,122 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "gpui_headful_validation_app": {
+      "name": "gpui_headful_validation_app",
+      "record": "workers/gpui_headful_validation_app.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add a real visible GPUI desktop window mode (--window / --headful) to inspect_validation_app wired to --inspection-driver and live findings, keeping all macOS and Kiri Linux headless tests green.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "fc43427a-0bbb-4e02-9d15-31d85011e482",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "story12_rust_and_adapters": {
+      "name": "story12_rust_and_adapters",
+      "record": "workers/story12_rust_and_adapters.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 12 Rust in-process mobile capture contracts, lossless PNG frame invariant, live stream config/limits, opt-in external tooling adapters, and 4-layer spec-by-example tests in backends/foundation_mobile.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "ccafc75c-ae64-4757-a255-1a160d19d79a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "story12_ios_android_inprocess": {
+      "name": "story12_ios_android_inprocess",
+      "record": "workers/story12_ios_android_inprocess.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 12 in-process iOS Swift and Android Kotlin window observers (MobileControlTree + lossless PNG + live frame streaming + opt-in external adapters) and verify compilation.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "f7bcce97-535c-4007-b43f-2d099519bd6f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "web_visible_validation_app": {
+      "name": "web_visible_validation_app",
+      "record": "workers/web_visible_validation_app.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build visible HTML validation app with images, nested divs, occluded text, password input, and live Chromium test validating DOM snapshots, lossless PNG image comparison, and streaming snapshots to file.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "9ba1859a-f56f-44e4-b592-a98875c157ab",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1074,11 +1190,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 90,
-    "last_event": 45,
+    "sequence": 95,
+    "last_event": 46,
     "reviewed_through": 45,
-    "remaining_work": "blocked",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 46,
+        "name": "story12_ios_android_inprocess",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/story12_ios_android_inprocess.md",
+        "outcome": "iOS Simulator swiftc -typecheck PASS; macOS swiftc -typecheck PASS; ./gradlew :device-host:compileKotlin :device-host:standaloneJar BUILD SUCCESSFUL; kotlinc InProcessAndroidWindowObserver.kt against android.jar PASS",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

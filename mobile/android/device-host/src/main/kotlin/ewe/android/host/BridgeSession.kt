@@ -117,6 +117,60 @@ class BridgeSession(private val limit: Int) : AutoCloseable {
         }
     }
 
+    /** Stream one lossless PNG display capture directly over dadb without temporary device files. */
+    fun streamScreencapPng(maxBytes: Int = limit): ByteArray {
+        require(maxBytes > 8) { "PNG byte limit must exceed the PNG signature size" }
+        val connection = idle()
+        DeviceShell(connection.open("shell,v2,raw:screencap -p"), limit).use { stream ->
+            val stdout = java.io.ByteArrayOutputStream()
+            val stderr = java.io.ByteArrayOutputStream()
+            while (true) {
+                val reply = stream.next()
+                when (reply[0].toInt()) {
+                    1 -> {
+                        val payloadSize = reply.size - 1
+                        if (stdout.size() + payloadSize > maxBytes) {
+                            throw RequestFailure("Android screencap PNG exceeds its byte limit")
+                        }
+                        stdout.write(reply, 1, payloadSize)
+                    }
+                    2 -> {
+                        val payloadSize = reply.size - 1
+                        if (stderr.size() + payloadSize <= limit) {
+                            stderr.write(reply, 1, payloadSize)
+                        }
+                    }
+                    3 -> {
+                        val exitCode = reply[1].toInt()
+                        if (exitCode != 0) {
+                            val message = stderr.toString(Charsets.UTF_8).trim()
+                                .ifEmpty { "Android screencap exited with code $exitCode" }
+                            throw RequestFailure(message)
+                        }
+                        val bytes = stdout.toByteArray()
+                        if (!hasPngSignature(bytes)) {
+                            throw RequestFailure("Android screencap stream did not return a valid PNG")
+                        }
+                        return bytes
+                    }
+                    else -> throw IOException("Invalid Android shell packet")
+                }
+            }
+        }
+    }
+
+    private fun hasPngSignature(bytes: ByteArray): Boolean {
+        if (bytes.size < 8) return false
+        return bytes[0] == 0x89.toByte() &&
+            bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() &&
+            bytes[3] == 0x47.toByte() &&
+            bytes[4] == 0x0D.toByte() &&
+            bytes[5] == 0x0A.toByte() &&
+            bytes[6] == 0x1A.toByte() &&
+            bytes[7] == 0x0A.toByte()
+    }
+
     private fun <T> captureWindowDump(
         packageName: String,
         png: Path?,
