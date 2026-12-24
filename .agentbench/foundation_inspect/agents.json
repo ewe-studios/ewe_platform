@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 99,
+  "revision": 101,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -687,9 +687,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement Story 10 pure-Rust raster, visual metrics, comp-diff, hero/source-pixels, and font fingerprinting engine in foundation_inspect.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -738,20 +738,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 61,
-    "last_event": 30,
-    "reviewed_through": 29,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 30,
-        "name": "workbench_sync_62_rules",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/workbench_sync_62_rules.md",
-        "outcome": "62 unique rows verified, 0 pending, 0 broken relative markdown links.",
-        "revision": 1
-      }
-    ]
+    "sequence": 62,
+    "last_event": 31,
+    "reviewed_through": 31,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -760,7 +751,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 19,
+    "revision": 20,
     "resume_required": true,
     "pending": false,
     "history": [],

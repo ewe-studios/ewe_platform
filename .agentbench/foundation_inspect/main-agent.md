@@ -83,3 +83,7 @@ Completed Wave 4: Story 07 (17 paint/contrast rules -> 51/62 catalog rules), Sto
 ## 19 · active
 
 All 62/62 catalog rules are now implemented and verified (115 foundation_inspect tests). Committing Stories 08 and 09 and launching Story 10 raster/metrics/comp-diff/fonts engine.
+
+## 20 · active
+
+Story 10 image engine committed. Running final Kiri Linux verification sweep across all five crates.
