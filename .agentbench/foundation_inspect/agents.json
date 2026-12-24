@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 170,
+  "revision": 174,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1299,9 +1299,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run final fresh-agent verification sweep across all 12 stories on Kiri Linux x86_64 and macOS (live headless Chromium, GPUI/validation binary, foundation_mobile Story 12, wasm-bundle check).",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1328,9 +1328,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run live iOS Simulator interactive test: before capture, click/type/toggle controls, after capture, password redaction check, CADisplayLink 3-frame burst, and before/after PNG pixel diff.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1357,9 +1357,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Boot ewe_inspect_avd, run live Android APK interactive test via real adb tap/text using MobileControlTree bounds, capture before/after PixelCopy PNGs and control trees, verify password redaction and pixel diff.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1393,20 +1393,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 109,
-    "last_event": 53,
-    "reviewed_through": 52,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 53,
-        "name": "final_polish_and_records_sync",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/final_polish_and_records_sync.md",
-        "outcome": "iOS non-test app swiftc -typecheck PASS; iOS XCTest swiftc -typecheck PASS; macOS swiftc -typecheck PASS; updated verification.md, progress.md, learnings.md",
-        "revision": 1
-      }
-    ]
+    "sequence": 112,
+    "last_event": 56,
+    "reviewed_through": 56,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1415,7 +1406,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 27,
+    "revision": 28,
     "resume_required": true,
     "pending": false,
     "history": [],

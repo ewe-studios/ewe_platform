@@ -115,3 +115,7 @@ Live end-to-end verification completed across Desktop GPUI, Web Chromium, iOS Si
 ## 27 · active
 
 Live in-process Android APK (PixelCopy + Choreographer + MobileControlTree) verified on emulator-5554 and recorded.
+
+## 28 · active
+
+All 12 stories verified across Kiri Linux, macOS, Web Chromium, live iOS Simulator, and live Android Emulator with zero pending failures.
