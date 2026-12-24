@@ -4,7 +4,10 @@ use super::{
     button, gesture_action, input_error, toggle, ActionError, ErrorTrace, Html, MountSurface,
 };
 use foundation_ui::{
-    components::{navigation::Accordion, visuals::Icon, Checkbox},
+    components::{
+        navigation::{Accordion, AccordionItem, AccordionSize, AccordionStyle},
+        Checkbox,
+    },
     shared::ui_base::CheckState,
 };
 
@@ -14,6 +17,7 @@ struct Row {
     answer: &'static str,
     icon: &'static str,
 }
+
 const QUESTIONS: &[Row] = &[
     Row {
         key: "accessible",
@@ -40,6 +44,7 @@ const QUESTIONS: &[Row] = &[
         icon: "",
     },
 ];
+
 const SETTINGS: &[Row] = &[
     Row {
         key: "account",
@@ -61,8 +66,14 @@ const SETTINGS: &[Row] = &[
     },
 ];
 
-const SIZES: [&str; 4] = ["XSmall", "Small", "Medium", "Large"];
+const SIZES: [AccordionSize; 4] = [
+    AccordionSize::XSmall,
+    AccordionSize::Small,
+    AccordionSize::Medium,
+    AccordionSize::Large,
+];
 const OPTIONS: [&str; 4] = ["Multiple", "Icons", "Disabled", "Bordered"];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Menu {
     Size,
@@ -73,7 +84,7 @@ enum Menu {
 pub(super) struct Gallery {
     questions: Accordion,
     settings: Accordion,
-    size: &'static str,
+    size: AccordionSize,
     menu: Option<Menu>,
     options: std::collections::BTreeSet<&'static str>,
 }
@@ -87,7 +98,7 @@ impl Default for Gallery {
         Self {
             questions,
             settings,
-            size: "Medium",
+            size: AccordionSize::Medium,
             menu: None,
             options: std::collections::BTreeSet::new(),
         }
@@ -107,9 +118,8 @@ impl Gallery {
                 self.menu = (menu != Some(requested)).then_some(requested);
             }
             _ if command.starts_with("size-") => {
-                self.size = SIZES
-                    .into_iter()
-                    .find(|v| v.eq_ignore_ascii_case(&command[5..]))
+                self.size = AccordionSize::from_label(&command[5..])
+                    .filter(|size| SIZES.contains(size))
                     .ok_or_else(|| input_error("Choose an accordion size"))?;
             }
             _ if command.starts_with("option-") => {
@@ -150,8 +160,13 @@ impl Gallery {
     }
 
     fn menu<const SERVER: bool>(&self, which: Menu) -> Html {
-        let (key, caption, prefix, labels) = match which {
-            Menu::Size => ("size", format!("Size: {}", self.size), "size", SIZES),
+        let (key, caption, prefix, labels): (&str, String, &str, [&str; 4]) = match which {
+            Menu::Size => (
+                "size",
+                format!("Size: {}", self.size.as_str()),
+                "size",
+                SIZES.map(AccordionSize::as_str),
+            ),
             Menu::Options => ("options", "Options".to_owned(), "option", OPTIONS),
         };
         let menu_id = format!("accordion-{key}-menu");
@@ -169,7 +184,7 @@ impl Gallery {
                 .into_iter()
                 .map(|label| {
                     let checked = match which {
-                        Menu::Size => label == self.size,
+                        Menu::Size => label == self.size.as_str(),
                         Menu::Options => self.options.contains(label),
                     };
                     let command = format!("{prefix}-{}", label.to_lowercase());
@@ -192,7 +207,7 @@ impl Gallery {
                     } else {
                         "menu-item accordion-option"
                     })
-                        .render_with_content(face, true)
+                    .render_with_content(face, true)
                 })
                 .collect::<Vec<_>>();
             let popup_id = format!("accordion-{key}-choices");
@@ -206,18 +221,42 @@ impl Gallery {
     }
 
     pub(super) fn render<const SERVER: bool>(&self, detail: bool, surface: MountSurface) -> Html {
-        let rows = self.rows::<SERVER>(false, surface);
-        let class = if self.options.contains("Bordered") {
-            "accordion-group accordion-border"
-        } else {
-            "accordion-group"
-        };
-        let group = foundation_ui_runtime::html! {<Stack id="accordion-default" class={class} spacing="0">{rows}</Stack>};
+        let disabled = self.options.contains("Disabled");
+        let default_items = build_items::<SERVER>(QUESTIONS);
+        let mut default_group = self
+            .questions
+            .clone()
+            .with_size(self.size)
+            .with_style(if self.options.contains("Bordered") {
+                AccordionStyle::Bordered
+            } else {
+                AccordionStyle::Plain
+            })
+            .with_disabled(disabled)
+            .with_icons(self.options.contains("Icons"));
+        if surface != MountSurface::Native {
+            default_group = default_group.with_icon_assets("/explorer-media/", ".svg");
+        }
+        let group = default_group.render(&default_items);
         if !detail {
             return group;
         }
         let toolbar = self.toolbar::<SERVER>();
-        let custom = self.rows::<SERVER>(true, surface);
+        let custom_items = build_items::<SERVER>(SETTINGS);
+        let mut custom_group = self
+            .settings
+            .clone()
+            .with_size(AccordionSize::Custom)
+            .with_style(AccordionStyle::Framed)
+            .with_disabled(disabled)
+            .with_icons(true)
+            .with_icon_tiles(true)
+            .with_bold_titles(true)
+            .with_muted_answers(true);
+        if surface != MountSurface::Native {
+            custom_group = custom_group.with_icon_assets("/explorer-media/", ".svg");
+        }
+        let custom = custom_group.render(&custom_items);
         foundation_ui_runtime::html! {
             <Stack id="accordion-demo" class="accordion-wide" spacing="24">
                 {toolbar}
@@ -229,116 +268,36 @@ impl Gallery {
                     </Stack>
                     <Stack class="kit-section">
                         <Text id="accordion-custom-heading" class="accordion-section-title">Custom style</Text>
-                        <Stack id="accordion-custom-section" class="example-frame" align="center">
-                            <Stack id="accordion-custom" class="accordion-group accordion-rim" spacing="0">
-                                <Stack class="accordion-wide accordion-border" spacing="0">{custom}</Stack>
-                            </Stack>
-                        </Stack>
+                        <Stack id="accordion-custom-section" class="example-frame" align="center">{custom}</Stack>
                     </Stack>
                 </Stack>
             </Stack>
         }
     }
-    fn rows<const SERVER: bool>(&self, custom: bool, surface: MountSurface) -> Vec<Html> {
-        let (rows, group) = if custom {
-            (SETTINGS, &self.settings)
-        } else {
-            (QUESTIONS, &self.questions)
-        };
-        let mut items = Vec::new();
-        for row in rows {
-            if !items.is_empty() {
-                items.push(foundation_ui_runtime::html! {<Stack class="accordion-divider"/>});
-            }
-            let open = group.is_open(row.key);
-            let enabled = row.key != "disabled-item" && !self.options.contains("Disabled");
-            let size = if custom { "Custom" } else { self.size };
-            let id = format!("accordion-{}", row.key);
-            let show_icon = !row.icon.is_empty() && (custom || self.options.contains("Icons"));
-            let leading = show_icon.then(|| {
-                let icon = glyph(format!("{id}-icon"), row.icon, surface);
-                if custom {
-                    let tile = format!("{id}-tile");
-                    foundation_ui_runtime::html! {
-                        <Stack id={tile} class="accordion-tile" align="center">{icon}</Stack>
-                    }
-                } else {
-                    icon
-                }
-            });
-            let trailing = enabled.then(|| {
-                glyph(
-                    format!("{id}-chevron"),
-                    if open { "chevron-up" } else { "chevron-down" },
-                    surface,
-                )
-            });
-            let tag = (row.key == "account")
-                .then(|| foundation_ui_runtime::html! {<Text id="accordion-new" class="accordion-tag">New</Text>});
-            let title_id = format!("{id}-title");
-            let title = row.title;
-            let title_class = if !enabled {
-                "accordion-heading accordion-muted"
-            } else if custom {
-                "accordion-heading accordion-bold"
-            } else {
-                "accordion-heading"
-            };
-            let face = foundation_ui_runtime::html! {
-                <Stack class="accordion-face" axis="horizontal" spacing="8">
-                    {leading}<Text id={title_id} class={title_class}>{title}</Text>{tag}
-                    <Stack class="accordion-grow"/>{trailing}
-                </Stack>
-            };
-            let mut header = button::<SERVER>("Accordion", row.key, title)
-                .with_utility_classes(format!("accordion-header accordion-header-{size}"))
-                .render_with_content(face, enabled);
-            header.children[0]
-                .attributes
-                .push(("expanded".into(), open.to_string().into()));
-            items.push(header);
-            let body_id = format!("{id}-body");
-            if open {
-                let answer_id = format!("{id}-answer");
-                let class =
-                    format!("accordion-slide accordion-open accordion-wide accordion-body-{size}");
-                let text = row.answer;
-                let controls = (row.key == "content").then(controls::<SERVER>);
-                let color = if custom {
-                    "accordion-answer accordion-muted"
-                } else {
-                    "accordion-answer"
-                };
-                items.push(foundation_ui_runtime::html! {
-                    <Stack id={body_id} class={class} spacing="12">
-                        <Text id={answer_id} class={color}>{text}</Text>
-                        {controls}
-                    </Stack>
-                });
-            } else {
-                items.push(foundation_ui_runtime::html!{<Stack id={body_id} class="accordion-slide accordion-closed" spacing="0"/>});
-            }
-        }
-        items
-    }
 }
 
-fn glyph(id: String, key: &'static str, surface: MountSurface) -> Html {
-    let path = if surface == MountSurface::Native {
-        key.to_owned()
-    } else {
-        format!("/explorer-media/{key}.svg")
-    };
-    let class = if key.starts_with("chevron-") {
-        "icon-tint accordion-glyph accordion-muted accordion-chevron"
-    } else {
-        "icon-tint accordion-glyph accordion-muted"
-    };
-    let mut icon = Icon::new(id, "").with_utility_classes(class).render(path);
-    for dimension in ["width", "height"] {
-        icon.attributes.push((dimension.into(), "16".into()));
-    }
-    icon
+fn build_items<const SERVER: bool>(rows: &[Row]) -> Vec<AccordionItem> {
+    rows.iter()
+        .map(|row| {
+            let mut item = AccordionItem::section(
+                row.key,
+                button::<SERVER>("Accordion", row.key, row.title),
+                row.title,
+            )
+            .with_enabled(row.key != "disabled-item")
+            .with_icon(row.icon)
+            .with_answer(row.answer);
+            if row.key == "account" {
+                item = item.with_badge(
+                    foundation_ui_runtime::html! {<Text id="accordion-new" class="accordion-tag">New</Text>},
+                );
+            }
+            if row.key == "content" {
+                item = item.with_content(controls::<SERVER>());
+            }
+            item
+        })
+        .collect()
 }
 
 fn controls<const SERVER: bool>() -> Html {

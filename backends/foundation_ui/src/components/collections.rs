@@ -14,7 +14,7 @@ use core::{
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::Button;
+use super::{visuals::Icon, Button};
 use crate::shared::rows::{
     PRESERVE_VIEWPORT_CLASS, SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS,
     SCROLLBAR_LEFT_CLASS, SCROLLBAR_TOP_CLASS, SCROLLBAR_VERTICAL_CLASS, VIRTUAL_JUMP_CLASS,
@@ -69,6 +69,96 @@ impl Empty {
     }
 }
 
+/// Visible page window sizing strategy around the current page.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PaginationWindow {
+    /// Show a fixed span of neighboring pages plus the first and last pages.
+    Fixed(NonZeroUsize),
+    /// Expand the neighboring span when away from both ends of a large page set.
+    Adaptive {
+        /// Neighboring pages shown near the start or end.
+        edge: NonZeroUsize,
+        /// Neighboring pages shown in the middle of the range.
+        middle: NonZeroUsize,
+    },
+}
+
+/// Visual control size for styled pagination buttons.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PaginationSize {
+    /// 20-pixel square page buttons.
+    XSmall,
+    /// 24-pixel square page buttons.
+    Small,
+    /// 32-pixel square page buttons.
+    #[default]
+    Medium,
+    /// 32-pixel square page buttons in large density.
+    Large,
+}
+
+impl PaginationSize {
+    /// Return the display label for this size.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::XSmall => "XSmall",
+            Self::Small => "Small",
+            Self::Medium => "Medium",
+            Self::Large => "Large",
+        }
+    }
+
+    /// Return the button dimension in logical pixels.
+    #[must_use]
+    pub const fn button_size(self) -> &'static str {
+        match self {
+            Self::XSmall => "20",
+            Self::Small => "24",
+            Self::Medium | Self::Large => "32",
+        }
+    }
+}
+
+/// Presentation options for styled pagination controls.
+#[derive(Clone, Debug)]
+pub struct PaginationOptions {
+    /// Control size for page and navigation buttons.
+    pub size: PaginationSize,
+    /// Visible page window strategy when not in compact mode.
+    pub window: PaginationWindow,
+    /// Show only icon-only previous and next buttons without page numbers.
+    pub compact: bool,
+    /// Enable interactive controls when true.
+    pub enabled: bool,
+    /// Asset path prefix prepended to icon names (`chevron-left`, `chevron-right`, `ellipsis`).
+    pub icon_prefix: Cow<'static, str>,
+    /// Asset path suffix appended to icon names (for example `".svg"`).
+    pub icon_suffix: Cow<'static, str>,
+}
+
+impl Default for PaginationOptions {
+    fn default() -> Self {
+        Self {
+            size: PaginationSize::Medium,
+            window: PaginationWindow::Fixed(NonZeroUsize::new(3).expect("Non-zero default window")),
+            compact: false,
+            enabled: true,
+            icon_prefix: Cow::Borrowed("/explorer-media/"),
+            icon_suffix: Cow::Borrowed(".svg"),
+        }
+    }
+}
+
+/// The result of handling a pagination button suffix command.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PaginationCommandResult {
+    /// The current page changed to the new zero-based index.
+    PageChanged(usize),
+    /// The user toggled the hidden-page ellipsis range (1-based half-open `start..end`).
+    EllipsisToggled(Range<usize>),
+}
+
 /// The current page in a collection with at least one page.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Pagination {
@@ -92,6 +182,18 @@ impl Pagination {
         self.current
     }
 
+    /// Return the one-based current page number.
+    #[must_use]
+    pub const fn current_page(self) -> usize {
+        self.current + 1
+    }
+
+    /// Return the total number of pages.
+    #[must_use]
+    pub const fn total(self) -> usize {
+        self.count
+    }
+
     /// Request a new page. Return false for the current page or an invalid index.
     pub fn request(&mut self, page: usize) -> bool {
         if page == self.current || page >= self.count {
@@ -99,6 +201,192 @@ impl Pagination {
         }
         self.current = page;
         true
+    }
+
+    /// Return the one-based visible page numbers for the configured window strategy.
+    #[must_use]
+    pub fn visible_pages(self, window: PaginationWindow) -> Vec<usize> {
+        let total = self.count;
+        let page = self.current_page();
+        let span = match window {
+            PaginationWindow::Fixed(span) => span.get(),
+            PaginationWindow::Adaptive { edge, middle } => {
+                let edge_span = edge.get();
+                let near_start = page <= edge_span.saturating_sub(1);
+                let near_end = page >= total.saturating_sub(edge_span.saturating_sub(2));
+                if near_start || near_end {
+                    edge_span
+                } else {
+                    middle.get()
+                }
+            }
+        }
+        .min(total);
+        let first = page.saturating_sub(span / 2).clamp(1, total + 1 - span);
+        (1..=total)
+            .filter(|value| *value == 1 || *value == total || (first..first + span).contains(value))
+            .collect()
+    }
+
+    /// Return the one-based half-open hidden page ranges between non-adjacent visible pages.
+    #[must_use]
+    pub fn ellipsis_gaps(self, window: PaginationWindow) -> Vec<Range<usize>> {
+        let links = self.visible_pages(window);
+        let mut gaps = Vec::new();
+        for pair in links.windows(2) {
+            let start = pair[0] + 1;
+            let end = pair[1];
+            if start < end {
+                gaps.push(start..end);
+            }
+        }
+        gaps
+    }
+
+    /// Apply a command suffix (`previous`, `next`, `page-{n}`, `ellipsis-{start}-{end}`, or
+    /// `hidden-{n}`) against this pagination state.
+    pub fn apply_command(
+        &mut self,
+        window: PaginationWindow,
+        compact: bool,
+        suffix: &str,
+        open_gap: Option<Range<usize>>,
+    ) -> Option<PaginationCommandResult> {
+        let current = self.current_page();
+        if suffix.starts_with("ellipsis-") && !compact {
+            for gap in self.ellipsis_gaps(window) {
+                if suffix == format!("ellipsis-{}-{}", gap.start, gap.end) {
+                    return Some(PaginationCommandResult::EllipsisToggled(gap));
+                }
+            }
+            return None;
+        }
+        let destination = match suffix {
+            _ if suffix.starts_with("hidden-") => {
+                let gap = open_gap?;
+                let number = suffix[7..].parse::<usize>().ok()?;
+                if !gap.contains(&number) {
+                    return None;
+                }
+                number
+            }
+            "previous" => current.checked_sub(1)?,
+            "next" => current.checked_add(1)?,
+            _ if !compact => {
+                let number = suffix.strip_prefix("page-")?.parse::<usize>().ok()?;
+                if !self.visible_pages(window).contains(&number) {
+                    return None;
+                }
+                number
+            }
+            _ => return None,
+        };
+        if destination > 0 && self.request(destination - 1) {
+            Some(PaginationCommandResult::PageChanged(self.current))
+        } else {
+            None
+        }
+    }
+
+    /// Render the scrollable list of hidden page buttons for an open ellipsis gap.
+    #[must_use]
+    pub fn render_gap_menu(
+        prefix: &str,
+        gap: Range<usize>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Html {
+        let action = action.into();
+        let items = gap
+            .clone()
+            .map(|number| {
+                let id = format!("{prefix}-hidden-{number}");
+                Button::new(id.clone(), number.to_string(), action.clone())
+                    .with_value(id)
+                    .render(true)
+            })
+            .collect::<Vec<_>>();
+        let height = (gap.len().saturating_mul(36)).min(240).to_string();
+        let mut scroll = Html::view_element(
+            "Scroll",
+            vec![
+                ("height".into(), height.into()),
+                ("class".into(), "choice-fixed-results".into()),
+            ],
+            false,
+        );
+        scroll.children = items;
+        scroll
+    }
+
+    /// Render styled pagination controls with icon navigation, ellipsis gaps, and numbered pages.
+    #[must_use]
+    pub fn render_controls(
+        self,
+        prefix: &str,
+        action: impl Into<Cow<'static, str>>,
+        options: &PaginationOptions,
+    ) -> Html {
+        let action = action.into();
+        let page = self.current_page();
+        let total = self.count;
+        let mut items = vec![render_pagination_button(
+            prefix,
+            "previous",
+            "Previous",
+            &action,
+            options,
+            page > 1,
+            false,
+        )];
+        if !options.compact {
+            let mut prior = 0;
+            for number in self.visible_pages(options.window) {
+                if number > prior + 1 {
+                    items.push(render_pagination_button(
+                        prefix,
+                        &format!("ellipsis-{}-{number}", prior + 1),
+                        "More pages",
+                        &action,
+                        options,
+                        true,
+                        false,
+                    ));
+                }
+                items.push(render_pagination_button(
+                    prefix,
+                    &format!("page-{number}"),
+                    &number.to_string(),
+                    &action,
+                    options,
+                    number != page,
+                    number == page,
+                ));
+                prior = number;
+            }
+        }
+        items.push(render_pagination_button(
+            prefix,
+            "next",
+            "Next",
+            &action,
+            options,
+            page < total,
+            false,
+        ));
+
+        let mut group = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), String::from(prefix).into()),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("spacing".into(), "4".into()),
+                ("class".into(), "example-wrap".into()),
+            ],
+            false,
+        );
+        group.children = items;
+        group
     }
 
     /// Render a bounded window of numbered page controls and adjacent actions.
@@ -165,6 +453,87 @@ impl Pagination {
         ]);
         group
     }
+}
+
+fn render_pagination_button(
+    prefix: &str,
+    suffix: &str,
+    label: &str,
+    action: &Cow<'static, str>,
+    options: &PaginationOptions,
+    available: bool,
+    selected: bool,
+) -> Html {
+    let size = options.size.button_size();
+    let compact = options.compact;
+    let enabled = options.enabled;
+    let id = format!("{prefix}-{suffix}");
+    let button = Button::new(id.clone(), String::from(label), action.clone())
+        .with_value(id.clone())
+        .with_selected(selected)
+        .with_utility_classes(if selected {
+            "pagination-page input-gallery-page input-gallery-current"
+        } else {
+            "pagination-page input-gallery-page"
+        });
+    let icon = match label {
+        "Previous" => Some(("chevron-left", "ChevronLeft")),
+        "Next" => Some(("chevron-right", "ChevronRight")),
+        "More pages" => Some(("ellipsis", "Ellipsis")),
+        _ => None,
+    };
+    if let Some((asset, description)) = icon {
+        let mut symbol = Icon::new(format!("{id}-icon"), description).render(format!(
+            "{}{asset}{}",
+            options.icon_prefix, options.icon_suffix
+        ));
+        for key in ["height", "width"] {
+            symbol.attributes.push((key.into(), "16".into()));
+        }
+        let face = match label {
+            "Previous" if !compact => {
+                let mut row = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("axis".into(), "horizontal".into()),
+                        ("spacing".into(), "8".into()),
+                        ("align".into(), "center".into()),
+                    ],
+                    false,
+                );
+                row.children.extend([symbol, text("Previous".into())]);
+                row
+            }
+            "Next" if !compact => {
+                let mut row = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("axis".into(), "horizontal".into()),
+                        ("spacing".into(), "8".into()),
+                        ("align".into(), "center".into()),
+                    ],
+                    false,
+                );
+                row.children.extend([text("Next".into()), symbol]);
+                row
+            }
+            _ => symbol,
+        };
+        let mut layout = button.render_with_content(face, enabled && available);
+        layout.children[0]
+            .attributes
+            .push(("height".into(), size.into()));
+        if compact || label == "More pages" {
+            layout.children[0]
+                .attributes
+                .push(("width".into(), size.into()));
+        }
+        return layout;
+    }
+    let mut view = button.render(enabled && available);
+    view.attributes.push(("height".into(), size.into()));
+    view.attributes.push(("width".into(), size.into()));
+    view
 }
 
 #[derive(Clone, Debug)]

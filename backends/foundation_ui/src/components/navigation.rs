@@ -14,7 +14,7 @@ use core::{
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{Button, Slider, Tab};
+use super::{visuals::Icon, Button, Slider, Tab};
 use crate::shared::{
     layout::{
         GRID_CELL_DROP_CLASS, GRID_TILE_DRAG_CLASS, RESIZABLE_FIXED_PANE_CLASS,
@@ -45,6 +45,16 @@ fn axis(view: &mut Html, value: &'static str) {
     view.attributes.push(("axis".into(), value.into()));
 }
 
+/// Placement of a disclosure trigger relative to its content region.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum CollapsibleTriggerPlacement {
+    /// Place the trigger above the content region.
+    #[default]
+    Top,
+    /// Place the trigger below the content region.
+    Bottom,
+}
+
 /// A named disclosure with a separate trigger and content region.
 #[derive(Clone, Debug)]
 pub struct Collapsible {
@@ -52,6 +62,14 @@ pub struct Collapsible {
     panel: Cow<'static, str>,
     trigger: Button,
     retain_closed: bool,
+    disabled: bool,
+    container_class: Option<Cow<'static, str>>,
+    spacing: Option<Cow<'static, str>>,
+    trigger_placement: CollapsibleTriggerPlacement,
+    trigger_wrapper_class: Option<Cow<'static, str>>,
+    trigger_open_class: Option<Cow<'static, str>>,
+    trigger_closed_class: Option<Cow<'static, str>>,
+    trigger_tooltip: Option<HtmlText>,
 }
 
 impl Collapsible {
@@ -67,6 +85,14 @@ impl Collapsible {
             panel: panel.into(),
             trigger,
             retain_closed: false,
+            disabled: false,
+            container_class: None,
+            spacing: None,
+            trigger_placement: CollapsibleTriggerPlacement::Top,
+            trigger_wrapper_class: None,
+            trigger_open_class: None,
+            trigger_closed_class: None,
+            trigger_tooltip: None,
         }
     }
 
@@ -77,12 +103,207 @@ impl Collapsible {
         self
     }
 
+    /// Disable the disclosure trigger regardless of the enabled flag passed to render.
+    #[must_use]
+    pub const fn with_disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Set the utility classes on the root disclosure stack.
+    #[must_use]
+    pub fn with_container_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.container_class = Some(classes.into());
+        self
+    }
+
+    /// Set the vertical spacing between the disclosure header, summary, and content.
+    #[must_use]
+    pub fn with_spacing(mut self, spacing: impl Into<Cow<'static, str>>) -> Self {
+        self.spacing = Some(spacing.into());
+        self
+    }
+
+    /// Place the trigger above or below the expandable content.
+    #[must_use]
+    pub const fn with_trigger_placement(mut self, placement: CollapsibleTriggerPlacement) -> Self {
+        self.trigger_placement = placement;
+        self
+    }
+
+    /// Wrap the rendered trigger in a stack with the given utility classes.
+    #[must_use]
+    pub fn with_trigger_wrapper_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.trigger_wrapper_class = Some(classes.into());
+        self
+    }
+
+    /// Set separate utility classes for the open and closed trigger states.
+    #[must_use]
+    pub fn with_trigger_classes(
+        mut self,
+        open: impl Into<Cow<'static, str>>,
+        closed: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.trigger_open_class = Some(open.into());
+        self.trigger_closed_class = Some(closed.into());
+        self
+    }
+
+    /// Set the same utility classes for both open and closed trigger states.
+    #[must_use]
+    pub fn with_trigger_class(self, classes: impl Into<Cow<'static, str>>) -> Self {
+        let classes = classes.into();
+        self.with_trigger_classes(classes.clone(), classes)
+    }
+
+    /// Wrap the trigger in a hover tooltip container with the given caption.
+    #[must_use]
+    pub fn with_trigger_tooltip(mut self, tooltip: impl Into<HtmlText>) -> Self {
+        self.trigger_tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// Render a 12-pixel chevron that points down when open and right when closed.
+    #[must_use]
+    pub fn chevron(id: impl Into<Cow<'static, str>>, open: bool) -> Html {
+        collapsible_icon(id, if open { "chevron-down" } else { "chevron-right" })
+    }
+
+    /// Render a 12-pixel chevron that points up when open and down when closed.
+    #[must_use]
+    pub fn vertical_chevron(id: impl Into<Cow<'static, str>>, open: bool) -> Html {
+        collapsible_icon(id, if open { "chevron-up" } else { "chevron-down" })
+    }
+
+    /// Render the trigger button with a custom face, expanded state, and optional tooltip.
+    #[must_use]
+    pub fn render_trigger(&self, open: bool, enabled: bool, face: Html) -> Html {
+        let mut button = self.trigger.clone();
+        let classes = if open {
+            self.trigger_open_class.as_ref()
+        } else {
+            self.trigger_closed_class.as_ref()
+        };
+        if let Some(classes) = classes {
+            button = button.with_utility_classes(classes.clone());
+        }
+        let mut control = button.render_with_content(face, enabled && !self.disabled);
+        control.children[0]
+            .attributes
+            .push(("expanded".into(), if open { "true" } else { "false" }.into()));
+        if let Some(tooltip) = &self.trigger_tooltip {
+            let mut tip = Html::view_element(
+                "Text",
+                vec![("class".into(), "hover-tooltip att-tooltip".into())],
+                false,
+            );
+            tip.children.push(Html {
+                text: Some(tooltip.clone()),
+                ..Html::new()
+            });
+            let mut group =
+                Html::view_element("Stack", vec![("class".into(), "hover-group".into())], false);
+            group.children.extend([control, tip]);
+            group
+        } else {
+            control
+        }
+    }
+
+    /// Render a custom disclosure with a styled trigger face, header wrapper, optional summary,
+    /// and expandable content nodes.
+    #[must_use]
+    pub fn render_custom(
+        &self,
+        open: bool,
+        enabled: bool,
+        trigger_face: Html,
+        wrap_trigger: impl FnOnce(Html) -> Html,
+        summary: Option<Html>,
+        content: Vec<Html>,
+    ) -> Html {
+        let mut attributes = Vec::new();
+        if !self.name.is_empty() {
+            attributes.push(("id".into(), self.name.clone().into()));
+        }
+        let classes = self
+            .container_class
+            .clone()
+            .unwrap_or(Cow::Borrowed("collapsible"));
+        if !classes.is_empty() {
+            attributes.push(("class".into(), classes.into()));
+        }
+        if let Some(spacing) = &self.spacing {
+            attributes.push(("spacing".into(), spacing.clone().into()));
+        }
+        let mut view = Html::view_element("Stack", attributes, false);
+
+        let trigger = self.render_trigger(open, enabled, trigger_face);
+        let trigger = if let Some(wrapper_class) = &self.trigger_wrapper_class {
+            let mut wrapper = Html::view_element(
+                "Stack",
+                vec![("class".into(), wrapper_class.clone().into())],
+                false,
+            );
+            wrapper.children.push(trigger);
+            wrap_trigger(wrapper)
+        } else {
+            wrap_trigger(trigger)
+        };
+
+        let push_content = |target: &mut Html| {
+            if open {
+                target.children.extend(content);
+            } else if self.retain_closed {
+                let mut panel = node("Stack", self.panel.clone(), "collapsible-content");
+                panel.attributes.push(("hidden".into(), "true".into()));
+                panel.children.extend(content);
+                target.children.push(panel);
+            }
+        };
+
+        match self.trigger_placement {
+            CollapsibleTriggerPlacement::Top => {
+                view.children.push(trigger);
+                if let Some(summary) = summary {
+                    view.children.push(summary);
+                }
+                push_content(&mut view);
+            }
+            CollapsibleTriggerPlacement::Bottom => {
+                if let Some(summary) = summary {
+                    view.children.push(summary);
+                }
+                push_content(&mut view);
+                view.children.push(trigger);
+            }
+        }
+        view
+    }
+
+    /// Render a disclosure whose trigger uses a custom face directly above its content.
+    #[must_use]
+    pub fn render_with_face(
+        &self,
+        open: bool,
+        enabled: bool,
+        trigger_face: Html,
+        content: Vec<Html>,
+    ) -> Html {
+        self.render_custom(open, enabled, trigger_face, |trigger| trigger, None, content)
+    }
+
     /// Render the trigger and its available content.
     #[must_use]
     pub fn render(&self, open: bool, enabled: bool, content: Html) -> Html {
         let mut view = node("Stack", self.name.clone(), "collapsible");
-        view.children
-            .push(self.trigger.clone().with_selected(open).render(enabled));
+        view.children.push(
+            self.trigger
+                .clone()
+                .with_selected(open)
+                .render(enabled && !self.disabled),
+        );
         if open || self.retain_closed {
             let mut panel = node("Stack", self.panel.clone(), "collapsible-content");
             panel
@@ -95,12 +316,97 @@ impl Collapsible {
     }
 }
 
+fn collapsible_icon(id: impl Into<Cow<'static, str>>, asset: &'static str) -> Html {
+    let mut node = Icon::new(id, "")
+        .with_utility_classes("icon-tint co-muted")
+        .render(asset);
+    for key in ["width", "height"] {
+        node.attributes.push((key.into(), "12".into()));
+    }
+    node
+}
+
+/// The visual size variant for an accordion header and body.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AccordionSize {
+    /// Compact extra-small spacing.
+    XSmall,
+    /// Small spacing.
+    Small,
+    /// Default medium spacing.
+    #[default]
+    Medium,
+    /// Large spacing.
+    Large,
+    /// Custom styled spacing used for framed icon-tile groups.
+    Custom,
+}
+
+impl AccordionSize {
+    /// Return the class and display suffix for this size.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::XSmall => "XSmall",
+            Self::Small => "Small",
+            Self::Medium => "Medium",
+            Self::Large => "Large",
+            Self::Custom => "Custom",
+        }
+    }
+
+    /// Parse a standard size name without regard to case.
+    #[must_use]
+    pub fn from_label(label: &str) -> Option<Self> {
+        if label.eq_ignore_ascii_case("xsmall") {
+            Some(Self::XSmall)
+        } else if label.eq_ignore_ascii_case("small") {
+            Some(Self::Small)
+        } else if label.eq_ignore_ascii_case("medium") {
+            Some(Self::Medium)
+        } else if label.eq_ignore_ascii_case("large") {
+            Some(Self::Large)
+        } else if label.eq_ignore_ascii_case("custom") {
+            Some(Self::Custom)
+        } else {
+            None
+        }
+    }
+}
+
+/// The outer container border style for a structured accordion.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AccordionStyle {
+    /// Render items without an outer border.
+    #[default]
+    Plain,
+    /// Render items inside a bordered container.
+    Bordered,
+    /// Render items inside an outer rim and inner bordered container.
+    Framed,
+}
+
+#[derive(Clone, Debug)]
+enum AccordionItemKind {
+    Disclosure {
+        disclosure: Collapsible,
+        content: Html,
+    },
+    Section {
+        trigger: Button,
+        title: HtmlText,
+        icon: Option<Cow<'static, str>>,
+        badge: Option<Html>,
+        answer: Option<HtmlText>,
+        content: Vec<Html>,
+    },
+}
+
 /// An accordion row with its action, content and availability.
 #[derive(Clone, Debug)]
 pub struct AccordionItem {
     key: Cow<'static, str>,
-    disclosure: Collapsible,
-    content: Html,
+    kind: AccordionItemKind,
     enabled: bool,
 }
 
@@ -110,8 +416,31 @@ impl AccordionItem {
     pub fn new(key: impl Into<Cow<'static, str>>, disclosure: Collapsible, content: Html) -> Self {
         Self {
             key: key.into(),
-            disclosure,
-            content,
+            kind: AccordionItemKind::Disclosure {
+                disclosure,
+                content,
+            },
+            enabled: true,
+        }
+    }
+
+    /// Create a structured accordion section with a named trigger button and visible title.
+    #[must_use]
+    pub fn section(
+        key: impl Into<Cow<'static, str>>,
+        trigger: Button,
+        title: impl Into<HtmlText>,
+    ) -> Self {
+        Self {
+            key: key.into(),
+            kind: AccordionItemKind::Section {
+                trigger,
+                title: title.into(),
+                icon: None,
+                badge: None,
+                answer: None,
+                content: Vec::new(),
+            },
             enabled: true,
         }
     }
@@ -122,6 +451,57 @@ impl AccordionItem {
         self.enabled = enabled;
         self
     }
+
+    /// Attach a leading icon asset name to a structured accordion section.
+    #[must_use]
+    pub fn with_icon(mut self, asset: impl Into<Cow<'static, str>>) -> Self {
+        if let AccordionItemKind::Section { icon, .. } = &mut self.kind {
+            let asset = asset.into();
+            *icon = (!asset.is_empty()).then_some(asset);
+        }
+        self
+    }
+
+    /// Attach an inline badge next to the title of a structured accordion section.
+    #[must_use]
+    pub fn with_badge(mut self, badge_node: Html) -> Self {
+        if let AccordionItemKind::Section { badge, .. } = &mut self.kind {
+            *badge = Some(badge_node);
+        }
+        self
+    }
+
+    /// Set the text answer rendered inside the expandable panel of a structured section.
+    #[must_use]
+    pub fn with_answer(mut self, text: impl Into<HtmlText>) -> Self {
+        if let AccordionItemKind::Section { answer, .. } = &mut self.kind {
+            *answer = Some(text.into());
+        }
+        self
+    }
+
+    /// Append an extra content node inside the expandable panel of a structured section.
+    #[must_use]
+    pub fn with_content(mut self, node: Html) -> Self {
+        if let AccordionItemKind::Section { content, .. } = &mut self.kind {
+            content.push(node);
+        }
+        self
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct AccordionTone {
+    bold_titles: bool,
+    muted_answers: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum AccordionIconDisplay {
+    #[default]
+    Hidden,
+    Plain,
+    Tiled,
 }
 
 /// An accordion with either single or multiple expansion.
@@ -130,6 +510,13 @@ pub struct Accordion {
     name: Cow<'static, str>,
     multiple: bool,
     open: BTreeSet<Cow<'static, str>>,
+    disabled: bool,
+    size: AccordionSize,
+    style: AccordionStyle,
+    icon_display: AccordionIconDisplay,
+    tone: AccordionTone,
+    icon_prefix: Cow<'static, str>,
+    icon_suffix: Cow<'static, str>,
 }
 
 impl Accordion {
@@ -140,11 +527,122 @@ impl Accordion {
             name: name.into(),
             multiple,
             open: BTreeSet::new(),
+            disabled: false,
+            size: AccordionSize::Medium,
+            style: AccordionStyle::Plain,
+            icon_display: AccordionIconDisplay::Hidden,
+            tone: AccordionTone::default(),
+            icon_prefix: Cow::Borrowed(""),
+            icon_suffix: Cow::Borrowed(""),
         }
+    }
+
+    /// Set the size variant for structured accordion rows.
+    #[must_use]
+    pub const fn with_size(mut self, size: AccordionSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Update the size variant in place.
+    pub fn set_size(&mut self, size: AccordionSize) {
+        self.size = size;
+    }
+
+    /// Return the current size variant.
+    #[must_use]
+    pub const fn size(&self) -> AccordionSize {
+        self.size
+    }
+
+    /// Set the outer border style for structured accordion rows.
+    #[must_use]
+    pub const fn with_style(mut self, style: AccordionStyle) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// Disable all rows in the accordion when `disabled` is true.
+    #[must_use]
+    pub const fn with_disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Update the group disabled flag in place.
+    pub fn set_disabled(&mut self, disabled: bool) {
+        self.disabled = disabled;
+    }
+
+    /// Return whether all rows are disabled.
+    #[must_use]
+    pub const fn is_disabled(&self) -> bool {
+        self.disabled
+    }
+
+    /// Show leading icons on structured rows that define an icon asset.
+    #[must_use]
+    pub const fn with_icons(mut self, show: bool) -> Self {
+        self.icon_display = if show {
+            match self.icon_display {
+                AccordionIconDisplay::Tiled => AccordionIconDisplay::Tiled,
+                AccordionIconDisplay::Hidden | AccordionIconDisplay::Plain => {
+                    AccordionIconDisplay::Plain
+                }
+            }
+        } else {
+            AccordionIconDisplay::Hidden
+        };
+        self
+    }
+
+    /// Wrap leading icons inside square icon tiles.
+    #[must_use]
+    pub const fn with_icon_tiles(mut self, tiles: bool) -> Self {
+        self.icon_display = if tiles {
+            AccordionIconDisplay::Tiled
+        } else {
+            match self.icon_display {
+                AccordionIconDisplay::Hidden => AccordionIconDisplay::Hidden,
+                AccordionIconDisplay::Plain | AccordionIconDisplay::Tiled => {
+                    AccordionIconDisplay::Plain
+                }
+            }
+        };
+        self
+    }
+
+    /// Use bold heading styles for enabled structured row titles.
+    #[must_use]
+    pub const fn with_bold_titles(mut self, bold: bool) -> Self {
+        self.tone.bold_titles = bold;
+        self
+    }
+
+    /// Render answer text in a muted tone inside structured row panels.
+    #[must_use]
+    pub const fn with_muted_answers(mut self, muted: bool) -> Self {
+        self.tone.muted_answers = muted;
+        self
+    }
+
+    /// Set a prefix and suffix applied to icon asset keys, such as `"/explorer-media/"` and `".svg"`.
+    #[must_use]
+    pub fn with_icon_assets(
+        mut self,
+        prefix: impl Into<Cow<'static, str>>,
+        suffix: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.icon_prefix = prefix.into();
+        self.icon_suffix = suffix.into();
+        self
     }
 
     /// Toggle an available row and report whether its expansion changed.
     pub fn toggle(&mut self, items: &[AccordionItem], key: &str) -> bool {
+        if self.disabled {
+            return false;
+        }
         let Some(item) = items.iter().find(|item| item.key == key && item.enabled) else {
             return false;
         };
@@ -177,16 +675,270 @@ impl Accordion {
     /// Render the provided items in order with their current expansion.
     #[must_use]
     pub fn render(&self, items: &[AccordionItem]) -> Html {
+        let structured = items
+            .iter()
+            .any(|item| matches!(item.kind, AccordionItemKind::Section { .. }));
+        if !structured {
+            return self.render_disclosures(items);
+        }
+
+        let mut rows = Vec::new();
+        for item in items {
+            if !rows.is_empty() {
+                rows.push(Html::view_element(
+                    "Stack",
+                    vec![("class".into(), "accordion-divider".into())],
+                    false,
+                ));
+            }
+            let open = self.open.contains(&item.key);
+            let enabled = item.enabled && !self.disabled;
+            match &item.kind {
+                AccordionItemKind::Disclosure {
+                    disclosure,
+                    content,
+                } => rows.push(disclosure.render(open, enabled, content.clone())),
+                AccordionItemKind::Section {
+                    trigger,
+                    title,
+                    icon,
+                    badge,
+                    answer,
+                    content,
+                } => {
+                    rows.push(self.render_section_header(
+                        trigger,
+                        title,
+                        icon.as_deref(),
+                        badge.as_ref(),
+                        open,
+                        enabled,
+                    ));
+                    rows.push(self.render_section_body(
+                        trigger.name(),
+                        answer.as_ref(),
+                        content,
+                        open,
+                    ));
+                }
+            }
+        }
+        self.wrap_styled_rows(rows)
+    }
+
+    fn render_disclosures(&self, items: &[AccordionItem]) -> Html {
         let mut view = node("Stack", self.name.clone(), "accordion");
-        view.children.extend(items.iter().map(|item| {
-            item.disclosure.render(
+        view.children.extend(items.iter().filter_map(|item| {
+            let AccordionItemKind::Disclosure {
+                disclosure,
+                content,
+            } = &item.kind
+            else {
+                return None;
+            };
+            Some(disclosure.render(
                 self.open.contains(&item.key),
-                item.enabled,
-                item.content.clone(),
-            )
+                item.enabled && !self.disabled,
+                content.clone(),
+            ))
         }));
         view
     }
+
+    fn render_section_header(
+        &self,
+        trigger: &Button,
+        title: &HtmlText,
+        icon: Option<&str>,
+        badge: Option<&Html>,
+        open: bool,
+        enabled: bool,
+    ) -> Html {
+        let id = trigger.name();
+        let size = self.size.as_str();
+        let leading = match (self.icon_display, icon) {
+            (AccordionIconDisplay::Hidden, _) | (_, None) => None,
+            (AccordionIconDisplay::Plain, Some(asset)) => Some(accordion_glyph(
+                alloc::format!("{id}-icon"),
+                asset,
+                &self.icon_prefix,
+                &self.icon_suffix,
+                false,
+            )),
+            (AccordionIconDisplay::Tiled, Some(asset)) => {
+                let glyph = accordion_glyph(
+                    alloc::format!("{id}-icon"),
+                    asset,
+                    &self.icon_prefix,
+                    &self.icon_suffix,
+                    false,
+                );
+                let mut tile = node("Stack", alloc::format!("{id}-tile").into(), "accordion-tile");
+                tile.attributes.push(("align".into(), "center".into()));
+                tile.children.push(glyph);
+                Some(tile)
+            }
+        };
+        let trailing = enabled.then(|| {
+            accordion_glyph(
+                alloc::format!("{id}-chevron"),
+                if open { "chevron-up" } else { "chevron-down" },
+                &self.icon_prefix,
+                &self.icon_suffix,
+                true,
+            )
+        });
+        let title_class = if !enabled {
+            "accordion-heading accordion-muted"
+        } else if self.tone.bold_titles {
+            "accordion-heading accordion-bold"
+        } else {
+            "accordion-heading"
+        };
+        let mut title_node = node("Text", alloc::format!("{id}-title").into(), title_class);
+        title_node.children.push(Html {
+            text: Some(title.clone()),
+            ..Html::new()
+        });
+        let mut face = Html::view_element(
+            "Stack",
+            vec![
+                ("class".into(), "accordion-face".into()),
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), "8".into()),
+            ],
+            false,
+        );
+        if let Some(leading) = leading {
+            face.children.push(leading);
+        }
+        face.children.push(title_node);
+        if let Some(badge) = badge {
+            face.children.push(badge.clone());
+        }
+        face.children.push(Html::view_element(
+            "Stack",
+            vec![("class".into(), "accordion-grow".into())],
+            false,
+        ));
+        if let Some(trailing) = trailing {
+            face.children.push(trailing);
+        }
+
+        let mut header = trigger
+            .clone()
+            .with_utility_classes(alloc::format!("accordion-header accordion-header-{size}"))
+            .render_with_content(face, enabled);
+        header.children[0]
+            .attributes
+            .push(("expanded".into(), if open { "true" } else { "false" }.into()));
+        header
+    }
+
+    fn render_section_body(
+        &self,
+        id: &str,
+        answer: Option<&HtmlText>,
+        content: &[Html],
+        open: bool,
+    ) -> Html {
+        let body_id = alloc::format!("{id}-body");
+        if !open {
+            return Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), body_id.into()),
+                    ("class".into(), "accordion-slide accordion-closed".into()),
+                    ("spacing".into(), "0".into()),
+                ],
+                false,
+            );
+        }
+        let body_class = alloc::format!(
+            "accordion-slide accordion-open accordion-wide accordion-body-{}",
+            self.size.as_str()
+        );
+        let mut body = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), body_id.into()),
+                ("class".into(), body_class.into()),
+                ("spacing".into(), "12".into()),
+            ],
+            false,
+        );
+        if let Some(answer) = answer {
+            let answer_class = if self.tone.muted_answers {
+                "accordion-answer accordion-muted"
+            } else {
+                "accordion-answer"
+            };
+            let mut answer_node = node("Text", alloc::format!("{id}-answer").into(), answer_class);
+            answer_node.children.push(Html {
+                text: Some(answer.clone()),
+                ..Html::new()
+            });
+            body.children.push(answer_node);
+        }
+        body.children.extend(content.iter().cloned());
+        body
+    }
+
+    fn wrap_styled_rows(&self, rows: Vec<Html>) -> Html {
+        match self.style {
+            AccordionStyle::Plain => {
+                let mut view = node("Stack", self.name.clone(), "accordion-group");
+                view.attributes.push(("spacing".into(), "0".into()));
+                view.children = rows;
+                view
+            }
+            AccordionStyle::Bordered => {
+                let mut view = node(
+                    "Stack",
+                    self.name.clone(),
+                    "accordion-group accordion-border",
+                );
+                view.attributes.push(("spacing".into(), "0".into()));
+                view.children = rows;
+                view
+            }
+            AccordionStyle::Framed => {
+                let mut inner = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("class".into(), "accordion-wide accordion-border".into()),
+                        ("spacing".into(), "0".into()),
+                    ],
+                    false,
+                );
+                inner.children = rows;
+                let mut outer = node("Stack", self.name.clone(), "accordion-group accordion-rim");
+                outer.attributes.push(("spacing".into(), "0".into()));
+                outer.children.push(inner);
+                outer
+            }
+        }
+    }
+}
+
+fn accordion_glyph(
+    id: String,
+    key: &str,
+    prefix: &str,
+    suffix: &str,
+    chevron: bool,
+) -> Html {
+    let path = alloc::format!("{prefix}{key}{suffix}");
+    let class = if chevron {
+        "icon-tint accordion-glyph accordion-muted accordion-chevron"
+    } else {
+        "icon-tint accordion-glyph accordion-muted"
+    };
+    let mut icon = Icon::new(id, "").with_utility_classes(class).render(path);
+    for dimension in ["width", "height"] {
+        icon.attributes.push((dimension.into(), "16".into()));
+    }
+    icon
 }
 
 /// A route or a plain location in a breadcrumb.
