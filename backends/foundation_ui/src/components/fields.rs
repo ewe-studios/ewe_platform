@@ -6,12 +6,16 @@ pub use color_select::{
     ColorCardLabels, ColorChannels, ColorPalette, ColorPickerChannelLabels, ColorPickerPanelConfig,
     ColorPickerSize, ColorPickerTab, ColorSelect, ColorSelectOptions, ColorSwatch, ColorSwatchRow,
 };
+pub use month::{
+    CalendarMonth, CalendarMonthSection, CalendarMonthStyle, CalendarNavigation, CalendarView,
+};
 
 use alloc::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet},
     format,
     string::{String, ToString},
+    vec,
     vec::Vec,
 };
 use core::{fmt, num::NonZeroUsize, str::FromStr};
@@ -303,6 +307,103 @@ enum PendingDate {
     Complete(DateRange),
 }
 
+/// Visual size presets for a `DatePicker` opener control.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DatePickerSize {
+    /// Extra-small opener control.
+    XSmall,
+    /// Small opener control.
+    Small,
+    /// Default medium opener control.
+    #[default]
+    Medium,
+    /// Large opener control.
+    Large,
+}
+
+impl DatePickerSize {
+    /// All picker sizes in ascending order.
+    pub const ALL: [Self; 4] = [Self::XSmall, Self::Small, Self::Medium, Self::Large];
+
+    /// Return the stable string key for this size.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::XSmall => "xsmall",
+            Self::Small => "small",
+            Self::Medium => "medium",
+            Self::Large => "large",
+        }
+    }
+
+    /// Return the English display label for this size.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::XSmall => "XSmall",
+            Self::Small => "Small",
+            Self::Medium => "Medium",
+            Self::Large => "Large",
+        }
+    }
+
+    /// Return the utility class for this picker size.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "explorer-date-picker-xsmall",
+            Self::Small => "explorer-date-picker-small",
+            Self::Medium => "explorer-date-picker-medium",
+            Self::Large => "explorer-date-picker-large",
+        }
+    }
+
+    /// Parse a picker size from its string key.
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "xsmall" => Some(Self::XSmall),
+            "small" => Some(Self::Small),
+            "medium" => Some(Self::Medium),
+            "large" => Some(Self::Large),
+            _ => None,
+        }
+    }
+}
+
+/// A named relative-day preset for quick `DatePicker` selection.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DatePickerPreset {
+    /// Action value sent when the user activates this preset.
+    pub value: Cow<'static, str>,
+    /// Visible and accessible label for the preset button.
+    pub label: HtmlText,
+    /// Number of days before the reference date.
+    pub days: u16,
+}
+
+impl DatePickerPreset {
+    /// Create a preset with an explicit action value, label, and lookback day count.
+    #[must_use]
+    pub fn new(
+        value: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        days: u16,
+    ) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+            days,
+        }
+    }
+
+    /// Create a `"last-<days>"` preset for the supplied day offset.
+    #[must_use]
+    pub fn last_days(days: u16, label: impl Into<HtmlText>) -> Self {
+        Self::new(format!("last-{days}"), label, days)
+    }
+}
+
 /// Visible and accessible labels for the date picker commands.
 #[derive(Clone, Debug)]
 pub struct DatePickerLabels {
@@ -314,6 +415,12 @@ pub struct DatePickerLabels {
     pub cancel: HtmlText,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DatePickerMode {
+    Single,
+    Range,
+}
+
 /// A named date or date-range field with explicit confirmation.
 #[derive(Clone, Debug)]
 pub struct DatePicker {
@@ -321,12 +428,17 @@ pub struct DatePicker {
     label: HtmlText,
     action: Cow<'static, str>,
     allowed: AllowedDates,
-    range: bool,
+    mode: DatePickerMode,
     open: bool,
     current: Option<DateRange>,
     pending: PendingDate,
     invalid_draft: bool,
     draft: String,
+    opener_classes: Option<Cow<'static, str>>,
+    modal_classes: Option<Cow<'static, str>>,
+    modal_width: Option<Cow<'static, str>>,
+    presets: Vec<DatePickerPreset>,
+    clearable: bool,
 }
 
 impl DatePicker {
@@ -336,6 +448,8 @@ impl DatePicker {
     pub const CONFIRM: &'static str = "confirm";
     /// Activation value that discards the current draft.
     pub const CANCEL: &'static str = "cancel";
+    /// Activation value that clears the committed selection.
+    pub const CLEAR: &'static str = "clear";
 
     /// Create a field for one date.
     #[must_use]
@@ -349,12 +463,17 @@ impl DatePicker {
             label: label.into(),
             action: action.into(),
             allowed: AllowedDates::default(),
-            range: false,
+            mode: DatePickerMode::Single,
             open: false,
             current: None,
             pending: PendingDate::Empty,
             invalid_draft: false,
             draft: String::new(),
+            opener_classes: None,
+            modal_classes: None,
+            modal_width: None,
+            presets: Vec::new(),
+            clearable: false,
         }
     }
 
@@ -366,7 +485,7 @@ impl DatePicker {
         action: impl Into<Cow<'static, str>>,
     ) -> Self {
         Self {
-            range: true,
+            mode: DatePickerMode::Range,
             ..Self::date(name, label, action)
         }
     }
@@ -383,6 +502,104 @@ impl DatePicker {
     pub fn with_disabled(mut self, dates: impl IntoIterator<Item = CalendarDate>) -> Self {
         self.allowed.disabled.extend(dates);
         self
+    }
+
+    /// Set utility classes applied to the picker opener button.
+    #[must_use]
+    pub fn with_opener_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.opener_classes = Some(classes.into());
+        self
+    }
+
+    /// Apply a preset size class to the picker opener button.
+    #[must_use]
+    pub fn with_size(self, size: DatePickerSize) -> Self {
+        let class = size.class();
+        let classes = match &self.opener_classes {
+            Some(existing) if !existing.is_empty() => Cow::Owned(format!("{existing} {class}")),
+            _ => Cow::Borrowed(class),
+        };
+        self.with_opener_classes(classes)
+    }
+
+    /// Set utility classes applied to the picker modal element.
+    #[must_use]
+    pub fn with_modal_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.modal_classes = Some(classes.into());
+        self
+    }
+
+    /// Set an explicit width attribute on the picker modal element.
+    #[must_use]
+    pub fn with_modal_width(mut self, width: impl Into<Cow<'static, str>>) -> Self {
+        self.modal_width = Some(width.into());
+        self
+    }
+
+    /// Configure quick-selection presets for this picker.
+    #[must_use]
+    pub fn with_presets(mut self, presets: impl IntoIterator<Item = DatePickerPreset>) -> Self {
+        self.presets = presets.into_iter().collect();
+        self
+    }
+
+    /// Enable or disable the clear action for committed selections.
+    #[must_use]
+    pub const fn with_clearable(mut self, clearable: bool) -> Self {
+        self.clearable = clearable;
+        self
+    }
+
+    /// Return the configured quick-selection presets.
+    #[must_use]
+    pub fn presets(&self) -> &[DatePickerPreset] {
+        &self.presets
+    }
+
+    /// Return whether clearing committed selections is enabled.
+    #[must_use]
+    pub const fn is_clearable(&self) -> bool {
+        self.clearable
+    }
+
+    /// Clear any committed selection and draft, returning `true` if state changed.
+    pub fn clear(&mut self) -> bool {
+        let changed = self.current.is_some()
+            || self.open
+            || self.pending != PendingDate::Empty
+            || self.invalid_draft
+            || !self.draft.is_empty();
+        self.current = None;
+        self.open = false;
+        self.pending = PendingDate::Empty;
+        self.invalid_draft = false;
+        self.draft.clear();
+        changed
+    }
+
+    /// Commit the named preset relative to `anchor` when its dates are allowed.
+    pub fn apply_preset(&mut self, value: &str, anchor: CalendarDate) -> bool {
+        let Some(preset) = self.presets.iter().find(|preset| preset.value == value) else {
+            return false;
+        };
+        let Some(start) = anchor.shift_days_by(-i32::from(preset.days)) else {
+            return false;
+        };
+        let is_range = self.mode == DatePickerMode::Range;
+        if !self.allowed.accepts(start) || (is_range && !self.allowed.accepts(anchor)) {
+            return false;
+        }
+        let selection = if is_range {
+            DateRange::new(start, anchor)
+        } else {
+            DateRange::new(start, start)
+        };
+        self.current = Some(selection);
+        self.open = false;
+        self.pending = PendingDate::Empty;
+        self.invalid_draft = false;
+        self.draft = selection.to_string();
+        true
     }
 
     /// Open the editor for this date field.
@@ -418,10 +635,12 @@ impl DatePicker {
             return false;
         }
         self.invalid_draft = false;
-        self.pending = match (self.range, self.pending) {
-            (false, _) => PendingDate::Complete(DateRange::new(date, date)),
-            (true, PendingDate::First(first)) => PendingDate::Complete(DateRange::new(first, date)),
-            (true, _) => PendingDate::First(date),
+        self.pending = match (self.mode, self.pending) {
+            (DatePickerMode::Single, _) => PendingDate::Complete(DateRange::new(date, date)),
+            (DatePickerMode::Range, PendingDate::First(first)) => {
+                PendingDate::Complete(DateRange::new(first, date))
+            }
+            (DatePickerMode::Range, _) => PendingDate::First(date),
         };
         self.draft = match self.pending {
             PendingDate::First(first) => first.to_string(),
@@ -479,6 +698,37 @@ impl DatePicker {
             .render(self.draft.clone())
     }
 
+    /// Render preset and clear buttons for this date picker.
+    #[must_use]
+    pub fn render_actions(&self, clear_label: impl Into<HtmlText>) -> Html {
+        let mut actions = Html::view_element(
+            "Stack",
+            vec![("class".into(), "explorer-date-picker-actions".into())],
+            false,
+        );
+        actions.children.extend(self.presets.iter().map(|preset| {
+            Button::new(
+                format!("{}-{}", self.name, preset.value),
+                preset.label.clone(),
+                self.action.clone(),
+            )
+            .with_value(preset.value.clone())
+            .render(true)
+        }));
+        if self.clearable {
+            actions.children.push(
+                Button::new(
+                    format!("{}-clear", self.name),
+                    clear_label,
+                    self.action.clone(),
+                )
+                .with_value(Self::CLEAR)
+                .render(self.current.is_some()),
+            );
+        }
+        actions
+    }
+
     /// Render a named editor with the supplied calendar days and translated labels.
     ///
     /// The action receives a command value, a selected date, or the submitted field text.
@@ -488,14 +738,57 @@ impl DatePicker {
         labels: DatePickerLabels,
         days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
     ) -> Html {
+        self.render_picker_with(labels, || self.render_days(days))
+    }
+
+    /// Render a named editor with styled month grids and configured modal styling.
+    #[must_use]
+    pub fn render_picker_months(
+        &self,
+        labels: DatePickerLabels,
+        weekdays: &[HtmlText; 7],
+        sections: &[CalendarMonthSection],
+        style: &CalendarMonthStyle,
+    ) -> Html {
+        self.render_picker_months_with(labels, weekdays, sections, style, |title, day| {
+            format!("{title}, day {day}").into()
+        })
+    }
+
+    /// Render a named editor with styled month grids and a custom day accessibility-label formatter.
+    #[must_use]
+    pub fn render_picker_months_with(
+        &self,
+        labels: DatePickerLabels,
+        weekdays: &[HtmlText; 7],
+        sections: &[CalendarMonthSection],
+        style: &CalendarMonthStyle,
+        format_day: impl Fn(&str, u8) -> HtmlText,
+    ) -> Html {
+        self.render_picker_with(labels, || {
+            self.open.then(|| {
+                self.calendar_for_picker()
+                    .render_month_grid_with(weekdays, sections, style, &format_day)
+            })
+        })
+    }
+
+    fn render_picker_with(
+        &self,
+        labels: DatePickerLabels,
+        calendar: impl FnOnce() -> Option<Html>,
+    ) -> Html {
         let mut picker = named("Stack", format!("{}-picker", self.name), None);
         let mut opener = Button::new(
             format!("{}-open", self.name),
             labels.open,
             self.action.clone(),
         )
-        .with_value(Self::OPEN)
-        .render(true);
+        .with_value(Self::OPEN);
+        if let Some(classes) = &self.opener_classes {
+            opener = opener.with_utility_classes(classes.clone());
+        }
+        let mut opener = opener.render(true);
         opener.attributes.push((
             "expanded".into(),
             if self.open { "true" } else { "false" }.into(),
@@ -510,7 +803,7 @@ impl DatePicker {
 
         let mut content = Html::view_element("Stack", Vec::new(), false);
         content.children.push(self.render());
-        content.children.extend(self.render_days(days));
+        content.children.extend(calendar());
         let confirmation = matches!(self.pending, PendingDate::Complete(_)) && !self.invalid_draft;
         content.children.push(
             Button::new(
@@ -537,8 +830,14 @@ impl DatePicker {
         cancel.children.push(label);
         content.children.push(cancel);
 
-        let dialog = Dialog::new(format!("{}-dialog", self.name), self.label.clone());
-        picker.children.push(dialog.render(content));
+        let mut modal = Dialog::new(format!("{}-dialog", self.name), self.label.clone()).render(content);
+        if let Some(classes) = &self.modal_classes {
+            modal.attributes.push(("class".into(), classes.clone().into()));
+        }
+        if let Some(width) = &self.modal_width {
+            modal.attributes.push(("width".into(), width.clone().into()));
+        }
+        picker.children.push(modal);
         picker
     }
 
@@ -548,24 +847,25 @@ impl DatePicker {
         &self,
         days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
     ) -> Option<Html> {
-        self.open.then(|| {
-            Calendar {
-                name: format!("{}-calendar", self.name).into(),
-                label: self.label.clone(),
-                action: self.action.clone(),
-                allowed: self.allowed.clone(),
-                range: self.range.then_some(self.pending),
-                today: None,
-                focus_date: None,
-                scoped_adjacent: false,
-                selected: match self.pending {
-                    PendingDate::Empty => None,
-                    PendingDate::First(date) => Some(date),
-                    PendingDate::Complete(range) => Some(range.end),
-                },
-            }
-            .render(days)
-        })
+        self.open.then(|| self.calendar_for_picker().render(days))
+    }
+
+    fn calendar_for_picker(&self) -> Calendar {
+        Calendar {
+            name: format!("{}-calendar", self.name).into(),
+            label: self.label.clone(),
+            action: self.action.clone(),
+            allowed: self.allowed.clone(),
+            range: (self.mode == DatePickerMode::Range).then_some(self.pending),
+            today: None,
+            focus_date: None,
+            scoped_adjacent: false,
+            selected: match self.pending {
+                PendingDate::Empty => None,
+                PendingDate::First(date) => Some(date),
+                PendingDate::Complete(range) => Some(range.end),
+            },
+        }
     }
 }
 

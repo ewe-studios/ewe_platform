@@ -268,23 +268,24 @@ fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html
         let title = foundation_i18n::text!(ctx, "Other Dialog");
         let heading = SheetTitle::new("dialog-other-title", title.clone()).render();
         let back = cancel::<SERVER>(BACK, foundation_i18n::text!(ctx, "Cancel"));
-        Dialog::new("dialog-other", title).render(foundation_ui_runtime::html! {
-            <Stack spacing="12">{heading}{back}</Stack>
-        })
+        Dialog::new("dialog-other", title).render_body("12", [heading, back])
     });
-    let content = foundation_ui_runtime::html! {
-        <Stack id="dialog-content" class="explorer-share-body" align="start" spacing="12">
-            {title}{body}
-            <Stack axis="horizontal" spacing="8">{close}{confirm}</Stack>
-            {other}
-        </Stack>
+    let footer = Dialog::footer("8", [close].into_iter().chain(confirm));
+    let mut sections = vec![body, footer];
+    sections.extend(other);
+    let dialog = match example {
+        Example::Padding => Dialog::new(MODAL, label).with_padding_class("explorer-dialog-padded"),
+        Example::Width => Dialog::new(MODAL, label).with_size_class("explorer-dialog-compact"),
+        _ => Dialog::new(MODAL, label).with_style_class("explorer-share-modal"),
     };
-    let style = match example {
-        Example::Padding => "explorer-dialog-padded",
-        Example::Width => "explorer-dialog-compact",
-        _ => "explorer-share-modal",
-    };
-    with_class(Dialog::new(MODAL, label).render(content), style)
+    dialog.render_sections(
+        "dialog-content",
+        "explorer-share-body",
+        "12",
+        title,
+        sections,
+        None,
+    )
 }
 
 fn dialog_slot<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {

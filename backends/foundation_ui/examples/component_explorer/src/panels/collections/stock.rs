@@ -4,31 +4,17 @@ use super::{
     row_action, Button, Html, HtmlText, MenuCommand, NonZeroU32, NonZeroUsize, VirtualListViewport,
 };
 use crate::table_export::Snapshot;
-use foundation_ui::components::collections::{DataColumn, DataTableWindow};
+use foundation_ui::components::collections::{
+    DataColumn, DataTableSelection, DataTableState, DataTableWindow,
+};
 use std::fmt::Write as _;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Selection {
-    #[default]
-    None,
-    Row(usize),
-    Column(usize),
-    Cell(usize, usize),
-}
 
 #[derive(Debug)]
 pub(super) struct Stocks {
     pub(super) data: Snapshot,
-    menu: Option<String>,
-    options: std::collections::BTreeSet<&'static str>,
+    table: DataTableState,
     size: &'static str,
     header: &'static str,
-    selection: Selection,
-    start: usize,
-    column: usize,
-    width: u32,
-    jump: bool,
-    context: usize,
 }
 
 const OPTIONS: [(&str, &str); 14] = [
@@ -80,20 +66,15 @@ impl Default for Stocks {
     fn default() -> Self {
         Self {
             data: Snapshot::default(),
-            menu: None,
-            options: [
-                "resize", "order", "sort", "column", "row", "cell", "fixed", "groups",
-            ]
-            .into_iter()
-            .collect(),
+            table: DataTableState::new()
+                .with_first_column(1)
+                .with_visible_column_count(4)
+                .with_pinned_column(44)
+                .with_flags([
+                    "resize", "order", "sort", "column", "row", "cell", "fixed", "groups",
+                ]),
             size: "medium",
             header: "default",
-            selection: Selection::None,
-            start: 0,
-            column: 1,
-            width: 80,
-            jump: false,
-            context: 1,
         }
     }
 }
@@ -108,8 +89,23 @@ fn count(n: usize) -> String {
 
 impl Stocks {
     pub(super) fn on(&self, option: &str) -> bool {
-        self.options.contains(option)
+        self.table.has_flag(option)
     }
+
+    fn map_extra_column(&self, position: usize) -> usize {
+        if position + 1 == self.data.columns() {
+            44
+        } else if position >= 44 {
+            position + 1
+        } else {
+            position
+        }
+    }
+
+    fn source_at(&self, position: usize) -> usize {
+        self.map_extra_column(self.table.source_column(position))
+    }
+
     fn height(&self) -> NonZeroU32 {
         NonZeroU32::new(match self.size {
             "48" => 48,
@@ -119,11 +115,6 @@ impl Stocks {
             _ => 34,
         })
         .unwrap()
-    }
-
-    fn reveal(&mut self, index: usize) {
-        self.start = index.min(self.data.rows.saturating_sub(1));
-        self.jump = true;
     }
 
     fn load(&mut self, end: usize) {
@@ -137,45 +128,45 @@ impl Stocks {
     }
 
     pub(super) fn viewport(&mut self, range: VirtualListViewport) -> bool {
-        if range.first() >= self.data.rows || self.start == range.first() {
+        if !self.table.update_viewport(self.data.rows, range) {
             return false;
         }
-        self.start = range.first();
-        self.jump = false;
         self.load(range.end());
         true
     }
 
     fn toggle(&mut self, flag: &str) -> bool {
         if flag == "clear" {
-            self.selection = Selection::None;
+            self.table.clear_selection();
             return true;
         }
         let Some(&(key, _)) = OPTIONS.iter().find(|(key, _)| *key == flag) else {
             return false;
         };
-        if !self.options.remove(key) {
-            self.options.insert(key);
-            if key == "refresh" {
-                self.data.revision = self.data.revision.wrapping_add(1);
-            }
+        let enabled = self.table.toggle_flag(key);
+        if key == "fixed" {
+            self.table.pin_column(44, enabled);
+        }
+        if enabled && key == "refresh" {
+            self.data.revision = self.data.revision.wrapping_add(1);
         }
         true
     }
 
     fn go(&mut self, target: &str) -> bool {
         match target {
-            "top" => self.reveal(0),
+            "top" => self.table.reveal_row(0, self.data.rows),
             "bottom" => {
                 let end = self.data.rows;
-                self.reveal(end - 1);
+                self.table.reveal_row(end - 1, end);
                 self.load(end);
             }
             "5-3" | "10-7" => {
                 let (row, col) = if target == "5-3" { (5, 3) } else { (10, 7) };
-                self.reveal(row);
-                self.column = col;
-                self.selection = Selection::Cell(self.data.key(row), self.data.source(col));
+                self.table.reveal_row(row, self.data.rows);
+                self.table.set_first_column(col);
+                self.table
+                    .select_cell(self.data.key(row), self.source_at(col));
             }
             _ => return false,
         }
@@ -189,125 +180,142 @@ impl Stocks {
         let index = self.data.position(key);
         match operation {
             "context" => {
-                self.context = key;
-                self.menu = Some("context".into());
+                self.table.set_context_row(key);
+                self.table.set_open_menu(Some("context".into()));
             }
             "up" | "down" => {
-                let next = if operation == "up" {
-                    index.checked_sub(1)
-                } else {
-                    (index + 1 < self.data.rows).then_some(index + 1)
-                };
-                let next = match next {
-                    Some(n) => n,
-                    None if self.on("loop") => {
-                        if operation == "up" {
-                            self.data.rows - 1
-                        } else {
-                            0
-                        }
-                    }
-                    None => return true,
-                };
-                self.reveal(next);
-                self.selection = Selection::Row(self.data.key(next));
+                self.table.step_row(
+                    index,
+                    operation == "down",
+                    self.data.rows,
+                    self.on("loop"),
+                    |pos| self.data.key(pos),
+                );
             }
-            "tap" => self.selection = Selection::Row(key),
+            "tap" => {
+                self.table.select_row(key);
+            }
             _ => return false,
         }
         true
     }
 
     pub(super) fn change(&mut self, operation: &str, command: &str) -> bool {
-        let previous = self.menu.take();
+        let previous = self.table.set_open_menu(None);
         match command {
             "size" | "header" | "rows" | "extra" | "options" | "go" => {
                 if previous.as_deref() != Some(command) {
-                    self.menu = Some(command.to_owned());
+                    self.table.set_open_menu(Some(command.to_owned()));
                 }
             }
-            "context-detail" => self.selection = Selection::Row(self.context),
-            "widen" if self.on("resize") => self.width = if self.width == 80 { 112 } else { 80 },
-            "move" if self.on("order") => self.data.swapped = !self.data.swapped,
+            "context-detail" => {
+                self.table.select_row(self.table.context_row());
+            }
+            "widen" if self.on("resize") => {
+                let default = NonZeroU32::new(80).unwrap();
+                let next = if self.table.column_width(1, default).get() == 80 {
+                    112
+                } else {
+                    80
+                };
+                self.table
+                    .set_column_width(1, NonZeroU32::new(next).unwrap());
+            }
+            "move" if self.on("order") => {
+                self.table.swap_columns(1, 2, self.data.columns());
+                self.data.swapped = self.table.source_column(1) == 2;
+            }
             "sort" if self.on("sort") => {
-                self.data.descending = !self.data.descending;
-                if let Selection::Row(key) | Selection::Cell(key, _) = self.selection {
-                    self.reveal(self.data.position(key));
+                self.table.toggle_sort(0);
+                self.data.descending = self.table.is_descending();
+                if let DataTableSelection::Row(key) | DataTableSelection::Cell(key, _) =
+                    self.table.selection()
+                {
+                    self.table
+                        .reveal_row(self.data.position(key), self.data.rows);
                 }
             }
             "column" if self.on("column") => {
-                self.selection = Selection::Column(self.data.source(self.column));
+                let source = self.source_at(self.table.first_column());
+                self.table.select_column(source);
             }
-            "next" => self.column = (self.column + 4).min(self.data.columns() - 4),
-            "previous" => self.column = self.column.saturating_sub(4).max(1),
+            "next" => {
+                self.table.page_columns(4, 1, self.data.columns());
+            }
+            "previous" => {
+                self.table.page_columns(-4, 1, self.data.columns());
+            }
             _ => {
                 let Some((menu, item)) = command.split_once('-') else {
                     return false;
                 };
-                match menu {
-                    "size" | "context" => {
-                        let Some(&(choice, _)) = SIZES.iter().find(|(k, _)| *k == item) else {
-                            return false;
-                        };
-                        self.size = choice;
-                    }
-                    "header" => {
-                        let Some(&(choice, _)) = HEIGHTS.iter().find(|(k, _)| *k == item) else {
-                            return false;
-                        };
-                        self.header = choice;
-                    }
-                    "rows" if COUNTS.iter().any(|(k, _)| *k == item) => {
-                        self.data.rows = item.parse().expect("Read a row choice");
-                        if matches!(self.selection,Selection::Row(k)|Selection::Cell(k,_) if k>self.data.rows)
-                        {
-                            self.selection = Selection::None;
-                        }
-                        let row = match self.selection {
-                            Selection::Row(k) | Selection::Cell(k, _) => self.data.position(k),
-                            _ => 0,
-                        };
-                        self.reveal(row);
-                    }
-                    "extra" if EXTRA.iter().any(|(k, _)| *k == item) => {
-                        self.data.extra = item.parse().expect("Read a column choice");
-                        self.column = self.column.min(self.data.columns() - 4);
-                        if matches!(self.selection,Selection::Column(c)|Selection::Cell(_,c) if c>=self.data.columns())
-                        {
-                            self.selection = Selection::None;
-                        }
-                    }
-                    "heading" if self.on("column") => {
-                        let Ok(col) = item.parse::<usize>() else {
-                            return false;
-                        };
-                        if col >= self.data.columns() {
-                            return false;
-                        }
-                        self.selection = Selection::Column(col);
-                    }
-                    "option" => return self.toggle(item),
-                    "go" => return self.go(item),
-                    "row" => {
-                        return item
-                            .parse()
-                            .is_ok_and(|key| self.select_row(operation, key))
-                    }
-                    "cell" if self.on("cell") => {
-                        let Some((key, col)) = item.split_once('-') else {
-                            return false;
-                        };
-                        let (Ok(key), Ok(col)) = (key.parse(), col.parse()) else {
-                            return false;
-                        };
-                        if !(1..=self.data.rows).contains(&key) || col >= self.data.columns() {
-                            return false;
-                        }
-                        self.selection = Selection::Cell(key, col);
-                    }
-                    _ => return false,
-                }
+                return self.change_menu(operation, menu, item);
             }
+        }
+        true
+    }
+
+    fn change_menu(&mut self, operation: &str, menu: &str, item: &str) -> bool {
+        match menu {
+            "size" | "context" => {
+                let Some(&(choice, _)) = SIZES.iter().find(|(k, _)| *k == item) else {
+                    return false;
+                };
+                self.size = choice;
+            }
+            "header" => {
+                let Some(&(choice, _)) = HEIGHTS.iter().find(|(k, _)| *k == item) else {
+                    return false;
+                };
+                self.header = choice;
+            }
+            "rows" if COUNTS.iter().any(|(k, _)| *k == item) => {
+                self.data.rows = item.parse().expect("Read a row choice");
+                self.table
+                    .clamp_selection(self.data.rows, self.data.columns());
+                let row = match self.table.selection() {
+                    DataTableSelection::Row(k) | DataTableSelection::Cell(k, _) => {
+                        self.data.position(k)
+                    }
+                    _ => 0,
+                };
+                self.table.reveal_row(row, self.data.rows);
+            }
+            "extra" if EXTRA.iter().any(|(k, _)| *k == item) => {
+                self.data.extra = item.parse().expect("Read a column choice");
+                self.table.clamp_columns(1, self.data.columns());
+                self.table
+                    .clamp_selection(self.data.rows, self.data.columns());
+            }
+            "heading" if self.on("column") => {
+                let Ok(col) = item.parse::<usize>() else {
+                    return false;
+                };
+                if col >= self.data.columns() {
+                    return false;
+                }
+                self.table.select_column(col);
+            }
+            "option" => return self.toggle(item),
+            "go" => return self.go(item),
+            "row" => {
+                return item
+                    .parse()
+                    .is_ok_and(|key| self.select_row(operation, key))
+            }
+            "cell" if self.on("cell") => {
+                let Some((key, col)) = item.split_once('-') else {
+                    return false;
+                };
+                let (Ok(key), Ok(col)) = (key.parse(), col.parse()) else {
+                    return false;
+                };
+                if !(1..=self.data.rows).contains(&key) || col >= self.data.columns() {
+                    return false;
+                }
+                self.table.select_cell(key, col);
+            }
+            _ => return false,
         }
         true
     }
@@ -326,7 +334,7 @@ fn button<const SERVER: bool>(name: impl Into<String>, label: impl Into<HtmlText
 
 impl Stocks {
     fn choices<const SERVER: bool>(&self) -> Vec<Html> {
-        let Some(menu) = self.menu.as_deref() else {
+        let Some(menu) = self.table.open_menu() else {
             return Vec::new();
         };
         let entry = |name: String, label: String| {
@@ -342,7 +350,10 @@ impl Stocks {
             choices.push(
                 entry(
                     "stock-context-detail".into(),
-                    format!("Selected Row: {}", self.data.position(self.context)),
+                    format!(
+                        "Selected Row: {}",
+                        self.data.position(self.table.context_row())
+                    ),
                 )
                 .render(),
             );
@@ -379,36 +390,31 @@ impl Stocks {
     }
 
     fn columns(&self) -> Vec<DataColumn> {
-        let mut indices = (self.column..(self.column + 4).min(self.data.columns()))
-            .map(|p| self.data.source(p))
-            .collect::<Vec<_>>();
-        if self.on("fixed") && !indices.contains(&44) {
-            indices.push(44);
-        }
-        indices
-            .into_iter()
-            .map(|source| DataColumn {
-                source,
-                width: NonZeroU32::new(match source {
-                    1 => self.width,
+        self.table.visible_columns(
+            self.data.columns(),
+            |pos| self.map_extra_column(pos),
+            |source| {
+                NonZeroU32::new(match source {
+                    1 => 80,
                     2 => 106,
                     _ => 78,
                 })
-                .unwrap(),
-            })
-            .collect()
+                .unwrap()
+            },
+        )
     }
 
     fn grid_row<const SERVER: bool>(&self, index: usize, cols: &[DataColumn]) -> Html {
         let key = self.data.key(index);
         let height = self.height();
+        let selection = self.table.selection();
         let mut cells = Vec::new();
         if self.on("row-header") {
             let position = (index + 1).to_string();
             cells.push(foundation_ui_runtime::html!{<Text id={format!("stock-index-{key}")} width="32">{position}</Text>});
         }
         let row = button::<SERVER>(format!("stock-row-{key}"), key.to_string())
-            .with_selected(self.selection == Selection::Row(key))
+            .with_selected(selection == DataTableSelection::Row(key))
             .with_utility_classes("data-table-row data-table-record context-trigger stock-compact");
         cells.push(
             DataColumn {
@@ -424,8 +430,8 @@ impl Stocks {
                 self.data.value(key, source),
             )
             .with_selected(
-                self.selection == Selection::Cell(key, source)
-                    || self.selection == Selection::Column(source),
+                selection == DataTableSelection::Cell(key, source)
+                    || selection == DataTableSelection::Column(source),
             );
             cells.push(col.cell(cell, self.on("cell"), height));
         }
@@ -442,7 +448,7 @@ impl Stocks {
         let height = NonZeroU32::new(self.header.parse().unwrap_or(self.height().get())).unwrap();
         let sort = button::<SERVER>(
             "stock-sort",
-            if self.data.descending {
+            if self.table.is_descending() {
                 "ID ↓"
             } else {
                 "ID ↑"
@@ -460,10 +466,11 @@ impl Stocks {
             }
             .cell(sort, self.on("sort"), height),
         );
+        let selection = self.table.selection();
         for col in cols {
             let title = Snapshot::title(col.source);
             let header = button::<SERVER>(format!("stock-heading-{}", col.source), title)
-                .with_selected(self.selection == Selection::Column(col.source))
+                .with_selected(selection == DataTableSelection::Column(col.source))
                 .with_utility_classes("data-table-header stock-compact stock-heading");
             headings.push(col.cell(header, self.on("column"), height));
         }
@@ -501,20 +508,15 @@ impl Stocks {
     pub(super) fn render<const SERVER: bool>(&self) -> Html {
         let cols = self.columns();
         let visible = NonZeroUsize::new(4).unwrap();
-        let mut table = DataTableWindow::new(
+        let table = self.table.window(
             "stock-viewport",
             self.data.rows,
             visible,
             self.height(),
             row_action::<SERVER>(),
         );
-        if self.jump {
-            assert!(table.reveal(self.start));
-        } else if let Some(range) = VirtualListViewport::new(self.start, self.start + visible.get())
-        {
-            table.scroll(range);
-        }
         let range = table.range();
+        let first_col = self.table.first_column();
         let total = format!(
             "{} rows · {} columns",
             count(self.data.rows),
@@ -524,10 +526,10 @@ impl Stocks {
             "Current · rows {}–{} · columns {}–{}",
             range.start,
             range.end - 1,
-            self.column,
-            self.column + 3
+            first_col,
+            first_col + 3
         );
-        if let Selection::Cell(key, col) = self.selection {
+        if let DataTableSelection::Cell(key, col) = self.table.selection() {
             write!(current, " · cell {}:{}", self.data.position(key), col)
                 .expect("Writing to a string succeeds");
         }
@@ -545,7 +547,7 @@ impl Stocks {
         .into_iter()
         .map(|(name, label)| {
             button::<SERVER>(format!("stock-{name}"), label)
-                .with_selected(self.menu.as_deref() == Some(name))
+                .with_selected(self.table.open_menu() == Some(name))
                 .render(true)
         })
         .collect::<Vec<_>>();
@@ -554,11 +556,11 @@ impl Stocks {
             ("widen", "Resize column", self.on("resize")),
             ("move", "Move column", self.on("order")),
             ("column", "Select column", self.on("column")),
-            ("previous", "Previous columns", self.column > 1),
+            ("previous", "Previous columns", first_col > 1),
             (
                 "next",
                 "Next columns",
-                self.column + 4 < self.data.columns(),
+                first_col + 4 < self.data.columns(),
             ),
         ]
         .into_iter()
@@ -566,7 +568,8 @@ impl Stocks {
             let mut control = button::<SERVER>(format!("stock-{name}"), label);
             if name == "column" {
                 control = control.with_selected(
-                    self.selection == Selection::Column(self.data.source(self.column)),
+                    self.table.selection()
+                        == DataTableSelection::Column(self.source_at(first_col)),
                 );
             }
             control.render(enabled && !self.on("loading"))

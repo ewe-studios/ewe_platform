@@ -2,7 +2,7 @@
 
 use foundation_context::Ctx;
 use foundation_ui::components::{
-    visuals::{DrawingCommand, DrawingMark, Icon},
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
     Button,
 };
 use foundation_ui_runtime::view::template_types::Html;
@@ -456,13 +456,15 @@ fn demo_button<const SERVER: bool>(state: &State, demo: Demo, joined: &str) -> H
         let child_size = [12, 14, 14, 16][state.size];
         let caret = Glyph::Caret.render(format!("{}-caret", demo.id), child_size, tint);
         let eye = Glyph::Eye.render(format!("{}-eye", demo.id), child_size, tint);
-        foundation_ui_runtime::html! {
-            <Stack class="button-demo-face" axis="horizontal" spacing="8">
-                <Text>{label}</Text>{caret}{eye}
-            </Stack>
-        }
+        Some(Button::icon_content(
+            Some(foundation_ui_runtime::html! { <Text>{label}</Text> }),
+            caret,
+            Some(eye),
+            "8",
+            "button-demo-face",
+        ))
     } else {
-        foundation_ui_runtime::html! { <Text>{label}</Text> }
+        None
     };
     let right = match demo.face {
         Face::Trailing(shape) => Some(shape.render(
@@ -472,31 +474,37 @@ fn demo_button<const SERVER: bool>(state: &State, demo: Demo, joined: &str) -> H
         )),
         _ => None,
     };
-    let face = foundation_ui_runtime::html! {
-        <Stack class="button-demo-face" axis="horizontal" spacing={gap}>
-            {left}{content}{right}
-        </Stack>
-    };
-    button.render_with_content(face, available)
+    button.render_with_icons(left, content, right, gap, "button-demo-face", available)
 }
 
 fn menu<const SERVER: bool>(state: &State, key: &'static str, caption: String) -> Html {
     let expanded = state.menu == Some(key);
-    let trigger = button::<SERVER>(key, caption)
-        .with_utility_classes("accordion-tool button-tool center-face menu-trigger selected-face")
-        .with_selected(expanded)
-        .render(true);
-    let choices = expanded.then(|| menu_entries::<SERVER>(state, key));
-    let id = format!("{key}-menu");
-    foundation_ui_runtime::html! {<Stack id={id} class="menu" spacing="0">{trigger}{choices}</Stack>}
+    let trigger = button::<SERVER>(key, caption.clone())
+        .with_utility_classes("accordion-tool button-tool center-face selected-face");
+    Menu::new(
+        format!("{key}-menu"),
+        caption,
+        trigger,
+        menu_entries::<SERVER>(state, key),
+    )
+    .with_container_spacing("0")
+    .with_popup_id(format!("{key}-choices"))
+    .with_popup_classes("button-demo-menu")
+    .with_popup_anchor(key)
+    .with_popup_placement(MenuPopupPlacement::TopRight)
+    .render(expanded)
 }
 
-fn menu_entries<const SERVER: bool>(state: &State, key: &'static str) -> Html {
-    let item = |id, label: &'static str, checked| {
-        button::<SERVER>(id, label)
-            .with_selected(checked)
-            .with_utility_classes("menu-item accordion-option avatar-choice selected-face")
-            .render(true)
+fn menu_entries<const SERVER: bool>(state: &State, key: &'static str) -> Vec<MenuEntry> {
+    let item = |id: &'static str, label: &'static str, checked| {
+        let command = MenuCommand::new(id, label, action_ref::<SERVER>(), id)
+            .with_checked(checked)
+            .with_utility_classes("accordion-option avatar-choice selected-face");
+        MenuEntry::Command(if SERVER {
+            command.with_action_state()
+        } else {
+            command
+        })
     };
     let mut items = Vec::new();
     if key == "story-size" {
@@ -508,13 +516,10 @@ fn menu_entries<const SERVER: bool>(state: &State, key: &'static str) -> Html {
             items.push(item(option.id, option.label, state.selected(option.mask)));
         }
         items.push(item(SHADOW, "Shadow", state.shadow));
-        let divider = foundation_ui_runtime::html! {<Stack id="button-option-divider" class="accordion-divider"/>};
-        items.push(divider);
+        items.push(MenuEntry::Separator);
         items.push(item(MULTIPLE, "Multiple selection", state.multiple));
     }
-    let id = format!("{key}-choices");
-    let class = format!("menu-entries button-demo-menu popup-anchor-{key} popup-top-right");
-    foundation_ui_runtime::html! {<Stack id={id} class={class}>{items}</Stack>}
+    items
 }
 
 fn section(
@@ -553,118 +558,68 @@ fn rows<const SERVER: bool>(state: &State, lines: &[&[Demo]]) -> Html {
 }
 
 fn group<const SERVER: bool>(state: &State, vertical: bool) -> Html {
-    let (axis, items, classes) = if vertical {
-        (
-            "vertical",
-            VERTICAL,
-            ["joined-top", "joined-middle", "joined-bottom"],
+    let items = if vertical { VERTICAL } else { HORIZONTAL };
+    let choices = items.iter().enumerate().map(|(index, item)| {
+        demo_button::<SERVER>(
+            state,
+            *item,
+            Button::group_edge_class(vertical, index, items.len()),
         )
-    } else {
-        (
-            "horizontal",
-            HORIZONTAL,
-            ["joined-left", "joined-center", "joined-right"],
-        )
-    };
-    let choices = items
-        .iter()
-        .zip(classes)
-        .map(|(item, class)| demo_button::<SERVER>(state, *item, class))
-        .collect::<Vec<_>>();
-    foundation_ui_runtime::html! {<Stack class="button-demo-joined" axis={axis} spacing="0">{choices}</Stack>}
+    });
+    Button::group(vertical, "button-demo-joined", choices)
 }
 
 fn selection<const SERVER: bool>(state: &State) -> Html {
-    let toggles = OPTIONS
-        .iter()
-        .zip([
-            "joined-left",
-            "joined-center",
-            "joined-center",
-            "joined-right",
-        ])
-        .map(|(option, edge)| {
-            let selected = state.selected(option.mask);
-            let fill = if selected {
-                "button-demo-selected"
-            } else {
-                "button-demo-default"
-            };
-            let padding = [
-                "",
-                "button-compact-small",
-                "button-compact",
-                "button-compact",
-            ][state.size];
+    let padding = [
+        "",
+        "button-compact-small",
+        "button-compact",
+        "button-compact",
+    ][state.size];
+    let toggles = OPTIONS.iter().map(|option| {
+        let selected = state.selected(option.mask);
+        let fill = if selected {
+            "button-demo-selected"
+        } else {
+            "button-demo-default"
+        };
+        (
             button::<SERVER>(option.selection, option.label)
                 .with_selected(selected)
                 .with_utility_classes(format!(
-                    "button-demo center-face selected-face {} {edge} {fill} {padding}",
+                    "button-demo center-face selected-face {} {fill} {padding}",
                     SIZES[state.size].2
-                ))
-                .render(true)
-        })
-        .collect::<Vec<_>>();
-    foundation_ui_runtime::html! {<Stack class="button-demo-joined" axis="horizontal" spacing="0">{toggles}</Stack>}
+                )),
+            true,
+        )
+    });
+    Button::joined_group(false, "button-demo-joined", toggles)
 }
+
 fn progress(state: &State) -> Html {
     let rows = [25_u8, 35, 68, 85]
         .into_iter()
         .enumerate()
         .map(|(index, percent)| {
             let id = index + 1;
-            let ring = |value: u8| {
-                (0_u8..=32)
-                    .map(|step| {
-                        let angle = std::f32::consts::TAU * f32::from(step) * f32::from(value)
-                            / 3200.
-                            - std::f32::consts::FRAC_PI_2;
-                        let point = [0.5 + 0.425 * angle.cos(), 0.5 + 0.425 * angle.sin()];
-                        if step == 0 {
-                            DrawingCommand::Move(point)
-                        } else {
-                            DrawingCommand::Line(point)
-                        }
-                    })
-                    .collect()
-            };
-            let arc = Icon::new(format!("progress-button-{id}-ring"), "")
-                .with_utility_classes(if index == 0 {
-                    "button-demo-glyph button-primary-ring"
-                } else {
-                    "button-demo-glyph button-default-ring"
-                })
-                .render_inline(vec![
-                    DrawingMark {
-                        name: "track".into(),
-                        color: if index == 0 { 0xFAFA_FA33 } else { 0x1717_1733 },
-                        stroke_width: 0.15,
-                        commands: ring(100),
-                    },
-                    DrawingMark {
-                        name: "fill".into(),
-                        color: if index == 0 { 0xFAFA_FAFF } else { 0x1717_17FF },
-                        stroke_width: 0.15,
-                        commands: ring(percent),
-                    },
-                ])
-                .expect("Use finite progress geometry");
-            let name = format!("progress-button-{id}");
-            let label = "Installing...";
-            let style = if index == 0 {
-                "button-demo-primary"
+            let (style, ring_classes, track_color, fill_color) = if index == 0 {
+                (
+                    "button-demo-primary",
+                    "button-demo-glyph button-primary-ring",
+                    0xFAFA_FA33,
+                    0xFAFA_FAFF,
+                )
             } else {
-                "button-demo-default"
+                (
+                    "button-demo-default",
+                    "button-demo-glyph button-default-ring",
+                    0x1717_1733,
+                    0x1717_17FF,
+                )
             };
-            let style = format!(
-                "button-demo button-demo-progress {style} {}",
-                SIZES[state.size].2
-            );
-            foundation_ui_runtime::html! {
-                <Stack id={name} class={style} axis="horizontal" align="center" spacing="5">
-                    {arc}<Text>{label}</Text>
-                </Stack>
-            }
+            Button::passive(format!("progress-button-{id}"), "Installing...")
+                .with_utility_classes(format!("button-demo {style} {}", SIZES[state.size].2))
+                .render_progress(percent, track_color, fill_color, ring_classes)
         })
         .collect::<Vec<_>>();
     foundation_ui_runtime::html! {

@@ -1,5 +1,5 @@
 //! Render the Kit symbols at the size of the current button.
-use foundation_ui::components::visuals::Icon;
+use foundation_ui::components::Button;
 use foundation_ui_runtime::view::template_types::Html;
 
 #[derive(Clone, Copy)]
@@ -39,14 +39,11 @@ impl Glyph {
         } else {
             ""
         };
-        let mut image = Icon::new(id.into(), "")
-            .with_utility_classes(format!("icon-tint decorative-icon {classes}{motion}"))
-            .render(format!("/explorer-media/{name}.svg"));
-        for dimension in ["width", "height"] {
-            image
-                .attributes
-                .push((dimension.into(), size.to_string().into()));
-        }
-        image
+        Button::icon_asset(
+            id.into(),
+            format!("/explorer-media/{name}.svg"),
+            size,
+            format!("icon-tint decorative-icon {classes}{motion}"),
+        )
     }
 }

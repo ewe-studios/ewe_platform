@@ -80,17 +80,16 @@ fn cancel_button<const SERVER: bool>(
     style: &'static str,
 ) -> Html {
     let custom_face = face != label;
-    let button = CancelButton::new(name, label, action::<SERVER>()).with_utility_classes(style);
-    let button = if SERVER {
-        button.with_action_state()
-    } else {
-        button
-    };
-    let mut rendered = button.render(true);
+    let mut button =
+        CancelButton::new(name, label, action::<SERVER>()).with_utility_classes(style);
     if custom_face {
-        rendered.children = vec![Html::text(face)];
+        button = button.with_face(face);
     }
-    rendered
+    if SERVER {
+        button.with_action_state().render(true)
+    } else {
+        button.render(true)
+    }
 }
 
 fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
@@ -142,47 +141,56 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
     let heading = SheetTitle::new("dialog-share-title", "Share file")
         .with_utility_classes("explorer-share-title")
         .render();
-    let content = foundation_ui_runtime::html! {
-        <Stack id="dialog-share-body" class="explorer-share-body" align="start" spacing="14">
-            <Stack class="explorer-share-header" axis="horizontal">
-                {heading}
-                {close}
-            </Stack>
-            <Stack class="explorer-share-file-row" axis="horizontal" spacing="12">
-                <Text class="explorer-share-file-icon">{"▤"}</Text>
-                <Stack align="start" spacing="3">
-                    <Text id="dialog-share-file" class="explorer-share-name">{"Project brief.pdf"}</Text>
-                    <Text id="dialog-share-file-size" class="explorer-share-muted">{"2.4 MB"}</Text>
-                </Stack>
-            </Stack>
-            <Stack class="explorer-share-note-group" spacing="6">
-                <Text class="explorer-share-name">People with access</Text>
-                <Stack class="explorer-share-recipient-row" axis="horizontal" spacing="12">
-                    <Stack axis="horizontal" spacing="10" align="center">
-                        <Text class="explorer-share-avatar">{"MC"}</Text>
-                        <Text id="dialog-share-recipient" class="explorer-share-name">{"Maya Chen"}</Text>
-                    </Stack>
-                    {access}
-                </Stack>
-                {choices}
-            </Stack>
-            <Stack class="explorer-share-note-group" spacing="6">
-                <Text class="explorer-share-name">{note_label}</Text>
-                {note}
-            </Stack>
-            <Text id="dialog-share-notice" class="explorer-share-muted">
-                {foundation_i18n::text!(ctx, "This demo keeps the file on this device.")}
-            </Text>
-            <Stack class="explorer-share-actions" axis="horizontal" spacing="8">
-                <Stack class="explorer-share-spacer"/>
-                <Stack axis="horizontal" spacing="8">{cancel}{share}</Stack>
+    let header = Dialog::header("explorer-share-header", [heading, close]);
+    let file_row = foundation_ui_runtime::html! {
+        <Stack class="explorer-share-file-row" axis="horizontal" spacing="12">
+            <Text class="explorer-share-file-icon">{"▤"}</Text>
+            <Stack align="start" spacing="3">
+                <Text id="dialog-share-file" class="explorer-share-name">{"Project brief.pdf"}</Text>
+                <Text id="dialog-share-file-size" class="explorer-share-muted">{"2.4 MB"}</Text>
             </Stack>
         </Stack>
     };
-    with_class(
-        Dialog::new("dialog-share-modal", title).render(content),
-        "explorer-share-modal",
-    )
+    let access_group = foundation_ui_runtime::html! {
+        <Stack class="explorer-share-note-group" spacing="6">
+            <Text class="explorer-share-name">People with access</Text>
+            <Stack class="explorer-share-recipient-row" axis="horizontal" spacing="12">
+                <Stack axis="horizontal" spacing="10" align="center">
+                    <Text class="explorer-share-avatar">{"MC"}</Text>
+                    <Text id="dialog-share-recipient" class="explorer-share-name">{"Maya Chen"}</Text>
+                </Stack>
+                {access}
+            </Stack>
+            {choices}
+        </Stack>
+    };
+    let note_group = foundation_ui_runtime::html! {
+        <Stack class="explorer-share-note-group" spacing="6">
+            <Text class="explorer-share-name">{note_label}</Text>
+            {note}
+        </Stack>
+    };
+    let notice = foundation_ui_runtime::html! {
+        <Text id="dialog-share-notice" class="explorer-share-muted">
+            {foundation_i18n::text!(ctx, "This demo keeps the file on this device.")}
+        </Text>
+    };
+    let footer = Dialog::trailing_footer(
+        "explorer-share-actions",
+        "explorer-share-spacer",
+        "8",
+        [cancel, share],
+    );
+    Dialog::new("dialog-share-modal", title)
+        .with_style_class("explorer-share-modal")
+        .render_sections(
+            "dialog-share-body",
+            "explorer-share-body",
+            "14",
+            Some(header),
+            [file_row, access_group, note_group, notice],
+            Some(footer),
+        )
 }
 
 pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx, cancel: Html) -> Html {

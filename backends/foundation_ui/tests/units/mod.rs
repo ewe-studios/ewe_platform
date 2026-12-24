@@ -7,6 +7,10 @@ mod breadcrumb;
 #[cfg(feature = "components")]
 mod bubble;
 #[cfg(feature = "components")]
+mod button_dialog_bubble;
+#[cfg(feature = "components")]
+mod calendar_table_chart;
+#[cfg(feature = "components")]
 mod checkbox_tabs;
 #[cfg(feature = "components")]
 mod collapsible;
@@ -25,6 +29,8 @@ mod pagination;
 mod pickers;
 #[cfg(feature = "components")]
 mod primitives;
+#[cfg(feature = "components")]
+mod select_input_editor;
 #[cfg(feature = "stories")]
 mod stories;
 #[cfg(feature = "components")]

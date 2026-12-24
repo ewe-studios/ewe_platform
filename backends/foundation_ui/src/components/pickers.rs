@@ -2,6 +2,7 @@
 
 pub mod combobox;
 pub mod command;
+pub mod select;
 
 pub use combobox::{
     Combobox, ComboboxFooterAction, ComboboxGroup, ComboboxIcons, ComboboxOption,
@@ -10,6 +11,10 @@ pub use combobox::{
 pub use command::{
     CommandEventResult, CommandGroup, CommandIcons, CommandItem, CommandItemLayout,
     CommandPalette, CommandQuote, CommandScroll, CommandState,
+};
+pub use select::{
+    Select, SelectActions, SelectClearButton, SelectDismissButton, SelectGroup, SelectOption,
+    SelectSize, SelectState,
 };
 
 use alloc::{

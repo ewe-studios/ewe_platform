@@ -1,16 +1,20 @@
-use alloc::{borrow::Cow, format, vec};
+use alloc::{borrow::Cow, format, string::ToString, vec, vec::Vec};
+use core::f32::consts::{FRAC_PI_2, TAU};
 
 use foundation_ui_traits::{Html, HtmlText};
+
+use super::visuals::{DrawingCommand, DrawingMark, Icon};
 
 /// A named button with an optional activation action.
 ///
 /// WHY: Applications need the same named activation behavior on each host.
 /// WHAT: Render a button with an accessible name and optional activation.
-/// HOW: Use the shared Button node and omit its action when it is disabled.
+/// HOW: Use the shared `Button` node and omit its action when it is disabled.
 #[derive(Clone, Debug)]
 pub struct Button {
     name: Cow<'static, str>,
     label: HtmlText,
+    face: Option<HtmlText>,
     action: Option<Cow<'static, str>>,
     utility_classes: Option<Cow<'static, str>>,
     selected: Option<bool>,
@@ -52,6 +56,7 @@ impl Button {
         Self {
             name: name.into(),
             label: label.into(),
+            face: None,
             action: None,
             utility_classes: None,
             selected: None,
@@ -59,6 +64,13 @@ impl Button {
             attach_state: false,
             cancel: false,
         }
+    }
+
+    /// Set visible button text separately from the accessible label.
+    #[must_use]
+    pub fn with_face(mut self, face: impl Into<HtmlText>) -> Self {
+        self.face = Some(face.into());
+        self
     }
 
     /// Apply caller-owned utility classes to the button on supported hosts.
@@ -146,10 +158,9 @@ impl Button {
         } else {
             "Button"
         };
-        let mut button =
-            Html::view_element(tag, attributes, self.attach_state && action.is_some());
+        let mut button = Html::view_element(tag, attributes, self.attach_state && action.is_some());
         let mut text = Html::new();
-        text.text = Some(self.label.clone());
+        text.text = Some(self.face.clone().unwrap_or_else(|| self.label.clone()));
         button.children.push(text);
         button
     }
@@ -160,6 +171,234 @@ impl Button {
     pub fn render_with_content(&self, content: Html, enabled: bool) -> Html {
         let button = self.clone().append_class("button-with-content-trigger");
         button_content_layout(button.render(enabled), content)
+    }
+
+    /// Render a square icon element at the requested pixel size.
+    #[must_use]
+    pub fn icon_asset(
+        id: impl Into<Cow<'static, str>>,
+        source: impl Into<HtmlText>,
+        size: u16,
+        classes: impl Into<Cow<'static, str>>,
+    ) -> Html {
+        let mut image = Icon::new(id, "")
+            .with_utility_classes(classes)
+            .render(source);
+        let size_text: HtmlText = size.to_string().into();
+        image.attributes.extend([
+            ("width".into(), size_text.clone()),
+            ("height".into(), size_text),
+        ]);
+        image
+    }
+
+    /// Compose horizontal button content with optional leading and trailing icons.
+    #[must_use]
+    pub fn icon_content(
+        leading: Option<Html>,
+        body: Html,
+        trailing: Option<Html>,
+        spacing: impl Into<HtmlText>,
+        classes: impl Into<Cow<'static, str>>,
+    ) -> Html {
+        let classes = classes.into();
+        let mut attributes = vec![
+            ("axis".into(), "horizontal".into()),
+            ("spacing".into(), spacing.into()),
+        ];
+        if !classes.is_empty() {
+            attributes.insert(0, ("class".into(), classes.into()));
+        }
+        let mut face = Html::view_element("Stack", attributes, false);
+        if let Some(left) = leading {
+            face.children.push(left);
+        }
+        face.children.push(body);
+        if let Some(right) = trailing {
+            face.children.push(right);
+        }
+        face
+    }
+
+    /// Render this button with a horizontal face containing optional leading and trailing items.
+    #[must_use]
+    pub fn render_with_icons(
+        &self,
+        leading: Option<Html>,
+        body: Option<Html>,
+        trailing: Option<Html>,
+        spacing: impl Into<HtmlText>,
+        face_classes: impl Into<Cow<'static, str>>,
+        enabled: bool,
+    ) -> Html {
+        let body = body.unwrap_or_else(|| {
+            let mut label = Html::view_element("Text", Vec::new(), false);
+            label.children.push(Html {
+                text: Some(self.face.clone().unwrap_or_else(|| self.label.clone())),
+                ..Html::new()
+            });
+            label
+        });
+        let face = Self::icon_content(leading, body, trailing, spacing, face_classes);
+        self.render_with_content(face, enabled)
+    }
+
+    /// Render a determinate radial progress ring for a progress button.
+    #[must_use]
+    pub fn progress_ring(
+        id: impl Into<Cow<'static, str>>,
+        percent: u8,
+        track_color: u32,
+        fill_color: u32,
+        classes: impl Into<Cow<'static, str>>,
+    ) -> Html {
+        let ring = |value: u8| -> Vec<DrawingCommand> {
+            let clamped = value.min(100);
+            (0_u8..=32)
+                .map(|step| {
+                    let angle = TAU * f32::from(step) * f32::from(clamped) / 3200.0 - FRAC_PI_2;
+                    let point = [
+                        0.5 + 0.425 * libm::cosf(angle),
+                        0.5 + 0.425 * libm::sinf(angle),
+                    ];
+                    if step == 0 {
+                        DrawingCommand::Move(point)
+                    } else {
+                        DrawingCommand::Line(point)
+                    }
+                })
+                .collect()
+        };
+        Icon::new(id, "")
+            .with_utility_classes(classes)
+            .render_inline(vec![
+                DrawingMark {
+                    name: "track".into(),
+                    color: track_color,
+                    stroke_width: 0.15,
+                    commands: ring(100),
+                },
+                DrawingMark {
+                    name: "fill".into(),
+                    color: fill_color,
+                    stroke_width: 0.15,
+                    commands: ring(percent),
+                },
+            ])
+            .unwrap_or_default()
+    }
+
+    /// Render a determinate progress indicator button with a radial ring and label.
+    #[must_use]
+    pub fn render_progress(
+        &self,
+        percent: u8,
+        track_color: u32,
+        fill_color: u32,
+        ring_classes: impl Into<Cow<'static, str>>,
+    ) -> Html {
+        let arc = Self::progress_ring(
+            format!("{}-ring", self.name),
+            percent,
+            track_color,
+            fill_color,
+            ring_classes,
+        );
+        let mut label = Html::view_element("Text", Vec::new(), false);
+        label.children.push(Html {
+            text: Some(self.face.clone().unwrap_or_else(|| self.label.clone())),
+            ..Html::new()
+        });
+        let class_list: Cow<'static, str> = match self.utility_classes.as_deref() {
+            Some(classes)
+                if classes
+                    .split_ascii_whitespace()
+                    .any(|c| c == "button-demo-progress") =>
+            {
+                Cow::Owned(classes.into())
+            }
+            Some(classes) if !classes.is_empty() => {
+                format!("button-demo-progress {classes}").into()
+            }
+            _ => Cow::Borrowed("button-demo-progress"),
+        };
+        let mut stack = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("class".into(), class_list.into()),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("spacing".into(), "5".into()),
+            ],
+            false,
+        );
+        stack.children.extend([arc, label]);
+        stack
+    }
+
+    /// Return the edge utility class for an item inside a joined button group.
+    #[must_use]
+    pub const fn group_edge_class(vertical: bool, index: usize, count: usize) -> &'static str {
+        if count <= 1 {
+            return "";
+        }
+        if vertical {
+            if index == 0 {
+                "joined-top"
+            } else if index + 1 == count {
+                "joined-bottom"
+            } else {
+                "joined-middle"
+            }
+        } else if index == 0 {
+            "joined-left"
+        } else if index + 1 == count {
+            "joined-right"
+        } else {
+            "joined-center"
+        }
+    }
+
+    /// Render a joined group container around pre-rendered button elements.
+    #[must_use]
+    pub fn group(
+        vertical: bool,
+        classes: impl Into<Cow<'static, str>>,
+        items: impl IntoIterator<Item = Html>,
+    ) -> Html {
+        let classes = classes.into();
+        let axis = if vertical { "vertical" } else { "horizontal" };
+        let mut attributes = vec![("axis".into(), axis.into()), ("spacing".into(), "0".into())];
+        if !classes.is_empty() {
+            attributes.insert(0, ("class".into(), classes.into()));
+        }
+        let mut stack = Html::view_element("Stack", attributes, false);
+        stack.children.extend(items);
+        stack
+    }
+
+    /// Render buttons as a joined group and attach edge classes automatically.
+    #[must_use]
+    pub fn joined_group(
+        vertical: bool,
+        classes: impl Into<Cow<'static, str>>,
+        items: impl IntoIterator<Item = (Self, bool)>,
+    ) -> Html {
+        let entries: Vec<(Self, bool)> = items.into_iter().collect();
+        let count = entries.len();
+        let rendered = entries
+            .into_iter()
+            .enumerate()
+            .map(|(index, (button, enabled))| {
+                let edge = Self::group_edge_class(vertical, index, count);
+                if edge.is_empty() {
+                    button.render(enabled)
+                } else {
+                    button.append_class(edge).render(enabled)
+                }
+            });
+        Self::group(vertical, classes, rendered)
     }
 }
 
@@ -176,6 +415,13 @@ impl CancelButton {
         action: impl Into<Cow<'static, str>>,
     ) -> Self {
         Self(Button::cancel(name, label, action))
+    }
+
+    /// Set visible button text separately from the accessible label.
+    #[must_use]
+    pub fn with_face(mut self, face: impl Into<HtmlText>) -> Self {
+        self.0 = self.0.with_face(face);
+        self
     }
 
     /// Apply caller-owned utility classes to the cancel button on supported hosts.

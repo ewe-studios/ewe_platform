@@ -1,5 +1,6 @@
 //! Keep a fixed reading order and a common drawing area across the gallery.
 use super::Html;
+use foundation_ui::components::charts::{ChartCard, ChartCardHeaderLayout};
 
 struct Caption<'a> {
     title: &'a str,
@@ -50,43 +51,20 @@ fn caption<'a>(key: &str, title: &'a str, net: Option<&'a str>) -> Caption<'a> {
     }
 }
 
-fn name(node: &Html) -> Option<&str> {
-    node.attributes
-        .iter()
-        .find(|(key, _)| key.name() == Some("id"))
-        .map(|(_, value)| value.as_ref())
+pub(super) fn take_plot(sample: &mut Html, pixels: &str) -> Html {
+    ChartCard::extract_plot(sample, pixels).expect("A gallery chart has a drawing")
 }
 
-pub(super) fn take_plot(sample: &mut Html, pixels: &str) -> Html {
-    let plot = sample
-        .children
-        .iter()
-        .position(|child| child.tag.as_ref().and_then(|t| t.name()) == Some("DrawingSurface"))
-        .expect("A gallery chart has a drawing");
-    let mut drawing = sample.children.remove(plot);
-    let height = drawing
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key.name() == Some("height"))
-        .expect("The drawing has a height");
-    height.1 = pixels.to_owned().into();
-    drawing
-}
 pub(super) fn chart_card(
     key: &str,
     mut sample: Html,
     cash: Option<(&str, super::chart_replay::cash::CashFlow)>,
 ) -> Html {
-    let id = format!("chart-{key}-card");
     let drawing = take_plot(&mut sample, if cash.is_some() { "212" } else { "264" });
-    let title = sample
-        .children
-        .iter()
-        .find(|child| name(child).is_some_and(|id| id.ends_with("-summary")))
-        .and_then(|summary| summary.children.first())
-        .and_then(|child| child.text.as_deref())
-        .expect("A summary starts with the chart title");
-    let caption = caption(key, title, cash.as_ref().map(|(finding, _)| *finding));
+    let title = ChartCard::summary_title(&sample)
+        .expect("A summary starts with the chart title")
+        .to_owned();
+    let caption = caption(key, &title, cash.as_ref().map(|(finding, _)| *finding));
     let legend = cash.as_ref().map(|_| super::chart_replay::cash::legend());
     let annual = matches!(key, "flows" | "flows-2024");
     let drawing = match cash {
@@ -94,39 +72,33 @@ pub(super) fn chart_card(
         None if annual => super::sample_actions::with_class(drawing, "chart-statement-plot"),
         None => super::sample_actions::with_class(drawing, "chart-flex-plot"),
     };
-    let space = |style: &str| annual.then(|| foundation_ui_runtime::html! {<Stack class={style}/>});
-    let before_plot = space("chart-statement-before");
-    let after_plot = space("chart-statement-after");
-    let before_note = space("chart-statement-separation");
-    // The shared charts include a complete text table for assistive technology.
-    let body = foundation_ui_runtime::html! {
-        <Stack>
-            <Stack axis="horizontal" width="100%">
-                <Text id={format!("chart-{key}-heading")} class="chart-card-title">{caption.title.to_owned()}</Text>
-                {legend}
-            </Stack>
-            <Text id={format!("chart-{key}-period")} class="chart-card-note">{caption.period.to_owned()}</Text>
-            {before_plot}
-            {drawing}
-            {after_plot}
-            <Text id={format!("chart-{key}-finding")} class="chart-card-finding">{caption.finding.to_owned()}</Text>
-            {before_note}
-            <Text id={format!("chart-{key}-note")} class="chart-card-note">{caption.note.to_owned()}</Text>
-            <Stack class="chart-readings">{sample.children}</Stack>
-        </Stack>
-    };
-    sample.children = body.children;
-    // Keep the annual node centers and gaps fixed. Wrapped text consumes the edge space first.
-    let frame = if annual {
-        let edge = foundation_ui_runtime::html! {<Stack class="chart-statement-edge"/>};
-        sample.children.insert(0, edge.clone());
-        sample.children.push(edge);
-        "explorer-chart-case chart-statement"
-    } else {
-        "explorer-chart-case"
-    };
-    let sample = super::sample_actions::with_class(sample, "chart-body");
-    foundation_ui_runtime::html! {<Stack id={id} class={frame}>{sample}</Stack>}
+    let mut card = ChartCard::new(
+        format!("chart-{key}-card"),
+        format!("chart-{key}-heading"),
+        caption.title.to_owned(),
+        format!("chart-{key}-period"),
+        caption.period.to_owned(),
+        format!("chart-{key}-finding"),
+        caption.finding.to_owned(),
+        format!("chart-{key}-note"),
+        caption.note.to_owned(),
+    )
+    .with_header_width("100%")
+    .with_body_classes("chart-body");
+    if let Some(legend) = legend {
+        card = card.with_legend(legend);
+    }
+    if annual {
+        card = card
+            .with_card_classes("explorer-chart-case chart-statement")
+            .with_before_plot(foundation_ui_runtime::html! {<Stack class="chart-statement-before"/>})
+            .with_after_plot(foundation_ui_runtime::html! {<Stack class="chart-statement-after"/>})
+            .with_before_note(
+                foundation_ui_runtime::html! {<Stack class="chart-statement-separation"/>},
+            )
+            .with_edge_spacer_class("chart-statement-edge");
+    }
+    card.render(sample, drawing)
 }
 
 pub(super) fn daily(
@@ -136,7 +108,6 @@ pub(super) fn daily(
     note: String,
 ) -> Html {
     let drawing = take_plot(&mut sample, "234");
-    let readings = std::mem::take(&mut sample.children);
     let ticks = dates
         .enumerate()
         .flat_map(|(index, date)| {
@@ -152,34 +123,43 @@ pub(super) fn daily(
             ]
         })
         .collect::<Vec<_>>();
-    let body = foundation_ui_runtime::html! {
-    <Stack>
-    <Stack axis="horizontal" align="center" class="visitor-header">
-    <Text id="chart-area-stacked-heading" class="chart-card-title">"Visitors"</Text>
-    <Stack axis="horizontal" class="visitor-legend" spacing="12">
-    <Stack axis="horizontal" align="center" spacing="6">
-    <Stack id="visitor-swatch-series" class="visitor-swatch visitor-desktop"/>
-    <Text id="visitor-label-series" class="visitor-key">"Desktop"</Text>
-    </Stack>
-    <Stack axis="horizontal" align="center" spacing="6">
-    <Stack id="visitor-swatch-mobile" class="visitor-swatch visitor-mobile"/>
-    <Text id="visitor-label-mobile" class="visitor-key">"Mobile"</Text>
-    </Stack>
-    </Stack>
-    </Stack>
-    <Text id="chart-area-stacked-period" class="chart-card-note visitor-period">"April – June 2025"</Text>
-    {drawing}
-    <Stack axis="horizontal" class="visitor-axis area-ticks">{ticks}</Stack>
-    <Stack axis="horizontal" spacing="6" align="center">
-    <Text id="chart-area-stacked-finding" class="chart-card-finding">{trend}</Text>
-    <Image id="visitor-trend-icon" class="decorative-icon icon-tint visitor-danger" source="/explorer-media/trending-down.svg" width="16" height="16"/>
-    </Stack>
-    <Text id="chart-area-stacked-note" class="chart-card-note visitor-note">{note}</Text>
-    <Stack class="chart-readings">{readings}</Stack>
-    </Stack>
+    let legend = foundation_ui_runtime::html! {
+        <Stack axis="horizontal" class="visitor-legend" spacing="12">
+            <Stack axis="horizontal" align="center" spacing="6">
+                <Stack id="visitor-swatch-series" class="visitor-swatch visitor-desktop"/>
+                <Text id="visitor-label-series" class="visitor-key">"Desktop"</Text>
+            </Stack>
+            <Stack axis="horizontal" align="center" spacing="6">
+                <Stack id="visitor-swatch-mobile" class="visitor-swatch visitor-mobile"/>
+                <Text id="visitor-label-mobile" class="visitor-key">"Mobile"</Text>
+            </Stack>
+        </Stack>
     };
-    sample.children = body.children;
-    foundation_ui_runtime::html! {<Stack id="chart-area-stacked-card" class="explorer-chart-case">{sample}</Stack>}
+    let axis = foundation_ui_runtime::html! {
+        <Stack axis="horizontal" class="visitor-axis area-ticks">{ticks}</Stack>
+    };
+    let trend_icon = foundation_ui_runtime::html! {
+        <Image id="visitor-trend-icon" class="decorative-icon icon-tint visitor-danger" source="/explorer-media/trending-down.svg" width="16" height="16"/>
+    };
+    ChartCard::new(
+        "chart-area-stacked-card",
+        "chart-area-stacked-heading",
+        "Visitors",
+        "chart-area-stacked-period",
+        "April – June 2025",
+        "chart-area-stacked-finding",
+        trend,
+        "chart-area-stacked-note",
+        note,
+    )
+    .with_header_classes("visitor-header")
+    .with_header_align("center")
+    .with_period_classes("chart-card-note visitor-period")
+    .with_note_classes("chart-card-note visitor-note")
+    .with_legend(legend)
+    .with_axis(axis)
+    .with_finding_icon(trend_icon)
+    .render(sample, drawing)
 }
 
 pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) -> Html {
@@ -187,32 +167,41 @@ pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) 
     drawing
         .attributes
         .push(("class".into(), "column-guide device-bands".into()));
-    let readings = std::mem::take(&mut sample.children);
-    let legend=["Desktop","Mobile","Tablet","Watch"].into_iter().map(|label|{
-        let key=label.to_lowercase();
-        foundation_ui_runtime::html!{
-        <Stack axis="horizontal" align="center" spacing="6" class="round-item">
-            <Stack id={format!("device-swatch-{key}")} class={format!("visitor-swatch device-{key}")}/>
-            <Text id={format!("device-label-{key}")} class="visitor-key device-key">{label.to_owned()}</Text>
-        </Stack>}
-    }).collect::<Vec<_>>();
-    let body = foundation_ui_runtime::html! {
-    <Stack>
-        <Stack axis="horizontal" class="visitor-header">
-            <Stack class="round-item">
-                <Text id="chart-stacked-heading" class="chart-card-title">"Visitors by Device"</Text>
-                <Text id="chart-stacked-period" class="chart-card-note">"First week of April"</Text>
-            </Stack>
-            <Stack axis="horizontal" class="solid-column visitor-legend" spacing="12">{legend}</Stack>
-        </Stack>
-        {drawing}
+    let legend_items = ["Desktop", "Mobile", "Tablet", "Watch"]
+        .into_iter()
+        .map(|label| {
+            let key = label.to_lowercase();
+            foundation_ui_runtime::html! {
+                <Stack axis="horizontal" align="center" spacing="6" class="round-item">
+                    <Stack id={format!("device-swatch-{key}")} class={format!("visitor-swatch device-{key}")}/>
+                    <Text id={format!("device-label-{key}")} class="visitor-key device-key">{label.to_owned()}</Text>
+                </Stack>
+            }
+        })
+        .collect::<Vec<_>>();
+    let legend = foundation_ui_runtime::html! {
+        <Stack axis="horizontal" class="solid-column visitor-legend" spacing="12">{legend_items}</Stack>
+    };
+    let axis = foundation_ui_runtime::html! {
         <Stack class="visitor-axis" axis="horizontal">{ticks}</Stack>
-        <Text id="chart-stacked-finding" class="chart-card-finding">{headline}</Text>
-        <Text id="chart-stacked-note" class="chart-card-note">"Stacked by device, a custom Plot"</Text>
-        <Stack class="chart-readings">{readings}</Stack>
-    </Stack>};
-    sample.children = body.children;
-    foundation_ui_runtime::html! {<Stack id="chart-stacked-card" class="explorer-chart-case">{sample}</Stack>}
+    };
+    ChartCard::new(
+        "chart-stacked-card",
+        "chart-stacked-heading",
+        "Visitors by Device",
+        "chart-stacked-period",
+        "First week of April",
+        "chart-stacked-finding",
+        headline,
+        "chart-stacked-note",
+        "Stacked by device, a custom Plot",
+    )
+    .with_header_layout(ChartCardHeaderLayout::Stacked)
+    .with_header_classes("visitor-header")
+    .with_header_title_group_classes("round-item")
+    .with_legend(legend)
+    .with_axis(axis)
+    .render(sample, drawing)
 }
 
 /// Keep axis labels in the plot inset and away from the hover surface.
@@ -238,24 +227,29 @@ pub(super) fn labelled_bars(
         )
     };
     let labels = bar_labels(&id, months, signups);
-    let body = foundation_ui_runtime::html! {
-        <Stack>
-          <Text id={format!("{id}-heading")} class="chart-card-title">{title.to_owned()}</Text>
-          <Text id={format!("{id}-period")} class="chart-card-note">{caption.period.to_owned()}</Text>
-          <Stack class="solid-field metric-plot">{drawing}{labels}</Stack>
-          <Stack class="metric-trend"/>
-          <Stack axis="horizontal" spacing="6" align="center">
-            <Text id={format!("{id}-finding")} class="chart-card-finding">{caption.finding.to_owned()}</Text>
-            <Image id={format!("{id}-trend")} class={tint} source={icon} width="16" height="16"/>
-          </Stack>
-          <Stack class="metric-note"/>
-          <Text id={format!("{id}-note")} class="chart-card-note">{caption.note.to_owned()}</Text>
-          <Stack class="chart-readings">{sample.children}</Stack>
-        </Stack>
+    let plot = foundation_ui_runtime::html! {
+        <Stack class="solid-field metric-plot">{drawing}{labels}</Stack>
     };
-    sample.children = body.children;
-    let sample = super::sample_actions::with_class(sample, "chart-body");
-    foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case">{sample}</Stack>}
+    let trend_icon = foundation_ui_runtime::html! {
+        <Image id={format!("{id}-trend")} class={tint} source={icon} width="16" height="16"/>
+    };
+    ChartCard::new(
+        format!("{id}-card"),
+        format!("{id}-heading"),
+        title.to_owned(),
+        format!("{id}-period"),
+        caption.period.to_owned(),
+        format!("{id}-finding"),
+        caption.finding.to_owned(),
+        format!("{id}-note"),
+        caption.note.to_owned(),
+    )
+    .with_header_layout(ChartCardHeaderLayout::Plain)
+    .with_body_classes("chart-body")
+    .with_before_finding(foundation_ui_runtime::html! {<Stack class="metric-trend"/>})
+    .with_finding_icon(trend_icon)
+    .with_before_note(foundation_ui_runtime::html! {<Stack class="metric-note"/>})
+    .render(sample, plot)
 }
 
 fn bar_labels(id: &str, months: [&str; 12], signups: Option<&[i64; 12]>) -> Html {

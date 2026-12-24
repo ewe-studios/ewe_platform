@@ -7,8 +7,9 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui::components::{
     editor::{
-        rust_folds, track_range, CODE_EDITOR_CLASS, DECORATED_EDITOR_CLASS,
-        FOLDED_LINE_CLASS_PREFIX,
+        completion_binding_classes, completion_query, decoration_mark_class, folded_line_class,
+        rust_folds, track_range, CompletionMatchMode, CompletionState, CompletionSuggestion,
+        CODE_EDITOR_CLASS, DECORATED_EDITOR_CLASS,
     },
     messages::Editor,
 };
@@ -81,55 +82,19 @@ impl Tab {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-enum Highlight {
-    #[default]
-    Prefix,
-    Contains,
-    Characters,
+fn highlight_command(mode: CompletionMatchMode) -> &'static str {
+    match mode {
+        CompletionMatchMode::Prefix => "highlight-prefix",
+        CompletionMatchMode::Contains => "highlight-contains",
+        CompletionMatchMode::Characters => "highlight-characters",
+    }
 }
 
-impl Highlight {
-    const ALL: [Self; 3] = [Self::Prefix, Self::Contains, Self::Characters];
-
-    const fn command(self) -> &'static str {
-        match self {
-            Self::Prefix => "highlight-prefix",
-            Self::Contains => "highlight-contains",
-            Self::Characters => "highlight-characters",
-        }
-    }
-
-    fn label(self, ctx: &Ctx) -> HtmlText {
-        match self {
-            Self::Prefix => foundation_i18n::text!(ctx, "Prefix").into(),
-            Self::Contains => foundation_i18n::text!(ctx, "Contains").into(),
-            Self::Characters => foundation_i18n::text!(ctx, "Characters").into(),
-        }
-    }
-
-    fn matches(self, word: &str, query: &str) -> Option<Vec<(usize, usize)>> {
-        if !query.is_ascii() {
-            return None;
-        }
-        let query = query.to_ascii_lowercase();
-        match self {
-            Self::Prefix => word.starts_with(&query).then_some(vec![(0, query.len())]),
-            Self::Contains => word
-                .find(&query)
-                .map(|start| vec![(start, start + query.len())]),
-            Self::Characters => {
-                let mut search = word.bytes().enumerate();
-                query
-                    .bytes()
-                    .map(|byte| {
-                        search
-                            .find(|(_, value)| *value == byte)
-                            .map(|(index, _)| (index, index + 1))
-                    })
-                    .collect()
-            }
-        }
+fn highlight_label(mode: CompletionMatchMode, ctx: &Ctx) -> HtmlText {
+    match mode {
+        CompletionMatchMode::Prefix => foundation_i18n::text!(ctx, "Prefix").into(),
+        CompletionMatchMode::Contains => foundation_i18n::text!(ctx, "Contains").into(),
+        CompletionMatchMode::Characters => foundation_i18n::text!(ctx, "Characters").into(),
     }
 }
 
@@ -140,10 +105,8 @@ pub(super) struct State {
     marks: Vec<(&'static str, &'static str, std::ops::Range<usize>)>,
     family: usize,
     size: usize,
-    highlight: Highlight,
+    completion: CompletionState,
     options: bool,
-    dismissed: bool,
-    highlighted: usize,
     readonly: bool,
     folded: BTreeSet<usize>,
 }
@@ -174,10 +137,8 @@ impl Default for State {
             buffers: [SOURCE.into(), DECORATIONS.into(), String::new()],
             family: 0,
             size: 1,
-            highlight: Highlight::Prefix,
+            completion: CompletionState::new(),
             options: false,
-            dismissed: false,
-            highlighted: 0,
             readonly: false,
             folded: BTreeSet::new(),
         }
@@ -185,15 +146,12 @@ impl Default for State {
 }
 
 impl State {
-    fn suggestions(&self) -> Vec<&'static str> {
-        let query = completion_query(self.buffer());
-        if self.active != Tab::Completions || self.readonly || self.dismissed || query.is_empty() {
-            return Vec::new();
-        }
-        COMPLETIONS
-            .into_iter()
-            .filter(|word| self.highlight.matches(word, query).is_some())
-            .collect()
+    fn suggestions(&self) -> Vec<CompletionSuggestion<'static>> {
+        self.completion.suggestions(
+            self.buffer(),
+            &COMPLETIONS,
+            self.active == Tab::Completions && !self.readonly,
+        )
     }
 
     fn buffer(&self) -> &str {
@@ -217,12 +175,11 @@ pub(super) fn change(state: &mut State, command: &str) -> Result<Update, ErrorTr
         state.options = false;
         return Ok(Update::Replace);
     }
-    if let Some(mode) = Highlight::ALL
+    if let Some(mode) = CompletionMatchMode::ALL
         .into_iter()
-        .find(|mode| mode.command() == command)
+        .find(|mode| highlight_command(*mode) == command)
     {
-        state.highlight = mode;
-        state.highlighted = 0;
+        state.completion.set_mode(mode);
         state.options = false;
         return Ok(Update::Replace);
     }
@@ -235,9 +192,13 @@ pub(super) fn change(state: &mut State, command: &str) -> Result<Update, ErrorTr
                 return Err(input_error("Open the completion list"));
             }
             match command {
-                "up" => state.highlighted = (state.highlighted + count - 1) % count,
-                "down" => state.highlighted = (state.highlighted + 1) % count,
-                _ => state.dismissed = true,
+                "up" => {
+                    state.completion.move_up(count);
+                }
+                "down" => {
+                    state.completion.move_down(count);
+                }
+                _ => state.completion.dismiss(),
             }
         }
         "readonly" => {
@@ -263,13 +224,14 @@ pub(super) fn change(state: &mut State, command: &str) -> Result<Update, ErrorTr
         }
         completion if completion.starts_with("complete-") => {
             let word = &completion[9..];
-            let query = completion_query(state.buffer());
-            if !state.suggestions().contains(&word) {
+            let enabled = state.active == Tab::Completions && !state.readonly;
+            let active = state.active as usize;
+            if !state
+                .completion
+                .accept(&mut state.buffers[active], &COMPLETIONS, word, enabled)
+            {
                 return Err(input_error("Choose an available completion"));
             }
-            let start = state.buffer().len() - query.len();
-            state.buffers[state.active as usize].replace_range(start.., word);
-            state.dismissed = true;
         }
         _ => return Err(input_error("Choose an Editor option")),
     }
@@ -315,8 +277,7 @@ pub(super) fn field<const SERVER: bool, T>(
         }
     }
     state.buffers[active as usize].clone_from(&event.input_value);
-    state.highlighted = 0;
-    state.dismissed = false;
+    state.completion.reset_on_edit();
     if active == Tab::Code {
         let folds = rust_folds(state.buffer());
         state
@@ -391,23 +352,32 @@ fn render_field<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         classes.push(' ');
         classes.push_str(CODE_EDITOR_CLASS);
         for line in &state.folded {
-            write!(classes, " {FOLDED_LINE_CLASS_PREFIX}{line}")
+            write!(classes, " {}", folded_line_class(*line))
                 .expect("Writing to a string succeeds");
         }
     }
     if state.active == Tab::Completions {
         classes.push_str(" editor-return-editor-completion-content");
     }
-    if let Some(word) = state.suggestions().get(state.highlighted) {
-        write!(classes, " input-up-editor-up input-down-editor-down editor-accept-editor-complete-{word} editor-dismiss-editor-dismiss").expect("Writing to a string succeeds");
+    if let Some(suggestion) = state.suggestions().get(state.completion.highlighted()) {
+        write!(
+            classes,
+            " {}",
+            completion_binding_classes(
+                "editor-up",
+                "editor-down",
+                &format!("editor-complete-{}", suggestion.word),
+                "editor-dismiss",
+            )
+        )
+        .expect("Writing to a string succeeds");
     }
     if state.active == Tab::Decorations {
         classes.push(' ');
         classes.push_str(DECORATED_EDITOR_CLASS);
         for (name, _, range) in &state.marks {
-            if !range.is_empty() {
-                write!(classes, " editor-mark-{name}-{}-{}", range.start, range.end)
-                    .expect("Writing to a string succeeds");
+            if let Some(mark_class) = decoration_mark_class(name, range) {
+                write!(classes, " {mark_class}").expect("Writing to a string succeeds");
             }
         }
     }
@@ -441,9 +411,15 @@ fn render_options<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
             item::<SERVER>(command, (*label).into(), state.size == index)
         })
         .collect();
-    let highlights: Vec<_> = Highlight::ALL
+    let highlights: Vec<_> = CompletionMatchMode::ALL
         .into_iter()
-        .map(|mode| item::<SERVER>(mode.command(), mode.label(ctx), state.highlight == mode))
+        .map(|mode| {
+            item::<SERVER>(
+                highlight_command(mode),
+                highlight_label(mode, ctx),
+                state.completion.mode() == mode,
+            )
+        })
         .collect();
     foundation_ui_runtime::html! {
         <Stack><Stack id="editor-menu" class="editor-options-menu">
@@ -465,23 +441,18 @@ fn render_completions<const SERVER: bool>(state: &State, _ctx: &Ctx) -> Html {
             .suggestions()
             .into_iter()
             .enumerate()
-            .filter_map(|(index, word)| {
-                let matches = state.highlight.matches(word, query)?;
-                let classes = matches
-                    .into_iter()
-                    .map(|(start, end)| format!("editor-match-{start}-{end}"))
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                Some(sample_actions::with_class(
+            .map(|(index, suggestion)| {
+                let classes = suggestion.match_classes();
+                sample_actions::with_class(
                     item::<SERVER>(
-                        &format!("complete-{word}"),
-                        word.into(),
-                        state.highlighted == index,
+                        &format!("complete-{}", suggestion.word),
+                        suggestion.word.into(),
+                        state.completion.highlighted() == index,
                     ),
                     &format!(
                         "editor-completion-match editor-return-editor-completion-content {classes}"
                     ),
-                ))
+                )
             })
             .collect()
     };
@@ -501,15 +472,6 @@ fn render_completions<const SERVER: bool>(state: &State, _ctx: &Ctx) -> Html {
             {suggestions}
         </Stack>
     }
-}
-
-fn completion_query(content: &str) -> &str {
-    let start = content
-        .char_indices()
-        .rev()
-        .find(|(_, ch)| !(ch.is_alphanumeric() || *ch == '_'))
-        .map_or(0, |(index, ch)| index + ch.len_utf8());
-    &content[start..]
 }
 
 fn item<const SERVER: bool>(command: &str, label: HtmlText, selected: bool) -> Html {

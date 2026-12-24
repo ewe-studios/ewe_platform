@@ -77,7 +77,13 @@ fn popup<const SERVER: bool>(
     )
 }
 
-fn search<const SERVER: bool>(name: &'static str, state: &State, ctx: &Ctx, action: &str) -> Html {
+fn search<const SERVER: bool>(
+    name: &'static str,
+    state: &State,
+    ctx: &Ctx,
+    action: &str,
+    size_class: &str,
+) -> Html {
     let (title, value) = if name == LIST {
         (
             foundation_i18n::text!(ctx, "Search suggestions"),
@@ -97,7 +103,7 @@ fn search<const SERVER: bool>(name: &'static str, state: &State, ctx: &Ctx, acti
     } else {
         state.submitted_variable.clone()
     };
-    let input = field::<SERVER>(name, title.clone(), action)
+    let input = field::<SERVER>(name, title.clone(), action, size_class)
         .with_suggestion_actions(&previous, &next)
         .with_submit(action.to_owned())
         .render(value.clone());
@@ -140,16 +146,21 @@ fn search<const SERVER: bool>(name: &'static str, state: &State, ctx: &Ctx, acti
     let id = format!("{name}-options");
     let group = format!("{name}-group");
     foundation_ui_runtime::html! {
-        <Stack id={group} class="explorer-form-field">
+        <Stack id={group} class="explorer-input-row">
             <Text>{title}</Text>{input}
             <Stack id={id}>{options}<Text id={receipt}>{submitted}</Text></Stack>
         </Stack>
     }
 }
 
-pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str) -> Html {
+pub(super) fn render<const SERVER: bool>(
+    state: &State,
+    ctx: &Ctx,
+    action: &str,
+    size_class: &str,
+) -> Html {
     let title = foundation_i18n::text!(ctx, "Field with context menu");
-    let field = field::<SERVER>(MENU, title.clone(), action).with_context_menu(OPEN);
+    let field = field::<SERVER>(MENU, title.clone(), action, size_class).with_context_menu(OPEN);
     let input = field.render(state.editing.clone());
     let trigger =
         button::<SERVER>(OPEN, foundation_i18n::text!(ctx, "Field actions"), action).render(true);
@@ -172,11 +183,11 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str)
         None
     };
     let result = state.result.clone();
-    let list = search::<SERVER>(LIST, state, ctx, action);
-    let completion = search::<SERVER>(COMPLETE, state, ctx, action);
+    let list = search::<SERVER>(LIST, state, ctx, action, size_class);
+    let completion = search::<SERVER>(COMPLETE, state, ctx, action, size_class);
     foundation_ui_runtime::html! {
         <Stack spacing="12">
-            <Stack class="explorer-form-field">
+            <Stack class="explorer-input-row">
                 <Text>{title}</Text>{input}{trigger}
                 <Stack id="input-context-options">{options}<Text id="input-context-status">{result}</Text></Stack>
             </Stack>

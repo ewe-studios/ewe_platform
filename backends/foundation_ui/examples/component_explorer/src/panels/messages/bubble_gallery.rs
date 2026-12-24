@@ -1,6 +1,10 @@
 //! Compare fixed messages without changing the editable reply in the catalog.
 use super::{input_error, sample_actions, ActionError, ErrorTrace, Html, Samples, Update};
-use foundation_ui::components::{messages::Bubble, overlays::Popover, visuals::Icon, Button};
+use foundation_ui::components::{
+    messages::{Bubble, BubbleAlignment, BubbleReactionEdge},
+    overlays::Popover,
+    Button,
+};
 
 #[derive(Debug, Default)]
 pub(super) struct Gallery {
@@ -82,13 +86,12 @@ fn button<const SERVER: bool>(
 }
 
 fn icon(key: &str, name: &str) -> Html {
-    let mut node = Icon::new(format!("bubble-{key}-icon"), "")
-        .with_utility_classes("icon-tint bubble-ink")
-        .render(format!("/explorer-media/{name}.svg"));
-    for dim in ["width", "height"] {
-        node.attributes.push((dim.into(), "14".into()));
-    }
-    node
+    Button::icon_asset(
+        format!("bubble-{key}-icon"),
+        format!("/explorer-media/{name}.svg"),
+        14,
+        "icon-tint bubble-ink",
+    )
 }
 
 fn variants() -> Vec<Html> {
@@ -136,34 +139,29 @@ fn variants() -> Vec<Html> {
 
 fn alignment() -> Vec<Html> {
     vec![
-        message("bubble-incoming", "Incoming message", "bubble-muted").render(),
-        message(
-            "bubble-outgoing",
-            "Outgoing message",
-            "bubble-dark bubble-out",
-        )
-        .render(),
+        message("bubble-incoming", "Incoming message", "bubble-muted")
+            .with_alignment(BubbleAlignment::Incoming)
+            .render(),
+        message("bubble-outgoing", "Outgoing message", "bubble-dark")
+            .with_alignment(BubbleAlignment::Outgoing)
+            .render(),
     ]
 }
 
 fn pill(key: &str, hint: &'static str, control: Html) -> Html {
-    let id = format!("bubble-{key}-tooltip");
-    foundation_ui_runtime::html! {
-        <Stack class="hover-group bubble-pill bubble-bottom">
-            {control}
-            <Text id={id} class="hover-tooltip att-tooltip">{hint}</Text>
-        </Stack>
-    }
+    Bubble::reaction_tooltip(
+        format!("bubble-{key}-pill"),
+        format!("bubble-{key}-tooltip"),
+        hint,
+        BubbleReactionEdge::Bottom,
+        control,
+    )
 }
 
 fn reactions<const SERVER: bool>() -> Vec<Html> {
-    let mut like = button::<SERVER>("like", "👍 2", "bubble-like").render(true);
-    let (_, label) = like
-        .attributes
-        .iter_mut()
-        .find(|(name, _)| name.name() == Some("a11y_label"))
-        .expect("A button supplies an accessible label");
-    *label = "Like this message".into();
+    let like = button::<SERVER>("like", "Like this message", "bubble-like")
+        .with_face("👍 2")
+        .render(true);
     let sparkle = foundation_ui_runtime::html! {
         <Text id="bubble-sparkle" class="bubble-pill bubble-top">{"✨ 1"}</Text>
     };
@@ -178,8 +176,9 @@ fn reactions<const SERVER: bool>() -> Vec<Html> {
         message(
             "bubble-edges",
             "Reactions can attach to any edge.",
-            "bubble-dark bubble-out",
+            "bubble-dark",
         )
+        .with_alignment(BubbleAlignment::Outgoing)
         .with_reaction(sparkle)
         .render(),
     ]
@@ -191,28 +190,33 @@ fn group() -> Vec<Html> {
         "Can you tell me what changed?",
         "bubble-muted",
     )
+    .with_alignment(BubbleAlignment::Incoming)
     .render();
     let answer = message(
         "bubble-group-2",
         "The registry route was stale.",
         "bubble-muted",
     )
+    .with_alignment(BubbleAlignment::Incoming)
     .render();
     let sent = message(
         "bubble-group-3",
         "I removed the stale route.",
-        "bubble-dark bubble-out",
+        "bubble-dark",
     )
+    .with_alignment(BubbleAlignment::Outgoing)
     .render();
     let ready = message(
         "bubble-group-4",
         "The updated registry is ready to review.",
-        "bubble-dark bubble-out",
+        "bubble-dark",
     )
+    .with_alignment(BubbleAlignment::Outgoing)
     .render();
-    let received = foundation_ui_runtime::html! {<Stack class="example-block" spacing="8">{incoming}{answer}</Stack>};
-    let outgoing = foundation_ui_runtime::html! {<Stack class="example-block" spacing="8">{sent}{ready}</Stack>};
-    vec![received, outgoing]
+    vec![
+        Bubble::group("8", [incoming, answer]),
+        Bubble::group("8", [sent, ready]),
+    ]
 }
 
 fn links<const SERVER: bool>() -> Vec<Html> {
@@ -247,26 +251,35 @@ fn links<const SERVER: bool>() -> Vec<Html> {
 fn review<const SERVER: bool>(expanded: bool) -> Html {
     let text = if expanded { "Show less" } else { "Show more" };
     let glyph = icon("toggle-details", "chevrons-up-down");
-    let face = foundation_ui_runtime::html! {
-        <Stack axis="horizontal" align="center" spacing="4">{glyph}<Text>{text}</Text></Stack>
+    let face = Button::icon_content(
+        Some(glyph),
+        foundation_ui_runtime::html! { <Text>{text}</Text> },
+        None,
+        "4",
+        "",
+    );
+    let trigger = button::<SERVER>("toggle-details", text, "bubble-small bubble-center");
+    let summary = foundation_ui_runtime::html! {
+        <Text id="bubble-review">The accessibility review found two focus states that need more contrast.</Text>
     };
-    let toggle = button::<SERVER>("toggle-details", text, "bubble-small bubble-center")
-        .render_with_content(face, true);
-    let details = expanded.then(|| foundation_ui_runtime::html! {
+    let detail = foundation_ui_runtime::html! {
         <Stack spacing="8">
             <Text id="bubble-focus-rings">Dialog and sheet controls already keep their focus rings visible.</Text>
             <Text id="bubble-menu-advice">Update the menu focus token separately from its pointer hover state.</Text>
         </Stack>
-    });
-    let body = foundation_ui_runtime::html! {
-        <Stack spacing="8">
-            <Text id="bubble-review">The accessibility review found two focus states that need more contrast.</Text>
-            {details}{toggle}
-        </Stack>
     };
-    Bubble::rich("bubble-review-surface", body)
-        .class("bubble-surface bubble-muted")
-        .render()
+    let details = vec![detail];
+    Bubble::disclosure(
+        "bubble-review-surface",
+        "bubble-review-panel",
+        summary,
+        trigger,
+        face,
+        details,
+        expanded,
+    )
+    .class("bubble-surface bubble-muted")
+    .render()
 }
 
 fn indicator<const SERVER: bool>(key: &'static str, hint: &'static str, glyph: &str) -> Html {
@@ -283,8 +296,9 @@ fn delivery<const SERVER: bool>() -> Html {
     message(
         "bubble-delivery",
         "The updated registry route is live.",
-        "bubble-dark bubble-out",
+        "bubble-dark",
     )
+    .with_alignment(BubbleAlignment::Outgoing)
     .with_reaction(indicator::<SERVER>(
         "delivery-details",
         "Read today at 4:32 PM",

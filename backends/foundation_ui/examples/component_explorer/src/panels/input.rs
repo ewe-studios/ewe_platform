@@ -69,8 +69,11 @@ fn field<const SERVER: bool>(
     name: &'static str,
     label: Cow<'static, str>,
     action: &str,
+    size_class: &str,
 ) -> TextInput {
-    let input = TextInput::new(name, label).with_change(action.to_owned());
+    let input = TextInput::new(name, label)
+        .with_change(action.to_owned())
+        .with_utility_classes(size_class.to_owned());
     if SERVER {
         input.with_action_state()
     } else {
@@ -91,13 +94,13 @@ fn button<const SERVER: bool>(
     }
 }
 
-fn defaults<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str) -> Html {
+fn defaults<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str, size_class: &str) -> Html {
     let title = foundation_i18n::text!(ctx, "Example text");
     let initial = state
         .example
         .clone()
         .unwrap_or_else(|| "Hello 世界, the workshop starts this afternoon.".to_owned());
-    let sample = field::<SERVER>(EXAMPLE, title.clone(), action);
+    let sample = field::<SERVER>(EXAMPLE, title.clone(), action, size_class);
     let clear = button::<SERVER>(
         CLEAR_EXAMPLE,
         foundation_i18n::text!(ctx, "Clear text"),
@@ -107,19 +110,19 @@ fn defaults<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str) -> Html 
         .with_clear_action(clear)
         .render(initial, true);
     let address = foundation_i18n::text!(ctx, "Email");
-    let email = field::<SERVER>(EMAIL, address.clone(), action)
+    let email = field::<SERVER>(EMAIL, address.clone(), action, size_class)
         .with_email_role()
         .with_placeholder("name@example.com")
         .render(state.email.clone());
     foundation_ui_runtime::html! {
-        <Stack align="start" spacing="12">
+        <Stack spacing="12">
             <Text class="explorer-detail-label">{title}</Text>{sample}
-            <Stack class="explorer-form-field"><Text class="explorer-detail-label">{address}</Text>{email}</Stack>
+            <Stack class="explorer-input-row"><Text class="explorer-detail-label">{address}</Text>{email}</Stack>
         </Stack>
     }
 }
 
-fn appearances(ctx: &Ctx) -> Html {
+fn appearances(ctx: &Ctx, size_class: &str) -> Html {
     let examples = [
         (
             "input-center",
@@ -146,10 +149,11 @@ fn appearances(ctx: &Ctx) -> Html {
     .map(|(name, style, label)| {
         TextInput::new(name, label.clone())
             .with_utility_classes(style)
+            .with_utility_classes(size_class.to_owned())
             .render(label)
     })
     .collect::<Vec<_>>();
-    foundation_ui_runtime::html! { <Stack align="start" spacing="12">{examples}</Stack> }
+    foundation_ui_runtime::html! { <Stack spacing="12">{examples}</Stack> }
 }
 
 fn amount_format() -> InputFormat<'static> {
@@ -160,47 +164,49 @@ fn code_format() -> InputFormat<'static> {
     InputFormat::Pattern("AAA-###-AAA")
 }
 
-fn formats<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str) -> Html {
+fn formats<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str, size_class: &str) -> Html {
     let amount_label = foundation_i18n::text!(ctx, "Currency");
-    let amount = field::<SERVER>(CURRENCY, amount_label.clone(), action)
+    let amount = field::<SERVER>(CURRENCY, amount_label.clone(), action, size_class)
         .with_format(amount_format())
         .render(state.currency.clone());
     let grouped = amount_format().display(&state.currency).unwrap_or_default();
     let code_label = foundation_i18n::text!(ctx, "Reference code");
-    let code = field::<SERVER>(PATTERN, code_label.clone(), action)
+    let code = field::<SERVER>(PATTERN, code_label.clone(), action, size_class)
         .with_format(code_format())
         .with_placeholder("AAA-###-AAA")
         .render(state.pattern.clone());
     let formatted = code_format().display(&state.pattern).unwrap_or_default();
     let raw = state.pattern.clone();
     let validation = foundation_i18n::text!(ctx, "Decimal number");
-    let number = field::<SERVER>(VALIDATION, validation.clone(), action)
+    let number = field::<SERVER>(VALIDATION, validation.clone(), action, size_class)
         .with_format(InputFormat::Float)
         .render(state.validation.clone());
     foundation_ui_runtime::html! {
-        <Stack align="start" spacing="12">
-            <Stack class="explorer-form-field"><Text>{amount_label}</Text>{amount}
+        <Stack spacing="12">
+            <Stack class="explorer-input-row"><Text>{amount_label}</Text>{amount}
                 <Text id={CURRENCY_DISPLAY}>{grouped}</Text>
             </Stack>
-            <Stack class="explorer-form-field"><Text>{code_label}</Text>{code}
+            <Stack class="explorer-input-row"><Text>{code_label}</Text>{code}
                 <Text id={PATTERN_DISPLAY}>{formatted}</Text>
                 <Text id={PATTERN_RAW}>{raw}</Text>
             </Stack>
-            <Stack class="explorer-form-field"><Text>{validation}</Text>{number}</Stack>
+            <Stack class="explorer-input-row"><Text>{validation}</Text>{number}</Stack>
         </Stack>
     }
 }
 
-fn states<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str) -> Html {
+fn states<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str, size_class: &str) -> Html {
     let disabled_label = foundation_i18n::text!(ctx, "Disabled field");
     let disabled = TextInput::new("input-disabled", disabled_label.clone())
+        .with_utility_classes(size_class.to_owned())
         .render_enabled(disabled_label, false);
     let locked_label = foundation_i18n::text!(ctx, "Read-only field");
     let locked = TextInput::new("input-readonly", locked_label.clone())
         .read_only()
+        .with_utility_classes(size_class.to_owned())
         .render(locked_label);
     let password_label = foundation_i18n::text!(ctx, "Sample password");
-    let password = field::<SERVER>(PASSWORD, password_label.clone(), action)
+    let password = field::<SERVER>(PASSWORD, password_label.clone(), action, size_class)
         .masked(!state.revealed)
         .render(state.password.clone());
     let label = if state.revealed {
@@ -212,9 +218,9 @@ fn states<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str) -> Html {
         .with_selected(state.revealed)
         .render(true);
     foundation_ui_runtime::html! {
-        <Stack align="start" spacing="12">
+        <Stack spacing="12">
             {disabled}{locked}
-            <Stack class="explorer-form-field"><Text>{password_label}</Text>{password}{reveal}</Stack>
+            <Stack class="explorer-input-row"><Text>{password_label}</Text>{password}{reveal}</Stack>
         </Stack>
     }
 }
@@ -231,7 +237,12 @@ pub(super) fn render<const SERVER: bool>(
     } else {
         typed_action_reference::<LocalSubmit, String>()
     };
-    let draft = field::<SERVER>(INPUT, label.clone(), &action)
+    let desktop = surface == MountSurface::Native
+        && ctx
+            .get::<Platform>()
+            .is_some_and(|p| *p == Platform::Desktop);
+    let size_class = if desktop { state.size.class() } else { "" };
+    let draft = field::<SERVER>(INPUT, label.clone(), &action, size_class)
         .with_submit(action.clone())
         .with_placeholder(foundation_i18n::text!(ctx, "Type a message"))
         .with_clear_on_escape()
@@ -249,7 +260,7 @@ pub(super) fn render<const SERVER: bool>(
         .with_clear_action(clear)
         .render(state.draft.clone(), true);
     let telephone = foundation_i18n::text!(ctx, "Phone number");
-    let phone = field::<SERVER>(PHONE, telephone.clone(), &action)
+    let phone = field::<SERVER>(PHONE, telephone.clone(), &action, size_class)
         .with_phone_mask()
         .with_public_draft()
         .render(state.phone.clone());
@@ -266,10 +277,6 @@ pub(super) fn render<const SERVER: bool>(
     );
     let submissions =
         foundation_i18n::text!(ctx, "Submissions: {count}", count = state.submissions);
-    let desktop = surface == MountSurface::Native
-        && ctx
-            .get::<Platform>()
-            .is_some_and(|p| *p == Platform::Desktop);
     let focus = desktop.then(|| {
         let readout = TextInput::focused_value(
             "input-focused-value",
@@ -277,33 +284,43 @@ pub(super) fn render<const SERVER: bool>(
         );
         let focus_label = foundation_i18n::text!(ctx, "Focused value");
         foundation_ui_runtime::html! {
-            <Stack class="explorer-form-field"><Text>{focus_label}</Text>{readout}</Stack>
+            <Stack class="explorer-input-row"><Text>{focus_label}</Text>{readout}</Stack>
         }
     });
-    let defaults = desktop.then(|| defaults::<SERVER>(state, ctx, &action));
-    let menus = desktop.then(|| menus::render::<SERVER>(&state.menus, ctx, &action));
-    let tokens = desktop.then(|| tokens::render::<SERVER>(&state.tokens, ctx, &action));
-    let content = desktop.then(|| content::render::<SERVER>(ctx, &action));
-    let appearances = desktop.then(|| appearances(ctx));
-    let formats = desktop.then(|| formats::<SERVER>(state, ctx, &action));
-    let state_examples = desktop.then(|| states::<SERVER>(state, ctx, &action));
-    let body = foundation_ui_runtime::html! {
-        <Stack id="input-sample" align="start" spacing="12">
-            <Text>{label}</Text>{input}
-            <Text id={STATUS}>{status}</Text>
-            <Text id={SUBMISSIONS}>{submissions}</Text>
-            {defaults}
-            <Stack class="explorer-form-field"><Text>{telephone}</Text>{phone}</Stack>
-            <Stack class="explorer-form-field"><Text>{raw_label}</Text><Text id={PHONE_RAW}>{raw}</Text></Stack>
-            <Stack class="explorer-form-field"><Text>{formatted_label}</Text><Text id={PHONE_FORMATTED}>{formatted}</Text></Stack>
-            {focus}
-            {formats}{state_examples}{appearances}{content}{tokens}{menus}{reset}
-        </Stack>
-    };
+    let defaults = desktop.then(|| defaults::<SERVER>(state, ctx, &action, size_class));
+    let menus = desktop.then(|| menus::render::<SERVER>(&state.menus, ctx, &action, size_class));
+    let tokens = desktop.then(|| tokens::render::<SERVER>(&state.tokens, ctx, &action, size_class));
+    let content = desktop.then(|| content::render::<SERVER>(ctx, &action, size_class));
+    let appearances = desktop.then(|| appearances(ctx, size_class));
+    let formats = desktop.then(|| formats::<SERVER>(state, ctx, &action, size_class));
+    let state_examples = desktop.then(|| states::<SERVER>(state, ctx, &action, size_class));
     if desktop {
+        let body = foundation_ui_runtime::html! {
+            <Stack id="input-sample" spacing="12">
+                <Text>{label}</Text>{input}
+                <Text id={STATUS}>{status}</Text>
+                <Text id={SUBMISSIONS}>{submissions}</Text>
+                {defaults}
+                <Stack class="explorer-input-row"><Text>{telephone}</Text>{phone}</Stack>
+                <Stack class="explorer-input-row"><Text>{raw_label}</Text><Text id={PHONE_RAW}>{raw}</Text></Stack>
+                <Stack class="explorer-input-row"><Text>{formatted_label}</Text><Text id={PHONE_FORMATTED}>{formatted}</Text></Stack>
+                {focus}
+                {formats}{state_examples}{appearances}{content}{tokens}{menus}{reset}
+            </Stack>
+        };
         layout::wrap::<SERVER>(body, state.size, ctx, &action)
     } else {
-        body
+        foundation_ui_runtime::html! {
+            <Stack id="input-sample" align="start" spacing="12">
+                <Text>{label}</Text>{input}
+                <Text id={STATUS}>{status}</Text>
+                <Text id={SUBMISSIONS}>{submissions}</Text>
+                <Stack class="explorer-form-field"><Text>{telephone}</Text>{phone}</Stack>
+                <Stack class="explorer-form-field"><Text>{raw_label}</Text><Text id={PHONE_RAW}>{raw}</Text></Stack>
+                <Stack class="explorer-form-field"><Text>{formatted_label}</Text><Text id={PHONE_FORMATTED}>{formatted}</Text></Stack>
+                {reset}
+            </Stack>
+        }
     }
 }
 

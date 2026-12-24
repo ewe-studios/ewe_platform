@@ -4,123 +4,23 @@ use super::{
     chart_card, sample_actions, BarChart, BarFill, BarOrigin, BarValue, CartesianChart,
     ChartCategory, ChartSeries, Ctx, Html, Visuals,
 };
+use foundation_ui::components::charts::ChartReplayState;
 
 pub(crate) fn chart_toolbar<const SERVER: bool>(ctx: &Ctx) -> Html {
     let label = foundation_i18n::text!(ctx, "Replay");
-    let face = foundation_ui_runtime::html! {
-        <Stack axis="horizontal" spacing="4" align="center">
-            <Image id="chart-replay-icon" class="decorative-icon icon-tint chart-action-ink" source="/explorer-media/rotate-cw.svg" width="14" height="14"/>
-            <Text id="chart-replay-label" class="chart-action-ink">{label.clone()}</Text>
-        </Stack>
-    };
-    let button = sample_actions::button::<SERVER, Visuals>("Chart", "replay", label)
-        .with_utility_classes("center-face chart-action")
-        .render_with_content(face, true);
-    foundation_ui_runtime::html! {<Stack axis="horizontal" id="chart-toolbar" class="chart-toolbar">{button}</Stack>}
+    let button = sample_actions::button::<SERVER, Visuals>("Chart", "replay", label.clone());
+    ChartReplayState::render_toolbar(
+        button,
+        "chart-replay-icon",
+        "/explorer-media/rotate-cw.svg",
+        "chart-replay-label",
+        label.into(),
+    )
 }
 
 // Each drawing restarts when its generation changes. The custom stack stays fully drawn.
 pub(super) fn animate(tree: &mut Html, generation: u64) {
-    if tree
-        .attributes
-        .iter()
-        .any(|(k, _)| k.name() == Some("drawing"))
-    {
-        let id = tree
-            .attributes
-            .iter()
-            .find(|(k, _)| k.name() == Some("id"))
-            .map_or("", |(_, v)| v.as_ref());
-        let kind = match id.trim_start_matches("chart-").trim_end_matches("-plot") {
-            "stacked" => {
-                super::sample_actions::add_classes(tree, "session-grid");
-                return;
-            }
-            id if id.starts_with("pie") => "sweep",
-            id if id.starts_with("radar") => "radial",
-            "bar"
-            | "bar-regions"
-            | "bar-negative"
-            | "bar-rounded"
-            | "bar-bottom"
-            | "bar-gradient-bottom"
-            | "bar-gradient-per-bar"
-            | "bar-gradient-diagonal" => "bottom",
-            "bar-top" | "bar-gradient-top" => "top",
-            "bar-left" | "bar-gradient-left" => "left",
-            "bar-right" | "bar-gradient-right" => "right",
-            _ => "reveal",
-        };
-        let guide = match id {
-            "chart-bar-negative-plot" => " column-guide series-guide mark-color-value",
-            "chart-flows-plot" | "chart-flows-2024-plot" => " flow-guide",
-            "chart-area-plot" | "chart-area-linear-plot" => {
-                " shared-x-guide series-guide point-guides month-line-grid area-outline"
-            }
-            "chart-area-gradient-plot" => {
-                " shared-x-guide series-guide area-fade month-line-grid area-outline"
-            }
-            "chart-area-stacked-plot" | "chart-area-in-progress-plot" => {
-                " shared-x-guide area-fade visitor-grid"
-            }
-            "chart-line-plot" | "chart-line-linear-plot" | "chart-line-step-after-plot" => {
-                " shared-x-guide series-guide point-guides month-line-grid"
-            }
-            "chart-line-dots-plot" => {
-                " shared-x-guide series-guide point-guides month-line-grid deploy-dots"
-            }
-            name if name.starts_with("chart-candles") => " shared-x-guide",
-            "chart-bar-regions-plot" | "chart-bar-top-plot" | "chart-bar-bottom-plot" => {
-                " column-guide"
-            }
-            "chart-bar-left-plot" | "chart-bar-right-plot" => " row-guide",
-            "chart-bar-plot" => " revenue-bars column-guide",
-            "chart-bar-rounded-plot" => " signup-bars column-guide",
-            "chart-bar-gradient-top-plot" | "chart-bar-gradient-bottom-plot" => {
-                " shade-across column-guide"
-            }
-            "chart-bar-gradient-left-plot" | "chart-bar-gradient-right-plot" => {
-                " shade-down row-guide"
-            }
-            "chart-bar-gradient-per-bar-plot" => " shade-round column-guide",
-            "chart-bar-gradient-diagonal-plot" => " shade-diagonal column-guide",
-            _ if kind == "radial" => " spoke-guide",
-            _ => "",
-        };
-        let grid = match id {
-            "chart-bar-negative-plot" => " bar-grid cash-axis-grid",
-            "chart-bar-regions-plot"
-            | "chart-bar-bottom-plot"
-            | "chart-bar-gradient-bottom-plot"
-            | "chart-bar-gradient-diagonal-plot"
-            | "chart-bar-gradient-per-bar-plot" => " bar-grid",
-            "chart-bar-top-plot" | "chart-bar-gradient-top-plot" => " bar-grid start-axis-grid",
-            "chart-bar-left-plot" | "chart-bar-gradient-left-plot" => {
-                " bar-grid vertical-grid start-axis-grid"
-            }
-            "chart-bar-right-plot" | "chart-bar-gradient-right-plot" => " bar-grid vertical-grid",
-            name if name.starts_with("chart-candles") => " session-grid",
-            _ => "",
-        };
-        let animation = format!("draw-{kind} draw-cycle-{generation}{guide}{grid}");
-        super::sample_actions::add_classes(tree, &animation);
-    }
-    if let Some((_, classes)) = tree
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key.name() == Some("class"))
-    {
-        if classes
-            .as_ref()
-            .split_ascii_whitespace()
-            .any(|class| class.starts_with("draw-with-"))
-        {
-            *classes = format!("{} draw-cycle-{generation}", classes.as_ref()).into();
-        }
-    }
-    for child in &mut tree.children {
-        animate(child, generation);
-    }
+    ChartReplayState::with_generation(generation).animate(tree);
 }
 
 pub(super) fn monthly(key: &str) -> Html {

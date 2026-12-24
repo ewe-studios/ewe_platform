@@ -1,7 +1,7 @@
 //! Apply one size to the named desktop fields. Keep their local drafts mounted.
 use super::{button, ActionResult, Context, Ctx, Html, Interaction, Site};
 use crate::{
-    catalog::{native_sample_style, sample_class},
+    catalog::native_sample_style,
     document::{render_context, Document},
 };
 
@@ -21,8 +21,45 @@ const OPTIONS: [(&str, Size); 4] = [
     ("input-size-large", Size::Large),
 ];
 
+const SIZED_FIELDS: [&str; 34] = [
+    "input-draft",
+    "input-example",
+    "input-email",
+    "input-phone",
+    "input-currency",
+    "input-pattern",
+    "input-validation",
+    "input-disabled",
+    "input-readonly",
+    "input-password",
+    "input-center",
+    "input-right",
+    "input-custom",
+    "input-color",
+    "input-content-name",
+    "input-content-username",
+    "input-content-password",
+    "input-content-new-password",
+    "input-content-one-time-code",
+    "input-content-email",
+    "input-content-telephone",
+    "input-content-url",
+    "input-content-card",
+    "input-content-expiration",
+    "input-content-security-code",
+    "input-content-postal-code",
+    "input-search",
+    "input-search-filtered",
+    "input-search-composed",
+    "input-search-disabled",
+    "input-token-editor",
+    "input-context",
+    "input-list",
+    "input-completion",
+];
+
 impl Size {
-    fn class(self) -> &'static str {
+    pub(super) const fn class(self) -> &'static str {
         match self {
             Self::ExtraSmall => "explorer-input-xs",
             Self::Small => "explorer-input-sm",
@@ -32,37 +69,7 @@ impl Size {
     }
 }
 
-fn is_field(view: &Html) -> bool {
-    matches!(
-        view.tag.as_ref().and_then(|tag| tag.name()),
-        Some("TextInput" | "SearchInput")
-    )
-}
-
-fn size_fields(view: &mut Html, size: Size) {
-    if is_field(view) {
-        sample_class(view, size.class());
-    } else if view.tag.as_ref().and_then(|tag| tag.name()) == Some("Stack") {
-        // Let the containing column determine row width, even for empty fields.
-        view.attributes
-            .retain(|(key, value)| key.name() != Some("align") || value.as_ref() != "start");
-        for (key, value) in &mut view.attributes {
-            if key.name() == Some("class") && value.as_ref() == "explorer-form-field" {
-                *value = "explorer-input-row".into();
-            }
-        }
-    }
-    for child in &mut view.children {
-        size_fields(child, size);
-    }
-}
-
-pub(super) fn wrap<const SERVER: bool>(
-    mut body: Html,
-    size: Size,
-    ctx: &Ctx,
-    action: &str,
-) -> Html {
+pub(super) fn wrap<const SERVER: bool>(body: Html, size: Size, ctx: &Ctx, action: &str) -> Html {
     let label = foundation_i18n::text!(ctx, "Size");
     let choices = OPTIONS
         .into_iter()
@@ -78,7 +85,6 @@ pub(super) fn wrap<const SERVER: bool>(
                 .render(true)
         })
         .collect::<Vec<_>>();
-    size_fields(&mut body, size);
     foundation_ui_runtime::html! {
         <Stack class="explorer-input-layout" align="center">
             <Stack class="explorer-input-column">
@@ -88,21 +94,6 @@ pub(super) fn wrap<const SERVER: bool>(
                 {body}
             </Stack>
         </Stack>
-    }
-}
-
-fn field_names<'a>(view: &'a Html, names: &mut Vec<&'a str>) {
-    if is_field(view) {
-        if let Some((_, id)) = view
-            .attributes
-            .iter()
-            .find(|(key, _)| key.name() == Some("id"))
-        {
-            names.push(id.as_ref());
-        }
-    }
-    for child in &view.children {
-        field_names(child, names);
     }
 }
 
@@ -128,7 +119,7 @@ pub(super) fn apply<const SERVER: bool, T>(
     );
     native_sample_style(&mut body, true);
     let mut names = Vec::from(OPTIONS.map(|(id, _)| id));
-    field_names(&body, &mut names);
+    names.extend(SIZED_FIELDS);
     Some(
         doc.mounted_view()
             .and_then(|mount| mount.refresh(&render, ctx.receiver(), &body, &names)),

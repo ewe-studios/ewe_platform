@@ -14,7 +14,7 @@ mod carousel;
 pub use carousel::{Carousel, CarouselAxis};
 
 mod text_input;
-pub use text_input::TextInput;
+pub use text_input::{TextInput, TextInputSize};
 
 mod tab;
 pub use tab::Tab;

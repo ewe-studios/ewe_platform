@@ -4,6 +4,7 @@ use crate::{
     catalog::replace_sample_target,
     document::{input_error, Document},
 };
+use foundation_ui::components::TextInput;
 
 const EDITOR: &str = "input-token-editor";
 const REFS: &str = "input-token-references";
@@ -18,16 +19,15 @@ struct Draft {
     references: Vec<(&'static str, std::ops::Range<usize>)>,
 }
 
+impl Draft {
+    const REGISTERED: [(&'static str, &'static str); 2] =
+        [("@Alice", "person:alice"), ("[Image 1]", "image:1")];
+}
+
 impl Default for Draft {
     fn default() -> Self {
-        let mut text = String::from("Ask ");
-        let person = text.len();
-        text.push_str("@Alice");
-        let mut references = vec![("person:alice", person..text.len())];
-        text.push_str(" to review ");
-        let image = text.len();
-        text.push_str("[Image 1]");
-        references.push(("image:1", image..text.len()));
+        let text = String::from("Ask @Alice to review [Image 1]");
+        let references = TextInput::resolve_atomic_ranges(&text, &Self::REGISTERED);
         Self { text, references }
     }
 }
@@ -40,12 +40,15 @@ pub(super) struct State {
     disabled: bool,
 }
 
-pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, action: &str) -> Html {
+pub(super) fn render<const SERVER: bool>(
+    state: &State,
+    ctx: &Ctx,
+    action: &str,
+    size_class: &str,
+) -> Html {
     let title = foundation_i18n::text!(ctx, "Inline references");
-    let mut editor = field::<SERVER>(EDITOR, title.clone(), action).with_local_selection();
-    for (_, range) in &state.draft.references {
-        editor = editor.with_atomic_range(range.clone());
-    }
+    let mut editor = field::<SERVER>(EDITOR, title.clone(), action, size_class)
+        .with_atomic_ranges(state.draft.references.iter().map(|(_, range)| range.clone()));
     if state.locked {
         editor = editor.read_only();
     }
@@ -94,18 +97,8 @@ pub(super) fn apply<const SERVER: bool, T>(
     let state = &mut doc.panel_state.input.tokens;
     match (id, event.event_name.as_str()) {
         (EDITOR, "change") if !state.disabled && !state.locked => {
-            // The sample resolves its two registered labels after each edit, including undo.
-            let registered = Draft::default();
-            state.draft.references = registered
-                .references
-                .iter()
-                .filter_map(|(id, range)| {
-                    let label = &registered.text[range.clone()];
-                    let start = event.input_value.find(label)?;
-                    Some((*id, start..start + label.len()))
-                })
-                .collect();
-            state.draft.references.sort_by_key(|(_, range)| range.start);
+            state.draft.references =
+                TextInput::resolve_atomic_ranges(&event.input_value, &Draft::REGISTERED);
             state.draft.text.clone_from(&event.input_value);
             return Some(site.refresh::<SERVER>(ctx, doc, "Input", &[EDITOR, REFS]));
         }

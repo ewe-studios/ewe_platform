@@ -14,6 +14,8 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     collections::{named, scroll_rows, text},
+    navigation::{Collapsible, CollapsibleTriggerPlacement},
+    overlays::Tooltip,
     visuals::Icon,
     Button, TextInput, Textarea,
 };
@@ -605,9 +607,11 @@ impl Attachment {
         preview.children.push(media);
         preview.children.push(copy);
         if let Some(open) = &card.open_button {
-            preview
-                .children
-                .push(open.clone().append_class("att-button att-open").render(true));
+            preview.children.push(
+                open.clone()
+                    .append_class("att-button att-open")
+                    .render(true),
+            );
         }
         preview
     }
@@ -780,12 +784,42 @@ impl Attachment {
     }
 }
 
+/// Horizontal alignment of a chat bubble inside a message column.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BubbleAlignment {
+    /// Align the bubble to the incoming edge.
+    #[default]
+    Incoming,
+    /// Align the bubble to the outgoing edge.
+    Outgoing,
+}
+
+/// Edge placement for a reaction badge attached to a bubble.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BubbleReactionEdge {
+    /// Place the reaction badge on the top-start edge.
+    Top,
+    /// Place the reaction badge on the bottom-end edge.
+    #[default]
+    Bottom,
+}
+
+impl BubbleReactionEdge {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Top => "bubble-top",
+            Self::Bottom => "bubble-bottom",
+        }
+    }
+}
+
 /// Named message text with application-owned reactions.
 #[derive(Clone, Debug)]
 pub struct Bubble {
     name: Cow<'static, str>,
     content: Html,
     class: Option<HtmlText>,
+    alignment: Option<BubbleAlignment>,
     reactions: Vec<Html>,
 }
 
@@ -807,14 +841,48 @@ impl Bubble {
             name: name.into(),
             content,
             class: None,
+            alignment: None,
             reactions: Vec::new(),
         }
+    }
+
+    /// Compose a collapsible disclosure body inside a named bubble.
+    #[must_use]
+    pub fn disclosure(
+        name: impl Into<Cow<'static, str>>,
+        panel: impl Into<Cow<'static, str>>,
+        summary: Html,
+        trigger: Button,
+        trigger_face: Html,
+        details: Vec<Html>,
+        expanded: bool,
+    ) -> Self {
+        let body = Collapsible::new("", panel, trigger)
+            .with_container_class("")
+            .with_spacing("8")
+            .with_trigger_placement(CollapsibleTriggerPlacement::Bottom)
+            .render_custom(
+                expanded,
+                true,
+                trigger_face,
+                |item| item,
+                Some(summary),
+                details,
+            );
+        Self::rich(name, body)
     }
 
     /// Apply the supplied style classes to the message surface.
     #[must_use]
     pub fn class(mut self, classes: impl Into<HtmlText>) -> Self {
         self.class = Some(classes.into());
+        self
+    }
+
+    /// Set the horizontal bubble alignment inside a message column.
+    #[must_use]
+    pub const fn with_alignment(mut self, alignment: BubbleAlignment) -> Self {
+        self.alignment = Some(alignment);
         self
     }
 
@@ -825,12 +893,107 @@ impl Bubble {
         self
     }
 
+    /// Add multiple reactions in message reading order.
+    #[must_use]
+    pub fn with_reactions(mut self, reactions: impl IntoIterator<Item = Html>) -> Self {
+        self.reactions.extend(reactions);
+        self
+    }
+
+    /// Group consecutive bubbles vertically with the supplied spacing.
+    #[must_use]
+    pub fn group(spacing: impl Into<HtmlText>, bubbles: impl IntoIterator<Item = Html>) -> Html {
+        let mut stack = Html::view_element(
+            "Stack",
+            vec![
+                ("class".into(), "example-block".into()),
+                ("spacing".into(), spacing.into()),
+            ],
+            false,
+        );
+        stack.children.extend(bubbles);
+        stack
+    }
+
+    /// Render a horizontal reaction bar for bubble actions and counts.
+    #[must_use]
+    pub fn reaction_bar(
+        name: impl Into<Cow<'static, str>>,
+        spacing: impl Into<HtmlText>,
+        reactions: impl IntoIterator<Item = Html>,
+    ) -> Html {
+        let mut bar = named("Stack", name.into(), None);
+        bar.attributes.extend([
+            ("class".into(), "bubble-reactions".into()),
+            ("axis".into(), "horizontal".into()),
+            ("align".into(), "center".into()),
+            ("spacing".into(), spacing.into()),
+        ]);
+        bar.children.extend(reactions);
+        bar
+    }
+
+    /// Wrap reaction content in an edge-anchored pill container.
+    #[must_use]
+    pub fn reaction_pill(edge: BubbleReactionEdge, content: Html) -> Html {
+        let mut pill = Html::view_element(
+            "Stack",
+            vec![(
+                "class".into(),
+                format!("bubble-pill {}", edge.class()).into(),
+            )],
+            false,
+        );
+        pill.children.push(content);
+        pill
+    }
+
+    /// Wrap a reaction control in an edge-anchored pill with a desktop hover tooltip.
+    #[must_use]
+    pub fn reaction_tooltip(
+        pill_id: impl Into<Cow<'static, str>>,
+        tooltip_id: impl Into<Cow<'static, str>>,
+        hint: impl Into<HtmlText>,
+        edge: BubbleReactionEdge,
+        control: Html,
+    ) -> Html {
+        let mut pill = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), pill_id.into().into()),
+                ("class".into(), "bubble-pill".into()),
+            ],
+            false,
+        );
+        pill.children.push(control);
+        let mut tipped = Tooltip::new(tooltip_id, hint)
+            .with_desktop_trigger()
+            .render(Some(pill));
+        tipped
+            .attributes
+            .push(("class".into(), edge.class().into()));
+        tipped
+    }
+
     /// Render the message and the supplied reactions in reading order.
     #[must_use]
     pub fn render(&self) -> Html {
         let mut group = named("Stack", self.name.clone(), None);
-        if let Some(classes) = &self.class {
-            group.attributes.push(("class".into(), classes.clone()));
+        let outgoing = matches!(self.alignment, Some(BubbleAlignment::Outgoing));
+        match (&self.class, outgoing) {
+            (Some(classes), true) if !classes.is_empty() => {
+                group.attributes.push((
+                    "class".into(),
+                    format!("{} bubble-out", classes.as_ref()).into(),
+                ));
+            }
+            (Some(classes), _) => {
+                group.attributes.push(("class".into(), classes.clone()));
+            }
+            (None, true) => {
+                group.attributes.push(("class".into(), "bubble-out".into()));
+            }
+            (None, false) => {}
         }
         group.children.push(self.content.clone());
         group.children.extend(self.reactions.iter().cloned());
