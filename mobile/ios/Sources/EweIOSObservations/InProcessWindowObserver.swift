@@ -255,6 +255,129 @@ public struct InProcessActionReceipt: Codable, Equatable, Sendable {
   }
 }
 
+/// Incoming JSON command envelope for the unified 7-command mobile bridge protocol.
+private struct InProcessBridgeCommandEnvelope: Decodable {
+  let command: String
+  let window: String?
+  let revision: UInt64?
+  let includeAccessibilityAudit: Bool?
+  let request: InProcessActionRequest?
+  let maxFps: UInt32?
+  let maxBufferedFrames: Int?
+  let maxFrameBytes: Int?
+
+  enum CodingKeys: String, CodingKey {
+    case command
+    case window
+    case revision
+    case includeAccessibilityAudit = "include_accessibility_audit"
+    case request
+    case maxFps = "max_fps"
+    case maxBufferedFrames = "max_buffered_frames"
+    case maxFrameBytes = "max_frame_bytes"
+  }
+}
+
+private struct InProcessBridgeErrorResponse: Encodable {
+  let ok: Bool
+  let error: String
+}
+
+private struct CaptureControlTreeResponse: Encodable {
+  let ok: Bool
+  let controlTree: MobileControlTreeReport
+
+  enum CodingKeys: String, CodingKey {
+    case ok
+    case controlTree = "control_tree"
+  }
+}
+
+private struct CaptureLosslessPngResponse: Encodable {
+  let ok: Bool
+  let pngBase64: String
+  let width: UInt32
+  let height: UInt32
+  let encoding: String
+
+  enum CodingKeys: String, CodingKey {
+    case ok
+    case pngBase64 = "png_base64"
+    case width
+    case height
+    case encoding
+  }
+}
+
+private struct CaptureSynchronizedFrameResponse: Encodable {
+  let ok: Bool
+  let frame: SynchronizedWindowFrame
+}
+
+private struct PerformActionResponse: Encodable {
+  let ok: Bool
+  let receipt: InProcessActionReceipt
+}
+
+private struct LiveStreamStateResponse: Encodable {
+  let ok: Bool
+  let running: Bool
+  let droppedFrames: UInt64
+
+  enum CodingKeys: String, CodingKey {
+    case ok
+    case running
+    case droppedFrames = "dropped_frames"
+  }
+}
+
+private struct DrainedLiveFrameWire: Encodable {
+  let sequence: UInt64
+  let timestampMs: UInt64
+  let width: UInt32
+  let height: UInt32
+  let encoding: String
+  let assertionEligible: Bool
+  let payloadBase64: String
+
+  enum CodingKeys: String, CodingKey {
+    case sequence
+    case timestampMs = "timestamp_ms"
+    case width
+    case height
+    case encoding
+    case assertionEligible = "assertion_eligible"
+    case payloadBase64 = "payload_base64"
+  }
+}
+
+private struct DrainLiveStreamResponse: Encodable {
+  let ok: Bool
+  let running: Bool
+  let droppedFrames: UInt64
+  let frames: [DrainedLiveFrameWire]
+
+  enum CodingKeys: String, CodingKey {
+    case ok
+    case running
+    case droppedFrames = "dropped_frames"
+    case frames
+  }
+}
+
+private func encodeBridgeResponse<T: Encodable>(_ value: T) -> String {
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = [.sortedKeys]
+  guard let data = try? encoder.encode(value), let json = String(data: data, encoding: .utf8) else {
+    return "{\"error\":\"Failed to encode bridge response\",\"ok\":false}"
+  }
+  return json
+}
+
+private func encodeBridgeError(_ message: String) -> String {
+  encodeBridgeResponse(InProcessBridgeErrorResponse(ok: false, error: message))
+}
+
 #if canImport(UIKit) && os(iOS)
 import QuartzCore
 import UIKit
@@ -263,6 +386,7 @@ import UIKit
 @MainActor
 public final class InProcessIOSWindowObserver {
   public let config: InProcessCaptureConfig
+  internal var liveStreamer: InProcessIOSFrameStreamer?
 
   public init(config: InProcessCaptureConfig = InProcessCaptureConfig()) {
     self.config = config
@@ -485,6 +609,139 @@ public final class InProcessIOSWindowObserver {
       return "{\"action\":\"click\",\"applied\":false,\"device\":\"ios\",\"error\":\"Failed to encode action receipt\",\"focus_preserved\":true,\"revision\":\(nextRevision),\"target_id\":\"\"}"
     }
     return json
+  }
+
+  /// Dispatch one JSON command through the unified 7-command mobile bridge protocol.
+  public func dispatchCommandJson(window: UIWindow, commandJson: String) -> String {
+    let command: InProcessBridgeCommandEnvelope
+    do {
+      command = try JSONDecoder().decode(
+        InProcessBridgeCommandEnvelope.self,
+        from: Data(commandJson.utf8)
+      )
+    } catch {
+      return encodeBridgeError("Invalid command JSON")
+    }
+
+    let windowName = Self.nonEmpty(command.window) ?? "main"
+    switch command.command {
+    case "capture-control-tree":
+      let tree = captureControlTree(window: window, name: windowName)
+      return encodeBridgeResponse(CaptureControlTreeResponse(ok: true, controlTree: tree))
+
+    case "capture-lossless-png":
+      do {
+        let pngData = try captureLosslessPng(window: window)
+        let scale = Self.displayScale(for: window)
+        let width = UInt32(max(0, Int((Double(window.bounds.width) * scale).rounded())))
+        let height = UInt32(max(0, Int((Double(window.bounds.height) * scale).rounded())))
+        return encodeBridgeResponse(
+          CaptureLosslessPngResponse(
+            ok: true,
+            pngBase64: pngData.base64EncodedString(),
+            width: width,
+            height: height,
+            encoding: FrameEncoding.losslessPng.rawValue
+          )
+        )
+      } catch {
+        return encodeBridgeError(Self.describeCaptureError(error))
+      }
+
+    case "capture-synchronized-frame":
+      do {
+        let revision = command.revision ?? 0
+        let frame = try captureSynchronizedFrame(
+          window: window,
+          name: windowName,
+          revision: revision
+        )
+        return encodeBridgeResponse(CaptureSynchronizedFrameResponse(ok: true, frame: frame))
+      } catch {
+        return encodeBridgeError(Self.describeCaptureError(error))
+      }
+
+    case "perform-action":
+      guard let request = command.request else {
+        return encodeBridgeError("Missing required field 'request'")
+      }
+      let revision = command.revision ?? 0
+      let receipt = performAction(window: window, request: request, nextRevision: revision)
+      return encodeBridgeResponse(PerformActionResponse(ok: true, receipt: receipt))
+
+    case "start-live-stream":
+      liveStreamer?.stop()
+      let maxFps = command.maxFps.map { Double(max(1, $0)) } ?? config.maxStreamFps
+      let maxBuffered = command.maxBufferedFrames.map { max(1, $0) } ?? config.maxBufferedFrames
+      let maxFrameBytes = command.maxFrameBytes.map { max(1, $0) } ?? config.maxPngBytes
+      let streamConfig = InProcessCaptureConfig(
+        maxPngBytes: maxFrameBytes,
+        maxStreamFps: maxFps,
+        maxBufferedFrames: maxBuffered,
+        includeAccessibilityAudit: config.includeAccessibilityAudit
+      )
+      let streamer = InProcessIOSFrameStreamer(config: streamConfig)
+      liveStreamer = streamer
+      streamer.start(window: window) { _ in }
+      return encodeBridgeResponse(
+        LiveStreamStateResponse(
+          ok: true,
+          running: streamer.isRunning,
+          droppedFrames: streamer.droppedFrames
+        )
+      )
+
+    case "drain-live-stream":
+      guard let streamer = liveStreamer else {
+        return encodeBridgeResponse(
+          DrainLiveStreamResponse(ok: true, running: false, droppedFrames: 0, frames: [])
+        )
+      }
+      let drained = streamer.drainBufferedFrames().map { frame in
+        DrainedLiveFrameWire(
+          sequence: frame.sequence,
+          timestampMs: UInt64(max(0, frame.timestampMillis)),
+          width: UInt32(max(0, frame.width)),
+          height: UInt32(max(0, frame.height)),
+          encoding: frame.encoding.rawValue,
+          assertionEligible: frame.assertionEligible,
+          payloadBase64: frame.payloadBase64
+        )
+      }
+      return encodeBridgeResponse(
+        DrainLiveStreamResponse(
+          ok: true,
+          running: streamer.isRunning,
+          droppedFrames: streamer.droppedFrames,
+          frames: drained
+        )
+      )
+
+    case "stop-live-stream":
+      let dropped = liveStreamer?.droppedFrames ?? 0
+      liveStreamer?.stop()
+      liveStreamer = nil
+      return encodeBridgeResponse(
+        LiveStreamStateResponse(ok: true, running: false, droppedFrames: dropped)
+      )
+
+    default:
+      return encodeBridgeError("Unsupported command '\(command.command)'")
+    }
+  }
+
+  private static func describeCaptureError(_ error: Error) -> String {
+    if let captureError = error as? InProcessCaptureError {
+      switch captureError {
+      case .emptyWindowBounds:
+        return "Window bounds are empty"
+      case .pngEncodingFailed:
+        return "PNG encoding failed"
+      case .pngExceedsByteLimit(let actual, let limit):
+        return "PNG frame size \(actual) exceeds limit \(limit)"
+      }
+    }
+    return "Capture failed"
   }
 
   private static func findView(

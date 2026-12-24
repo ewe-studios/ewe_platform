@@ -18,6 +18,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -28,8 +31,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** Raster encoding for one captured Android window frame. */
@@ -286,6 +291,7 @@ data class AndroidInProcessActionReceipt(
 class InProcessAndroidWindowObserver(
     val config: AndroidInProcessCaptureConfig = AndroidInProcessCaptureConfig(),
 ) {
+    internal var liveStreamer: InProcessAndroidFrameStreamer? = null
     /** Walk Window.decorView into a normalized AndroidControlTree matching MobileControlTree JSON. */
     fun captureControlTree(window: Window, name: String): AndroidControlTree {
         val decorView = window.decorView
@@ -623,6 +629,279 @@ class InProcessAndroidWindowObserver(
         }
         return performAction(window, request, nextRevision).encodeJson()
     }
+
+    /** Dispatch one JSON command through the unified 7-command mobile bridge protocol. */
+    fun dispatchCommandJson(
+        window: Window,
+        commandJson: String,
+        onResponse: (String) -> Unit,
+    ) {
+        dispatchCommandJson(window, commandJson, Handler(Looper.getMainLooper()), onResponse)
+    }
+
+    /** Dispatch one JSON command using the given Handler for main-thread and PixelCopy work. */
+    fun dispatchCommandJson(
+        window: Window,
+        commandJson: String,
+        handler: Handler,
+        onResponse: (String) -> Unit,
+    ) {
+        val runOnTargetLooper = Runnable {
+            executeCommandJsonOnHandler(window, commandJson, handler, onResponse)
+        }
+        if (Looper.myLooper() == handler.looper) {
+            runOnTargetLooper.run()
+        } else {
+            handler.post(runOnTargetLooper)
+        }
+    }
+
+    /** Blocking helper for JNI and Rust callers running on a background thread. */
+    fun dispatchCommandJsonSync(
+        window: Window,
+        commandJson: String,
+        timeoutMs: Long = 5_000L,
+    ): String {
+        val handler = Handler(Looper.getMainLooper())
+        val latch = CountDownLatch(1)
+        val responseRef = AtomicReference<String>()
+        dispatchCommandJson(window, commandJson, handler) { response ->
+            responseRef.set(response)
+            latch.countDown()
+        }
+        if (latch.count > 0L && Looper.myLooper() == handler.looper) {
+            return encodeBridgeError(
+                "dispatchCommandJsonSync cannot block the main looper for async PixelCopy commands",
+            )
+        }
+        val completed = runCatching {
+            latch.await(timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
+        }.getOrElse {
+            return encodeBridgeError("Command interrupted while waiting for response")
+        }
+        if (!completed) {
+            return encodeBridgeError("Command timed out after ${timeoutMs}ms")
+        }
+        return responseRef.get() ?: encodeBridgeError("Command completed without a response")
+    }
+
+    private fun executeCommandJsonOnHandler(
+        window: Window,
+        commandJson: String,
+        handler: Handler,
+        onResponse: (String) -> Unit,
+    ) {
+        val root = runCatching {
+            Json.parseToJsonElement(commandJson).jsonObject
+        }.getOrElse {
+            onResponse(encodeBridgeError("Invalid command JSON"))
+            return
+        }
+        val command = root["command"]
+            ?.takeIf { it !is JsonNull }
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?.takeIf { it.isNotBlank() }
+        if (command == null) {
+            onResponse(encodeBridgeError("Missing required field 'command'"))
+            return
+        }
+        val windowName = root["window"]
+            ?.takeIf { it !is JsonNull }
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?.takeIf { it.isNotBlank() }
+            ?: "main"
+
+        when (command) {
+            "capture-control-tree" -> {
+                val tree = captureControlTree(window, windowName)
+                onResponse(
+                    buildJsonObject {
+                        put("ok", true)
+                        put("control_tree", tree.json())
+                    }.toString(),
+                )
+            }
+
+            "capture-lossless-png" -> {
+                val decorView = window.decorView
+                val width = decorView.width
+                val height = decorView.height
+                captureLosslessPng(window, handler) { result ->
+                    result.fold(
+                        onSuccess = { pngBytes ->
+                            onResponse(
+                                buildJsonObject {
+                                    put("ok", true)
+                                    put(
+                                        "png_base64",
+                                        Base64.encodeToString(pngBytes, Base64.NO_WRAP),
+                                    )
+                                    put("width", width)
+                                    put("height", height)
+                                    put("encoding", AndroidFrameEncoding.LOSSLESS_PNG.wireName)
+                                }.toString(),
+                            )
+                        },
+                        onFailure = { cause ->
+                            onResponse(encodeBridgeError(cause.message ?: "PNG capture failed"))
+                        },
+                    )
+                }
+            }
+
+            "capture-synchronized-frame" -> {
+                val revision = root["revision"]
+                    ?.takeIf { it !is JsonNull }
+                    ?.jsonPrimitive
+                    ?.longOrNull
+                    ?: 0L
+                captureSynchronizedFrame(window, windowName, revision, handler) { result ->
+                    result.fold(
+                        onSuccess = { frame ->
+                            onResponse(
+                                buildJsonObject {
+                                    put("ok", true)
+                                    put("frame", frame.json())
+                                }.toString(),
+                            )
+                        },
+                        onFailure = { cause ->
+                            onResponse(
+                                encodeBridgeError(
+                                    cause.message ?: "Synchronized frame capture failed",
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+
+            "perform-action" -> {
+                val requestElement = root["request"]?.takeIf { it !is JsonNull }
+                if (requestElement == null) {
+                    onResponse(encodeBridgeError("Missing required field 'request'"))
+                    return
+                }
+                val request = runCatching {
+                    AndroidInProcessActionRequest.fromJson(requestElement.toString())
+                }.getOrElse {
+                    onResponse(encodeBridgeError("Invalid action request JSON"))
+                    return
+                }
+                val revision = root["revision"]
+                    ?.takeIf { it !is JsonNull }
+                    ?.jsonPrimitive
+                    ?.longOrNull
+                    ?: 0L
+                val receipt = performAction(window, request, revision)
+                onResponse(
+                    buildJsonObject {
+                        put("ok", true)
+                        put("receipt", receipt.json())
+                    }.toString(),
+                )
+            }
+
+            "start-live-stream" -> {
+                liveStreamer?.stop()
+                val maxFps = root["max_fps"]
+                    ?.takeIf { it !is JsonNull }
+                    ?.jsonPrimitive
+                    ?.doubleOrNull
+                    ?.takeIf { it.isFinite() && it > 0.0 }
+                    ?: config.maxStreamFps
+                val maxBuffered = root["max_buffered_frames"]
+                    ?.takeIf { it !is JsonNull }
+                    ?.jsonPrimitive
+                    ?.intOrNull
+                    ?.coerceAtLeast(1)
+                    ?: config.maxBufferedFrames
+                val maxFrameBytes = root["max_frame_bytes"]
+                    ?.takeIf { it !is JsonNull }
+                    ?.jsonPrimitive
+                    ?.intOrNull
+                    ?.coerceAtLeast(1)
+                    ?: config.maxPngBytes
+                val streamConfig = AndroidInProcessCaptureConfig(
+                    maxPngBytes = maxFrameBytes,
+                    maxStreamFps = maxFps,
+                    maxBufferedFrames = maxBuffered,
+                    jpegObservationQuality = config.jpegObservationQuality,
+                )
+                val streamer = InProcessAndroidFrameStreamer(streamConfig)
+                liveStreamer = streamer
+                streamer.start(window, handler) { _ -> }
+                onResponse(
+                    buildJsonObject {
+                        put("ok", true)
+                        put("running", streamer.isRunning)
+                        put("dropped_frames", streamer.droppedFrames)
+                    }.toString(),
+                )
+            }
+
+            "drain-live-stream" -> {
+                val streamer = liveStreamer
+                if (streamer == null) {
+                    onResponse(
+                        buildJsonObject {
+                            put("ok", true)
+                            put("running", false)
+                            put("dropped_frames", 0L)
+                            put("frames", JsonArray(emptyList()))
+                        }.toString(),
+                    )
+                    return
+                }
+                val drainedFrames = streamer.drainBufferedFrames().map { frame ->
+                    buildJsonObject {
+                        put("sequence", frame.sequence)
+                        put("timestamp_ms", frame.timestampMillis.coerceAtLeast(0L))
+                        put("width", frame.width)
+                        put("height", frame.height)
+                        put("encoding", frame.encoding.wireName)
+                        put("assertion_eligible", frame.assertionEligible)
+                        put(
+                            "payload_base64",
+                            Base64.encodeToString(frame.payloadBytes, Base64.NO_WRAP),
+                        )
+                    }
+                }
+                onResponse(
+                    buildJsonObject {
+                        put("ok", true)
+                        put("running", streamer.isRunning)
+                        put("dropped_frames", streamer.droppedFrames)
+                        put("frames", JsonArray(drainedFrames))
+                    }.toString(),
+                )
+            }
+
+            "stop-live-stream" -> {
+                val dropped = liveStreamer?.droppedFrames ?: 0L
+                liveStreamer?.stop()
+                liveStreamer = null
+                onResponse(
+                    buildJsonObject {
+                        put("ok", true)
+                        put("running", false)
+                        put("dropped_frames", dropped)
+                    }.toString(),
+                )
+            }
+
+            else -> {
+                onResponse(encodeBridgeError("Unsupported command '$command'"))
+            }
+        }
+    }
+
+    private fun encodeBridgeError(message: String): String = buildJsonObject {
+        put("ok", false)
+        put("error", message)
+    }.toString()
 
     private fun findViewByTargetId(root: View, targetId: String): View? {
         if (matchesTargetId(root, targetId)) {

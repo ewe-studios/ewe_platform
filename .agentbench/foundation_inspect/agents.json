@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 181,
+  "revision": 186,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1437,6 +1437,64 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "rust_full_inprocess_bridge": {
+      "name": "rust_full_inprocess_bridge",
+      "record": "workers/rust_full_inprocess_bridge.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Expose all 7 in-process mobile capabilities (control-tree, lossless-png, synchronized-frame, perform-action, start/drain/stop live stream) plus InProcessCommand/InProcessResponse and JsonInProcessBridge in foundation_mobile::capture.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "5f046d8f-6eda-42a3-b74d-6ef30a4cd3f1",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "mobile_full_json_command_dispatcher": {
+      "name": "mobile_full_json_command_dispatcher",
+      "record": "workers/mobile_full_json_command_dispatcher.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add unified dispatchCommandJson(window, commandJson) supporting all 7 commands to InProcessIOSWindowObserver.swift and InProcessAndroidWindowObserver.kt, verify compilation, and run live iOS Simulator 7-command proof.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "a5dde929-c4b4-414d-9975-a0b84aa20472",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1451,11 +1509,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 116,
-    "last_event": 58,
+    "sequence": 119,
+    "last_event": 59,
     "reviewed_through": 58,
-    "remaining_work": "none",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 59,
+        "name": "mobile_full_json_command_dispatcher",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/mobile_full_json_command_dispatcher.md",
+        "outcome": "iOS non-test/XCTest/macOS swiftc -typecheck PASS; Android kotlinc PASS; live iPhone 18 Pro 7/7 commands ok=true, 3 drained live stream frames, 0 secret leaks",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
