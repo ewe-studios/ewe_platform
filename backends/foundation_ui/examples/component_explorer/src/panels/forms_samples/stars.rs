@@ -1,7 +1,7 @@
 //! Share the default score with the color sample. The disabled score stays fixed.
 use super::super::inputs::section;
 use super::{action, Button, Html, Rating};
-use foundation_ui::components::{visuals::Icon, Radio};
+use foundation_ui::components::Radio;
 
 const SIZES: [(&str, &str, usize); 4] = [
     ("rating-size-extra-small", "XSmall", 12),
@@ -79,39 +79,22 @@ impl Stars {
             "Rate 4 out of 5",
             "Rate 5 out of 5",
         ];
-        let mut row = Rating::new(id, label, action::<SERVER>(), labels.map(Into::into))
-            .render(value, editable);
-        row.attributes
-            .retain(|(key, _)| key.name() != Some("spacing"));
-        row.attributes.push(("spacing".into(), "0".into()));
-        for (index, item) in row.children.iter_mut().enumerate() {
-            let key = format!("{id}-{}", index + 1);
-            let radio = Radio::new(key.clone(), labels[index], key.clone(), action::<SERVER>())
-                .with_property_updates();
-            let radio = if SERVER {
-                radio.with_action_state()
-            } else {
-                radio
-            };
-            *item = radio.render(index < value, editable);
-            item.attributes
-                .push(("class".into(), format!("rating-star {tone}").into()));
-            let (asset, class) = if index < value {
-                ("star-fill", tone)
-            } else {
-                ("star", "rating-outline")
-            };
-            let mut icon = Icon::new(format!("{key}-icon"), "")
-                .with_utility_classes(format!("icon-tint {class}"))
-                .render(format!("/explorer-media/{asset}.svg"));
-            for attr in ["height", "width"] {
-                item.attributes.push((attr.into(), side.to_string().into()));
-                icon.attributes
-                    .push((attr.into(), (side - 4).to_string().into()));
-            }
-            item.children.push(icon);
+        let mut rating = Rating::new(id, label, action::<SERVER>(), labels.map(Into::into))
+            .with_spacing(0)
+            .with_id_values()
+            .with_property_updates()
+            .with_cumulative_selection()
+            .with_star_icons(
+                "/explorer-media/star-fill.svg",
+                "/explorer-media/star.svg",
+                tone,
+                "rating-outline",
+                u16::try_from(side).expect("Star side fits u16"),
+            );
+        if SERVER {
+            rating = rating.with_action_state();
         }
-        row
+        rating.render(value, editable)
     }
 
     pub(super) fn render<const SERVER: bool>(&self) -> Html {

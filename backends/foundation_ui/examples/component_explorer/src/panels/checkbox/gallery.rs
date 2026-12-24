@@ -93,18 +93,14 @@ fn section(
 }
 
 fn item<const SERVER: bool>(state: &Selection, id: &'static str, label: Cow<'static, str>) -> Html {
-    let mut view = control::<SERVER>(
-        id,
-        label.clone(),
+    let mut checkbox = control::<SERVER>(id, label, state.size).with_utility_classes("kit-checkbox");
+    if id != BARE {
+        checkbox = checkbox.with_visible_label();
+    }
+    checkbox.render(
         state.state(if id == ALL { PROJECT } else { id }),
         !matches!(id, DISABLED_ON | DISABLED_OFF),
-        state.size,
-    );
-    sample_class(&mut view, "kit-checkbox");
-    if id != BARE {
-        view.children.push(Html::text(label));
-    }
-    view
+    )
 }
 
 fn defaults<const SERVER: bool>(s: &Selection, c: &Ctx) -> Html {

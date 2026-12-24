@@ -245,20 +245,35 @@ mod popover_examples {
         }
     }
 
-    const EDGES: [(&str, &str, &str); 8] = [
-        ("popover-TopLeft", "TopLeft", "popup-top-left"),
-        ("popover-TopCenter", "TopCenter", "popup-top-center"),
-        ("popover-TopRight", "TopRight", "popup-top-right"),
-        ("popover-LeftCenter", "LeftCenter", "popup-left-center"),
-        ("popover-RightCenter", "RightCenter", "popup-right-center"),
-        ("popover-BottomLeft", "BottomLeft", "popup-bottom-left"),
-        (
-            "popover-BottomCenter",
-            "BottomCenter",
-            "popup-bottom-center",
-        ),
-        ("popover-BottomRight", "BottomRight", "popup-bottom-right"),
-    ];
+    const EDGES: [(&str, &str, foundation_ui::components::overlays::PopoverPlacement); 8] = {
+        use foundation_ui::components::overlays::PopoverPlacement;
+        [
+            ("popover-TopLeft", "TopLeft", PopoverPlacement::TopLeft),
+            ("popover-TopCenter", "TopCenter", PopoverPlacement::TopCenter),
+            ("popover-TopRight", "TopRight", PopoverPlacement::TopRight),
+            ("popover-LeftCenter", "LeftCenter", PopoverPlacement::LeftCenter),
+            (
+                "popover-RightCenter",
+                "RightCenter",
+                PopoverPlacement::RightCenter,
+            ),
+            (
+                "popover-BottomLeft",
+                "BottomLeft",
+                PopoverPlacement::BottomLeft,
+            ),
+            (
+                "popover-BottomCenter",
+                "BottomCenter",
+                PopoverPlacement::BottomCenter,
+            ),
+            (
+                "popover-BottomRight",
+                "BottomRight",
+                PopoverPlacement::BottomRight,
+            ),
+        ]
+    };
 
     fn change<const SERVER: bool, T>(
         ctx: &Context,
@@ -548,22 +563,23 @@ mod popover_examples {
     fn panel<const SERVER: bool>(state: &Examples, site: Site, ctx: &Ctx) -> Option<Html> {
         let trigger = state.active(site)?;
         let mut popup = Popover::new("popover-form", foundation_i18n::text!(ctx, "Popover"))
-            .with_anchor(trigger.to_owned());
+            .with_anchor(trigger.to_owned())
+            .with_arrow_id("popover-tip");
         popup.open();
         let body = popover_body::<SERVER>(state, ctx, trigger);
         let edge = EDGES.iter().find(|(id, _, _)| *id == trigger);
-        let tip = edge.filter(|_| state.arrow).map(|(_, _, class)| {
-            let symbol = match *class {
-                "popup-left-center" => "◀",
-                "popup-right-center" => "▶",
-                class if class.starts_with("popup-bottom") => "▼",
-                _ => "▲",
-            };
-            let arrow = foundation_ui_runtime::html! {
-                <Stack id="popover-tip" class="popup-tip"><Text>{symbol}</Text></Stack>
-            };
-            with_class(arrow, class)
-        });
+        if let Some((_, _, placement)) = edge {
+            popup = popup.with_placement(*placement).with_arrow(state.arrow);
+        }
+        popup = match trigger {
+            "popover-bounded" => popup.with_utility_classes("popup-top-right popup-bounded"),
+            "popover-free" => popup.with_utility_classes("popup-top-right"),
+            "popover-style" => popup.with_utility_classes("popup-primary"),
+            "popover-async" if state.menu == Menu::Loading => {
+                popup.with_utility_classes("popup-loading popup-delay-ms-1000")
+            }
+            _ => popup,
+        };
         let close = if matches!(trigger, "popover-edit" | "popover-list") {
             close::<SERVER>(ctx)
         } else {
@@ -581,23 +597,8 @@ mod popover_examples {
             _ if edge.is_some() => "128",
             _ => "270",
         };
-        let content = foundation_ui_runtime::html! {<Stack id="popover-content" width={width} spacing="6">{tip}{body}{close}</Stack>};
-        let popup = popup.render(content)?;
-        Some(match trigger {
-            "popover-bounded" => with_class(popup, "popup-top-right popup-bounded"),
-            "popover-free" => with_class(popup, "popup-top-right"),
-            "popover-style" => with_class(popup, "popup-primary"),
-            "popover-async" if state.menu == Menu::Loading => {
-                with_class(popup, "popup-loading popup-delay-ms-1000")
-            }
-            _ => {
-                if let Some((_, _, class)) = edge {
-                    with_class(popup, class)
-                } else {
-                    popup
-                }
-            }
-        })
+        let content = foundation_ui_runtime::html! {<Stack id="popover-content" width={width} spacing="6">{body}{close}</Stack>};
+        popup.render(content)
     }
     pub(super) fn render<const SERVER: bool>(state: &Examples, site: Site, ctx: &Ctx) -> Html {
         let trigger = |name: &str, label: HtmlText| {
@@ -770,76 +771,22 @@ impl Upload {
         Ok(())
     }
 
-    fn display(&self, name: &'static str, label: HtmlText, format: ProgressFormat) -> Html {
+    fn progress(&self, name: &'static str, label: HtmlText) -> Progress {
         let mut progress = Progress::new(name, label);
         if self.cancelled {
             progress.cancel();
         } else if let Some(value) = self.value.filter(|_| !self.loading) {
             progress = progress.with_value(u64::from(value), 100);
         }
-        progress.render(format)
+        progress
+    }
+
+    fn display(&self, name: &'static str, label: HtmlText, format: ProgressFormat) -> Html {
+        self.progress(name, label).render(format)
     }
 }
 
-fn progress_track(percent: u8, circular: bool) -> Html {
-    use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark};
-    let mark = |name: &str, color, value: u8| {
-        let fraction = f32::from(value) / 100.;
-        let commands = if circular {
-            (0_u8..=64)
-                .map(|step| {
-                    let angle = std::f32::consts::TAU * fraction * f32::from(step) / 64.
-                        - std::f32::consts::FRAC_PI_2;
-                    let point = [0.5 + 0.46 * angle.cos(), 0.5 + 0.46 * angle.sin()];
-                    if step == 0 {
-                        DrawingCommand::Move(point)
-                    } else {
-                        DrawingCommand::Line(point)
-                    }
-                })
-                .collect()
-        } else {
-            vec![
-                DrawingCommand::Move([0., 0.5]),
-                DrawingCommand::Line([fraction, 0.5]),
-            ]
-        };
-        DrawingMark {
-            name: name.into(),
-            color,
-            stroke_width: if circular { 0.0625 } else { 1. },
-            commands,
-        }
-    };
-    let mut marks = vec![mark("track", 0xA5B3_C4FF, 100)];
-    if percent > 0 {
-        marks.push(mark("fill", 0x426E_CEFF, percent));
-    }
-    let drawing = Drawing {
-        fit: DrawingFit::Stretch,
-        marks,
-    };
-    let (name, width, height) = if circular {
-        // The story applies size_20 after the toolbar size.
-        ("progress-ring", "80", "80")
-    } else {
-        ("progress-bar", "100%", "8")
-    };
-    Html::view_element(
-        "DrawingSurface",
-        vec![
-            ("id".into(), name.into()),
-            ("class".into(), "icon".into()),
-            ("width".into(), width.into()),
-            ("height".into(), height.into()),
-            ("drawing".into(), drawing.to_attribute().into()),
-        ],
-        false,
-    )
-}
-
-fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let upload = &state.progress;
+fn progress_controls<const SERVER: bool>(upload: &Upload, ctx: &Ctx) -> (Vec<Html>, Vec<Html>, Html, Html, Option<Html>) {
     let option = |command: &str, label: &str, selected| {
         sample_actions::button::<SERVER, Samples>("Progress", command, label.to_owned())
             .with_selected(selected)
@@ -872,6 +819,12 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
             <Stack id="progress-clock" class="progress-interval-ms-15">{advance}</Stack>
         }
     });
+    (presets, sizes, loading, play, step)
+}
+
+fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let upload = &state.progress;
+    let (presets, sizes, loading, play, step) = progress_controls::<SERVER>(upload, ctx);
     let (start, cancel) = upload_controls::<SERVER>(ctx);
     let label = foundation_i18n::text!(ctx, "Sample upload");
     let linear = upload.display(
@@ -912,12 +865,16 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         sweep.replay();
         sweep.render()
     } else {
-        progress_track(measured.unwrap_or_default(), false)
+        upload
+            .progress("progress-bar", "".into())
+            .render_track("progress-bar", ProgressFormat::Linear)
     };
     let ring = if upload.loading {
         Spinner::new("progress-spinner", "Analyzing project").render()
     } else {
-        progress_track(measured.unwrap_or_default(), true)
+        upload
+            .progress("progress-ring", "".into())
+            .render_track("progress-ring", ProgressFormat::Radial)
     };
     foundation_ui_runtime::html! {
         <Stack spacing="8">

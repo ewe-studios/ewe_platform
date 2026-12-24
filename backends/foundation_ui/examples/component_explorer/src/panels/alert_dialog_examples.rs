@@ -1,10 +1,7 @@
 //! Present one confirmation at a time. Each example owns its permitted choices and feedback.
-use super::{
-    sample_actions::{self, with_class},
-    Html, Samples,
-};
+use super::{sample_actions, Html, Samples};
 use foundation_ui::components::{
-    overlays::{AlertDialog, CloseReason},
+    overlays::{AlertDialog, AlertDialogFooterLayout, AlertDialogIconPlacement, CloseReason},
     visuals::Icon,
 };
 
@@ -181,19 +178,60 @@ impl Examples {
             .map(Example::section::<SERVER>)
             .collect::<Vec<_>>();
         let modal = self.active.as_ref().and_then(|(example, dialog)| {
-            let header = example.header::<SERVER>();
-            let footer = example.footer::<SERVER>();
             let class = match example.key {
                 "draft" => "kit-confirm-modal kit-confirm-flush",
                 _ => "kit-confirm-modal",
             };
-            let content = foundation_ui_runtime::html! {
-                <Stack class="kit-confirm-wide">
-                    <Scroll id="alert-dialog-body" class="kit-confirm-body">{header}</Scroll>
-                    {footer}
-                </Stack>
+            let mut configured = dialog
+                .clone()
+                .with_utility_classes(class)
+                .with_content_utility_classes("kit-confirm-wide")
+                .with_body_utility_classes("kit-confirm-body")
+                .with_footer_layout(if example.key == "permission" {
+                    AlertDialogFooterLayout::Vertical
+                } else {
+                    AlertDialogFooterLayout::Horizontal
+                })
+                .with_footer_utility_classes(example.footer_classes());
+            configured = match example.key {
+                "file" => configured
+                    .with_header_icon(
+                        glyph(
+                            "alert-dialog-icon",
+                            "/explorer-media/info.svg",
+                            "icon-tint kit-confirm-info",
+                            "20",
+                        ),
+                        AlertDialogIconPlacement::Leading,
+                    )
+                    .with_header_utility_classes("kit-confirm-wide"),
+                "permission" => configured
+                    .with_header_icon(
+                        glyph(
+                            "alert-dialog-icon",
+                            "/explorer-media/triangle-alert.svg",
+                            "icon-tint kit-confirm-warning",
+                            "40",
+                        ),
+                        AlertDialogIconPlacement::TopCentered,
+                    )
+                    .with_header_utility_classes("kit-confirm-wide"),
+                "sync" => configured
+                    .with_close_button(
+                        button::<SERVER>("cross", "Close").with_utility_classes("kit-confirm-cross"),
+                        Some(glyph(
+                            "alert-dialog-cross-icon",
+                            "/explorer-media/close.svg",
+                            "icon-tint kit-confirm-cross-icon",
+                            "16",
+                        )),
+                    )
+                    .with_header_utility_classes("kit-confirm-wide"),
+                "draft" => configured.with_header_utility_classes("kit-confirm-padded"),
+                _ => configured,
             };
-            dialog.render(content).map(|node| with_class(node, class))
+            let (confirm, cancel) = example.footer_buttons::<SERVER>();
+            configured.render_layout(example.copy(), confirm, cancel)
         });
         let result = self.result.map(|text| {
             foundation_ui_runtime::html! {
@@ -252,7 +290,7 @@ impl Example {
         }
     }
 
-    fn header<const SERVER: bool>(&self) -> Html {
+    fn copy(&self) -> Html {
         let permission = self.key == "permission";
         let title = self.title.map(|text| {
             let class = if permission {
@@ -272,55 +310,23 @@ impl Example {
             "draft" | "permission" | "account" | "update" | "confirmation" => "8",
             _ => "4",
         };
-        let copy = foundation_ui_runtime::html! {
+        foundation_ui_runtime::html! {
             <Stack class="kit-confirm-copy" spacing={gap}>
                 {title}
                 <Text id="alert-dialog-message" class={body_style}>{message}</Text>
             </Stack>
-        };
-        match self.key {
-            "file" => {
-                let info = glyph(
-                    "alert-dialog-icon",
-                    "/explorer-media/info.svg",
-                    "icon-tint kit-confirm-info",
-                    "20",
-                );
-                foundation_ui_runtime::html! {
-                    <Stack class="kit-confirm-wide" axis="horizontal" align="start" spacing="8">{info}{copy}</Stack>
-                }
-            }
-            "permission" => {
-                let icon = glyph(
-                    "alert-dialog-icon",
-                    "/explorer-media/triangle-alert.svg",
-                    "icon-tint kit-confirm-warning",
-                    "40",
-                );
-                foundation_ui_runtime::html! {
-                    <Stack class="kit-confirm-wide" align="center" spacing="8">{icon}{copy}</Stack>
-                }
-            }
-            "sync" => {
-                let icon = glyph(
-                    "alert-dialog-cross-icon",
-                    "/explorer-media/close.svg",
-                    "icon-tint kit-confirm-cross-icon",
-                    "16",
-                );
-                let cross = button::<SERVER>("cross", "Close")
-                    .with_utility_classes("kit-confirm-cross")
-                    .render_with_content(icon, true);
-                foundation_ui_runtime::html! {
-                    <Stack class="kit-confirm-wide" axis="horizontal" align="start" spacing="8">{copy}{cross}</Stack>
-                }
-            }
-            "draft" => with_class(copy, "kit-confirm-padded"),
-            _ => copy,
         }
     }
 
-    fn footer<const SERVER: bool>(&self) -> Html {
+    fn footer_classes(&self) -> &'static str {
+        match self.key {
+            "draft" => "kit-confirm-wide kit-confirm-muted kit-confirm-padded kit-confirm-separator",
+            "update" => "kit-confirm-wide kit-confirm-muted kit-confirm-actions",
+            _ => "kit-confirm-wide kit-confirm-actions",
+        }
+    }
+
+    fn footer_buttons<const SERVER: bool>(&self) -> (Html, Option<Html>) {
         let (accent, size) = match self.key {
             "draft" => (
                 "kit-confirm-danger kit-confirm-discard",
@@ -348,24 +354,6 @@ impl Example {
                 .with_utility_classes(classes)
                 .render(true)
         });
-        if self.key == "permission" {
-            return foundation_ui_runtime::html! {
-                <Stack id="alert-dialog-footer" class="kit-confirm-wide kit-confirm-actions" spacing="8">
-                    {confirm}{secondary}
-                </Stack>
-            };
-        }
-        let class = match self.key {
-            "draft" => {
-                "kit-confirm-wide kit-confirm-muted kit-confirm-padded kit-confirm-separator"
-            }
-            "update" => "kit-confirm-wide kit-confirm-muted kit-confirm-actions",
-            _ => "kit-confirm-wide kit-confirm-actions",
-        };
-        foundation_ui_runtime::html! {
-            <Stack id="alert-dialog-footer" class={class} axis="horizontal" spacing="8">
-                {secondary}{confirm}
-            </Stack>
-        }
+        (confirm, secondary)
     }
 }

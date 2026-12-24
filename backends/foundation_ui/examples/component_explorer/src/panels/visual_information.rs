@@ -12,8 +12,8 @@ use foundation_ui::components::{
     menus::{Menu, MenuCommand, MenuEntry},
     overlays::{Shimmer, Spinner},
     visuals::{
-        Avatar, AvatarGroup, Badge, BadgeColor, BadgeContent, BadgeSize, BarChart, BarValue,
-        DescriptionEntry, DescriptionList, DrawingCommand, DrawingMark, Icon, Marker,
+        Avatar, AvatarGroup, AvatarSize, Badge, BadgeColor, BadgeContent, BadgeSize, BarChart,
+        BarValue, DescriptionEntry, DescriptionList, DrawingCommand, DrawingMark, Icon, Marker,
         MarkerAlignment, MarkerVariant, RadarAxis, RadarChart, RadarSeries, Tag, TagShape,
         TagStyle, TagVariant,
     },
@@ -354,32 +354,12 @@ impl Portrait {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum AvatarSize {
-    XSmall,
-    Small,
-    #[default]
-    Medium,
-    Large,
-}
-
 const AVATAR_SIZES: [(&str, AvatarSize); 4] = [
     ("size-xsmall", AvatarSize::XSmall),
     ("size-small", AvatarSize::Small),
     ("size-medium", AvatarSize::Medium),
     ("size-large", AvatarSize::Large),
 ];
-
-impl AvatarSize {
-    fn class(self) -> &'static str {
-        match self {
-            Self::XSmall => "avatar-xs",
-            Self::Small => "avatar-sm",
-            Self::Medium => "avatar-md",
-            Self::Large => "avatar-lg",
-        }
-    }
-}
 
 fn size_toolbar<const SERVER: bool>(
     key: &'static str,
@@ -443,15 +423,15 @@ fn avatar_placeholders(size: AvatarSize) -> Html {
     // Center the Kit User and Building2 outlines at 60 percent of the portrait diameter.
     let p = |x: f32, y: f32| [0.2 + x / 40., 0.2 + y / 40.];
     let icon = |id: &'static str, label: &'static str, commands| {
-        Icon::new(id, label)
-            .with_utility_classes(format!("avatar-placeholder {}", size.class()))
-            .render_inline(vec![DrawingMark {
+        Avatar::new(id, label)
+            .with_size(size)
+            .with_fallback_icon(vec![DrawingMark {
                 name: id.to_owned(),
                 color: 0xFFFF_FFFF,
                 stroke_width: 0.05,
                 commands,
             }])
-            .expect("Avatar placeholders use finite coordinates")
+            .render(None)
     };
     // A quarter circle uses control points 0.552285 radii from its endpoints.
     let user = icon(
@@ -503,10 +483,10 @@ fn avatar_placeholders(size: AvatarSize) -> Html {
             Line(p(18., 21.)),
         ],
     );
-    let initials = sample_actions::with_class(
-        Avatar::new("avatar-initials", "Jason Lee").render(None),
-        &format!("avatar-initials {}", size.class()),
-    );
+    let initials = Avatar::new("avatar-initials", "Jason Lee")
+        .with_size(size)
+        .with_utility_classes("avatar-initials")
+        .render(None);
     foundation_ui_runtime::html! {
         <Stack id="avatar-fallback-frame" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{initials}{user}{building}</Stack>
     }
@@ -518,6 +498,7 @@ fn portrait_group(
     limit: usize,
     ellipsis: bool,
     size: AvatarSize,
+    extra_class: Option<&'static str>,
 ) -> Html {
     let members = PORTRAITS[..total]
         .iter()
@@ -529,39 +510,22 @@ fn portrait_group(
             )
         })
         .collect::<Vec<_>>();
+    let classes = match extra_class {
+        Some(extra) => format!("avatar-portraits {extra}"),
+        None => "avatar-portraits".to_owned(),
+    };
     let mut row = AvatarGroup::new(
         format!("avatar-{group}"),
         NonZeroUsize::new(limit).expect("Show at least one portrait"),
     )
-    .render(&members);
-    let overlap = match size {
-        AvatarSize::XSmall => "avatar-overlap-xs",
-        AvatarSize::Small => "avatar-overlap-sm",
-        AvatarSize::Medium => "avatar-overlap-md",
-        AvatarSize::Large => "avatar-overlap-lg",
-    };
-    row.children = row
-        .children
-        .into_iter()
-        .enumerate()
-        .map(|(index, member)| {
-            let member = sample_actions::with_class(member, size.class());
-            if index == 0 {
-                member
-            } else {
-                sample_actions::with_class(member, overlap)
-            }
-        })
-        .collect();
-    if ellipsis && total > limit {
-        row.children.push(sample_actions::with_class(
-            Avatar::new("avatar-ellipsis", "⋯").render(None),
-            &format!("avatar-dots {}", size.class()),
-        ));
+    .with_size(size)
+    .with_overlap()
+    .with_reversed()
+    .with_utility_classes(classes);
+    if ellipsis {
+        row = row.with_ellipsis("avatar-ellipsis");
     }
-    // Paint the first portrait last. Reverse the layout to preserve the reading order.
-    row.children.reverse();
-    sample_actions::with_class(row, "avatar-portraits")
+    row.render(&members)
 }
 
 fn portrait_preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
@@ -571,15 +535,13 @@ fn portrait_preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         Portrait::Failed => Some(INVALID_PORTRAIT),
         Portrait::Removed => None,
     };
-    let avatar = sample_actions::with_class(
-        Avatar::new("avatar-jason", "Jason Lee").render(source.map(Into::into)),
-        size.class(),
-    );
+    let avatar = Avatar::new("avatar-jason", "Jason Lee").with_size(size);
     let avatar = if state.portrait == Portrait::Loaded {
         avatar
     } else {
-        sample_actions::with_class(avatar, "avatar-initials")
-    };
+        avatar.with_utility_classes("avatar-initials")
+    }
+    .render(source.map(Into::into));
     let remove_label = if state.portrait == Portrait::Removed {
         foundation_i18n::text!(ctx, "Restore image")
     } else {
@@ -592,14 +554,13 @@ fn portrait_preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         foundation_i18n::text!(ctx, "Change portrait"),
     );
     let reset = b::<SERVER>("Avatar", "reset", foundation_i18n::text!(ctx, "Reset"));
-    let anonymous = sample_actions::with_class(
-        Avatar::new("avatar-anonymous", "").render(PORTRAITS[1].1.map(Into::into)),
-        size.class(),
-    );
-    let initials = sample_actions::with_class(
-        Avatar::new("avatar-initials", "Jason Lee").render(None),
-        "avatar-initials avatar-md",
-    );
+    let anonymous = Avatar::new("avatar-anonymous", "")
+        .with_size(size)
+        .render(PORTRAITS[1].1.map(Into::into));
+    let initials = Avatar::new("avatar-initials", "Jason Lee")
+        .with_size(size)
+        .with_utility_classes("avatar-initials")
+        .render(None);
     foundation_ui_runtime::html! {
         <Stack spacing="8" class="avatar-preview">
             <Stack axis="horizontal" spacing="8" class="avatar-row">{avatar}{anonymous}{initials}</Stack>
@@ -618,29 +579,26 @@ fn avatar<const SERVER: bool>(
         return portrait_preview::<SERVER>(state, ctx);
     }
     let size = state.avatar_size;
-    let avatar = sample_actions::with_class(
-        Avatar::new("avatar-jason", "Jason Lee").render(PORTRAITS[0].1.map(Into::into)),
-        size.class(),
-    );
+    let avatar = Avatar::new("avatar-jason", "Jason Lee")
+        .with_size(size)
+        .render(PORTRAITS[0].1.map(Into::into));
     let toolbar = size_toolbar::<SERVER>("Avatar", size, state.avatar_menu_open, ctx);
     let picture = |id: &'static str, index: usize, class| {
-        sample_actions::with_class(
-            Avatar::new(id, "").render(PORTRAITS[index].1.map(Into::into)),
-            class,
-        )
+        Avatar::new(id, "")
+            .with_utility_classes(class)
+            .render(PORTRAITS[index].1.map(Into::into))
     };
     let anonymous = picture("avatar-anonymous", 1, size.class());
     let placeholders = avatar_placeholders(size);
-    let upper = portrait_group("default", 6, 3, false, size);
-    let lower = portrait_group("limited", 11, 5, true, size);
+    let upper = portrait_group("default", 6, 3, false, size, None);
     let lower = if surface == MountSurface::Native && size == AvatarSize::Large {
         // Five overlapping portraits span 304 points. Leave four points before the 80-point overflow indicator.
-        let row = sample_actions::with_class(lower, "avatar-large-row");
+        let row = portrait_group("limited", 11, 5, true, size, Some("avatar-large-row"));
         foundation_ui_runtime::html! {
             <Scroll id="avatar-limited-scroll" class="avatar-group-scroll">{row}</Scroll>
         }
     } else {
-        lower
+        portrait_group("limited", 11, 5, true, size, None)
     };
     let shape = picture("avatar-shape", 0, "avatar-shape");
     let style = picture("avatar-style", 2, "avatar-style");

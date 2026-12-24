@@ -352,7 +352,7 @@ fn glyph(id: String, key: &str) -> Html {
 impl Row {
     fn choice<const SERVER: bool>(&self, key: &str, state: &State, ctx: &Ctx) -> Tab {
         let label = self.label(key, ctx);
-        let mut item = tab::<SERVER>(self.id(key), label.clone())
+        let mut item = tab::<SERVER>(self.id(key), label)
             .with_style(self.style)
             .with_size(state.size);
         if matches!(key, "bot" | "map" | "calendar") {
@@ -366,14 +366,10 @@ impl Row {
             "folder" | "dynamic" => {
                 let dynamic = self.name == "dynamic";
                 let book = dynamic.then(|| glyph(self.id(&format!("book-{key}")), "book"));
-                let close = self.id(&format!("close-{key}"));
-                let face = foundation_ui_runtime::html! {
-                    <Stack axis="horizontal" spacing="4">{book}<Text>{label}</Text><Text id={close}>"×"</Text></Stack>
-                };
                 if dynamic {
                     item = item.with_editing();
                 }
-                item.with_content(face)
+                item.with_closable_content(self.id(&format!("close-{key}")), book)
             }
             _ => item,
         }
@@ -467,11 +463,11 @@ impl Row {
             })
             .collect::<Vec<_>>();
         let classes = if self.name == "fill" {
-            "tabs-strip tab-fill-strip".to_owned()
+            "tab-fill-strip"
         } else {
-            format!("tabs-strip {TAB_SCROLL_CLASS}")
+            TAB_SCROLL_CLASS
         };
-        foundation_ui_runtime::html! {<SegmentedControl id={name} class={classes} axis="horizontal" spacing="2">{choices}</SegmentedControl>}
+        Tab::render_strip(name, classes, "2", choices)
     }
 
     fn render<const SERVER: bool>(
@@ -595,12 +591,16 @@ pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         .render("overview", state.selected == "overview");
     let details = tab::<SERVER>(DETAILS, foundation_i18n::text!(ctx, "Details"))
         .render("details", state.selected == "details");
+    let strip = Tab::render_strip(
+        "tabs-strip-sample",
+        "explorer-preview-tab-row",
+        "12",
+        vec![overview, details],
+    );
     let selected = selection_text(state, ctx);
     foundation_ui_runtime::html! {
         <Stack id="tabs-sample" align="start" spacing="8">
-            <SegmentedControl id="tabs-strip-sample" class="tabs-strip explorer-preview-tab-row" axis="horizontal" spacing="12">
-                {overview}{details}
-            </SegmentedControl>
+            {strip}
             <Text id={SELECTED}>{selected}</Text>
         </Stack>
     }

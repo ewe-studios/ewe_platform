@@ -1,7 +1,7 @@
 //! Visual status controls shared by application hosts.
 
 use alloc::{
-    borrow::Cow,
+    borrow::{Cow, ToOwned},
     format,
     string::{String, ToString},
     vec,
@@ -326,11 +326,52 @@ impl Tag {
     }
 }
 
+/// The portrait size of an avatar or avatar group.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AvatarSize {
+    /// The extra-small portrait size.
+    XSmall,
+    /// The small portrait size.
+    Small,
+    /// The default medium portrait size.
+    #[default]
+    Medium,
+    /// The large portrait size.
+    Large,
+}
+
+impl AvatarSize {
+    /// Return the utility class for this portrait size.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "avatar-xs",
+            Self::Small => "avatar-sm",
+            Self::Medium => "avatar-md",
+            Self::Large => "avatar-lg",
+        }
+    }
+
+    /// Return the overlap spacing class for this portrait size.
+    #[must_use]
+    pub const fn overlap_class(self) -> &'static str {
+        match self {
+            Self::XSmall => "avatar-overlap-xs",
+            Self::Small => "avatar-overlap-sm",
+            Self::Medium => "avatar-overlap-md",
+            Self::Large => "avatar-overlap-lg",
+        }
+    }
+}
+
 /// A named portrait with a readable fallback.
 #[derive(Clone, Debug)]
 pub struct Avatar {
     name: Cow<'static, str>,
     person: HtmlText,
+    size: Option<AvatarSize>,
+    utility_classes: Option<Cow<'static, str>>,
+    fallback_icon: Option<Vec<DrawingMark>>,
 }
 
 impl Avatar {
@@ -340,23 +381,80 @@ impl Avatar {
         Self {
             name: name.into(),
             person: person.into(),
+            size: None,
+            utility_classes: None,
+            fallback_icon: None,
         }
     }
 
-    /// Render a resolved image, or the person's initials when the image is unavailable.
+    /// Set the portrait size. Omit this to keep the default size.
+    #[must_use]
+    pub const fn with_size(mut self, size: AvatarSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Append caller-owned utility classes after the avatar classes.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Set inline vector marks shown when no image source is available.
+    #[must_use]
+    pub fn with_fallback_icon(mut self, marks: Vec<DrawingMark>) -> Self {
+        self.fallback_icon = Some(marks);
+        self
+    }
+
+    fn append_utility_class(mut self, class: &str) -> Self {
+        self.utility_classes = Some(match self.utility_classes {
+            Some(existing) if !existing.is_empty() => format!("{existing} {class}").into(),
+            _ => class.to_owned().into(),
+        });
+        self
+    }
+
+    fn build_classes(&self, base: &str) -> String {
+        let mut classes = base.to_string();
+        if let Some(size) = self.size {
+            classes.push(' ');
+            classes.push_str(size.class());
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
+        classes
+    }
+
+    /// Render a resolved image, a fallback icon, or the person's initials.
     #[must_use]
     pub fn render(&self, source: Option<HtmlText>) -> Html {
         if let Some(source) = source {
             return Picture::new(self.name.clone(), self.person.clone())
-                .with_utility_classes("avatar")
+                .with_utility_classes(self.build_classes("avatar"))
                 .render(source);
+        }
+        if let Some(marks) = &self.fallback_icon {
+            if let Some(icon) = Icon::new(self.name.clone(), self.person.clone())
+                .with_utility_classes(self.build_classes("avatar-placeholder"))
+                .render_inline(marks.clone())
+            {
+                return icon;
+            }
         }
         let mut view = Html::view_element(
             "Text",
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("a11y_label".into(), self.person.clone()),
-                ("class".into(), "avatar avatar-fallback".into()),
+                ("class".into(), self.build_classes("avatar avatar-fallback").into()),
             ],
             false,
         );
@@ -371,6 +469,12 @@ pub struct AvatarGroup {
     name: Cow<'static, str>,
     limit: NonZeroUsize,
     overflow: Option<Cow<'static, str>>,
+    ellipsis: Option<Cow<'static, str>>,
+    size: Option<AvatarSize>,
+    overlap: bool,
+    reversed: bool,
+    fallback_icon: Option<Vec<DrawingMark>>,
+    utility_classes: Option<Cow<'static, str>>,
 }
 
 impl AvatarGroup {
@@ -381,6 +485,12 @@ impl AvatarGroup {
             name: name.into(),
             limit,
             overflow: None,
+            ellipsis: None,
+            size: None,
+            overlap: false,
+            reversed: false,
+            fallback_icon: None,
+            utility_classes: None,
         }
     }
 
@@ -391,15 +501,65 @@ impl AvatarGroup {
         self
     }
 
+    /// Show a named ellipsis avatar when members exceed the visible limit.
+    #[must_use]
+    pub fn with_ellipsis(mut self, name: impl Into<Cow<'static, str>>) -> Self {
+        self.ellipsis = Some(name.into());
+        self
+    }
+
+    /// Set the portrait size applied to each member in the group.
+    #[must_use]
+    pub const fn with_size(mut self, size: AvatarSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Apply size-matched overlap spacing after the first visible member.
+    #[must_use]
+    pub const fn with_overlap(mut self) -> Self {
+        self.overlap = true;
+        self
+    }
+
+    /// Reverse rendered child order so earlier members paint over later ones.
+    #[must_use]
+    pub const fn with_reversed(mut self) -> Self {
+        self.reversed = true;
+        self
+    }
+
+    /// Set fallback icon marks for group members that lack an image source.
+    #[must_use]
+    pub fn with_fallback_icon(mut self, marks: Vec<DrawingMark>) -> Self {
+        self.fallback_icon = Some(marks);
+        self
+    }
+
+    /// Append caller-owned utility classes to the group container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
     /// Render the given portraits in order and report any additional items.
     #[must_use]
     pub fn render(&self, members: &[(Avatar, Option<HtmlText>)]) -> Html {
+        let classes = match self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            Some(extra) => format!("avatar-group {extra}"),
+            None => "avatar-group".to_string(),
+        };
         let mut view = Html::view_element(
             "Stack",
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("axis".into(), "horizontal".into()),
-                ("class".into(), "avatar-group".into()),
+                ("class".into(), classes.into()),
             ],
             false,
         );
@@ -407,16 +567,43 @@ impl AvatarGroup {
             members
                 .iter()
                 .take(self.limit.get())
-                .map(|(avatar, source)| avatar.render(source.clone())),
+                .enumerate()
+                .map(|(index, (avatar, source))| {
+                    let mut member = avatar.clone();
+                    if member.size.is_none() {
+                        if let Some(size) = self.size {
+                            member = member.with_size(size);
+                        }
+                    }
+                    if member.fallback_icon.is_none() {
+                        if let Some(marks) = &self.fallback_icon {
+                            member = member.with_fallback_icon(marks.clone());
+                        }
+                    }
+                    if self.overlap && index > 0 {
+                        let overlap_class = member.size.unwrap_or_default().overlap_class();
+                        member = member.append_utility_class(overlap_class);
+                    }
+                    member.render(source.clone())
+                }),
         );
-        if let Some(name) = &self.overflow {
-            let remaining = members.len().saturating_sub(self.limit.get());
-            if remaining != 0 {
+        let remaining = members.len().saturating_sub(self.limit.get());
+        if remaining != 0 {
+            if let Some(name) = &self.ellipsis {
+                let mut dots = Avatar::new(name.clone(), "⋯").with_utility_classes("avatar-dots");
+                if let Some(size) = self.size {
+                    dots = dots.with_size(size);
+                }
+                view.children.push(dots.render(None));
+            } else if let Some(name) = &self.overflow {
                 let mut overflow =
                     Html::view_element("Text", vec![("id".into(), name.clone().into())], false);
                 set_text(&mut overflow, format!("+{remaining}").into());
                 view.children.push(overflow);
             }
+        }
+        if self.reversed {
+            view.children.reverse();
         }
         view
     }

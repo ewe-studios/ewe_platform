@@ -31,6 +31,7 @@ pub struct Checkbox {
     action: Cow<'static, str>,
     attach_state: bool,
     size: Option<CheckboxSize>,
+    utility_classes: Option<Cow<'static, str>>,
     visible_label: bool,
 }
 
@@ -56,6 +57,7 @@ impl Checkbox {
             action: action.into(),
             attach_state: false,
             size: None,
+            utility_classes: None,
             visible_label: false,
         }
     }
@@ -64,6 +66,13 @@ impl Checkbox {
     #[must_use]
     pub fn with_size(mut self, size: CheckboxSize) -> Self {
         self.size = Some(size);
+        self
+    }
+
+    /// Append caller-owned utility classes after the checkbox size class.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
         self
     }
 
@@ -113,14 +122,24 @@ impl Checkbox {
             ),
             ("enabled".into(), boolean_property(enabled).into()),
         ];
+        let mut classes = alloc::vec::Vec::new();
         if let Some(size) = self.size {
-            let class = match size {
+            classes.push(match size {
                 CheckboxSize::XSmall => "checkbox-xsmall",
                 CheckboxSize::Small => "checkbox-small",
                 CheckboxSize::Medium => "checkbox-medium",
                 CheckboxSize::Large => "checkbox-large",
-            };
-            attributes.push(("class".into(), class.into()));
+            });
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(extra);
+        }
+        if !classes.is_empty() {
+            attributes.push(("class".into(), classes.join(" ").into()));
         }
         if enabled {
             attributes.push(("ewe:on:change".into(), self.action.clone().into()));

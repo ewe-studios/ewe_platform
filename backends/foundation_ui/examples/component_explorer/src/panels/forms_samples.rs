@@ -1324,29 +1324,33 @@ impl Default for StepperSample {
 }
 
 fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action: &str) -> Html {
+    let step_size = match state.size.0 {
+        "size-xsmall" => foundation_ui::components::RadioSize::XSmall,
+        "size-small" => foundation_ui::components::RadioSize::Small,
+        "size-medium" => foundation_ui::components::RadioSize::Medium,
+        _ => foundation_ui::components::RadioSize::Large,
+    };
     let render_group = |index: usize, vertical: bool| {
         let group = &STEP_GROUPS[index];
         let steps = group
             .items
             .iter()
-            .map(|&(name, label)| Step::new(name, label, !state.disabled))
+            .enumerate()
+            .map(|(offset, &(name, label))| {
+                let step = Step::new(name, label, !state.disabled);
+                if let Some(prefix) = group.description {
+                    step.with_description(format!("{prefix} for step {}.", offset + 1))
+                } else {
+                    step
+                }
+            })
             .collect();
-        let mut view = Stepper::new(group.name, group.title, action.to_owned(), steps)
-            .render(state.current[index], vertical);
-        for (offset, step) in view.children.iter_mut().enumerate() {
-            step.attributes.push(("class".into(), state.size.2.into()));
-            if let Some(prefix) = group.description {
-                let id = format!("{}-description", group.items[offset].0);
-                let description = format!("{prefix} for step {}.", offset + 1);
-                step.children.push(foundation_ui_runtime::html! {
-                    <Text id={id}>{description}</Text>
-                });
-            }
-        }
+        let mut stepper =
+            Stepper::new(group.name, group.title, action.to_owned(), steps).with_size(step_size);
         if !vertical {
-            view = sample_actions::with_class(view, "explorer-wrapping-row");
+            stepper = stepper.with_utility_classes("explorer-wrapping-row");
         }
-        view
+        stepper.render(state.current[index], vertical)
     };
     let primary = render_group(0, state.vertical);
     if matches!(site, Site::Preview) {

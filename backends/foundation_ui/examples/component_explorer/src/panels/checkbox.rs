@@ -114,10 +114,8 @@ pub(super) fn title(ctx: &Ctx) -> Cow<'static, str> {
 fn control<const SERVER: bool>(
     id: &'static str,
     label: Cow<'static, str>,
-    state: CheckState,
-    enabled: bool,
     size: CheckboxSize,
-) -> Html {
+) -> Checkbox {
     let action = if SERVER {
         typed_action_reference::<ServerChange, String>()
     } else {
@@ -125,9 +123,9 @@ fn control<const SERVER: bool>(
     };
     let checkbox = Checkbox::new(id, label, action).with_size(size);
     if SERVER {
-        checkbox.with_action_state().render(state, enabled)
+        checkbox.with_action_state()
     } else {
-        checkbox.render(state, enabled)
+        checkbox
     }
 }
 
@@ -135,27 +133,12 @@ pub(super) fn preview<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> H
     let all_label = foundation_i18n::text!(ctx, "All files");
     let notes_label = foundation_i18n::text!(ctx, "Notes");
     let photos_label = foundation_i18n::text!(ctx, "Photos");
-    let all = control::<SERVER>(
-        ALL,
-        all_label.clone(),
-        selection.state(ALL),
-        true,
-        selection.size,
-    );
-    let notes = control::<SERVER>(
-        NOTES,
-        notes_label.clone(),
-        selection.state(NOTES),
-        true,
-        selection.size,
-    );
-    let photos = control::<SERVER>(
-        PHOTOS,
-        photos_label.clone(),
-        selection.state(PHOTOS),
-        true,
-        selection.size,
-    );
+    let all = control::<SERVER>(ALL, all_label.clone(), selection.size)
+        .render(selection.state(ALL), true);
+    let notes = control::<SERVER>(NOTES, notes_label.clone(), selection.size)
+        .render(selection.state(NOTES), true);
+    let photos = control::<SERVER>(PHOTOS, photos_label.clone(), selection.size)
+        .render(selection.state(PHOTOS), true);
     let mut body = foundation_ui_runtime::html! {
         <Stack id="checkbox-sample" align="start" spacing="12">
             <Stack axis="horizontal" align="center" spacing="10"><Text>{all_label}</Text>{all}</Stack>
@@ -433,18 +416,15 @@ fn checkbox_row<const SERVER: bool>(
     id: &'static str,
     label: Cow<'static, str>,
 ) -> Html {
-    let mut item = control::<SERVER>(
-        id,
-        label.clone(),
+    let mut checkbox = control::<SERVER>(id, label.clone(), selection.size);
+    if surface == MountSurface::Native && id != BARE {
+        checkbox = checkbox.with_visible_label();
+    }
+    let item = checkbox.render(
         selection.state(id),
         !matches!(id, LOCKED | DISABLED_ON | DISABLED_OFF),
-        selection.size,
     );
-    if id == BARE {
-        return item;
-    }
-    if surface == MountSurface::Native {
-        item.children.push(Html::text(label));
+    if id == BARE || surface == MountSurface::Native {
         item
     } else {
         foundation_ui_runtime::html! {

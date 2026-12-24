@@ -1,8 +1,5 @@
 //! Keep each gallery example independent of the chart preview.
-use super::{
-    sample_actions, Carousel, CarouselAxis, CarouselDirection, CarouselState, Ctx, Html,
-    NonZeroUsize, Site,
-};
+use super::{Carousel, CarouselAxis, CarouselDirection, CarouselState, Ctx, Html, NonZeroUsize, Site};
 use crate::document::{input_error, with_state};
 use foundation_ui::components::Button;
 use foundation_ui_runtime::{
@@ -108,29 +105,6 @@ impl Group {
             </Stack>
         }
     }
-    fn viewport(self, state: CarouselState) -> Html {
-        let axis = if self == Self::Vertical {
-            CarouselAxis::Vertical
-        } else {
-            CarouselAxis::Horizontal
-        };
-        let gap = match self {
-            Self::Multiple => 4,
-            Self::Vertical => 16,
-            _ => 0,
-        };
-        let items = (1..=self.count()).map(|index| self.card(index)).collect();
-        let viewport = Carousel::viewport(
-            self.id(),
-            axis,
-            state,
-            NonZeroUsize::new(self.visible()).expect("Show at least one card"),
-            gap,
-            self == Self::Looping,
-            items,
-        );
-        sample_actions::with_class(viewport, self.extent())
-    }
 }
 
 #[derive(Debug)]
@@ -232,26 +206,14 @@ impl Gallery {
         }
     }
 
-    fn arrow<const SERVER: bool>(&self, ctx: &Ctx, group: Group, next: bool) -> Html {
+    fn arrow_config<const SERVER: bool>(
+        &self,
+        ctx: &Ctx,
+        group: Group,
+        next: bool,
+    ) -> (Button, Option<Html>, Cow<'static, str>, Option<Cow<'static, str>>) {
         let action = if next { "next" } else { "previous" };
         let id = format!("{}-{action}", group.id());
-        let enabled = self.positions[group as usize]
-            .destination(
-                group.positions(),
-                if next {
-                    CarouselDirection::Next
-                } else {
-                    CarouselDirection::Previous
-                },
-                group == Group::Looping,
-            )
-            .is_some();
-        let direction = match (group, next) {
-            (Group::Vertical, false) => "top",
-            (Group::Vertical, true) => "bottom",
-            (_, false) => "left",
-            (_, true) => "right",
-        };
         let size = SIZES[self.size].2;
         let custom = group == Group::Custom;
         let shape = if custom {
@@ -259,10 +221,8 @@ impl Gallery {
         } else {
             format!("{size}-icon")
         };
-        let dim = if enabled { "" } else { " kit-carousel-dim" };
-        let classes = format!("kit-carousel-button center-face carousel-{action} kit-carousel-round {shape} {size}{dim}");
-        let wrapper = format!("carousel-arrow-{direction} kit-carousel-offset hover-group");
-        let tooltip = format!("{id}-tooltip");
+        let classes =
+            format!("kit-carousel-button center-face carousel-{action} kit-carousel-round {shape} {size}");
         if custom {
             let caption = if next {
                 foundation_i18n::text!(ctx, "Forward")
@@ -274,13 +234,8 @@ impl Gallery {
             } else {
                 foundation_i18n::text!(ctx, "Previous project")
             };
-            let control = button::<SERVER>(id, caption)
-                .with_utility_classes(classes)
-                .render(enabled);
-            let control = with_label(control, tip.clone());
-            return foundation_ui_runtime::html! {
-                <Stack class={wrapper}>{control}<Text id={tooltip} class="hover-tooltip">{tip}</Text></Stack>
-            };
+            let control = button::<SERVER>(id, caption).with_utility_classes(classes);
+            return (control, None, tip.clone(), Some(tip));
         }
         let glyph = match (group, next) {
             (Group::Vertical, false) => "/explorer-media/chevron-up.svg",
@@ -298,93 +253,103 @@ impl Gallery {
         let icon = foundation_ui_runtime::html! {
             <Image id={icon_id} source={glyph} class="icon-tint decorative-icon kit-carousel-glyph" width={span} height={span}/>
         };
-        let control = button::<SERVER>(id, label.clone())
-            .with_utility_classes(classes)
-            .render_with_content(icon, enabled);
-        foundation_ui_runtime::html! {<Stack class={wrapper}>{control}<Text id={tooltip} class="hover-tooltip">{label}</Text></Stack>}
+        let control = button::<SERVER>(id, label.clone()).with_utility_classes(classes);
+        (control, Some(icon), label, None)
     }
 
     fn footer<const SERVER: bool>(&self, ctx: &Ctx, group: Group) -> Option<Html> {
+        if group != Group::Controlled {
+            return None;
+        }
         let first = self.positions[group as usize].current(group.positions())? + 1;
-        match group {
-            Group::Basic => {
-                let pages = (1..=3).map(|number| {
-                    let id = format!("carousel-horizontal-page-{number}");
+        let status = foundation_i18n::text!(ctx, "Selected slide: {first}", first = first);
+        let start = button::<SERVER>("controlled-first", foundation_i18n::text!(ctx, "Go to first"))
+            .with_utility_classes(
+                "kit-carousel-button kit-carousel-medium kit-carousel-pill center-face carousel-first",
+            )
+            .render(true);
+        let end = button::<SERVER>("controlled-last", foundation_i18n::text!(ctx, "Go to last"))
+            .with_utility_classes(
+                "kit-carousel-button kit-carousel-medium kit-carousel-pill center-face carousel-last",
+            )
+            .render(true);
+        Some(foundation_ui_runtime::html! {
+            <Stack axis="horizontal" spacing="8" align="center">
+                <Text id="carousel-controlled-report" class="kit-carousel-report">{status}</Text>{start}{end}
+            </Stack>
+        })
+    }
+
+    fn section<const SERVER: bool>(&self, ctx: &Ctx, group: Group) -> Html {
+        let id = group.id();
+        let title = format!("{id}-title");
+        let caption = format!("{id}-description");
+        let (heading, copy) = group.copy(ctx);
+        let axis = if group == Group::Vertical {
+            CarouselAxis::Vertical
+        } else {
+            CarouselAxis::Horizontal
+        };
+        let gap = match group {
+            Group::Multiple => 4,
+            Group::Vertical => 16,
+            _ => 0,
+        };
+        let spacing = if group == Group::Controlled { 12 } else { 16 };
+        let items = (1..=group.count())
+            .map(|index| group.card(index))
+            .collect::<Vec<_>>();
+        let (previous, prev_icon, prev_tip, prev_a11y) = self.arrow_config::<SERVER>(ctx, group, false);
+        let (next, next_icon, next_tip, next_a11y) = self.arrow_config::<SERVER>(ctx, group, true);
+        let mut carousel = Carousel::new(id, heading.clone(), previous, next)
+            .with_looping(group == Group::Looping)
+            .with_items(
+                axis,
+                NonZeroUsize::new(group.visible()).expect("Show at least one card"),
+            )
+            .with_gap(gap)
+            .with_frame("kit-carousel-frame carousel-clip", spacing)
+            .with_viewport_classes(group.extent())
+            .with_controls_classes(group.extent())
+            .with_arrow_wrapper_classes("kit-carousel-offset hover-group")
+            .with_disabled_control_class("kit-carousel-dim")
+            .with_previous_tooltip(prev_tip, prev_a11y.map(Into::into))
+            .with_next_tooltip(next_tip, next_a11y.map(Into::into));
+        if let Some(icon) = prev_icon {
+            carousel = carousel.with_previous_content(icon);
+        }
+        if let Some(icon) = next_icon {
+            carousel = carousel.with_next_content(icon);
+        }
+        if group == Group::Basic {
+            let size = SIZES[self.size].2;
+            let dots = (1..=3)
+                .map(|number| {
+                    let dot_id = format!("carousel-horizontal-page-{number}");
                     let edge = match number {
                         1 => "carousel-first",
                         3 => "carousel-last",
                         _ => "",
                     };
-                    let selected = number == first;
-                    let fill = if selected { "kit-carousel-current" } else { "" };
-                    let size = SIZES[self.size].2;
-                    let class = format!("kit-carousel-button {size}-icon selected-face center-face {size} {edge} {fill}");
-                    let label = foundation_i18n::text!(ctx, "Go to slide {number}", number = number);
-                    let control = button::<SERVER>(id, number.to_string())
-                        .with_selected(selected)
-                        .with_utility_classes(class)
-                        .render(true);
-                    with_label(control, label)
-                }).collect::<Vec<_>>();
-                Some(
-                    foundation_ui_runtime::html! { <Stack axis="horizontal" spacing="8">{pages}</Stack> },
-                )
-            }
-            Group::Controlled => {
-                let status = foundation_i18n::text!(ctx, "Selected slide: {first}", first = first);
-                let start = button::<SERVER>("controlled-first", foundation_i18n::text!(ctx, "Go to first"))
-                    .with_utility_classes(
-                        "kit-carousel-button kit-carousel-medium kit-carousel-pill center-face carousel-first",
+                    let class =
+                        format!("kit-carousel-button {size}-icon selected-face center-face {size} {edge}");
+                    let label =
+                        foundation_i18n::text!(ctx, "Go to slide {number}", number = number);
+                    (
+                        button::<SERVER>(dot_id, number.to_string()).with_utility_classes(class),
+                        label.into(),
                     )
-                    .render(true);
-                let end = button::<SERVER>("controlled-last", foundation_i18n::text!(ctx, "Go to last"))
-                    .with_utility_classes(
-                        "kit-carousel-button kit-carousel-medium kit-carousel-pill center-face carousel-last",
-                    )
-                    .render(true);
-                Some(foundation_ui_runtime::html! {
-                    <Stack axis="horizontal" spacing="8" align="center">
-                        <Text id="carousel-controlled-report" class="kit-carousel-report">{status}</Text>{start}{end}
-                    </Stack>
                 })
-            }
-            _ => None,
+                .collect();
+            carousel = carousel.with_pagination_dots(dots, "kit-carousel-current");
         }
-    }
-
-    fn section<const SERVER: bool>(&self, ctx: &Ctx, group: Group) -> Html {
-        let id = group.id();
-        let frame = format!("{id}-frame");
-        let region = format!("{id}-group");
-        let title = format!("{id}-title");
-        let caption = format!("{id}-description");
-        let (heading, copy) = group.copy(ctx);
-        let (axis, direction, layout) = if group == Group::Vertical {
-            ("vertical", "carousel-vertical", "carousel-controls-y")
-        } else {
-            ("horizontal", "carousel-horizontal", "carousel-controls-x")
-        };
-        let class = format!("kit-carousel-frame carousel-clip {direction}");
-        let layout = format!("{layout} {}", group.extent());
-        let spacing = if group == Group::Controlled {
-            "12"
-        } else {
-            "16"
-        };
-        let viewport = group.viewport(self.positions[group as usize]);
-        let previous = self.arrow::<SERVER>(ctx, group, false);
-        let next = self.arrow::<SERVER>(ctx, group, true);
         let footer = self.footer::<SERVER>(ctx, group);
+        let frame = carousel.render_viewport(self.positions[group as usize], items, footer);
         foundation_ui_runtime::html! {
             <Stack class="kit-carousel-section" spacing="0">
                 <Text id={title} class="kit-carousel-heading">{heading}</Text>
                 <Text id={caption} class="kit-carousel-description">{copy}</Text>
-                <Stack id={frame} class={class} align="center" spacing={spacing}>
-                    <Stack id={region} class={layout} axis={axis} align="center" spacing="0">
-                        {viewport}{previous}{next}
-                    </Stack>
-                    {footer}
-                </Stack>
+                {frame}
             </Stack>
         }
     }
@@ -402,17 +367,6 @@ impl Gallery {
             </Stack>
         }
     }
-}
-
-fn with_label(mut control: Html, label: Cow<'static, str>) -> Html {
-    if let Some((_, value)) = control
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key.name() == Some("a11y_label"))
-    {
-        *value = label.into();
-    }
-    control
 }
 
 fn button<const SERVER: bool>(
