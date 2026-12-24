@@ -5,14 +5,16 @@ use std::sync::Arc;
 
 use foundation_browser::{
     resolve_browser, AccessibilityNode, AccessibilityState, AccessibilityTree, LaunchConfig, Rect,
-    SnapshotDom, SnapshotElement, SnapshotElementMetrics,
+    SnapshotDom, SnapshotElement, SnapshotElementMetrics, SnapshotMediaData,
 };
 use foundation_context::Ctx;
-use foundation_inspect::shared::{evaluate, RuleSettings, Status, SNAPSHOT_VERSION};
+use foundation_inspect::shared::{
+    build_design_system_record, evaluate, parse_frontmatter, RuleSettings, Status, SNAPSHOT_VERSION,
+};
 use foundation_inspect::window::{Bounds, CoordinateSpace, Fact, Unavailable, WindowSource};
 use foundation_ui::inspection::web::{
-    convert_accessibility_tree, map_aria_role, snapshot_from_dom, WebInspectionBackend,
-    WebInspectionConfig,
+    attach_design_record, convert_accessibility_tree, map_aria_role, snapshot_from_dom,
+    WebInspectionBackend, WebInspectionConfig,
 };
 use foundation_ui::inspection::{
     in_process_session, ActionInput, ActionTarget, ControlAction, ControlHandle, ControlRole,
@@ -721,6 +723,27 @@ fn snapshot_from_dom_preserves_truncation_without_false_passes() {
             .and_then(|geometry| geometry.truncated_reason.as_deref()),
         Some("element cap reached")
     );
+    assert_eq!(
+        snapshot
+            .paint
+            .as_deref()
+            .and_then(|paint| paint.truncated_reason.as_deref()),
+        Some("element cap reached")
+    );
+    assert_eq!(
+        snapshot
+            .motion
+            .as_deref()
+            .and_then(|motion| motion.truncated_reason.as_deref()),
+        Some("element cap reached")
+    );
+    assert_eq!(
+        snapshot
+            .design_system
+            .as_deref()
+            .and_then(|design| design.truncated_reason.as_deref()),
+        Some("element cap reached")
+    );
 
     let settings = RuleSettings::default();
     assert_eq!(
@@ -738,6 +761,225 @@ fn snapshot_from_dom_preserves_truncation_without_false_passes() {
     assert_eq!(
         evaluate("body-text-viewport-edge", &snapshot, &settings).status,
         Status::Unknown
+    );
+    assert_eq!(
+        evaluate("low-contrast", &snapshot, &settings).status,
+        Status::Unknown
+    );
+    assert_eq!(
+        evaluate("bounce-easing", &snapshot, &settings).status,
+        Status::Unknown
+    );
+    assert_eq!(
+        evaluate("content-hidden-at-rest", &snapshot, &settings).status,
+        Status::Unknown
+    );
+    assert_eq!(
+        evaluate("design-system-font", &snapshot, &settings).status,
+        Status::Unknown
+    );
+}
+
+fn sample_design_record() -> foundation_inspect::shared::DesignSystemRecord {
+    let md = "\
+---
+typography:
+  body:
+    fontFamily: \"Inter, sans-serif\"
+    fontSize: \"16px\"
+colors:
+  ink: \"#111111\"
+  surface: \"#ffffff\"
+rounded:
+  card: \"8px\"
+---
+";
+    let frontmatter = parse_frontmatter(md).expect("parse sample DESIGN.md frontmatter");
+    build_design_system_record(&frontmatter, None)
+}
+
+fn sample_paint_motion_tokens_dom() -> SnapshotDom {
+    let mut body_el = dom_element(1, "body", None, "");
+    body_el.child_ids = vec![2, 3, 4, 5, 6, 7];
+    body_el.styles = styles_map(&[("backgroundColor", "rgb(255, 255, 255)")]);
+
+    let mut faint_p = dom_element(2, "p", Some(1), "Faint low contrast paragraph.");
+    faint_p
+        .attributes
+        .push(("id".to_owned(), "faint".to_owned()));
+    faint_p.rect = Some(rect(16.0, 16.0, 320.0, 24.0));
+    faint_p.styles = styles_map(&[
+        ("color", "rgb(187, 187, 187)"),
+        ("fontSize", "16px"),
+        ("fontWeight", "400"),
+        ("fontFamily", "\"Comic Sans MS\", sans-serif"),
+    ]);
+
+    let mut grad_h2 = dom_element(3, "h2", Some(1), "Gradient Heading");
+    grad_h2
+        .attributes
+        .push(("id".to_owned(), "grad".to_owned()));
+    grad_h2.rect = Some(rect(16.0, 56.0, 320.0, 36.0));
+    grad_h2.styles = styles_map(&[
+        ("backgroundClip", "text"),
+        (
+            "backgroundImage",
+            "linear-gradient(90deg, rgb(255, 0, 128), rgb(0, 128, 255))",
+        ),
+        ("boxShadow", "8px 8px 0px 0px rgb(0, 0, 0)"),
+        ("borderRadius", "19px"),
+        ("clipPath", "polygon(0% 0%, 100% 0%, 80% 100%, 0% 100%)"),
+    ]);
+
+    let mut bounce_card = dom_element(4, "div", Some(1), "Animated Card");
+    bounce_card
+        .attributes
+        .push(("id".to_owned(), "bounce-card".to_owned()));
+    bounce_card.rect = Some(rect(16.0, 110.0, 200.0, 80.0));
+    bounce_card.styles = styles_map(&[
+        ("animationName", "slide-in"),
+        ("animationDuration", "0.5s"),
+        (
+            "animationTimingFunction",
+            "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        ),
+        ("backgroundColor", "rgb(255, 0, 255)"),
+        ("color", "rgb(17, 17, 17)"),
+    ]);
+
+    let mut broken_img = dom_element(5, "img", Some(1), "");
+    broken_img
+        .attributes
+        .push(("id".to_owned(), "broken".to_owned()));
+    broken_img.attributes.push((
+        "src".to_owned(),
+        "https://invalid.example/missing.png".to_owned(),
+    ));
+    broken_img.media = Some(SnapshotMediaData {
+        natural_width: 0,
+        natural_height: 0,
+        complete: Some(true),
+        src: "https://invalid.example/missing.png".to_owned(),
+        ..SnapshotMediaData::default()
+    });
+
+    let mut hidden_copy = dom_element(
+        6,
+        "p",
+        Some(1),
+        "This hidden copy stays at zero opacity at rest across more than forty characters of prose.",
+    );
+    hidden_copy
+        .attributes
+        .push(("id".to_owned(), "hidden-copy".to_owned()));
+    hidden_copy.styles = styles_map(&[("opacity", "0")]);
+
+    let mut bordered_box = dom_element(7, "div", Some(1), "");
+    bordered_box
+        .attributes
+        .push(("id".to_owned(), "bordered".to_owned()));
+    bordered_box.rect = Some(rect(16.0, 210.0, 240.0, 80.0));
+    bordered_box.styles = styles_map(&[
+        ("borderLeftWidth", "4px"),
+        ("borderLeftStyle", "solid"),
+        ("borderLeftColor", "rgb(37, 99, 235)"),
+        ("borderRadius", "12px"),
+    ]);
+
+    SnapshotDom {
+        version: 1,
+        hostname: "example.test".to_owned(),
+        inner_width: 1280.0,
+        inner_height: 800.0,
+        body_id: Some(1),
+        elements: vec![
+            body_el,
+            faint_p,
+            grad_h2,
+            bounce_card,
+            broken_img,
+            hidden_copy,
+            bordered_box,
+        ],
+        truncated: false,
+        ..SnapshotDom::default()
+    }
+}
+
+#[test]
+fn snapshot_from_dom_populates_paint_motion_and_design_tokens() {
+    let dom = sample_paint_motion_tokens_dom();
+
+    let mut snapshot = snapshot_from_dom(&dom, "main");
+    let settings = RuleSettings::default();
+
+    // Paint rules evaluate cleanly.
+    assert_eq!(
+        evaluate("low-contrast", &snapshot, &settings).status,
+        Status::Fail
+    );
+    assert_eq!(
+        evaluate("gradient-text", &snapshot, &settings).status,
+        Status::Fail
+    );
+    assert_eq!(
+        evaluate("hard-offset-shadow", &snapshot, &settings).status,
+        Status::Advisory
+    );
+    let paint = snapshot.paint.as_deref().expect("paint observation");
+    assert_ne!(paint.border_boxes.as_deref().unwrap_or_default(), []);
+    assert_ne!(paint.clip_paths.as_deref().unwrap_or_default(), []);
+
+    // Motion rules and broken image candidate extraction evaluate cleanly.
+    assert_eq!(
+        evaluate("bounce-easing", &snapshot, &settings).status,
+        Status::Advisory
+    );
+    let motion = snapshot.motion.as_deref().expect("motion observation");
+    let images = motion
+        .image_candidates
+        .as_deref()
+        .expect("image candidates");
+    assert_eq!(images.len(), 1);
+    assert_eq!(images[0].selector.as_deref(), Some("#broken"));
+    assert!(
+        images[0]
+            .attributes
+            .iter()
+            .all(|(name, _)| !name.eq_ignore_ascii_case("src")),
+        "runtime-broken image should strip src so missing-source checks flag it"
+    );
+    let tally = motion.visibility_tally.as_ref().expect("visibility tally");
+    assert!(tally.hidden_chars > 0);
+    assert!(tally.total_chars >= tally.hidden_chars);
+
+    // Design-token rules return NotApplicable before attaching a DESIGN.md record.
+    assert_eq!(
+        evaluate("design-system-font", &snapshot, &settings).status,
+        Status::NotApplicable
+    );
+    assert_eq!(
+        evaluate("design-system-color", &snapshot, &settings).status,
+        Status::NotApplicable
+    );
+    assert_eq!(
+        evaluate("design-system-radius", &snapshot, &settings).status,
+        Status::NotApplicable
+    );
+
+    // After attaching a DESIGN.md record, token drift rules evaluate on the same snapshot.
+    attach_design_record(&mut snapshot, sample_design_record());
+    assert_eq!(
+        evaluate("design-system-font", &snapshot, &settings).status,
+        Status::Fail
+    );
+    assert_eq!(
+        evaluate("design-system-color", &snapshot, &settings).status,
+        Status::Advisory
+    );
+    assert_eq!(
+        evaluate("design-system-radius", &snapshot, &settings).status,
+        Status::Advisory
     );
 }
 
@@ -802,6 +1044,117 @@ fn live_chromium_snapshot_dom_evaluates_headings_em_dashes_and_tiny_text() {
             assert!(geometry.viewport_width_px.is_some_and(|w| w > 0.0));
             assert!(geometry.viewport_height_px.is_some_and(|h| h > 0.0));
             assert_ne!(geometry.prose_edges.as_deref().unwrap_or_default(), []);
+
+            session.close().await.expect("close web inspection session");
+        };
+
+        futures_lite::future::zip(runner.run(), client_future).await;
+    });
+}
+
+#[test]
+fn live_chromium_snapshot_dom_evaluates_paint_motion_and_design_tokens() {
+    let launch_config = LaunchConfig::chromium()
+        .headless(!foundation_browser::web::is_headful())
+        .ctx(Ctx::host());
+
+    if resolve_browser(&launch_config).is_err() {
+        return;
+    }
+
+    let html_url = "data:text/html;charset=utf-8,\
+        <!doctype html><html><head><style>\
+        @keyframes slide { from { transform: translateY(0); } to { transform: translateY(8px); } }\
+        %23bounce-box { width: 160px; height: 60px; animation: slide 1s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; background-color: rgb(255, 0, 255); }\
+        </style></head>\
+        <body style='margin:24px;background-color:%23ffffff;font-family:\"Comic Sans MS\",sans-serif;'>\
+        <p id='faint' style='color:%23bbbbbb;font-size:16px;'>Low contrast paragraph text on white background.</p>\
+        <div id='bounce-box'>Bounce target</div>\
+        <img id='broken-pic' src='data:image/png;base64,invalid' alt='Broken'>\
+        </body></html>";
+
+    let session_id = SessionId::new("live-paint-motion-tokens");
+    let config = WebInspectionConfig::new(session_id.clone(), "main");
+    let backend = WebInspectionBackend::launch(config, launch_config, Some(html_url.to_owned()))
+        .expect("launch web inspection backend");
+    let handler = Arc::new(SharedInspectionHandler::new(
+        session_id,
+        DriverLimits::default(),
+        backend,
+    ));
+    let (session, runner) = in_process_session(Arc::clone(&handler));
+
+    futures_lite::future::block_on(async {
+        let client_future = async {
+            let capabilities = session.capabilities().await.expect("read capabilities");
+            assert!(capabilities
+                .supported_observations
+                .contains(&EvidenceFamily::Paint));
+            assert!(capabilities
+                .supported_observations
+                .contains(&EvidenceFamily::MotionAndEvents));
+            assert!(capabilities
+                .supported_observations
+                .contains(&EvidenceFamily::DesignTokens));
+
+            let mut snapshot = session
+                .observe(ObservationRequest {
+                    window_name: "main".to_owned(),
+                    rule_ids: Vec::new(),
+                    evidence_families: vec![
+                        EvidenceFamily::Paint,
+                        EvidenceFamily::MotionAndEvents,
+                        EvidenceFamily::DesignTokens,
+                    ],
+                    capture_scope: None,
+                    limits: DriverLimits::default(),
+                    include_accessibility_tree: false,
+                })
+                .await
+                .expect("observe paint, motion, and design tokens");
+
+            let settings = RuleSettings::default();
+
+            let low_contrast = evaluate("low-contrast", &snapshot, &settings);
+            assert_eq!(low_contrast.status, Status::Fail);
+
+            let bounce = evaluate("bounce-easing", &snapshot, &settings);
+            assert_eq!(bounce.status, Status::Advisory);
+
+            // Broken <img> is captured with naturalWidth == 0 in MotionObservation.image_candidates.
+            let motion = snapshot.motion.as_deref().expect("live motion observation");
+            let broken_img = motion
+                .image_candidates
+                .as_deref()
+                .expect("live image candidates")
+                .iter()
+                .find(|candidate| candidate.selector.as_deref() == Some("#broken-pic"))
+                .expect("broken image candidate");
+            assert!(
+                broken_img
+                    .attributes
+                    .iter()
+                    .all(|(name, _)| !name.eq_ignore_ascii_case("src")),
+                "broken live image must omit usable src attribute"
+            );
+            // Note: broken-image currently scopes to static markup surfaces in foundation_inspect.
+            let broken_image_check = evaluate("broken-image", &snapshot, &settings);
+            assert_eq!(broken_image_check.status, Status::NotApplicable);
+
+            // Design-token rules stay NotApplicable until a DESIGN.md record is attached.
+            assert_eq!(
+                evaluate("design-system-font", &snapshot, &settings).status,
+                Status::NotApplicable
+            );
+            attach_design_record(&mut snapshot, sample_design_record());
+            assert_eq!(
+                evaluate("design-system-font", &snapshot, &settings).status,
+                Status::Fail
+            );
+            assert_eq!(
+                evaluate("design-system-color", &snapshot, &settings).status,
+                Status::Advisory
+            );
 
             session.close().await.expect("close web inspection session");
         };

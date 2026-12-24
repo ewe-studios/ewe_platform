@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 104,
+  "revision": 107,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -746,6 +746,50 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "web_snapshot_paint_motion_tokens": {
+      "name": "web_snapshot_paint_motion_tokens",
+      "record": "workers/web_snapshot_paint_motion_tokens.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Extend snapshot_from_dom in foundation_ui::inspection::web for Story 07 paint, Story 08 motion, and Story 09 design tokens with live headless Chromium end-to-end tests.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "b9d384c5-b247-4ab7-bd6b-141f65c0bb83",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "story02_spec_by_example": {
+      "name": "story02_spec_by_example",
+      "record": "workers/story02_spec_by_example.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build strict spec-by-example Story 02 acceptance suite (scenarios -> DSL -> protocol drivers -> fixtures) in foundation_ui_native.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "9d4d7a3b-6251-49c3-acc0-993dbccde13e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -760,11 +804,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 64,
-    "last_event": 32,
+    "sequence": 67,
+    "last_event": 33,
     "reviewed_through": 32,
-    "remaining_work": "none",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 33,
+        "name": "web_snapshot_paint_motion_tokens",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/web_snapshot_paint_motion_tokens.md",
+        "outcome": "PRIMAL_TEST_HEADFUL=0 web_inspection (9 passed), clippy -D warnings (0 warnings), cargo fmt --check (pass).",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

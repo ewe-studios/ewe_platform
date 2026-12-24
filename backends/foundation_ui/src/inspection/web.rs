@@ -16,11 +16,16 @@ use foundation_browser::{
     SnapshotElement,
 };
 use foundation_inspect::shared::{
-    is_cjk_text, is_word_space_free_script, primary_font_from_stack, resolve_serif, BodyCopy,
-    CasingSample, DisplayHeadlineRecord, FinePrintTier, FontStackObservation, FontStackSummary,
-    GeometryObservation, Heading, JustificationSample, LeadingExemption, LeadingSample,
-    MicroTextSample, PageViewportOverflow, ProseEdgeSpan, RoleSizeSample, Snapshot,
-    SpacingSampleSet, TrackingSample, TypographyObservation, UiTextRole, SNAPSHOT_VERSION,
+    composite_color_over, family_names_heavy_face, is_cjk_text, is_word_space_free_script,
+    parse_css_color, primary_font_from_stack, relative_luminance, resolve_serif, BodyCopy,
+    BorderAccentBox, CasingSample, ClipContourSample, ColorTokenSample, DesignSystemObservation,
+    DesignSystemRecord, DisplayHeadlineRecord, FinePrintTier, FontSizeTokenSample,
+    FontStackObservation, FontStackSummary, FontTokenSample, GeometryObservation, GradientTextDecl,
+    HardOffsetShadowSample, Heading, ImageSourceCandidate, JustificationSample, LeadingExemption,
+    LeadingSample, MicroTextSample, MotionObservation, MotionSample, PageViewportOverflow,
+    PaintObservation, ProseEdgeSpan, RadiusTokenSample, RepeatingGradientSample,
+    RevealVisibilityTally, RgbaColor, RoleSizeSample, RootCreamSample, Snapshot, SpacingSampleSet,
+    TextContrastSample, TrackingSample, TypographyObservation, UiTextRole, SNAPSHOT_VERSION,
 };
 use foundation_inspect::window::{Bounds, CoordinateSpace, Fact, Unavailable, WindowSource};
 use serde_json::{json, Value};
@@ -547,6 +552,9 @@ impl InspectionBackend for WebInspectionBackend {
                 EvidenceFamily::TextAndOrder,
                 EvidenceFamily::Typography,
                 EvidenceFamily::Geometry,
+                EvidenceFamily::Paint,
+                EvidenceFamily::MotionAndEvents,
+                EvidenceFamily::DesignTokens,
             ],
             supports_foreground_activation,
             supports_hit_bounds: false,
@@ -888,12 +896,22 @@ fn scroll_selector(
     }
 }
 
+/// Attach a parsed `DESIGN.md` [`DesignSystemRecord`] to a [`Snapshot`].
+///
+/// Creates an empty [`DesignSystemObservation`] when the snapshot has none.
+pub fn attach_design_record(snapshot: &mut Snapshot, record: DesignSystemRecord) {
+    let observation = snapshot
+        .design_system
+        .get_or_insert_with(|| Box::new(DesignSystemObservation::default()));
+    observation.record = Some(record);
+}
+
 /// Convert a captured [`SnapshotDom`] into a shared [`Snapshot`] for rule evaluation.
 ///
-/// This function extracts visible headings, body copy, typography samples, and
-/// geometry observations. When `dom.truncated` is true, it records the truncation
-/// reason in `notes` and in each observation section so rules return `Unknown`
-/// instead of a false pass.
+/// This function extracts visible headings, body copy, typography, geometry, paint,
+/// motion, and design-token observations. When `dom.truncated` is true, it records
+/// the truncation reason in `notes` and in each observation section so rules return
+/// `Unknown` instead of a false pass.
 #[must_use]
 pub fn snapshot_from_dom(dom: &SnapshotDom, target: &str) -> Snapshot {
     let by_id: HashMap<u32, &SnapshotElement> = dom
@@ -925,7 +943,26 @@ pub fn snapshot_from_dom(dom: &SnapshotDom, target: &str) -> Snapshot {
         &by_id,
         truncation_reason.clone(),
     )));
-    let geometry = Some(Box::new(extract_geometry(dom, &by_id, truncation_reason)));
+    let geometry = Some(Box::new(extract_geometry(
+        dom,
+        &by_id,
+        truncation_reason.clone(),
+    )));
+    let paint = Some(Box::new(extract_paint(
+        dom,
+        &by_id,
+        truncation_reason.clone(),
+    )));
+    let motion = Some(Box::new(extract_motion(
+        dom,
+        &by_id,
+        truncation_reason.clone(),
+    )));
+    let design_system = Some(Box::new(extract_design_system(
+        dom,
+        &by_id,
+        truncation_reason,
+    )));
 
     Snapshot {
         version: SNAPSHOT_VERSION,
@@ -936,6 +973,9 @@ pub fn snapshot_from_dom(dom: &SnapshotDom, target: &str) -> Snapshot {
         body_copy,
         typography,
         geometry,
+        paint,
+        motion,
+        design_system,
         notes,
         ..Snapshot::default()
     }
@@ -1391,6 +1431,753 @@ fn detect_page_overflow(
     })
 }
 
+fn extract_paint(
+    dom: &SnapshotDom,
+    by_id: &HashMap<u32, &SnapshotElement>,
+    truncated_reason: Option<String>,
+) -> PaintObservation {
+    let mut text_samples = Vec::new();
+    let mut gradient_texts = Vec::new();
+    let mut border_boxes = Vec::new();
+    let mut hard_offset_shadows = Vec::new();
+    let mut clip_paths = Vec::new();
+    let mut repeating_gradients = Vec::new();
+
+    for element in &dom.elements {
+        if is_non_text_tag(&element.tag)
+            || !is_element_visible(element, by_id)
+            || is_in_mockup(element, by_id)
+        {
+            continue;
+        }
+        let selector = element_selector(element);
+        let target_id = element_target_identity(element);
+        let opacity = effective_opacity(element, by_id);
+
+        if let Some(sample) =
+            build_text_contrast_sample(element, by_id, &selector, &target_id, opacity)
+        {
+            text_samples.push(sample);
+        }
+        if let Some(decl) = build_gradient_text_decl(element, &selector, &target_id) {
+            gradient_texts.push(decl);
+        }
+        if let Some(border_box) = build_border_accent_box(element, &selector, &target_id) {
+            border_boxes.push(border_box);
+        }
+        if let Some(shadow) = build_hard_offset_shadow(element, &selector, &target_id, opacity) {
+            hard_offset_shadows.push(shadow);
+        }
+        if let Some(clip) = build_clip_contour(element, &selector, &target_id) {
+            clip_paths.push(clip);
+        }
+        if let Some(repeating) = build_repeating_gradient(element, &selector, &target_id) {
+            repeating_gradients.push(repeating);
+        }
+    }
+
+    let root_cream = build_root_cream_sample(dom, by_id);
+    let root_bg = root_cream
+        .body_bg
+        .filter(|color| color.alpha_or_one() > 0.0)
+        .or_else(|| {
+            root_cream
+                .html_bg
+                .filter(|color| color.alpha_or_one() > 0.0)
+        })
+        .unwrap_or_else(|| RgbaColor::rgb(255.0, 255.0, 255.0));
+
+    PaintObservation {
+        text_samples: Some(text_samples),
+        root_cream: Some(root_cream),
+        gradient_texts: Some(gradient_texts),
+        border_boxes: Some(border_boxes),
+        hard_offset_shadows: Some(hard_offset_shadows),
+        dark_page: Some(relative_luminance(root_bg) < 0.2),
+        repeating_gradients: Some(repeating_gradients),
+        clip_paths: Some(clip_paths),
+        truncated_reason,
+        ..PaintObservation::default()
+    }
+}
+
+fn build_text_contrast_sample(
+    element: &SnapshotElement,
+    by_id: &HashMap<u32, &SnapshotElement>,
+    selector: &str,
+    target_id: &str,
+    opacity: f64,
+) -> Option<TextContrastSample> {
+    let own_text = collapse_whitespace(&element.own_text);
+    if utf16_len(&own_text) == 0 {
+        return None;
+    }
+    let text_color = style_value(element, "color", "color").and_then(parse_css_color)?;
+    let effective_bg = resolve_effective_background(element, by_id);
+    let combined_alpha = (text_color.alpha_or_one() * opacity).clamp(0.0, 1.0);
+    let visible_text = Some(if combined_alpha < 0.999 {
+        composite_color_over(
+            RgbaColor::rgba(text_color.r, text_color.g, text_color.b, combined_alpha),
+            effective_bg,
+        )
+    } else {
+        text_color
+    });
+    let font_family = style_value(element, "fontFamily", "font-family").map(ToOwned::to_owned);
+    let heavy_face_name = font_family.as_deref().is_some_and(family_names_heavy_face);
+    let font_size_px = style_value(element, "fontSize", "font-size").and_then(parse_px);
+    let font_weight = style_value(element, "fontWeight", "font-weight")
+        .and_then(parse_weight)
+        .unwrap_or(400.0);
+    let bg_image = style_value(element, "backgroundImage", "background-image").unwrap_or("");
+    let bg_clip = background_clip_value(element).unwrap_or("");
+    let has_url_layer = bg_image.to_ascii_lowercase().contains("url(");
+    let clips_gradient_to_text =
+        bg_clip.eq_ignore_ascii_case("text") && bg_image.to_ascii_lowercase().contains("gradient(");
+
+    Some(TextContrastSample {
+        selector: Some(selector.to_owned()),
+        target_identity: Some(target_id.to_owned()),
+        text_color: Some(text_color),
+        visible_text,
+        effective_bg: Some(effective_bg),
+        class_list: attr_value(element, "class").map(ToOwned::to_owned),
+        font_size_px,
+        font_weight,
+        font_family,
+        heavy_face_name,
+        clips_gradient_to_text,
+        has_url_layer,
+        ..TextContrastSample::default()
+    })
+}
+
+fn build_gradient_text_decl(
+    element: &SnapshotElement,
+    selector: &str,
+    target_id: &str,
+) -> Option<GradientTextDecl> {
+    let bg_clip = background_clip_value(element);
+    let bg_image = style_value(element, "backgroundImage", "background-image");
+    let class_list = attr_value(element, "class");
+    let has_text_clip = bg_clip.is_some_and(|value| value.to_ascii_lowercase().contains("text"));
+    let has_tw_clip = class_list.is_some_and(|classes| {
+        classes
+            .split_ascii_whitespace()
+            .any(|token| token.ends_with("bg-clip-text"))
+    });
+    if !has_text_clip && !has_tw_clip {
+        return None;
+    }
+    Some(GradientTextDecl {
+        selector: Some(selector.to_owned()),
+        target_identity: Some(target_id.to_owned()),
+        background_clip: bg_clip.map(ToOwned::to_owned),
+        background_image: bg_image.map(ToOwned::to_owned),
+        class_list: class_list.map(ToOwned::to_owned),
+        ..GradientTextDecl::default()
+    })
+}
+
+fn build_border_accent_box(
+    element: &SnapshotElement,
+    selector: &str,
+    target_id: &str,
+) -> Option<BorderAccentBox> {
+    let sides = [
+        (
+            "borderTopWidth",
+            "border-top-width",
+            "borderTopStyle",
+            "border-top-style",
+            "borderTopColor",
+            "border-top-color",
+        ),
+        (
+            "borderRightWidth",
+            "border-right-width",
+            "borderRightStyle",
+            "border-right-style",
+            "borderRightColor",
+            "border-right-color",
+        ),
+        (
+            "borderBottomWidth",
+            "border-bottom-width",
+            "borderBottomStyle",
+            "border-bottom-style",
+            "borderBottomColor",
+            "border-bottom-color",
+        ),
+        (
+            "borderLeftWidth",
+            "border-left-width",
+            "borderLeftStyle",
+            "border-left-style",
+            "borderLeftColor",
+            "border-left-color",
+        ),
+    ];
+    let mut widths_px = [0.0; 4];
+    let mut colors = [None; 4];
+    let mut any_border = false;
+
+    for (idx, (w_camel, w_kebab, s_camel, s_kebab, c_camel, c_kebab)) in sides.iter().enumerate() {
+        let style = style_value(element, s_camel, s_kebab).unwrap_or("solid");
+        if style.eq_ignore_ascii_case("none") || style.eq_ignore_ascii_case("hidden") {
+            continue;
+        }
+        let width = style_value(element, w_camel, w_kebab)
+            .and_then(parse_px)
+            .unwrap_or(0.0);
+        if width > 0.0 {
+            any_border = true;
+            widths_px[idx] = width;
+            colors[idx] = style_value(element, c_camel, c_kebab).and_then(parse_css_color);
+        }
+    }
+    if !any_border {
+        return None;
+    }
+
+    let leading_radius_px = style_value(element, "borderRadius", "border-radius")
+        .and_then(parse_leading_px)
+        .unwrap_or(0.0);
+    let box_size_px = element
+        .rect
+        .filter(|rect| rect.width.is_finite() && rect.height.is_finite())
+        .map(|rect| [rect.width, rect.height]);
+
+    Some(BorderAccentBox {
+        tag_name: element.tag.to_ascii_lowercase(),
+        selector: Some(selector.to_owned()),
+        target_identity: Some(target_id.to_owned()),
+        widths_px,
+        colors,
+        leading_radius_px,
+        box_size_px,
+        ..BorderAccentBox::default()
+    })
+}
+
+fn build_hard_offset_shadow(
+    element: &SnapshotElement,
+    selector: &str,
+    target_id: &str,
+    opacity: f64,
+) -> Option<HardOffsetShadowSample> {
+    let raw = style_value(element, "boxShadow", "box-shadow")?;
+    if raw.trim().eq_ignore_ascii_case("none") {
+        return None;
+    }
+    let ignored = attr_value(element, "data-impeccable-ignore")
+        .is_some_and(|value| value.contains("hard-offset-shadow"));
+    Some(HardOffsetShadowSample {
+        selector: Some(selector.to_owned()),
+        target_identity: Some(target_id.to_owned()),
+        box_shadow: raw.to_owned(),
+        current_color: style_value(element, "color", "color").and_then(parse_css_color),
+        opacity,
+        hidden_or_invisible: false,
+        ignored,
+        ..HardOffsetShadowSample::default()
+    })
+}
+
+fn build_clip_contour(
+    element: &SnapshotElement,
+    selector: &str,
+    target_id: &str,
+) -> Option<ClipContourSample> {
+    let raw = style_value(element, "clipPath", "clip-path")
+        .or_else(|| style_value(element, "webkitClipPath", "-webkit-clip-path"))?;
+    if raw.trim().eq_ignore_ascii_case("none") {
+        return None;
+    }
+    Some(ClipContourSample {
+        selector: Some(selector.to_owned()),
+        target_identity: Some(target_id.to_owned()),
+        clip_path: raw.to_owned(),
+        ..ClipContourSample::default()
+    })
+}
+
+fn build_repeating_gradient(
+    element: &SnapshotElement,
+    selector: &str,
+    target_id: &str,
+) -> Option<RepeatingGradientSample> {
+    let raw = style_value(element, "backgroundImage", "background-image")?;
+    if !raw.to_ascii_lowercase().contains("repeating-") {
+        return None;
+    }
+    Some(RepeatingGradientSample {
+        selector: Some(selector.to_owned()),
+        target_identity: Some(target_id.to_owned()),
+        gradient: raw.to_owned(),
+        browser_stands: true,
+        ..RepeatingGradientSample::default()
+    })
+}
+
+fn build_root_cream_sample(
+    dom: &SnapshotDom,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> RootCreamSample {
+    let body = dom.body_id.and_then(|id| by_id.get(&id).copied());
+    let html = dom
+        .document_element_id
+        .and_then(|id| by_id.get(&id).copied());
+    RootCreamSample {
+        body_bg: body.and_then(|el| {
+            style_value(el, "backgroundColor", "background-color").and_then(parse_css_color)
+        }),
+        html_bg: html.and_then(|el| {
+            style_value(el, "backgroundColor", "background-color").and_then(parse_css_color)
+        }),
+        body_class: body.and_then(|el| attr_value(el, "class").map(ToOwned::to_owned)),
+        html_class: html.and_then(|el| attr_value(el, "class").map(ToOwned::to_owned)),
+        ..RootCreamSample::default()
+    }
+}
+
+fn extract_motion(
+    dom: &SnapshotDom,
+    by_id: &HashMap<u32, &SnapshotElement>,
+    truncated_reason: Option<String>,
+) -> MotionObservation {
+    let mut motion_samples = Vec::new();
+    let mut image_candidates = Vec::new();
+    let mut visibility_tally = RevealVisibilityTally::default();
+
+    for element in &dom.elements {
+        if is_non_text_tag(&element.tag) || is_in_mockup(element, by_id) {
+            continue;
+        }
+        accumulate_visibility_tally(element, by_id, &mut visibility_tally);
+
+        if element.tag.eq_ignore_ascii_case("img") && !is_display_none_or_hidden(element, by_id) {
+            image_candidates.push(build_image_candidate(element));
+        }
+
+        if !is_element_visible(element, by_id) {
+            continue;
+        }
+        if let Some(sample) = build_motion_sample(element, dom, by_id) {
+            motion_samples.push(sample);
+        }
+    }
+
+    MotionObservation {
+        motion_samples: Some(motion_samples),
+        image_candidates: Some(image_candidates),
+        visibility_tally: Some(visibility_tally),
+        truncated_reason,
+        ..MotionObservation::default()
+    }
+}
+
+fn build_motion_sample(
+    element: &SnapshotElement,
+    dom: &SnapshotDom,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> Option<MotionSample> {
+    let anim_name = style_value(element, "animationName", "animation-name");
+    let anim_duration = style_value(element, "animationDuration", "animation-duration");
+    let anim_timing = style_value(
+        element,
+        "animationTimingFunction",
+        "animation-timing-function",
+    );
+    let anim_iter = style_value(
+        element,
+        "animationIterationCount",
+        "animation-iteration-count",
+    );
+    let trans_duration = style_value(element, "transitionDuration", "transition-duration");
+    let trans_timing = style_value(
+        element,
+        "transitionTimingFunction",
+        "transition-timing-function",
+    );
+    let class_list = attr_value(element, "class").unwrap_or("");
+
+    let has_anim_name =
+        anim_name.is_some_and(|raw| raw.split(',').any(|part| !is_none_keyword(part)));
+    let has_anim_duration = anim_duration.is_some_and(has_nonzero_css_duration);
+    let has_trans_duration = trans_duration.is_some_and(has_nonzero_css_duration);
+    let has_anim_bezier = anim_timing.is_some_and(has_custom_timing_fn);
+    let has_trans_bezier = trans_timing.is_some_and(has_custom_timing_fn);
+    let has_animate_class = class_list
+        .split_ascii_whitespace()
+        .any(|token| token.contains("animate-"));
+
+    if !has_anim_name
+        && !has_anim_duration
+        && !has_anim_bezier
+        && !has_trans_bezier
+        && !has_animate_class
+    {
+        return None;
+    }
+
+    let animation_names = anim_name
+        .filter(|_| has_anim_name)
+        .map_or_default(|raw| vec![raw.to_owned()]);
+    let mut timing_functions = Vec::new();
+    if let Some(raw) = anim_timing.filter(|_| has_anim_name || has_anim_duration || has_anim_bezier)
+    {
+        timing_functions.push(raw.to_owned());
+    }
+    if let Some(raw) = trans_timing.filter(|_| has_trans_duration || has_trans_bezier) {
+        timing_functions.push(raw.to_owned());
+    }
+    let iteration_counts = anim_iter
+        .filter(|_| has_anim_name || has_anim_duration)
+        .map_or_default(|raw| vec![raw.to_owned()]);
+
+    let painted_box = element
+        .rect
+        .is_none_or(|rect| rect.width > 0.0 && rect.height > 0.0);
+    let page_top_px = element.rect.map(|rect| rect.y + dom.scroll_y);
+
+    Some(MotionSample {
+        selector: Some(element_selector(element)),
+        tag_name: Some(element.tag.to_ascii_lowercase()),
+        class_list: class_list.to_owned(),
+        animation_names,
+        timing_functions,
+        iteration_counts,
+        width_px: element.rect.map(|rect| rect.width),
+        height_px: element.rect.map(|rect| rect.height),
+        border_radius_raw: style_value(element, "borderRadius", "border-radius")
+            .map(ToOwned::to_owned),
+        page_top_px,
+        in_landmark: is_in_nav_or_header(element, by_id),
+        painted_box,
+        ..MotionSample::default()
+    })
+}
+
+fn build_image_candidate(element: &SnapshotElement) -> ImageSourceCandidate {
+    let runtime_broken = element
+        .media
+        .as_ref()
+        .is_some_and(|media| media.complete == Some(false) || media.natural_width == 0);
+    let attributes = if runtime_broken {
+        element
+            .attributes
+            .iter()
+            .filter(|(name, _)| {
+                !name.eq_ignore_ascii_case("src") && !name.eq_ignore_ascii_case("srcset")
+            })
+            .cloned()
+            .collect()
+    } else {
+        element.attributes.clone()
+    };
+
+    ImageSourceCandidate {
+        selector: Some(element_selector(element)),
+        file_extension: ".html".to_owned(),
+        attributes,
+        ..ImageSourceCandidate::default()
+    }
+}
+
+fn accumulate_visibility_tally(
+    element: &SnapshotElement,
+    by_id: &HashMap<u32, &SnapshotElement>,
+    tally: &mut RevealVisibilityTally,
+) {
+    if is_display_none_or_hidden(element, by_id) {
+        return;
+    }
+    let own_text = collapse_whitespace(&element.own_text);
+    let own_utf16 = utf16_len(&own_text);
+    if own_utf16 == 0 {
+        return;
+    }
+    tally.total_chars = tally.total_chars.saturating_add(own_utf16);
+    let opacity_hidden = effective_opacity(element, by_id) <= 0.01;
+    let visibility_hidden = has_hidden_visibility_ancestor(element, by_id);
+    if opacity_hidden || visibility_hidden {
+        tally.hidden_chars = tally.hidden_chars.saturating_add(own_utf16);
+        if tally.hidden_samples.len() < 3 {
+            tally.hidden_samples.push(own_text);
+        }
+    }
+}
+
+fn extract_design_system(
+    dom: &SnapshotDom,
+    by_id: &HashMap<u32, &SnapshotElement>,
+    truncated_reason: Option<String>,
+) -> DesignSystemObservation {
+    let mut font_samples = Vec::new();
+    let mut font_size_samples = Vec::new();
+    let mut color_samples = Vec::new();
+    let mut radius_samples = Vec::new();
+
+    for element in &dom.elements {
+        if is_non_text_tag(&element.tag)
+            || !is_element_visible(element, by_id)
+            || is_in_mockup(element, by_id)
+        {
+            continue;
+        }
+        let selector = element_selector(element);
+        let has_own_text = utf16_len(&collapse_whitespace(&element.own_text)) > 0;
+
+        if has_own_text {
+            if let Some(family) = style_value(element, "fontFamily", "font-family") {
+                font_samples.push(FontTokenSample {
+                    font_family: family.to_owned(),
+                    context: "font-family".to_owned(),
+                    selector: Some(selector.clone()),
+                    ..FontTokenSample::default()
+                });
+            }
+            if let Some(size) = style_value(element, "fontSize", "font-size") {
+                font_size_samples.push(FontSizeTokenSample {
+                    font_size: size.to_owned(),
+                    context: "font-size".to_owned(),
+                    ..FontSizeTokenSample::default()
+                });
+            }
+            if let Some(color) = style_value(element, "color", "color") {
+                color_samples.push(ColorTokenSample {
+                    color: color.to_owned(),
+                    is_shadow: false,
+                    context: "color".to_owned(),
+                    selector: Some(selector.clone()),
+                    ..ColorTokenSample::default()
+                });
+            }
+        }
+
+        if let Some(bg) = style_value(element, "backgroundColor", "background-color") {
+            if parse_css_color(bg).is_some_and(|parsed| parsed.alpha_or_one() > 0.0) {
+                color_samples.push(ColorTokenSample {
+                    color: bg.to_owned(),
+                    is_shadow: false,
+                    context: "background-color".to_owned(),
+                    selector: Some(selector.clone()),
+                    ..ColorTokenSample::default()
+                });
+            }
+        }
+
+        if let Some(radius) = style_value(element, "borderRadius", "border-radius") {
+            if parse_leading_px(radius).is_some_and(|px| px > 0.0) {
+                radius_samples.push(RadiusTokenSample {
+                    border_radius: radius.to_owned(),
+                    context: "border-radius".to_owned(),
+                    selector: Some(selector),
+                    ..RadiusTokenSample::default()
+                });
+            }
+        }
+    }
+
+    DesignSystemObservation {
+        record: None,
+        font_samples: Some(font_samples),
+        font_size_samples: Some(font_size_samples),
+        color_samples: Some(color_samples),
+        radius_samples: Some(radius_samples),
+        truncated_reason,
+    }
+}
+
+fn element_target_identity(element: &SnapshotElement) -> String {
+    attr_value(element, "id")
+        .filter(|value| !value.trim().is_empty())
+        .map_or_else(
+            || format!("{}-{}", element.tag.to_ascii_lowercase(), element.id),
+            ToOwned::to_owned,
+        )
+}
+
+fn background_clip_value(element: &SnapshotElement) -> Option<&str> {
+    style_value(element, "backgroundClip", "background-clip")
+        .or_else(|| style_value(element, "webkitBackgroundClip", "-webkit-background-clip"))
+}
+
+fn effective_opacity(element: &SnapshotElement, by_id: &HashMap<u32, &SnapshotElement>) -> f64 {
+    let mut product = 1.0;
+    let mut current = Some(element);
+    let mut steps = 0usize;
+    let max_steps = by_id.len().saturating_add(1);
+
+    while let Some(node) = current {
+        if steps > max_steps {
+            break;
+        }
+        steps += 1;
+        if let Some(raw) = style_value(node, "opacity", "opacity") {
+            if let Ok(value) = raw.trim().parse::<f64>() {
+                if value.is_finite() {
+                    product *= value.clamp(0.0, 1.0);
+                }
+            }
+        }
+        current = node
+            .parent_id
+            .and_then(|parent_id| by_id.get(&parent_id).copied());
+    }
+    product
+}
+
+fn resolve_effective_background(
+    element: &SnapshotElement,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> RgbaColor {
+    let mut layers = Vec::new();
+    let mut base = RgbaColor::rgb(255.0, 255.0, 255.0);
+    let mut current = Some(element);
+    let mut steps = 0usize;
+    let max_steps = by_id.len().saturating_add(1);
+
+    while let Some(node) = current {
+        if steps > max_steps {
+            break;
+        }
+        steps += 1;
+        if let Some(color) =
+            style_value(node, "backgroundColor", "background-color").and_then(parse_css_color)
+        {
+            let alpha = color.alpha_or_one();
+            if alpha >= 0.999 {
+                base = RgbaColor::rgb(color.r, color.g, color.b);
+                break;
+            }
+            if alpha > 0.0 {
+                layers.push(color);
+            }
+        }
+        current = node
+            .parent_id
+            .and_then(|parent_id| by_id.get(&parent_id).copied());
+    }
+
+    let mut resolved = base;
+    for layer in layers.into_iter().rev() {
+        resolved = composite_color_over(layer, resolved);
+    }
+    resolved
+}
+
+fn parse_leading_px(raw: &str) -> Option<f64> {
+    let first = raw.split_whitespace().next()?;
+    parse_px(first)
+}
+
+fn is_none_keyword(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed.is_empty() || trimmed.eq_ignore_ascii_case("none")
+}
+
+fn has_nonzero_css_duration(raw: &str) -> bool {
+    raw.split(',').any(|part| {
+        let token = part.trim().to_ascii_lowercase();
+        let numeric = token
+            .strip_suffix("ms")
+            .or_else(|| token.strip_suffix('s'))
+            .unwrap_or(&token);
+        numeric
+            .trim()
+            .parse::<f64>()
+            .is_ok_and(|value| value.is_finite() && value > 0.0)
+    })
+}
+
+fn has_custom_timing_fn(raw: &str) -> bool {
+    let lower = raw.to_ascii_lowercase();
+    lower.contains("cubic-bezier(") || lower.contains("linear(")
+}
+
+fn is_in_nav_or_header(element: &SnapshotElement, by_id: &HashMap<u32, &SnapshotElement>) -> bool {
+    let mut current = element
+        .parent_id
+        .and_then(|parent_id| by_id.get(&parent_id).copied());
+    let mut steps = 0usize;
+    let max_steps = by_id.len().saturating_add(1);
+
+    while let Some(node) = current {
+        if steps > max_steps {
+            return false;
+        }
+        steps += 1;
+        if node.tag.eq_ignore_ascii_case("header")
+            || node.tag.eq_ignore_ascii_case("nav")
+            || attr_value(node, "role").is_some_and(|role| {
+                role.eq_ignore_ascii_case("banner") || role.eq_ignore_ascii_case("navigation")
+            })
+        {
+            return true;
+        }
+        current = node
+            .parent_id
+            .and_then(|parent_id| by_id.get(&parent_id).copied());
+    }
+    false
+}
+
+fn is_display_none_or_hidden(
+    element: &SnapshotElement,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> bool {
+    let mut current = Some(element);
+    let mut steps = 0usize;
+    let max_steps = by_id.len().saturating_add(1);
+
+    while let Some(node) = current {
+        if steps > max_steps {
+            return true;
+        }
+        steps += 1;
+        if node.hidden
+            || attr_value(node, "aria-hidden")
+                .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+            || style_value(node, "display", "display")
+                .is_some_and(|value| value.trim().eq_ignore_ascii_case("none"))
+        {
+            return true;
+        }
+        current = node
+            .parent_id
+            .and_then(|parent_id| by_id.get(&parent_id).copied());
+    }
+    false
+}
+
+fn has_hidden_visibility_ancestor(
+    element: &SnapshotElement,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> bool {
+    let mut current = Some(element);
+    let mut steps = 0usize;
+    let max_steps = by_id.len().saturating_add(1);
+
+    while let Some(node) = current {
+        if steps > max_steps {
+            return false;
+        }
+        steps += 1;
+        if style_value(node, "visibility", "visibility").is_some_and(|value| {
+            let lowered = value.trim().to_ascii_lowercase();
+            lowered == "hidden" || lowered == "collapse"
+        }) {
+            return true;
+        }
+        current = node
+            .parent_id
+            .and_then(|parent_id| by_id.get(&parent_id).copied());
+    }
+    false
+}
+
 fn heading_level(tag: &str) -> Option<u8> {
     match tag.to_ascii_lowercase().as_str() {
         "h1" => Some(1),
@@ -1668,26 +2455,59 @@ fn parse_line_height(raw: &str, font_size_px: f64) -> Option<f64> {
     }
 }
 
+fn filter_snapshot_families(snapshot: &mut Snapshot, families: &[EvidenceFamily]) {
+    if families.is_empty() {
+        return;
+    }
+    if !families.contains(&EvidenceFamily::TextAndOrder) {
+        snapshot.headings = None;
+        snapshot.body_copy = None;
+    }
+    if !families.contains(&EvidenceFamily::Typography) {
+        snapshot.typography = None;
+    }
+    if !families.contains(&EvidenceFamily::Geometry) {
+        snapshot.geometry = None;
+    }
+    if !families.contains(&EvidenceFamily::Paint) {
+        snapshot.paint = None;
+    }
+    if !families.contains(&EvidenceFamily::MotionAndEvents) {
+        snapshot.motion = None;
+    }
+    if !families.contains(&EvidenceFamily::DesignTokens) {
+        snapshot.design_system = None;
+    }
+}
+
+fn read_page_href(page: &Page<'_>, fallback: &str) -> Result<String, DriverError> {
+    Ok(page
+        .eval("document.location ? String(document.location.href || '') : ''")
+        .map_err(map_browser_error)?
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .map_or_else(|| fallback.to_owned(), ToOwned::to_owned))
+}
+
 fn handle_observe(
     page: &Page<'_>,
     config: &WebInspectionConfig,
     request: &ObservationRequest,
 ) -> Result<Snapshot, DriverError> {
-    let want_all = request.evidence_families.is_empty();
-    let want_text = want_all
-        || request
-            .evidence_families
-            .contains(&EvidenceFamily::TextAndOrder);
-    let want_typography = want_all
-        || request
-            .evidence_families
-            .contains(&EvidenceFamily::Typography);
-    let want_geometry = want_all
-        || request
-            .evidence_families
-            .contains(&EvidenceFamily::Geometry);
+    let want_dom = request.evidence_families.is_empty()
+        || request.evidence_families.iter().any(|family| {
+            matches!(
+                family,
+                EvidenceFamily::TextAndOrder
+                    | EvidenceFamily::Typography
+                    | EvidenceFamily::Geometry
+                    | EvidenceFamily::Paint
+                    | EvidenceFamily::MotionAndEvents
+                    | EvidenceFamily::DesignTokens
+            )
+        });
 
-    let mut snapshot = if want_text || want_typography || want_geometry {
+    let mut snapshot = if want_dom {
         let max_elements = request
             .limits
             .max_control_nodes
@@ -1705,38 +2525,17 @@ fn handle_observe(
             .capture_snapshot_dom(&limits)
             .map_err(map_browser_error)?;
         let mut converted = snapshot_from_dom(&dom, &request.window_name);
-        if !want_text {
-            converted.headings = None;
-            converted.body_copy = None;
-        }
-        if !want_typography {
-            converted.typography = None;
-        }
-        if !want_geometry {
-            converted.geometry = None;
-        }
+        filter_snapshot_families(&mut converted, &request.evidence_families);
         if converted.document.is_none() {
-            let href = page
-                .eval("document.location ? String(document.location.href || '') : ''")
-                .map_err(map_browser_error)?
-                .as_str()
-                .filter(|value| !value.is_empty())
-                .map_or_else(|| request.window_name.clone(), ToOwned::to_owned);
-            converted.document = Some(href);
+            converted.document = Some(read_page_href(page, &request.window_name)?);
         }
         converted
     } else {
-        let href = page
-            .eval("document.location ? String(document.location.href || '') : ''")
-            .map_err(map_browser_error)?
-            .as_str()
-            .filter(|value| !value.is_empty())
-            .map_or_else(|| request.window_name.clone(), ToOwned::to_owned);
         Snapshot {
             version: SNAPSHOT_VERSION,
             surface: "browser".to_owned(),
             target: request.window_name.clone(),
-            document: Some(href),
+            document: Some(read_page_href(page, &request.window_name)?),
             ..Snapshot::default()
         }
     };
