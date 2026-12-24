@@ -98,7 +98,7 @@ pub(crate) enum Example {
     CustomOutlineWithIcon,
 }
 
-pub(crate) const ADDITIONAL_ACTIONS: [Example; 29] = {
+pub(crate) const ADDITIONAL_ACTIONS: [Example; 23] = {
     use Example::*;
 
     [
@@ -122,12 +122,6 @@ pub(crate) const ADDITIONAL_ACTIONS: [Example; 29] = {
         VerticalOne,
         VerticalTwo,
         VerticalThree,
-        Search,
-        Close,
-        SmallSearch,
-        OutlineSearch,
-        GhostBack,
-        Favorite,
         Custom,
         CustomOutline,
         CustomOutlineWithIcon,
@@ -147,6 +141,7 @@ pub(crate) enum GalleryOption {
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum GroupChoice {
     Disabled,
+    Loading,
     Selected,
     Compact,
 }
@@ -189,15 +184,14 @@ pub(crate) enum Control {
     Option(GalleryOption),
     Choice(GroupChoice),
     Size(ButtonSize),
-    Reset,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Text {
+    Title,
     Label(Control),
     LastAction,
     ExampleCount,
-    SaveCount,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -208,7 +202,7 @@ pub(crate) enum Key {
     ShiftTab,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum InputResult {
     Accepted,
     Rejected,
@@ -225,13 +219,25 @@ impl From<bool> for InputResult {
 }
 
 pub(crate) trait ButtonVariantsPanel {
-    async fn focus(&mut self, control: Control) -> InputResult;
-    async fn press(&mut self, key: Key);
-    async fn enter(&mut self, control: Control) -> InputResult;
-    async fn invoke(&mut self, control: Control) -> InputResult;
-    async fn reveal_final_example(&mut self);
-    async fn click_final_example(&mut self);
-    async fn is_focused(&mut self, control: Control) -> bool;
-    async fn selection(&mut self, control: Control) -> Option<bool>;
-    async fn text(&mut self, text: Text) -> Option<String>;
+    fn focus(&mut self, control: Control) -> InputResult;
+    fn press(&mut self, key: Key);
+    fn enter(&mut self, control: Control) -> InputResult;
+    fn invoke(&mut self, control: Control) -> InputResult;
+    fn reveal_final_example(&mut self);
+    fn click_final_example(&mut self);
+    fn is_focused(&mut self, control: Control) -> bool;
+    fn surface_error(&self) -> Option<String>;
+    fn open_choices(&mut self, control: Control) -> bool;
+    fn show_progress(&mut self, value: Progress);
+    fn ring(&mut self, value: Progress) -> Ring;
+    fn selection(&mut self, control: Control) -> Option<bool>;
+    fn text(&mut self, text: Text) -> Option<String>;
+}
+
+pub(crate) struct Ring {
+    pub percentage: String,
+    pub visible: bool,
+    pub dark: bool,
+    pub fill: Option<u32>,
+    pub track: Option<u32>,
 }

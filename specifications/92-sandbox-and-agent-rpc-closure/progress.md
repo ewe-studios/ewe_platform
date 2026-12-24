@@ -1,6 +1,7 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-**Current status, 15 December 2026.** See [feature acceptance and open gates](#feature-acceptance-on-15-december-2026).
+**Current status, 21 December 2026.** Sixteen of 18 features meet their acceptance conditions.
+Features 11 and 15 remain open. See the [acceptance review](acceptance.md).
 
 _Historical checkpoint: 29 November 2026._
 
@@ -1671,7 +1672,7 @@ Use this inventory for the successor pull request.
 | Spec 77 installer | The v0.0.8 archives pass on Linux AMD64, Linux Arm64, Apple Silicon, and Windows AMD64. The released executable boots the Linux sample. [Public installer and sample](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) |
 | Spec 77 kernels | The AMD64 named Firecracker kernel boots two guests. The portable export builds both architectures and verifies the Docker copy. The libkrun checks verify its two export targets. [Named boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366) · [Portable export](https://github.com/ewe-studios/ewe_platform/actions/runs/47978377436) · [libkrun export](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776) |
 | Spec 83 keys | The native restart passes on Linux and macOS. The Linux rotation regression accepts the previous and active credentials after restart. [macOS restart](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) · [Linux rotation](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) |
-| Specs 77 and 92 Cloudflare | The isolated Rust preview passes authorization, create, exec, stop, repeat deployment, and cleanup. This is evidence for the control path. The preview uses a separate Worker and container application. [Deploy checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47974556376) · [Live record](../77-foundation-platform-sandbox/progress.md#december-8-2026-cloudflare-control-plane-deployment) |
+| Specs 77 and 92 Cloudflare | The isolated Rust preview passes authorization, create, exec, stop, repeat deployment, and cleanup. This is evidence for the control path. The preview uses a separate Worker and container application. [Deploy checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47974556376) · [Live record](../completed/77-foundation-platform-sandbox/progress.md#december-8-2026-cloudflare-control-plane-deployment) |
 | Spec 92 key provider checks | The local Google Cloud and Amazon key management workflows pass at `a47d9c81`. [Google](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168586) · [Amazon](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168678) |
 
 ### Open implementation and acceptance gates
@@ -2976,11 +2977,11 @@ The change wraps one method chain and sorts imports. The original eight reported
 The [Windows diagnosis](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056/job/151314268462) matches 11 tests and passes the attempt for #2274.
 The [merged pool fix](https://github.com/ewe-studios/ewe_platform/commit/1b5ba1e85) passes strict Clippy with `address-reporter-service` on macOS for #2443.
 [Issue 1598](https://github.com/ewe-studios/ewe_platform/issues/1598) closes after the linked Firecracker release.
-The [host checks](../99-vendored-firecracker-host/progress.md) include both processor types, process cleanup, guest isolation and measured package sizes.
+The [host checks](../completed/99-vendored-firecracker-host/progress.md) include both processor types, process cleanup, guest isolation and measured package sizes.
 
 ## Published preset closure on 16 December 2026
 
-[Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) closes after [public installation and signature verification](../77-foundation-platform-sandbox/progress.md#published-version-0010-on-16-december-2026).
+[Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) closes after [public installation and signature verification](../completed/77-foundation-platform-sandbox/progress.md#published-version-0010-on-16-december-2026).
 The public catalog uses version 6. Both the installed Firecracker and libkrun guests answer the local capabilities request.
 
 [Issue 2138](https://github.com/ewe-studios/ewe_platform/issues/2138) closes on master `8c1d9cbe6`.
@@ -3282,14 +3283,14 @@ Both owners create the same name. Their model routes return distinct text, and e
 The repeated turn includes only the first owner's earlier prompt and reply. Both owner lists are empty after teardown.
 Keep existing personal project bindings intact. [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks agent owner authorization.
 
-[Named workload verification](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+[Named workload verification](../completed/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
 
 ### Hosted agent sign-in attempt on 20 December 2026
 
 The hosted model fixtures return their separate replies. The first owner sign-in times out before registration.
 The second agent Worker stays unprovisioned. The hosted paired client test waits for two verified owner registrations.
 The operator removes the first-run resources and confirms their absence in the provider inventory.
-[Hosted sign-in evidence](../83-agent-rpc-serving-system/progress.md#hosted-owner-sign-in-attempt-on-20-december-2026)
+[Hosted sign-in evidence](../completed/83-agent-rpc-serving-system/progress.md#hosted-owner-sign-in-attempt-on-20-december-2026)
 
 ### Hosted positive agent check on retry
 
@@ -3300,4 +3301,542 @@ Each public origin returns its Access challenge on an unauthenticated HEAD reque
 The owner excludes cross-owner sign-ins from the hosted check. Local synthetic authorization checks caller rejection before dispatch.
 Provider readback confirms removal of the disposable Workers, Access applications, containers, namespaces, and image tags.
 The operator removes both temporary client registries and both model secret files.
-[Hosted positive proof](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
+[Hosted positive proof](../completed/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
+
+## Linked operator dependency check on 20 December 2026
+
+The prepared operator lock at master `f1a744278` lacks the direct SHA-2 dependency of `foundation_deployment_cloudflare`.
+Cargo stops with status 101 when it checks that lock with `--locked`.
+Regenerate the linked operator lock in a separate source copy.
+The changed lock adds the dependency edge and keeps all package versions.
+Both Linux target checks pass with the prepared source and the corrected lock.
+
+```sh
+cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+cargo tree --locked --offline --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml --target x86_64-unknown-linux-gnu
+cargo tree --locked --offline --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml --target aarch64-unknown-linux-gnu
+```
+
+The clean checkout still lacks the generated Firecracker sources.
+[Prepared lock issue #2759](https://github.com/ewe-studios/ewe_platform/issues/2759) · [Clean checkout issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## Spec 92 acceptance review on 20 December 2026
+
+The [acceptance ledger](acceptance.md) covers all original requirements and features 00 to 17.
+The approved full master audit uses `packages=all`. It is canceled on 21 December before any job starts.
+The recent Sandbox E2E workflow passes the sandbox and Cloudflare jobs. It skips the two-agent Linux job.
+The recent key service workflow skips credential setup and live execution when credentials are absent.
+[Full audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) · [Sandbox E2E](https://github.com/ewe-studios/ewe_platform/actions/runs/50656167262) · [Nightly KMS](https://github.com/ewe-studios/ewe_platform/actions/runs/50607782218)
+
+On Apple Silicon, all 20 ConnectRPC HTTP/2 streaming tests pass.
+The locked ConnectRPC transport tree has no authentication dependency.
+The locked sandbox operator tree has no model service dependency.
+The isolated AgentRPC simulation lock selects Notify 9.0.1 and resolves offline.
+
+### Wasmtime lock repair
+
+The workspace lock moves 31 related packages to Wasmtime 36.0.25 and its compatible compiler family.
+The workspace audit drops from 28 reports to 26. The two Wasmtime reports clear.
+The locked package test passes 18 tests on Apple Silicon. It skips one existing documentation example.
+Keep the workspace audit and the Cargo updater open under #447.
+[Wasmtime issue #2760](https://github.com/ewe-studios/ewe_platform/issues/2760) · [Workspace dependency issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+### First check of prepared dependency automation
+
+The existing preparation command recreates the Firecracker monitor and event library in a clean source archive with the pinned submodule initialized.
+Both Linux targets resolve the repaired lock.
+An automated job can run this same setup before it checks or updates the operator lock.
+Use the product lock for the check. Keep the managed Cargo updater and the prepared job results separate.
+[Clean graph issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) · [Dependabot options](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
+
+### Windows guest readiness repair
+
+The first readiness command fails in the early Windows command shell with exit status 1.
+The new probe runs Windows PowerShell explicitly and returns one status byte.
+The host checks that byte before it accepts a provisioning result.
+The focused integration test passes on Apple Silicon. It checks both shell modes and the connection error.
+Strict lint also passes for the integration fixture.
+Read-only manifest checks verify that both Windows image layers exist.
+The repair run on commit `018ff716b` passes on 20 December 2026.
+The guest reaches readiness and accepts the source checkout.
+The configured native version check, JSON Schema package checks, and Vulkan example build pass.
+Across 48 result groups, the tests report 1,672 passes, zero failures and eight ignored tests.
+The workflow collects logs and shuts down the guest.
+The full Windows sandbox matrix remains a separate gate.
+[Passing guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608)
+[Windows repair run](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496) · [Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747) · [Windows guest workflow](../../.github/workflows/platform-vms.yaml)
+
+### MiniJinja update compatibility
+
+The failed Cargo updater requests the removed MiniJinja 3.1 loader flag.
+The package generator owns the template names and bodies that it returns.
+MiniJinja 2.21 supports this operation with its default features.
+The workspace now declares one version for the agent library, installer and packager.
+The workspace lock stays unchanged. The isolated login example keeps its own declaration.
+
+The locked workspace check passes 12 packager tests and 50 installer tests on Apple Silicon.
+The offline Candle chat template smoke test passes a two-turn request with the local model fixture.
+The AgentRPC simulation and sandbox Worker lock files also resolve with the shared version.
+The 3.1 candidate fails to compile the packager's generic render call.
+The wider Cargo updater and audit remain open under #447.
+[MiniJinja issue #2764](https://github.com/ewe-studios/ewe_platform/issues/2764) · [Workspace issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Complete nested lock check on 21 December 2026
+
+The Plan job on pull request #2761 passes package selection and Firecracker source preparation.
+The nested lock gate fails on the Cloudflare sandbox demo with Cargo status 101.
+Commit `2eae6e0ed` adds a direct SHA-2 dependency to `foundation_deployment_cloudflare`.
+The demo lock lacks this dependency edge.
+
+The corrected lock adds `sha2 0.11.3` to the package's dependency list. All package versions stay the same.
+On Apple Silicon, all 46 tracked nested Cargo metadata checks pass with `--locked` and offline resolution.
+The existing `foundation-ci sandbox-prepare-firecracker` and `foundation-ci check-lockfiles` tasks pass with the shared Cargo cache.
+The root workspace lock stays unchanged.
+The full master audit is canceled before any job starts.
+[Failed Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) · [Issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788) · [Full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818)
+
+### Hosted Plan after the lock repair
+
+The next Plan job at `dacd8047d` passes every step.
+It checks the toolchain, selects packages, prepares Firecracker, and resolves the nested locks.
+The full package matrix remains separate.
+[Passing Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098/job/156498371042) · [Issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788)
+
+## Cloudflare package compatibility on 21 December 2026
+
+The public registry still offers Workers 0.2.0 as its latest release.
+The published Deployment 0.4.0 archive requests Workers 0.2.0.
+The current source requires Workers 0.3.0 for the corrected creation request.
+
+Stable Cargo 1.98.1 verifies the candidate Workers 0.3.0 archive.
+The candidate Deployment then fails to compile against published NetIO 0.0.21.
+That release lacks the redirect control added in `b07da7d50`.
+[Issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792) tracks the missing published dependency.
+
+The three-package check passes on Apple Silicon with Cargo's private temporary registry.
+Use the repository Cargo cache. Remove the nightly compiler backend setting from this command.
+
+```sh
+env -u CARGO_PROFILE_DEV_CODEGEN_BACKEND CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 \
+  cargo +stable package --locked -p foundation_netio \
+    -p foundation_cloudflare_workers -p foundation_deployment_cloudflare
+```
+
+| Candidate archive | File count |
+| --- | ---: |
+| NetIO 0.0.21 | 362 |
+| Workers 0.3.0 | 7 |
+| Deployment 0.4.0 | 41 |
+
+The normalized Deployment manifest names all 44 Cloudflare dependencies.
+Its lock selects Types 0.1.5 and the private Workers and NetIO candidates.
+Its locked candidate checksums match the verified archives.
+The normalized dependency entries contain no path, Git, or alternate registry declarations.
+The root lock stays unchanged.
+
+The public release gate remains open. Publish compatible NetIO and Workers releases before the next Deployment release.
+The local candidate checks do not change published versions.
+[Workers issue #2586](https://github.com/ewe-studios/ewe_platform/issues/2586) · [Deployment issue #2301](https://github.com/ewe-studios/ewe_platform/issues/2301) · [NetIO issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792)
+
+## Merged acceptance review on 21 December 2026
+
+The review uses merged master `e13b25c6f` and the linked execution records.
+At this review, 15 of 18 feature rows have evidence for the original acceptance conditions.
+Feature 00 still requires a manual hosted receipt at this point. See the subsequent owner decision below.
+Features 11 and 15 keep their original gates open.
+The native Google Cloud gRPC check and hosted two-agent repeat stay open as later verification work.
+
+The manual full master audit is canceled before any job starts.
+The repaired pull request audit passes Plan and the image job.
+The run cancels 170 jobs and skips six. The aggregate fails because its prerequisites cancel.
+This does not provide the required complete result.
+The master push at the merged revision remains pending.
+[Canceled master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) · [Passing Plan and canceled pull request audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098) · [Master push](https://github.com/ewe-studios/ewe_platform/actions/runs/50721899231)
+
+The latest completed Sandbox E2E run passes Firecracker, Cloudflare, and Vault Transit.
+The two-agent job skips on that run. The earlier hosted two-agent job succeeds, and all four original host combinations have execution proof.
+The later hosted repeat remains [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686).
+[Sandbox E2E](https://github.com/ewe-studios/ewe_platform/actions/runs/50673103867) · [Historical two-agent job](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
+
+Both key service emulator workflows pass on recent master.
+The latest completed Google Cloud run passes eight tests and ignores one native live test.
+The localgcp envelope test rejects a record encrypted with the wrong key. The emulator itself does not reject the wrong key.
+The latest nightly skips both credentialed tests. There are no manual dispatch records for this workflow.
+The four real service checks on 28 November pass with cleanup. They run locally.
+[Amazon emulator](https://github.com/ewe-studios/ewe_platform/actions/runs/50669767219/job/156350946628) · [Google emulator](https://github.com/ewe-studios/ewe_platform/actions/runs/50719345299/job/156507724518) · [Nightly skip](https://github.com/ewe-studios/ewe_platform/actions/runs/50607782218/job/156156998524) · [Emulator limitation #1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Native live follow-up #2362](https://github.com/ewe-studios/ewe_platform/issues/2362)
+
+GitHub closes all 11 named Feature 02 issues and 16 of the 17 original Feature 15 issues.
+The dependency resolver issue #447 remains open.
+The repository has 58 open high-severity issues across all lanes, including authentication.
+The original Feature 15 count and the repository-wide requirement have different scopes.
+Issues #2747, #2759, #2760 and #2788 close. Issues #2577, #2586, #2301, #2792 and #2764 stay open.
+
+The public registry still selects NetIO 0.0.21, Workers 0.2.0 and Deployment 0.4.0.
+The public Deployment archive selects Workers 0.2.0.
+The merged source keeps the tested private three-package graph.
+The newly merged read-only operator dependency workflow has its first manual dispatch on master.
+[Prepared dependency check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) · [#2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## Hosted operator dependency result on 21 December 2026
+
+The [Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master at `e13b25c6fcf0d00a2e4a280b6f542cf83d746a07`.
+The clean checkout prepares the pinned Firecracker source.
+Both locked Linux graphs (x86-64 and Arm64) resolve before and after the registry update.
+The check keeps the Git source revisions and limits the update to the operator lock.
+The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) contains the review patch.
+[Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) meets the approved hosted check condition.
+[Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
+Feature 15 still needs the workspace dependency check and all remaining high-severity issue fixes.
+
+## Accept the live key service receipt on 21 December 2026
+
+The owner accepts the four live tests from 28 November 2026 for Feature 00.
+The two Amazon Web Services (AWS) tests and two Google Cloud Platform (GCP) tests pass with teardown.
+The AWS keys enter PendingDeletion and their aliases are absent.
+The Google Cloud key versions are destroyed. The ring and key entries remain.
+[Execution receipt](#feature-04-result-2026-11-28)
+
+The manual hosted repeat becomes optional automation. The [follow-up record](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) keeps the credential prerequisites.
+The latest nightly run skips both live tests. No manual hosted run has occurred.
+[Nightly result](https://github.com/ewe-studios/ewe_platform/actions/runs/50607782218/job/156156998524)
+
+Sixteen of the 18 features meet the approved acceptance conditions.
+Features 11 and 15 remain open for the full hosted audit and high-severity issues, including #447.
+The later native Google Cloud live test [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362) and two-agent hosted repeat [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) remain separate.
+
+## Feature 15 acceptance scope on 21 December 2026
+
+The owner confirms that Feature 15 retains all 17 original issues, including #447.
+It also covers additional high-severity issues that directly affect sandbox or agent serving.
+This includes defects in the shared dependencies that these services use.
+Unrelated user interface (UI) and other lane issues have separate acceptance conditions.
+The earlier repository-wide counts remain historical records.
+
+Sixteen of the 17 original issues close. #447 still needs the successful workspace Dependabot run.
+Feature 15 stays open for #447 and the remaining high-severity issues within the confirmed scope.
+The local repairs for #2641 and #2456 pass. The owner accepts both proofs on 21 December 2026. GitHub marks both issues completed.
+The local release reviews for #2586 and #2792 stay open after the successful private archive check.
+[Current sandbox verification records](features/15-open-high-issues/feature.md#current-sandbox-verification-records)
+Feature 11 still requires the full master audit with `packages=all`.
+Sixteen of the 18 features meet their acceptance conditions.
+[Feature 15 scope](features/15-open-high-issues/feature.md#1-goal) · [Acceptance ledger](acceptance.md) · [#447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Close the network clock and private firmware issues on 21 December 2026
+
+The owner accepts the recorded local tests for both fixes.
+GitHub closes [#2641](https://github.com/ewe-studios/ewe_platform/issues/2641) and [#2456](https://github.com/ewe-studios/ewe_platform/issues/2456) as completed.
+The [Feature 15 table](features/15-open-high-issues/feature.md#current-sandbox-verification-records) records the original failures and passing evidence.
+The independent hosted audit fails on two other diagnostics.
+The [sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812216916) reports an unused receiver in `rpc_auth.rs:85`.
+The [native APIs job](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812215484) reports an unused import in `native/vfs/shim/mod.rs:31`.
+Feature 11 still requires a successful full master audit.
+Feature 15 retains #447 and the local release reviews for #2586 and #2792.
+Issue #2301 tracks the separate public release.
+Sixteen of 18 features meet their acceptance conditions. Sixteen of the 17 original Feature 15 issues are closed.
+
+## Targeted seven-package release on 21 December 2026
+
+Stable Cargo verifies the new NetIO 0.0.22 archive.
+All 28 redirect tests pass on the Mac.
+Workers 0.3.0 then fails to verify with 232 E0308 errors.
+The first failure is in `backends/cloudflare/workers/src/workers/mod.rs:6855`.
+The public API common 0.0.3 helper at `src/api_types.rs:168` expects the NetIO 0.0.21 prepared request.
+Workers builds the NetIO 0.0.22 request. The two types are incompatible.
+Cloudflare Deployment 0.5.0 does not reach archive verification.
+
+[Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810) tracks the new version boundary.
+The earlier #2307 repair verified API common 0.0.3 and shared Deployment 0.0.9.
+Fourteen body stream and re-export tests and 34 shared Deployment tests pass in that earlier record.
+The verified generated Access and Workers archives used compatible API common helpers.
+[Earlier package record](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) · [#2307](https://github.com/ewe-studios/ewe_platform/issues/2307)
+
+The owner approves release of the required packages from this Mac.
+Start with seven packages in dependency order.
+Verify NetIO, API common, shared Deployment, Access, Zones, Workers and Cloudflare Deployment.
+Confirm unused release versions and verify additional packages only when the public dependency graph requires them.
+Use the [workbench release plan](../../.workbenches/sandbox-agent-closure/RELEASE.md#targeted-public-package-release-on-21-december-2026).
+
+The local release checks for #2586, #2792 and #2810 remain open.
+Public publication stays under #2301.
+Feature 11 still requires a successful full master audit.
+
+
+### Public NetIO 0.0.22 on 21 December 2026
+
+The owner-directed Mac release publishes [NetIO 0.0.22](https://crates.io/crates/foundation_netio/0.0.22).
+The package uses source [`d9acf3869bb9ae7c33c8a48d056e3a0f3a39c659`](https://github.com/ewe-studios/ewe_platform/commit/d9acf3869bb9ae7c33c8a48d056e3a0f3a39c659).
+The public registry and verified temporary registry archive report the same SHA-256 checksum:
+
+`5dd81b5ac4f45edcc76c618d069d37d24aa8b466e4726540500186b7e2498dc7`
+
+The first package in the approved release sequence is available.
+The remaining six packages and any additional required dependencies still need verification before publication.
+
+## Cloudflare consumer check on 21 December 2026
+
+Stable Cargo on the Mac uses public NetIO 0.0.22.
+The candidate builds replace the earlier shared request types.
+Workers 0.3.0 now compiles without the 232 original type errors.
+
+| Check | Result |
+| --- | --- |
+| Authenticated redirect controls | 28 of 28 pass. |
+| Stream handling and shared client exports | 14 of 14 pass. |
+| Cloudflare provider cases, including reservation and name conflicts | 46 of 46 pass. |
+| Locked dependency metadata | All 24 lock files resolve. |
+| Candidate archives | Stable Cargo verifies `foundation_api_common` 0.0.4 and `foundation_deployment` 0.0.10. Access, Workers and Zones 0.3.0 also pass. |
+
+All 88 source tests pass. The candidate dependency checksums match their archives.
+The consumer uses the six local candidate archives, including Cloudflare Deployment 0.5.0.
+The consumer uses the registry for NetIO and 40 older generated clients.
+Each call supplies the shared `ApiClient` and a typed `PreparedRequestBuilder` callback.
+For example, the Accounts request expects the earlier shared client and builder.
+The compiler rejects all 40 calls before any network request.
+
+| Diagnostic | Count | Cause |
+| --- | --- | --- |
+| `E0277` | 120 | The old client cannot accept the new shared client type. |
+| `E0631` | 120 | The old callback expects the NetIO 0.0.21 request builder. |
+
+These 240 diagnostics affect 40 call sites.
+The failed consumer check stops the final Cloudflare Deployment archive review.
+The Mac keeps the fixture in `.tmp/downstream-cloudflare-reexports/src/lib.rs` and diagnostics in `check-locked-base.log` beside the source directory.
+The release worker records the 40 registry versions and checksums in `.tmp/cloudflare-package-proof-wjuh5axf/default-client-versions.json`.
+
+The [release plan](../../.workbenches/sandbox-agent-closure/RELEASE.md#generated-client-batches) lists eight batches of five clients.
+Check all 40 calls with the new candidates and verify the final Deployment archive.
+Keep public release verification under [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301).
+The local acceptance review covers #2586, #2792 and #2810.
+
+## First six public archives on 21 December 2026
+
+The Mac verifies each public download against its registry checksum and source revision.
+The archive lock files match the released dependency checksums.
+NetIO uses [`d9acf3869`](https://github.com/ewe-studios/ewe_platform/commit/d9acf3869bb9ae7c33c8a48d056e3a0f3a39c659).
+The next five use [`752e8e7de`](https://github.com/ewe-studios/ewe_platform/commit/752e8e7dece38c4401ff54b4b588d633580bab26).
+Times use Coordinated Universal Time (UTC).
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_netio 0.0.22](https://crates.io/crates/foundation_netio/0.0.22) | 05:14:12 | `5dd81b5ac4f45edcc76c618d069d37d24aa8b466e4726540500186b7e2498dc7` |
+| [foundation_api_common 0.0.4](https://crates.io/crates/foundation_api_common/0.0.4) | 05:32:32 | `da6551220651512dc80c656ff473909e7ced1f7cb857b5ca7058fd23dfb560f3` |
+| [foundation_deployment 0.0.10](https://crates.io/crates/foundation_deployment/0.0.10) | 05:33:19 | `9df7dd3a3893b7bae4f28ad16f6f7a1b7be05f7e870f7f5f6896acf9a2f52bb3` |
+| [foundation_cloudflare_access 0.3.0](https://crates.io/crates/foundation_cloudflare_access/0.3.0) | 05:35:13 | `fa7f18003fe023b417214059ace2f256c1f21a39de73cb3562ddd7e9649ff5bc` |
+| [foundation_cloudflare_workers 0.3.0](https://crates.io/crates/foundation_cloudflare_workers/0.3.0) | 05:36:18 | `cc954bd064fbd3991140fa7ceb8660aad3425c089ee2c1c016de7b9d4c08222f` |
+| [foundation_cloudflare_zones 0.3.0](https://crates.io/crates/foundation_cloudflare_zones/0.3.0) | 05:37:14 | `05bdae1b8224dcbdaddac24081de299fff97434870a57efbe2747b98ed0b79ac` |
+
+Workers 0.3.0 now provides the corrected request. The provider tests include reservation and name conflicts.
+Issue #2586 still requires the default Cloudflare Deployment archive to pass stable Cargo verification.
+Issue #2792 still requires the compatible registry dependency chain for that archive.
+Issue #2810 requires compatible generated clients and a clean consumer using the public registry.
+The [40 additional clients](../../.workbenches/sandbox-agent-closure/RELEASE.md#generated-client-batches) precede the final Deployment package.
+Issue #2301 tracks publication separately from the local archive checks.
+
+### Public client batch 1
+
+The first five additional clients use [`e7ada993d`](https://github.com/ewe-studios/ewe_platform/commit/e7ada993d534e1637fc39bf015bf666ee73dec26).
+All five downloads match the public checksums, source revision and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_accounts 0.3.0](https://crates.io/crates/foundation_cloudflare_accounts/0.3.0) | 05:40:39 | `5e3ea804445a409b80743469c3727c31310d30586a0fefe4589d66315d09d719` |
+| [foundation_cloudflare_ai 0.3.0](https://crates.io/crates/foundation_cloudflare_ai/0.3.0) | 05:40:56 | `fd10b1d9a44f008acfd61b0e7afc0efc04e3fae43984d86bc727dfbfd1902905` |
+| [foundation_cloudflare_analytics 0.3.0](https://crates.io/crates/foundation_cloudflare_analytics/0.3.0) | 05:41:14 | `baa79a841da45658099be06bb1d9ad1b0cf22eb807416a1837bd8a04fd43eaf2` |
+| [foundation_cloudflare_apps 0.3.0](https://crates.io/crates/foundation_cloudflare_apps/0.3.0) | 05:41:26 | `7d120e985677ddef402cae61227ad632966372048488d0c368846233d485065d` |
+| [foundation_cloudflare_billing 0.3.0](https://crates.io/crates/foundation_cloudflare_billing/0.3.0) | 05:41:40 | `eec91992aadb35d1a23c8aa1a903505165e349bb6baa80690c22cc7e9a11ef53` |
+
+### Public client batch 2
+
+All five public downloads match [`09b8c3a47`](https://github.com/ewe-studios/ewe_platform/commit/09b8c3a47c901b081290d793b7d58b159e482e0e) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_cache 0.3.0](https://crates.io/crates/foundation_cloudflare_cache/0.3.0) | 05:43:21 | `6f620e8298b860c1b5c7eca2612709d3696341409820473e838fb0dc0e980e2c` |
+| [foundation_cloudflare_certificates 0.3.0](https://crates.io/crates/foundation_cloudflare_certificates/0.3.0) | 05:43:36 | `ac2a9e89701f6b61076deaa6026d971d763e8c09f6bdab33a9dd99c9ec02c063` |
+| [foundation_cloudflare_data 0.3.0](https://crates.io/crates/foundation_cloudflare_data/0.3.0) | 05:43:56 | `83724ba0ac351d89455bbf67be16fce64a0e156d5effe22e681098844fdd1793` |
+| [foundation_cloudflare_devices 0.3.0](https://crates.io/crates/foundation_cloudflare_devices/0.3.0) | 05:44:10 | `19006f5ab72bbf579a11d1a12338340e428f140f33c2264cfa7db99ace160e8d` |
+| [foundation_cloudflare_dns 0.3.0](https://crates.io/crates/foundation_cloudflare_dns/0.3.0) | 05:44:31 | `b305a7140805504eeae55be0d9379eef6de61145e393cf80ae23b61a921c7a12` |
+
+### Public client batch 3
+
+All five public downloads match [`7b55c4309`](https://github.com/ewe-studios/ewe_platform/commit/7b55c43095101dfad095982af7d093ea2b714d77) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_domains 0.3.0](https://crates.io/crates/foundation_cloudflare_domains/0.3.0) | 05:46:05 | `6cb63f7cd2be72a271a5f69059839105bc1b41f68b0dc65c360f29c0289f4ebd` |
+| [foundation_cloudflare_email 0.3.0](https://crates.io/crates/foundation_cloudflare_email/0.3.0) | 05:46:29 | `6f63d703c89f052683735fe5d0e2605775485b32cdb5c31c17ce1aea5c7a29b6` |
+| [foundation_cloudflare_entitlements 0.3.0](https://crates.io/crates/foundation_cloudflare_entitlements/0.3.0) | 05:46:42 | `8a99e80d4f87de3c8d9929556ea2d3a3d6e8187dcd44977585e58c6547534142` |
+| [foundation_cloudflare_events 0.3.0](https://crates.io/crates/foundation_cloudflare_events/0.3.0) | 05:46:54 | `9b3e70218ea167e249165bd07e0ccc9fe0fbdc3ed6ce516d8940b640a838addf` |
+| [foundation_cloudflare_ips 0.3.0](https://crates.io/crates/foundation_cloudflare_ips/0.3.0) | 05:47:18 | `40aad84205f33d7d82a9e7990393425c9e83c4a1243b3bfd1e4a527a27b1c6a1` |
+
+### Public client batch 4
+
+All five public downloads match [`36f89da38`](https://github.com/ewe-studios/ewe_platform/commit/36f89da3868a808f1c29b3802644775e8db91fe6) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_load_balancers 0.3.0](https://crates.io/crates/foundation_cloudflare_load_balancers/0.3.0) | 05:49:37 | `4e8106ffbb1d48536b5dfc1524702780567012dbb4addb57dae0f2c15af186a4` |
+| [foundation_cloudflare_logs 0.3.0](https://crates.io/crates/foundation_cloudflare_logs/0.3.0) | 05:49:58 | `b7a7968140cf982fede0039f57eef1c3a65b5c0d1c30500ca2b6d5eda3464aea` |
+| [foundation_cloudflare_magic_wan 0.3.0](https://crates.io/crates/foundation_cloudflare_magic_wan/0.3.0) | 05:50:20 | `4723d4837a9882c21a274bd91ede781f2e70049de2eaa37047450278b75be6c7` |
+| [foundation_cloudflare_media 0.3.0](https://crates.io/crates/foundation_cloudflare_media/0.3.0) | 05:50:44 | `8be9f8f55594a23dc68c71943859a8b572d40bbc511f2327c1f65cf0e178258e` |
+| [foundation_cloudflare_migration 0.3.0](https://crates.io/crates/foundation_cloudflare_migration/0.3.0) | 05:50:59 | `11975712df52bd2119dfa880ccb640df97c853c5e0f2ae46667fe6095604ac0c` |
+
+### Public client batch 5
+
+All five public downloads match [`612b9a577`](https://github.com/ewe-studios/ewe_platform/commit/612b9a5772ae3155487642b7c685cb891909f8e1) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_network 0.3.0](https://crates.io/crates/foundation_cloudflare_network/0.3.0) | 05:53:17 | `2e6190fce12c3b004b8ef779f020878f6105ccbe7d8f09e865e4c8748c00e506` |
+| [foundation_cloudflare_profile 0.3.0](https://crates.io/crates/foundation_cloudflare_profile/0.3.0) | 05:53:40 | `e96baa15c125456db4a06f576ecbcb37764562a3ce399bc43876991421ef625b` |
+| [foundation_cloudflare_queues 0.3.0](https://crates.io/crates/foundation_cloudflare_queues/0.3.0) | 05:54:05 | `f2865ea3d6cb3d486c4c93cfd8e7e412ec79349a065cedcf83f9c85e1633ad7e` |
+| [foundation_cloudflare_radar 0.3.0](https://crates.io/crates/foundation_cloudflare_radar/0.3.0) | 05:54:29 | `d3af4ee21b8b130470d9ca0cb3c24e979c85a65ed7ce1974a281282fcfa7e4a0` |
+| [foundation_cloudflare_reports 0.3.0](https://crates.io/crates/foundation_cloudflare_reports/0.3.0) | 05:54:46 | `fab15a576d69c98e2b3ede2e8875cbe97667a19d2628e0796f465f666c29b022` |
+
+### Public client batch 6
+
+All five public downloads match [`626d56f53`](https://github.com/ewe-studios/ewe_platform/commit/626d56f53f584d4d0e7e02e9cb33d8e844560f9c) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_resources 0.3.0](https://crates.io/crates/foundation_cloudflare_resources/0.3.0) | 05:56:44 | `f317427d8da53a4879072e379469b1fd991abbd744829f61de25aa31dc29b96d` |
+| [foundation_cloudflare_routes 0.3.0](https://crates.io/crates/foundation_cloudflare_routes/0.3.0) | 05:56:57 | `046f2ad85e2bbbb51016a6c2e48111356b1d2df8f34a23934355514009d045ca` |
+| [foundation_cloudflare_rules 0.3.0](https://crates.io/crates/foundation_cloudflare_rules/0.3.0) | 05:57:25 | `c4638aeb5f83341fd6bfc648267bf5cc794ea59be13bcd784eac8f5a8b0284b9` |
+| [foundation_cloudflare_secrets 0.3.0](https://crates.io/crates/foundation_cloudflare_secrets/0.3.0) | 05:57:41 | `877acf3ee6c5783844cdfe8a6c4beebee5505df2d96b58934f8f94a4d9a54e9d` |
+| [foundation_cloudflare_security 0.3.0](https://crates.io/crates/foundation_cloudflare_security/0.3.0) | 05:58:03 | `bc13d7b79db25b4369047732f7e709b75a341a659776cc82806e8bc6c3372443` |
+
+### Public client batch 7
+
+All five public downloads match [`5f03b6194`](https://github.com/ewe-studios/ewe_platform/commit/5f03b61947084218c619994d5fc6ca3c8f6927e8) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_security_center 0.3.0](https://crates.io/crates/foundation_cloudflare_security_center/0.3.0) | 06:00:37 | `cceb6c4a172616720339c9b5f73a852f25969035534d2b71038beebfee78741a` |
+| [foundation_cloudflare_shares 0.3.0](https://crates.io/crates/foundation_cloudflare_shares/0.3.0) | 06:01:01 | `4a1e542e2139bf2e8bdbbe8a08d943abeadb2f98a33e32881c43ce3802a88f47` |
+| [foundation_cloudflare_storage 0.3.0](https://crates.io/crates/foundation_cloudflare_storage/0.3.0) | 06:01:17 | `00d152d2037a5dfd4c00db09790073d0effde53d7fb1275ad599b63e7263e877` |
+| [foundation_cloudflare_stream 0.3.0](https://crates.io/crates/foundation_cloudflare_stream/0.3.0) | 06:01:33 | `83a530d6fe113a7fab4ca1b42cf7d2c3f5fedd6bfdbde3f8fc5cc48070fc6d7e` |
+| [foundation_cloudflare_targets 0.3.0](https://crates.io/crates/foundation_cloudflare_targets/0.3.0) | 06:01:45 | `075d8522687659ecf96586e169d16960c98d9036af750955cb84ffea1f688fef` |
+
+### Public client batch 8
+
+All five public downloads match [`110e0c21a`](https://github.com/ewe-studios/ewe_platform/commit/110e0c21a49430d9ea4b70af7821bc92d8ab143c) and their registry and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_tasks 0.3.0](https://crates.io/crates/foundation_cloudflare_tasks/0.3.0) | 06:03:03 | `2a58ae9c18286ba1e5b6a7ba72d1c191be8b9ba9b284e60751828cec65fd6059` |
+| [foundation_cloudflare_tenants 0.3.0](https://crates.io/crates/foundation_cloudflare_tenants/0.3.0) | 06:03:18 | `482a4ccb9da7594a2e7dae00eb546dda28fd018274b4c2057a25bfd1585a6b92` |
+| [foundation_cloudflare_tokens 0.3.0](https://crates.io/crates/foundation_cloudflare_tokens/0.3.0) | 06:03:42 | `4db0d3b378e6df8bb3f71a30329025f99f8955d79f8127a9cb911fffac4e47c1` |
+| [foundation_cloudflare_tracer 0.3.0](https://crates.io/crates/foundation_cloudflare_tracer/0.3.0) | 06:03:55 | `b92162218106d4bb6a319d72f11f469765a00a1c0c6521b1699db48af0fac9d2` |
+| [foundation_cloudflare_waiting_rooms 0.3.0](https://crates.io/crates/foundation_cloudflare_waiting_rooms/0.3.0) | 06:04:10 | `17c84d948902339713bbf9d3afb44294a8edcbdd77cb79fc89ef02ebfc64b7e8` |
+
+## Generated Cloudflare source verification
+
+The [batch 8 revision](https://github.com/ewe-studios/ewe_platform/commit/110e0c21a49430d9ea4b70af7821bc92d8ab143c) contains all 43 generated client groups.
+The [pinned input tree](https://github.com/ewe-studios/ewe_platform/tree/110e0c21a49430d9ea4b70af7821bc92d8ab143c/artefacts/cloud_providers/cloudflare) includes seven overlays.
+The `openapi.json` checksum is `2db03732e4538cfd285b1413bcd8bf04dc51561e207ccf117386ab9a725e632c`.
+
+The Mac uses Rust 1.98.0 and the generator library from `7120a013e`.
+The generator, tools and OpenAPI sources match the batch 8 revision.
+The check runs the [Deployment build declaration](../../backends/cloudflare/deployment/build.rs) with `codegen.check()` in temporary storage.
+Regeneration matches all 43 groups, shared types and the combined client exports.
+The formatter succeeds without a fallback. All 129 original manifests and Rust files match the 43 public client archives.
+
+## Verified default Deployment archive
+
+Stable Cargo verifies the default Cloudflare Deployment 0.5.0 archive on the Mac with locked public dependencies.
+The normalized manifest names all 44 Cloudflare packages.
+The lock file matches all 46 public dependency checksums.
+All direct generated clients use NetIO 0.0.22.
+The public versions of `foundation_auth` 0.0.20 and `foundation_db` 0.0.15 still require NetIO 0.0.21 indirectly.
+The two indirect dependencies explain the second NetIO entry in the lock file.
+The corrected Workers request removes the original missing-field error.
+NetIO 0.0.22 provides `disable_redirects` for authenticated requests.
+
+The [88 focused tests](#cloudflare-consumer-check-on-21-december-2026) and [generated source checks](#generated-cloudflare-source-verification) pass.
+GitHub marks [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) and [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) complete on 21 December 2026.
+The public consumer check remains separate from this archive check.
+
+## Public Cloudflare Deployment 0.5.0
+
+The Mac verifies the 40 consumer calls against the candidate before publication.
+At 06:14:29 UTC on 21 December 2026, the public registry accepts [Cloudflare Deployment 0.5.0](https://crates.io/crates/foundation_deployment_cloudflare/0.5.0).
+The downloaded archive identifies source [`80fc407a2`](https://github.com/ewe-studios/ewe_platform/commit/80fc407a226ecebcc579672378a6521591239283).
+Its checksum matches the public registry entry.
+
+`a8e9afb0cd9081c204e088928f2f6fec5a0627aa1cb158142e3ddd5ace80d975`
+
+The archive lock file matches all 46 public dependency checksums.
+All 47 package uploads succeed without retries.
+
+## Final public consumer check
+
+The original consumer reports 240 compiler errors across 40 calls.
+The same 40 calls now compile with the default public Deployment 0.5.0 and NetIO 0.0.22 packages.
+The consumer uses no local package override.
+Stable Cargo checks the locked consumer offline in 10.15 seconds.
+The metadata check resolves all 47 registry checksums.
+This check verifies compilation. It sends no live requests.
+
+GitHub marks [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) and [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) complete on 21 December 2026.
+Feature 15 still requires the root dependency check for #447.
+Feature 11 still requires a successful full master run.
+
+## Feature 17 public guide review
+
+On 21 December 2026, [pull request 3](https://github.com/ewe-studios/ewe-sandbox/pull/3) separates local setup from optional remote settings.
+The merged guide identifies the driver checks and links to the [task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md).
+Task recovery requires a preview operator.
+All 106 local references across seven pages pass.
+Browser checks cover direct links and the old task redirect at widths of 375 and 1280 pixels.
+These checks cover the source pages. They do not repeat the release tests.
+[Commit 76df5003](https://github.com/ewe-studios/ewe-sandbox/commit/76df5003ca6f1cfc6891dfe81b479aa48e568265) contains the merged guide.
+The [deployment run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/50750201352) succeeds.
+The [live page](https://ewe-studios.github.io/ewe-sandbox/) matches the reviewed source.
+Browser checks confirm navigation and the task recovery section at widths of 375 and 1280 pixels.
+All four installer files remain unchanged.
+
+## Local readiness repairs
+
+On 21 December 2026, the preview changes the [default driver check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator).
+[Issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) covers local readiness.
+[Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) covers the Windows instruction.
+Nine macOS tests pass with the installer and images features.
+They cover driver selection, mixed results, missing tools and release files.
+The debug operator returns status 1 with an empty profile on Apple silicon.
+The package script passes the Bash syntax check.
+Dark Tower does not answer. The Mac has less than one gigabyte of available build storage.
+The Linux jail and Windows package checks remain open. No public release changes.
+
+[Pull request 2831](https://github.com/ewe-studios/ewe_platform/pull/2831) merges both repairs.
+The owner defers [hosted package verification](../../.workbenches/sandbox-external-verification/tasks/03-hosted-package-checks/task.md). No owner decision remains open.
+The two package checks do not change the acceptance count.
+
+## Feature 11 full audit on 21 December 2026
+
+GitHub reports [the full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50857140823) at `5e2be4db` as canceled.
+Feature 11 remains open. It does not depend on external verification task 03.
+
+## Master audit queue repair
+
+[Issue 2891](https://github.com/ewe-studios/ewe_platform/issues/2891) records a second [cancellation](https://github.com/ewe-studios/ewe_platform/actions/runs/50868457745) before any job starts.
+The [workflow](../../.github/workflows/check.yaml) now permits up to 100 pending master checks and one active check.
+Pull requests retain cancellation. The release branch keeps its single pending slot.
+All job definitions and runner limits match master at `ddfefb6b`.
+
+On macOS, the GitHub Actions workflow parser 0.3.62 accepts the workflow.
+The language service reports the same diagnostics as the original file.
+Seven expression checks cover master, the release branch and pull requests.
+They include pushes, scheduled runs and manual dispatches.
+All 80 project tests for affected packages, shards, macOS, Windows and planning pass.
+Six planning tests use the existing local `foundation-ci` executable.
+The pinned [actionlint 1.7.12](https://github.com/rhysd/actionlint/issues/657) rejects the queue key.
+Feature 11 still requires a successful hosted full audit.
+
+## Root Cargo security update on 21 December 2026
+
+The [security update](https://github.com/ewe-studios/ewe_platform/actions/runs/50902885784/job/157127604391) fails on master `9555e3626`.
+Dependabot cannot update `hickory-proto` or `hickory-resolver` within the current version constraints.
+It finds no compatible update for `libsql-sqlite3-parser` or `rustls-webpki`.
+The [dependency audit](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#root-cargo-security-update-on-21-december-2026) records all four errors and their dependency paths.
+Feature 15 still requires a successful root Cargo security update for [issue 447](https://github.com/ewe-studios/ewe_platform/issues/447).
+Feature 11 still requires the full hosted audit. Sixteen of 18 conditions pass.

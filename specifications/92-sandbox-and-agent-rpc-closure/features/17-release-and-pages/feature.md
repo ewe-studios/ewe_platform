@@ -1,6 +1,6 @@
 ---
 feature: "Install the release and try the sandbox"
-status: "pre-approved for implementation"
+status: "public 0.0.10 guide, installer, and Firecracker sample verified"
 ---
 
 # Install the release and try the sandbox

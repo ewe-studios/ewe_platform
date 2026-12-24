@@ -141,7 +141,7 @@ In the Sandboxfile, use `FROM oci:<registry>/<image>@sha256:<digest>` for an ima
 The build imports the registry layers into the local guest disk.
 The simulation check serves a valid tar layer from a local test registry.
 It checks that the build publishes an ext4 image and keeps the command and port from the Sandboxfile.
-[Verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification)
+[Verification record](../../../../specifications/completed/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification)
 
 ## Boot the image on Linux
 

@@ -1,243 +1,335 @@
 //! Measure the Button gallery on the simulated desktop.
 
 use foundation_core::valtron::valtron_test;
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 use crate::{
     button::variants::protocol::{
         ButtonSize, Control, Example, GalleryOption, GroupChoice, Variant, ADDITIONAL_ACTIONS,
         PROGRESS, SIZES, VARIANTS,
     },
-    simulated_button::{open, open_gallery},
-    simulated_button_variants::{control_name, scroll_to_final_example, REVIEW_WIDTHS},
+    simulated_button::{Rect, ReferenceGallery, ReviewWindow, Section},
 };
 
 #[valtron_test]
 async fn variants_fit_the_panel_at_both_review_widths() {
     for server in [false, true] {
-        let mut desktop = open_gallery(server).await;
-        for width in REVIEW_WIDTHS {
-            desktop.resize(size(px(width), px(760.)));
-            let panel = desktop
-                .named_bounds("panel-content")
-                .expect("Measure the panel");
-            for example in &VARIANTS {
-                let name = control_name(Control::Variant(example.variant));
-                let control = desktop
-                    .named_bounds(name)
-                    .unwrap_or_else(|| panic!("Measure {name}"));
-                assert!(
-                    control.left() >= panel.left() && control.right() <= panel.right(),
-                    "{name} fits at width {width}, server = {server}"
-                );
-            }
-        }
+        ReferenceSteps(ReferenceGallery::open(server).await).review_layout();
     }
 }
 
-#[valtron_test]
-async fn compact_height_busy_indicators_and_reset_follow_option_changes() {
-    use GalleryOption::{Compact, Disabled, Loading, Selected};
+struct ReferenceSteps(ReferenceGallery);
 
-    let primary = control_name(Control::Variant(Variant::Primary));
-    for server in [false, true] {
-        let mut desktop = open_gallery(server).await;
-        let normal = desktop
-            .named_bounds(primary)
-            .expect("Measure Primary")
-            .size
-            .height;
-        for option in [Disabled, Loading, Selected, Compact] {
-            enter(&mut desktop, Control::Option(option));
-        }
-        let compact = desktop
-            .named_bounds(primary)
-            .expect("Measure compact Primary")
-            .size
-            .height;
-        assert!(
-            compact < normal,
-            "Compact Primary is shorter, server = {server}"
-        );
-
-        enter(&mut desktop, Control::Option(Disabled));
-        for example in &VARIANTS {
-            let name = control_name(Control::Variant(example.variant));
-            assert!(
-                desktop.named_bounds(&format!("{name}-busy")).is_some(),
-                "{name} displays a busy indicator, server = {server}"
-            );
-        }
-
-        enter(&mut desktop, Control::Option(Loading));
-        enter(&mut desktop, Control::Variant(Variant::Primary));
-        enter(&mut desktop, Control::Reset);
-        assert_eq!(
-            desktop
-                .named_bounds(primary)
-                .expect("Measure reset Primary")
-                .size
-                .height,
-            normal,
-            "Reset restores Primary height, server = {server}"
-        );
+impl ReferenceSteps {
+    fn review_layout(&mut self) {
+        self.given_button_is_open();
+        self.when_i_use_the_reference_window();
+        self.then_all_sections_match_the_reference();
+        self.then_icons_share_the_reference_row();
+        self.then_the_search_icon_is_centered();
+        self.when_i_use_the_wide_window();
+        self.then_all_variants_fit();
+        self.when_i_use_the_narrow_window();
+        self.then_all_variants_fit();
     }
-}
 
-#[valtron_test]
-async fn reference_sections_rings_custom_size_and_group_joins_are_visible() {
-    let sections = [
-        "pressed",
-        "variants",
-        "icons",
-        "progress",
-        "outline",
-        "dropdown",
-        "horizontal",
-        "vertical",
-        "selection",
-        "icon-only",
-        "custom-size",
-        "custom-color",
-    ];
-    for server in [false, true] {
-        let desktop = open(server, REVIEW_WIDTHS[1]).await;
-        let mut previous = px(0.);
-        for section in sections {
-            let name = format!("button-section-{section}");
-            let bounds = desktop
-                .named_bounds(&name)
-                .unwrap_or_else(|| panic!("Measure {name}"));
-            assert!(bounds.top() > previous, "{name} follows its prior section");
-            previous = bounds.top();
-        }
-        for number in 1..=PROGRESS.len() {
-            assert!(
-                desktop
-                    .named_bounds(&format!("progress-button-{number}-ring"))
-                    .is_some(),
-                "Measure progress ring {number}"
-            );
-        }
-
-        let bounds = |example| {
-            let name = control_name(Control::Example(example));
-            desktop
-                .named_bounds(name)
-                .unwrap_or_else(|| panic!("Measure {name}"))
-        };
-        assert_eq!(bounds(Example::Favorite).size, size(px(24.), px(24.)));
-
-        let horizontal_first = bounds(Example::HorizontalOne);
-        let horizontal_second = bounds(Example::HorizontalTwo);
-        assert_eq!(horizontal_first.top(), horizontal_second.top());
-        assert_eq!(horizontal_first.right(), horizontal_second.left());
-
-        let vertical_first = bounds(Example::VerticalOne);
-        let vertical_second = bounds(Example::VerticalTwo);
-        assert_eq!(vertical_first.left(), vertical_second.left());
-        assert_eq!(vertical_first.bottom(), vertical_second.top());
+    fn given_button_is_open(&mut self) {
+        assert_eq!(self.0.error(), None);
+        assert_eq!(self.0.title().as_deref(), Some("Button"));
     }
-}
-
-#[valtron_test]
-async fn final_reference_example_scrolls_into_the_pointer_region() {
-    for server in [false, true] {
-        let mut desktop = open(server, REVIEW_WIDTHS[1]).await;
-        enter(&mut desktop, Control::Option(GalleryOption::Shadow));
-        for example in ADDITIONAL_ACTIONS {
-            let name = control_name(Control::Example(example));
-            assert!(desktop.invoke_named(name), "Activate {name}");
-            desktop.redraw();
-        }
-        let scroll = desktop
-            .named_bounds("panel-detail-scroll")
-            .expect("Measure the detail scroll region");
-
-        scroll_to_final_example(&mut desktop);
-
-        let name = control_name(Control::Example(Example::CustomOutlineWithIcon));
-        let center = desktop
-            .named_bounds(name)
-            .expect("Measure the final example")
-            .center();
-        assert!(
-            scroll.contains(&center),
-            "The final example must scroll into view"
-        );
+    fn when_i_use_the_reference_window(&mut self) {
+        self.0.resize(ReviewWindow::Reference);
     }
-}
-
-#[valtron_test]
-async fn primary_height_increases_with_each_size_at_both_review_widths() {
-    let primary = control_name(Control::Variant(Variant::Primary));
-    for server in [false, true] {
-        let mut desktop = open_gallery(server).await;
-        for control in [
-            Control::Choice(GroupChoice::Disabled),
-            Control::Choice(GroupChoice::Selected),
-            Control::Option(GalleryOption::Multiple),
-            Control::Choice(GroupChoice::Compact),
-            Control::Choice(GroupChoice::Compact),
+    fn when_i_use_the_wide_window(&mut self) {
+        self.0.resize(ReviewWindow::Wide);
+    }
+    fn when_i_use_the_narrow_window(&mut self) {
+        self.0.resize(ReviewWindow::Narrow);
+    }
+    fn then_all_sections_match_the_reference(&self) {
+        // The continuation image scrolls the detail up by 961 pixels.
+        for (section, top, height) in [
+            (Section::Pressed, 232., 66.),
+            (Section::Variants, 397., 114.),
+            (Section::Icons, 610., 66.),
+            (Section::Progress, 775., 66.),
+            (Section::Outline, 940., 149.),
+            (Section::Dropdown, 1188., 114.),
+            (Section::Horizontal, 1382., 66.),
+            (Section::Vertical, 1528., 130.),
+            (Section::Selection, 1757., 66.),
+            (Section::IconOnly, 1922., 66.),
+            (Section::CustomSize, 2087., 58.),
+            (Section::CustomColor, 2225., 66.),
         ] {
-            enter(&mut desktop, control);
+            let region = self.0.frame(section);
+            assert_eq!(
+                region,
+                Rect {
+                    x: 271.,
+                    y: top,
+                    width: 854.,
+                    height
+                },
+                "{section:?}"
+            );
         }
-        for width in REVIEW_WIDTHS {
-            desktop.resize(size(px(width), px(760.)));
-            let mut previous = px(0.);
-            for button_size in SIZES {
-                let minimum = match button_size {
-                    ButtonSize::ExtraSmall => px(24.),
-                    ButtonSize::Small => px(30.),
-                    ButtonSize::Medium => px(38.),
-                    ButtonSize::Large => px(46.),
-                };
-                enter(&mut desktop, Control::Size(button_size));
-                let height = desktop
-                    .named_bounds(primary)
-                    .expect("Measure Primary")
-                    .size
-                    .height;
-                assert!(
-                    height >= minimum && height > previous,
-                    "{button_size:?} at width {width}: height {height:?}, minimum {minimum:?}, previous {previous:?}"
-                );
-                previous = height;
+    }
+
+    fn then_icons_share_the_reference_row(&self) {
+        use Example::*;
+        let mut previous = None;
+        for (example, x, width) in [
+            (IconConfirm, 307., 98.),
+            (IconAbort, 421., 83.),
+            (IconMaximize, 520., 107.),
+            (IconCustomChild, 643., 153.),
+            (IconGhostConfirm, 812., 96.),
+            (IconLink, 924., 51.),
+            (IconText, 991., 98.),
+        ] {
+            let bounds = self.0.example(example);
+            assert_eq!(
+                (bounds.x, bounds.width, bounds.center()[1]),
+                (x, width, 643.),
+                "{example:?}"
+            );
+            if let Some(right) = previous {
+                assert_eq!(bounds.x.to_bits(), f32::to_bits(right + 16.), "{example:?}");
             }
+            previous = Some(bounds.right());
+        }
+    }
+
+    fn then_the_search_icon_is_centered(&self) {
+        let first = self.0.example(Example::Search);
+        assert_eq!(first.center(), [578., 1955.]);
+    }
+    fn then_all_variants_fit(&self) {
+        let panel = self.0.panel();
+        for example in &VARIANTS {
+            let control = self.0.variant(example.variant);
+            assert!(
+                control.x >= panel.x && control.right() <= panel.right(),
+                "{:?} fits in {panel:?}",
+                example.variant
+            );
         }
     }
 }
 
-fn enter(desktop: &mut HeadlessDesktop, control: Control) {
-    let name = control_name(control);
-    assert!(desktop.enter_named(name), "Activate {name}");
-    desktop.redraw();
+macro_rules! register {
+    ($case:ident,$scenario:ident,$modes:expr) => {
+        #[valtron_test]
+        async fn $case() {
+            for server in $modes {
+                ReferenceSteps(ReferenceGallery::standard(server).await).$scenario();
+            }
+        }
+    };
 }
+register!(
+    compact_width_busy_indicators_and_reset_follow_option_changes,
+    compact_reset,
+    [false, true]
+);
+register!(
+    reference_sections_rings_custom_size_and_group_joins_are_visible,
+    narrow_sections,
+    [false, true]
+);
+register!(
+    final_reference_example_scrolls_into_the_pointer_region,
+    last_example,
+    [false, true]
+);
+register!(
+    primary_matches_each_kit_height_at_both_review_widths,
+    primary_heights,
+    [false, true]
+);
+register!(
+    local_info_icon_restores_after_loading,
+    loading_icon,
+    [false]
+);
+register!(
+    in_process_server_info_icon_restores_after_loading,
+    loading_icon,
+    [true]
+);
 
-fn check_info_icon_loading(desktop: &mut HeadlessDesktop) {
-    let glyph = "icon-button-secondary-glyph";
-    let spinner = "icon-button-secondary-busy";
-    assert!(desktop.named_bounds(glyph).is_some(), "Info at rest");
-    assert!(desktop.named_bounds(spinner).is_none());
-
-    enter(desktop, Control::Option(GalleryOption::Loading));
-    assert!(desktop.named_bounds(glyph).is_none());
-    assert!(
-        desktop.named_bounds(spinner).is_some(),
-        "Loading replaces Info"
-    );
-
-    enter(desktop, Control::Option(GalleryOption::Loading));
-    assert!(desktop.named_bounds(glyph).is_some(), "Loading clears");
-    assert!(desktop.named_bounds(spinner).is_none());
-}
-
-#[valtron_test]
-async fn local_info_icon_restores_after_loading() {
-    check_info_icon_loading(&mut open_gallery(false).await);
-}
-
-#[valtron_test]
-async fn in_process_server_info_icon_restores_after_loading() {
-    check_info_icon_loading(&mut open_gallery(true).await);
+impl ReferenceSteps {
+    fn compact_reset(&mut self) {
+        use GalleryOption::{Compact, Disabled, Loading, Selected};
+        self.given_button_is_open();
+        let normal = self.given_primary_size();
+        self.when_i_toggle_options(&[Disabled, Loading, Selected]);
+        let busy = self.given_primary_size();
+        self.when_i_toggle_options(&[Compact]);
+        self.then_primary_is_narrower(busy);
+        self.when_i_toggle_options(&[Disabled]);
+        self.then_all_variants_are_busy();
+        self.when_i_toggle_options(&[Loading]);
+        self.when_i_activate(Control::Variant(Variant::Primary));
+        self.when_i_toggle_options(&[Compact, Selected]);
+        self.then_primary_size_is_restored(normal);
+    }
+    fn narrow_sections(&mut self) {
+        self.given_button_is_open();
+        self.when_i_use_the_narrow_window();
+        self.then_sections_follow_story_order();
+        self.then_each_ring_is_present();
+        self.then_favorite_keeps_its_custom_size();
+        self.then_adjacent_buttons_join();
+    }
+    fn last_example(&mut self) {
+        self.given_button_is_open();
+        self.when_i_use_the_narrow_window();
+        self.when_i_toggle_options(&[GalleryOption::Shadow]);
+        for item in ADDITIONAL_ACTIONS {
+            let accepted = self.when_i_invoke_the_story_example(item);
+            Self::then_invocation_succeeds(accepted, item);
+        }
+        let viewport = self.given_detail_viewport();
+        self.when_i_reveal_the_final_example();
+        self.then_the_final_example_is_reachable(viewport);
+    }
+    fn primary_heights(&mut self) {
+        self.given_button_is_open();
+        self.when_i_activate(Control::Choice(GroupChoice::Disabled));
+        self.when_i_activate(Control::Choice(GroupChoice::Selected));
+        self.when_i_toggle_options(&[GalleryOption::Multiple]);
+        self.when_i_activate(Control::Choice(GroupChoice::Compact));
+        self.when_i_activate(Control::Choice(GroupChoice::Compact));
+        self.when_i_use_the_wide_window();
+        for choice in SIZES {
+            self.when_i_activate(Control::Size(choice));
+            self.then_primary_tracks_size(choice);
+        }
+        self.when_i_use_the_narrow_window();
+        for choice in SIZES {
+            self.when_i_activate(Control::Size(choice));
+            self.then_primary_tracks_size(choice);
+        }
+    }
+    fn loading_icon(&mut self) {
+        self.given_button_is_open();
+        self.then_info_shows_its_symbol();
+        self.when_i_toggle_options(&[GalleryOption::Loading]);
+        self.then_info_shows_only_a_spinner();
+        self.when_i_toggle_options(&[GalleryOption::Loading]);
+        self.then_info_shows_its_symbol();
+    }
+    fn given_primary_size(&self) -> (f32, f32) {
+        let primary = self.0.variant(Variant::Primary);
+        (primary.width, primary.height)
+    }
+    fn when_i_toggle_options(&mut self, options: &[GalleryOption]) {
+        for &item in options {
+            self.when_i_activate(Control::Option(item));
+        }
+    }
+    fn when_i_activate(&mut self, c: Control) {
+        let accepted = self.when_i_request_activation(c);
+        Self::then_activation_succeeds(accepted, c);
+    }
+    fn when_i_request_activation(&mut self, c: Control) -> bool {
+        self.0.activate(c)
+    }
+    fn then_activation_succeeds(accepted: bool, c: Control) {
+        assert!(accepted, "Activate {c:?}");
+    }
+    fn then_primary_is_narrower(&self, busy: (f32, f32)) {
+        let compact = self.given_primary_size();
+        assert!(compact.0 < busy.0);
+        assert_eq!(compact.1.to_bits(), busy.1.to_bits());
+    }
+    fn then_primary_size_is_restored(&self, normal: (f32, f32)) {
+        assert_eq!(self.given_primary_size(), normal);
+    }
+    fn then_all_variants_are_busy(&self) {
+        for item in &VARIANTS {
+            assert!(
+                self.0.busy(Control::Variant(item.variant)),
+                "{:?}",
+                item.variant
+            );
+        }
+    }
+    fn then_sections_follow_story_order(&self) {
+        use Section::*;
+        let mut previous = 0.;
+        for item in [
+            Pressed,
+            Variants,
+            Icons,
+            Progress,
+            Outline,
+            Dropdown,
+            Horizontal,
+            Vertical,
+            Selection,
+            IconOnly,
+            CustomSize,
+            CustomColor,
+        ] {
+            let top = self.0.section(item).y;
+            assert!(top > previous, "{item:?} follows its prior section");
+            previous = top;
+        }
+    }
+    fn then_each_ring_is_present(&self) {
+        for (ring, _) in PROGRESS {
+            assert!(self.0.has_ring(ring), "{ring:?}");
+        }
+    }
+    fn then_favorite_keeps_its_custom_size(&self) {
+        let face = self.0.example(Example::Favorite);
+        assert_eq!((face.width, face.height), (24., 24.));
+    }
+    fn then_adjacent_buttons_join(&self) {
+        let a = self.0.example(Example::HorizontalOne);
+        let b = self.0.example(Example::HorizontalTwo);
+        assert_eq!((a.y, a.right()), (b.y, b.x));
+        let a = self.0.example(Example::VerticalOne);
+        let b = self.0.example(Example::VerticalTwo);
+        assert_eq!((a.x, a.bottom()), (b.x, b.y));
+    }
+    fn when_i_invoke_the_story_example(&mut self, item: Example) -> bool {
+        self.0.invoke(item)
+    }
+    fn then_invocation_succeeds(accepted: bool, item: Example) {
+        assert!(accepted, "{item:?}");
+    }
+    fn given_detail_viewport(&self) -> Rect {
+        self.0.viewport()
+    }
+    fn when_i_reveal_the_final_example(&mut self) {
+        self.0.reveal_last();
+    }
+    fn then_the_final_example_is_reachable(&self, viewport: Rect) {
+        assert!(viewport.contains(self.0.example(Example::CustomOutlineWithIcon).center()));
+    }
+    fn then_primary_tracks_size(&self, choice: ButtonSize) {
+        let height: f32 = match choice {
+            ButtonSize::ExtraSmall => 20.,
+            ButtonSize::Small => 24.,
+            ButtonSize::Medium | ButtonSize::Large => 32.,
+        };
+        assert_eq!(
+            self.0.variant(Variant::Primary).height.to_bits(),
+            height.to_bits(),
+            "{choice:?}"
+        );
+    }
+    fn then_info_shows_its_symbol(&self) {
+        let info = Control::Example(Example::Info);
+        assert!(self.0.glyph(info));
+        assert!(!self.0.busy(info));
+    }
+    fn then_info_shows_only_a_spinner(&self) {
+        let info = Control::Example(Example::Info);
+        assert!(!self.0.glyph(info));
+        assert!(self.0.busy(info));
+    }
 }

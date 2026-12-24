@@ -1,6 +1,6 @@
 //! Demonstrate native visual information with local sample data.
 
-use std::num::{NonZeroU32, NonZeroUsize};
+use std::num::NonZeroUsize;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
@@ -32,6 +32,17 @@ use super::{
     sample_actions::{self, Family, Update},
     Category, Panel, Site,
 };
+
+mod carousel_gallery;
+mod description_gallery;
+mod chart_card;
+mod chart_replay;
+mod monthly_charts;
+mod price_charts;
+mod radar_charts;
+mod round_charts;
+mod solid_bars;
+pub(crate) use chart_replay::chart_toolbar;
 
 #[path = "image.rs"]
 mod image;
@@ -79,11 +90,15 @@ pub(super) struct State {
     avatar_menu_open: bool,
     badge_count: Option<usize>,
     badge_size: BadgeSize,
+    badge_menu_open: bool,
     carousel: CarouselState,
+    examples: carousel_gallery::Gallery,
     looping: bool,
     vertical_carousel: bool,
     multiple: bool,
     chart_increased: bool,
+    description: description_gallery::Gallery,
+    chart_generation: u64,
     description_vertical: bool,
     description_bordered: bool,
     icon_alternate: bool,
@@ -103,6 +118,9 @@ impl Family for Visuals {
         key: &str,
         command: &str,
     ) -> Result<Update, ErrorTrace<ActionError>> {
+        if key == "DescriptionList" && matches!(Site::for_panel(doc, key)?, Site::Detail) {
+            return doc.panel_state.visuals.description.change(command);
+        }
         let state = &mut doc.panel_state.visuals;
         match (key, command) {
             ("Image", "fail") => state.image_failed = state.image_position.current(3),
@@ -133,21 +151,7 @@ impl Family for Visuals {
                     .1;
                 state.avatar_menu_open = false;
             }
-            ("Badge", "count") => {
-                state.badge_count = Some(if state.unread() == 3 { 103 } else { 3 });
-            }
-            ("Badge", "clear") => state.badge_count = Some(0),
-            ("Badge", "reset") => {
-                state.badge_count = None;
-                state.badge_size = BadgeSize::Medium;
-            }
-            ("Badge", choice) => {
-                state.badge_size = BADGE_SIZES
-                    .into_iter()
-                    .find(|(id, _)| *id == choice)
-                    .ok_or_else(|| input_error("Choose a badge size"))?
-                    .1;
-            }
+            ("Badge", choice) => state.change_badge(choice)?,
             ("Carousel", "next" | "previous") => {
                 let direction = if command == "next" {
                     CarouselDirection::Next
@@ -176,6 +180,7 @@ impl Family for Visuals {
                 state.vertical_carousel = false;
                 state.multiple = false;
             }
+            ("Chart", "replay") => state.chart_generation = state.chart_generation.wrapping_add(1),
             ("Chart", "update") => state.chart_increased = true,
             ("Chart", "reset") => state.chart_increased = false,
             ("DescriptionList", "vertical") => {
@@ -208,6 +213,7 @@ impl Family for Visuals {
 pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
+    carousel_gallery::register::<SERVER>(actions)?;
     sample_actions::register::<SERVER, Visuals>(actions)
 }
 
@@ -222,25 +228,28 @@ fn b<const SERVER: bool>(
 fn render<const SERVER: bool>(
     doc: &Document,
     ctx: &Ctx,
-    _: MountSurface,
+    surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
     let state = &doc.panel_state.visuals;
     let detail = matches!(site, Site::Detail);
     let sample = match key {
-        "Avatar" => avatar::<SERVER>(state, ctx, detail),
+        "Avatar" => avatar::<SERVER>(state, ctx, detail, surface),
         "Badge" => badge::<SERVER>(state, ctx, detail),
-        "Carousel" => carousel::<SERVER>(state, ctx, detail),
-        "Chart" => chart::<SERVER>(state, ctx, detail),
-        "DescriptionList" => descriptions::<SERVER>(state, ctx, detail),
+        "Carousel" if detail => return state.examples.render::<SERVER>(ctx),
+        "Carousel" => carousel_preview::<SERVER>(state, ctx),
+        "Chart" if detail => return chart::<SERVER>(state, ctx, true),
+        "Chart" => chart::<SERVER>(state, ctx, false),
+        "DescriptionList" if detail => return state.description.render::<SERVER>(ctx),
+        "DescriptionList" => descriptions::<SERVER>(state, ctx),
         "Icon" => icon::<SERVER>(state, ctx, detail),
         "Image" => picture::<SERVER>(state, ctx, detail),
         "Marker" => marker::<SERVER>(state, ctx, detail),
         "Tag" => tag_examples::render::<SERVER>(state.tag_size, state.tag_menu),
         _ => unreachable!("An active visual panel has a registered renderer"),
     };
-    let reset = (detail && key != "Avatar")
+    let reset = (detail && !matches!(key, "Avatar" | "Badge" | "Chart"))
         .then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
     let id = sample_actions::name(key, "demo");
     foundation_ui_runtime::html! { <Stack id={id} align="start" spacing="8">{sample}{reset}</Stack> }
@@ -372,7 +381,12 @@ impl AvatarSize {
     }
 }
 
-fn avatar_toolbar<const SERVER: bool>(size: AvatarSize, open: bool, ctx: &Ctx) -> Html {
+fn size_toolbar<const SERVER: bool>(
+    key: &'static str,
+    size: AvatarSize,
+    open: bool,
+    ctx: &Ctx,
+) -> Html {
     let label = |option| match option {
         AvatarSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
         AvatarSize::Small => foundation_i18n::text!(ctx, "Small"),
@@ -385,10 +399,10 @@ fn avatar_toolbar<const SERVER: bool>(size: AvatarSize, open: bool, ctx: &Ctx) -
         .into_iter()
         .map(|(command, option)| {
             let item = MenuCommand::new(
-                sample_actions::name("Avatar", command),
+                sample_actions::name(key, command),
                 label(option),
                 sample_actions::action::<SERVER, Visuals>(),
-                sample_actions::value("Avatar", command),
+                sample_actions::value(key, command),
             )
             .with_checked(size == option);
             MenuEntry::Command(if SERVER {
@@ -398,8 +412,27 @@ fn avatar_toolbar<const SERVER: bool>(size: AvatarSize, open: bool, ctx: &Ctx) -
             })
         })
         .collect();
-    let trigger = sample_actions::button::<SERVER, Visuals>("Avatar", "current-size", current);
-    let menu = Menu::new("avatar-size-menu", size_label, trigger, choices).render(open);
+    let trigger = sample_actions::button::<SERVER, Visuals>(key, "current-size", current)
+        .with_utility_classes("kit-alert-trigger avatar-size-trigger");
+    let mut menu = Menu::new(
+        sample_actions::name(key, "size-menu"),
+        size_label,
+        trigger,
+        choices,
+    )
+    .render(open);
+    if let Some(entries) = menu.children.get_mut(1) {
+        for choice in &mut entries.children {
+            crate::catalog::sample_class(choice, "accordion-option avatar-choice");
+        }
+        crate::catalog::sample_class(
+            entries,
+            &format!(
+                "accordion-menu popup-anchor-{} popup-top-right",
+                sample_actions::name(key, "current-size")
+            ),
+        );
+    }
     foundation_ui_runtime::html! {
         <Stack axis="horizontal" class="avatar-toolbar">{menu}</Stack>
     }
@@ -475,7 +508,7 @@ fn avatar_placeholders(size: AvatarSize) -> Html {
         &format!("avatar-initials {}", size.class()),
     );
     foundation_ui_runtime::html! {
-        <Stack axis="horizontal" spacing="16" class="avatar-portrait-frame">{initials}{user}{building}</Stack>
+        <Stack id="avatar-fallback-frame" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{initials}{user}{building}</Stack>
     }
 }
 
@@ -575,7 +608,12 @@ fn portrait_preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
-fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+fn avatar<const SERVER: bool>(
+    state: &State,
+    ctx: &Ctx,
+    detail: bool,
+    surface: MountSurface,
+) -> Html {
     if !detail {
         return portrait_preview::<SERVER>(state, ctx);
     }
@@ -584,7 +622,7 @@ fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         Avatar::new("avatar-jason", "Jason Lee").render(PORTRAITS[0].1.map(Into::into)),
         size.class(),
     );
-    let toolbar = avatar_toolbar::<SERVER>(size, state.avatar_menu_open, ctx);
+    let toolbar = size_toolbar::<SERVER>("Avatar", size, state.avatar_menu_open, ctx);
     let picture = |id: &'static str, index: usize, class| {
         sample_actions::with_class(
             Avatar::new(id, "").render(PORTRAITS[index].1.map(Into::into)),
@@ -595,6 +633,15 @@ fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     let placeholders = avatar_placeholders(size);
     let upper = portrait_group("default", 6, 3, false, size);
     let lower = portrait_group("limited", 11, 5, true, size);
+    let lower = if surface == MountSurface::Native && size == AvatarSize::Large {
+        // Five overlapping portraits span 304 points. Leave four points before the 80-point overflow indicator.
+        let row = sample_actions::with_class(lower, "avatar-large-row");
+        foundation_ui_runtime::html! {
+            <Scroll id="avatar-limited-scroll" class="avatar-group-scroll">{row}</Scroll>
+        }
+    } else {
+        lower
+    };
     let shape = picture("avatar-shape", 0, "avatar-shape");
     let style = picture("avatar-style", 2, "avatar-style");
     let image_title = foundation_i18n::text!(ctx, "Image");
@@ -610,23 +657,23 @@ fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     let shape_help = foundation_i18n::text!(ctx, "Set an explicit size and corner radius.");
     let style_help = foundation_i18n::text!(ctx, "Add borders and shadows to the image.");
     foundation_ui_runtime::html! {
-        <Stack spacing="8" class="avatar-examples">
+        <Stack class="avatar-examples">
             {toolbar}
             <Text id="avatar-image-heading" class="avatar-heading">{image_title}</Text>
             <Text id="avatar-image-description" class="avatar-description">{image_help}</Text>
-            <Stack axis="horizontal" spacing="16" class="avatar-portrait-frame">{avatar}{anonymous}</Stack>
+            <Stack id="avatar-image-frame" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{avatar}{anonymous}</Stack>
             <Text id="avatar-fallback-heading" class="avatar-heading">{fallback_title}</Text>
             <Text id="avatar-fallback-description" class="avatar-description">{fallback_help}</Text>
             {placeholders}
             <Text id="avatar-group-heading" class="avatar-heading">{group_title}</Text>
             <Text id="avatar-group-description" class="avatar-description">{group_help}</Text>
-            <Stack spacing="20" align="center" class="avatar-portrait-frame">{upper}{lower}</Stack>
+            <Stack id="avatar-group-frame" spacing="20" align="center" class="avatar-portrait-frame">{upper}{lower}</Stack>
             <Text id="avatar-shape-heading" class="avatar-heading">{shape_title}</Text>
             <Text id="avatar-shape-description" class="avatar-description">{shape_help}</Text>
-            <Stack class="avatar-portrait-frame">{shape}</Stack>
+            <Stack id="avatar-shape-frame" class="avatar-portrait-frame">{shape}</Stack>
             <Text id="avatar-style-heading" class="avatar-heading">{style_title}</Text>
             <Text id="avatar-style-description" class="avatar-description">{style_help}</Text>
-            <Stack class="avatar-portrait-frame">{style}</Stack>
+            <Stack id="avatar-style-frame" class="avatar-portrait-frame">{style}</Stack>
         </Stack>
     }
 }
@@ -639,6 +686,30 @@ const BADGE_SIZES: [(&str, BadgeSize); 4] = [
 ];
 
 impl State {
+    fn change_badge(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
+        match command {
+            "count" => {
+                self.badge_count = Some(if self.unread() == 3 { 103 } else { 3 });
+            }
+            "clear" => self.badge_count = Some(0),
+            "current-size" => self.badge_menu_open = !self.badge_menu_open,
+            "reset" => {
+                self.badge_menu_open = false;
+                self.badge_count = None;
+                self.badge_size = BadgeSize::Medium;
+            }
+            choice => {
+                self.badge_menu_open = false;
+                self.badge_size = BADGE_SIZES
+                    .into_iter()
+                    .find(|(id, _)| *id == choice)
+                    .ok_or_else(|| input_error("Choose a badge size"))?
+                    .1;
+            }
+        }
+        Ok(())
+    }
+
     fn unread(&self) -> usize {
         self.badge_count.unwrap_or(3)
     }
@@ -649,94 +720,88 @@ fn badge_count(value: usize) -> BadgeContent {
 }
 
 fn badge<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+    if detail {
+        let size = match state.badge_size {
+            BadgeSize::XSmall => AvatarSize::XSmall,
+            BadgeSize::Small => AvatarSize::Small,
+            BadgeSize::Medium => AvatarSize::Medium,
+            BadgeSize::Large => AvatarSize::Large,
+        };
+        let toolbar = size_toolbar::<SERVER>("Badge", size, state.badge_menu_open, ctx);
+        let examples = badge_examples(state.badge_size);
+        return foundation_ui_runtime::html! {
+            <Stack class="avatar-examples">{toolbar}{examples}</Stack>
+        };
+    }
     let count = state.unread();
     let label = foundation_i18n::text!(ctx, "{count} unread messages", count = count);
     let inbox = b::<SERVER>("Badge", "count", foundation_i18n::text!(ctx, "Inbox"));
     let badge = Badge::new("badge-unread", label).render(inbox, badge_count(count));
-    let variants = detail.then(|| {
-        let clear = b::<SERVER>("Badge", "clear", foundation_i18n::text!(ctx, "Clear"));
-        let pin = Badge::new("badge-pinned", "Pinned").render(
-            foundation_ui_runtime::html! { <Text id="badge-document">Document</Text> },
-            BadgeContent::Icon(pin_glyph()),
-        );
-        let sizes = BADGE_SIZES
-            .into_iter()
-            .map(|(command, size)| {
-                let label = match size {
-                    BadgeSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
-                    BadgeSize::Small => foundation_i18n::text!(ctx, "Small"),
-                    BadgeSize::Medium => foundation_i18n::text!(ctx, "Medium"),
-                    BadgeSize::Large => foundation_i18n::text!(ctx, "Large"),
-                };
-                sample_actions::button::<SERVER, Visuals>("Badge", command, label)
-                    .with_selected(size == state.badge_size)
-                    .render(true)
-            })
-            .collect::<Vec<_>>();
-        let examples = badge_examples(state.badge_size);
-        foundation_ui_runtime::html! {
-            <Stack spacing="12" align="start">
-                <Stack axis="horizontal" spacing="12" align="center">{clear}{pin}</Stack>
-                <Stack axis="horizontal" spacing="6" class="badge-size-options">{sizes}</Stack>
-                {examples}
-            </Stack>
-        }
-    });
-    foundation_ui_runtime::html! { <Stack spacing="8" align="start">{badge}{variants}</Stack> }
+    let clear = b::<SERVER>("Badge", "clear", foundation_i18n::text!(ctx, "Clear"));
+    let reset = b::<SERVER>("Badge", "reset", foundation_i18n::text!(ctx, "Reset"));
+    let pin = Badge::new("badge-pinned", "Pinned").render(
+        foundation_ui_runtime::html! { <Text id="badge-document">Document</Text> },
+        BadgeContent::Icon(pin_glyph()),
+    );
+    let available = Badge::new("badge-available", "Available").render(
+        badge_avatar("badge-portrait", "Sara Li", 0, BadgeSize::Small),
+        BadgeContent::Dot,
+    );
+    foundation_ui_runtime::html! {
+        <Stack spacing="8" align="start">
+            <Stack axis="horizontal" spacing="16" class="avatar-row" align="center">{badge}{available}{pin}</Stack>
+            <Stack axis="horizontal" spacing="8" class="avatar-row">{clear}{reset}</Stack>
+        </Stack>
+    }
 }
 
-fn badge_avatar(id: &'static str, person: &'static str, size: BadgeSize) -> Html {
+fn badge_avatar(id: &'static str, person: &'static str, index: usize, size: BadgeSize) -> Html {
     let class = match size {
-        BadgeSize::XSmall => "badge-avatar-xs",
-        BadgeSize::Small => "badge-avatar-sm",
-        BadgeSize::Medium => "badge-avatar-md",
-        BadgeSize::Large => "badge-avatar-lg",
+        BadgeSize::XSmall => "avatar-xs",
+        BadgeSize::Small => "avatar-sm",
+        BadgeSize::Medium => "avatar-md",
+        BadgeSize::Large => "avatar-lg",
     };
-    sample_actions::with_class(Avatar::new(id, person).render(None), class)
+    sample_actions::with_class(
+        Avatar::new(id, person).render(PORTRAITS[index].1.map(Into::into)),
+        class,
+    )
 }
 
-#[derive(Clone, Copy)]
-enum BadgeSymbol {
-    Bell,
-    Inbox,
-    Check,
-    Star,
-    Asterisk,
-    Sun,
+fn badge_symbol(id: &str, symbol: &str, size: BadgeSize) -> Html {
+    let dimension = match size {
+        BadgeSize::XSmall | BadgeSize::Small => "8",
+        BadgeSize::Medium => "10",
+        BadgeSize::Large => "14",
+    };
+    let name = format!("{id}-glyph");
+    let source = format!("/explorer-media/{symbol}.svg");
+    foundation_ui_runtime::html! {<Image id={name} class="icon-tint badge-symbol" source={source} width={dimension} height={dimension}/>}
 }
 
-fn badge_symbol(id: &str, symbol: BadgeSymbol, size: BadgeSize) -> Html {
-    let (label, color, points) = symbol_path(symbol);
-    let class = match (label.is_empty(), size) {
-        (true, BadgeSize::Large) => "badge-symbol-lg",
-        (true, BadgeSize::Medium) => "badge-symbol-md",
-        (true, _) => "badge-symbol-sm",
-        (false, BadgeSize::XSmall) => "badge-host-xs",
-        (false, BadgeSize::Small) => "badge-host-sm",
-        (false, BadgeSize::Medium) => "badge-host-md",
-        (false, BadgeSize::Large) => "badge-host-lg",
+fn notification_icon(key: &str, label: &'static str, size: BadgeSize) -> Html {
+    let dimension = match size {
+        BadgeSize::XSmall => "12",
+        BadgeSize::Small => "14",
+        BadgeSize::Medium => "16",
+        BadgeSize::Large => "24",
     };
-    let commands = std::iter::once(DrawingCommand::Move(points[0]))
-        .chain(points[1..].iter().copied().map(DrawingCommand::Line))
-        .collect();
-    Icon::new(format!("{id}-glyph"), label)
-        .with_utility_classes(class)
-        .render_inline(vec![DrawingMark {
-            name: id.to_owned(),
-            color,
-            stroke_width: 0.09,
-            commands,
-        }])
-        .expect("Badge symbols use finite coordinates")
+    let id = format!("badge-{key}-glyph");
+    let name = format!("badge-{key}-art");
+    let source = format!("/explorer-media/{key}.svg");
+    foundation_ui_runtime::html! {
+        <Stack id={id}>
+            <Image id={name} class="icon-tint badge-ink" a11y_label={label} source={source} width={dimension} height={dimension}/>
+        </Stack>
+    }
 }
 
 fn badge_examples(size: BadgeSize) -> Html {
     use BadgeColor::{Blue, Cyan, Green, Red, Yellow};
-    use BadgeSymbol::{Asterisk, Check, Star, Sun};
     let indicator = |id: &'static str, label: &'static str, color| {
         Badge::new(id, label).with_size(size).with_color(color)
     };
-    let sara = |id| badge_avatar(id, "Sara Li", size);
+    let sara = |id| badge_avatar(id, "Sara Li", 0, size);
     let status = |id, label, color, symbol, portrait| {
         indicator(id, label, color)
             .with_icon_overlay()
@@ -746,22 +811,22 @@ fn badge_examples(size: BadgeSize) -> Html {
     let first = indicator("badge-first-count", "3 messages for Sara Li", Red)
         .render(sara("badge-first-avatar"), badge_count(3));
     let second = indicator("badge-second-count", "103 messages for Alex Kim", Red).render(
-        badge_avatar("badge-second-avatar", "Alex Kim", size),
+        badge_avatar("badge-second-avatar", "Alex Kim", 1, size),
         badge_count(103),
     );
     let check = status(
         "badge-check",
         "Verified",
         Cyan,
-        Check,
+        "check",
         sara("badge-check-avatar"),
     );
     let star = status(
         "badge-star",
         "Favorite",
         Yellow,
-        Star,
-        badge_avatar("badge-star-avatar", "Mia Chen", size),
+        "star",
+        badge_avatar("badge-star-avatar", "Mia Chen", 2, size),
     );
     let dot = indicator("badge-available", "Available", Red)
         .render(sara("badge-portrait"), BadgeContent::Dot);
@@ -776,7 +841,7 @@ fn badge_examples(size: BadgeSize) -> Html {
                 "badge-nested-check",
                 "Verified account",
                 Cyan,
-                Check,
+                "check",
                 sara("badge-verified-avatar"),
             ),
             badge_count(212),
@@ -788,8 +853,8 @@ fn badge_examples(size: BadgeSize) -> Html {
                 "badge-nested-star",
                 "Favorite account",
                 Yellow,
-                Star,
-                badge_avatar("badge-favorite-avatar", "Mia Chen", BadgeSize::Large),
+                "star",
+                badge_avatar("badge-favorite-avatar", "Mia Chen", 2, BadgeSize::Large),
             ),
             badge_count(2),
         );
@@ -798,8 +863,8 @@ fn badge_examples(size: BadgeSize) -> Html {
             "badge-nested-asterisk",
             "Important account",
             Green,
-            Asterisk,
-            badge_avatar("badge-important-avatar", "Sam Lee", size),
+            "asterisk",
+            badge_avatar("badge-important-avatar", "Sam Lee", 3, size),
         ),
         badge_count(3),
     );
@@ -808,36 +873,36 @@ fn badge_examples(size: BadgeSize) -> Html {
             "badge-nested-sun",
             "Daytime",
             Red,
-            Sun,
-            badge_avatar("badge-day-avatar", "Jo Park", BadgeSize::Small),
+            "sun",
+            badge_avatar("badge-day-avatar", "Jo Park", 4, BadgeSize::Small),
         ),
         BadgeContent::Dot,
     );
     foundation_ui_runtime::html! {
-        <Stack spacing="8" align="start">
-            <Text>Icon</Text>
-            <Stack axis="horizontal" spacing="24">{bell}{inbox}</Stack>
-            <Text>Count</Text>
-            <Stack axis="horizontal" spacing="24">{first}{second}</Stack>
-            <Text>Badge icon</Text>
-            <Stack axis="horizontal" spacing="24">{check}{star}</Stack>
-            <Text>Dot</Text>
-            <Stack axis="horizontal">{dot}</Stack>
-            <Text>Color</Text>
-            <Stack axis="horizontal" spacing="24">{blue}{green}</Stack>
-            <Text>Nested</Text>
-            <Stack axis="horizontal" spacing="12" class="badge-size-options">{nested_check}{nested_star}{nested_asterisk}{nested_sun}</Stack>
+        <Stack class="avatar-examples">
+            <Text id="badge-icon-heading" class="avatar-heading">Icon</Text>
+            <Stack id="badge-icon-box" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{bell}{inbox}</Stack>
+            <Text id="badge-count-heading" class="avatar-heading">Count</Text>
+            <Stack id="badge-count-box" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{first}{second}</Stack>
+            <Text id="badge-badge-icon-heading" class="avatar-heading">Badge icon</Text>
+            <Stack id="badge-badge-icon-box" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{check}{star}</Stack>
+            <Text id="badge-dot-heading" class="avatar-heading">Dot</Text>
+            <Stack id="badge-dot-box" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{dot}</Stack>
+            <Text id="badge-color-heading" class="avatar-heading">Color</Text>
+            <Stack id="badge-color-box" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{blue}{green}</Stack>
+            <Text id="badge-nested-heading" class="avatar-heading">Nested</Text>
+            <Stack id="badge-nested-box" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{nested_check}{nested_star}{nested_asterisk}{nested_sun}</Stack>
         </Stack>
     }
 }
 
-fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+fn carousel_preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let direction = if state.vertical_carousel {
         CarouselAxis::Vertical
     } else {
         CarouselAxis::Horizontal
     };
-    let mut control = Carousel::new(
+    let control = Carousel::new(
         "carousel-items",
         foundation_i18n::text!(ctx, "Three charts"),
         sample_actions::button::<SERVER, Visuals>(
@@ -856,29 +921,23 @@ fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html 
         direction,
         NonZeroUsize::new(if state.multiple { 2 } else { 1 }).unwrap(),
     );
-    if detail {
-        control = control.with_pagination(
-            [("page-one", "1"), ("page-two", "2"), ("page-three", "3")]
-                .into_iter()
-                .map(|(key, label)| {
-                    let mut tab = Tab::new(
-                        sample_actions::name("Carousel", key),
-                        label,
-                        sample_actions::action::<SERVER, Visuals>(),
-                    );
-                    if SERVER {
-                        tab = tab.with_action_state();
-                    }
-                    (tab, sample_actions::value("Carousel", key).into())
-                })
-                .collect(),
-        );
-    }
-    let image_class = if detail {
-        "explorer-carousel-image"
-    } else {
-        "explorer-carousel-preview-image"
-    };
+    let control = control.with_pagination(
+        [("page-one", "1"), ("page-two", "2"), ("page-three", "3")]
+            .into_iter()
+            .map(|(key, label)| {
+                let mut tab = Tab::new(
+                    sample_actions::name("Carousel", key),
+                    label,
+                    sample_actions::action::<SERVER, Visuals>(),
+                );
+                if SERVER {
+                    tab = tab.with_action_state();
+                }
+                (tab, sample_actions::value("Carousel", key).into())
+            })
+            .collect(),
+    );
+    let image_class = "explorer-carousel-preview-image";
     let items = [
         Picture::new("carousel-visits", "Daily visits")
             .with_utility_classes(image_class)
@@ -897,7 +956,7 @@ fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html 
         &items,
         foundation_ui_runtime::html! { <Text id="carousel-position">{status}</Text> },
     );
-    let options = detail.then(|| {
+    let options = {
         let looping = b::<SERVER>(
             "Carousel",
             "loop",
@@ -913,13 +972,23 @@ fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html 
             "multiple",
             foundation_i18n::text!(ctx, "Toggle multiple items"),
         );
-        foundation_ui_runtime::html! { <Stack axis="horizontal" spacing="8">{looping}{vertical}{multiple}</Stack> }
-    });
+        let reset = b::<SERVER>("Carousel", "reset", foundation_i18n::text!(ctx, "Reset"));
+        foundation_ui_runtime::html! { <Stack class="kit-carousel-options" axis="horizontal" spacing="8">{looping}{vertical}{multiple}{reset}</Stack> }
+    };
     foundation_ui_runtime::html! { <Stack spacing="8">{sample}{options}</Stack> }
 }
 
 fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let tuesday: u32 = if state.chart_increased { 9 } else { 7 };
+    let tuesday: u32 = if !detail && state.chart_increased {
+        9
+    } else {
+        7
+    };
+    if detail {
+        let mut gallery = chart_families();
+        chart_replay::animate(&mut gallery, state.chart_generation);
+        return gallery;
+    }
     let signed = BarChart::new("chart-signed", "chart-visit-summary", "Daily visits").render(&[
         BarValue::new("chart-monday", "Monday", 4),
         BarValue::new("chart-tuesday", "Tuesday", i64::from(tuesday)),
@@ -930,235 +999,162 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         "update",
         foundation_i18n::text!(ctx, "Increase Tuesday visits"),
     );
-    if detail {
-        chart_families(tuesday, signed, update)
-    } else {
-        foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}</Stack> }
-    }
+    let reset = b::<SERVER>("Chart", "reset", foundation_i18n::text!(ctx, "Reset"));
+    foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}{reset}</Stack> }
 }
 
-fn chart_card(key: &str, sample: Html) -> Html {
-    let id = format!("chart-{key}-card");
-    foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-case" spacing="8">{sample}</Stack> }
-}
+use chart_card::chart_card;
 
 fn chart_group(first: &str, cards: Vec<Html>) -> Html {
     let id = format!("chart-{first}-group");
-    let class = if cards.len() == 1 {
-        "explorer-story-group"
-    } else {
-        "explorer-chart-cases"
-    };
-    foundation_ui_runtime::html! { <Stack id={id} class={class}>{cards}</Stack> }
+    foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-cases" axis="horizontal">{cards}</Stack> }
 }
 
-fn chart_families(tuesday: u32, signed: Html, update: Html) -> Html {
-    let stacked = chart_group(
-        "area-stacked",
-        vec![traffic_card("area-stacked", "Visitors", tuesday)],
-    );
+fn chart_families() -> Html {
+    use monthly_charts::Metric;
+    let stacked = chart_group("area-stacked", vec![visitors_card()]);
     let pies = pie_charts();
-    let radars = chart_group(
-        "radar",
-        vec![
-            radar_card("radar", RadarStyle::Filled, tuesday),
-            radar_card("radar-multiple", RadarStyle::Filled, tuesday),
-            radar_card("radar-dots", RadarStyle::Dots, tuesday),
-            radar_card("radar-lines-only", RadarStyle::LinesOnly, tuesday),
-        ],
-    );
-    let bars = bar_cards(tuesday, signed);
+    let radars = chart_group("radar", radar_charts::cards());
+    let bars = bar_cards();
+    let months = monthly_charts::months();
     let lines = chart_group(
         "line",
         vec![
-            traffic_card("line", "Smooth line", tuesday),
-            traffic_card("line-linear", "Straight line", tuesday),
-            traffic_card("line-step-after", "Stepped line", tuesday),
-            traffic_card("line-dots", "Line with points", tuesday),
+            Metric::Recurring.render(&months),
+            Metric::Conversion.render(&months),
+            Metric::Subscriptions.render(&months),
+            Metric::Deploys.render(&months),
         ],
     );
     let areas = chart_group(
         "area",
         vec![
-            traffic_card("area", "Smooth area", tuesday),
-            traffic_card("area-linear", "Linear area", tuesday),
-            traffic_card("area-gradient", "Area gradient", tuesday),
-            traffic_card("area-in-progress", "Week in progress", tuesday),
+            Metric::Users.render(&months),
+            Metric::Sessions.render(&months),
+            Metric::Comparison.render(&months),
+            price_charts::intraday(),
         ],
     );
-    let candles = chart_group(
-        "candles",
-        [
-            ("candles", "Prices", 0.56, 0.),
-            ("candles-narrow", "Narrow candles", 0.25, 0.),
-            ("candles-wide", "Wide candles", 0.85, 0.),
-            ("candles-tick-margin", "Inset ticks", 0.56, 0.12),
-        ]
-        .into_iter()
-        .map(|(key, title, width, margin)| {
-            let id = format!("chart-{key}");
-            let sample = CandlestickChart::new(id.clone(), title)
-                .with_spacing(width, margin)
-                .expect("Valid candle dimensions")
-                .render(&[
-                    Candle::new(format!("{id}-mon"), "Monday", 3., 9., 1., 7.)
-                        .expect("Valid Monday prices"),
-                    Candle::new(format!("{id}-tue"), "Tuesday", 7., 8., 2., 4.)
-                        .expect("Valid Tuesday prices"),
-                    Candle::new(format!("{id}-wed"), "Wednesday", 4., 7., 3., 6.)
-                        .expect("Valid Wednesday prices"),
-                ])
-                .expect("Valid prices");
-            chart_card(key, sample)
-        })
-        .collect(),
-    );
+    let candles = chart_group("candles", price_charts::daily());
     let flows = annual_charts();
     foundation_ui_runtime::html! {
-        <Stack class="explorer-story-group" spacing="16">
-            {update}{stacked}{pies}{radars}{bars}{lines}{areas}{candles}{flows}
+        <Stack class="chart-families" spacing="16">
+            {stacked}{pies}
+            <Stack class="chart-rule"/>{radars}
+            <Stack class="chart-rule"/>{bars}
+            <Stack class="chart-rule"/>{lines}
+            <Stack class="chart-rule"/>{areas}
+            <Stack class="chart-rule"/>{candles}
+            <Stack class="chart-rule"/>{flows}
         </Stack>
     }
 }
 
-fn traffic_card(key: &str, title: &str, tuesday: u32) -> Html {
-    let id = format!("chart-{key}");
-    let mut chart = CartesianChart::new(
-        id.clone(),
-        title.to_owned(),
-        vec![
-            ChartCategory::new("mon", "Monday"),
-            ChartCategory::new("tue", "Tuesday"),
-            ChartCategory::new("wed", "Wednesday"),
-        ],
-    );
-    let current = ChartSeries::new(
-        format!("{id}-series"),
+fn visitors_card() -> Html {
+    #[derive(serde::Deserialize)]
+    struct Day {
+        date: String,
+        desktop: u32,
+        mobile: u32,
+    }
+
+    let days: Vec<Day> = serde_json::from_str(include_str!(
+        "../../../../../../.workbenches/foundation_ui_platforms/checks/desktop-chart-review/fixtures/daily-devices.json"
+    ))
+    .expect("Read daily visitor counts");
+    let dates = days
+        .iter()
+        .map(|day| ChartCategory::new(day.date.replace(' ', "-"), day.date.clone()))
+        .collect();
+    let desktop = ChartSeries::new(
+        "chart-area-stacked-series",
         "Desktop",
-        vec![4., f64::from(tuesday), 5.],
+        days.iter().map(|day| f64::from(day.desktop)).collect(),
     );
-    let mobile = ChartSeries::new(format!("{id}-mobile"), "Mobile", vec![3., 2., 4.]);
-    let sample = match key {
-        "area-stacked" => chart
-            .with_smoothing()
-            .with_gradient()
-            .area(&[current, mobile], true),
-        "stacked" => chart.stacked_bars(&[current, mobile]),
-        "line" => chart.with_smoothing().line(&[current], LineShape::Straight),
-        "line-linear" => chart.line(&[current], LineShape::Straight),
-        "line-step-after" => chart.line(&[current], LineShape::Stepped),
-        "line-dots" => chart.with_dots().line(&[current], LineShape::Straight),
-        _ => {
-            chart = match key {
-                "area" => chart.with_smoothing(),
-                "area-gradient" => chart.with_gradient(),
-                "area-in-progress" => chart.with_extent(0.6).expect("Partial week"),
-                "area-linear" => chart,
-                _ => unreachable!("Known traffic chart"),
-            };
-            chart.area(&[current], false)
-        }
+    let mobile = ChartSeries::new(
+        "chart-area-stacked-mobile",
+        "Mobile",
+        days.iter().map(|day| f64::from(day.mobile)).collect(),
+    );
+    // Both series measure visitors from zero even though the card name includes "stacked".
+    let visitors = CartesianChart::new("chart-area-stacked", "Visitors", dates)
+        .with_smoothing()
+        .with_full_width_area()
+        .with_line_frame(19. / 234., 231. / 234., 1. / 234.)
+        .expect("Use the area frame above the time labels")
+        .with_hover_points()
+        .with_area_palette(vec![0x3b82_f673, 0x1d4e_d873])
+        .area(&[desktop, mobile], false)
+        .expect("Draw daily visits for both devices");
+    let week = |slice: &[Day]| {
+        slice
+            .iter()
+            .map(|day| day.desktop + day.mobile)
+            .sum::<u32>()
     };
-    chart_card(key, sample.expect("Valid traffic series"))
-}
-
-fn pie_card<const N: usize>(key: &str, title: &str, values: [(&str, f64); N]) -> Html {
-    let id = format!("chart-{key}");
-    let mut chart = PieChart::new(id.clone(), title.to_owned());
-    if key != "pie" {
-        chart = chart.with_inner_radius(0.6).expect("Valid inner radius");
-    }
-    if key == "pie-pad-angle" {
-        chart = chart.with_pad_angle(0.055).expect("Valid angle");
-    }
-    if key == "pie-label" {
-        chart = chart.with_leaders();
-    }
-    let slices = values
-        .into_iter()
-        .enumerate()
-        .map(|(index, (label, value))| {
-            PieSlice::new(format!("{id}-{index}"), label.to_owned(), value)
-        })
-        .collect::<Vec<_>>();
-    chart_card(key, chart.render(&slices).expect("Positive pie shares"))
-}
-
-fn radar_card(key: &str, style: RadarStyle, tuesday: u32) -> Html {
-    let id = format!("chart-{key}");
-    let max = NonZeroU32::new(10).unwrap();
-    let radar = RadarChart::new(
-        id.clone(),
-        vec![
-            RadarAxis::new("mon", "Monday", [0., -1.], max).expect("Monday axis"),
-            RadarAxis::new("tue", "Tuesday", [0.86, 0.5], max).expect("Tuesday axis"),
-            RadarAxis::new("wed", "Wednesday", [-0.86, 0.5], max).expect("Wednesday axis"),
-        ],
+    let latest = days.len() - 7;
+    let previous = week(&days[latest - 7..latest]);
+    let drop = 100. * (1. - f64::from(week(&days[latest..])) / f64::from(previous));
+    let ticks = days.iter().skip(7).step_by(8).map(|day| day.date.clone());
+    chart_card::daily(
+        visitors,
+        ticks,
+        format!("Trending down by {drop:.1}% this week"),
+        format!(
+            "{}K visitors over the last three months",
+            (week(&days) + 500) / 1000
+        ),
     )
-    .with_style(style);
-    let multiple = key == "radar-multiple";
-    let name = if multiple {
-        "chart-week".to_owned()
-    } else {
-        format!("{id}-current")
-    };
-    let label = match key {
-        "radar-dots" => "Current week with points",
-        "radar-lines-only" => "Current week outline",
-        _ => "Current week",
-    };
-    let mut series = vec![RadarSeries::new(name, label, vec![4, tuesday, 5])];
-    if multiple {
-        series.push(RadarSeries::new("chart-prior", "Prior week", vec![7, 3, 8]));
-    }
-    chart_card(key, radar.render(&series))
 }
 
-fn bar_cards(tuesday: u32, signed: Html) -> Html {
-    use BarFill::{Diagonal, Gradient, PerBar, Solid};
-    use BarOrigin::{Bottom, Left, Right, Top};
-    let bar = |key: &str, title: &str, origin, fill| {
-        let id = format!("chart-{key}");
-        let sign = if key == "bar-negative" { -1 } else { 1 };
-        let sample = BarChart::new(id.clone(), format!("{id}-summary"), title.to_owned())
-            .with_style(origin, fill, key == "bar-rounded")
-            .render(&[
-                BarValue::new(format!("{id}-mon"), "Monday", sign * 4),
-                BarValue::new(format!("{id}-tue"), "Tuesday", sign * i64::from(tuesday)),
-                BarValue::new(format!("{id}-wed"), "Wednesday", sign * 5),
-            ]);
-        chart_card(key, sample)
-    };
+fn bar_cards() -> Html {
     chart_group(
         "bar",
         vec![
-            bar("bar", "Daily visits", Left, Solid),
-            chart_card("signed", signed),
-            traffic_card("stacked", "Stacked visits", tuesday),
-            bar("bar-rounded", "Rounded bars", Bottom, Solid),
-            bar("bar-bottom", "Bottom aligned", Bottom, Solid),
-            bar("bar-top", "Top aligned", Top, Solid),
-            bar("bar-left", "Left aligned", Left, Solid),
-            bar("bar-right", "Right aligned", Right, Solid),
-            bar("bar-negative", "Negative adjustments", Left, Solid),
-            bar("bar-gradient-bottom", "Bottom gradient", Bottom, Gradient),
-            bar("bar-gradient-top", "Top gradient", Top, Gradient),
-            bar("bar-gradient-left", "Left gradient", Left, Gradient),
-            bar("bar-gradient-right", "Right gradient", Right, Gradient),
-            bar(
-                "bar-gradient-per-bar",
-                "Individual gradients",
-                Bottom,
-                PerBar,
-            ),
-            bar(
-                "bar-gradient-diagonal",
-                "Diagonal gradient",
-                Bottom,
-                Diagonal,
-            ),
+            chart_replay::monthly("bar"),
+            solid_bars::regions(),
+            chart_replay::devices(),
+            chart_replay::monthly("bar-rounded"),
+            solid_bars::monthly(false),
+            solid_bars::monthly(true),
+            solid_bars::products(),
+            solid_bars::pages(),
+            chart_replay::monthly("bar-negative"),
+            solid_bars::downloads(),
+            solid_bars::refunds(),
+            solid_bars::shaded_pages(),
+            solid_bars::shaded_products(),
+            solid_bars::sessions(),
+            solid_bars::orders(),
         ],
     )
+}
+
+#[derive(serde::Deserialize)]
+struct IncomeNode {
+    growth: String,
+    color: String,
+    key: String,
+    name: String,
+    value: String,
+}
+
+impl IncomeNode {
+    fn labels(&self, id: &str, separator: &str, changes: bool) -> Vec<Html> {
+        let billions = self.value.parse::<f64>().expect("Numeric node amount") / 1_000_000_000.;
+        let reading = format!("{}{separator}${billions:.2}B", self.name);
+        let amount = format!("${billions:.2}B");
+        let tooltip = foundation_ui_runtime::html! {<Text id={format!("{id}-{}-tooltip",self.key)}>{reading}</Text>};
+        let value = foundation_ui_runtime::html! {<Text id={format!("{id}-{}-amount",self.key)}>{amount}</Text>};
+        let mut lines = vec![tooltip, value];
+        if changes && !self.growth.is_empty() {
+            let growth = self.growth.parse::<f64>().expect("Numeric annual change");
+            let arrow = if growth >= 0. { "▲" } else { "▼" };
+            let text = format!("{arrow} {growth:+.2}%");
+            lines.push(foundation_ui_runtime::html! {<Text id={format!("{id}-{}-change",self.key)}>{text}</Text>});
+        }
+        lines
+    }
 }
 
 fn annual_charts() -> Html {
@@ -1172,13 +1168,8 @@ fn annual_charts() -> Html {
         report: String,
         period: String,
         currency: String,
-        nodes: Vec<Node>,
+        nodes: Vec<IncomeNode>,
         links: Vec<Link>,
-    }
-    #[derive(serde::Deserialize)]
-    struct Node {
-        key: String,
-        name: String,
     }
     #[derive(serde::Deserialize)]
     struct Link {
@@ -1190,7 +1181,7 @@ fn annual_charts() -> Html {
     let cards = reports
         .list
         .into_iter()
-        .map(|report| {
+        .map(|mut report| {
             let key = match report.fiscal_year {
                 2025 => "flows",
                 2024 => "flows-2024",
@@ -1201,10 +1192,35 @@ fn annual_charts() -> Html {
                 "{} ({}) · {}",
                 report.report, report.period, report.currency
             );
+            let separator = if report.fiscal_year == 2025 {
+                " "
+            } else {
+                "\n"
+            };
+            let tooltips = report
+                .nodes
+                .iter()
+                .flat_map(|node| node.labels(&id, separator, report.fiscal_year == 2025))
+                .collect::<Vec<_>>();
+            // The reference puts selling expenses above tax in the final column.
+            // Keep the original links and their keyboard sequence.
+            report.nodes.sort_by_key(|node| match node.key.as_str() {
+                "ni" => 1,
+                "sga" => 2,
+                "inc_tax" => 3,
+                "rd_exp" => 4,
+                "other_f42" => 5,
+                _ => 0,
+            });
             let nodes = report
                 .nodes
                 .into_iter()
-                .map(|node| SankeyNode::new(format!("{id}-{}", node.key), node.name))
+                .map(|node| {
+                    let ink = u32::from_str_radix(node.color.trim_start_matches('#'), 16)
+                        .expect("Read the node color");
+                    SankeyNode::new(format!("{id}-{}", node.key), node.name)
+                        .with_color((ink << 8) | 255)
+                })
                 .collect::<Vec<_>>();
             let links = report
                 .links
@@ -1219,18 +1235,18 @@ fn annual_charts() -> Html {
                     )
                 })
                 .collect::<Vec<_>>();
-            chart_card(
-                key,
-                SankeyChart::new(id, title)
-                    .render(&nodes, &links)
-                    .expect("Valid annual income data"),
-            )
+            let mut sample = SankeyChart::new(id, title)
+                .with_caption_layout(264., if report.fiscal_year == 2025 { 3 } else { 2 })
+                .render(&nodes, &links)
+                .expect("Valid annual income data");
+            sample.children.extend(tooltips);
+            chart_card(key, sample, None)
         })
         .collect();
     chart_group("flows", cards)
 }
 
-fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let sample = DescriptionList::new("description-list-sample", NonZeroUsize::new(3).unwrap())
         .with_appearance(state.description_vertical, state.description_bordered)
         .render(&[
@@ -1255,14 +1271,17 @@ fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> H
         "vertical",
         foundation_i18n::text!(ctx, "Vertical"),
     );
-    let bordered = detail.then(|| {
-        b::<SERVER>(
-            "DescriptionList",
-            "bordered",
-            foundation_i18n::text!(ctx, "Bordered"),
-        )
-    });
-    foundation_ui_runtime::html! { <Stack spacing="8">{sample}<Stack axis="horizontal" spacing="8">{vertical}{bordered}</Stack></Stack> }
+    let bordered = b::<SERVER>(
+        "DescriptionList",
+        "bordered",
+        foundation_i18n::text!(ctx, "Bordered"),
+    );
+    let reset = b::<SERVER>(
+        "DescriptionList",
+        "reset",
+        foundation_i18n::text!(ctx, "Reset"),
+    );
+    foundation_ui_runtime::html! {<Stack spacing="8">{sample}<Stack axis="horizontal" class="example-wrap" spacing="8">{vertical}{bordered}{reset}</Stack></Stack>}
 }
 
 fn pin_glyph() -> Html {
@@ -1385,7 +1404,7 @@ pub(super) const PANELS: &[Panel] = &[
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Keep the Inbox command while its unread count changes."
+                "A red dot that indicates the number of unread messages."
             )
         },
         "visual-next-image",
@@ -1398,7 +1417,7 @@ pub(super) const PANELS: &[Panel] = &[
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Move through three named charts with buttons and keyboard controls."
+                "A carousel for browsing a set of related items with keyboard and pointer navigation."
             )
         },
         "visual-next-image",
@@ -1416,12 +1435,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "DescriptionList",
         |ctx| foundation_i18n::text!(ctx, "DescriptionList"),
-        |ctx| {
-            foundation_i18n::text!(
-                ctx,
-                "Change the layout while the description pairs keep their order."
-            )
-        },
+        |ctx| foundation_i18n::text!(ctx, "Present labels and values in a structured summary."),
         "visual-description",
         Category::Visuals,
         [render::<false>, render::<true>],
@@ -1470,165 +1484,21 @@ pub(super) const PANELS: &[Panel] = &[
     ),
 ];
 
-fn symbol_path(symbol: BadgeSymbol) -> (&'static str, u32, &'static [[f32; 2]]) {
-    use BadgeSymbol::{Asterisk, Bell, Check, Inbox, Star, Sun};
-    match symbol {
-        Bell => (
-            "Bell",
-            0x5276_B8FF,
-            &[
-                [0.15, 0.72],
-                [0.24, 0.56],
-                [0.27, 0.3],
-                [0.36, 0.18],
-                [0.5, 0.12],
-                [0.64, 0.18],
-                [0.73, 0.3],
-                [0.76, 0.56],
-                [0.85, 0.72],
-                [0.15, 0.72],
-                [0.4, 0.72],
-                [0.5, 0.88],
-                [0.6, 0.72],
-            ],
-        ),
-        Inbox => (
-            "Inbox tray",
-            0x5276_B8FF,
-            &[
-                [0.1, 0.63],
-                [0.25, 0.2],
-                [0.75, 0.2],
-                [0.9, 0.63],
-                [0.9, 0.84],
-                [0.1, 0.84],
-                [0.1, 0.63],
-                [0.36, 0.63],
-                [0.42, 0.71],
-                [0.58, 0.71],
-                [0.64, 0.63],
-                [0.9, 0.63],
-            ],
-        ),
-        Check => ("", 0xFFFF_FFFF, &[[0.1, 0.48], [0.36, 0.75], [0.89, 0.2]]),
-        Star => (
-            "",
-            0x4630_00FF,
-            &[
-                [0.5, 0.05],
-                [0.63, 0.34],
-                [0.96, 0.37],
-                [0.72, 0.59],
-                [0.79, 0.92],
-                [0.5, 0.75],
-                [0.21, 0.92],
-                [0.28, 0.59],
-                [0.04, 0.37],
-                [0.37, 0.34],
-                [0.5, 0.05],
-            ],
-        ),
-        Asterisk => (
-            "",
-            0xFFFF_FFFF,
-            &[
-                [0.5, 0.05],
-                [0.5, 0.95],
-                [0.5, 0.5],
-                [0.1, 0.27],
-                [0.9, 0.73],
-                [0.5, 0.5],
-                [0.1, 0.73],
-                [0.9, 0.27],
-            ],
-        ),
-        Sun => (
-            "",
-            0xFFFF_FFFF,
-            &[
-                [0.5, 0.04],
-                [0.61, 0.24],
-                [0.83, 0.17],
-                [0.76, 0.39],
-                [0.96, 0.5],
-                [0.76, 0.61],
-                [0.83, 0.83],
-                [0.61, 0.76],
-                [0.5, 0.96],
-                [0.39, 0.76],
-                [0.17, 0.83],
-                [0.24, 0.61],
-                [0.04, 0.5],
-                [0.24, 0.39],
-                [0.17, 0.17],
-                [0.39, 0.24],
-                [0.5, 0.04],
-            ],
-        ),
-    }
-}
-
 fn pie_charts() -> Html {
-    chart_group(
-        "pie",
-        vec![
-            pie_card(
-                "pie",
-                "Traffic Sources",
-                [
-                    ("Direct", 28.),
-                    ("Organic Search", 42.),
-                    ("Social", 12.),
-                    ("Referral", 10.),
-                    ("Email", 8.),
-                ],
-            ),
-            pie_card(
-                "pie-donut",
-                "Browser Share",
-                [
-                    ("Chrome", 63.),
-                    ("Safari", 19.),
-                    ("Edge", 9.),
-                    ("Firefox", 6.),
-                    ("Other", 3.),
-                ],
-            ),
-            pie_card(
-                "pie-pad-angle",
-                "Plan Mix",
-                [
-                    ("Free", 66.),
-                    ("Starter", 19.),
-                    ("Pro", 11.),
-                    ("Enterprise", 4.),
-                ],
-            ),
-            pie_card(
-                "pie-label",
-                "Revenue by Region",
-                [
-                    ("N. America", 38.),
-                    ("Europe", 27.),
-                    ("APAC", 20.),
-                    ("LatAm", 10.),
-                    ("Middle East", 5.),
-                ],
-            ),
-        ],
-    )
+    chart_group("pie", round_charts::cards())
 }
 
 fn notification_badges(size: BadgeSize) -> (Html, Html) {
     use BadgeColor::Red;
-    use BadgeSymbol::{Bell, Inbox};
     let indicator = |id: &'static str, label: &'static str, color| {
         Badge::new(id, label).with_size(size).with_color(color)
     };
     let bell = indicator("badge-bell-count", "3 notifications", Red)
-        .render(badge_symbol("badge-bell", Bell, size), badge_count(3));
-    let inbox = indicator("badge-inbox-count", "103 inbox messages", Red)
-        .render(badge_symbol("badge-inbox", Inbox, size), badge_count(103));
+        .render(notification_icon("bell", "Bell", size), badge_count(3));
+    let inbox = indicator("badge-inbox-count", "103 inbox messages", Red).render(
+        notification_icon("inbox", "Inbox tray", size),
+        badge_count(103),
+    );
 
     (bell, inbox)
 }

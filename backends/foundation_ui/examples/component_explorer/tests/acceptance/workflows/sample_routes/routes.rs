@@ -1,0 +1,120 @@
+//! Visit multiple examples without restarting the gallery.
+use super::{
+    dsl::SampleSteps,
+    protocol::{Target, Visual, VisualRoutes},
+};
+pub(crate) async fn visuals(mut gallery: SampleSteps<'_, impl VisualRoutes>) {
+    gallery.given_i_browse_components().await;
+    gallery.when_i_select_visuals().await;
+    gallery.when_i_use_the_example(Visual::Avatar).await;
+    gallery.then_focus_returns_to(Target::Avatar);
+    gallery.when_i_use_the_example(Visual::Badge).await;
+    gallery.then_focus_returns_to(Target::Badge);
+    gallery.when_i_use_the_example(Visual::Carousel).await;
+    gallery.then_focus_returns_to(Target::Carousel);
+    gallery.when_i_use_the_example(Visual::Chart).await;
+    gallery.then_focus_returns_to(Target::Chart);
+    gallery
+        .when_i_use_the_example(Visual::DescriptionList)
+        .await;
+    gallery.then_focus_returns_to(Target::DescriptionList);
+    gallery.when_i_use_the_example(Visual::Icon).await;
+    gallery.then_focus_returns_to(Target::Icon);
+    gallery.when_i_use_the_example(Visual::Image).await;
+    gallery.then_focus_returns_to(Target::Image);
+    gallery.when_i_use_the_example(Visual::Marker).await;
+    gallery.then_focus_returns_to(Target::Marker);
+    gallery.when_i_use_the_example(Visual::Tag).await;
+    gallery.then_focus_returns_to(Target::Tag);
+}
+pub(crate) async fn siblings(mut gallery: SampleSteps<'_, impl VisualRoutes>) {
+    gallery.given_i_browse_components().await;
+    gallery.when_i_find_chart().await;
+    gallery.then_tuesday_has_seven_visits();
+    gallery.when_i_update_visits().await;
+    gallery.then_tuesday_has_nine_visits();
+    gallery.when_i_open(Target::Chart).await;
+    gallery.then_the_chart_is_read_only();
+    gallery.when_i_return_to_components().await;
+    gallery.when_i_find_carousel().await;
+    gallery.then_visits_is_the_first_image();
+    gallery.when_i_advance_the_preview().await;
+    gallery.then_i_see_trend();
+    gallery.when_i_reverse_the_preview().await;
+    gallery.then_i_see_visits();
+    gallery.when_i_open(Target::Carousel).await;
+    gallery.then_the_horizontal_carousel_appears();
+    gallery.when_i_return_to_components().await;
+    gallery.when_i_try_the_closed_workspace().await;
+    gallery.then_the_inner_control_is_unavailable();
+    gallery.when_i_expand_both_controls().await;
+    gallery.then_the_inner_content_appears();
+    gallery.when_i_close_the_outer_control().await;
+    gallery.then_the_inner_control_is_unavailable();
+    gallery.when_i_open(Target::Collapsible).await;
+    gallery.then_the_order_appears();
+    gallery.when_i_return_to_components().await;
+    gallery.when_i_open(Target::Shell).await;
+    gallery.when_i_choose_events().await;
+    gallery.then_events_replaces_activity();
+    gallery.when_i_reselect_events().await;
+    gallery.then_only_events_remains_after_one_change();
+}
+
+use super::protocol::{NavigationExample, NavigationRoutes};
+pub(crate) async fn navigation(mut gallery: SampleSteps<'_, impl NavigationRoutes>) {
+    gallery.given_i_browse_components().await;
+    gallery.when_i_select_navigation().await;
+    gallery
+        .when_i_use_navigation(NavigationExample::Accordion)
+        .await;
+    gallery.then_focus_returns_to(Target::Accordion);
+    gallery
+        .when_i_use_navigation(NavigationExample::Breadcrumb)
+        .await;
+    gallery.then_focus_returns_to(Target::Breadcrumb);
+    gallery
+        .when_i_use_navigation(NavigationExample::Collapsible)
+        .await;
+    gallery.then_focus_returns_to(Target::Collapsible);
+    gallery.when_i_use_navigation(NavigationExample::Dock).await;
+    gallery.then_focus_returns_to(Target::Dock);
+    gallery
+        .when_i_use_navigation(NavigationExample::GridLayout)
+        .await;
+    gallery.then_focus_returns_to(Target::GridLayout);
+    gallery
+        .when_i_use_navigation(NavigationExample::GroupBox)
+        .await;
+    gallery.then_focus_returns_to(Target::GroupBox);
+    gallery
+        .when_i_use_navigation(NavigationExample::Resizable)
+        .await;
+    gallery.then_focus_returns_to(Target::Resizable);
+    gallery
+        .when_i_use_navigation(NavigationExample::Separator)
+        .await;
+    gallery.then_focus_returns_to(Target::Separator);
+    gallery
+        .when_i_use_navigation(NavigationExample::Shell)
+        .await;
+    gallery.then_focus_returns_to(Target::Shell);
+    gallery
+        .when_i_use_navigation(NavigationExample::Sidebar)
+        .await;
+    gallery.then_focus_returns_to(Target::Sidebar);
+    gallery
+        .when_i_use_navigation(NavigationExample::StatusBar)
+        .await;
+    gallery.then_focus_returns_to(Target::StatusBar);
+    gallery.when_i_use_navigation(NavigationExample::Tabs).await;
+    gallery.then_focus_returns_to(Target::Tabs);
+    gallery
+        .when_i_use_navigation(NavigationExample::Welcome)
+        .await;
+    gallery.then_focus_returns_to(Target::Welcome);
+    gallery
+        .when_i_use_navigation(NavigationExample::RevealTabFocus)
+        .await;
+    gallery.then_focus_returns_to(Target::RevealTabFocus);
+}

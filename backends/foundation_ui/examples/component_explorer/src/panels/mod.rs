@@ -33,6 +33,7 @@ mod settings_samples;
 mod switch;
 mod tabs;
 mod visual_information;
+pub(super) use visual_information::chart_toolbar;
 
 pub use reference::REFERENCE_PANELS;
 
@@ -150,7 +151,10 @@ impl Panel {
             Sample::Checkbox => foundation_i18n::text!(ctx, "Select one file or the entire group."),
             Sample::Switch => foundation_i18n::text!(ctx, "Turn a preference on or off."),
             Sample::Button => {
-                foundation_i18n::text!(ctx, "Run a named action with a clear result.")
+                foundation_i18n::text!(
+                    ctx,
+                    "Displays a button or a component that looks like a button."
+                )
             }
             Sample::Input => {
                 foundation_i18n::text!(ctx, "Enter a value and keep the draft in view.")
@@ -292,9 +296,8 @@ pub(super) fn preview<const SERVER: bool>(
     };
     match panel.sample {
         Sample::Checkbox => {
-            view.children.truncate(3);
             if surface == MountSurface::Native {
-                for row in &mut view.children {
+                for row in view.children.iter_mut().take(3) {
                     row.children.reverse();
                     row.attributes
                         .push(("class".into(), "explorer-preview-checkbox-row".into()));

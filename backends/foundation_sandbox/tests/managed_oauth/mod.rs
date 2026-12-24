@@ -51,6 +51,7 @@ struct Authority {
     owner_session: bool,
     challenge: Mutex<Option<String>>,
     writes: Mutex<Vec<String>>,
+    challenge_responses: Mutex<std::collections::VecDeque<Status>>,
 }
 
 #[async_trait::async_trait]
@@ -63,6 +64,13 @@ impl HttpClient for Authority {
         let mut headers = SimpleHeaders::new();
         if url == ENDPOINT {
             assert_eq!(request.method.to_string(), "HEAD");
+            if let Some(status) = self.challenge_responses.lock().unwrap().pop_front() {
+                return Ok(SimpleResponse::new(
+                    status,
+                    headers,
+                    SendSafeBody::Bytes(vec![]),
+                ));
+            }
             headers.insert(SimpleHeader::WWW_AUTHENTICATE, vec![
                 r#"Bearer resource_metadata="https://alice.example/.well-known/cloudflare-access-protected-resource/""#.to_owned(),
             ]);
@@ -274,6 +282,96 @@ fn managed_access_uses_an_injected_browser_and_rotates_the_grant() {
             *authority.writes.lock().unwrap(),
             ["authorization_code", "refresh_token", "refresh_token"]
         );
+    });
+}
+
+#[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+#[test]
+fn fresh_protected_provisioning_waits_for_verified_access_discovery() {
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::time::Duration;
+
+    futures::executor::block_on(async {
+        let ctx = Ctx::host();
+        let redirect = Url::parse("https://client.example/callback").unwrap();
+        let limits = SandboxLimits::default().with_start_retry_backoff(Duration::from_millis(1));
+        let authority = Arc::new(Authority {
+            challenge_responses: Mutex::new([Status::NotFound, Status::NotFound].into()),
+            ..Authority::default()
+        });
+        let client =
+            AccessClient::new(authority.clone(), 16 * 1024).with_protected_provisioning(&limits);
+        let grant = client
+            .authorize(
+                &ctx,
+                ENDPOINT,
+                redirect.clone(),
+                &Browser(authority.clone()),
+            )
+            .await
+            .unwrap();
+        assert_eq!(grant.access().expose(), "oauth:first");
+        assert_eq!(*authority.writes.lock().unwrap(), ["authorization_code"]);
+
+        for (status, provisioning) in [(Status::NotFound, false), (Status::Forbidden, true)] {
+            let authority = Arc::new(Authority {
+                challenge_responses: Mutex::new([status, Status::NotFound].into()),
+                ..Authority::default()
+            });
+            let client = AccessClient::new(authority.clone(), 16 * 1024);
+            let client = if provisioning {
+                client.with_protected_provisioning(&limits)
+            } else {
+                client
+            };
+            assert!(matches!(
+                client.begin(&ctx, ENDPOINT, redirect.clone()).await,
+                Err(AccessOAuthError::MissingChallenge)
+            ));
+            assert_eq!(authority.challenge_responses.lock().unwrap().len(), 1);
+            assert!(authority.writes.lock().unwrap().is_empty());
+        }
+    });
+}
+
+#[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+#[test]
+fn fresh_protected_provisioning_stops_on_deadline_and_disables_zero_delay_retry() {
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::time::Duration;
+
+    futures::executor::block_on(async {
+        let ctx = Ctx::host();
+        let redirect = Url::parse("https://client.example/callback").unwrap();
+        for backoff in [Duration::from_secs(1), Duration::ZERO] {
+            let limits = SandboxLimits::default()
+                .with_boot_timeout(Duration::from_millis(200))
+                .with_start_retry_backoff(backoff);
+            let authority = Arc::new(Authority {
+                challenge_responses: Mutex::new([Status::NotFound, Status::NotFound].into()),
+                ..Authority::default()
+            });
+            let client = AccessClient::new(authority.clone(), 16 * 1024)
+                .with_protected_provisioning(&limits);
+            assert!(matches!(
+                client
+                    .authorize(
+                        &ctx,
+                        ENDPOINT,
+                        redirect.clone(),
+                        &Browser(authority.clone())
+                    )
+                    .await,
+                Err(AccessOAuthError::MissingChallenge)
+            ));
+            assert_eq!(
+                authority.challenge_responses.lock().unwrap().len(),
+                1,
+                "after the deadline or with zero backoff, the client must not send another request"
+            );
+            assert!(authority.challenge.lock().unwrap().is_none());
+            assert!(authority.writes.lock().unwrap().is_empty());
+        }
     });
 }
 

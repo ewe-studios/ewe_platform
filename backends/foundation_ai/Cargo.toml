@@ -51,7 +51,7 @@ futures-lite = "2"
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_tasks = { workspace = true }
 foundation_auth = { path = "../foundation_auth", version = "0.0.20", features = ["secret"], default-features = false }
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
 # vfs-search-fff (F18): the real fff search engine for native search_file, via
 # the CascadingVfsSearcher (fff → CLI rg/grep → in-code VFS walk fallback).
 foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.19", default-features = false, features = ["vfs", "vfs-search", "vfs-search-fff"] }
@@ -59,7 +59,7 @@ foundation_deployment_huggingface = { path = "../foundation_deployment_huggingfa
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_auth = { path = "../foundation_auth", version = "0.0.20", features = ["wasm"], default-features = false }
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["wasm-fetch"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, features = ["wasm-fetch"] }
 # VFS traits + in-code searcher only (`vfs` + `vfs-search`, no `vfs-search-fff`:
 # the fff engine and the CLI rg/grep cascade are native-only, already
 # cfg(not(target_family = "wasm"))-gated in foundation_nativeapis).
@@ -93,7 +93,7 @@ optional = true
 # Chat-template rendering for the candle backend (spec-60/S5). Same version as
 # foundation_packager, which already uses it.
 [dependencies.minijinja]
-version = "2.0"
+workspace = true
 optional = true
 
 # Candle with Metal — Apple only. Optional so it is only pulled in with the

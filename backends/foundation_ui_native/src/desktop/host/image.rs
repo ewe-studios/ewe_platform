@@ -6,7 +6,7 @@ use gpui::{
     Stateful, StatefulInteractiveElement, Styled, StyledImage,
 };
 
-use super::{find_node_id, image_path, style, DesktopNode, Surface};
+use super::{find_node_id, style, DesktopNode, Surface};
 
 #[cfg(feature = "desktop-headless-tests")]
 pub(super) type ObservedFallbacks =
@@ -20,7 +20,11 @@ pub(super) fn render(
     reduced: bool,
 ) -> AnyElement {
     let mut image = style::apply(view.role(Role::Image), node, &surface.utilities, viewport);
-    if let Some(label) = node.label() {
+    if has_class(node, "breadcrumb-separator") || has_class(node, "decorative-icon") {
+        image = image
+            .flex_shrink_0()
+            .a11y_synthetic_children(|builder| builder.parent_node().set_hidden());
+    } else if let Some(label) = node.label() {
         image = image.aria_label(label.to_owned());
     }
     let avatar = has_class(node, "avatar");
@@ -39,7 +43,11 @@ pub(super) fn render(
         #[cfg(feature = "desktop-headless-tests")]
         observed: surface.image_fallbacks.clone(),
     };
-    if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
+    if let Some(path) = surface
+        .clipboard
+        .source(node)
+        .and_then(|source| surface.image_paths.as_ref()?(source))
+    {
         if let Some(icon) = tinted_icon(&path, node, surface, viewport.dark, reduced) {
             return image.child(icon).into_any_element();
         }
@@ -188,15 +196,16 @@ fn tinted_icon(
             };
             if !reduced && has_class(node, "spinner-ring") {
                 use gpui::AnimationExt as _;
-                let icon = glyph.with_animation(
-                    ("spinner-ring", node.id() as usize),
-                    gpui::Animation::new(std::time::Duration::from_millis(800)).repeat(),
-                    |glyph, t| {
+                let mut spin = gpui::Animation::new(std::time::Duration::from_millis(800)).repeat();
+                if has_class(node, "spinner-eased") {
+                    spin = spin.with_easing(gpui::ease_in_out);
+                }
+                let icon =
+                    glyph.with_animation(("spinner-ring", node.id() as usize), spin, |glyph, t| {
                         glyph.with_transformation(gpui::Transformation::rotate(gpui::Radians(
                             t * std::f32::consts::TAU,
                         )))
-                    },
-                );
+                    });
                 return Some(icon.into_any_element());
             }
             return Some(glyph.into_any_element());

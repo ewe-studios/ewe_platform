@@ -1,6 +1,7 @@
 //! Demonstrate desktop workspace controls with independent named state.
 
 mod accordion;
+mod disclosure;
 
 use std::num::NonZeroUsize;
 
@@ -43,7 +44,9 @@ use crate::document::{input_error, with_state, Document};
 )]
 pub(super) struct State {
     accordion: accordion::Gallery,
-    breadcrumb_documents: bool,
+    disclosures: disclosure::Gallery,
+    preview_documents: bool,
+    breadcrumb_selection: Option<Selection>,
     outer_open: bool,
     inner_open: bool,
     dock: DockLayout,
@@ -69,7 +72,9 @@ impl Default for State {
     fn default() -> Self {
         Self {
             accordion: accordion::Gallery::default(),
-            breadcrumb_documents: false,
+            disclosures: disclosure::Gallery::default(),
+            preview_documents: false,
+            breadcrumb_selection: None,
             outer_open: false,
             inner_open: false,
             dock: dock_layout(),
@@ -115,6 +120,13 @@ fn grid_layout() -> GridLayout {
 
 struct Navigation;
 
+#[derive(Debug)]
+enum Selection {
+    Documents,
+    Projects,
+    Current,
+}
+
 impl Family for Navigation {
     const ACTION: &'static str = "change_explorer_navigation_sample";
 
@@ -123,17 +135,33 @@ impl Family for Navigation {
         key: &str,
         command: &str,
     ) -> Result<Update, ErrorTrace<ActionError>> {
+        if key == "Breadcrumb" {
+            let site = Site::for_panel(doc, key)?;
+            let state = &mut doc.panel_state.navigation;
+            match (site, command) {
+                (Site::Preview, "documents") => state.preview_documents = true,
+                (Site::Preview, "home") => state.preview_documents = false,
+                (Site::Detail, "documents") => {
+                    state.breadcrumb_selection = Some(Selection::Documents);
+                }
+                (Site::Detail, "projects") => {
+                    state.breadcrumb_selection = Some(Selection::Projects);
+                }
+                (Site::Detail, "current") => state.breadcrumb_selection = Some(Selection::Current),
+                _ => return Err(input_error("Choose a link on the visible path")),
+            }
+            return Ok(Update::Replace);
+        }
         let state = &mut doc.panel_state.navigation;
         match (key, command) {
             ("Accordion", command) => state.accordion.change(command)?,
-            ("Breadcrumb", "documents") => state.breadcrumb_documents = true,
-            ("Breadcrumb", "home" | "reset") => state.breadcrumb_documents = false,
             ("Collapsible", "outer") => state.outer_open = !state.outer_open,
             ("Collapsible", "inner") => state.inner_open = !state.inner_open,
             ("Collapsible", "reset") => {
                 state.outer_open = false;
                 state.inner_open = false;
             }
+            ("Collapsible", command) => state.disclosures.toggle(command)?,
             ("Dock", "bottom") => {
                 let open = state.dock.group("bottom").is_some_and(DockGroup::is_open);
                 state.dock.set_open("bottom", !open);
@@ -227,7 +255,13 @@ fn render<const SERVER: bool>(
     let detail = matches!(site, Site::Detail);
     let demo = match key {
         "Accordion" => return state.accordion.render::<SERVER>(detail, surface),
-        "Breadcrumb" => breadcrumb::<SERVER>(state, ctx, doc.locale().direction() == "rtl"),
+        "Breadcrumb" if detail => {
+            return breadcrumb_gallery::<SERVER>(state, ctx, doc.locale().direction() == "rtl")
+        }
+        "Breadcrumb" => breadcrumb_preview::<SERVER>(state, ctx, doc.locale().direction() == "rtl"),
+        "Collapsible" if detail && surface == MountSurface::Native => {
+            return state.disclosures.render::<SERVER>()
+        }
         "Collapsible" => collapsible::<SERVER>(state, ctx),
         "Dock" => dock::<SERVER>(state, ctx, detail),
         "GridLayout" => grid::<SERVER>(state, ctx, detail),
@@ -241,7 +275,8 @@ fn render<const SERVER: bool>(
         "RevealTabFocus" => reveal::<SERVER>(state, detail),
         _ => unreachable!("An active navigation panel has a registered renderer"),
     };
-    let reset = detail.then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
+    let reset = (detail || key == "Collapsible")
+        .then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
     let id = sample_actions::name(key, "demo");
     foundation_ui_runtime::html! { <Stack id={id} spacing="8">{demo}{reset}</Stack> }
 }
@@ -259,7 +294,60 @@ fn toggle<const SERVER: bool>(name: &'static str, label: &'static str, checked: 
     })
 }
 
-fn breadcrumb<const SERVER: bool>(state: &State, ctx: &Ctx, rtl: bool) -> Html {
+fn breadcrumb_gallery<const SERVER: bool>(state: &State, ctx: &Ctx, rtl: bool) -> Html {
+    let path = |id| {
+        Breadcrumb::new(id, rtl).with_chevrons(
+            "/explorer-media/chevron-left.svg",
+            "/explorer-media/chevron-right.svg",
+        )
+    };
+    let home = foundation_i18n::text!(ctx, "Home");
+    let documents = foundation_i18n::text!(ctx, "Documents");
+    let projects = foundation_i18n::text!(ctx, "Projects");
+    let current = foundation_i18n::text!(ctx, "Current");
+    let plain = path("breadcrumb-default").render(&[
+        BreadcrumbItem::Location("breadcrumb-default-home".into(), home.clone().into()),
+        BreadcrumbItem::Location(
+            "breadcrumb-default-documents".into(),
+            documents.clone().into(),
+        ),
+        BreadcrumbItem::Location(
+            "breadcrumb-default-projects".into(),
+            projects.clone().into(),
+        ),
+    ]);
+    let report = state.breadcrumb_selection.as_ref().map(|selection| {
+        let selection = match selection {
+            Selection::Documents => &documents,
+            Selection::Projects => &projects,
+            Selection::Current => &current,
+        };
+        let text = foundation_i18n::text!(ctx, "Selected: {selection}", selection = selection);
+        foundation_ui_runtime::html! {<Text id="breadcrumb-result" class="breadcrumb-report">{text}</Text>}
+    });
+    let interactive = path("breadcrumb-interactive").render(&[
+        BreadcrumbItem::Location("breadcrumb-home".into(), home.into()),
+        BreadcrumbItem::Route(button::<SERVER>("Breadcrumb", "documents", documents), true),
+        BreadcrumbItem::Route(button::<SERVER>("Breadcrumb", "projects", projects), true),
+        BreadcrumbItem::Route(button::<SERVER>("Breadcrumb", "current", current), true),
+    ]);
+    foundation_ui_runtime::html! {
+        <Stack id="breadcrumb-demo" class="example-block" spacing="48">
+            <Stack class="example-block" spacing="0">
+                <Text id="breadcrumb-default-title" class="att-heading">Default</Text>
+                <Text id="breadcrumb-default-description" class="att-caption">Shows the current location in a hierarchy.</Text>
+                <Stack id="breadcrumb-default-frame" class="att-frame" align="center">{plain}</Stack>
+            </Stack>
+            <Stack class="example-block" spacing="0">
+                <Text id="breadcrumb-interactive-title" class="att-heading">Interactive</Text>
+                <Text id="breadcrumb-interactive-description" class="att-caption">Earlier levels can respond to navigation clicks.</Text>
+                <Stack id="breadcrumb-interactive-frame" class="att-frame" spacing="16" align="center">{interactive}{report}</Stack>
+            </Stack>
+        </Stack>
+    }
+}
+
+fn breadcrumb_preview<const SERVER: bool>(state: &State, ctx: &Ctx, rtl: bool) -> Html {
     let sample = Breadcrumb::new("breadcrumb-sample", rtl).render(&[
         BreadcrumbItem::Route(
             button::<SERVER>("Breadcrumb", "home", foundation_i18n::text!(ctx, "Home")),
@@ -275,7 +363,7 @@ fn breadcrumb<const SERVER: bool>(state: &State, ctx: &Ctx, rtl: bool) -> Html {
         ),
         BreadcrumbItem::Location("breadcrumb-current".into(), "Report".into()),
     ]);
-    let status = if state.breadcrumb_documents {
+    let status = if state.preview_documents {
         "Selected: Documents"
     } else {
         "Selected: Home"
@@ -1208,7 +1296,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Breadcrumb",
         |ctx| foundation_i18n::text!(ctx, "Breadcrumb"),
-        |ctx| foundation_i18n::text!(ctx, "Follow a named route and read the current location."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "A breadcrumb navigation element that shows the current location in a hierarchy."
+            )
+        },
         "workspace-return",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1216,12 +1309,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Collapsible",
         |ctx| foundation_i18n::text!(ctx, "Collapsible"),
-        |ctx| {
-            foundation_i18n::text!(
-                ctx,
-                "Open nested details and hide them when the workspace closes."
-            )
-        },
+        |ctx| foundation_i18n::text!(ctx, "An interactive element that expands/collapses."),
         "workspace-return",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1340,6 +1428,9 @@ fn apply_navigation_field<const SERVER: bool, S>(
         ("Sidebar", "sidebar-settings-notifications"),
         ("Accordion", "accordion-switch"),
         ("Accordion", "accordion-checkbox"),
+        ("Collapsible", "collapsible-push"),
+        ("Collapsible", "collapsible-email"),
+        ("Collapsible", "collapsible-sms"),
         ("Dock", "dock-split-target"),
         ("Dock", "dock-explorer"),
         ("GridLayout", "grid-layout-target"),
@@ -1368,6 +1459,9 @@ fn apply_navigation_field<const SERVER: bool, S>(
             ("accordion-switch" | "accordion-checkbox", "change") => {
                 checked_input(&event.input_value)?;
             }
+            ("collapsible-push" | "collapsible-email" | "collapsible-sms", "change") => state
+                .disclosures
+                .set(source, checked_input(&event.input_value)?)?,
             ("dock-split-target", "tap") => {
                 state
                     .dock

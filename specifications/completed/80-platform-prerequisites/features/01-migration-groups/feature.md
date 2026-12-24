@@ -4,7 +4,7 @@ description: "foundation_db migrations as ordered groups per database (shared, t
 status: "completed"
 priority: "high"
 depends_on: []
-part_of: "specifications/83-agent-rpc-serving-system/agent-rpc-architecture.md"
+part_of: "specifications/completed/83-agent-rpc-serving-system/agent-rpc-architecture.md"
 estimated_effort: "medium"
 created: 2026-10-27
 last_updated: 2026-11-21

@@ -1,6 +1,6 @@
 ---
 feature: "Registrar supervision: manifest services, endpoints and probes"
-status: "verified on the integration branch"
+status: "merged; supervision verified"
 priority: "high"
 model: "sonnet"
 phase: "2"
@@ -130,7 +130,7 @@ Proptests use a seed file in the repository, so a failure replays.
 ```bash
 cargo test -p foundation_registrar --profile uat
 cargo test -p foundation_installer --profile uat
-cargo test -p foundation_registrar --features "testing" --profile uat supervisor
+cargo test --locked -p foundation_registrar --profile uat supervisor
 cargo clippy -p foundation_registrar -p foundation_installer --all-targets --profile uat --no-deps -- -D warnings
 cargo fmt -p foundation_registrar -p foundation_installer -- --check
 ```

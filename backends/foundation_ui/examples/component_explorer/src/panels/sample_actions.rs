@@ -16,6 +16,11 @@ use crate::document::{input_error, with_state, Document};
 use super::Site;
 
 pub(super) fn with_class(mut node: Html, classes: &str) -> Html {
+    add_classes(&mut node, classes);
+    node
+}
+
+pub(super) fn add_classes(node: &mut Html, classes: &str) {
     if let Some((_, current)) = node
         .attributes
         .iter_mut()
@@ -26,7 +31,6 @@ pub(super) fn with_class(mut node: Html, classes: &str) -> Html {
         node.attributes
             .push(("class".into(), classes.to_owned().into()));
     }
-    node
 }
 
 pub(super) enum Update {
@@ -91,7 +95,12 @@ fn apply<const SERVER: bool, F: Family, S>(
         .ok_or_else(|| input_error("Choose a sample command"))?;
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, key)?;
-        if event.event_name != "tap" || !site.owns(document, &name(key, command), event) {
+        let target = if key == "Menu" && command.starts_with("edit:") {
+            "edit"
+        } else {
+            command
+        };
+        if event.event_name != "tap" || !site.owns(document, &name(key, target), event) {
             return Err(input_error("Activate the named sample command"));
         }
         match F::change(document, key, command)? {

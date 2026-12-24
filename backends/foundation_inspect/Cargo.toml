@@ -25,7 +25,7 @@ serde_json.workspace = true
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", optional = true, features = ["web"] }
 
 [dev-dependencies]
-ewe_specs = "0.4.0"
+ewe_specs.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 foundation_browser = { workspace = true }

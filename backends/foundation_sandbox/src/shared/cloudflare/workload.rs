@@ -400,21 +400,23 @@ impl WorkloadSlot {
         {
             return Err(SandboxError::Unauthorized.into());
         }
-        let status = if receipt.expires <= now {
-            WorkloadStatus::Expired
-        } else {
-            match receipt.stage {
-                Stage::Receiving | Stage::Verified => WorkloadStatus::Pending,
-                Stage::Activating => WorkloadStatus::Activating,
-                Stage::Complete(result) => {
-                    return Ok((
-                        WorkloadStatus::Ready(result),
-                        Some(receipt.begin.requirements.name),
-                    ))
-                }
+        if receipt.expires <= now {
+            return Ok((WorkloadStatus::Expired, None));
+        }
+        // Task authorization needs the name from the active, verified receipt.
+        let verified_name = (receipt.receipt_id.as_ref() == Some(id))
+            .then_some(receipt.begin.requirements.name.clone());
+        let status = match receipt.stage {
+            Stage::Receiving | Stage::Verified => WorkloadStatus::Pending,
+            Stage::Activating => WorkloadStatus::Activating,
+            Stage::Complete(result) => {
+                return Ok((
+                    WorkloadStatus::Ready(result),
+                    Some(receipt.begin.requirements.name),
+                ))
             }
         };
-        Ok((status, None))
+        Ok((status, verified_name))
     }
 
     /// Verify the receipt owner before opening an activation response stream.

@@ -1,4 +1,4 @@
-"""Check the reviewed inventory of Kit state captures, theme captures and source icons.
+"""Check the Kit inventories for states, themes, source icons and Alert Dialog prompts.
 
 Call validate with the workbench directory and a list for error messages.
 The result maps each verified asset's absolute path to its allowed story folders.
@@ -14,10 +14,26 @@ from pathlib import Path
 
 STATES = Path("design/explorer-review/reference/states")
 ICONS = Path("design/kit-icons")
+DIALOG_STORY = "76-alert-dialog"
+DIALOGS = Path("stories") / DIALOG_STORY / "checks/04-acceptance/kit"
+DIALOG_PROMPTS = {
+    "Discard Draft": "default.png",
+    "Delete File": "imperative.png",
+    "Request Permission": "icon.png",
+    "Delete Account": "destructive.png",
+    "Continue without Title": "untitled.png",
+    "Show Session Expiry": "expiry.png",
+    "Install Update": "update.png",
+    "Review Notice": "keyboard.png",
+    "Open Confirmation": "confirm.png",
+    "Close During Sync": "sync.png",
+}
+DIALOG_NAMES = {"gallery.png", *DIALOG_PROMPTS.values()}
 THEMES = Path("stories/98-welcome/features/images")
 THEME_NAMES = {"palette.jpg", "palette-dark.jpg", "theme-restored.jpg"}
 THEME_STORIES = {"68-data-table", "98-welcome"}
 INVENTORY = Path("checks/visual-reference/assets.tsv")
+DIALOG_INVENTORY = INVENTORY.with_name("alert-dialog.tsv")
 COLUMNS = ["path", "width", "height", "sha256", "stories"]
 ICON_DOCUMENTS = {"LICENSE-APACHE", "LICENSE-LUCIDE", "README.md"}
 ASSET_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|svg)")
@@ -71,10 +87,10 @@ def has_symlink(root, relative):
     return any((root / part).is_symlink() for part in (relative, *relative.parents))
 
 
-def read_inventory(root, errors):
-    path = root / INVENTORY
-    if has_symlink(root, INVENTORY) or not path.is_file():
-        errors.append(f"{INVENTORY}: expected a regular inventory file without symbolic links")
+def read_inventory(root, errors, inventory=INVENTORY):
+    path = root / inventory
+    if has_symlink(root, inventory) or not path.is_file():
+        errors.append(f"{inventory}: expected a regular inventory file without symbolic links")
         return {}
     records = {}
     names = set()
@@ -82,10 +98,10 @@ def read_inventory(root, errors):
         with path.open(encoding="utf-8", newline="") as source:
             rows = csv.reader(source, delimiter="\t", quoting=csv.QUOTE_NONE)
             if next(rows, None) != COLUMNS:
-                errors.append(f"{INVENTORY}: expected columns {' '.join(COLUMNS)}")
+                errors.append(f"{inventory}: expected columns {' '.join(COLUMNS)}")
                 return {}
             for number, row in enumerate(rows, start=2):
-                label = f"{INVENTORY}:{number}"
+                label = f"{inventory}:{number}"
                 if len(row) != len(COLUMNS):
                     errors.append(f"{label}: expected five fields")
                     continue
@@ -93,15 +109,17 @@ def read_inventory(root, errors):
                 relative = Path(name)
                 state = relative.parent == STATES and relative.suffix in {".jpg", ".png"}
                 theme = relative.parent == THEMES and relative.name in THEME_NAMES
+                dialog = relative.parent == DIALOGS and relative.name in DIALOG_NAMES
                 icon = relative.parent == ICONS and relative.suffix == ".svg"
-                if name != relative.as_posix() or not ASSET_NAME.fullmatch(relative.name) or not (state or icon or theme):
+                assigned = dialog if inventory == DIALOG_INVENTORY else (state or icon or theme)
+                if name != relative.as_posix() or not ASSET_NAME.fullmatch(relative.name) or not assigned:
                     errors.append(f"{label}: invalid asset path {name!r}")
                     continue
                 if relative in names:
                     errors.append(f"{label}: duplicate asset path {name}")
                     continue
                 names.add(relative)
-                if (state or theme) and SIZE.fullmatch(width) and SIZE.fullmatch(height):
+                if (state or theme or dialog) and SIZE.fullmatch(width) and SIZE.fullmatch(height):
                     dimensions = int(width), int(height)
                 elif icon and not width and not height:
                     dimensions = None
@@ -109,6 +127,9 @@ def read_inventory(root, errors):
                     errors.append(f"{label}: invalid dimensions for {name}")
                     continue
                 folders = stories.split(",")
+                if dialog and (folders != [DIALOG_STORY] or dimensions != (2000, 3500)):
+                    errors.append(f"{label}: invalid Alert Dialog owner or size for {name}")
+                    continue
                 if (theme and set(folders) != THEME_STORIES) or len(folders) != len(set(folders)) or any(
                     not STORY_NAME.fullmatch(folder) or not (root / "stories" / folder).is_dir()
                     or has_symlink(root, Path("stories") / folder)
@@ -121,7 +142,7 @@ def read_inventory(root, errors):
                     continue
                 records[relative] = dimensions, digest, set(folders)
     except (OSError, UnicodeError, csv.Error) as error:
-        errors.append(f"{INVENTORY}: {error}")
+        errors.append(f"{inventory}: {error}")
     return records
 
 
@@ -132,8 +153,10 @@ def validate(root, errors):
         return {}
     root = root.resolve()
     records = read_inventory(root, errors)
+    records.update(read_inventory(root, errors, DIALOG_INVENTORY))
     result = {}
-    groups = ((STATES, 41, set()), (ICONS, 87, ICON_DOCUMENTS), (THEMES, 3, set()))
+    groups = ((STATES, 41, set()), (ICONS, 87, ICON_DOCUMENTS), (THEMES, 3, set()),
+              (DIALOGS, len(DIALOG_NAMES), {"README.md"}))
     for directory, count, documents in groups:
         expected = {path.name for path in records if path.parent == directory}
         if len(expected) != count:

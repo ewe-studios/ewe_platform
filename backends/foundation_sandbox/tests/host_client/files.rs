@@ -284,6 +284,108 @@ mod routing {
         }
     }
 
+    /// The [central client fixture](../../docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) uses separate host stores.
+    #[cfg(feature = "host-registry-db-tests")]
+    #[test]
+    fn injected_central_client_stores_select_the_registered_plane() {
+        use foundation_db::SqliteDoSql;
+        use foundation_sandbox::host_client::{
+            DatabaseHostCredentials, DatabaseHostRegistry, HostCredentialStore, HostRegistry,
+        };
+        use foundation_sandbox::shared::personal_host::PersonalHostKey;
+
+        let _serial = support::serial();
+        support::block_on(async {
+            let ctx = Ctx::host();
+            let registry_db = Arc::new(SqliteDoSql::in_memory(ctx.clone()).await.unwrap());
+            let credential_db = Arc::new(SqliteDoSql::in_memory(ctx.clone()).await.unwrap());
+            let registry = Arc::new(DatabaseHostRegistry::open(registry_db).await.unwrap());
+            let credentials = Arc::new(
+                DatabaseHostCredentials::open(credential_db, &SandboxLimits::default())
+                    .await
+                    .unwrap(),
+            );
+            let mut transport = Transport::default();
+            let mut planes = Vec::new();
+            for (alias, owner, seed) in [
+                ("first", "first@example.test", 61_u8),
+                ("second", "second@example.test", 62_u8),
+            ] {
+                let (host_ctx, _clock) = support::ctx(u64::from(seed));
+                let driver = Arc::new(SimDriver::new(DriverId::Docker));
+                let slave = Arc::new(ScriptedSlave::new());
+                slave.with_shutdown_exit(driver.substrate());
+                let (manager, _store) = support::simple_manager(host_ctx, driver.clone(), slave);
+                let host = PersonalHostKey::new(&"a".repeat(32), owner, "dev").unwrap();
+                let url = format!("https://{alias}.example.test");
+                let token = format!("fixture-token-{seed}");
+                let bound = Secret::new(
+                    serde_json::json!({"host": host, "url": url, "token": token}).to_string(),
+                );
+                let reference = credentials.insert(&ctx, &bound).await.unwrap();
+                let identity = HostIdentity::new([seed; 32]);
+                transport.hosts.insert(
+                    url.clone(),
+                    (
+                        token,
+                        HostSession {
+                            identity: identity.clone(),
+                            probe: ProbeResponse {
+                                reports: Vec::new(),
+                                host_identity: Some(identity.clone()),
+                                personal_host: Some(host.clone()),
+                                guest_arch: None,
+                                workload_capabilities: None,
+                            },
+                            provider: Arc::new(manager),
+                        },
+                    ),
+                );
+                planes.push((
+                    HostRegistration {
+                        name: alias.parse().unwrap(),
+                        endpoint: HostEndpoint::CloudflareToken { url, host },
+                        credential: reference,
+                    },
+                    identity,
+                    driver,
+                ));
+            }
+            let transport = Arc::new(transport);
+            ctx.store(NamedHostServices {
+                registry: registry.clone(),
+                credentials,
+                transport: transport.clone(),
+            });
+            let client = NamedHostClient::from_ctx(&ctx).unwrap();
+            for (registration, identity, _) in &planes {
+                client
+                    .register(registration.clone(), Some(identity))
+                    .await
+                    .unwrap();
+            }
+            let (selected, selected_identity, selected_driver) = &planes[1];
+            let saved = client.registration(&selected.name).await.unwrap();
+            let verified = client.inspect_registration(&saved).await.unwrap();
+            assert_eq!(verified.host_identity.as_ref(), Some(selected_identity));
+            let name: SlaveName = "build".parse().unwrap();
+            let sandbox = client
+                .create(selected.name.clone(), name.clone(), spec())
+                .await
+                .unwrap();
+            assert_eq!(transport.attempts.load(Ordering::SeqCst), 4);
+            assert_eq!(planes[0].2.launch_calls(), 0);
+            assert_eq!(selected_driver.launch_calls(), 1);
+            let routes = registry.routes(&name).await.unwrap();
+            assert_eq!(routes.len(), 1);
+            assert_eq!(routes[0].host, selected.name);
+            assert_eq!(&routes[0].identity, selected_identity);
+            assert_eq!(&routes[0].id, sandbox.id());
+            client.stop(Some(&selected.name), &name).await.unwrap();
+            assert_eq!(registry.routes(&name).await.unwrap(), Vec::new());
+        });
+    }
+
     #[test]
     fn named_lookup_qualifies_an_ambiguous_route_after_restart() {
         let _serial = support::serial();
@@ -662,6 +764,80 @@ fn an_obsolete_digest_does_not_open_its_registration_file() {
             std::fs::read(old_root.join("registrations.toml")).unwrap(),
             invalid
         );
+    });
+}
+
+#[test]
+fn restarted_client_preserves_obsolete_and_unrelated_host_records() {
+    use foundation_sandbox::host_client::HostIdentity;
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let registry = FileHostRegistry::new(&ctx, NativeFs::new(&directory.0).unwrap());
+        let local_identity = registry.local_identity(&ctx).await.unwrap();
+        let remote = RegisteredHost {
+            registration: HostRegistration {
+                name: "remote".parse().unwrap(),
+                endpoint: HostEndpoint::WireGuard {
+                    address: "tower.example.test".into(),
+                    port: 51_820,
+                },
+                credential: "remote-key".into(),
+            },
+            identity: HostIdentity::new([4; 32]),
+        };
+        let current = RegisteredHost {
+            registration: HostRegistration {
+                name: "current".parse().unwrap(),
+                endpoint: HostEndpoint::CloudflareToken {
+                    url: "https://current.example.test".into(),
+                    host: PersonalHostKey::new(&"a".repeat(32), "owner@example.test", "dev")
+                        .unwrap(),
+                },
+                credential: "current-key".into(),
+            },
+            identity: HostIdentity::new([5; 32]),
+        };
+        registry.insert_host(remote.clone()).await.unwrap();
+        registry.insert_host(current.clone()).await.unwrap();
+        drop(registry);
+
+        let root = directory.0.join("sandbox-hosts");
+        let index = root.join("registry.toml");
+        let old_digest = "b".repeat(64);
+        let old_directory = root.join(&old_digest);
+        std::fs::create_dir(&old_directory).unwrap();
+        let old = old_directory.join("registrations.toml");
+        let obsolete = b"old personal registration for dev";
+        std::fs::write(&old, obsolete).unwrap();
+        let mut record: toml::Value =
+            toml::from_str(&std::fs::read_to_string(&index).unwrap()).unwrap();
+        record.as_table_mut().unwrap().insert(
+            "personal".into(),
+            toml::Value::Array(vec![toml::Value::String(old_digest)]),
+        );
+        let index_bytes = toml::to_string(&record).unwrap();
+        std::fs::write(&index, &index_bytes).unwrap();
+
+        let restarted_ctx = Ctx::host();
+        let restarted = FileHostRegistry::new(&restarted_ctx, NativeFs::new(&directory.0).unwrap());
+        assert_eq!(
+            restarted.existing_local_identity().await.unwrap(),
+            Some(local_identity)
+        );
+        assert_eq!(
+            restarted.host(&remote.registration.name).await.unwrap(),
+            remote
+        );
+        assert_eq!(
+            restarted.host(&current.registration.name).await.unwrap(),
+            current
+        );
+        assert_eq!(restarted.hosts().await.unwrap().len(), 2);
+        assert_eq!(std::fs::read_to_string(index).unwrap(), index_bytes);
+        assert_eq!(std::fs::read(old).unwrap(), obsolete);
     });
 }
 

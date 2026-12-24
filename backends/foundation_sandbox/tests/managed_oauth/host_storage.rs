@@ -141,6 +141,62 @@ fn sign_in_and_renewal_use_the_supplied_host_registry_and_private_store() {
 }
 
 #[test]
+fn a_new_protected_plane_saves_nothing_on_an_identity_or_resource_mismatch() {
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+
+    futures::executor::block_on(async {
+        let ctx = Ctx::with_seed(Arc::new(MonotonicClock::new()), 29);
+        let expected = personal_key();
+        let changed_account =
+            PersonalHostKey::new(&"b".repeat(32), expected.owner(), expected.name()).unwrap();
+        let changed_owner =
+            PersonalHostKey::new(expected.account(), "other@example.test", expected.name())
+                .unwrap();
+        let changed_plane =
+            PersonalHostKey::new(expected.account(), expected.owner(), "other").unwrap();
+        for (owner_session, host, url) in [
+            (true, &changed_account, ENDPOINT),
+            (true, &changed_owner, ENDPOINT),
+            (true, &changed_plane, ENDPOINT),
+            (false, &expected, ENDPOINT),
+            (true, &expected, "https://other.example/"),
+        ] {
+            let authority = Arc::new(Authority {
+                owner_session,
+                ..Authority::default()
+            });
+            let http = AccessClient::new(authority.clone(), 16 * 1024);
+            let grant = http
+                .authorize(
+                    &ctx,
+                    ENDPOINT,
+                    Url::parse("https://client.example/callback").unwrap(),
+                    &Browser(authority),
+                )
+                .await
+                .unwrap();
+            let registry = Registry::default();
+            let vault = Arc::new(Vault::default());
+            let private = ManagedAccessCredentials::new(ctx.clone(), vault.clone(), http);
+            assert!(private
+                .register(
+                    &registry,
+                    "protected".parse().unwrap(),
+                    url.to_owned(),
+                    HostIdentity::new([6; 32]),
+                    host,
+                    true,
+                    grant,
+                )
+                .await
+                .is_err());
+            assert_eq!(registry.hosts().await.unwrap(), Vec::new());
+            assert_eq!(vault.0.lock().unwrap().len(), 0);
+        }
+    });
+}
+
+#[test]
 fn only_an_owner_uses_the_saved_access_grant_at_the_workers_grant_endpoint() {
     futures::executor::block_on(async {
         for is_owner in [false, true] {

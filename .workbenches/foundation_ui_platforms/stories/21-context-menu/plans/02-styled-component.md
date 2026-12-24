@@ -20,3 +20,12 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Shared menu comparison
+
+Use the [feature](../features/02-styled-component.md) and [Kit source](../research/01-source.md).
+The [Menu image](../../../design/explorer-review/reference/light/43-menu.jpg) shows the triggers. Use the source for open states.
+Open the second menu near the lower right corner. Compare its bounds with the viewport and the pointer position.
+Check each line of the first region and the space between them. Each hit must reach the same menu.
+Repeat at wide and narrow widths in both light and dark themes.
+Keep setup, input and measurements in the driver. Use explicit Given, When and Then steps.

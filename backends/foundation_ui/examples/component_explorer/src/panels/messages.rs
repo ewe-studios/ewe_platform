@@ -28,6 +28,8 @@ use super::{
 };
 
 mod attachment_gallery;
+mod bubble_gallery;
+mod clipboard_gallery;
 mod editor;
 mod editor_diff;
 
@@ -47,6 +49,8 @@ pub(super) struct State {
     attachment_notice: Option<&'static str>,
     held: Option<AttachmentAttempt>,
     reaction: bool,
+    bubble_gallery: bubble_gallery::Gallery,
+    clipboard_gallery: clipboard_gallery::Gallery,
     copied: Option<String>,
     copy_source: Option<String>,
     diff: Option<Diff>,
@@ -102,6 +106,7 @@ impl<const SERVER: bool> Family for Samples<SERVER> {
             }
             ("Bubble", "react") => state.reaction = !state.reaction,
             ("Bubble", "reset") => state.reaction = false,
+            ("Bubble", command) => return state.bubble_gallery.change(command),
             ("Clipboard", "reset") => {
                 state.copied = None;
                 state.copy_source = None;
@@ -216,6 +221,12 @@ fn field<const SERVER: bool, T>(
             return result;
         }
         let site = Site::for_panel(document, "Clipboard")?;
+        if matches!(site, Site::Detail)
+            && ctx.surface() == MountSurface::Native
+            && ctx.platform() == foundation_ui_wire::Platform::Desktop
+        {
+            return clipboard_gallery::change::<SERVER, T>(ctx, document, event);
+        }
         if event.event_name == "tap" && site.owns(document, "clipboard-copy", event) {
             let state = &mut document.panel_state.messages;
             let source = state.copy_source.as_deref().unwrap_or("Project brief.pdf");
@@ -435,18 +446,19 @@ fn render<const SERVER: bool>(
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.messages;
+    let gallery = surface == MountSurface::Native
+        && matches!(site, Site::Detail)
+        && ctx
+            .get::<foundation_ui_wire::Platform>()
+            .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop);
     let content = match key {
-        "Attachment"
-            if surface == MountSurface::Native
-                && matches!(site, Site::Detail)
-                && ctx
-                    .get::<foundation_ui_wire::Platform>()
-                    .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop) =>
-        {
+        "Bubble" if gallery => return state.bubble_gallery.render::<SERVER>(),
+        "Attachment" if gallery => {
             return attachment_gallery::render::<SERVER>(state.attachment_notice);
         }
         "Attachment" => attachment_sample::<SERVER>(state, ctx),
         "Bubble" => bubble::<SERVER>(state, ctx),
+        "Clipboard" if gallery => return state.clipboard_gallery.render::<SERVER>(),
         "Clipboard" => clipboard::<SERVER>(state, ctx),
         "Diff" => diff::<SERVER>(state, ctx),
         "EditorDiff" => editor_diff::view::<SERVER>(&state.editor_diff, ctx, site),
@@ -479,7 +491,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Bubble",
         |ctx| foundation_i18n::text!(ctx, "Bubble"),
-        |ctx| foundation_i18n::text!(ctx, "Change one named reaction."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "A styleable chat surface for text, rich content, and reactions."
+            )
+        },
         "message-retry",
         Category::Messages,
         [render::<false>, render::<true>],
@@ -487,7 +504,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Clipboard",
         |ctx| foundation_i18n::text!(ctx, "Clipboard"),
-        |ctx| foundation_i18n::text!(ctx, "Copy the current value in a named field."),
+        |ctx| foundation_i18n::text!(ctx, "Copy text or generated values to the clipboard."),
         "message-retry",
         Category::Messages,
         [render::<false>, render::<true>],

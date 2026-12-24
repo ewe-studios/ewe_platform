@@ -36,7 +36,7 @@ foundation_auth = { path = "../foundation_auth", version = "0.0.20", default-fea
 
 [target.'cfg(unix)'.dependencies]
 foundation_http = { path = "../foundation_http", version = "0.0.20" }
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", features = ["multi"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", features = ["multi"] }
 
 [lints]
 workspace = true

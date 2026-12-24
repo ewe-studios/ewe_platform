@@ -398,3 +398,251 @@ async fn horizontal_scroll_shows_fades_only_at_clipped_edges() {
     assert!(host.named_bounds("start").unwrap().left() < rail.left());
     assert_eq!(fades(&mut host), vec![rail.left().scale(scale)]);
 }
+
+// Earlier portraits cover later portraits at the leading edge in both reading directions.
+#[valtron_test]
+async fn avatar_row_reverses_paint_order_and_keeps_the_overflow_gap() {
+    use foundation_ui_native::desktop::GeneratedTheme;
+
+    for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+        let sample = direction.apply(
+            html! {
+                <Stack axis="horizontal" class="portraits">
+                    <Stack id="more" class="face gap" />
+                    <Stack id="second" class="face overlap" />
+                    <Stack id="first" class="face" />
+                </Stack>
+            },
+            "en",
+        );
+        let (core, view) = mount(sample).await;
+        let theme = GeneratedTheme::from_static("", &[]).with_native_manifest(
+            r##"{
+                "portraits": {"flex-direction":["row-reverse","row-reverse"],"gap":["0","0"]},
+                "face": {"width":["40","40"],"height":["40","40"],"background":["#abcdef","#abcdef"],"border-radius":["20","20"]},
+                "overlap": {"margin-inline-start":["-12","-12"]},
+                "gap": {"margin-inline-start":["4","4"],"box-shadow":["small","small"]}
+            }"##
+        ).unwrap();
+        let mut host =
+            HeadlessDesktop::open_with_theme(view, Some(core), size(px(400.), px(220.)), theme);
+        let first = host.named_bounds("first").unwrap();
+        let second = host.named_bounds("second").unwrap();
+        let more = host.named_bounds("more").unwrap();
+        if direction == LayoutDirection::LeftToRight {
+            close(first.right() - second.left(), px(12.));
+            close(more.left() - second.right(), px(4.));
+        } else {
+            close(second.right() - first.left(), px(12.));
+            close(second.left() - more.right(), px(4.));
+        }
+        let scale = host.scale_factor();
+        let quads = host.painted_quads();
+        // The renderer assigns depth by the final quad index. One batch can contain both faces.
+        let order = |bounds| quads.iter().position(|quad| quad.bounds == bounds).unwrap();
+        assert!(order(first.scale(scale)) > order(second.scale(scale)));
+    }
+}
+
+#[valtron_test]
+async fn custom_portrait_paints_a_soft_circular_shadow_only_on_the_styled_image() {
+    use foundation_ui_native::desktop::GeneratedTheme;
+
+    let theme = GeneratedTheme::from_static("", &[]).with_native_manifest(
+        r##"{
+            "portrait":{"width":["100","100"],"height":["100","100"]},
+            "neutral":{"border-radius":["20","20"]},
+            "styled":{"border-radius":["50","50"],"border-width":["3","3"],"border-color":["#0a0a0a","#fafafa"],"box-shadow":["small","small"]}
+        }"##
+    ).unwrap();
+    let (core, view) = mount(html! {
+        <Stack axis="horizontal" spacing="20">
+            <Image id="plain" class="avatar portrait neutral" source="one"/>
+            <Image id="styled" class="avatar portrait styled" source="two"/>
+        </Stack>
+    })
+    .await;
+    let mut host =
+        HeadlessDesktop::open_with_theme(view, Some(core), size(px(340.), px(180.)), theme);
+    let scale = host.scale_factor();
+    let styled = host.named_bounds("styled").unwrap();
+    let plain = host.named_bounds("plain").unwrap().scale(scale);
+    let shadows = host.painted_shadows();
+    assert_eq!(shadows.len(), 2);
+    for blur in [2., 3.] {
+        let layer = shadows
+            .iter()
+            .find(|s| s.blur_radius == px(blur).scale(scale))
+            .unwrap();
+        assert!(!layer.bounds.contains(&plain.center()));
+        assert_eq!(
+            layer.shape_bounds.center(),
+            (styled.center() + gpui::point(px(0.), px(1.))).scale(scale)
+        );
+        assert_eq!(layer.shape_corner_radii.top_left, px(50.).scale(scale));
+        assert!(layer.color.a > 0. && layer.color.a < 0.2);
+        assert!(layer.content_mask.bounds.bottom() > styled.scale(scale).bottom());
+    }
+}
+
+#[valtron_test]
+async fn checked_menu_items_keep_their_labels_and_paint_only_the_selected_mark() {
+    use foundation_ui_native::desktop::GeneratedTheme;
+    let theme = GeneratedTheme::from_static("", &[])
+        .with_native_manifest(r#"{"choice":{"menu-checked-symbol":["✓","✓"]}}"#)
+        .unwrap();
+    let choice = |name, label, selected| {
+        Button::new(name, label, "host:visual_fixture_open_inbox")
+            .with_selected(selected)
+            .with_utility_classes("menu-item choice")
+            .render(true)
+    };
+    let current = choice("current", "Blue", true);
+    let other = choice("other", "Red", false);
+    let (core, view) = mount(html! { <Stack>{current}{other}</Stack> }).await;
+    let mut host =
+        HeadlessDesktop::open_with_theme(view, Some(core), size(px(320.), px(160.)), theme);
+    assert_eq!(host.named_menu_mark("current").as_deref(), Some("✓"));
+    assert_eq!(host.named_menu_mark("other"), None);
+    assert_eq!(host.named_text("current").as_deref(), Some("Blue"));
+    assert_eq!(host.named_text("other").as_deref(), Some("Red"));
+    let tree = host.current_accessibility_tree().unwrap();
+    assert_eq!(tree.matches("MenuItemRadio").count(), 2, "{tree}");
+    assert!(host.enter_named("other"));
+    assert_eq!(host.named_menu_mark("current"), None);
+}
+
+// A longer count moves farther past the logical end. A dot and an icon stay flush.
+#[valtron_test]
+async fn sized_badges_keep_their_offsets_and_paint_in_both_directions() {
+    use foundation_ui::components::visuals::{BadgeColor, BadgeSize};
+    for (variant, top, overhang, diameter) in [
+        (BadgeSize::XSmall, -4., 4., 10.),
+        (BadgeSize::Small, -4., 4., 10.),
+        (BadgeSize::Medium, -3., 3., 16.),
+        (BadgeSize::Large, 2., 1., 24.),
+    ] {
+        for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+            let marker = |id, color| Badge::new(id, id).with_size(variant).with_color(color);
+            let symbol = marker("symbol", BadgeColor::Yellow)
+                .with_icon_overlay()
+                .render(
+                    html! { <Stack id="portrait" width="48" height="48"/> },
+                    BadgeContent::Icon(html! { <Stack id="glyph" width="6" height="6"/> }),
+                );
+            let count = marker("count", BadgeColor::Red).render(
+                symbol,
+                BadgeContent::Count {
+                    value: 103,
+                    maximum: 99,
+                },
+            );
+            let dot = marker("dot", BadgeColor::Green).render(
+                html! { <Stack id="small" width="24" height="24"/> },
+                BadgeContent::Dot,
+            );
+            let row = direction.apply(
+                html! {
+                    <Stack height="120" align="center" axis="horizontal" spacing="24">
+                        <Stack width="20"/>
+                        {count}{dot}
+                    </Stack>
+                },
+                "en",
+            );
+            let (core, view) = mount(row).await;
+            let mut host =
+                HeadlessDesktop::open_with_core(view, Some(core), size(px(320.), px(160.)));
+            let portrait = host.named_bounds("portrait").unwrap();
+            let small = host.named_bounds("small").unwrap();
+            let count = host.named_bounds("count").unwrap();
+            let symbol = host.named_bounds("symbol").unwrap();
+            let dot = host.named_bounds("dot").unwrap();
+            let end = |b: gpui::Bounds<Pixels>| {
+                if direction == LayoutDirection::LeftToRight {
+                    b.right()
+                } else {
+                    -b.left()
+                }
+            };
+            close(portrait.center().y, small.center().y);
+            close(count.top() - portrait.top(), px(top));
+            close(count.size.height, px(14.));
+            close(end(count) - end(portrait), px(overhang * 3.));
+            close(end(dot), end(small));
+            close(dot.top(), small.top());
+            close(dot.size.width, px(6.));
+            close(end(symbol), end(portrait));
+            close(symbol.bottom(), portrait.bottom());
+            close(symbol.size.width, px(diameter));
+            assert_eq!(
+                symbol.center(),
+                host.named_bounds("glyph").unwrap().center()
+            );
+            let scale = host.scale_factor();
+            let paint = host.painted_quads();
+            for (bounds, color) in [
+                (count, 0x00dc_2626),
+                (symbol, 0x00ca_8a04),
+                (dot, 0x0016_a34a),
+            ] {
+                let quad = paint
+                    .iter()
+                    .find(|q| q.bounds == bounds.scale(scale) && !q.background.is_transparent())
+                    .unwrap();
+                assert_eq!(quad.background.as_solid(), Some(gpui::rgb(color).into()));
+                if bounds == symbol {
+                    // GPUI paints the outline in a separate layer above the children.
+                    let outline = paint
+                        .iter()
+                        .find(|q| {
+                            q.bounds == quad.bounds && q.border_widths.left > px(0.).scale(scale)
+                        })
+                        .expect("Find the symbol border");
+                    let border = outline.border_widths;
+                    assert_eq!(
+                        [border.left, border.right, border.top, border.bottom],
+                        [px(1.).scale(scale); 4]
+                    );
+                    assert_eq!(outline.border_color, gpui::white());
+                }
+            }
+        }
+    }
+}
+
+#[valtron_test]
+async fn nested_badges_move_only_a_colliding_upper_indicator() {
+    use foundation_ui::components::visuals::BadgeSize;
+    for (height, variant, top) in [
+        ("16", BadgeSize::XSmall, -8.),
+        ("24", BadgeSize::Small, 0.),
+        ("48", BadgeSize::Medium, 2.),
+        ("80", BadgeSize::Large, 2.),
+    ] {
+        let inner = Badge::new("symbol", "Verified")
+            .with_size(variant)
+            .with_icon_overlay()
+            .render(
+                html! { <Stack id="portrait" width={height} height={height}/> },
+                BadgeContent::Icon(html! { <Stack width="6" height="6"/> }),
+            );
+        let outer = Badge::new("unread", "New")
+            .with_size(BadgeSize::Large)
+            .render(
+                inner,
+                BadgeContent::Count {
+                    value: 212,
+                    maximum: 99,
+                },
+            );
+        let (core, view) = mount(html! { <Stack padding="20">{outer}</Stack> }).await;
+        let host = HeadlessDesktop::open_with_core(view, Some(core), size(px(300.), px(200.)));
+        let count = host.named_bounds("unread").unwrap();
+        let symbol = host.named_bounds("symbol").unwrap();
+        let portrait = host.named_bounds("portrait").unwrap();
+        close(count.top() - portrait.top(), px(top));
+        assert!(count.bottom() <= symbol.top());
+        close(symbol.bottom(), portrait.bottom());
+    }
+}

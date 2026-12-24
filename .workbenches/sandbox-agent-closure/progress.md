@@ -1,11 +1,129 @@
 # Closure progress
 
+## Acceptance operations on 21 December 2026
+
+| Assignment | Operation | Result | Next check |
+| --- | --- | --- | --- |
+| [92, Feature 11](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#master-audit-queue-repair) | Preserve pending master audits for [issue 2891](https://github.com/ewe-studios/ewe_platform/issues/2891). | Seven event checks and 80 project tests pass. | Confirm that a later push preserves a pending full audit on GitHub. |
+| [92, Feature 17](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#local-readiness-repairs) | Check the default driver and Windows guidance for #2825 and #2826. | Nine macOS tests pass. The packaging script passes the Bash syntax check. | The owner defers [hosted package verification](../sandbox-external-verification/tasks/03-hosted-package-checks/task.md). No owner decision remains open. |
+| [92, Feature 17](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-17-public-guide-review) | Review the [merged setup and recovery guide](https://github.com/ewe-studios/ewe-sandbox/pull/3). | All 106 local references across seven pages pass. Browser checks pass at widths of 375 and 1280 pixels. | [Deployment](https://github.com/ewe-studios/ewe-sandbox/actions/runs/50750201352) succeeds. Live navigation and task recovery guidance pass at both widths. All four installer files remain unchanged. |
+| [Archive review](closure-checklist.md#current-acceptance-on-21-december-2026) | Compare the acceptance records with the signed release and owner decisions. | Move specifications 77, 83, 99 and 100 to the completed directory. Feature 08 of specification 100 stays deferred. | Keep specification 92 open for Features 11 and 15. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check the Windows guest at `018ff716b`. | The [hosted Windows guest](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608) passes. | Keep physical client verification separate. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check nested lock files at `ebcc2d45f`. | The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) stops at the Cloudflare sandbox example. | All 46 local checks and the [hosted planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098/job/156498371042) pass at `dacd8047d`. |
+| [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | [Both protected updates](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#hosted-alias-only-project-update-on-21-december-2026) pass. Both projects retain the previous version. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Confirm Feature 15 scope with the owner. | Sixteen of the 17 original issues are closed. Additional high-severity defects require demonstrated sandbox or agent-serving impact. | Resolve [#447](https://github.com/ewe-studios/ewe_platform/issues/447) and verify any other in-scope defects. Keep the full master gate for Feature 11. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Accept the local clock and firmware repair checks. | GitHub closes #2641 and #2456 as completed. | [Feature 15](../../specifications/92-sandbox-and-agent-rpc-closure/features/15-open-high-issues/feature.md#current-sandbox-verification-records) retains #447 and the local release reviews. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Trace two earlier lint failures and the image disconnect test. | Master `7f0275cff` contains all three repairs. | [Release plan and repairs](RELEASE.md#confirmed-repairs-on-master) retain the full master gate. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify candidate archives and compile the [consumer](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026). | Five candidates pass after NetIO. The consumer reports 240 errors in 40 groups. | Verify [eight batches](RELEASE.md#generated-client-batches) and repeat all 40 calls. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Download and verify the first six releases. | [All six checksums and source revisions](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#first-six-public-archives-on-21-december-2026) match. | Verify the remaining clients before the final Deployment archive. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify the [first client batch](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-1). | All five public downloads match. The first 11 of 47 packages pass. | Continue with batch 2. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 2](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-2). | All five archives match. Total verified releases reach 16 of 47. | Check batch 3. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 3](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-3). | All five archives match. Total verified releases reach 21 of 47. | Check batch 4. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 4](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-4). | All five archives match. Total verified releases reach 26 of 47. | Check batch 5. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 5](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-5). | All five archives match. Total verified releases reach 31 of 47. | Check batch 6. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 6](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-6). | All five archives match. Total verified releases reach 36 of 47. | Check batch 7. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 7](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-7). | All five archives match. Total verified releases reach 41 of 47. | Check batch 8. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [client batch 8](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-8). | All five archives match. Total verified releases reach 46 of 47. | Verify the default Cloudflare Deployment archive and consumer. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify the [default Deployment archive](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#verified-default-deployment-archive). | All 46 dependency checksums match. GitHub marks #2586 and #2792 complete. | Check the public consumer. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify [Deployment 0.5.0](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-cloudflare-deployment-050). | All 47 public archives match the registry. | Check the public client calls. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Compile the [public consumer](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#final-public-consumer-check). | All 40 calls compile. Issues #2810 and #2301 close. | Keep #447 and the full master run open. |
+| [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
+
+### Independent platform checks
+
+[Pull request #2761](https://github.com/ewe-studios/ewe_platform/pull/2761) merges at `e13b25c6f`. All 88 files match the reviewed source.
+[Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master. Both Linux graphs resolve before and after the registry update.
+The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) meets the approved review requirement for #2577. [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open.
+The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/acceptance.md) verifies 16 of 18 original feature conditions.
+The owner accepts the [four live local key service tests](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-04-result-2026-11-28) from 28 November for Feature 00.
+The [hosted key service check](tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) is optional.
+Feature 11 needs a successful full master run. The previous full run ends before any job starts.
+Feature 15 includes all 17 original issues. Sixteen are closed. Issue #447 remains open.
+The owner limits additional high-severity issue closures to defects with demonstrated sandbox or agent-serving impact.
+Unrelated desktop and mobile work, including unrelated `foundation_ui` defects, stays outside Feature 15.
+The clarification does not change the full master requirement for Feature 11.
+
+### Independent deployment checks
+
+The [owner identity review](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#owner-identity-acceptance-review-on-21-december-2026) verifies the four identity combinations locally.
+Two hosted projects verify owner isolation and deployment. Both use saved registrations.
+The local Worker verifies competing server claims. Two hosted commands verify the client write lock.
+The [Spec 100 closure record](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#current-scope-closure-on-21-december-2026) closes Features 01 through 07 in the current scope. Feature 08 stays deferred.
+The owner transfers physical Windows installation and authenticated outside-network access to the [pending external verification workbench](../sandbox-external-verification/WORKBENCH.md).
+72 assignments are complete. The specification 92 acceptance assignment remains blocked on Features 11 and 15.
+
+### Hosted recovery after publication
+
+The first disposable deployment confirms publication. Resume then fails because the control plane lacks a verified workload name.
+The worker removes that candidate after its receipt expires. The fixed Worker verifies the pending receipt before it returns the name.
+The second task resumes from the confirmed publication. The client records nine events. The control plane records five events.
+One selection completes the task. The service returns the expected text. A second read preserves both event lists.
+The provider confirms removal of both temporary workloads.
+[Hosted task recovery](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#hosted-task-recovery-on-21-december-2026) · [Issue #2791](https://github.com/ewe-studios/ewe_platform/issues/2791)
+
+### Hosted cancellation and simultaneous recovery
+
+| Check | Client events | Control plane events | Result |
+| --- | ---: | ---: | --- |
+| Cancel after confirmed publication | 11 | 5 | Both histories show cancellation. The control plane never selects the workload. |
+| Resume from two processes on one client | 9 | 5 | One process holds the write lock. One recovery claim and one selection complete the task. |
+
+Both checks use separate temporary workloads. The service returns the expected reply after recovery.
+The local Worker test covers competing claims. A hosted check with independent clients needs a second registration for the same owner.
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+
+### Cloudflare release packages
+
+The owner approves the dependencies that the consumer build requires.
+The [NetIO 0.0.22 receipt](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026) confirms public availability.
+The next five packages pass archive checks and reach the public registry. The Mac runs 88 focused tests and verifies 24 lock files.
+The original consumer fails at all 40 calls to older generated clients.
+The Mac verifies 40 updated clients across 8 batches.
+The [consumer record](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026) separates the first Workers failure from this later result.
+The [release plan](RELEASE.md#generated-client-batches) lists each affected group and its publication order.
+The default archive check closes #2586 and #2792. The public release and consumer checks close #2301 and #2810.
+
+### Earlier matrix repair trace
+
+[Issue #2668](https://github.com/ewe-studios/ewe_platform/issues/2668) closes after the guest-services lint repair.
+[Pull request #2667](https://github.com/ewe-studios/ewe_platform/pull/2667) merges at `644b6e844`.
+The repair keeps caller metadata in control builds. The Linux guest check passes.
+The unused `Ctx` import in the native file-system shim has a feature condition on master.
+[Pull request #2673](https://github.com/ewe-studios/ewe_platform/pull/2673) merges that repair at `0297a5a86`.
+The same merge closes [#2683](https://github.com/ewe-studios/ewe_platform/issues/2683).
+The image disconnect test waits for publication after cleanup. Twenty Mac repetition checks pass.
+[Original guest lint](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812216916) · [Original native import lint](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812215484) · [Original image test](https://github.com/ewe-studios/ewe_platform/actions/runs/50591506715/job/156116522326)
+
+Current master `7f0275cff` contains the three fixes.
+The full master run still requires a successful result.
+
+### Public Windows package
+
+On the Mac, OpenSSL 4.1.1 verifies the [published 0.0.10 release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) with the repository release key.
+The archive contains one `ewe_sandbox.exe` file. The executable has 87,920,128 bytes.
+The 25,625,088-byte archive matches the signed checksum.
+The checksum value is `b7104f77a5de84d8a0557f3838babe11fcbfe12e98f2a19eeefb659b63d04349`.
+This check covers package integrity. The physical Windows execution check remains open.
+The worker removes the temporary download.
+
+## Acceptance operations on 20 December 2026
+
+Pull requests [#2722](https://github.com/ewe-studios/ewe_platform/pull/2722) and [#2753](https://github.com/ewe-studios/ewe_platform/pull/2753) merge into master.
+The review starts with the master tree at `f1a744278`. Each assignment keeps its own history.
+
+| Assignment | Worker | Operation | Result and next check |
+| --- | --- | --- | --- |
+| [77](../../.agentbench/sandbox-agent-closure/workers/acceptance_77.md) | local_deployer | Verify installation and container isolation. | [All 23 active features pass](../../specifications/completed/77-foundation-platform-sandbox/acceptance.md). The signed Mac candidate and both local containers pass. |
+| [83](../../.agentbench/sandbox-agent-closure/workers/acceptance_83.md) | local_deployer | Compare the service requirements with native and hosted results. | [All nine features pass](../../specifications/completed/83-agent-rpc-serving-system/acceptance.md). Hosted checks cover both owners. Local tests cover denial. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | provider | Check the release dependencies and run all packages on master. | [Run 50673423818](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) and the [Windows guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496) await execution. Local checks pass. The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/acceptance.md) lists each remaining check. |
+| [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | named_workloads | Check deployment, identity and route readiness. | Four hosted formats pass. Local Workerd verifies routing and cleanup. [Remaining checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#specification-100-acceptance-on-20-december-2026) require hosted projects, Windows and offsite access. |
+
 ## Delivery on 16 December 2026 at revision e24ee841d
 
 The active branch tracks `origin/fix/sandbox-release-verification` for [pull request #2544](https://github.com/ewe-studios/ewe_platform/pull/2544).
 [Pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492) merges on 15 December. Earlier branch references below describe that checkpoint.
 The [release record](RELEASE.md) identifies the published version and the newer storage changes.
-The [Cloudflare activation checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#cloudflare-activation-on-16-december-2026) pass on Apple Silicon.
+The [Cloudflare activation checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#cloudflare-activation-on-16-december-2026) pass on Apple Silicon.
 Both caller timeout and disconnect preserve accepted deployments. Reading the saved result after stop leaves the deployment stopped.
 
 ## Verification on 15 December 2026
@@ -27,7 +145,7 @@ The branch tracks `origin/integration/sandbox-agent-closure` for [pull request #
 The integration owner publishes verified changes with `git push origin HEAD:refs/heads/integration/sandbox-agent-closure`.
 The [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) supersedes the historical worktree tables.
 The authentication update at `5e810cc12` and nested lock corrections at `a10e1050b` pass 17 locked metadata checks.
-The [personal deployment checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass all 39 tests on macOS.
+The [personal deployment checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass all 39 tests on macOS.
 
 GitHub confirms the signed merge `f683d88bf` on the remote integration branch.
 Pull request #2492 is open without a merge conflict. Its merge state is blocked.
@@ -62,7 +180,7 @@ The five open high-severity issues are [#447](https://github.com/ewe-studios/ewe
   [Named workload record](../../.agentbench/sandbox-agent-closure/workers/named_workloads.md)
 - **Personal owner identity.** The local reservation tests cover concurrent creation and retry with a saved identifier.
   Live acceptance for #2462 remains open.
-  [Specification 100 progress](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462)
+  [Specification 100 progress](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462)
 - **Dependencies.** Both integration locks have the new authentication and cryptography packages. Master retains the older versions.
   GitHub cancels integration audit run 49562444273. Both recorded Dependabot runs failed on 11 December.
   Check the completed integration audit and verify master before closing #2317. Continue the resolver checks under #447.
@@ -380,7 +498,7 @@ The standalone operator works after its source package moves. The Alpine guest p
 Doctor reports a missing firmware path with status 125. Install repairs the runtime without the source package.
 Doctor and guest boot pass after repair. The process maps private firmware and has no loader variables.
 See the [Apple Silicon guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host)
-and [Spec 99 proof record](../../specifications/99-vendored-firecracker-host/progress.md).
+and [Spec 99 proof record](../../specifications/completed/99-vendored-firecracker-host/progress.md).
 
 The earlier [workflow dispatch](https://github.com/ewe-studios/ewe_platform/actions/runs/48981815511) failed its plan and skipped the Windows matrix.
 The later master release rehearsal passed the Windows archive job. Windows retains its client and configuration behavior.
@@ -745,7 +863,7 @@ GitHub closes [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580). 
 The existing Dark Tower Windows guest verifies the version 0.0.10 rehearsal package.
 The Windows operator passes authenticated remote install check, signed enrollment, fresh List, Docker guest command, guest file check, and Stop.
 The native disk image suite passes 14 acceptance tests at master `b22af4aa4`, including the fractional timestamp before the Unix epoch.
-See the [Windows guide and evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
+See the [Windows guide and evidence](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification).
 The public current-package and physical-client checks remain open. The owner defers the offsite WireGuard repeat.
 
 ### Authentication integration for issue 2317
@@ -762,7 +880,7 @@ Keep issues #2317 and #447 open for master verification.
 The #2459 fixture now serves a tar archive that matches its declared media type.
 Both Apple Silicon image profiles pass the Sandboxfile test and seven registry tests per profile.
 The focused Linux AMD64 Sandboxfile test also passes.
-See the [registry verification record](../../specifications/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification).
+See the [registry verification record](../../specifications/completed/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification).
 
 The [hosted Firecracker run](https://github.com/ewe-studios/ewe_platform/actions/runs/49477456051) passes on master `1b5ba1e85`.
 It includes 469 sandbox tests, both operator-restart checks, and guest name resolution in the downloaded demo.
@@ -785,7 +903,7 @@ The named workload check still needs two approved Cloudflare Access users.
 
 [Pull request #2518](https://github.com/ewe-studios/ewe_platform/pull/2518) replaces path-only native sandbox storage.
 The [upgrade guide](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) covers existing hosts and new installations.
-The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-migration-verification-on-16-december-2026) covers Linux, Windows and macOS.
+The [verification record](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#native-migration-verification-on-16-december-2026) covers Linux, Windows and macOS.
 
 ## Task 04 on 16 December 2026
 
@@ -813,7 +931,7 @@ The [release checks](../../specifications/92-sandbox-and-agent-rpc-closure/progr
 
 The owner approves migration for all enrolled hosts.
 The registry identity selects storage. The managed listener keeps the trusted enrollment identity.
-[Verification](../../specifications/100-sandbox-hosts-and-deployment/progress.md#enrolled-host-verification) covers all three host systems.
+[Verification](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#enrolled-host-verification) covers all three host systems.
 [Issue 2529](https://github.com/ewe-studios/ewe_platform/issues/2529) tracks the separate transfer limit check.
 
 ## Task 07 transfer verification
@@ -826,7 +944,7 @@ The separate encrypted archive remains unchanged.
 
 The native store creates the private workload directory with owner-only access.
 Dark Tower Windows passes the two upload checks and both directory access checks.
-The [verification record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#private-workload-staging-on-16-december-2026) covers issue 2534.
+The [verification record](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#private-workload-staging-on-16-december-2026) covers issue 2534.
 
 ## Private Docker Hub upload
 
@@ -845,7 +963,7 @@ The production tag excludes that merge.
 
 ## Downloaded demo repair
 
-The [Firecracker replay](../../specifications/77-foundation-platform-sandbox/progress.md#downloaded-firecracker-demo-on-16-december-2026) passes on Dark Tower.
+The [Firecracker replay](../../specifications/completed/77-foundation-platform-sandbox/progress.md#downloaded-firecracker-demo-on-16-december-2026) passes on Dark Tower.
 The [follow-up pull request](https://github.com/ewe-studios/ewe_platform/pull/2544) includes the test discovery and demo repairs.
 
 ## Model continuation on 16 December 2026
@@ -858,16 +976,16 @@ The native tests verify deadlines, instance destruction and service shutdown. Th
 
 All three [Task 04](tasks/) recovery checks pass locally.
 The [agent test](../../backends/foundation_ai_agentrpc/examples/cf-agent-rpc/test/model-continuation.mjs) saves one answer after disconnect with a local model.
-The [native operator and Worker](../../specifications/77-foundation-platform-sandbox/progress.md) recover command output and exit code 19.
+The [native operator and Worker](../../specifications/completed/77-foundation-platform-sandbox/progress.md) recover command output and exit code 19.
 The image service accepts a complete context once. The original caller can read the result after the listener restarts.
 Hosted checks and production release verification remain open.
 
-Dark Tower passes the [Firecracker boot and both recovery tests](../../specifications/77-foundation-platform-sandbox/progress.md#firecracker-storage-fixture-on-16-december-2026).
+Dark Tower passes the [Firecracker boot and both recovery tests](../../specifications/completed/77-foundation-platform-sandbox/progress.md#firecracker-storage-fixture-on-16-december-2026).
 
-The [Linux regression run](../../specifications/77-foundation-platform-sandbox/progress.md#recovery-regression-checks-on-16-december-2026) passes with three focused reruns.
+The [Linux regression run](../../specifications/completed/77-foundation-platform-sandbox/progress.md#recovery-regression-checks-on-16-december-2026) passes with three focused reruns.
 Windows links the operator test target with the compiler cache enabled.
 
-The [Linux installer](../../specifications/77-foundation-platform-sandbox/progress.md#linux-installer-on-16-december-2026) passes 40 isolated tests on Dark Tower.
+The [Linux installer](../../specifications/completed/77-foundation-platform-sandbox/progress.md#linux-installer-on-16-december-2026) passes 40 isolated tests on Dark Tower.
 The current production tag predates this change.
 
 The [native key service test](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#native-google-cloud-test-selection-on-16-december-2026) passes offline selection checks.
@@ -876,53 +994,53 @@ The live verification remains open. No billed resource starts during this check.
 The [key service recovery checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#key-service-cleanup-recovery-on-16-december-2026) pass.
 The selected cleanup command never starts a new deployment. The native provider still needs live verification.
 
-The [native recovery lint check](../../specifications/77-foundation-platform-sandbox/progress.md#native-recovery-lint-on-16-december-2026) passes for the reduced production build.
+The [native recovery lint check](../../specifications/completed/77-foundation-platform-sandbox/progress.md#native-recovery-lint-on-16-december-2026) passes for the reduced production build.
 The broader test target still reports warnings.
 
 Both [separate provider builds](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#separate-provider-builds) pass the recovery check on Linux and macOS.
 
-The [sandbox regression checks](../../specifications/77-foundation-platform-sandbox/progress.md#sandbox-test-checks-on-16-december-2026) pass 48 Linux tests.
+The [sandbox regression checks](../../specifications/completed/77-foundation-platform-sandbox/progress.md#sandbox-test-checks-on-16-december-2026) pass 48 Linux tests.
 The macOS run passes 17 offline container tests. Three cleanup checks pass.
 Both Linux packages pass in [release run 49664915875](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875).
 
-All eight [production Linux artifacts](../../specifications/77-foundation-platform-sandbox/progress.md#production-linux-package-inspection-on-16-december-2026) pass offline inspection.
+All eight [production Linux artifacts](../../specifications/completed/77-foundation-platform-sandbox/progress.md#production-linux-package-inspection-on-16-december-2026) pass offline inspection.
 The release uses the approved tag at `4ccd0f2fd`. The separate storage and installer changes require a later release.
 
-Four Linux checks pass for [stored image verification](../../specifications/77-foundation-platform-sandbox/progress.md#stored-image-verification-on-16-december-2026).
+Four Linux checks pass for [stored image verification](../../specifications/completed/77-foundation-platform-sandbox/progress.md#stored-image-verification-on-16-december-2026).
 The full offline Cloudflare selection passes 133 tests on macOS. Hosted checks remain separate.
 
-[Automatic guest capacity](../../specifications/77-foundation-platform-sandbox/progress.md#automatic-guest-disk-capacity-on-16-december-2026) passes 44 Linux checks and 24 macOS import checks.
+[Automatic guest capacity](../../specifications/completed/77-foundation-platform-sandbox/progress.md#automatic-guest-disk-capacity-on-16-december-2026) passes 44 Linux checks and 24 macOS import checks.
 The four production package jobs pass. The native preset jobs follow the package jobs.
 
-The [command cancellation checks](../../specifications/77-foundation-platform-sandbox/progress.md#command-cancellation-on-16-december-2026) pass all nine cases on Dark Tower.
+The [command cancellation checks](../../specifications/completed/77-foundation-platform-sandbox/progress.md#command-cancellation-on-16-december-2026) pass all nine cases on Dark Tower.
 The current macOS block storage suite passes 23 tests, including failed partial writes and cleanup retries.
 
-The [tagged Windows checks](../../specifications/77-foundation-platform-sandbox/progress.md#tagged-platform-checks-on-16-december-2026) pass on Dark Tower.
+The [tagged Windows checks](../../specifications/completed/77-foundation-platform-sandbox/progress.md#tagged-platform-checks-on-16-december-2026) pass on Dark Tower.
 The macOS command and concurrent build rerun passes 59 checks.
 
-The [full operator and guest checks](../../specifications/77-foundation-platform-sandbox/progress.md#full-operator-and-guest-checks-on-16-december-2026) pass on Linux.
+The [full operator and guest checks](../../specifications/completed/77-foundation-platform-sandbox/progress.md#full-operator-and-guest-checks-on-16-december-2026) pass on Linux.
 Both native preset jobs pass. GitHub accepts the environment review and queues the production image upload.
 
-The [production kernel and preset checks](../../specifications/77-foundation-platform-sandbox/progress.md#production-preset-verification-on-16-december-2026) pass for all four native entries.
+The [production kernel and preset checks](../../specifications/completed/77-foundation-platform-sandbox/progress.md#production-preset-verification-on-16-december-2026) pass for all four native entries.
 The staged Mac operator boots before and after repair. The protected Worker image upload succeeds.
 
-[All seven preset entries](../../specifications/77-foundation-platform-sandbox/progress.md#version-6-preset-inputs-on-16-december-2026) match the production inputs.
-The current [local Worker checks](../../specifications/77-foundation-platform-sandbox/progress.md#local-cloudflare-checks-on-16-december-2026) cover both image classes and two private services.
+[All seven preset entries](../../specifications/completed/77-foundation-platform-sandbox/progress.md#version-6-preset-inputs-on-16-december-2026) match the production inputs.
+The current [local Worker checks](../../specifications/completed/77-foundation-platform-sandbox/progress.md#local-cloudflare-checks-on-16-december-2026) cover both image classes and two private services.
 
 [Feature 08 name verification](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-08-name-verification-on-16-december-2026) confirms the new crate and executable names.
 Scenario B6 again checks for the obsolete name from the original plan.
 
-The [native activation checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#accepted-activation-on-16-december-2026) pass on macOS.
+The [native activation checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#accepted-activation-on-16-december-2026) pass on macOS.
 Seven transport cancellation tests pass. A pending information request stops when the caller leaves.
 
 Dark Tower Linux passes the activation and receipt checks.
-The [personal Agent](../../specifications/83-agent-rpc-serving-system/progress.md#personal-agent-storage-on-16-december-2026) recovers the same session across restart.
-The [staged version 6 installation](../../specifications/77-foundation-platform-sandbox/progress.md#staged-version-6-installation-on-16-december-2026) passes on Apple M5.
+The [personal Agent](../../specifications/completed/83-agent-rpc-serving-system/progress.md#personal-agent-storage-on-16-december-2026) recovers the same session across restart.
+The [staged version 6 installation](../../specifications/completed/77-foundation-platform-sandbox/progress.md#staged-version-6-installation-on-16-december-2026) passes on Apple M5.
 
-The [installed agents](../../specifications/77-foundation-platform-sandbox/progress.md#linux-version-6-installation-on-16-december-2026) answer the capability check on Linux and macOS.
-The [updated creation fixture](../../specifications/83-agent-rpc-serving-system/progress.md#local-creation-recovery-on-16-december-2026) passes the Kiri rerun without residual containers or tags.
+The [installed agents](../../specifications/completed/77-foundation-platform-sandbox/progress.md#linux-version-6-installation-on-16-december-2026) answer the capability check on Linux and macOS.
+The [updated creation fixture](../../specifications/completed/83-agent-rpc-serving-system/progress.md#local-creation-recovery-on-16-december-2026) passes the Kiri rerun without residual containers or tags.
 
-The [native selection checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-deployment-selection-on-16-december-2026) reproduce both deadline races and pass after the fix.
+The [native selection checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#native-deployment-selection-on-16-december-2026) reproduce both deadline races and pass after the fix.
 
 The [build check review](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#build-checks-on-16-december-2026) confirms the merged test pool, Windows diagnosis and linked host.
 Issues #2443, #2274 and #1598 close. Both pinned formatter commands pass on the candidate.
@@ -936,13 +1054,13 @@ The pinned reactor formatter passes for #2286. No assertion changes.
 
 The unchanged provider suite passes all six tests on macOS. Issue #2294 closes. The register has 177 closed and 61 open issues.
 
-The [native receipt tests](../../specifications/100-sandbox-hosts-and-deployment/progress.md#receipt-replay-on-16-december-2026) pass seven cases. Issue #2578 tracks identifier reuse across uploads.
+The [native receipt tests](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#receipt-replay-on-16-december-2026) pass seven cases. Issue #2578 tracks identifier reuse across uploads.
 
 On the local Worker, both termination commands now wait for accepted container activation. The name stays free after termination.
 
-The [receipt storage checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#receipt-storage-checks-on-16-december-2026) pass 11 offline Cloudflare cases.
+The [receipt storage checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#receipt-storage-checks-on-16-december-2026) pass 11 offline Cloudflare cases.
 
-The [native process restart checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-receipt-restart-on-16-december-2026) pass all eight cases on macOS and Linux.
+The [native process restart checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#native-receipt-restart-on-16-december-2026) pass all eight cases on macOS and Linux.
 
 ## Signed installation guide on 16 December 2026
 
@@ -950,7 +1068,7 @@ The [native process restart checks](../../specifications/100-sandbox-hosts-and-d
 The [operator instructions](../../docs/sandbox.md) correct the release tag and guest name for #2580.
 The macOS installation and link checks pass. Publication and the hosted Linux guest check remain open.
 
-[Master verification](../../specifications/77-foundation-platform-sandbox/progress.md#master-verification-on-16-december-2026) closes #1572, #2168 and #2198. GitHub confirms 180 closed and 58 open entries.
+[Master verification](../../specifications/completed/77-foundation-platform-sandbox/progress.md#master-verification-on-16-december-2026) closes #1572, #2168 and #2198. GitHub confirms 180 closed and 58 open entries.
 
 Issue #2287 closes after all three image command tests pass on Dark Tower.
 
@@ -1039,19 +1157,19 @@ The clean archive passes without default features. The default registry package 
 
 ## Image and route checks on 16 December 2026
 
-The [operator checks](../../specifications/77-foundation-platform-sandbox/progress.md#operator-image-commands-on-16-december-2026) close #997.
-The [initial route checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#initial-route-checks-on-16-december-2026) pass locally.
+The [operator checks](../../specifications/completed/77-foundation-platform-sandbox/progress.md#operator-image-commands-on-16-december-2026) close #997.
+The [initial route checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#initial-route-checks-on-16-december-2026) pass locally.
 [Task 05](tasks/05-cloudflare/task.md#hosted-ownership-check-for-issues-2167-1784-and-1881) requires a hosted check with two owners.
 Issue #1881 reopens for this check. The register contains 199 closed and 39 open issues.
 
 The same 23 native R2 contract tests now pass on macOS, Linux and Windows.
 
-The [Python image workflow](../../specifications/77-foundation-platform-sandbox/progress.md#python-image-import-on-16-december-2026) also passes on a real Linux guest.
+The [Python image workflow](../../specifications/completed/77-foundation-platform-sandbox/progress.md#python-image-import-on-16-december-2026) also passes on a real Linux guest.
 The 13 Worker workload tests pass again on macOS with the stable compiler.
 
 ## Full Docker export on 16 December 2026
 
-All 21 Linux import tests pass. The [200 MiB export](../../specifications/77-foundation-platform-sandbox/features/13-container-image-source/feature.md#export-and-archive-verification-on-16-december-2026) has at most 65,536 bytes awaiting a write.
+All 21 Linux import tests pass. The [200 MiB export](../../specifications/completed/77-foundation-platform-sandbox/features/13-container-image-source/feature.md#export-and-archive-verification-on-16-december-2026) has at most 65,536 bytes awaiting a write.
 All four signed operator checks pass on Dark Tower. Issue #2594 tracks the separate automated harness.
 
 ## Google Cloud cleanup on 16 December 2026
@@ -1059,44 +1177,44 @@ All four signed operator checks pass on Dark Tower. Issue #2594 tracks the separ
 All seven [offline ownership tests](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#google-cloud-ownership-recovery-on-16-december-2026) pass on macOS for #2363.
 The provider retains an uncertain request and retries cleanup only for confirmed versions.
 
-The [owner image fixture](../../specifications/77-foundation-platform-sandbox/progress.md#owner-image-isolation-on-16-december-2026) now passes on Dark Tower with separate source and sandbox storage.
+The [owner image fixture](../../specifications/completed/77-foundation-platform-sandbox/progress.md#owner-image-isolation-on-16-december-2026) now passes on Dark Tower with separate source and sandbox storage.
 
 ## Cloud checks on 16 December 2026
 
 The [Google Cloud package suite](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#google-cloud-ownership-recovery-on-16-december-2026) passes all eight tests, including the two local emulators.
 The hosted client check also passes. The live account check remains separate.
-The [four local Worker instances](../../specifications/100-sandbox-hosts-and-deployment/progress.md#local-token-isolation-on-16-december-2026) reject all 12 mismatched requests with distinct tokens.
+The [four local Worker instances](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#local-token-isolation-on-16-december-2026) reject all 12 mismatched requests with distinct tokens.
 Issue #2462 remains open for credential isolation and permission checks before deployment.
 
 ## Installation and dependency verification on 16 December 2026
 
-Both [first installations](../../specifications/77-foundation-platform-sandbox/progress.md#signed-installer-comparison-on-16-december-2026) exit successfully on Dark Tower.
+Both [first installations](../../specifications/completed/77-foundation-platform-sandbox/progress.md#signed-installer-comparison-on-16-december-2026) exit successfully on Dark Tower.
 The operator needs more than 150 seconds before it reports success. The intermittent shutdown issue #2139 remains open.
 The [dependency check](tasks/06-release-and-safety/dependency-audit.md#clean-operator-resolution-on-16-december-2026) distinguishes a missing manifest in #2577 from the separate workspace update in #447.
 
-The [required Linux operator check](../../specifications/77-foundation-platform-sandbox/progress.md#required-linux-operator-check-on-16-december-2026) passes for #2594.
+The [required Linux operator check](../../specifications/completed/77-foundation-platform-sandbox/progress.md#required-linux-operator-check-on-16-december-2026) passes for #2594.
 The test rejects missing prerequisites and verifies guest output byte for byte.
 
 ## Docker import on 16 December 2026
 
-The [Linux and macOS checks](../../specifications/77-foundation-platform-sandbox/progress.md#docker-imports-without-a-default-command-on-16-december-2026) pass for #2599.
+The [Linux and macOS checks](../../specifications/completed/77-foundation-platform-sandbox/progress.md#docker-imports-without-a-default-command-on-16-december-2026) pass for #2599.
 The Linux size check rejects the oversized Docker image and leaves no temporary resources.
 Issue #2602 tracks the separate cache behavior.
 
 ## Host permission checks on 16 December 2026
 
-The [offline checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#cloudflare-permission-checks-on-16-december-2026) cover explicit provider denials and partial failures.
+The [offline checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#cloudflare-permission-checks-on-16-december-2026) cover explicit provider denials and partial failures.
 The owner approves separate host records for deployment progress and single-use receipts.
 
 ## Local image commands on 16 December 2026
 
-The [Docker import check](../../specifications/77-foundation-platform-sandbox/progress.md#local-image-tag-commands-on-16-december-2026) verifies separate startup commands for issue #2602.
+The [Docker import check](../../specifications/completed/77-foundation-platform-sandbox/progress.md#local-image-tag-commands-on-16-december-2026) verifies separate startup commands for issue #2602.
 Dark Tower verifies the tags across separate processes. The disk and manifest keep their original checksums.
 A repeated import without a command keeps the saved command when the tag still selects the same disk.
 
 ## Read-only deployment status on 16 December 2026
 
-The [receipt checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#permanent-receipt-history-on-16-december-2026) cover issue #2578.
+The [receipt checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#permanent-receipt-history-on-16-december-2026) cover issue #2578.
 Each host reserves the identifier before it issues a receipt. The owner can read the result after the workload stops.
 The native restart test and the local Cloudflare container test verify that reads cannot start another workload.
 The native program test on Apple silicon verifies that replacement in one sandbox leaves only the new receipt ready.
@@ -1104,18 +1222,18 @@ Dark Tower passes strict lint and 18 focused tests, including receipt recovery a
 
 ## WireGuard coverage on 16 December 2026
 
-The [five encrypted transport checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#wireguard-transport-checks-on-16-december-2026) pass on macOS and Linux.
+The [five encrypted transport checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#wireguard-transport-checks-on-16-december-2026) pass on macOS and Linux.
 The intermittent failures in #1794 and #1808 remain open.
-The [parallel macOS run](../../specifications/100-sandbox-hosts-and-deployment/progress.md#workload-cancellation-watchdog-on-16-december-2026) passes all 17 cases after the watchdog fix for #2613.
+The [parallel macOS run](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#workload-cancellation-watchdog-on-16-december-2026) passes all 17 cases after the watchdog fix for #2613.
 
 ## Docker push results on 16 December 2026
 
-The [Docker stream tests](../../specifications/100-sandbox-hosts-and-deployment/progress.md#docker-push-verification-on-16-december-2026) verify both completion formats for #2615.
+The [Docker stream tests](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#docker-push-verification-on-16-december-2026) verify both completion formats for #2615.
 A deployment can save the returned manifest digest before the registry check.
 
 ## Personal provisioning recovery on 16 December 2026
 
-The [macOS checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-provisioning-recovery-on-16-december-2026) cover retries after a confirmed refusal.
+The [macOS checks](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#personal-provisioning-recovery-on-16-december-2026) cover retries after a confirmed refusal.
 A fresh client reuses its Worker and records the Access application before the next read.
 The client refuses an ambiguous provider change or a stale registration. Hosted verification remains open under #2462.
 
@@ -1148,7 +1266,7 @@ The full installation from the published source passes on Apple silicon macOS wi
 
 [Pull request #2644](https://github.com/ewe-studios/ewe_platform/pull/2644) contains the repairs for #2632 and #2633.
 The [package evidence](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#final-mac-package-checks-on-19-december-2026) covers the Mac checks.
-The [Worker preparation](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-worker-preparation-on-19-december-2026) passes offline.
+The [Worker preparation](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#personal-worker-preparation-on-19-december-2026) passes offline.
 Issue #2636 still needs a working guest image service and two owner registrations.
 
 ## Operation history on 20 December 2026
@@ -1160,8 +1278,8 @@ The owner requires task storage on both the client and the control plane. Both s
 
 | Assignment | Worker | Result | Next check |
 | --- | --- | --- | --- |
-| [Signed package](../../specifications/77-foundation-platform-sandbox/progress.md) | provider | The local 0.0.11 build verifies the static Linux guest. | Sign the package and test installation. |
-| [Named deployment](../../specifications/100-sandbox-hosts-and-deployment/progress.md) | named_workloads | Project A lists workloads. Its update stops at the first provider read. Project B lacks a callback. | Verify all four formats on both projects. |
+| [Signed package](../../specifications/completed/77-foundation-platform-sandbox/progress.md) | provider | The local 0.0.11 build verifies the static Linux guest. | Sign the package and test installation. |
+| [Named deployment](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md) | named_workloads | Project A lists workloads. Its update stops at the first provider read. Project B lacks a callback. | Verify all four formats on both projects. |
 | [Client history](tasks/08-operation-history/task.md) | local_deployer | The client stores operation events and recovery requests. | Verify interrupted uploads, cleanup and command coverage. |
 | [Control plane history](tasks/08-operation-history/task.md) | named_workloads | The native and Worker builds pass. Three focused tests pass. | Check the complete contract and recovery across both stores. |
 
@@ -1200,21 +1318,21 @@ The [guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandb
 
 ## Paired live deployment on 20 December 2026
 
-Both owners pass the [four-format check](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026).
+Both owners pass the [four-format check](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026).
 The operator completes the Rust check with the saved registrations after a temporary error.
 Both workload lists and both cleanup queues are empty. The provider confirms removal of all ten temporary Workers.
-The [hosted agent check](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) requires separate agent and model services.
+The [hosted agent check](../../specifications/completed/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) requires separate agent and model services.
 
 ## Signed local package verification
 
-The [signed version 0.0.11 installation](../../specifications/77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026) passes on Apple silicon.
+The [signed version 0.0.11 installation](../../specifications/completed/77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026) passes on Apple silicon.
 The installer rejects a modified archive. The two signature checks use the committed release public key.
 This result covers the local Mac package only. It excludes Linux and Windows packages and a new runtime catalog.
 
 ## Hosted agent results and task recovery on 20 December 2026
 
 Both owners use the same agent name and get different replies. Each turn has one completion.
-The [hosted agent check](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) verifies independent histories and empty lists.
+The [hosted agent check](../../specifications/completed/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) verifies independent histories and empty lists.
 The provider confirms removal of four temporary Workers, two Access applications, two container applications, six namespaces and two image tags.
 The original sandbox projects retain their registrations and policies. The owner excludes cross-owner sign-in tests.
 
@@ -1235,7 +1353,7 @@ The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recove
 [Pull request #2753](https://github.com/ewe-studios/ewe_platform/pull/2753) adds the timing and version fields.
 All 19 focused tests pass on both macOS and Linux. The Windows host does not respond.
 The two original projects run matching Workers from `b701efb0d`.
-The [hosted list check](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-list-task-history-on-20-december-2026) passes independently for both owners.
+The [hosted list check](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#hosted-list-task-history-on-20-december-2026) passes independently for both owners.
 The second read changes only the local revision. Each history retains one server result.
 Local fixtures cover interrupted publication, concurrent recovery and cancellation. These scenarios have no hosted result.
 The [hosted matrix](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#hosted-matrix-checks-on-20-december-2026) and the dependency issues remain separate.

@@ -1,7 +1,7 @@
 # Task 07 — Pair deployment records and files
 
 The owner assigns the storage worker to `foundation_storage` and [issue #2465](https://github.com/ewe-studios/ewe_platform/issues/2465) in `foundation_db`.
-This brief proposes checks for [Story 04](../../stories/04-deploy-to-a-named-host/STORY.md#deployment-storage-isolation) and [the storage plan](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md).
+This brief proposes checks for [Story 04](../../stories/04-deploy-to-a-named-host/STORY.md#deployment-storage-isolation) and [the storage plan](../../../../specifications/completed/100-sandbox-hosts-and-deployment/deployment-storage.md).
 The owner explicitly approves implementation of the plan in pull request #2475 on 2026-12-15. The owner confirms that both services use the existing personal control-plane key.
 
 ## Terms
@@ -148,7 +148,7 @@ Use the Mac for macOS, Dark Tower for Linux and Windows, and a local Worker fixt
   Require the current account, normalized owner email and plane name in token and Access modes.
   Resolve only verified current aliases. Test zero old path probes, credential access and outgoing commands on rejection.
   Remove legacy-only readers, writers, migration code, fallback paths and successful adoption fixtures. Leave user data unchanged.
-  [Feature 05 removal inventory](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#remove-obsolete-cloudflare-identity-paths)
+  [Feature 05 removal inventory](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#remove-obsolete-cloudflare-identity-paths)
   Reject traversal and caller-selected roots. Force either half to fail opening.
   Return no pair and never try a default or different store.
 - **Restart.** Recreate both managers independently. Resolve the saved alias to the same verified identity.
@@ -163,7 +163,7 @@ All 19 native cases pass on Apple Silicon macOS after the repair.
 The additional `provider_r2_moves_both_prefixes_before_their_tails` test passes on the same Mac.
 It holds back the final byte in each direction until the receiving side acknowledges the first bytes.
 The recording backend checks one-byte progress and early drop. A loopback R2 fixture checks all six forwarded operations.
-[Verification details](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#database-wrapper-implementation-for-2465)
+[Verification details](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#database-wrapper-implementation-for-2465)
 
 ## Contract evidence
 
@@ -224,7 +224,7 @@ The standard Workerd runner also passes all 15 read and storage checks after a r
 
 ## Native host migration
 
-The owner approves the [native host migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#native-host-migration-on-16-december-2026).
+The owner approves the [native host migration](../../../../specifications/completed/100-sandbox-hosts-and-deployment/deployment-storage.md#native-host-migration-on-16-december-2026).
 Replace all native sandbox manager paths that select state and cache independently.
 Test the upgrade with existing data. Require one explicit confirmation before binding existing directories.
 Keep the personal Cloudflare store and encrypted agent archives separate.
@@ -242,7 +242,7 @@ Exercise the same provider through native image selection and workload recovery.
 
 ### Migrate all enrolled native hosts
 
-The owner approves the [enrollment migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#preserve-enrolled-clients-during-native-migration).
+The owner approves the [enrollment migration](../../../../specifications/completed/100-sandbox-hosts-and-deployment/deployment-storage.md#preserve-enrolled-clients-during-native-migration).
 Verify the registry-only, enrollment-only, matching and distinct identity cases.
 Keep the existing authenticated client working after the upgrade.
 
@@ -299,6 +299,6 @@ The compiler cache reports 202 Rust hits and zero errors. The run removes its te
 ## Host records on 16 December 2026
 
 The owner approves both records in the verified storage for the selected host.
-The [receipt history](../../../../specifications/100-sandbox-hosts-and-deployment/features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578) prevents a second activation.
-The [provisioning record](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#resume-provisioning-for-one-host) tracks confirmed steps across restarts.
+The [receipt history](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578) prevents a second activation.
+The [provisioning record](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#resume-provisioning-for-one-host) tracks confirmed steps across restarts.
 Keep an incomplete deployment separate from the last verified result. Do not store provider secrets in these records.

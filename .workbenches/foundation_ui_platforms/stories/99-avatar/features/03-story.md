@@ -402,3 +402,14 @@ Keep the preview actions outside the detail page.
 [Check all twelve picture positions and the shadow](../checks/04-acceptance/visuals.md#first-settled-frame).
 Open the page once in a fresh process. No additional action should be necessary for the pictures to appear.
 Keep the [delivery mode evidence](../checks/04-acceptance/check.md#first-view-evidence) separate from file and geometry checks.
+
+## Desktop observations on Mac
+
+The [comparison](../checks/04-acceptance/desktop/results.md) includes the first load, both delivery modes and both themes.
+Compare the [original Kit image](../../../design/explorer-review/reference/light/06-avatar.jpg) with the upper and lower examples.
+
+![Image, Fallback and Group](../checks/04-acceptance/desktop/local/Light-Medium-Top.png)
+
+![Custom shape and Custom style](../checks/04-acceptance/desktop/local/Light-Medium-Bottom.png)
+
+![Selected Large size in the dark theme](../checks/04-acceptance/desktop/server/Dark-Large-Menu.png)

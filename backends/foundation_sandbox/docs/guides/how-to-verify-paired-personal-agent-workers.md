@@ -63,4 +63,4 @@ Provider inventory confirms removal of the four disposable Workers, both Access 
 The operator removes both temporary registries and both model secret files.
 The owner excludes cross-owner sign-ins from the hosted check.
 The [local synthetic authorization test](../../../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs) checks caller rejection before agent dispatch.
-[Hosted proof](../../../../specifications/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
+[Hosted proof](../../../../specifications/completed/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Changed
+
+- Generate a separate Worker creation request with only the supported input fields.
+- Use the corrected Durable Objects namespace list response type.
+- Use NetIO 0.0.22 for native and WebAssembly clients.
+
+### Added
+
+- Include the sandbox rollout response and error types.
+
 ## [0.1.4](https://github.com/ewe-studios/ewe_platform/compare/foundation_cloudflare_workers-v0.1.3...foundation_cloudflare_workers-v0.1.4) - 2026-12-02
 
 ### Other

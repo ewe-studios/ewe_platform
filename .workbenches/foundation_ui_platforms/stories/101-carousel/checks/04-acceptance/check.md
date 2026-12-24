@@ -13,45 +13,89 @@ The gallery file has 41 standalone scenarios and 14 example rows across three ou
 Use a fresh fixture for each Rust test. Record the first mismatch and its actual value.
 The two drag cases test gallery requirements. The still images cannot prove drag behavior.
 
-## Driver assumptions
+## Named controls
 
 Kit names the six carousel roots in source order.
-The driver measures each root as the slide viewport. It uses these proposed child names for observations.
+The driver measures each root as the slide viewport. It uses these child names for observations.
 
 - Append `-title`, `-description`, `-previous` and `-next` to each root name.
-- Append `-icon` to an arrow button name. Read the image source as the Kit icon name.
+- Append `-icon` to an arrow button name. Read the image source from the corresponding Kit chevron file.
 - Append `-slide-N` to the root for card number N. Append `-label` to the card for its numeral.
 - Use `carousel-horizontal-page-N` for each Basic page and `carousel-controlled-report` for the selected slide.
 - Use Kit names `story-size`, `controlled-first` and `controlled-last`.
 
-These child names describe the test adapter. Confirm them against the future implementation.
-The current visits and trend example cannot satisfy the six-group contract.
-
-The size case uses proposed menu names `carousel-size-xsmall`, `carousel-size-small`, `carousel-size-medium` and `carousel-size-large`.
-Run `size_preserves_positions` in both modes. Check all six sections after each choice.
+Use the menu names `carousel-size-xsmall`, `carousel-size-small`, `carousel-size-medium` and `carousel-size-large`.
+Measure the outer box with the root name and the `-frame` suffix.
 
 ## Rust correspondence
 
+Run `desktop_headless` with the `carousel` filter.
+Each mode registers 55 independent gallery examples and one extra bounded navigation test.
+Each test opens a new desktop. The four size tests each set the starting positions and size before the specified transition.
+Read the scenarios in `tests/acceptance/controls/carousel/spec.rs` and the shared steps in `dsl.rs`.
+The `desktop.rs` module registers each case. The driver in `infra/drivers/desktop.rs` opens the gallery and sends pointer and keyboard input.
 
-**Pending local test mapping.** The paths and case names below refer to the local worktree. This documentation update excludes the revised tests.
+| Example | Test |
+| --- | --- |
+| 1 | `opening` |
+| 2 | `right` |
+| 3 | `left` |
+| 4 | `third` |
+| 5 | `forward` |
+| 6 | `back` |
+| 7 | `row_next` |
+| 8 | `down` |
+| 9 | `up` |
+| 10 | `wrap_next` |
+| 11 | `wrap_previous` |
+| 12 | `last` |
+| 13 | `first` |
+| 14 | `row_end` |
+| 15 | `row_back` |
+| 16 | `ignore_right` |
+| 17 | `ignore_down` |
+| 18 | `home` |
+| 19 | `end` |
+| 20 | `page_one` |
+| 21 | `page_two` |
+| 22 | `controlled_right` |
+| 23 | `controlled_previous` |
+| 24 | `long_drag` |
+| 25 | `short_drag` |
+| 26 | `copy` |
+| 27 | `previous_arrow` |
+| 28 | `size_xsmall` |
+| 29 | `size_small` |
+| 30 | `size_large` |
+| 31 | `size_medium` |
+| 32 | `independent_vertical` |
+| 33 | `vertical_upper_bound` |
+| 34 | `vertical_lower_bound` |
+| 35 | `vertical_home` |
+| 36 | `vertical_up_from_end` |
+| 37 | `multiple_end` |
+| 38 | `multiple_right_bound` |
+| 39 | `multiple_left` |
+| 40 | `pointer_then_left` |
+| 41 | `space_on_next` |
+| 42 | `repeat_page` |
+| 43 | `hover_forward` |
+| 44 | `cross_axis` |
+| 45 | `pass_scroll` |
+| 46 | `keep_scroll` |
+| 47 | `cancel_scroll` |
+| 48 | `wheel_pair` |
+| 49 | `drag_below_threshold` |
+| 50 | `drag_wrap_previous` |
+| 51 | `drag_wrap_next` |
+| 52 | `repeat_last` |
+| 53 | `controlled_drag` |
+| 54 | `reduced_motion` |
+| 55 | `reopen_large` |
 
-`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/carousel/spec.rs` covers 27 individual examples and four size transitions.
-`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/carousel/desktop.rs` registers 29 tests per mode, including the extra `bounded` test.
-The current mapping covers 31 of the 55 gallery examples.
-The `long_drag` and `short_drag` tests hold the pointer at 65 and 10 percent travel before release.
-
-Run the four outline rows in order inside `size_preserves_positions`. Set the six positions once.
-Each row starts with the previous result. Keep the same fixture throughout the sequence.
-The driver opens the menu and checks the current mark before each choice.
-After each choice, `check_size` verifies all six positions and the new control dimensions.
-
-| Rust loop pass | Starting size | Single choice | Height in pixels |
-| --- | --- | --- | --- |
-| 1 | Medium | XSmall | 20 |
-| 2 | XSmall | Small | 24 |
-| 3 | Small | Large | 32 |
-| 4 | Large | Medium | 32 |
-
+Run `bounded` to check both disabled directions and the return trip.
+Run the signed session check in `tests/integration/server_sessions/carousel.rs` for the application report.
+Use the sample route checks for the three chart images, multiple items, looping, reset and return focus.
 
 ## Check Vertical in Kit
 

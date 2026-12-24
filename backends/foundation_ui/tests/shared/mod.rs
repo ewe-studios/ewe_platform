@@ -94,6 +94,8 @@ mod avatar_group;
 #[cfg(feature = "components")]
 mod button;
 #[cfg(feature = "components")]
+mod calendar;
+#[cfg(feature = "components")]
 mod carousel;
 #[cfg(feature = "components")]
 mod checkbox;
@@ -113,3 +115,6 @@ mod slider_gesture;
 
 #[cfg(feature = "components")]
 mod desktop_layout;
+
+#[cfg(feature = "components")]
+mod grouped_table;

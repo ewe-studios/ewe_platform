@@ -9,11 +9,33 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 [Measured layout and manual checks](visuals.md) · [Footer states and source check](visuals.md#footer-review)
 
-Register `acceptance/controls/combobox/mod.rs` in the simulated desktop suite.
-Run all 30 tests in Local and in-process Server modes. Compare the rendered results against both images.
-Record each mismatch by section and mode. Keep the result pending until all 60 runs and visual checks pass.
+## Desktop check on 21 December 2026
 
-The desktop fixture uses a local service. Record external signed Server results separately. These 60 runs cannot verify that connection.
+The `desktop_headless` target registers the ordinary `tests/desktop_headless/combobox` module.
+The scenarios use choice names. The driver finds the visible row, sends the input and records the result.
+Each Then step checks the saved result. It cannot issue an action or ask the host for a new measurement.
+On macOS, all 52 tests passed in Local mode. All 52 also passed in the in-process Server mode.
+The original 30 tests cover 34 examples per mode. The other 22 tests cover the additional rows below.
+
+Each test starts from the Settings list and clicks the visible Combobox card.
+The fixture checks the frame edges against the Kit images at 1141 × 1399.
+It measures 14 frames at 854 × 66, centered triggers at 280 × 32 and the Values frame at 854 × 162.
+The first frame starts at (271, 203). The first trigger starts at (558, 220).
+After a 1,233-pixel wheel scroll, the header stays fixed in both modes.
+The seven lower frames start at y 226, 383, 540, 697, 854, 1011 and 1168.
+The six lower triggers start 17 pixels below their frame edges.
+Kit leaves 16 pixels after its sidebar. The Explorer scroll area starts at x 256, 15 pixels before the frame.
+[Issue 2817](https://github.com/ewe-studios/ewe_platform/issues/2817) tracks that shared difference.
+
+The search `a` showed Broccoli before the correction. The corrected results keep Carrots and Spinach in Vegetables.
+At the two-choice limit, React and Angular stay checked after a third click. All eight other choices remain disabled.
+The popup starts two pixels above the trigger bottom. It reaches a six-pixel gap in 150 milliseconds.
+Reduced motion shows the final position immediately. The tests also check opacity and shadow.
+
+Four preview workflow tests passed. They search for `bro` and try the unavailable Broccoli option in both modes.
+One preview layout test passed. It checks both modes in the same registration.
+One signed session test passed separately. It chooses SvelteKit and Tea and checks both independent reports.
+The test uses a signed session in the integration target. A separate deployed service and a manual window comparison remain unverified.
 
 ## Case mapping
 
@@ -22,7 +44,7 @@ Keep the same window for each sequence within `read_universities`, `release_slot
 Each Count row starts with the previous result after the initial six choices. The heading scenario uses two fresh windows per mode.
 `page_description` checks the Kit sentence and its position between the page title and Default.
 `headings` checks the page title and all 15 sections without reading the page description.
-Use the prefixes `combobox::desktop_local::` and `combobox::desktop_in_process_server::`.
+Use the prefixes `combobox::desktop::desktop_local::` and `combobox::desktop::desktop_in_process_server::`.
 
 | Gallery scenario | Desktop test |
 | --- | --- |
@@ -60,3 +82,46 @@ Use the prefixes `combobox::desktop_local::` and `combobox::desktop_in_process_s
 | Compare the badge summaries | `summaries` |
 | Dismiss Default with Escape | `escape_keeps_astro` |
 | Open Disabled items | `disabled_order` |
+
+## Additional checks
+
+| Example | Test |
+| --- | --- |
+| Attempt a third selection | `reject_third` |
+| Choose from grouped food results | `reject_grouped_broccoli` |
+| Add the current search as a university | `create_north_campus` |
+| Carry a matching industry icon into the closed field | `education_icon` |
+| Highlight a disabled vegetable | `highlight_broccoli` |
+| Reject the highlighted vegetable | `return_on_broccoli` |
+| Confirm the next available vegetable | `confirm_spinach` |
+| Add a new result without choosing it | `create_north_campus` |
+| Use the palette trigger | `palette_nuxt` |
+| Keep the original choices in the three custom lists / Maximum selections | `maximum_search` |
+| Keep the original choices in the three custom lists / Pinned items | `pinned_search` |
+| Keep the original choices in the three custom lists / Rich items | `rich_search` |
+| Reach the two-choice limit | `maximum_nextjs` |
+| Replace one of the two choices | `maximum_nextjs` |
+| Separate fixed checks from the chosen name | `reopen_pinned` |
+| Reopen the pinned selection | `reopen_pinned` |
+| Show the featured row inside the popup | `selected_featured` |
+| Remove a badge without opening the menu | `remove_badge` |
+| Promote the next hidden selection | `promote_overflow` |
+| Update the count independently | `remove_count_angular` |
+| Reduced motion shows the final position | `popup_reduced_motion` |
+| Slide and fade with a delayed shadow | `popup_motion` |
+| Fruits | `fruit_heading` |
+| Vegetables | `vegetable_heading` |
+| BEVERAGES | `beverage_heading` |
+| RoC | `match_broccoli` |
+| offee | `match_coffee` |
+| a matches heading and child | `child_match_wins` |
+
+## Popup and input checks on 21 December 2026
+
+The upward menu originally overlaps the trigger by six points. Both opening directions now leave six points of space.
+Pressing Enter with no match preserves the selection. A later search can select a matching row.
+The opening case clicks the visible card. The driver observes the actual section and report order.
+The preview checks require a visible field and a reachable disabled row.
+
+The simulated Mac desktop passes 109 cases. Two native popup checks and one signed session also pass.
+Strict Clippy and formatting pass. The shared sidebar comparison belongs to issue 2817.

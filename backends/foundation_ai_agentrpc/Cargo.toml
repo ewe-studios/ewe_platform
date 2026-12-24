@@ -31,7 +31,7 @@ foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20",
 foundation_connectrpc_auth = { workspace = true }
 # The listener (h1 + h2c, TLS) and the client/TLS plumbing.
 foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false, optional = true }
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, optional = true }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, optional = true }
 # Entropy for bootstrap secrets (the cross-platform substrate).
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # Client auth: the certificate authority, the trust store and the mutual-TLS
@@ -62,7 +62,7 @@ url = { workspace = true }
 foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.10", default-features = false, features = ["control", "cloudflare"], optional = true }
 # The spec 77 deployment plan and deployers (spec 83 feature 06, T6). Native
 # only: the deploy adapters never build for wasm.
-foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.4.0", optional = true }
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.5.0", optional = true }
 
 # The loom model check of the turn shutdown wake handshake (issue #1473).
 # The `loom` feature selects loom's sync types in `core::turn`; a normal build

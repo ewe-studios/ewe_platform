@@ -79,6 +79,7 @@ ewe_mobile_ios = { workspace = true, optional = true }
 workspace = true
 
 [dev-dependencies]
+foundation_core.workspace = true
 serial_test.workspace = true
 toml.workspace = true
 tracing.workspace = true
@@ -86,6 +87,11 @@ tracing-test.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 foundation_context.workspace = true
+
+[[test]]
+name = "acceptance"
+path = "tests/acceptance/mod.rs"
+required-features = ["components"]
 
 [[test]]
 name = "units"

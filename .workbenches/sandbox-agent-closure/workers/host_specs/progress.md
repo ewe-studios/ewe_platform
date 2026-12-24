@@ -354,7 +354,7 @@ Apple Silicon passes 18 Wasmtime and 232 platform tests. Eleven existing cases s
 Android and the full iOS example graph resolve Wasmtime 36.0.24.
 The same advisory database reports 39 workspace findings after the patch. The Wasmtime findings fall from nine to zero.
 The linked product still has eleven findings. Its lock has a separate repair.
-The owner accepts the [Debian Arm64 boot on Apple M5](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5).
+The owner accepts the [Debian Arm64 boot on Apple M5](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5).
 The staged release must pass its own install and clean boot checks.
 
 ## Compatible dependency repairs on 13 December 2026

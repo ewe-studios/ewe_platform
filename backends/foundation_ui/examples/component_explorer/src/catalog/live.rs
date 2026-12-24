@@ -52,6 +52,7 @@ pub(super) fn restore(ctx: &Context, route: &str) -> ActionResult {
             if let Some(panel) = panels::by_key(key)
                 .filter(|panel| panel_supported::<true>(panel, state, ctx, client_vocabulary(ctx)))
             {
+                state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
                 state.selected_panel = Some(panel.key);
                 state.panel_open = true;
             }

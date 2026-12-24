@@ -16,7 +16,7 @@ keywords = ["browser", "cdp", "testing", "foundation", "chromium"]
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["multi"] }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", features = ["multi"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", features = ["multi"] }
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12" }
 
 serde = { workspace = true }

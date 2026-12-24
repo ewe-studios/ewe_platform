@@ -71,3 +71,22 @@ fn disabled_passive_button_has_no_activation_or_state() {
     assert_eq!(attribute(&view, "ewe:on:tap"), None);
     assert_eq!(view.parts.len(), 0);
 }
+
+#[test]
+fn a_pending_save_offers_no_second_action_until_the_application_completes_it() {
+    let save = Button::new("save", "Save", "host:save").with_action_state();
+    let mut accepted = Vec::new();
+    for pending in [false, true] {
+        let view = save.render(!pending);
+        if let Some(action) = attribute(&view, "ewe:on:tap") {
+            accepted.push(action.to_owned());
+        }
+        if pending {
+            assert_eq!(attribute(&view, "enabled"), Some("false"));
+            assert_eq!(view.parts.len(), 0);
+        }
+        assert_eq!(accepted, ["host:save"]);
+    }
+    let ready = save.render(true);
+    assert_eq!(attribute(&ready, "ewe:on:tap"), Some("host:save"));
+}

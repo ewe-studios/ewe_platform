@@ -505,6 +505,89 @@ fn personal_cloudflare_recovery_requires_access_and_an_application_name() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("provisioning needs --email"));
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn personal_creation_account_override_applies_to_one_command() {
+    let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let directory = root.path().join("deploy/cf");
+    std::fs::create_dir_all(&directory).unwrap();
+    let manifest = directory.join("personal.toml");
+    let default_account = "a".repeat(32);
+    let second_account = "b".repeat(32);
+
+    for (manifest_account, override_account, expected) in [
+        (
+            default_account.as_str(),
+            None,
+            "CLOUDFLARE_API_TOKEN is required",
+        ),
+        (
+            second_account.as_str(),
+            None,
+            "project plan selects another Cloudflare account",
+        ),
+        (
+            second_account.as_str(),
+            Some(second_account.as_str()),
+            "CLOUDFLARE_API_TOKEN is required",
+        ),
+        (
+            default_account.as_str(),
+            Some(second_account.as_str()),
+            "project plan selects another Cloudflare account",
+        ),
+        (
+            default_account.as_str(),
+            None,
+            "CLOUDFLARE_API_TOKEN is required",
+        ),
+    ] {
+        let text = format!(
+            r#"
+project = "fixture"
+account_id = "{manifest_account}"
+access_team = "fixture"
+worker_upload = "unused.bin"
+[plan]
+bindings = []
+migrations = []
+containers = []
+routes = []
+secrets = []
+[plan.worker]
+name = "fixture"
+main = "index.js"
+compatibility_date = "2026-05-12"
+"#
+        );
+        std::fs::write(&manifest, text).unwrap();
+        let mut command = Command::new(UNIFIED);
+        command
+            .args([
+                "create",
+                "cloudflare",
+                "--name",
+                "dev",
+                "--email",
+                "owner@example.test",
+                "--project-root",
+            ])
+            .arg(root.path())
+            .env("EWE_SANDBOX_CONFIG_DIR", root.path())
+            .env("EWE_SANDBOX_REGISTRY_DIR", root.path())
+            .env("CLOUDFLARE_ACCOUNT_ID", &default_account)
+            .env_remove("CLOUDFLARE_API_TOKEN");
+        if let Some(account) = override_account {
+            command.args(["--account-id", account]);
+        }
+        let result = command.output().unwrap();
+        assert_eq!(result.status.code(), Some(125));
+        let error = String::from_utf8(result.stderr).unwrap();
+        assert!(error.contains(expected), "{error}");
+        assert!(!root.path().join("personal-deployments").exists());
+    }
+}
+
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 #[test]
 fn personal_creation_rejects_a_different_alias_before_provider_access() {
@@ -583,8 +666,46 @@ compatibility_date = "2026-05-12"
         error.contains("already has a different saved host alias"),
         "{error}"
     );
+
+    check_saved_project_alias_before_provider_access(root.path());
 }
 
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+fn check_saved_project_alias_before_provider_access(root: &std::path::Path) {
+    for (alias, constraints, expected) in [
+        ("unsaved", Vec::new(), "host unsaved is not registered"),
+        (
+            "saved-dev",
+            vec!["--name", "wrong-plane"],
+            "the requested identity differs from the saved host",
+        ),
+        (
+            "saved-dev",
+            vec!["--account-id", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+            "the requested identity differs from the saved host",
+        ),
+        (
+            "saved-dev",
+            Vec::new(),
+            "the host credential could not be read",
+        ),
+    ] {
+        let output = Command::new(UNIFIED)
+            .args(["create", "cloudflare", "--host", alias, "--project-root"])
+            .arg(root)
+            .args(constraints)
+            .env("EWE_SANDBOX_CONFIG_DIR", root)
+            .env("EWE_SANDBOX_REGISTRY_DIR", root)
+            .env_remove("CLOUDFLARE_ACCOUNT_ID")
+            .env_remove("CLOUDFLARE_API_TOKEN")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(125));
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(error.contains(expected), "{error}");
+        assert!(!root.join("personal-deployments").exists());
+    }
+}
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 #[test]
 fn cloudflare_access_is_opt_in_for_create_and_registration() {
@@ -1605,4 +1726,55 @@ fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
         );
     }
     std::fs::remove_dir_all(fixture).unwrap();
+}
+
+// See ../../docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
+#[test]
+fn doctor_keeps_optional_drivers_separate_from_default_readiness() {
+    use foundation_sandbox::native::doctor::ready;
+    use foundation_sandbox::shared::{driver::HostReport, ids::DriverId};
+    let report = |driver, usable| HostReport {
+        driver,
+        usable,
+        checks: vec![],
+        capabilities: Default::default(),
+    };
+    let reports = [
+        report(DriverId::Docker, true),
+        report(DriverId::Firecracker, false),
+    ];
+    assert!(!ready(&reports, Some(DriverId::Firecracker)));
+    assert!(!ready(&reports, Some(DriverId::Libkrun)));
+    assert!(ready(&reports, Some(DriverId::Docker)));
+    assert!(ready(&reports, None));
+    assert!(!ready(&reports[1..], None));
+}
+
+#[cfg(all(windows, feature = "installer"))]
+#[test]
+fn windows_install_points_to_remote_setup() {
+    let output = invoke(env!("CARGO_BIN_EXE_ewe_sandbox"), &["install"]);
+    assert_eq!(output.status.code(), Some(1));
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(message.contains("ewe_sandbox install"), "{message}");
+    assert!(message.contains("https://ewe-studios.github.io/ewe-sandbox/#host-setup"));
+    assert!(!message.contains("agent_sandbox install"));
+}
+
+#[cfg(all(unix, feature = "images", feature = "installer", feature = "libkrun"))]
+#[test]
+fn doctor_explains_missing_local_assets_and_formatter() {
+    let root = tempfile::tempdir().expect("create empty host");
+    let output = Command::new(UNIFIED)
+        .args(["doctor", "--driver=libkrun"])
+        .env("EWE_SANDBOX_CACHE_DIR", root.path().join("cache"))
+        .env("EWE_SANDBOX_STATE_DIR", root.path().join("state"))
+        .env("EWE_SANDBOX_REGISTRY_DIR", root.path().join("registry"))
+        .env("EWE_MKFS_EXT4", root.path().join("missing"))
+        .output()
+        .expect("run doctor");
+    let report = String::from_utf8_lossy(&output.stdout);
+    assert!(report.contains("release_catalog: failed"), "{report}");
+    assert!(report.contains("ewe_sandbox install"), "{report}");
+    assert!(report.contains("mkfs.ext4: failed"), "{report}");
 }

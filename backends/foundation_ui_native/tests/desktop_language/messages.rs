@@ -285,3 +285,275 @@ async fn catalog_last_column_stream_keeps_the_same_named_reading_position() {
         before.top()
     );
 }
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn bubble_positions_follow_reading_direction_and_keep_the_link_out_of_tab_order() {
+    use foundation_ui_native::desktop::{px, size, GeneratedTheme, HeadlessDesktop};
+    for dir in ["ltr", "rtl"] {
+        let first = Bubble::new("first", "Incoming")
+            .class("incoming")
+            .with_reaction(
+                html! { <Stack id="lower" class="lower hover-group" width="38" height="26"/> },
+            )
+            .render();
+        let second = Bubble::rich("second", html! { <Text id="outgoing">Outgoing</Text> })
+            .class("outgoing")
+            .with_reaction(html! { <Stack id="upper" class="upper" width="38" height="26"/> })
+            .render();
+        let like = Button::new("like", "Like", FEEDBACK).render(true);
+        let guide = Button::new("guide", "Guide", FEEDBACK)
+            .with_utility_classes("skip-tab")
+            .as_link("guide")
+            .render(true);
+        let report = Button::new("report", "Open report", FEEDBACK).render(true);
+        let fixture = html! {
+            <Stack dir={dir} width="400" spacing="32">
+                {first}{second}{like}{guide}{report}
+            </Stack>
+        };
+        let (core, view, _) = mount(fixture).await;
+        let theme = GeneratedTheme::from_static("", &[]).with_native_manifest(r#"{
+            "incoming":{"width":["200","200"],"align-self":["start","start"]},
+            "outgoing":{"width":["200","200"],"align-self":["end","end"]},
+            "lower":{"position":["absolute-bottom-end","absolute-bottom-end"],"bottom":["-20","-20"],"right":["12","12"]},
+            "upper":{"position":["absolute-top-start","absolute-top-start"],"top":["-20","-20"],"left":["12","12"]}
+        }"#).unwrap();
+        let mut host =
+            HeadlessDesktop::open_with_theme(view, Some(core), size(px(400.), px(500.)), theme);
+        let [first, second, lower, upper] =
+            ["first", "second", "lower", "upper"].map(|id| host.named_bounds(id).unwrap());
+        assert_eq!(host.named_text("first-text").as_deref(), Some("Incoming"));
+        assert_eq!(host.named_text("outgoing").as_deref(), Some("Outgoing"));
+        assert_eq!(lower.bottom() - first.bottom(), px(20.));
+        assert_eq!(second.top() - upper.top(), px(20.));
+        if dir == "ltr" {
+            assert_eq!(first.right(), second.left());
+            assert_eq!(first.right() - lower.right(), px(12.));
+            assert_eq!(upper.left() - second.left(), px(12.));
+        } else {
+            assert_eq!(first.left(), second.right());
+            assert_eq!(lower.left() - first.left(), px(12.));
+            assert_eq!(second.right() - upper.right(), px(12.));
+        }
+        assert!(host.focus_named("like"));
+        host.press_key("tab");
+        assert_eq!(host.focused_name().as_deref(), Some("report"));
+        assert_eq!(host.take_link_requests().len(), 0);
+    }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn informational_popover_uses_the_trigger_once_for_each_dismissal() {
+    use foundation_ui_native::desktop::{point, px, size, HeadlessDesktop};
+    for outside in [true, false] {
+        let trigger = Button::new("details", "Details", FEEDBACK).render(true);
+        let (core, view, _) = mount(html! {
+            <Stack>
+                {trigger}
+                <Stack id="info" class="popover dismiss-on-trigger popup-anchor-details">
+                    <Text>Delivery failed</Text>
+                </Stack>
+                <Text id="fixture-feedback">Ready</Text>
+            </Stack>
+        })
+        .await;
+        let mut host =
+            HeadlessDesktop::open_with_core(view, Some(core.clone()), size(px(400.), px(400.)));
+        assert!(host.focus_named("details"));
+        let panel = host.named_bounds("info").unwrap();
+        host.pointer_press(panel.center());
+        host.pointer_release(panel.center());
+        assert_eq!(activation_count(&core), 0);
+        assert!(host.focus_named("details"));
+        if outside {
+            let point = point(px(390.), px(390.));
+            host.pointer_press(point);
+            host.pointer_release(point);
+        } else {
+            host.press_key("escape");
+        }
+        host.redraw();
+        assert_eq!(activation_count(&core), 1, "outside {outside}");
+    }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+mod configured_reply {
+    use foundation_core::valtron::valtron_test;
+    use foundation_ui::components::{messages::Bubble, Button};
+    use foundation_ui_native::{
+        desktop::{px, size, DesktopView, GeneratedTheme, HeadlessDesktop},
+        NativeCore, NativePlatform,
+    };
+    use foundation_ui_runtime::{
+        action,
+        action::{ActionRegistry, ActionResult, Context, Interaction},
+        html,
+        view::{index_content, ViewIds},
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[action(host)]
+    async fn reply_index(ctx: &Context, event: Interaction<()>) -> ActionResult {
+        let dir = if event.input_value == "reverse" {
+            "rtl"
+        } else {
+            "ltr"
+        };
+        let accepted = event.input_value == "accept";
+        let count = if accepted { "👍 4" } else { "👍 3" };
+        let reaction = Button::new("react", count, "host:reply_react")
+            .with_value("reply")
+            .with_selected(accepted)
+            .with_utility_classes("edge")
+            .render(true);
+        let reply = Bubble::new("reply", "Good morning")
+            .with_reaction(reaction)
+            .render();
+        index_content(
+            ctx,
+            html! {
+                <Stack dir={dir} width="280">
+                    {reply}
+                    <Button id="reverse" value="reverse" on:tap={reply_index}>Reverse</Button>
+                    <Button id="restore" value="restore" on:tap={reply_index}>Restore</Button>
+                    <Button id="accept" value="accept" on:tap={reply_index}>Supply update</Button>
+                </Stack>
+            },
+        )
+        .await
+    }
+
+    #[action(host)]
+    async fn reply_react(ctx: &Context, event: Interaction<()>) -> ActionResult {
+        assert_eq!(event.input_value, "reply");
+        ctx.get::<AtomicUsize>()
+            .unwrap()
+            .fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+
+    async fn open(plain: bool) -> (HeadlessDesktop, std::sync::Arc<NativeCore>) {
+        let ctx = foundation_core::env::host();
+        ctx.store(ViewIds::default());
+        ctx.store(AtomicUsize::new(0));
+        let mut actions = ActionRegistry::new();
+        actions.register(reply_index).unwrap();
+        actions.register(reply_react).unwrap();
+        let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+        let view = DesktopView::from_action(&core, "host:reply_index".into())
+            .await
+            .unwrap();
+        let viewport = size(px(380.), px(420.));
+        let host = if plain {
+            HeadlessDesktop::open_with_core(view, Some(core.clone()), viewport)
+        } else {
+            let theme = GeneratedTheme::from_static("", &[])
+                .with_native_manifest(r#"{"edge":{"align-self":["end","end"]}}"#)
+                .unwrap();
+            HeadlessDesktop::open_with_theme(view, Some(core.clone()), viewport, theme)
+        };
+        (host, core)
+    }
+
+    #[valtron_test]
+    async fn only_the_application_changes_the_reaction() {
+        let (mut host, core) = open(true).await;
+        let actions = core.host_context().get::<AtomicUsize>().unwrap();
+        assert!(host.focus_named("react"));
+        assert_eq!(actions.load(Ordering::Relaxed), 0);
+        for step in [0, 1] {
+            if step == 1 {
+                host.press_key("space");
+                host.redraw();
+            }
+            assert_eq!(actions.load(Ordering::Relaxed), step);
+            assert_eq!(host.selected_flag("react"), Some(false));
+            assert_eq!(host.named_text("react").as_deref(), Some("👍 3"));
+        }
+        assert!(host.enter_named("accept"));
+        host.redraw();
+        assert_eq!(host.selected_flag("react"), Some(true));
+        assert_eq!(host.named_text("react").as_deref(), Some("👍 4"));
+        assert_eq!(actions.load(Ordering::Relaxed), 1);
+    }
+
+    #[valtron_test]
+    async fn restoring_direction_restores_the_same_reaction() {
+        let (mut host, core) = open(false).await;
+        for width in [380., 850.] {
+            host.resize(size(px(width), px(420.)));
+            for command in ["initial", "reverse", "restore"] {
+                if command != "initial" {
+                    assert!(host.enter_named(command));
+                    host.redraw();
+                }
+                let reaction = host.named_bounds("react").unwrap();
+                let reply = host.named_bounds("reply").unwrap();
+                assert!(reaction.size.width < reply.size.width);
+                if command == "reverse" {
+                    assert_eq!(reaction.left(), reply.left());
+                } else {
+                    assert_eq!(reaction.right(), reply.right());
+                }
+                assert_eq!(host.selected_flag("react"), Some(false));
+                assert_eq!(host.named_text("react").as_deref(), Some("👍 3"));
+            }
+        }
+        assert_eq!(
+            core.host_context()
+                .get::<AtomicUsize>()
+                .unwrap()
+                .load(Ordering::Relaxed),
+            0
+        );
+    }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn tab_reveals_controls_inside_a_single_long_scroll_row() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    let start = Button::new("start", "Start", FEEDBACK).render(true);
+    let end = Button::new("end", "End", FEEDBACK).render(true);
+    let (core, view, _) = mount(html! {
+        <Scroll id="viewport" class="reveal-tab-focus" height="150">
+            <Stack>{start}<Stack height="720"/>{end}</Stack>
+        </Scroll>
+    })
+    .await;
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(360.), px(150.)));
+    assert!(host.focus_named("start"));
+    let viewport = host.named_bounds("viewport").unwrap();
+    assert!(host.named_bounds("end").unwrap().top() > viewport.bottom());
+    for (key, id) in [("tab", "end"), ("shift-tab", "start")] {
+        host.press_key(key);
+        host.redraw();
+        assert_eq!(host.focused_name().as_deref(), Some(id));
+        let control = host.named_bounds(id).unwrap();
+        assert!(
+            control.top() >= viewport.top() && control.bottom() <= viewport.bottom(),
+            "{control:?} in {viewport:?}"
+        );
+    }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn primary_press_dispatches_once_even_after_release() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    let trigger = Button::new("open", "Open", FEEDBACK)
+        .with_utility_classes("activate-on-press")
+        .render(true);
+    let (core, view, _) =
+        mount(html! {<Stack>{trigger}<Text id="fixture-feedback">Ready</Text></Stack>}).await;
+    let mut host =
+        HeadlessDesktop::open_with_core(view, Some(core.clone()), size(px(400.), px(400.)));
+    let point = host.named_bounds("open").unwrap().center();
+    host.pointer_press(point);
+    assert_eq!(activation_count(&core), 1);
+    host.pointer_release(point);
+    assert_eq!(activation_count(&core), 1);
+}

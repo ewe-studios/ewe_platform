@@ -14,7 +14,33 @@ Use the [measured section checks](visuals.md). Run all 39 cases in Local and sig
 Each case starts with a fresh gallery. Only `page_description` compares the page description text.
 The order check measures its lower edge. Grid measurements and icon checks run separately.
 Read the [executable cases](../../../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/calendar/spec.rs).
-Record failures separately for each mode. The previous February 2028 sample includes a fourth example and cannot establish these results.
+The desktop and signed session fixtures supply 16 December 2026 as the host date before opening the gallery.
+Each named case starts at 1320 × 1000. The horizontal scroll case switches to 640 × 760.
+
+Run these checks from the repository root.
+
+```sh
+cargo test -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- calendar::desktop:: calendar_integration::
+cargo test -p component_explorer --features desktop-headless-acceptance --test integration -- server_sessions::calendar::
+```
+
+The desktop integration tests compare all three frame positions and sizes at 1141 × 1399 in both themes.
+They check accessible day states, horizontal and vertical scrolling, and the separate travel preview.
+In the narrow view, scroll to February and select 6 February.
+The selected day must stay visible. Single month must keep its original selection.
+The accessibility test reads all 31 December dates and checks the unavailable weekdays on the rendered buttons.
+The travel preview starts on 1 March 2028. It rejects 2 March and accepts 3 March.
+The three additional keyboard cases run in both delivery modes for [issue 2783](https://github.com/ewe-studios/ewe_platform/issues/2783).
+The week case moves left, uses Home and End, then selects Saturday with Enter.
+The month and year cases check Page Up and Page Down with and without Shift.
+Focus moves independently. The previous selection stays until Enter selects the focused day.
+
+The signed session chooses dates in separate examples and selects 29 February 2028 in Single month.
+It checks that the other two selections stay unchanged and that Wednesday has no action.
+A separate signed test sets the clock to local noon on 16 December 2026.
+It checks the opening month and the current day without a date override.
+
+Record failures separately for each mode.
 
 | Gallery example | Executable case in each mode |
 | --- | --- |

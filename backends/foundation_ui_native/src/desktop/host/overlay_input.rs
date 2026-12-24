@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use foundation_ui::components::overlays::DESKTOP_OVERLAY_TRIGGER_CLASS;
 use foundation_ui_wire::NodeKind;
-use gpui::{Context, Div, Stateful, StatefulInteractiveElement};
+use gpui::{Context, Div, InteractiveElement, Stateful, StatefulInteractiveElement};
 
 use crate::desktop::keyboard::has_class;
 use crate::EventInput;
@@ -167,6 +167,30 @@ pub(super) fn pane(
     node: &DesktopNode,
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
+    if super::menu_input::pane(node) {
+        use gpui::Styled;
+        // The menu supplies its own border and padding.
+        let frame = view
+            .border(gpui::px(0.))
+            .p_0()
+            .bg(gpui::transparent_black());
+        return super::menu_input::keep_open(frame, cx);
+    }
+    if has_class(node, "popover") && has_class(node, "dismiss-on-trigger") && !is_local(node) {
+        let id = node.id();
+        return view.on_mouse_down_out(cx.listener(move |surface, _, window, cx| {
+            if surface.pending || !surface.is_mounted() {
+                return;
+            }
+            if let Some((anchor, pane, action, event)) =
+                dismiss_action(surface.view.root(), &surface.popups, id)
+            {
+                surface.overlay_input.wait_for_close(anchor, pane);
+                surface.activate(action, event, window, cx);
+                cx.stop_propagation();
+            }
+        }));
+    }
     match node.popup_anchor().filter(|_| is_local(node)) {
         Some(anchor) => watch_hover(view, anchor, true, None, cx),
         None => view,
@@ -254,7 +278,12 @@ pub(super) fn dismiss_action(
                     && has_class(pane, "popover")
                     && (focus.name() == Some(anchor) || find_node_id(pane, focused).is_some())
             })?;
-        let (action, event) = cancel(pane)?;
+        let (action, event) = cancel(pane).or_else(|| {
+            if !has_class(pane, "dismiss-on-trigger") {
+                return None;
+            }
+            tabs_focus::find_control(root, anchor)?.tap_action()
+        })?;
         Some((
             anchor.clone(),
             pane.name()?.to_owned(),

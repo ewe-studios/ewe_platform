@@ -1,1 +1,7 @@
+#[cfg(feature = "components")]
+mod breadcrumb;
+#[cfg(feature = "components")]
+mod bubble;
+#[cfg(feature = "components")]
+mod diff;
 mod input;
