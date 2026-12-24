@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 109,
+  "revision": 113,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -790,6 +790,72 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "story03_spec_by_example": {
+      "name": "story03_spec_by_example",
+      "record": "workers/story03_spec_by_example.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build Story 03 and Story 10 Feature 01 spec-by-example acceptance suite in foundation_browser.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "cad9d170-da01-479f-b5e0-b0919cebfae5",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "story04_09_spec_by_example": {
+      "name": "story04_09_spec_by_example",
+      "record": "workers/story04_09_spec_by_example.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Enable browser surface for broken-image and build Stories 04-10 spec-by-example acceptance suite in foundation_inspect.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "8d95612a-05a5-4bf4-a719-eca6067360ba",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "story11_spec_by_example": {
+      "name": "story11_spec_by_example",
+      "record": "workers/story11_spec_by_example.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build Story 11 spec-by-example acceptance suite in foundation_ui.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "fdbfcdad-ff6f-4a80-ab9d-ad333c6c96f3",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -804,11 +870,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 68,
-    "last_event": 34,
+    "sequence": 72,
+    "last_event": 35,
     "reviewed_through": 34,
-    "remaining_work": "none",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 35,
+        "name": "story11_spec_by_example",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/story11_spec_by_example.md",
+        "outcome": "cargo check --no-default-features (pass), platform_behavior_spec (20 passed), clippy --no-deps -D warnings (0 warnings), fmt --check (pass).",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

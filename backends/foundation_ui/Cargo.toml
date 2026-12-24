@@ -139,3 +139,8 @@ required-features = ["inspection-driver"]
 name = "platform_behavior"
 path = "tests/platform_behavior/mod.rs"
 required-features = ["inspection-driver"]
+
+[[test]]
+name = "platform_behavior_spec"
+path = "tests/platform_behavior_spec/mod.rs"
+required-features = ["inspection-driver"]
