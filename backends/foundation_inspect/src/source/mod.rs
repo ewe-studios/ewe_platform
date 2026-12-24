@@ -288,6 +288,7 @@ pub fn observe_source(
         containers,
         typography: None,
         geometry: None,
+        paint: None,
         notes,
     })
 }

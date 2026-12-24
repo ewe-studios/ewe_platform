@@ -224,11 +224,7 @@ impl InspectionBackend for MockBackend {
                 source_offset: None,
                 line: None,
             }]),
-            body_copy: None,
-            containers: None,
-            typography: None,
-            geometry: None,
-            notes: Vec::new(),
+            ..Snapshot::default()
         }))
     }
 

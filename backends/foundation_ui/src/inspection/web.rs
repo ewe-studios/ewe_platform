@@ -983,10 +983,8 @@ fn handle_observe(
         document,
         headings,
         body_copy,
-        containers: None,
-        typography: None,
-        geometry: None,
         notes,
+        ..Snapshot::default()
     })
 }
 

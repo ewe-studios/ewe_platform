@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 89,
+  "revision": 91,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -577,9 +577,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement all 17 Story 07 paint, border, shadow, glow, background, and contrast rules in foundation_inspect.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -650,28 +650,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 53,
-    "last_event": 26,
-    "reviewed_through": 24,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 25,
-        "name": "workbench_sync_wave3",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/workbench_sync_wave3.md",
-        "outcome": "0 broken links across all 3 files; 62 rows verified in coverage.md.",
-        "revision": 1
-      },
-      {
-        "number": 26,
-        "name": "story10_screenshots",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story10_screenshots.md",
-        "outcome": "foundation_browser (37 passed), PRIMAL_TEST_HEADFUL=0 screenshots (4 passed), clippy --no-deps -D warnings (0 warnings), fmt --check (pass).",
-        "revision": 1
-      }
-    ]
+    "sequence": 54,
+    "last_event": 27,
+    "reviewed_through": 27,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -680,7 +663,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 17,
+    "revision": 18,
     "resume_required": true,
     "pending": false,
     "history": [],

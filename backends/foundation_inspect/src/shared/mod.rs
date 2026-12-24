@@ -4,6 +4,7 @@ mod aphoristic_cadence;
 mod em_dash_overuse;
 mod geometry;
 mod marketing_buzzword;
+mod paint;
 mod repeated_container_text;
 mod skipped_heading;
 mod theater_slop_phrase;
@@ -16,6 +17,16 @@ pub use geometry::{
     PaddingProbe, PaddingProbeKind, PageViewportOverflow, PopoverClipTrap, PopoverPosition,
     ProseEdgeSpan, ScrollerCard, ScrollerTrack, SideFlags, SideValues, SpacingSampleSet,
     TextSpillPath, TextSpillSample,
+};
+pub use paint::{
+    channel_spread, color_to_hex, composite_color_over, contrast_ratio, family_names_heavy_face,
+    hue_degrees, lightness_saturation, parse_css_color, ratio_label, relative_luminance,
+    rgb_to_oklch_lc, AiPaletteElement, AiPaletteObservation, BorderAccentBox, ClipContourSample,
+    GradientTextDecl, GridBackgroundBlock, HairlineHaloCard, HairlineHaloRow,
+    HardOffsetShadowSample, InlineSvgScene, PaintObservation, RadialHaloSample,
+    RadialSpotlightSample, RadialStopSample, RasterBuriedForm, RasterLayerSample,
+    RepeatingGradientSample, RgbaColor, RootCreamSample, ShadowElementSample, ShadowLayerSample,
+    ShadowProperty, StripeDeclaration, StripeForm, TextContrastSample,
 };
 pub use typography::{
     is_brand_font_on_own_domain, is_cjk_char, is_cjk_text, is_word_space_free_script,
@@ -158,9 +169,30 @@ pub struct Snapshot {
     /// Geometry, spacing, overflow, and hit-occlusion observations, when supplied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub geometry: Option<Box<GeometryObservation>>,
+    /// Paint, border, shadow, background, and visible contrast observations, when supplied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paint: Option<Box<PaintObservation>>,
     /// Limits or evidence gaps reported by the adapter.
     #[serde(default)]
     pub notes: Vec<String>,
+}
+
+impl Default for Snapshot {
+    fn default() -> Self {
+        Self {
+            version: SNAPSHOT_VERSION,
+            surface: String::new(),
+            target: String::new(),
+            document: None,
+            headings: None,
+            body_copy: None,
+            containers: None,
+            typography: None,
+            geometry: None,
+            paint: None,
+            notes: Vec::new(),
+        }
+    }
 }
 
 /// Caller settings for rule evaluation.
@@ -457,6 +489,180 @@ pub struct RuleSettings {
     pub text_overflow_spill_meets_em: f64,
     /// Exclusive minimum escape distance in px for browser `clipped-overflow-container`.
     pub clipped_overflow_min_escape_px: f64,
+    /// Maximum HSL saturation for gray ink in `gray-on-color`.
+    pub gray_ink_max_saturation: f64,
+    /// Exclusive minimum HSL lightness for gray ink in `gray-on-color`.
+    pub gray_ink_min_lightness: f64,
+    /// Exclusive maximum HSL lightness for gray ink in `gray-on-color`.
+    pub gray_ink_max_lightness: f64,
+    /// Base RGB channel spread floor for colored backgrounds in `gray-on-color`.
+    pub gray_bg_min_spread: f64,
+    /// Relative luminance below which the `gray-on-color` spread floor scales up.
+    pub gray_bg_dark_luminance: f64,
+    /// Pale-tint OKLCH lightness ceiling for `gray-on-color`.
+    pub gray_bg_pale_lightness: f64,
+    /// Pale-tint OKLCH chroma floor for `gray-on-color`.
+    pub gray_bg_pale_chroma: f64,
+    /// Minimum Tailwind gray shade treated as near-black neutral in `gray-on-color`.
+    pub gray_class_near_black_shade: u32,
+    /// WCAG AA contrast ratio bar for normal body text in `low-contrast`.
+    pub wcag_normal_contrast: f64,
+    /// WCAG AA contrast ratio bar for large text in `low-contrast`.
+    pub wcag_large_contrast: f64,
+    /// Minimum font size in px qualifying as WCAG large text (`18pt = 24px`).
+    pub wcag_large_text_px: f64,
+    /// Minimum font size in px qualifying as WCAG large bold text (`14pt = 18.67px`).
+    pub wcag_large_bold_text_px: f64,
+    /// Lower bound of the near-bar advisory band for 4.5:1 `low-contrast`.
+    pub low_contrast_near_bar_normal: f64,
+    /// Lower bound of the near-bar advisory band for 3.0:1 `low-contrast`.
+    pub low_contrast_near_bar_large: f64,
+    /// Minimum hue angle in degrees for purple tells in `ai-color-palette`.
+    pub ai_palette_purple_hue_min: f64,
+    /// Maximum hue angle in degrees for purple tells in `ai-color-palette`.
+    pub ai_palette_purple_hue_max: f64,
+    /// Minimum hue angle in degrees for cyan tells in `ai-color-palette`.
+    pub ai_palette_cyan_hue_min: f64,
+    /// Maximum hue angle in degrees for cyan tells in `ai-color-palette`.
+    pub ai_palette_cyan_hue_max: f64,
+    /// Minimum HSL saturation for cyan tells in `ai-color-palette`.
+    pub ai_palette_cyan_min_saturation: f64,
+    /// Minimum hue angle in degrees for declared design-system purple waivers.
+    pub ai_palette_declared_purple_hue_min: f64,
+    /// Maximum hue angle in degrees for declared design-system purple waivers.
+    pub ai_palette_declared_purple_hue_max: f64,
+    /// Minimum RGB spread for declared design-system purple waivers.
+    pub ai_palette_declared_purple_min_spread: f64,
+    /// Per-channel RGB tolerance for matching declared design-system colors.
+    pub ai_palette_design_color_tolerance: f64,
+    /// Minimum RGB spread for purple text and gradient stops in `ai-color-palette`.
+    pub ai_palette_min_chroma: f64,
+    /// Minimum font size in px for non-heading purple text in `ai-color-palette`.
+    pub ai_palette_large_text_min_px: f64,
+    /// Minimum HSL saturation for non-heading purple text in `ai-color-palette`.
+    pub ai_palette_large_text_min_sat: f64,
+    /// Minimum border-box side length in px for gradients in `ai-color-palette`.
+    pub ai_palette_gradient_min_side_px: f64,
+    /// Minimum border-box area in square px for gradients in `ai-color-palette`.
+    pub ai_palette_gradient_min_area_px2: f64,
+    /// Exclusive maximum ancestor-inclusive filter blur in px for `ai-color-palette`.
+    pub ai_palette_gradient_max_blur_px: f64,
+    /// Minimum effective alpha (`alpha * opacity`) for stops and neon ink in `ai-color-palette`.
+    pub ai_palette_min_stop_alpha: f64,
+    /// Minimum RGB spread for dark-ground neon ink in `ai-color-palette`.
+    pub ai_palette_neon_min_chroma: f64,
+    /// Minimum UTF-16 direct text length for neon ink in `ai-color-palette`.
+    pub ai_palette_neon_min_text_chars: u32,
+    /// Exclusive maximum relative luminance treated as a dark ground.
+    pub dark_ground_max_luminance: f64,
+    /// Minimum RGB channel floor for `cream-palette`.
+    pub cream_min_channel: f64,
+    /// Minimum warmth (`r - b`) for `cream-palette`.
+    pub cream_min_warmth: f64,
+    /// Maximum warmth (`r - b`) for `cream-palette`.
+    pub cream_max_warmth: f64,
+    /// Minimum warmth (`r - b`) for near-cream browser covering grounds.
+    pub cream_near_min_warmth: f64,
+    /// Minimum RGB channel spread for chromatic borders and glows.
+    pub border_neutral_spread: f64,
+    /// Minimum dominant border width in px for `side-tab` and `border-accent-on-rounded`.
+    pub border_accent_min_width_px: f64,
+    /// Minimum far-corner radius in px for rounded-away `side-tab` borders.
+    pub side_accent_min_radius_px: f64,
+    /// Minimum width in px for square `side-tab` borders and pseudo/inset stripes.
+    pub side_tab_square_min_width_px: f64,
+    /// Maximum width in px for `side-tab` stripe forms.
+    pub side_tab_stripe_max_width_px: f64,
+    /// Minimum width in px for table or ARIA row stripes in `side-tab`.
+    pub row_stripe_min_width_px: f64,
+    /// Maximum width in px for table or ARIA row stripes in `side-tab`.
+    pub row_stripe_max_width_px: f64,
+    /// Minimum OKLCH chroma for row stripes in `side-tab`.
+    pub row_stripe_min_oklch_chroma: f64,
+    /// Maximum container width in px skipped for inset and row stripes.
+    pub stripe_min_container_width_px: f64,
+    /// Minimum browser box width and height in px for border accent rules.
+    pub border_browser_min_box_px: f64,
+    /// Maximum aspect ratio treated as a circular box in border accent rules.
+    pub circle_max_aspect: f64,
+    /// Exclusive minimum shadow blur in px for `dark-glow`.
+    pub glow_min_blur_px: f64,
+    /// Minimum `blur * alpha * opacity` perceptibility floor for `dark-glow`.
+    pub glow_min_strength_px: f64,
+    /// Maximum lit-ring to element-area ratio for browser `dark-glow`.
+    pub glow_max_area_ratio: f64,
+    /// Minimum surface lift in RGB units for browser `dark-glow`.
+    pub glow_min_lift: f64,
+    /// Maximum HSL lightness for a dark shade shadow excluded from `dark-glow` lift.
+    pub glow_shade_max_lightness: f64,
+    /// Maximum hue distance in degrees for a shade shadow excluded from `dark-glow` lift.
+    pub glow_shade_max_hue_distance: f64,
+    /// Maximum border width in px for hairlines in `gpt-thin-border-wide-shadow`.
+    pub gpt_hairline_max_px: f64,
+    /// Minimum border alpha for hairlines in `gpt-thin-border-wide-shadow`.
+    pub gpt_hairline_min_alpha: f64,
+    /// Minimum hairline sides required per card in `gpt-thin-border-wide-shadow`.
+    pub gpt_hairline_min_sides: u32,
+    /// Minimum outer shadow alpha for halos in `gpt-thin-border-wide-shadow`.
+    pub gpt_halo_min_alpha: f64,
+    /// Minimum adjusted halo blur (`blur + min(spread, 0)`) in px for `gpt-thin-border-wide-shadow`.
+    pub gpt_halo_min_blur_px: f64,
+    /// Minimum comparable boxes in one row for `gpt-thin-border-wide-shadow`.
+    pub gpt_border_shadow_min_row: u32,
+    /// Maximum relative width/height difference for comparable cards in `gpt-thin-border-wide-shadow`.
+    pub gpt_border_shadow_size_tolerance: f64,
+    /// Minimum RGB channel delta for visible border or halo contrast in `gpt-thin-border-wide-shadow`.
+    pub gpt_visible_edge_channel_delta: f64,
+    /// Minimum absolute x or y offset in px for `hard-offset-shadow`.
+    pub hard_offset_min_px: f64,
+    /// Exclusive minimum effective alpha (`color_alpha * opacity`) for `hard-offset-shadow`.
+    pub hard_offset_min_alpha: f64,
+    /// Maximum absolute pixel stop position treated as a ring exclusion in `radial-halo`.
+    pub radial_halo_max_ring_px: f64,
+    /// Maximum far-end stop alpha for transparent fade in `radial-halo` and `radial-spotlight-glow`.
+    pub radial_halo_max_far_alpha: f64,
+    /// Minimum first-stop alpha for `radial-halo`.
+    pub radial_halo_min_near_alpha: f64,
+    /// Minimum first-stop RGB spread for `radial-halo`.
+    pub radial_halo_min_spread: f64,
+    /// Minimum box width in px for `radial-spotlight-glow`.
+    pub radial_spotlight_min_width_px: f64,
+    /// Minimum box height in px for `radial-spotlight-glow`.
+    pub radial_spotlight_min_height_px: f64,
+    /// Exclusive maximum colored-stop alpha for `radial-spotlight-glow`.
+    pub radial_spotlight_max_center_alpha: f64,
+    /// Minimum colored-stop RGB spread for `radial-spotlight-glow`.
+    pub radial_spotlight_min_spread: f64,
+    /// Minimum effective stop alpha for `radial-spotlight-glow`.
+    pub radial_glow_min_effective_alpha: f64,
+    /// Minimum composited contrast ratio over backdrop for `radial-spotlight-glow`.
+    pub radial_glow_min_contrast: f64,
+    /// Maximum pattern candidates offered to the browser stands gate.
+    pub pattern_pick_max_candidates: u32,
+    /// Minimum hairline layers required per block for `codex-grid-background`.
+    pub codex_grid_min_hairlines: u32,
+    /// Minimum primitive shapes required for `shape-assembled-illustration`.
+    pub svg_min_primitives: u32,
+    /// Minimum share of drawn shapes that must be primitives for `shape-assembled-illustration`.
+    pub svg_primitive_share_min: f64,
+    /// Minimum SVG width and height in px for `shape-assembled-illustration`.
+    pub svg_min_dim_px: f64,
+    /// Minimum distinct painted fill colors for `shape-assembled-illustration`.
+    pub svg_min_fill_colors: u32,
+    /// Maximum `<text>`/`<tspan>` nodes allowed for `shape-assembled-illustration`.
+    pub svg_max_text_nodes: u32,
+    /// Minimum comma-separated polygon vertices for `organic-clip-path`.
+    pub organic_polygon_min_vertices: u32,
+    /// Grid spacing in percent for off-grid polygon checks in `organic-clip-path`.
+    pub organic_polygon_grid_step: f64,
+    /// Distance tolerance from grid points in `organic-clip-path`.
+    pub organic_polygon_grid_tolerance: f64,
+    /// Minimum curve commands for `path()` in `organic-clip-path`.
+    pub organic_path_min_curves: u32,
+    /// Minimum stop alpha across a pre-url gradient wash in `buried-raster`.
+    pub buried_raster_wash_min_alpha: f64,
+    /// Exclusive upper element opacity bound for `buried-raster`.
+    pub buried_raster_max_opacity: f64,
 }
 
 impl Default for RuleSettings {
@@ -611,6 +817,93 @@ impl Default for RuleSettings {
             text_overflow_painted_spill_min_px: 2.0,
             text_overflow_spill_meets_em: 0.25,
             clipped_overflow_min_escape_px: 2.0,
+            gray_ink_max_saturation: 0.2,
+            gray_ink_min_lightness: 0.3,
+            gray_ink_max_lightness: 0.85,
+            gray_bg_min_spread: 40.0,
+            gray_bg_dark_luminance: 0.01,
+            gray_bg_pale_lightness: 0.9,
+            gray_bg_pale_chroma: 0.09,
+            gray_class_near_black_shade: 700,
+            wcag_normal_contrast: 4.5,
+            wcag_large_contrast: 3.0,
+            wcag_large_text_px: 18.0 * (96.0 / 72.0),
+            wcag_large_bold_text_px: 14.0 * (96.0 / 72.0),
+            low_contrast_near_bar_normal: 4.2,
+            low_contrast_near_bar_large: 2.8,
+            ai_palette_purple_hue_min: 260.0,
+            ai_palette_purple_hue_max: 310.0,
+            ai_palette_cyan_hue_min: 170.0,
+            ai_palette_cyan_hue_max: 197.0,
+            ai_palette_cyan_min_saturation: 0.4,
+            ai_palette_declared_purple_hue_min: 250.0,
+            ai_palette_declared_purple_hue_max: 320.0,
+            ai_palette_declared_purple_min_spread: 30.0,
+            ai_palette_design_color_tolerance: 6.0,
+            ai_palette_min_chroma: 50.0,
+            ai_palette_large_text_min_px: 20.0,
+            ai_palette_large_text_min_sat: 0.3,
+            ai_palette_gradient_min_side_px: 8.0,
+            ai_palette_gradient_min_area_px2: 256.0,
+            ai_palette_gradient_max_blur_px: 24.0,
+            ai_palette_min_stop_alpha: 0.15,
+            ai_palette_neon_min_chroma: 80.0,
+            ai_palette_neon_min_text_chars: 2,
+            dark_ground_max_luminance: 0.1,
+            cream_min_channel: 209.0,
+            cream_min_warmth: 6.0,
+            cream_max_warmth: 48.0,
+            cream_near_min_warmth: 2.0,
+            border_neutral_spread: 30.0,
+            border_accent_min_width_px: 2.0,
+            side_accent_min_radius_px: 4.0,
+            side_tab_square_min_width_px: 3.0,
+            side_tab_stripe_max_width_px: 12.0,
+            row_stripe_min_width_px: 2.0,
+            row_stripe_max_width_px: 6.0,
+            row_stripe_min_oklch_chroma: 0.07,
+            stripe_min_container_width_px: 40.0,
+            border_browser_min_box_px: 20.0,
+            circle_max_aspect: 1.1,
+            glow_min_blur_px: 4.0,
+            glow_min_strength_px: 3.0,
+            glow_max_area_ratio: 2.0,
+            glow_min_lift: 20.0,
+            glow_shade_max_lightness: 0.25,
+            glow_shade_max_hue_distance: 50.0,
+            gpt_hairline_max_px: 1.5,
+            gpt_hairline_min_alpha: 0.28,
+            gpt_hairline_min_sides: 2,
+            gpt_halo_min_alpha: 0.12,
+            gpt_halo_min_blur_px: 32.0,
+            gpt_border_shadow_min_row: 3,
+            gpt_border_shadow_size_tolerance: 0.25,
+            gpt_visible_edge_channel_delta: 8.0,
+            hard_offset_min_px: 4.0,
+            hard_offset_min_alpha: 0.1,
+            radial_halo_max_ring_px: 24.0,
+            radial_halo_max_far_alpha: 0.05,
+            radial_halo_min_near_alpha: 0.7,
+            radial_halo_min_spread: 24.0,
+            radial_spotlight_min_width_px: 240.0,
+            radial_spotlight_min_height_px: 160.0,
+            radial_spotlight_max_center_alpha: 0.45,
+            radial_spotlight_min_spread: 24.0,
+            radial_glow_min_effective_alpha: 0.14,
+            radial_glow_min_contrast: 1.30,
+            pattern_pick_max_candidates: 16,
+            codex_grid_min_hairlines: 2,
+            svg_min_primitives: 8,
+            svg_primitive_share_min: 0.25,
+            svg_min_dim_px: 200.0,
+            svg_min_fill_colors: 3,
+            svg_max_text_nodes: 2,
+            organic_polygon_min_vertices: 10,
+            organic_polygon_grid_step: 25.0,
+            organic_polygon_grid_tolerance: 0.5,
+            organic_path_min_curves: 3,
+            buried_raster_wash_min_alpha: 0.9,
+            buried_raster_max_opacity: 0.15,
         }
     }
 }
@@ -728,6 +1021,9 @@ pub fn evaluate(rule: &str, snapshot: &Snapshot, settings: &RuleSettings) -> Che
             }
             _ => {
                 if let Some(result) = geometry::evaluate_geometry_rule(rule, snapshot, settings) {
+                    return result;
+                }
+                if let Some(result) = paint::evaluate_paint_rule(rule, snapshot, settings) {
                     return result;
                 }
             }

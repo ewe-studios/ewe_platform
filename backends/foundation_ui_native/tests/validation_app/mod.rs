@@ -282,10 +282,7 @@ impl ValidationAppFixture {
                     separator_limits: Vec::new(),
                     truncated_reason: None,
                 }),
-                containers: None,
-                typography: None,
-                geometry: None,
-                notes: Vec::new(),
+                ..Snapshot::default()
             },
             ValidationViewState::Passing | ValidationViewState::EditedClear => Snapshot {
                 version: SNAPSHOT_VERSION,
@@ -302,26 +299,19 @@ impl ValidationAppFixture {
                     separator_limits: Vec::new(),
                     truncated_reason: None,
                 }),
-                containers: None,
-                typography: None,
-                geometry: None,
-                notes: Vec::new(),
+                ..Snapshot::default()
             },
             ValidationViewState::MissingEvidence => Snapshot {
                 version: SNAPSHOT_VERSION,
                 surface: self.surface.clone(),
                 target,
                 document,
-                headings: None,
                 body_copy: (self.surface == "browser").then(|| BodyCopy {
                     text: CLEAN_PROSE.to_owned(),
                     separator_count: 0,
                     separator_limits: vec![SeparatorLimit::ListItems],
                     truncated_reason: None,
                 }),
-                containers: None,
-                typography: None,
-                geometry: None,
                 notes: vec![
                     format!(
                         "Unavailable({:?}): native surface omits numbered heading levels.",
@@ -336,6 +326,7 @@ impl ValidationAppFixture {
                         Unavailable::HitBoundsNotReported
                     ),
                 ],
+                ..Snapshot::default()
             },
         }
     }
@@ -1347,10 +1338,7 @@ fn observe_browser_snapshot(
             separator_limits: Vec::new(),
             truncated_reason: None,
         }),
-        containers: None,
-        typography: None,
-        geometry: None,
-        notes: Vec::new(),
+        ..Snapshot::default()
     })
 }
 

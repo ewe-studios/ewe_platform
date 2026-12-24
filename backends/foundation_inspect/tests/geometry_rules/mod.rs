@@ -24,6 +24,7 @@ fn geo_snapshot(surface: &str, geometry: Option<GeometryObservation>) -> Snapsho
         containers: None,
         typography: None,
         geometry: geometry.map(Box::new),
+        paint: None,
         notes: Vec::new(),
     }
 }

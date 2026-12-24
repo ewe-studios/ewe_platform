@@ -252,6 +252,7 @@ impl WindowFacts {
             containers: None,
             typography: None,
             geometry: None,
+            paint: None,
             notes,
         }
     }

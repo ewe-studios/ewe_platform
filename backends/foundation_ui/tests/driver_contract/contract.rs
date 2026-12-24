@@ -455,12 +455,7 @@ impl InspectionSession for MockSession {
             surface: "gpui".into(),
             target: request.window_name.clone(),
             document: Some(request.window_name),
-            headings: None,
-            body_copy: None,
-            containers: None,
-            typography: None,
-            geometry: None,
-            notes: Vec::new(),
+            ..Snapshot::default()
         }))
     }
 

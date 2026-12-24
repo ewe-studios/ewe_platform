@@ -75,3 +75,7 @@ Accepted Story 05 typography rules (51 tests) and web.rs surface fix (4 live Chr
 ## 17 · active
 
 Completed Wave 3: Story 06 (13 geometry rules), Story 11 (platform behavior and region mapping), and Kiri Linux verification (44/44 Linux tests passed). 34 of 62 catalog rules are now implemented.
+
+## 18 · active
+
+Completed Wave 4: Story 07 (17 paint/contrast rules -> 51/62 catalog rules), Story 10 screenshots, and Wave 3 workbench sync. Launching Stories 08 and 09 (final 11 catalog rules).

@@ -23,6 +23,7 @@ fn typo_snapshot(surface: &str, typography: Option<TypographyObservation>) -> Sn
         containers: None,
         typography: typography.map(Box::new),
         geometry: None,
+        paint: None,
         notes: Vec::new(),
     }
 }
