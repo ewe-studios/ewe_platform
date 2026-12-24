@@ -65,3 +65,51 @@ pub(crate) fn optional_accessibility_audit_diagnostics_attach_without_breaking_c
     dsl.when_i_capture_with_accessibility_audit_enabled();
     dsl.then_audit_diagnostics_attach_cleanly_and_control_trees_stay_valid();
 }
+
+/// In-process actions dispatch on iOS and Android and return redacted receipts with revisions.
+pub(crate) fn in_process_actions_dispatch_on_ios_and_android_with_redacted_receipts<
+    P: MobileCaptureProtocol,
+>(
+    driver: &mut P,
+) {
+    let mut dsl = MobileCaptureDsl::new(driver);
+    dsl.given_interactive_ios_and_android_apps();
+    dsl.when_i_dispatch_click_type_text_and_toggle_actions_in_process();
+    dsl.then_receipts_increment_revision_and_contain_no_secret_plaintext();
+}
+
+/// Synchronized captures before and after in-process actions reflect updated state and redaction.
+pub(crate) fn before_action_after_capture_updates_control_tree_and_keeps_password_redacted<
+    P: MobileCaptureProtocol,
+>(
+    driver: &mut P,
+) {
+    let mut dsl = MobileCaptureDsl::new(driver);
+    dsl.given_interactive_ios_and_android_apps();
+    dsl.when_i_capture_before_perform_actions_and_capture_after();
+    dsl.then_after_capture_shows_updated_controls_with_password_redacted();
+}
+
+/// Action request and receipt JSON round-trips match the exact Swift and Kotlin wire keys.
+pub(crate) fn action_request_and_receipt_json_round_trip_matches_wire_keys<
+    P: MobileCaptureProtocol,
+>(
+    driver: &mut P,
+) {
+    let mut dsl = MobileCaptureDsl::new(driver);
+    dsl.given_sample_action_requests_and_receipts();
+    dsl.when_i_round_trip_action_requests_and_receipts_as_json();
+    dsl.then_wire_json_keys_and_values_match_exact_schema();
+}
+
+/// Empty, missing, invalid, and unsupported action targets return typed capture errors.
+pub(crate) fn empty_and_missing_action_targets_return_typed_capture_errors<
+    P: MobileCaptureProtocol,
+>(
+    driver: &mut P,
+) {
+    let mut dsl = MobileCaptureDsl::new(driver);
+    dsl.given_interactive_ios_and_android_apps();
+    dsl.when_i_dispatch_invalid_and_missing_action_requests();
+    dsl.then_typed_mobile_capture_errors_are_returned();
+}

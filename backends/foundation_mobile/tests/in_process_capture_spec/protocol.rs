@@ -5,10 +5,11 @@
 
 use foundation_mobile::capture::{
     AccessibilityAuditDiagnostic, BoundedFrameRing, ExternalAdapterKind, ExternalAdapterSpec,
-    InProcessCaptureConfig, LiveFramePacket, LiveStreamConfig, MobileCaptureError,
-    SynchronizedMobileFrame,
+    InProcessActionReceipt, InProcessActionRequest, InProcessCaptureConfig, LiveFramePacket,
+    LiveStreamConfig, MobileCaptureError, SynchronizedMobileFrame,
 };
 use foundation_mobile::inspection::{Device, MobileControlTree};
+use serde_json::Value;
 
 /// Staged host payload used to configure an in-process or external capture target.
 #[derive(Clone, Debug)]
@@ -74,4 +75,31 @@ pub(crate) trait MobileCaptureProtocol {
         target_id: &str,
         config: LiveStreamConfig,
     ) -> Result<BoundedFrameRing, MobileCaptureError>;
+
+    /// Dispatch one in-process mobile control action to `device`.
+    fn perform_in_process_action(
+        &mut self,
+        device: Device,
+        request: &InProcessActionRequest,
+    ) -> Result<InProcessActionReceipt, MobileCaptureError>;
+
+    /// Encode and decode one [`InProcessActionRequest`] through its wire JSON format.
+    fn round_trip_action_request_json(
+        &mut self,
+        request: &InProcessActionRequest,
+    ) -> Result<(Value, InProcessActionRequest), MobileCaptureError>;
+
+    /// Encode and decode one [`InProcessActionReceipt`] through its wire JSON format.
+    fn round_trip_action_receipt_json(
+        &mut self,
+        receipt: &InProcessActionReceipt,
+    ) -> Result<(Value, InProcessActionReceipt), MobileCaptureError>;
+
+    /// Attempt to dispatch one control action through an external adapter.
+    fn perform_external_adapter_action(
+        &mut self,
+        kind: ExternalAdapterKind,
+        target_id: &str,
+        request: &InProcessActionRequest,
+    ) -> Result<InProcessActionReceipt, MobileCaptureError>;
 }

@@ -7,14 +7,15 @@ use std::io::Cursor;
 use foundation_inspect::window::Bounds;
 use foundation_mobile::capture::{
     AccessibilityAuditDiagnostic, AccessibilityAuditSeverity, BoundedFrameRing, CaptureMode,
-    ExternalAdapterKind, ExternalAdapterSpec, FrameEncoding, FramePurpose, InProcessCaptureConfig,
-    LiveFramePacket, LiveStreamConfig, MobileCaptureError, StreamDropPolicy,
-    SynchronizedMobileFrame,
+    ExternalAdapterKind, ExternalAdapterSpec, FrameEncoding, FramePurpose, InProcessActionKind,
+    InProcessActionReceipt, InProcessActionRequest, InProcessCaptureConfig, LiveFramePacket,
+    LiveStreamConfig, MobileCaptureError, StreamDropPolicy, SynchronizedMobileFrame,
 };
 use foundation_mobile::inspection::{
     Device, MobileActionKind, MobileControlNode, MobileControlTree,
 };
 use image::{ImageFormat, Rgb, RgbImage};
+use serde_json::Value;
 
 use crate::protocol::{MobileCaptureProtocol, StagedHostFrame};
 
@@ -32,6 +33,19 @@ pub(crate) struct MobileCaptureDsl<'a, P> {
         Result<SynchronizedMobileFrame, MobileCaptureError>,
     )>,
     external_stream_result: Option<Result<BoundedFrameRing, MobileCaptureError>>,
+    ios_action_receipts: Vec<InProcessActionReceipt>,
+    android_action_receipts: Vec<InProcessActionReceipt>,
+    secret_input: String,
+    before_frames: Vec<SynchronizedMobileFrame>,
+    after_frames: Vec<SynchronizedMobileFrame>,
+    staged_requests: Vec<InProcessActionRequest>,
+    staged_receipts: Vec<InProcessActionReceipt>,
+    round_tripped_requests: Vec<(Value, InProcessActionRequest)>,
+    round_tripped_receipts: Vec<(Value, InProcessActionReceipt)>,
+    empty_target_error: Option<MobileCaptureError>,
+    missing_target_error: Option<MobileCaptureError>,
+    missing_text_error: Option<MobileCaptureError>,
+    external_action_error: Option<MobileCaptureError>,
 }
 
 impl<'a, P: MobileCaptureProtocol> MobileCaptureDsl<'a, P> {
@@ -46,6 +60,19 @@ impl<'a, P: MobileCaptureProtocol> MobileCaptureDsl<'a, P> {
             adapter_specs: Vec::new(),
             external_results: Vec::new(),
             external_stream_result: None,
+            ios_action_receipts: Vec::new(),
+            android_action_receipts: Vec::new(),
+            secret_input: String::new(),
+            before_frames: Vec::new(),
+            after_frames: Vec::new(),
+            staged_requests: Vec::new(),
+            staged_receipts: Vec::new(),
+            round_tripped_requests: Vec::new(),
+            round_tripped_receipts: Vec::new(),
+            empty_target_error: None,
+            missing_target_error: None,
+            missing_text_error: None,
+            external_action_error: None,
         }
     }
 
@@ -446,6 +473,380 @@ impl<'a, P: MobileCaptureProtocol> MobileCaptureDsl<'a, P> {
         assert_eq!(android.control_tree.nodes.len(), 3);
         assert_eq!(self.driver.validate_visual_assertion(android), Ok(()));
     }
+
+    pub(crate) fn given_interactive_ios_and_android_apps(&mut self) {
+        "top-secret-password-99".clone_into(&mut self.secret_input);
+        let ios_png = encode_solid_png(390, 844, [240, 244, 248]);
+        let ios_tree = sample_interactive_tree(Device::Ios, "ios-login-scene", 3.0);
+        self.driver.stage_in_process_host(
+            Device::Ios,
+            StagedHostFrame {
+                window: "ios-login-scene".to_owned(),
+                tree: ios_tree,
+                png_bytes: ios_png,
+                width: 390,
+                height: 844,
+                audits: Vec::new(),
+            },
+        );
+
+        let android_png = encode_solid_png(1080, 2400, [245, 245, 245]);
+        let android_tree = sample_interactive_tree(Device::Android, "LoginActivity", 2.75);
+        self.driver.stage_in_process_host(
+            Device::Android,
+            StagedHostFrame {
+                window: "LoginActivity".to_owned(),
+                tree: android_tree,
+                png_bytes: android_png,
+                width: 1080,
+                height: 2400,
+                audits: Vec::new(),
+            },
+        );
+    }
+
+    #[track_caller]
+    pub(crate) fn when_i_dispatch_click_type_text_and_toggle_actions_in_process(&mut self) {
+        let requests = [
+            InProcessActionRequest::type_text("password-input", self.secret_input.clone()),
+            InProcessActionRequest::toggle("remember-toggle"),
+            InProcessActionRequest::click("submit-btn"),
+        ];
+
+        assert!(
+            !format!("{:?}", requests[0]).contains(&self.secret_input),
+            "InProcessActionRequest Debug must redact typed text"
+        );
+
+        for request in &requests {
+            let ios_receipt = self
+                .driver
+                .perform_in_process_action(Device::Ios, request)
+                .expect("dispatch iOS in-process action");
+            self.ios_action_receipts.push(ios_receipt);
+
+            let android_receipt = self
+                .driver
+                .perform_in_process_action(Device::Android, request)
+                .expect("dispatch Android in-process action");
+            self.android_action_receipts.push(android_receipt);
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn then_receipts_increment_revision_and_contain_no_secret_plaintext(&mut self) {
+        for (device, receipts) in [
+            (Device::Ios, &self.ios_action_receipts),
+            (Device::Android, &self.android_action_receipts),
+        ] {
+            assert_eq!(receipts.len(), 3);
+            let expected_actions = [
+                InProcessActionKind::TypeText,
+                InProcessActionKind::Toggle,
+                InProcessActionKind::Click,
+            ];
+            let mut last_revision = 0_u64;
+            for (receipt, expected_action) in receipts.iter().zip(expected_actions) {
+                assert_eq!(receipt.device, device);
+                assert_eq!(receipt.action, expected_action);
+                assert!(receipt.applied);
+                assert!(receipt.focus_preserved);
+                assert_eq!(receipt.error, None);
+                assert!(receipt.revision > last_revision);
+                last_revision = receipt.revision;
+
+                let debug_text = format!("{receipt:?}");
+                assert!(
+                    !debug_text.contains(&self.secret_input),
+                    "action receipt Debug must never contain secret plaintext"
+                );
+                let wire_json = receipt.to_json_value().to_string();
+                assert!(
+                    !wire_json.contains(&self.secret_input),
+                    "action receipt JSON must never contain secret plaintext"
+                );
+            }
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn when_i_capture_before_perform_actions_and_capture_after(&mut self) {
+        let config = InProcessCaptureConfig::default();
+        for (device, session_id) in [
+            (Device::Ios, "ios-before-after"),
+            (Device::Android, "android-before-after"),
+        ] {
+            let before = self
+                .driver
+                .capture_in_process(device, session_id, config)
+                .expect("capture before frame");
+            self.before_frames.push(before);
+
+            let _ = self
+                .driver
+                .perform_in_process_action(
+                    device,
+                    &InProcessActionRequest::type_text("password-input", self.secret_input.clone()),
+                )
+                .expect("type password in process");
+            let _ = self
+                .driver
+                .perform_in_process_action(
+                    device,
+                    &InProcessActionRequest::toggle("remember-toggle"),
+                )
+                .expect("toggle remember switch in process");
+            let _ = self
+                .driver
+                .perform_in_process_action(device, &InProcessActionRequest::click("submit-btn"))
+                .expect("click submit button in process");
+
+            let after = self
+                .driver
+                .capture_in_process(device, session_id, config)
+                .expect("capture after frame");
+            self.after_frames.push(after);
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn then_after_capture_shows_updated_controls_with_password_redacted(&mut self) {
+        assert_eq!(self.before_frames.len(), 2);
+        assert_eq!(self.after_frames.len(), 2);
+
+        for (before, after) in self.before_frames.iter().zip(&self.after_frames) {
+            assert_eq!(before.device, after.device);
+            assert!(after.revision > before.revision);
+            assert_eq!(self.driver.validate_visual_assertion(after), Ok(()));
+
+            let before_toggle = before
+                .control_tree
+                .nodes
+                .iter()
+                .find(|node| node.id == "remember-toggle")
+                .expect("before remember toggle");
+            assert_eq!(before_toggle.checked, Some(false));
+
+            let after_toggle = after
+                .control_tree
+                .nodes
+                .iter()
+                .find(|node| node.id == "remember-toggle")
+                .expect("after remember toggle");
+            assert_eq!(after_toggle.checked, Some(true));
+
+            let after_submit = after
+                .control_tree
+                .nodes
+                .iter()
+                .find(|node| node.id == "submit-btn")
+                .expect("after submit button");
+            assert_eq!(after_submit.selected, Some(true));
+
+            let after_password = after
+                .control_tree
+                .nodes
+                .iter()
+                .find(|node| node.id == "password-input")
+                .expect("after password input");
+            assert!(after_password.sensitive);
+            assert!(after_password.redacted_value);
+            assert_eq!(after_password.value, None);
+            assert!(
+                !after
+                    .control_tree
+                    .to_json_value()
+                    .to_string()
+                    .contains(&self.secret_input),
+                "after control tree JSON must keep password redacted"
+            );
+        }
+    }
+
+    pub(crate) fn given_sample_action_requests_and_receipts(&mut self) {
+        self.staged_requests = vec![
+            InProcessActionRequest::click("submit-btn"),
+            InProcessActionRequest::type_text("email-input", "owner@example.com"),
+            InProcessActionRequest::toggle("remember-toggle"),
+            InProcessActionRequest::activate("submit-btn"),
+            InProcessActionRequest::scroll("feed-list", 0.0, -240.5),
+        ];
+        self.staged_receipts = vec![
+            InProcessActionReceipt {
+                device: Device::Ios,
+                target_id: "submit-btn".to_owned(),
+                action: InProcessActionKind::Click,
+                applied: true,
+                revision: 4,
+                focus_preserved: true,
+                error: None,
+            },
+            InProcessActionReceipt {
+                device: Device::Android,
+                target_id: "feed-list".to_owned(),
+                action: InProcessActionKind::Scroll,
+                applied: false,
+                revision: 5,
+                focus_preserved: false,
+                error: Some("container reached end of scroll range".to_owned()),
+            },
+        ];
+    }
+
+    #[track_caller]
+    pub(crate) fn when_i_round_trip_action_requests_and_receipts_as_json(&mut self) {
+        for request in &self.staged_requests {
+            let pair = self
+                .driver
+                .round_trip_action_request_json(request)
+                .expect("round-trip InProcessActionRequest JSON");
+            self.round_tripped_requests.push(pair);
+        }
+        for receipt in &self.staged_receipts {
+            let pair = self
+                .driver
+                .round_trip_action_receipt_json(receipt)
+                .expect("round-trip InProcessActionReceipt JSON");
+            self.round_tripped_receipts.push(pair);
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn then_wire_json_keys_and_values_match_exact_schema(&mut self) {
+        assert_eq!(
+            self.round_tripped_requests.len(),
+            self.staged_requests.len()
+        );
+        let expected_wire_actions = ["click", "type-text", "toggle", "activate", "scroll"];
+        for ((original, (wire, parsed)), expected_action) in self
+            .staged_requests
+            .iter()
+            .zip(&self.round_tripped_requests)
+            .zip(expected_wire_actions)
+        {
+            assert_eq!(parsed, original);
+            let obj = wire.as_object().expect("request wire JSON object");
+            assert_eq!(
+                obj.get("target_id").and_then(Value::as_str),
+                Some(original.target_id.as_str())
+            );
+            assert_eq!(
+                obj.get("action").and_then(Value::as_str),
+                Some(expected_action)
+            );
+            if let Some(text) = &original.text {
+                assert_eq!(obj.get("text").and_then(Value::as_str), Some(text.as_str()));
+            }
+            if let Some(dx) = original.scroll_dx {
+                assert_eq!(obj.get("scroll_dx").and_then(Value::as_f64), Some(dx));
+            }
+            if let Some(dy) = original.scroll_dy {
+                assert_eq!(obj.get("scroll_dy").and_then(Value::as_f64), Some(dy));
+            }
+        }
+
+        assert_eq!(
+            self.round_tripped_receipts.len(),
+            self.staged_receipts.len()
+        );
+        for (original, (wire, parsed)) in self
+            .staged_receipts
+            .iter()
+            .zip(&self.round_tripped_receipts)
+        {
+            assert_eq!(parsed, original);
+            let obj = wire.as_object().expect("receipt wire JSON object");
+            assert_eq!(
+                obj.get("device").and_then(Value::as_str),
+                Some(original.device.as_str())
+            );
+            assert_eq!(
+                obj.get("target_id").and_then(Value::as_str),
+                Some(original.target_id.as_str())
+            );
+            assert_eq!(
+                obj.get("action").and_then(Value::as_str),
+                Some(original.action.as_str())
+            );
+            assert_eq!(
+                obj.get("applied").and_then(Value::as_bool),
+                Some(original.applied)
+            );
+            assert_eq!(
+                obj.get("revision").and_then(Value::as_u64),
+                Some(original.revision)
+            );
+            assert_eq!(
+                obj.get("focus_preserved").and_then(Value::as_bool),
+                Some(original.focus_preserved)
+            );
+            assert_eq!(
+                obj.get("error").and_then(Value::as_str),
+                original.error.as_deref()
+            );
+        }
+    }
+
+    pub(crate) fn when_i_dispatch_invalid_and_missing_action_requests(&mut self) {
+        self.empty_target_error = self
+            .driver
+            .perform_in_process_action(Device::Ios, &InProcessActionRequest::click("   "))
+            .err();
+        self.missing_target_error = self
+            .driver
+            .perform_in_process_action(
+                Device::Android,
+                &InProcessActionRequest::click("missing-control"),
+            )
+            .err();
+        self.missing_text_error = self
+            .driver
+            .perform_in_process_action(
+                Device::Ios,
+                &InProcessActionRequest {
+                    target_id: "password-input".to_owned(),
+                    action: InProcessActionKind::TypeText,
+                    text: None,
+                    scroll_dx: None,
+                    scroll_dy: None,
+                },
+            )
+            .err();
+
+        let _ = self
+            .driver
+            .opt_in_external_adapter(ExternalAdapterKind::IosSimctl);
+        self.external_action_error = self
+            .driver
+            .perform_external_adapter_action(
+                ExternalAdapterKind::IosSimctl,
+                "A1B2C3D4-E5F6-7890-ABCD-1234567890EF",
+                &InProcessActionRequest::click("submit-btn"),
+            )
+            .err();
+    }
+
+    #[track_caller]
+    pub(crate) fn then_typed_mobile_capture_errors_are_returned(&mut self) {
+        assert!(matches!(
+            self.empty_target_error,
+            Some(MobileCaptureError::InvalidTargetId { .. })
+        ));
+        assert_eq!(
+            self.missing_target_error,
+            Some(MobileCaptureError::ActionTargetNotFound(
+                "missing-control".to_owned()
+            ))
+        );
+        assert!(matches!(
+            self.missing_text_error,
+            Some(MobileCaptureError::ActionFailed(_))
+        ));
+        assert_eq!(
+            self.external_action_error,
+            Some(MobileCaptureError::ActionUnsupported)
+        );
+    }
 }
 
 fn encode_solid_png(width: u32, height: u32, color: [u8; 3]) -> Vec<u8> {
@@ -537,4 +938,36 @@ fn sample_tree_with_password(device: Device, window: &str, scale_factor: f64) ->
         ],
         focus_order: vec!["password-input".to_owned(), "submit-btn".to_owned()],
     }
+}
+
+fn sample_interactive_tree(device: Device, window: &str, scale_factor: f64) -> MobileControlTree {
+    let mut tree = sample_tree_with_password(device, window, scale_factor);
+    tree.nodes.push(MobileControlNode {
+        id: "remember-toggle".to_owned(),
+        parent_id: Some("root".to_owned()),
+        author_id: Some("remember-me-switch".to_owned()),
+        accessible_label: Some("Remember Me".to_owned()),
+        role: "switch".to_owned(),
+        enabled: Some(true),
+        selected: None,
+        checked: Some(false),
+        expanded: None,
+        focused: None,
+        hidden: false,
+        sensitive: false,
+        value: None,
+        redacted_value: false,
+        bounds: Some(Bounds {
+            x: 24.0,
+            y: 256.0,
+            width: 52.0,
+            height: 32.0,
+        }),
+        supported_actions: vec![MobileActionKind::Toggle],
+    });
+    if let Some(submit) = tree.nodes.iter_mut().find(|node| node.id == "submit-btn") {
+        submit.selected = Some(false);
+    }
+    tree.focus_order.push("remember-toggle".to_owned());
+    tree
 }

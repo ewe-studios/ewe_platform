@@ -119,3 +119,7 @@ Live in-process Android APK (PixelCopy + Choreographer + MobileControlTree) veri
 ## 28 · active
 
 All 12 stories verified across Kiri Linux, macOS, Web Chromium, live iOS Simulator, and live Android Emulator with zero pending failures.
+
+## 29 · active
+
+Completed Rust, Swift, and Kotlin in-process performAction support with shared JSON wire schema and full verification across macOS, Kiri Linux, and live iOS Simulator.

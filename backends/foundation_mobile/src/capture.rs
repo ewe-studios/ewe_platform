@@ -4,9 +4,12 @@ use std::{
     collections::{BTreeMap, VecDeque},
     error::Error,
     fmt,
+    sync::atomic::{AtomicU64, Ordering},
 };
 
-use crate::inspection::{is_sensitive_role, Device, MobileControlTree};
+use serde_json::{Map, Value};
+
+use crate::inspection::{is_sensitive_role, Device, MobileActionKind, MobileControlTree};
 
 /// How the mobile frame and control tree were captured.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,6 +166,12 @@ pub enum MobileCaptureError {
     ExternalToolUnavailable { tool: String },
     /// The underlying native or external capture bridge reported a failure.
     CaptureFailed { reason: String },
+    /// The target control for an in-process action does not exist.
+    ActionTargetNotFound(String),
+    /// The mobile host failed to apply an in-process action.
+    ActionFailed(String),
+    /// The selected mobile provider or external adapter does not support actions.
+    ActionUnsupported,
 }
 
 impl fmt::Display for MobileCaptureError {
@@ -211,6 +220,13 @@ impl fmt::Display for MobileCaptureError {
                 write!(f, "external host tool '{tool}' is unavailable")
             }
             Self::CaptureFailed { reason } => write!(f, "mobile capture failed: {reason}"),
+            Self::ActionTargetNotFound(target_id) => {
+                write!(f, "action target '{target_id}' was not found")
+            }
+            Self::ActionFailed(reason) => write!(f, "mobile action failed: {reason}"),
+            Self::ActionUnsupported => {
+                write!(f, "this mobile provider does not support actions")
+            }
         }
     }
 }
@@ -841,6 +857,340 @@ impl ExternalAdapterRegistry {
     }
 }
 
+/// Action kind supported by in-process mobile hosts.
+pub type InProcessActionKind = MobileActionKind;
+
+/// Action request dispatched to an in-process mobile host.
+///
+/// The [`fmt::Debug`] implementation redacts `text` so secret inputs do not leak into logs.
+#[derive(Clone, PartialEq)]
+pub struct InProcessActionRequest {
+    /// Target control identifier in the active mobile control tree.
+    pub target_id: String,
+    /// Action kind to execute on the target control.
+    pub action: InProcessActionKind,
+    /// Optional text input for [`MobileActionKind::TypeText`] actions.
+    pub text: Option<String>,
+    /// Optional horizontal scroll delta for [`MobileActionKind::Scroll`] actions.
+    pub scroll_dx: Option<f64>,
+    /// Optional vertical scroll delta for [`MobileActionKind::Scroll`] actions.
+    pub scroll_dy: Option<f64>,
+}
+
+impl fmt::Debug for InProcessActionRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InProcessActionRequest")
+            .field("target_id", &self.target_id)
+            .field("action", &self.action)
+            .field("text", &self.text.as_ref().map(|_| "<redacted>"))
+            .field("scroll_dx", &self.scroll_dx)
+            .field("scroll_dy", &self.scroll_dy)
+            .finish()
+    }
+}
+
+impl InProcessActionRequest {
+    /// Create a click action request for `target_id`.
+    #[must_use]
+    pub fn click(target_id: impl Into<String>) -> Self {
+        Self {
+            target_id: target_id.into(),
+            action: MobileActionKind::Click,
+            text: None,
+            scroll_dx: None,
+            scroll_dy: None,
+        }
+    }
+
+    /// Create a text-entry action request for `target_id`.
+    #[must_use]
+    pub fn type_text(target_id: impl Into<String>, text: impl Into<String>) -> Self {
+        Self {
+            target_id: target_id.into(),
+            action: MobileActionKind::TypeText,
+            text: Some(text.into()),
+            scroll_dx: None,
+            scroll_dy: None,
+        }
+    }
+
+    /// Create a toggle action request for `target_id`.
+    #[must_use]
+    pub fn toggle(target_id: impl Into<String>) -> Self {
+        Self {
+            target_id: target_id.into(),
+            action: MobileActionKind::Toggle,
+            text: None,
+            scroll_dx: None,
+            scroll_dy: None,
+        }
+    }
+
+    /// Create an activate action request for `target_id`.
+    #[must_use]
+    pub fn activate(target_id: impl Into<String>) -> Self {
+        Self {
+            target_id: target_id.into(),
+            action: MobileActionKind::Activate,
+            text: None,
+            scroll_dx: None,
+            scroll_dy: None,
+        }
+    }
+
+    /// Create a scroll action request for `target_id` with horizontal and vertical deltas.
+    #[must_use]
+    pub fn scroll(target_id: impl Into<String>, dx: f64, dy: f64) -> Self {
+        Self {
+            target_id: target_id.into(),
+            action: MobileActionKind::Scroll,
+            text: None,
+            scroll_dx: Some(dx),
+            scroll_dy: Some(dy),
+        }
+    }
+
+    /// Validate that the target identifier and action parameters are valid.
+    ///
+    /// # Errors
+    /// Returns:
+    /// - [`MobileCaptureError::InvalidTargetId`] when `target_id` is empty.
+    /// - [`MobileCaptureError::ActionFailed`] when `TypeText` has no text or scroll deltas are not finite.
+    pub fn validate(&self) -> Result<(), MobileCaptureError> {
+        if self.target_id.trim().is_empty() {
+            return Err(MobileCaptureError::InvalidTargetId {
+                reason: "action target_id must not be empty".to_owned(),
+            });
+        }
+        if self.action == MobileActionKind::TypeText && self.text.is_none() {
+            return Err(MobileCaptureError::ActionFailed(
+                "type-text action requires text input".to_owned(),
+            ));
+        }
+        if let Some(dx) = self.scroll_dx {
+            if !dx.is_finite() {
+                return Err(MobileCaptureError::ActionFailed(
+                    "scroll_dx must be finite".to_owned(),
+                ));
+            }
+        }
+        if let Some(dy) = self.scroll_dy {
+            if !dy.is_finite() {
+                return Err(MobileCaptureError::ActionFailed(
+                    "scroll_dy must be finite".to_owned(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Encode this action request as a JavaScript Object Notation (JSON) object.
+    #[must_use]
+    pub fn to_json_value(&self) -> Value {
+        let mut obj = Map::new();
+        obj.insert(
+            "target_id".to_owned(),
+            Value::String(self.target_id.clone()),
+        );
+        obj.insert("action".to_owned(), self.action.to_json_value());
+        if let Some(text) = &self.text {
+            obj.insert("text".to_owned(), Value::String(text.clone()));
+        }
+        if let Some(scroll_dx) = self.scroll_dx {
+            obj.insert("scroll_dx".to_owned(), serde_json::json!(scroll_dx));
+        }
+        if let Some(scroll_dy) = self.scroll_dy {
+            obj.insert("scroll_dy".to_owned(), serde_json::json!(scroll_dy));
+        }
+        Value::Object(obj)
+    }
+
+    /// Parse and validate an action request from a JSON object.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::InvalidTargetId`] or [`MobileCaptureError::ActionFailed`]
+    /// when required fields are missing or invalid.
+    pub fn from_json_value(value: &Value) -> Result<Self, MobileCaptureError> {
+        let obj = value.as_object().ok_or_else(|| {
+            MobileCaptureError::ActionFailed("action request must be a JSON object".to_owned())
+        })?;
+
+        let target_id = obj
+            .get("target_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| MobileCaptureError::InvalidTargetId {
+                reason: "missing or non-string target_id".to_owned(),
+            })?
+            .to_owned();
+
+        let action_name = obj.get("action").and_then(Value::as_str).ok_or_else(|| {
+            MobileCaptureError::ActionFailed("missing or non-string action".to_owned())
+        })?;
+        let action = MobileActionKind::from_str_name(action_name)
+            .map_err(|err| MobileCaptureError::ActionFailed(err.to_string()))?;
+
+        let text = parse_optional_json_string(obj, "text")?;
+        let horizontal_delta = parse_optional_json_f64(obj, "scroll_dx")?;
+        let vertical_delta = parse_optional_json_f64(obj, "scroll_dy")?;
+
+        let request = Self {
+            target_id,
+            action,
+            text,
+            scroll_dx: horizontal_delta,
+            scroll_dy: vertical_delta,
+        };
+        request.validate()?;
+        Ok(request)
+    }
+}
+
+/// Structured receipt returned after executing one mobile control action.
+///
+/// Receipts never include typed text or sensitive control values.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InProcessActionReceipt {
+    /// Mobile platform that executed the action.
+    pub device: Device,
+    /// Target control identifier that received the action.
+    pub target_id: String,
+    /// Action kind executed by the mobile host.
+    pub action: InProcessActionKind,
+    /// Whether the host applied the action to the target control.
+    pub applied: bool,
+    /// Monotonic capture revision recorded after the action.
+    pub revision: u64,
+    /// Whether the host preserved accessibility or input focus as expected.
+    pub focus_preserved: bool,
+    /// Optional failure summary when the action did not apply.
+    pub error: Option<String>,
+}
+
+impl InProcessActionReceipt {
+    /// Encode this action receipt as a JSON object.
+    #[must_use]
+    pub fn to_json_value(&self) -> Value {
+        let mut obj = Map::new();
+        obj.insert(
+            "device".to_owned(),
+            Value::String(self.device.as_str().to_owned()),
+        );
+        obj.insert(
+            "target_id".to_owned(),
+            Value::String(self.target_id.clone()),
+        );
+        obj.insert("action".to_owned(), self.action.to_json_value());
+        obj.insert("applied".to_owned(), Value::Bool(self.applied));
+        obj.insert("revision".to_owned(), serde_json::json!(self.revision));
+        obj.insert(
+            "focus_preserved".to_owned(),
+            Value::Bool(self.focus_preserved),
+        );
+        if let Some(error) = &self.error {
+            obj.insert("error".to_owned(), Value::String(error.clone()));
+        }
+        Value::Object(obj)
+    }
+
+    /// Parse an action receipt from a JSON object.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::InvalidTargetId`] or [`MobileCaptureError::ActionFailed`]
+    /// when required fields are missing or invalid.
+    pub fn from_json_value(value: &Value) -> Result<Self, MobileCaptureError> {
+        let obj = value.as_object().ok_or_else(|| {
+            MobileCaptureError::ActionFailed("action receipt must be a JSON object".to_owned())
+        })?;
+
+        let device_name = obj.get("device").and_then(Value::as_str).ok_or_else(|| {
+            MobileCaptureError::ActionFailed("missing or non-string device".to_owned())
+        })?;
+        let device = Device::from_str_name(device_name)
+            .map_err(|err| MobileCaptureError::ActionFailed(err.to_string()))?;
+
+        let target_id = obj
+            .get("target_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| MobileCaptureError::InvalidTargetId {
+                reason: "missing or non-string target_id".to_owned(),
+            })?
+            .to_owned();
+        if target_id.trim().is_empty() {
+            return Err(MobileCaptureError::InvalidTargetId {
+                reason: "receipt target_id must not be empty".to_owned(),
+            });
+        }
+
+        let action_name = obj.get("action").and_then(Value::as_str).ok_or_else(|| {
+            MobileCaptureError::ActionFailed("missing or non-string action".to_owned())
+        })?;
+        let action = MobileActionKind::from_str_name(action_name)
+            .map_err(|err| MobileCaptureError::ActionFailed(err.to_string()))?;
+
+        let applied = obj.get("applied").and_then(Value::as_bool).ok_or_else(|| {
+            MobileCaptureError::ActionFailed("missing or non-boolean applied".to_owned())
+        })?;
+
+        let revision = obj.get("revision").and_then(Value::as_u64).ok_or_else(|| {
+            MobileCaptureError::ActionFailed("missing or non-integer revision".to_owned())
+        })?;
+
+        let focus_preserved = obj
+            .get("focus_preserved")
+            .and_then(Value::as_bool)
+            .ok_or_else(|| {
+                MobileCaptureError::ActionFailed(
+                    "missing or non-boolean focus_preserved".to_owned(),
+                )
+            })?;
+
+        let error = parse_optional_json_string(obj, "error")?;
+
+        Ok(Self {
+            device,
+            target_id,
+            action,
+            applied,
+            revision,
+            focus_preserved,
+            error,
+        })
+    }
+}
+
+fn parse_optional_json_string(
+    obj: &Map<String, Value>,
+    key: &str,
+) -> Result<Option<String>, MobileCaptureError> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.clone())),
+        Some(_) => Err(MobileCaptureError::ActionFailed(format!(
+            "expected string for optional field '{key}'"
+        ))),
+    }
+}
+
+fn parse_optional_json_f64(
+    obj: &Map<String, Value>,
+    key: &str,
+) -> Result<Option<f64>, MobileCaptureError> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Number(value)) => {
+            let number = value.as_f64().ok_or_else(|| {
+                MobileCaptureError::ActionFailed(format!(
+                    "expected finite number for optional field '{key}'"
+                ))
+            })?;
+            Ok(Some(number))
+        }
+        Some(_) => Err(MobileCaptureError::ActionFailed(format!(
+            "expected number for optional field '{key}'"
+        ))),
+    }
+}
+
 /// Request parameters for one synchronized mobile capture operation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MobileCaptureRequest {
@@ -904,6 +1254,16 @@ pub trait MobileCaptureProvider {
         &mut self,
         config: LiveStreamConfig,
     ) -> Result<BoundedFrameRing, MobileCaptureError>;
+
+    /// Execute one mobile control action and return a structured receipt.
+    ///
+    /// # Errors
+    /// Returns a typed [`MobileCaptureError`] when validation fails, the target is missing,
+    /// actions are unsupported, or the host rejects the action.
+    fn perform_action(
+        &self,
+        request: &InProcessActionRequest,
+    ) -> Result<InProcessActionReceipt, MobileCaptureError>;
 }
 
 /// Injected bridge trait representing the native iOS (`@MainActor`) or Android (main-thread) runtime.
@@ -918,12 +1278,23 @@ pub trait InProcessCaptureBridge: Send {
         revision: u64,
         request: &MobileCaptureRequest,
     ) -> Result<SynchronizedMobileFrame, MobileCaptureError>;
+
+    /// Execute one control action on the active mobile runtime.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError`] when the target is missing or the host rejects the action.
+    fn perform_action(
+        &self,
+        device: Device,
+        revision: u64,
+        request: &InProcessActionRequest,
+    ) -> Result<InProcessActionReceipt, MobileCaptureError>;
 }
 
 /// Default in-process mobile capture provider backed by an injected native runtime bridge.
 pub struct InProcessMobileProvider {
     device: Device,
-    revision: u64,
+    revision: AtomicU64,
     bridge: Box<dyn InProcessCaptureBridge>,
 }
 
@@ -933,9 +1304,15 @@ impl InProcessMobileProvider {
     pub fn new(device: Device, bridge: Box<dyn InProcessCaptureBridge>) -> Self {
         Self {
             device,
-            revision: 0,
+            revision: AtomicU64::new(0),
             bridge,
         }
+    }
+
+    fn next_revision(&self) -> u64 {
+        self.revision
+            .fetch_add(1, Ordering::AcqRel)
+            .saturating_add(1)
     }
 }
 
@@ -953,8 +1330,8 @@ impl MobileCaptureProvider for InProcessMobileProvider {
         request: &MobileCaptureRequest,
     ) -> Result<SynchronizedMobileFrame, MobileCaptureError> {
         request.config.validate()?;
-        self.revision = self.revision.saturating_add(1);
-        let mut frame = self.bridge.capture(self.device, self.revision, request)?;
+        let revision = self.next_revision();
+        let mut frame = self.bridge.capture(self.device, revision, request)?;
         frame.capture_mode = CaptureMode::InProcess;
         frame.control_tree.redact_sensitive();
         if !request.config.include_accessibility_audit {
@@ -978,6 +1355,18 @@ impl MobileCaptureProvider for InProcessMobileProvider {
     ) -> Result<BoundedFrameRing, MobileCaptureError> {
         BoundedFrameRing::new(config)
     }
+
+    fn perform_action(
+        &self,
+        request: &InProcessActionRequest,
+    ) -> Result<InProcessActionReceipt, MobileCaptureError> {
+        request.validate()?;
+        let revision = self.next_revision();
+        let mut receipt = self.bridge.perform_action(self.device, revision, request)?;
+        receipt.device = self.device;
+        receipt.revision = revision;
+        Ok(receipt)
+    }
 }
 
 /// Injected host bridge trait for opt-in external mobile tooling adapters.
@@ -994,13 +1383,28 @@ pub trait ExternalAdapterBridge: Send {
         revision: u64,
         request: &MobileCaptureRequest,
     ) -> Result<SynchronizedMobileFrame, MobileCaptureError>;
+
+    /// Execute one control action through the external adapter when supported.
+    ///
+    /// # Errors
+    /// Returns [`MobileCaptureError::ActionUnsupported`] by default when the adapter does not
+    /// implement control actions.
+    fn perform_action(
+        &self,
+        _spec: &ExternalAdapterSpec,
+        _target_id: &str,
+        _revision: u64,
+        _request: &InProcessActionRequest,
+    ) -> Result<InProcessActionReceipt, MobileCaptureError> {
+        Err(MobileCaptureError::ActionUnsupported)
+    }
 }
 
 /// Opt-in external adapter provider implementing [`MobileCaptureProvider`].
 pub struct ExternalAdapterProvider {
     spec: ExternalAdapterSpec,
     target_id: String,
-    revision: u64,
+    revision: AtomicU64,
     bridge: Box<dyn ExternalAdapterBridge>,
 }
 
@@ -1031,7 +1435,7 @@ impl ExternalAdapterProvider {
         Ok(Self {
             spec,
             target_id: trimmed.to_owned(),
-            revision: 0,
+            revision: AtomicU64::new(0),
             bridge,
         })
     }
@@ -1046,6 +1450,12 @@ impl ExternalAdapterProvider {
     #[must_use]
     pub fn target_id(&self) -> &str {
         &self.target_id
+    }
+
+    fn next_revision(&self) -> u64 {
+        self.revision
+            .fetch_add(1, Ordering::AcqRel)
+            .saturating_add(1)
     }
 }
 
@@ -1066,10 +1476,10 @@ impl MobileCaptureProvider for ExternalAdapterProvider {
         if request.purpose == FramePurpose::VisualAssertion && !self.spec.supports_lossless_png {
             return Err(MobileCaptureError::LossyFrameRejectedForAssertion);
         }
-        self.revision = self.revision.saturating_add(1);
+        let revision = self.next_revision();
         let mut frame = self
             .bridge
-            .capture(&self.spec, &self.target_id, self.revision, request)?;
+            .capture(&self.spec, &self.target_id, revision, request)?;
         frame.capture_mode = CaptureMode::ExternalAdapter(self.spec.kind);
         frame.control_tree.redact_sensitive();
         if frame.png_bytes.len() > request.config.max_png_bytes {
@@ -1092,5 +1502,19 @@ impl MobileCaptureProvider for ExternalAdapterProvider {
             return Err(MobileCaptureError::LiveStreamUnsupported(self.spec.kind));
         }
         BoundedFrameRing::new(config)
+    }
+
+    fn perform_action(
+        &self,
+        request: &InProcessActionRequest,
+    ) -> Result<InProcessActionReceipt, MobileCaptureError> {
+        request.validate()?;
+        let revision = self.next_revision();
+        let mut receipt =
+            self.bridge
+                .perform_action(&self.spec, &self.target_id, revision, request)?;
+        receipt.device = self.spec.device_kind;
+        receipt.revision = revision;
+        Ok(receipt)
     }
 }

@@ -45,3 +45,29 @@ fn story12_optional_accessibility_audit_diagnostics_attach_without_breaking_cont
         &mut driver,
     );
 }
+
+#[test]
+fn story12_in_process_actions_dispatch_on_ios_and_android_with_redacted_receipts() {
+    let mut driver = RustMobileCaptureDriver::default();
+    scenarios::in_process_actions_dispatch_on_ios_and_android_with_redacted_receipts(&mut driver);
+}
+
+#[test]
+fn story12_before_action_after_capture_updates_control_tree_and_keeps_password_redacted() {
+    let mut driver = RustMobileCaptureDriver::default();
+    scenarios::before_action_after_capture_updates_control_tree_and_keeps_password_redacted(
+        &mut driver,
+    );
+}
+
+#[test]
+fn story12_action_request_and_receipt_json_round_trip_matches_wire_keys() {
+    let mut driver = RustMobileCaptureDriver::default();
+    scenarios::action_request_and_receipt_json_round_trip_matches_wire_keys(&mut driver);
+}
+
+#[test]
+fn story12_empty_and_missing_action_targets_return_typed_capture_errors() {
+    let mut driver = RustMobileCaptureDriver::default();
+    scenarios::empty_and_missing_action_targets_return_typed_capture_errors(&mut driver);
+}

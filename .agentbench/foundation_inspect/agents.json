@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 179,
+  "revision": 181,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1386,9 +1386,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Add InProcessActionKind, InProcessActionRequest, InProcessActionReceipt, and perform_action to foundation_mobile::capture with JSON bridge helpers and spec-by-example tests on macOS and Kiri Linux.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1451,20 +1451,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 115,
-    "last_event": 57,
-    "reviewed_through": 56,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 57,
-        "name": "mobile_inprocess_actions_swift_kotlin",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/mobile_inprocess_actions_swift_kotlin.md",
-        "outcome": "iOS non-test/XCTest/macOS swiftc -typecheck PASS; Android kotlinc PASS; live iPhone 18 Pro performActionJson 4/4 applied=true, focus_preserved=true, 0 secret leaks",
-        "revision": 1
-      }
-    ]
+    "sequence": 116,
+    "last_event": 58,
+    "reviewed_through": 58,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1473,7 +1464,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 28,
+    "revision": 29,
     "resume_required": true,
     "pending": false,
     "history": [],
