@@ -22,8 +22,9 @@ def main():
     if index.is_symlink():
         raise ValueError("Do not follow linked session routes.")
     routes = json.loads(index.read_bytes()) if index.exists() else {}
+    session = payload.get("conversationId") if sys.argv[3] == "antigravity" else payload.get("session_id")
     matches = [route for route in routes.values()
-               if route["session"] == payload.get("session_id") and route["harness"] == sys.argv[3]
+               if route["session"] == session and route["harness"] == sys.argv[3]
                and not route.get("closed")]
     if len(matches) > 1:
         raise ValueError("More than one checkout owns this session.")

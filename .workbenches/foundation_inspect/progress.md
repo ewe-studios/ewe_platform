@@ -2,6 +2,49 @@
 
 The [approved specification](../../specifications/runtime-design-checks.md) defines the inspection contracts.
 
+## Active foundation_inspect session (24 December 2026)
+
+- The active `letsagent` session runs on branch `foundation_inspect` in `.worktrees/foundation_inspect` from `master` commit `3b6d3b123`.
+- Active Cargo storage for this checkout uses `/Volumes/MacSSD/worktrees/foundation_inspect/cache`.
+- On 22 December 2026, the owner approves the [shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md).
+- Approved scope covers macOS, Linux through Kiri containers, Web, and mobile.
+- The plan defers Windows implementation and verification because no Windows host is active.
+- Verified commits complete all 12 stories (Stories 01 through 12) through `32506efcb`:
+  - Stories 02 through 11 (29 features and 29 `plans/data-models/` documents) are approved and committed (`402e3f8c2`).
+  - [Issue 2164](https://github.com/ewe-studios/ewe_platform/issues/2164) fixes Apple mobile operating system (iOS) Hello report export (`d59f0ba17`).
+  - Shared driver contracts, `SharedInspectionHandler`, private transports, Web adapter, GPUI adapter with the `--inspection-driver` Command-Line Interface (CLI) switch, iOS and Android adapters, and the live validation application harness land (`5dda1ea2f`, `2afa17a4d`, `5b745c204`, `ac502022d`, `4a6bb860c`, `271480574`).
+  - JavaScript (JS) deduplication lands (`1a12cfe54`).
+  - Story 03 Content Security Policy (CSP)-safe `SnapshotDom`, live probe, overlay, offscreen session, and variant loop land (`1a863ad01`, `ae8bbe999`).
+  - Story 02 static Hypertext Markup Language (HTML) and Scalable Vector Graphics (SVG) source capture lands with Story 04 text rules (4), Story 05 typography rules (15), and Story 06 geometry rules (13) (`19f8fc818`, `334a8182b`, `20a840c40`).
+  - Story 11 platform behavior and region mapping lands (`e5e9d2140`). All 7 tests pass.
+  - Story 10 browser screenshot modes land in `foundation_browser` (`fec99ecd6`). All 37 unit tests and 4 live headless Chromium screenshot tests pass.
+  - Story 07 lands 17 paint and contrast rules with `Snapshot::default()` (`c1213d7a1`).
+  - The `SnapshotDom` to `Snapshot` bridge lands in `foundation_ui::inspection::web` (`d5855dd6f`). All 7 of 7 live headless Chromium tests pass.
+  - Stories 08 and 09 land 7 motion and event rules, `DESIGN.md` and sidecar discovery, and 4 design-system token rules (`7b78d18a8`). All 62 of 62 catalog rules are implemented in Rust, and all 115 of 115 `foundation_inspect` tests pass.
+  - Story 10 pure-Rust image engine, visual metrics, `comp-diff`, hero/source-pixels checks, and font lettering fingerprinting land in `foundation_inspect` (`0c6bff56a`, 124 of 124 `foundation_inspect` tests pass).
+  - Pull Request #2960 opens against `master` (`foundation_inspect` -> `master`, closes `#2164`).
+  - Story 07–09 paint, motion/events, and design-token extraction land in `WebInspectionBackend` (`139b1063d`, `0f9523217`, 9/9 live headless Chromium tests passing including `broken-image`).
+  - Strict four-layer `spec-by-example` acceptance suites land across Stories 01 through 11: `inspection_driver_spec` (24 Valtron `ewe_specs` scenarios in `foundation_ui_native`, `9af039cfc`), `platform_behavior_spec` (20 scenarios in `foundation_ui`, `c4a2eaeb5`), `catalog_rules_spec` (16 `ewe_specs` scenarios in `foundation_inspect`, `45805ba12`), and `browser_extraction_spec` (14 contract + live Chromium scenarios in `foundation_browser`, `6cb4a2c3c`).
+  - Fixed case-sensitive Linux `design.json` sidecar discovery in `discovery.rs` caught by Kiri Linux.
+  - The branch merges `origin/master` cleanly (`0cfcdf340`) and keeps both `desktop-headless-tests` and `inspection-driver` in `backends/foundation_ui_native/Cargo.toml`. Pull Request (PR) `#2960` is `MERGEABLE`.
+  - Commit `33d83928a` closes the mobile emitter gap. Swift (`EweIOSObservations`) and Kotlin (`device-host`) `MobileControlTree` JavaScript Object Notation (JSON) emitters add password redaction and `inspect-control-tree` CLI.
+  - Commit `5d978c658` closes the live web collector gap. `foundation_browser` and `foundation_ui::inspection::web` add live Chrome DevTools Protocol (CDP) `Runtime.exceptionThrown`, `Log.entryAdded` (`script-error`), `nested-cards`, and `probe_hit_test` (`text-occlusion`). All 11 of 11 `web_inspection` tests pass with live headless Chromium.
+  - Commit `4879cd167` closes the standalone binary validation gap. `inspect_validation_app` and `validation_binary` process-spawn tests verify all four `--inspection-driver` states and private `0o600` Unix domain socket sessions on macOS and Kiri Linux.
+  - Story 12 (`3dda84a2f`, `6c3ef876d`, `8eb28c710`) implements and verifies in-process mobile observation and frame streaming. Rust contracts (`backends/foundation_mobile/src/capture.rs`) and the 4-layer `spec-by-example` suite (`in_process_capture_spec`) pass 12 of 12 tests on macOS and Kiri Linux. In-process Swift (`InProcessWindowObserver.swift`), in-process Kotlin (`InProcessAndroidWindowObserver.kt`), and direct `dadb` `streamScreencapPng` land.
+  - `MobileControlTree.swift` guards `import XCTest` with `#if os(iOS) && canImport(XCTest)`. All three Swift typechecks pass: non-test iOS Simulator application target, `XCTest` iOS Simulator target, and macOS host.
+  - Visible cross-platform validation apps and live runs land (`033e8fb5a`, `3a4cb6893`, `32506efcb`):
+    - Desktop GPUI (`inspect_validation_app --window --inspection-driver --stream-file`) runs live on macOS. It writes 6 interactive state transitions and `foundation_inspect` findings to `/tmp/ewe-inspect-stream.ndjson`. `validation_binary` passes 2 of 2 feature-off and 2 of 2 feature-on tests on macOS and Kiri Linux.
+    - Web HTML (`examples/inspect_validation/web/index.html` and `validation_app`) runs visibly in headful Chromium (`PRIMAL_TEST_HEADFUL=1`, 1 of 1 in 1.69 seconds) and headless (6 of 6). It proves live Document Object Model (DOM) snapshots, inline Portable Network Graphics (PNG), broken image, nested cards, text occlusion, lossless PNG `comp-diff` Structural Similarity Index Measure (SSIM), and Newline-Delimited JavaScript Object Notation (NDJSON) streaming.
+    - Live iOS Simulator (`iPhone 18 Pro`, iOS 27.0) runs `io.ewe.inspect.LiveApp` compiled with worktree `MobileControlTree.swift` and `InProcessWindowObserver.swift`. `captureSynchronizedFrame` captures 36 nodes, 4 focus-order nodes, a redacted password (0 plaintext leaks), and a 1206 by 2622 pixel (`@3x`, 175,594 bytes) lossless PNG via `UIGraphicsImageRenderer`.
+    - Live Android Emulator (`ewe_inspect_avd`, Application Programming Interface (API) 35 ARM64, `emulator-5554`) passes both paths. Out-of-process `device-host-0.1.2-standalone.jar inspect-control-tree` captures 67 nodes, 12 focus-order nodes, `scale_factor: 2.625`, and a 1080 by 2400 pixel lossless PNG (144 kilobytes (KB)). In-process Android Package (APK) `io.ewe.inspect.live/.MainActivity` compiled with `InProcessAndroidWindowObserver.kt` captures 16 nodes, 5 focus-order nodes, a redacted password (0 plaintext leaks), a 1080 by 2400 pixel lossless PNG via `PixelCopy` (113,992 bytes), and a `Choreographer` 3-frame burst (3 captured, 0 dropped, 0 `MediaProjection` prompts).
+  - Full verification passes 397 of 397 tests on Kiri Linux (`x86_64-unknown-linux-gnu`), 53 of 53 Rust tests on macOS, plus `wasm-bundle:runtime --check`.
+- Closed issues confirmed on `master`:
+  - `#1878`: `Cargo.toml` pins the desktop rendering library GPUI to version `0.3.0`.
+  - `#1879`, `#1885`, `#2155`, `#2158`, `#2165`, `#2205`, and `#2206` are closed.
+- Remaining physical-host boundaries for this workstream:
+  - Windows remains deferred because no Windows host is active.
+  - `visible_chrome_preserves_system_pointer_and_focus` in `backends/foundation_browser/tests/mac_pointer.rs` requires an external read-only guard executable (`EWE_MAC_POINTER_GUARD`) and a fresh `EWE_MAC_POINTER_PROOF` directory. It also requires an uninterrupted macOS desktop session with no physical mouse or focus movement.
+
 ## Gallery browser validation on pull request 2178
 
 - All eight shared browser tests pass in headless Chrome on macOS. The run takes 37.83 seconds.
@@ -52,7 +95,7 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - Local logs are under `.gallery-acceptance.local/manual-gallery-perf/`. [Asset startup issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
 
 ```sh
-export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_inspect/cache
 export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 export GALLERY_PERF_PORTS=54682,64085
 export GALLERY_PERF_OUTPUT="$PWD/.gallery-acceptance.local/manual-gallery-perf"
@@ -78,7 +121,7 @@ PRIMAL_TEST_HEADFUL=0 cargo test --locked --profile uat -p ui_gallery --features
 - It contains `reproduce.md`, the scoped production probe, module hashes, sample durations and the separate copy results.
 
 ```sh
-export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_inspect/cache
 export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 export FOUNDATION_WASM_DIAGNOSTICS_DIR="$PWD/.gallery-acceptance.local/wasm-measurements"
 export FOUNDATION_WASM_DIAGNOSTICS_BINARIES=gallery-final.wasm,turso-embedded.wasm
@@ -100,7 +143,7 @@ cargo test --locked -p foundation_browser --features browser-tests --test wasm_d
 The navigation check uses the installed Mac Chrome application.
 
 ```sh
-export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_inspect/cache
 export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test navigation -- --test-threads=1
 ```

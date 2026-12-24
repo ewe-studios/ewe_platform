@@ -109,7 +109,7 @@ pub const TOOLING_ENTRY_JS: &str = include_str!("../runtimes/tooling-entry.js");
 pub const INSPECTION_TOOL_MODULES: &[(&str, &str)] = &[
     (
         "inspection/body-copy.js",
-        include_str!("../runtimes/inspection/body-copy.js"),
+        foundation_inspect::embedded::BODY_COPY_JS,
     ),
     (
         "foundation-inspect-tools.js",
@@ -117,19 +117,19 @@ pub const INSPECTION_TOOL_MODULES: &[(&str, &str)] = &[
     ),
     (
         "inspection/browser-facts.js",
-        include_str!("../runtimes/inspection/browser-facts.js"),
+        foundation_inspect::embedded::BROWSER_FACTS_JS,
     ),
     (
         "inspection/mockup.js",
-        include_str!("../runtimes/inspection/mockup.js"),
+        foundation_inspect::embedded::MOCKUP_JS,
     ),
     (
         "inspection/runner.js",
-        include_str!("../runtimes/inspection/runner.js"),
+        foundation_inspect::embedded::RUNNER_JS,
     ),
     (
         "inspection/skipped-heading.js",
-        include_str!("../runtimes/inspection/skipped-heading.js"),
+        foundation_inspect::embedded::SKIPPED_HEADING_JS,
     ),
 ];
 

@@ -5,7 +5,7 @@ use super::{artifact_path, Example, WindowEvidence};
 use ewe_specs::Fixture;
 use foundation_inspect::window::{CaptureScope, WindowFacts, WindowSource};
 use foundation_mobile::inspection::Device;
-use std::{fs, io};
+use std::{fs, io, path::Path};
 
 pub(super) struct Android;
 pub(super) struct Ios;
@@ -24,11 +24,8 @@ impl WindowEvidence for Android {
     }
 
     fn read_before_and_after(&mut self, example: &Example) -> [WindowFacts; 2] {
-        read_device_reports(
-            Device::Android,
-            "android-inspection/kotlin",
-            example.element,
-        )
+        let path = artifact_path("android-inspection/kotlin");
+        read_device_reports(Device::Android, &path, ["before", "after"], example.element)
     }
 }
 
@@ -44,13 +41,33 @@ impl WindowEvidence for Ios {
     }
 
     fn read_before_and_after(&mut self, example: &Example) -> [WindowFacts; 2] {
-        read_device_reports(Device::Ios, "ios-inspection", example.element)
+        let path = artifact_path("ios-inspection");
+        let phases = ios_report_phases(&path);
+        read_device_reports(Device::Ios, &path, phases, example.element)
     }
 }
 
-fn read_device_reports(device: Device, directory: &str, element: &str) -> [WindowFacts; 2] {
-    let path = artifact_path(directory);
-    ["before", "after"].map(|phase| {
+/// Select the exported iOS Hello report pair when present, or the generic pair.
+fn ios_report_phases(directory: &Path) -> [&'static str; 2] {
+    let server_phases = ["server-ios-initial", "server-ios-updated"];
+    let has_server_capture = server_phases.iter().any(|phase| {
+        directory.join(format!("{phase}.json")).exists()
+            || directory.join(format!("{phase}.png")).exists()
+    });
+    if has_server_capture {
+        server_phases
+    } else {
+        ["before", "after"]
+    }
+}
+
+fn read_device_reports(
+    device: Device,
+    path: &Path,
+    phases: [&str; 2],
+    element: &str,
+) -> [WindowFacts; 2] {
+    phases.map(|phase| {
         let report = fs::File::open(path.join(format!("{phase}.json")))
             .expect("Collect the device window report before running this specification");
         let mut capture = fs::File::open(path.join(format!("{phase}.png")))

@@ -6,6 +6,7 @@
 use std::{
     io,
     path::{Component, PathBuf},
+    sync::Mutex,
     time::Duration,
 };
 
@@ -13,11 +14,23 @@ use base64::Engine as _;
 use foundation_context::Ctx;
 use serde_json::{json, Value};
 
+use crate::accessibility::{
+    extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityTree,
+};
 use crate::backend::Backend;
-use crate::browser::{BrowserRequest, RequestRecording};
+use crate::browser::{BrowserRequest, BrowserScriptError, RequestRecording};
 use crate::cdp::attach_page;
 use crate::error::{BrowserError, Result};
+use crate::geometry::Rect;
 use crate::jsonrpc::{RpcEngine, WireProtocol};
+use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState, OVERLAY_JS};
+use crate::screenshots::{
+    decode_png_dimensions, normalize_clip, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
+};
+use crate::snapshot_dom::{
+    parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
+    SnapshotDom, SnapshotDomLimits, NATIVES_STASH_JS, SNAPSHOT_PROBE_JS,
+};
 
 /// A CDP page backend: a borrowed engine + the attached `sessionId`.
 pub(crate) struct CdpBackend<'e> {
@@ -25,6 +38,8 @@ pub(crate) struct CdpBackend<'e> {
     session: String,
     ctx: &'e Ctx,
     navigate_timeout: Duration,
+    drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e>,
+    script_errors: Mutex<Vec<BrowserScriptError>>,
 }
 
 impl<'e> CdpBackend<'e> {
@@ -50,16 +65,315 @@ impl<'e> CdpBackend<'e> {
             json!({ "enabled": true }),
             Some(&session),
         )?;
+        // Stash native browser built-ins before any page script runs.
+        engine.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({ "source": NATIVES_STASH_JS }),
+            Some(&session),
+        )?;
+        // Subscribe to runtime exceptions and JavaScript log errors before navigation.
+        let exception_sub = engine.subscribe_session("Runtime.exceptionThrown", &session);
+        let log_sub = engine.subscribe_session("Log.entryAdded", &session);
+        let _ = engine.call("Log.enable", json!({}), Some(&session));
+        let drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e> =
+            Box::new(move || {
+                let mut collected = Vec::new();
+                for event in exception_sub.receiver.try_iter() {
+                    if let Some(error) = parse_runtime_exception(&event) {
+                        collected.push(error);
+                    }
+                }
+                for event in log_sub.receiver.try_iter() {
+                    if let Some(error) = parse_log_entry_error(&event) {
+                        collected.push(error);
+                    }
+                }
+                collected
+            });
         Ok(Self {
             engine,
             session,
             ctx,
             navigate_timeout,
+            drain_script_errors,
+            script_errors: Mutex::new(Vec::new()),
         })
+    }
+
+    fn ensure_snapshot_probe(&self) -> Result<()> {
+        self.evaluate(NATIVES_STASH_JS)?;
+        self.evaluate(SNAPSHOT_PROBE_JS)?;
+        Ok(())
+    }
+
+    fn ensure_overlay(&self) -> Result<()> {
+        self.evaluate(NATIVES_STASH_JS)?;
+        self.evaluate(OVERLAY_JS)?;
+        Ok(())
     }
 
     fn call(&self, method: &str, params: Value) -> Result<Value> {
         self.engine.call(method, params, Some(&self.session))
+    }
+
+    fn device_scale_factor(&self) -> Result<f64> {
+        let value = self.evaluate("window.devicePixelRatio || 1")?;
+        let scale = value.as_f64().unwrap_or(1.0);
+        if scale.is_finite() && scale > 0.0 {
+            Ok(scale)
+        } else {
+            Ok(1.0)
+        }
+    }
+
+    fn capture_cdp_png(
+        &self,
+        params: Value,
+        limits: &ScreenshotLimits,
+    ) -> Result<(Vec<u8>, u32, u32)> {
+        let res = self.call("Page.captureScreenshot", params)?;
+        let data =
+            res.get("data")
+                .and_then(Value::as_str)
+                .ok_or_else(|| BrowserError::Protocol {
+                    code: 0,
+                    message: "Page.captureScreenshot returned no data".into(),
+                })?;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .map_err(|e| BrowserError::Protocol {
+                code: 0,
+                message: format!("bad base64: {e}"),
+            })?;
+        let (width, height) = decode_png_dimensions(&bytes)?;
+        limits.check_png(&bytes, width, height)?;
+        Ok((bytes, width, height))
+    }
+
+    fn full_page_clip(&self, limits: &ScreenshotLimits) -> Result<Rect> {
+        let metrics = self.call("Page.getLayoutMetrics", json!({}))?;
+        let content = metrics
+            .get("cssContentSize")
+            .or_else(|| metrics.get("contentSize"));
+        let viewport = metrics
+            .get("cssLayoutViewport")
+            .or_else(|| metrics.get("layoutViewport"));
+        let content_w = content
+            .and_then(|v| v.get("width"))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        let content_h = content
+            .and_then(|v| v.get("height"))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        let viewport_w = viewport
+            .and_then(|v| v.get("clientWidth"))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        let viewport_h = viewport
+            .and_then(|v| v.get("clientHeight"))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        let width = content_w
+            .max(viewport_w)
+            .min(f64::from(limits.max_width))
+            .ceil()
+            .max(1.0);
+        let height = content_h
+            .max(viewport_h)
+            .min(f64::from(limits.max_height))
+            .ceil()
+            .max(1.0);
+        Ok(Rect {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+        })
+    }
+
+    fn resolve_element_clip(&self, selector: &str) -> Result<Rect> {
+        if selector.trim().is_empty() {
+            return Err(BrowserError::SelectorNotFound(selector.to_owned()));
+        }
+        let doc = self.call("DOM.getDocument", json!({ "depth": 1, "pierce": true }))?;
+        let root_id = doc
+            .get("root")
+            .and_then(|r| r.get("nodeId"))
+            .and_then(Value::as_i64)
+            .ok_or_else(|| BrowserError::Protocol {
+                code: 0,
+                message: "DOM.getDocument returned no root nodeId".into(),
+            })?;
+        let query = self.call(
+            "DOM.querySelector",
+            json!({ "nodeId": root_id, "selector": selector }),
+        )?;
+        let node_id = query
+            .get("nodeId")
+            .and_then(Value::as_i64)
+            .filter(|id| *id > 0)
+            .ok_or_else(|| BrowserError::SelectorNotFound(selector.to_owned()))?;
+        let _ = self.call("DOM.scrollIntoViewIfNeeded", json!({ "nodeId": node_id }));
+        let box_model = self.call("DOM.getBoxModel", json!({ "nodeId": node_id }))?;
+        let rect = box_model
+            .get("model")
+            .and_then(|m| m.get("border").or_else(|| m.get("content")))
+            .and_then(Rect::from_quad)
+            .ok_or_else(|| BrowserError::Protocol {
+                code: 0,
+                message: format!("DOM.getBoxModel returned no valid quad for '{selector}'"),
+            })?;
+        normalize_clip(rect)
+    }
+
+    fn capture_clipped_screenshot(
+        &self,
+        mode: &ScreenshotMode,
+        clip: Rect,
+        limits: &ScreenshotLimits,
+        device_scale_factor: f64,
+    ) -> Result<ScreenshotCapture> {
+        if clip.width > f64::from(limits.max_width) || clip.height > f64::from(limits.max_height) {
+            return Err(BrowserError::Protocol {
+                code: 0,
+                message: format!(
+                    "clip {}x{} exceeds screenshot limits {}x{}",
+                    clip.width, clip.height, limits.max_width, limits.max_height
+                ),
+            });
+        }
+        let (png_bytes, width, height) = self.capture_cdp_png(
+            json!({
+                "format": "png",
+                "captureBeyondViewport": true,
+                "clip": {
+                    "x": clip.x,
+                    "y": clip.y,
+                    "width": clip.width,
+                    "height": clip.height,
+                    "scale": 1
+                }
+            }),
+            limits,
+        )?;
+        Ok(ScreenshotCapture {
+            mode: mode.clone(),
+            png_bytes,
+            width,
+            height,
+            device_scale_factor,
+            clip: Some(clip),
+            tile_count: 1,
+        })
+    }
+
+    fn capture_stitched(
+        &self,
+        limits: &ScreenshotLimits,
+        device_scale_factor: f64,
+    ) -> Result<ScreenshotCapture> {
+        let geom = self.evaluate(
+            "[window.innerWidth || 1, window.innerHeight || 1, \
+             document.documentElement.scrollWidth || window.innerWidth || 1, \
+             document.documentElement.scrollHeight || window.innerHeight || 1, \
+             window.scrollX || 0, window.scrollY || 0]",
+        )?;
+        let arr = geom.as_array().ok_or_else(|| BrowserError::Protocol {
+            code: 0,
+            message: "failed to read page scroll geometry".into(),
+        })?;
+        let num = |idx: usize, fallback: f64| -> f64 {
+            arr.get(idx)
+                .and_then(Value::as_f64)
+                .filter(|v| v.is_finite())
+                .unwrap_or(fallback)
+        };
+        let vw = num(0, 1.0).max(1.0);
+        let vh = num(1, 1.0).max(1.0);
+        let sw = num(2, vw).max(vw);
+        let sh = num(3, vh).max(vh);
+        let orig_x = num(4, 0.0);
+        let orig_y = num(5, 0.0);
+
+        let cap_w = sw.min(f64::from(limits.max_width)).ceil().max(1.0);
+        let cap_h = sh.min(f64::from(limits.max_height)).ceil().max(1.0);
+
+        let tile_result = (|| -> Result<u32> {
+            let mut tile_count: u32 = 0;
+            let mut y = 0.0;
+            while y < cap_h && tile_count < limits.max_tile_count {
+                let mut x = 0.0;
+                while x < cap_w && tile_count < limits.max_tile_count {
+                    let landed = self.evaluate(&format!(
+                        "(() => {{ window.scrollTo({{ left: {x}, top: {y}, behavior: 'instant' }}); \
+                         return [window.scrollX || 0, window.scrollY || 0]; }})()"
+                    ))?;
+                    let _ = self.capture_cdp_png(
+                        json!({
+                            "format": "png",
+                            "captureBeyondViewport": false,
+                            "optimizeForSpeed": true
+                        }),
+                        limits,
+                    )?;
+                    tile_count = tile_count.saturating_add(1);
+                    let landed_x = landed
+                        .as_array()
+                        .and_then(|a| a.first())
+                        .and_then(Value::as_f64)
+                        .unwrap_or(x);
+                    let next_x = x + vw;
+                    if next_x >= cap_w || (x > 0.0 && landed_x <= x - vw + 1.0) {
+                        break;
+                    }
+                    x = next_x;
+                }
+                let landed_y = self.evaluate("window.scrollY || 0")?.as_f64().unwrap_or(y);
+                let next_y = y + vh;
+                if next_y >= cap_h || (y > 0.0 && landed_y <= y - vh + 1.0) {
+                    break;
+                }
+                y = next_y;
+            }
+            Ok(tile_count.max(1))
+        })();
+
+        let restore_result = self.evaluate(&format!(
+            "window.scrollTo({{ left: {orig_x}, top: {orig_y}, behavior: 'instant' }})"
+        ));
+        let tile_count = tile_result?;
+        restore_result?;
+
+        let clip = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: cap_w,
+            height: cap_h,
+        };
+        let (png_bytes, width, height) = self.capture_cdp_png(
+            json!({
+                "format": "png",
+                "captureBeyondViewport": true,
+                "clip": {
+                    "x": clip.x,
+                    "y": clip.y,
+                    "width": clip.width,
+                    "height": clip.height,
+                    "scale": 1
+                }
+            }),
+            limits,
+        )?;
+        Ok(ScreenshotCapture {
+            mode: ScreenshotMode::Stitched,
+            png_bytes,
+            width,
+            height,
+            device_scale_factor,
+            clip: Some(clip),
+            tile_count,
+        })
     }
 }
 
@@ -70,6 +384,97 @@ impl Backend for CdpBackend<'_> {
             json!({ "width": width, "height": height, "deviceScaleFactor": 1, "mobile": false }),
         )?;
         Ok(())
+    }
+
+    fn observe_accessibility(&self, limits: &AccessibilityLimits) -> Result<AccessibilityTree> {
+        self.call("Accessibility.enable", json!({}))?;
+        let depth = i32::try_from(limits.max_depth.saturating_add(1)).unwrap_or(i32::MAX);
+        let ax_response = self.call("Accessibility.getFullAXTree", json!({ "depth": depth }))?;
+        let dom_metadata = self
+            .call("DOM.getDocument", json!({ "depth": -1, "pierce": true }))
+            .map_or_default(|doc| extract_dom_metadata(&doc));
+        let mut tree = parse_cdp_ax_tree(&ax_response, &dom_metadata, limits)?;
+        for node in &mut tree.nodes {
+            if node.state.hidden || node.bounds.is_some() {
+                continue;
+            }
+            let Some(backend_id) = node.backend_dom_node_id else {
+                continue;
+            };
+            if !dom_metadata.contains_key(&backend_id) {
+                continue;
+            }
+            if let Ok(box_res) =
+                self.call("DOM.getBoxModel", json!({ "backendNodeId": backend_id }))
+            {
+                node.bounds = box_res
+                    .get("model")
+                    .and_then(|m| m.get("border").or_else(|| m.get("content")))
+                    .and_then(Rect::from_quad);
+            }
+        }
+        Ok(tree)
+    }
+
+    fn capture_snapshot_dom(&self, limits: &SnapshotDomLimits) -> Result<SnapshotDom> {
+        limits.validate()?;
+        self.ensure_snapshot_probe()?;
+        let options = json!({
+            "maxElements": limits.max_elements,
+            "maxBytes": limits.max_bytes,
+            "maxShadowDepth": limits.max_shadow_depth,
+        });
+        let raw_value = self.evaluate(&format!("window.__eweSnapshot.captureJson({options})"))?;
+        let raw_json = raw_value.as_str().ok_or_else(|| BrowserError::Protocol {
+            code: 0,
+            message: "window.__eweSnapshot.captureJson did not return a JSON string".into(),
+        })?;
+        parse_snapshot_dom(raw_json, limits)
+    }
+
+    fn probe_hit_test(&self, x: f64, y: f64) -> Result<ProbeHitTestResult> {
+        if !x.is_finite() || !y.is_finite() {
+            return Err(BrowserError::Protocol {
+                code: 0,
+                message: "probe_hit_test coordinates must be finite numbers".into(),
+            });
+        }
+        self.ensure_snapshot_probe()?;
+        let value = self.evaluate(&format!("window.__eweProbe.hitTest({x}, {y})"))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn probe_linked_stylesheets(&self) -> Result<ProbeStylesheetResult> {
+        self.ensure_snapshot_probe()?;
+        let value = self.evaluate("window.__eweProbe.linkedStylesheetText()")?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn probe_last_word_rects(&self, element_id: u32) -> Result<ProbeWordRectsResult> {
+        self.ensure_snapshot_probe()?;
+        let value = self.evaluate(&format!("window.__eweProbe.lastWordRects({element_id})"))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn set_overlay(
+        &self,
+        markers: &[OverlayFindingMarker],
+        config: &OverlayConfig,
+    ) -> Result<OverlayState> {
+        config.validate()?;
+        self.ensure_overlay()?;
+        let markers_json = serde_json::to_string(markers)?;
+        let config_json = serde_json::to_string(config)?;
+        let value = self.evaluate(&format!(
+            "window.__eweOverlay.render({markers_json}, {config_json})"
+        ))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn clear_overlay(&self) -> Result<OverlayState> {
+        self.ensure_overlay()?;
+        let value = self.evaluate("window.__eweOverlay.remove()")?;
+        Ok(serde_json::from_value(value)?)
     }
 
     fn add_init_script(&self, script: &str) -> Result<()> {
@@ -103,7 +508,25 @@ impl Backend for CdpBackend<'_> {
         }))
     }
 
+    fn script_errors(&self) -> Result<Vec<BrowserScriptError>> {
+        // Round-trip through the page runtime so pending CDP events arrive first.
+        let _ = self.evaluate("void 0");
+        let incoming = (self.drain_script_errors)();
+        let mut stored = self
+            .script_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        stored.extend(incoming);
+        Ok(stored.clone())
+    }
+
     fn navigate(&self, url: &str) -> Result<()> {
+        // Clear errors from the previous document before starting the new navigation.
+        let _ = (self.drain_script_errors)();
+        self.script_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
         // Chromium can send the load event before it answers the command.
         let events = self
             .engine
@@ -204,6 +627,49 @@ impl Backend for CdpBackend<'_> {
             })
     }
 
+    fn capture_screenshot_mode(
+        &self,
+        mode: &ScreenshotMode,
+        limits: &ScreenshotLimits,
+    ) -> Result<ScreenshotCapture> {
+        limits.validate()?;
+        let device_scale_factor = self.device_scale_factor()?;
+
+        match mode {
+            ScreenshotMode::Viewport => {
+                let (png_bytes, width, height) = self.capture_cdp_png(
+                    json!({
+                        "format": "png",
+                        "captureBeyondViewport": false
+                    }),
+                    limits,
+                )?;
+                Ok(ScreenshotCapture {
+                    mode: mode.clone(),
+                    png_bytes,
+                    width,
+                    height,
+                    device_scale_factor,
+                    clip: None,
+                    tile_count: 1,
+                })
+            }
+            ScreenshotMode::Clip(rect) => {
+                let clip = normalize_clip(*rect)?;
+                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+            }
+            ScreenshotMode::FullPage => {
+                let clip = self.full_page_clip(limits)?;
+                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+            }
+            ScreenshotMode::Stitched => self.capture_stitched(limits, device_scale_factor),
+            ScreenshotMode::Element { selector } => {
+                let clip = self.resolve_element_clip(selector)?;
+                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+            }
+        }
+    }
+
     fn click_at(&self, x: f64, y: f64) -> Result<()> {
         for kind in ["mousePressed", "mouseReleased"] {
             self.call(
@@ -302,6 +768,111 @@ impl Backend for CdpBackend<'_> {
         );
         selected.and(reset.map(|_| ()))
     }
+}
+
+/// Parse one Chrome `DevTools` Protocol (CDP) `Runtime.exceptionThrown` event payload.
+fn parse_runtime_exception(event: &Value) -> Option<BrowserScriptError> {
+    let details = event.get("exceptionDetails")?;
+    let exception = details.get("exception");
+    let description_line = exception
+        .and_then(|value| value.get("description"))
+        .and_then(Value::as_str)
+        .and_then(|text| text.lines().map(str::trim).find(|line| !line.is_empty()));
+    let exception_value = exception
+        .and_then(|value| value.get("value"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty());
+    let detail_text = details
+        .get("text")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty());
+
+    let message = description_line
+        .or(exception_value)
+        .or(detail_text)?
+        .to_owned();
+
+    let top_frame = details
+        .get("stackTrace")
+        .and_then(|trace| trace.get("callFrames"))
+        .and_then(Value::as_array)
+        .and_then(|frames| frames.first());
+
+    let source_url = details
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|url| !url.trim().is_empty())
+        .or_else(|| {
+            top_frame
+                .and_then(|frame| frame.get("url"))
+                .and_then(Value::as_str)
+                .filter(|url| !url.trim().is_empty())
+        })
+        .map(ToOwned::to_owned);
+
+    let line = details
+        .get("lineNumber")
+        .and_then(Value::as_u64)
+        .or_else(|| {
+            top_frame
+                .and_then(|frame| frame.get("lineNumber"))
+                .and_then(Value::as_u64)
+        })
+        .and_then(|num| u32::try_from(num).ok())
+        .map(|num| num.saturating_add(1));
+
+    let column = details
+        .get("columnNumber")
+        .and_then(Value::as_u64)
+        .or_else(|| {
+            top_frame
+                .and_then(|frame| frame.get("columnNumber"))
+                .and_then(Value::as_u64)
+        })
+        .and_then(|num| u32::try_from(num).ok())
+        .map(|num| num.saturating_add(1));
+
+    Some(BrowserScriptError {
+        message,
+        source_url,
+        line,
+        column,
+    })
+}
+
+/// Parse one Chrome `DevTools` Protocol (CDP) `Log.entryAdded` JavaScript error entry.
+fn parse_log_entry_error(event: &Value) -> Option<BrowserScriptError> {
+    let entry = event.get("entry")?;
+    let level = entry.get("level").and_then(Value::as_str)?;
+    let source = entry.get("source").and_then(Value::as_str)?;
+    if !level.eq_ignore_ascii_case("error") || !source.eq_ignore_ascii_case("javascript") {
+        return None;
+    }
+    let message = entry
+        .get("text")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())?
+        .to_owned();
+    let source_url = entry
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|url| !url.trim().is_empty())
+        .map(ToOwned::to_owned);
+    let line = entry
+        .get("lineNumber")
+        .and_then(Value::as_u64)
+        .and_then(|num| u32::try_from(num).ok())
+        .map(|num| num.saturating_add(1));
+
+    Some(BrowserScriptError {
+        message,
+        source_url,
+        line,
+        column: None,
+    })
 }
 
 /// CDP `code` + `windowsVirtualKeyCode` for common keys (component-test set).

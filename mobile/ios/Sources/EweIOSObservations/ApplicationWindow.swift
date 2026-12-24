@@ -92,7 +92,43 @@ public func attachScreenshot(_ image: XCUIScreenshot, named name: String, to tes
     return window.screenshot()
   }
 
-  /// Attach named text, screen point bounds, and a screenshot of the selected window.
+  /// Capture the descendant control hierarchy of the selected window.
+  /// Sensitive controls redact their values before encoding.
+  public func captureControlTree(scaleFactor: Double? = nil) throws -> MobileControlTreeReport {
+    let target: (element: XCUIElement, id: String)
+    if let selectedWindow {
+      guard selectedWindow.element.exists else { throw ObservationError.differentWindow }
+      target = selectedWindow
+    } else if let foreground = firstForegroundWindow() {
+      selectedWindow = foreground
+      target = foreground
+    } else {
+      throw ObservationError.differentWindow
+    }
+    let scale = scaleFactor ?? Double(target.element.screenshot().image.scale)
+    return try IOSControlTreeCapture.capture(
+      window: target.element,
+      windowID: target.id,
+      scaleFactor: scale
+    )
+  }
+
+  /// Attach a mobile control tree report in JavaScript Object Notation (JSON) to the test result.
+  public func attachControlTree(
+    _ tree: MobileControlTreeReport,
+    named name: String,
+    to testCase: XCTestCase
+  ) throws {
+    let attachment = XCTAttachment(
+      data: try tree.encodeJSON(),
+      uniformTypeIdentifier: "public.json"
+    )
+    attachment.name = "EweControlTree\(name)"
+    attachment.lifetime = .keepAlways
+    testCase.add(attachment)
+  }
+
+  /// Attach named text, screen point bounds, control tree JSON, and a screenshot of the selected window.
   /// The report uses the same identifier for each capture from this observer.
   public func attach(_ observation: WindowObservation, named name: String,
     to testCase: XCTestCase) throws {
@@ -105,6 +141,13 @@ public func attachScreenshot(_ image: XCUIScreenshot, named name: String, to tes
     report.name = "EweInspection\(name)"
     report.lifetime = .keepAlways
     testCase.add(report)
+
+    let controlTree = try IOSControlTreeCapture.capture(
+      window: window,
+      windowID: observation.selectionID,
+      scaleFactor: Double(image.image.scale)
+    )
+    try attachControlTree(controlTree, named: name, to: testCase)
 
     let keys = observation.elements.keys.sorted()
     let values: String
@@ -150,6 +193,18 @@ public func attachScreenshot(_ image: XCUIScreenshot, named name: String, to tes
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
     return try encoder.encode(InspectionReport(window: observation.selectionID, elements: elements))
+  }
+
+  private func firstForegroundWindow() -> (element: XCUIElement, id: String)? {
+    guard application.state == .runningForeground else { return nil }
+    let identifier = application.identifier
+    let appName = identifier.isEmpty ? application.label : identifier
+    let windows = application.windows.allElementsBoundByAccessibilityElement
+    for (index, window) in windows.enumerated() {
+      guard window.exists, !window.frame.isEmpty else { continue }
+      return (window, "\(appName):\(index)")
+    }
+    return nil
   }
 
   private func observe(_ requested: Set<String>) -> WindowObservation? {

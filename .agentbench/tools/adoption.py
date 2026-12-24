@@ -15,8 +15,25 @@ import registry
 import reminders
 
 
+SESSION_ENV = {
+    "codex": "CODEX_THREAD_ID",
+    "claude": "CLAUDE_CODE_SESSION_ID",
+    "antigravity": "ANTIGRAVITY_CONVERSATION_ID",
+}
+
+
 class AdoptionError(ValueError):
     """The product or project cannot verify the requested adoption."""
+
+
+def _reopen_guidance(harness: str, target: str) -> str:
+    if harness == "codex":
+        return f"Run codex resume {target}"
+    if harness == "claude":
+        return f"Run claude --resume {target}"
+    if harness == "antigravity":
+        return f"Reopen conversation {target} in Antigravity"
+    raise AdoptionError(f"Unsupported harness: {harness}")
 
 
 def _read_thread(binary: str, target: str, root: Path) -> dict:
@@ -38,7 +55,7 @@ def _read_thread(binary: str, target: str, root: Path) -> dict:
                     raise AdoptionError("The product did not return a thread summary.")
                 return {}
 
-            client = dict(name="letsagent", title="letsagent", version="2.12.0")
+            client = dict(name="letsagent", title="letsagent", version="2.13.0")
             if not request(dict(id=1, method="initialize", params=dict(clientInfo=client))):
                 return {}
             request(dict(method="initialized", params={}))
@@ -65,9 +82,9 @@ def _same_checkout(root: Path, directory: str) -> bool:
 def _handoff(root: Path, args: argparse.Namespace) -> dict:
     """Send only the adoption request to a verified project thread."""
     target = args.session
-    reopen = "codex resume" if args.harness == "codex" else "claude --resume"
+    reopen = _reopen_guidance(args.harness, target)
     message = f"letsagent overtake {args.workbench} {target}"
-    recovery = f"Open the intended project. Run {reopen} {target} and request {message}."
+    recovery = f"Open the intended project. {reopen} and request {message}."
     if args.harness == "codex" and re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", target):
         binary = reminders._codex_binary(root)
         if binary:
@@ -150,15 +167,15 @@ def _templates(root: Path, workbench: str) -> dict[str, str]:
 
 def adopt(root: Path, args: argparse.Namespace) -> dict:
     """Check the product and checkout before any project installation or assignment."""
-    variable = "CODEX_THREAD_ID" if args.harness == "codex" else "CLAUDE_CODE_SESSION_ID"
+    variable = SESSION_ENV[args.harness]
     current = os.getenv(variable)
     target = args.session if args.session is not None else current
     identifier = r"[a-zA-Z0-9][a-zA-Z0-9_.-]*"
     if target is not None and not re.fullmatch(identifier, target):
         raise AdoptionError("Specify a valid target session identifier.")
     if not current or not re.fullmatch(identifier, current):
-        reopen = "codex resume" if args.harness == "codex" else "claude --resume"
-        raise AdoptionError(f"Cannot verify {variable}. Open the project and run {reopen} {target or '<session-id>'}.")
+        reopen = _reopen_guidance(args.harness, target or "<session-id>")
+        raise AdoptionError(f"Cannot verify {variable}. Open the project. {reopen}.")
     project = os.getenv("CLAUDE_PROJECT_DIR") if args.harness == "claude" else None
     if (Path(registry.git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve() != root
             or (project and not _same_checkout(root, project))):
