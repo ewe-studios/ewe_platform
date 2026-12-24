@@ -247,7 +247,7 @@ jobs:
           firecracker --version
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.6.2
         with:
           install: false
 
@@ -411,7 +411,7 @@ jobs:
           worker-build --version
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.6.2
         with:
           install: false
 
