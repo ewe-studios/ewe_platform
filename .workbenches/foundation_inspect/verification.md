@@ -6,15 +6,15 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## macOS and Kiri Linux verification (24 December 2026)
 
-This run verifies the `foundation_inspect` branch through commit `20a840c40` on macOS and on Kiri Linux (`x86_64-unknown-linux-gnu`) using image `ewestudios/ewe-platform-ci:latest`.
+This run verifies the `foundation_inspect` branch through commit `7b78d18a8` on macOS, and through commit `20a840c40` on Kiri Linux (`x86_64-unknown-linux-gnu`) using image `ewestudios/ewe-platform-ci:latest`.
 
 ### macOS results
 
 | Crate or suite | Passing tests | Scope |
 | --- | --- | --- |
-| `foundation_inspect` | 77 | Source capture, text rules, typography rules, geometry rules, acceptance, and window contract tests. |
-| `foundation_ui` | 23 unit/integration + 4 live Chromium `web_inspection` | Shared driver contracts, `SharedInspectionHandler`, and live browser web inspection. |
-| `foundation_browser` | 34 unit/integration + live Chromium `accessibility`, `snapshot_dom`, and `overlay_scan` | Browser transport, Content Security Policy (CSP)-safe Document Object Model (DOM) snapshots, and overlay scanning. |
+| `foundation_inspect` | 115 | Source capture, text, typography, geometry, paint, motion, and token rules (`all_62_catalog_rules_are_registered_in_evaluate`), acceptance, and window contract tests. |
+| `foundation_ui` | 23 unit/integration + 7 live Chromium `web_inspection` | Shared driver contracts, `SharedInspectionHandler`, `SnapshotDom` to `Snapshot` bridge, and live browser web inspection. |
+| `foundation_browser` | 37 unit/integration + 4 live Chromium `screenshots` + live Chromium `accessibility`, `snapshot_dom`, and `overlay_scan` | Browser transport, Story 10 screenshot modes, Content Security Policy (CSP)-safe Document Object Model (DOM) snapshots, and overlay scanning. |
 | `foundation_mobile` | 7 | Story 11 platform behavior, region mapping, and mobile report adapters. |
 | `foundation_ui_native` | 5 live Chromium `validation_app` + 6 `ios_simulator_tests` + 6 `inspection_activation` | Live validation application harness, Apple mobile operating system (iOS) simulator tests, and GPUI inspection activation. |
 

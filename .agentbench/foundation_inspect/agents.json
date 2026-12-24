@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 96,
+  "revision": 99,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -680,6 +680,50 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "story10_image_engine": {
+      "name": "story10_image_engine",
+      "record": "workers/story10_image_engine.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 10 pure-Rust raster, visual metrics, comp-diff, hero/source-pixels, and font fingerprinting engine in foundation_inspect.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "378f4e17-b544-499a-a084-a8e04f9a7b6b",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "workbench_sync_62_rules": {
+      "name": "workbench_sync_62_rules",
+      "record": "workers/workbench_sync_62_rules.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update coverage.md, progress.md, and verification.md for all 62/62 catalog rules implemented.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "79971532-1017-4110-9e80-509085c629ca",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -694,11 +738,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 58,
-    "last_event": 29,
+    "sequence": 61,
+    "last_event": 30,
     "reviewed_through": 29,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 30,
+        "name": "workbench_sync_62_rules",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/workbench_sync_62_rules.md",
+        "outcome": "62 unique rows verified, 0 pending, 0 broken relative markdown links.",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
