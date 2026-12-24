@@ -111,3 +111,7 @@ All visible validation apps (Desktop GPUI, Web HTML, iOS/Android in-process Stor
 ## 26 · active
 
 Live end-to-end verification completed across Desktop GPUI, Web Chromium, iOS Simulator (in-process Swift observer), and Android Emulator (device-host inspect-control-tree + lossless PNG).
+
+## 27 · active
+
+Live in-process Android APK (PixelCopy + Choreographer + MobileControlTree) verified on emulator-5554 and recorded.

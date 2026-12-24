@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 157,
+  "revision": 161,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1234,6 +1234,35 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "android_inprocess_apk_runner": {
+      "name": "android_inprocess_apk_runner",
+      "record": "workers/android_inprocess_apk_runner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build, install, and launch a live Android APK embedding InProcessAndroidWindowObserver.kt on emulator-5554 and verify synchronized MobileControlTree JSON (password redacted), PixelCopy lossless PNG, and Choreographer frame streaming.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "9660f812-b1c6-48eb-85a9-611b45aa1250",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1248,9 +1277,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 102,
-    "last_event": 51,
-    "reviewed_through": 51,
+    "sequence": 104,
+    "last_event": 52,
+    "reviewed_through": 52,
     "remaining_work": "none",
     "events": []
   },
@@ -1261,7 +1290,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 26,
+    "revision": 27,
     "resume_required": true,
     "pending": false,
     "history": [],
