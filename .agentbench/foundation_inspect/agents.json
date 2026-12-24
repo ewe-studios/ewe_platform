@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 91,
+  "revision": 94,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -636,6 +636,50 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "story08_09_final_rules": {
+      "name": "story08_09_final_rules",
+      "record": "workers/story08_09_final_rules.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 08 (7 motion/load/event rules) and Story 09 (DESIGN.md discovery, design.json sidecar, and 4 design-system token rules) to reach 62/62 catalog rules.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "00b02f2e-674d-47ee-874d-25789e829120",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "snapshot_dom_bridge": {
+      "name": "snapshot_dom_bridge",
+      "record": "workers/snapshot_dom_bridge.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Bridge foundation_browser::SnapshotDom to foundation_inspect::shared::Snapshot inside foundation_ui::inspection::web with live headless Chromium end-to-end rule evaluation.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "89ba49d3-55dd-416f-8205-14aacc826696",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -650,11 +694,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 54,
-    "last_event": 27,
+    "sequence": 57,
+    "last_event": 28,
     "reviewed_through": 27,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 28,
+        "name": "snapshot_dom_bridge",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/snapshot_dom_bridge.md",
+        "outcome": "PRIMAL_TEST_HEADFUL=0 web_inspection (7 passed), clippy --no-deps -D warnings (0 warnings), fmt --check (pass).",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

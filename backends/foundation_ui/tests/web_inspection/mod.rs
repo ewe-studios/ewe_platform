@@ -1,15 +1,18 @@
 //! Integration and contract tests for the web inspection adapter.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use foundation_browser::{
     resolve_browser, AccessibilityNode, AccessibilityState, AccessibilityTree, LaunchConfig, Rect,
+    SnapshotDom, SnapshotElement, SnapshotElementMetrics,
 };
 use foundation_context::Ctx;
 use foundation_inspect::shared::{evaluate, RuleSettings, Status, SNAPSHOT_VERSION};
 use foundation_inspect::window::{Bounds, CoordinateSpace, Fact, Unavailable, WindowSource};
 use foundation_ui::inspection::web::{
-    convert_accessibility_tree, map_aria_role, WebInspectionBackend, WebInspectionConfig,
+    convert_accessibility_tree, map_aria_role, snapshot_from_dom, WebInspectionBackend,
+    WebInspectionConfig,
 };
 use foundation_ui::inspection::{
     in_process_session, ActionInput, ActionTarget, ControlAction, ControlHandle, ControlRole,
@@ -504,6 +507,303 @@ fn live_chromium_web_inspection_session_discovers_performs_and_observes() {
 
             session.close().await.expect("close web inspection session");
             assert!(handler.is_disconnected());
+        };
+
+        futures_lite::future::zip(runner.run(), client_future).await;
+    });
+}
+
+fn dom_element(id: u32, tag: &str, parent_id: Option<u32>, own_text: &str) -> SnapshotElement {
+    SnapshotElement {
+        id,
+        tag: tag.to_owned(),
+        namespace: "http://www.w3.org/1999/xhtml".to_owned(),
+        parent_id,
+        own_text: own_text.to_owned(),
+        visible: Some(true),
+        ..SnapshotElement::default()
+    }
+}
+
+fn styles_map(entries: &[(&str, &str)]) -> BTreeMap<String, String> {
+    entries
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+fn sample_rich_snapshot_dom() -> SnapshotDom {
+    let mut html_el = dom_element(1, "html", None, "");
+    html_el.child_ids = vec![2];
+    html_el.metrics = SnapshotElementMetrics {
+        scroll_width: 1400.0,
+        ..SnapshotElementMetrics::default()
+    };
+    html_el.styles = styles_map(&[("overflowX", "hidden")]);
+
+    let mut body_el = dom_element(2, "body", Some(1), "");
+    body_el.child_ids = vec![3, 4, 5, 6, 7, 8, 9];
+
+    let mut h1 = dom_element(3, "h1", Some(2), "Primary Heading");
+    h1.attributes.push(("id".to_owned(), "hero-h1".to_owned()));
+    h1.rect = Some(rect(24.0, 20.0, 600.0, 64.0));
+    h1.styles = styles_map(&[
+        ("fontFamily", "\"Inter\", sans-serif"),
+        ("fontSize", "36px"),
+        ("fontWeight", "700"),
+        ("fontStyle", "normal"),
+    ]);
+
+    let mut hidden_h2 = dom_element(4, "h2", Some(2), "Hidden Level");
+    hidden_h2.styles = styles_map(&[("display", "none")]);
+
+    let mut h3 = dom_element(5, "h3", Some(2), "Skipped Section");
+    h3.rect = Some(rect(24.0, 120.0, 400.0, 32.0));
+    h3.styles = styles_map(&[
+        ("fontFamily", "\"Inter\", sans-serif"),
+        ("fontSize", "24px"),
+        ("fontWeight", "600"),
+    ]);
+
+    let mut mockup_box = dom_element(6, "div", Some(2), "");
+    mockup_box
+        .attributes
+        .push(("class".to_owned(), "device-mockup".to_owned()));
+    mockup_box.child_ids = vec![10];
+
+    let mockup_h4 = dom_element(10, "h4", Some(6), "Mockup Title");
+
+    let mut footer = dom_element(7, "footer", Some(2), "");
+    footer
+        .attributes
+        .push(("id".to_owned(), "site-footer".to_owned()));
+    footer.child_ids = vec![11];
+
+    let footer_h4 = dom_element(11, "h4", Some(7), "Footer Links");
+
+    let mut tiny_p = dom_element(
+        8,
+        "p",
+        Some(2),
+        "This body paragraph is rendered below the twelve pixel reading floor.",
+    );
+    tiny_p.attributes.push(("id".to_owned(), "fine".to_owned()));
+    tiny_p.rect = Some(rect(24.0, 180.0, 320.0, 48.0));
+    tiny_p.styles = styles_map(&[
+        ("fontFamily", "\"Inter\", sans-serif"),
+        ("fontSize", "10px"),
+        ("fontWeight", "400"),
+        ("lineHeight", "12px"),
+        ("letterSpacing", "-1.2px"),
+        ("textTransform", "uppercase"),
+        ("textAlign", "justify"),
+        ("paddingTop", "12px"),
+    ]);
+
+    let mut list_item = dom_element(9, "li", Some(2), "Latency — low overhead for local checks");
+    list_item.rect = Some(rect(24.0, 240.0, 320.0, 24.0));
+
+    SnapshotDom {
+        version: 1,
+        hostname: "example.test".to_owned(),
+        inner_width: 1280.0,
+        inner_height: 800.0,
+        scroll_y: 40.0,
+        document_element_id: Some(1),
+        body_id: Some(2),
+        body_inner_text: Some(
+            "One — two — three — four — five — six — seven — eight — nine — ten.".to_owned(),
+        ),
+        elements: vec![
+            html_el, body_el, h1, hidden_h2, h3, mockup_box, mockup_h4, footer, footer_h4, tiny_p,
+            list_item,
+        ],
+        truncated: false,
+        truncation_reason: None,
+        ..SnapshotDom::default()
+    }
+}
+
+#[test]
+fn snapshot_from_dom_extracts_headings_body_typography_and_geometry() {
+    let dom = sample_rich_snapshot_dom();
+
+    let snapshot = snapshot_from_dom(&dom, "main");
+    assert_eq!(snapshot.version, SNAPSHOT_VERSION);
+    assert_eq!(snapshot.surface, "browser");
+    assert_eq!(snapshot.target, "main");
+    assert_eq!(snapshot.document.as_deref(), Some("example.test"));
+    assert_eq!(snapshot.notes, Vec::<String>::new());
+
+    let headings = snapshot.headings.as_ref().expect("headings");
+    assert_eq!(headings.len(), 3);
+    assert_eq!(headings[0].identity, "hero-h1");
+    assert_eq!(headings[0].level, 1);
+    assert_eq!(headings[1].level, 3);
+    assert_eq!(headings[1].footer, None);
+    assert_eq!(headings[2].level, 4);
+    assert_eq!(headings[2].footer.as_deref(), Some("site-footer"));
+
+    let body_copy = snapshot.body_copy.as_ref().expect("body copy");
+    assert_eq!(body_copy.separator_count, 1);
+    assert_eq!(body_copy.truncated_reason, None);
+
+    let typography = snapshot.typography.as_deref().expect("typography");
+    assert_eq!(typography.hostname.as_deref(), Some("example.test"));
+    assert_ne!(typography.micro_text.as_deref().unwrap_or_default(), []);
+    assert_ne!(typography.tracking.as_deref().unwrap_or_default(), []);
+    assert_ne!(typography.leading.as_deref().unwrap_or_default(), []);
+    assert_ne!(typography.casing.as_deref().unwrap_or_default(), []);
+    assert_ne!(typography.justified.as_deref().unwrap_or_default(), []);
+
+    let geometry = snapshot.geometry.as_deref().expect("geometry");
+    assert_eq!(geometry.viewport_width_px, Some(1280.0));
+    assert_eq!(geometry.viewport_height_px, Some(800.0));
+    assert_eq!(geometry.scroll_y_px, Some(40.0));
+    assert_eq!(geometry.prose_edges.as_ref().map(Vec::len), Some(2));
+    let overflow = geometry.page_overflow.as_ref().expect("page overflow");
+    assert!((overflow.overflow_px - 120.0).abs() < f64::EPSILON);
+    assert!(overflow.is_cut_off);
+
+    let settings = RuleSettings::default();
+    assert_eq!(
+        evaluate("skipped-heading", &snapshot, &settings).status,
+        Status::Fail
+    );
+    assert_eq!(
+        evaluate("em-dash-overuse", &snapshot, &settings).status,
+        Status::Advisory
+    );
+    assert_eq!(
+        evaluate("tiny-text", &snapshot, &settings).status,
+        Status::Fail
+    );
+}
+
+#[test]
+fn snapshot_from_dom_preserves_truncation_without_false_passes() {
+    let dom = SnapshotDom {
+        version: 1,
+        hostname: "example.test".to_owned(),
+        inner_width: 1280.0,
+        inner_height: 800.0,
+        body_inner_text: Some("Short clean text.".to_owned()),
+        elements: vec![dom_element(1, "h1", None, "Title")],
+        truncated: true,
+        truncation_reason: Some("element cap reached".to_owned()),
+        ..SnapshotDom::default()
+    };
+
+    let snapshot = snapshot_from_dom(&dom, "main");
+    assert!(snapshot
+        .notes
+        .iter()
+        .any(|note| note.contains("element cap reached")));
+    assert!(snapshot.headings.is_none());
+    assert_eq!(
+        snapshot
+            .body_copy
+            .as_ref()
+            .and_then(|copy| copy.truncated_reason.as_deref()),
+        Some("element cap reached")
+    );
+    assert_eq!(
+        snapshot
+            .typography
+            .as_deref()
+            .and_then(|typography| typography.truncated_reason.as_deref()),
+        Some("element cap reached")
+    );
+    assert_eq!(
+        snapshot
+            .geometry
+            .as_deref()
+            .and_then(|geometry| geometry.truncated_reason.as_deref()),
+        Some("element cap reached")
+    );
+
+    let settings = RuleSettings::default();
+    assert_eq!(
+        evaluate("skipped-heading", &snapshot, &settings).status,
+        Status::Unknown
+    );
+    assert_eq!(
+        evaluate("em-dash-overuse", &snapshot, &settings).status,
+        Status::Unknown
+    );
+    assert_eq!(
+        evaluate("tiny-text", &snapshot, &settings).status,
+        Status::Unknown
+    );
+    assert_eq!(
+        evaluate("body-text-viewport-edge", &snapshot, &settings).status,
+        Status::Unknown
+    );
+}
+
+#[test]
+fn live_chromium_snapshot_dom_evaluates_headings_em_dashes_and_tiny_text() {
+    let launch_config = LaunchConfig::chromium()
+        .headless(!foundation_browser::web::is_headful())
+        .ctx(Ctx::host());
+
+    if resolve_browser(&launch_config).is_err() {
+        return;
+    }
+
+    let html_url = "data:text/html;charset=utf-8,\
+        <!doctype html><html><body style='margin:24px;font-family:sans-serif;'>\
+        <h1 id='title'>Main Title</h1>\
+        <h3 id='skipped'>Skipped Heading Level</h3>\
+        <p id='dashes'>Alpha %E2%80%94 beta %E2%80%94 gamma %E2%80%94 delta %E2%80%94 epsilon %E2%80%94 zeta %E2%80%94 eta %E2%80%94 theta %E2%80%94 iota.</p>\
+        <p id='tiny' style='font-size:10px;'>This paragraph is intentionally rendered below twelve pixels for tiny text detection.</p>\
+        </body></html>";
+
+    let session_id = SessionId::new("live-snapshot-dom-rules");
+    let config = WebInspectionConfig::new(session_id.clone(), "main");
+    let backend = WebInspectionBackend::launch(config, launch_config, Some(html_url.to_owned()))
+        .expect("launch web inspection backend");
+    let handler = Arc::new(SharedInspectionHandler::new(
+        session_id,
+        DriverLimits::default(),
+        backend,
+    ));
+    let (session, runner) = in_process_session(Arc::clone(&handler));
+
+    futures_lite::future::block_on(async {
+        let client_future = async {
+            let snapshot = session
+                .observe(ObservationRequest {
+                    window_name: "main".to_owned(),
+                    rule_ids: Vec::new(),
+                    evidence_families: vec![
+                        EvidenceFamily::TextAndOrder,
+                        EvidenceFamily::Typography,
+                        EvidenceFamily::Geometry,
+                    ],
+                    capture_scope: None,
+                    limits: DriverLimits::default(),
+                    include_accessibility_tree: false,
+                })
+                .await
+                .expect("observe rich web snapshot");
+
+            let settings = RuleSettings::default();
+            let heading_check = evaluate("skipped-heading", &snapshot, &settings);
+            assert_eq!(heading_check.status, Status::Fail);
+
+            let em_dash_check = evaluate("em-dash-overuse", &snapshot, &settings);
+            assert_eq!(em_dash_check.status, Status::Advisory);
+
+            let tiny_text_check = evaluate("tiny-text", &snapshot, &settings);
+            assert_eq!(tiny_text_check.status, Status::Fail);
+
+            let geometry = snapshot.geometry.as_deref().expect("live geometry");
+            assert!(geometry.viewport_width_px.is_some_and(|w| w > 0.0));
+            assert!(geometry.viewport_height_px.is_some_and(|h| h > 0.0));
+            assert_ne!(geometry.prose_edges.as_deref().unwrap_or_default(), []);
+
+            session.close().await.expect("close web inspection session");
         };
 
         futures_lite::future::zip(runner.run(), client_future).await;
