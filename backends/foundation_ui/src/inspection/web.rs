@@ -985,6 +985,7 @@ fn handle_observe(
         body_copy,
         containers: None,
         typography: None,
+        geometry: None,
         notes,
     })
 }

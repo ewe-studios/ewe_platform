@@ -251,6 +251,7 @@ impl WindowFacts {
             body_copy,
             containers: None,
             typography: None,
+            geometry: None,
             notes,
         }
     }

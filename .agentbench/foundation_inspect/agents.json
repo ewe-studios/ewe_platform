@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 81,
+  "revision": 84,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -490,9 +490,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement all 13 Story 06 geometry, spacing, overflow, and hit-occlusion rules in foundation_inspect.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -548,9 +548,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify Linux builds and tests in a Kiri container across foundation_browser, foundation_mobile, foundation_ui, and foundation_ui_native.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -584,20 +584,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 46,
-    "last_event": 22,
-    "reviewed_through": 21,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 22,
-        "name": "story11_platform_behavior",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story11_platform_behavior.md",
-        "outcome": "cargo check --no-default-features (pass), platform_behavior (7 passed), clippy --no-deps -D warnings (0 warnings), cargo fmt --check (pass).",
-        "revision": 2
-      }
-    ]
+    "sequence": 48,
+    "last_event": 24,
+    "reviewed_through": 24,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -606,7 +597,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 16,
+    "revision": 17,
     "resume_required": true,
     "pending": false,
     "history": [],

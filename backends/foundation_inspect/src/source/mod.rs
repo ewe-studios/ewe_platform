@@ -286,6 +286,8 @@ pub fn observe_source(
         headings,
         body_copy: Some(body_copy),
         containers,
+        typography: None,
+        geometry: None,
         notes,
     })
 }

@@ -71,3 +71,7 @@ All four Wave-1 workers completed and verified. Committing mobile_adapters_02 wh
 ## 16 · active
 
 Accepted Story 05 typography rules (51 tests) and web.rs surface fix (4 live Chromium tests). Committing both now.
+
+## 17 · active
+
+Completed Wave 3: Story 06 (13 geometry rules), Story 11 (platform behavior and region mapping), and Kiri Linux verification (44/44 Linux tests passed). 34 of 62 catalog rules are now implemented.

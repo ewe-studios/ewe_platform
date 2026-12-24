@@ -221,8 +221,13 @@ impl InspectionBackend for MockBackend {
                 level: 1,
                 text: format!("Gallery ({click_count})"),
                 footer: None,
+                source_offset: None,
+                line: None,
             }]),
             body_copy: None,
+            containers: None,
+            typography: None,
+            geometry: None,
             notes: Vec::new(),
         }))
     }

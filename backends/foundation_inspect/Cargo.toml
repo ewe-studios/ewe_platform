@@ -61,5 +61,9 @@ path = "tests/text_rules/mod.rs"
 name = "typography_rules"
 path = "tests/typography_rules/mod.rs"
 
+[[test]]
+name = "geometry_rules"
+path = "tests/geometry_rules/mod.rs"
+
 [lints]
 workspace = true

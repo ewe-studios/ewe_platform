@@ -457,6 +457,9 @@ impl InspectionSession for MockSession {
             document: Some(request.window_name),
             headings: None,
             body_copy: None,
+            containers: None,
+            typography: None,
+            geometry: None,
             notes: Vec::new(),
         }))
     }

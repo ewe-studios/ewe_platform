@@ -283,6 +283,8 @@ impl ValidationAppFixture {
                     truncated_reason: None,
                 }),
                 containers: None,
+                typography: None,
+                geometry: None,
                 notes: Vec::new(),
             },
             ValidationViewState::Passing | ValidationViewState::EditedClear => Snapshot {
@@ -301,6 +303,8 @@ impl ValidationAppFixture {
                     truncated_reason: None,
                 }),
                 containers: None,
+                typography: None,
+                geometry: None,
                 notes: Vec::new(),
             },
             ValidationViewState::MissingEvidence => Snapshot {
@@ -316,6 +320,8 @@ impl ValidationAppFixture {
                     truncated_reason: None,
                 }),
                 containers: None,
+                typography: None,
+                geometry: None,
                 notes: vec![
                     format!(
                         "Unavailable({:?}): native surface omits numbered heading levels.",
@@ -1342,6 +1348,8 @@ fn observe_browser_snapshot(
             truncated_reason: None,
         }),
         containers: None,
+        typography: None,
+        geometry: None,
         notes: Vec::new(),
     })
 }
