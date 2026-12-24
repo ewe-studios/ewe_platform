@@ -12,15 +12,24 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.Checkable
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.TextView
 import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** Raster encoding for one captured Android window frame. */
@@ -197,6 +206,80 @@ data class AndroidLiveObservationFrame(
 ) {
     val encoding: AndroidFrameEncoding = AndroidFrameEncoding.LOSSY_OBSERVATION_STREAM
     val assertionEligible: Boolean = false
+}
+
+/** Request payload for one in-process Android control action. */
+@Serializable
+data class AndroidInProcessActionRequest(
+    @SerialName("target_id") val targetId: String,
+    @SerialName("action") val action: String,
+    @SerialName("text") val text: String? = null,
+    @SerialName("scroll_dx") val scrollDx: Double? = null,
+    @SerialName("scroll_dy") val scrollDy: Double? = null,
+) {
+    companion object {
+        /** Parse one JSON string into an AndroidInProcessActionRequest. */
+        fun fromJson(requestJson: String): AndroidInProcessActionRequest {
+            val root = Json.parseToJsonElement(requestJson).jsonObject
+            val targetId = root["target_id"]
+                ?.takeIf { it !is JsonNull }
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?: throw IllegalArgumentException("Missing required field 'target_id'")
+            val action = root["action"]
+                ?.takeIf { it !is JsonNull }
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?: throw IllegalArgumentException("Missing required field 'action'")
+            val text = root["text"]
+                ?.takeIf { it !is JsonNull }
+                ?.jsonPrimitive
+                ?.contentOrNull
+            val scrollDx = root["scroll_dx"]
+                ?.takeIf { it !is JsonNull }
+                ?.jsonPrimitive
+                ?.doubleOrNull
+            val scrollDy = root["scroll_dy"]
+                ?.takeIf { it !is JsonNull }
+                ?.jsonPrimitive
+                ?.doubleOrNull
+            return AndroidInProcessActionRequest(
+                targetId = targetId,
+                action = action,
+                text = text,
+                scrollDx = scrollDx,
+                scrollDy = scrollDy,
+            )
+        }
+    }
+}
+
+/** Receipt returned after executing one in-process Android control action.
+ * Receipts never echo typed text or password values.
+ */
+@Serializable
+data class AndroidInProcessActionReceipt(
+    @SerialName("device") val device: String = "android",
+    @SerialName("target_id") val targetId: String,
+    @SerialName("action") val action: String,
+    @SerialName("applied") val applied: Boolean,
+    @SerialName("revision") val revision: Long,
+    @SerialName("focus_preserved") val focusPreserved: Boolean,
+    @SerialName("error") val error: String? = null,
+) {
+    /** Encode this action receipt as a JSON object matching the shared mobile wire contract. */
+    fun json(): JsonObject = buildJsonObject {
+        put("device", device)
+        put("target_id", targetId)
+        put("action", action)
+        put("applied", applied)
+        put("revision", revision)
+        put("focus_preserved", focusPreserved)
+        error?.let { put("error", it) }
+    }
+
+    /** Encode this action receipt as a JSON string. */
+    fun encodeJson(): String = json().toString()
 }
 
 /** In-process Android observer that walks Window.decorView and captures lossless PNG via PixelCopy. */
@@ -415,6 +498,154 @@ class InProcessAndroidWindowObserver(
         if (view is Checkable) actions.add(AndroidControlActionKind.TOGGLE)
         if (view.isClickable && view.isFocusable) actions.add(AndroidControlActionKind.ACTIVATE)
         return actions
+    }
+
+    /** Dispatch one control action directly against a View in Window.decorView.
+     * Never copies typed text or password values into the returned receipt.
+     */
+    fun performAction(
+        window: Window,
+        request: AndroidInProcessActionRequest,
+        nextRevision: Long,
+    ): AndroidInProcessActionReceipt {
+        val previousFocus = window.currentFocus
+        val trimmedTarget = request.targetId.trim()
+        if (trimmedTarget.isEmpty()) {
+            return AndroidInProcessActionReceipt(
+                device = "android",
+                targetId = request.targetId,
+                action = request.action,
+                applied = false,
+                revision = nextRevision,
+                focusPreserved = true,
+                error = "target_id must not be empty",
+            )
+        }
+
+        val targetView = findViewByTargetId(window.decorView, trimmedTarget)
+        if (targetView == null) {
+            return AndroidInProcessActionReceipt(
+                device = "android",
+                targetId = request.targetId,
+                action = request.action,
+                applied = false,
+                revision = nextRevision,
+                focusPreserved = window.currentFocus === previousFocus,
+                error = "Target view '$trimmedTarget' not found",
+            )
+        }
+
+        if (targetView.visibility != View.VISIBLE || !targetView.isShown) {
+            return AndroidInProcessActionReceipt(
+                device = "android",
+                targetId = request.targetId,
+                action = request.action,
+                applied = false,
+                revision = nextRevision,
+                focusPreserved = window.currentFocus === previousFocus,
+                error = "Target view '$trimmedTarget' is hidden",
+            )
+        }
+
+        if (!targetView.isEnabled) {
+            return AndroidInProcessActionReceipt(
+                device = "android",
+                targetId = request.targetId,
+                action = request.action,
+                applied = false,
+                revision = nextRevision,
+                focusPreserved = window.currentFocus === previousFocus,
+                error = "Target view '$trimmedTarget' is disabled",
+            )
+        }
+
+        var dispatchError: String? = null
+        when (request.action) {
+            "click", "activate" -> {
+                targetView.performClick()
+            }
+            "toggle" -> {
+                when (targetView) {
+                    is CompoundButton -> targetView.toggle()
+                    is Checkable -> targetView.toggle()
+                    else -> targetView.performClick()
+                }
+            }
+            "type-text" -> {
+                val textValue = request.text
+                if (textValue == null) {
+                    dispatchError = "Action 'type-text' requires a text payload"
+                } else if (targetView is EditText) {
+                    targetView.setText(textValue)
+                } else {
+                    dispatchError = "Target view '$trimmedTarget' does not support type-text"
+                }
+            }
+            "scroll" -> {
+                val dx = request.scrollDx?.takeIf { it.isFinite() } ?: 0.0
+                val dy = request.scrollDy?.takeIf { it.isFinite() } ?: 0.0
+                targetView.scrollBy(dx.toInt(), dy.toInt())
+            }
+            else -> {
+                dispatchError = "Unsupported action '${request.action}'"
+            }
+        }
+
+        val focusPreserved = window.currentFocus === previousFocus
+        return AndroidInProcessActionReceipt(
+            device = "android",
+            targetId = request.targetId,
+            action = request.action,
+            applied = dispatchError == null,
+            revision = nextRevision,
+            focusPreserved = focusPreserved,
+            error = dispatchError,
+        )
+    }
+
+    /** Decode one JSON action request, execute it against Window, and return a JSON receipt. */
+    fun performActionJson(
+        window: Window,
+        requestJson: String,
+        nextRevision: Long,
+    ): String {
+        val parsed = runCatching { AndroidInProcessActionRequest.fromJson(requestJson) }
+        val request = parsed.getOrElse {
+            return AndroidInProcessActionReceipt(
+                device = "android",
+                targetId = "",
+                action = "click",
+                applied = false,
+                revision = nextRevision,
+                focusPreserved = true,
+                error = "Invalid action request JSON",
+            ).encodeJson()
+        }
+        return performAction(window, request, nextRevision).encodeJson()
+    }
+
+    private fun findViewByTargetId(root: View, targetId: String): View? {
+        if (matchesTargetId(root, targetId)) {
+            return root
+        }
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                val child = root.getChildAt(index) ?: continue
+                val match = findViewByTargetId(child, targetId)
+                if (match != null) return match
+            }
+        }
+        return null
+    }
+
+    private fun matchesTargetId(view: View, targetId: String): Boolean {
+        if (view.tag?.toString() == targetId) return true
+        if (view.contentDescription?.toString() == targetId) return true
+        if (view.id != View.NO_ID) {
+            val entryName = runCatching { view.resources.getResourceEntryName(view.id) }.getOrNull()
+            if (entryName == targetId) return true
+        }
+        return false
     }
 }
 

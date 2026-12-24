@@ -177,6 +177,84 @@ public enum InProcessCaptureError: Error, Equatable, Sendable {
   case pngExceedsByteLimit(actual: Int, limit: Int)
 }
 
+/// Request payload for one in-process mobile control action.
+public struct InProcessActionRequest: Codable, Equatable, Sendable {
+  public let targetId: String
+  public let action: MobileActionKind
+  public let text: String?
+  public let scrollDx: Double?
+  public let scrollDy: Double?
+
+  public init(
+    targetId: String,
+    action: MobileActionKind,
+    text: String? = nil,
+    scrollDx: Double? = nil,
+    scrollDy: Double? = nil
+  ) {
+    self.targetId = targetId
+    self.action = action
+    self.text = text
+    self.scrollDx = scrollDx
+    self.scrollDy = scrollDy
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case targetId = "target_id"
+    case action
+    case text
+    case scrollDx = "scroll_dx"
+    case scrollDy = "scroll_dy"
+  }
+}
+
+/// Receipt returned after executing one in-process mobile control action.
+/// Receipts never echo typed text or password values.
+public struct InProcessActionReceipt: Codable, Equatable, Sendable {
+  public let device: String
+  public let targetId: String
+  public let action: MobileActionKind
+  public let applied: Bool
+  public let revision: UInt64
+  public let focusPreserved: Bool
+  public let error: String?
+
+  public init(
+    device: String = "ios",
+    targetId: String,
+    action: MobileActionKind,
+    applied: Bool,
+    revision: UInt64,
+    focusPreserved: Bool,
+    error: String? = nil
+  ) {
+    self.device = device
+    self.targetId = targetId
+    self.action = action
+    self.applied = applied
+    self.revision = revision
+    self.focusPreserved = focusPreserved
+    self.error = error
+  }
+
+  /// Encode this action receipt into JSON bytes with sorted keys.
+  public func encodeJSON() throws -> Data {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    return try encoder.encode(self)
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case device
+    case targetId = "target_id"
+    case action
+    case applied
+    case revision
+    case focusPreserved = "focus_preserved"
+    case error
+  }
+}
+
 #if canImport(UIKit) && os(iOS)
 import QuartzCore
 import UIKit
@@ -256,6 +334,198 @@ public final class InProcessIOSWindowObserver {
       controlTree: controlTree,
       pngData: pngData
     )
+  }
+
+  /// Dispatch one control action directly against a UIView in the live UIWindow.
+  /// Never copies typed text or password values into the returned receipt.
+  public func performAction(
+    window: UIWindow,
+    request: InProcessActionRequest,
+    nextRevision: UInt64
+  ) -> InProcessActionReceipt {
+    let previousFirstResponder = Self.findFirstResponder(in: window)
+    let trimmedTarget = request.targetId.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmedTarget.isEmpty else {
+      return InProcessActionReceipt(
+        device: "ios",
+        targetId: request.targetId,
+        action: request.action,
+        applied: false,
+        revision: nextRevision,
+        focusPreserved: true,
+        error: "target_id must not be empty"
+      )
+    }
+
+    guard let targetView = Self.findView(withAccessibilityIdentifier: trimmedTarget, in: window) else {
+      return InProcessActionReceipt(
+        device: "ios",
+        targetId: request.targetId,
+        action: request.action,
+        applied: false,
+        revision: nextRevision,
+        focusPreserved: Self.findFirstResponder(in: window) === previousFirstResponder,
+        error: "Target view '\(trimmedTarget)' not found"
+      )
+    }
+
+    if Self.isEffectivelyHidden(targetView, in: window) {
+      return InProcessActionReceipt(
+        device: "ios",
+        targetId: request.targetId,
+        action: request.action,
+        applied: false,
+        revision: nextRevision,
+        focusPreserved: Self.findFirstResponder(in: window) === previousFirstResponder,
+        error: "Target view '\(trimmedTarget)' is hidden"
+      )
+    }
+
+    if !Self.isEnabled(targetView) {
+      return InProcessActionReceipt(
+        device: "ios",
+        targetId: request.targetId,
+        action: request.action,
+        applied: false,
+        revision: nextRevision,
+        focusPreserved: Self.findFirstResponder(in: window) === previousFirstResponder,
+        error: "Target view '\(trimmedTarget)' is disabled"
+      )
+    }
+
+    var dispatchError: String?
+    switch request.action {
+    case .click, .activate:
+      if let toggle = targetView as? UISwitch {
+        toggle.setOn(!toggle.isOn, animated: false)
+        toggle.sendActions(for: .valueChanged)
+      } else if let control = targetView as? UIControl {
+        control.sendActions(for: .touchUpInside)
+      } else {
+        dispatchError =
+          "Target view '\(trimmedTarget)' does not support \(request.action.rawValue)"
+      }
+
+    case .toggle:
+      if let toggle = targetView as? UISwitch {
+        toggle.setOn(!toggle.isOn, animated: false)
+        toggle.sendActions(for: .valueChanged)
+      } else if let button = targetView as? UIButton {
+        button.isSelected.toggle()
+        button.sendActions(for: .touchUpInside)
+      } else {
+        dispatchError = "Target view '\(trimmedTarget)' does not support toggle"
+      }
+
+    case .typeText:
+      guard let textValue = request.text else {
+        dispatchError = "Action 'type-text' requires a text payload"
+        break
+      }
+      if let textField = targetView as? UITextField {
+        textField.text = textValue
+        textField.sendActions(for: .editingChanged)
+      } else if let textView = targetView as? UITextView {
+        textView.text = textValue
+        NotificationCenter.default.post(name: UITextView.textDidChangeNotification, object: textView)
+      } else {
+        dispatchError = "Target view '\(trimmedTarget)' does not support type-text"
+      }
+
+    case .scroll:
+      if let scrollView = targetView as? UIScrollView {
+        let rawDx = request.scrollDx ?? 0.0
+        let rawDy = request.scrollDy ?? 0.0
+        let dx = rawDx.isFinite ? rawDx : 0.0
+        let dy = rawDy.isFinite ? rawDy : 0.0
+        var offset = scrollView.contentOffset
+        offset.x += CGFloat(dx)
+        offset.y += CGFloat(dy)
+        scrollView.setContentOffset(offset, animated: false)
+      } else {
+        dispatchError = "Target view '\(trimmedTarget)' does not support scroll"
+      }
+    }
+
+    let focusPreserved = Self.findFirstResponder(in: window) === previousFirstResponder
+    return InProcessActionReceipt(
+      device: "ios",
+      targetId: request.targetId,
+      action: request.action,
+      applied: dispatchError == nil,
+      revision: nextRevision,
+      focusPreserved: focusPreserved,
+      error: dispatchError
+    )
+  }
+
+  /// Decode one JSON action request, execute it on @MainActor, and return a JSON-encoded receipt.
+  public func performActionJson(
+    window: UIWindow,
+    requestJson: String,
+    nextRevision: UInt64
+  ) -> String {
+    let receipt: InProcessActionReceipt
+    do {
+      let requestData = Data(requestJson.utf8)
+      let request = try JSONDecoder().decode(InProcessActionRequest.self, from: requestData)
+      receipt = performAction(window: window, request: request, nextRevision: nextRevision)
+    } catch {
+      receipt = InProcessActionReceipt(
+        device: "ios",
+        targetId: "",
+        action: .click,
+        applied: false,
+        revision: nextRevision,
+        focusPreserved: true,
+        error: "Invalid action request JSON"
+      )
+    }
+    guard let data = try? receipt.encodeJSON(), let json = String(data: data, encoding: .utf8) else {
+      return "{\"action\":\"click\",\"applied\":false,\"device\":\"ios\",\"error\":\"Failed to encode action receipt\",\"focus_preserved\":true,\"revision\":\(nextRevision),\"target_id\":\"\"}"
+    }
+    return json
+  }
+
+  private static func findView(
+    withAccessibilityIdentifier identifier: String,
+    in root: UIView
+  ) -> UIView? {
+    if root.accessibilityIdentifier == identifier {
+      return root
+    }
+    for subview in root.subviews {
+      if let match = findView(withAccessibilityIdentifier: identifier, in: subview) {
+        return match
+      }
+    }
+    return nil
+  }
+
+  private static func isEffectivelyHidden(_ view: UIView, in window: UIWindow) -> Bool {
+    var current: UIView? = view
+    while let node = current {
+      if node.isHidden || node.alpha <= 0.0 {
+        return true
+      }
+      if node === window {
+        break
+      }
+      current = node.superview
+    }
+    return false
+  }
+
+  private static func findFirstResponder(in view: UIView) -> UIView? {
+    if view.isFirstResponder {
+      return view
+    }
+    for subview in view.subviews {
+      if let responder = findFirstResponder(in: subview) {
+        return responder
+      }
+    }
+    return nil
   }
 
   private func appendView(
