@@ -1,4 +1,5 @@
 //! Render named sections in the same order as the component gallery.
+use foundation_ui::components::{Kbd, KbdStyle};
 use foundation_ui_runtime::view::template_types::Html;
 
 pub(super) fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
@@ -41,17 +42,25 @@ fn keycap(id: &str, apple: &'static str, other: &'static str, outlined: bool) ->
     } else {
         other
     };
-    let class = if outlined {
+    let style = if outlined {
+        KbdStyle::Outlined
+    } else {
+        KbdStyle::Plain
+    };
+    let utility = if outlined {
         "explorer-keycap"
     } else {
         "explorer-keycap keycap-plain"
     };
-    let class = if cfg!(target_os = "macos") {
-        format!("{class} {id}-width")
+    let utility = if cfg!(target_os = "macos") {
+        format!("{utility} {id}-width")
     } else {
-        class.to_owned()
+        utility.to_owned()
     };
-    foundation_ui_runtime::html! { <Text id={id} class={class}>{label}</Text> }
+    Kbd::new(id, label)
+        .with_style(style)
+        .with_utility_classes(utility)
+        .render()
 }
 
 pub(super) fn keyboard() -> Html {

@@ -1,6 +1,10 @@
 //! Show fixed attachment examples independently of the editable draft.
 use super::{sample_actions, Html, Samples};
-use foundation_ui::components::{visuals::Icon, Button};
+use foundation_ui::components::{
+    messages::{Attachment, AttachmentIcons, AttachmentSize, AttachmentState},
+    visuals::Icon,
+    Button,
+};
 
 pub(super) fn feedback(command: &str) -> Option<&'static str> {
     match command {
@@ -14,229 +18,110 @@ pub(super) fn feedback(command: &str) -> Option<&'static str> {
     }
 }
 
-fn button<const SERVER: bool>(key: &str, label: &'static str, class: &'static str) -> Button {
+fn action_button<const SERVER: bool>(key: &str, label: &'static str) -> Button {
     sample_actions::button::<SERVER, Samples<SERVER>>("Attachment", key, label)
-        .with_utility_classes(class)
 }
 
-fn icon(id: String, name: &str, size: &'static str, class: &str) -> Html {
-    let mut node = Icon::new(id, "")
-        .with_utility_classes(format!("icon-tint {class}"))
-        .render(format!("/explorer-media/{name}.svg"));
-    for dim in ["width", "height"] {
-        node.attributes.push((dim.into(), size.into()));
-    }
-    node
-}
-
-fn artwork(key: &str, size: &'static str) -> Html {
-    let id = format!("attachment-{key}-media");
-    foundation_ui_runtime::html! {<Image id={id} source="/explorer-media/sdk.svg" class="att-cover" width={size} height={size}/>}
-}
-
-fn removable<const SERVER: bool>(key: &str, card: Html) -> Html {
-    let command = format!("{key}-remove");
-    let cross = icon(
-        format!("attachment-{command}-icon"),
-        "close",
-        "10",
-        "att-ink",
-    );
-    let remove = button::<SERVER>(&command, "Remove", "att-button att-remove")
-        .render_with_content(cross, true);
-    let tip = match key {
+fn tooltip_for(key: &str) -> Option<&'static str> {
+    match key {
         "composer-image-failed" | "composer-file-failed" => Some("Network error · Click to retry"),
         "composer-image-rejected" => Some("Image exceeds 20 MB limit · Remove to send"),
         "composer-file-rejected" => Some("Max file size is 20 MB · Remove to send"),
         _ => None,
     }
-    .map(|text| {
-        let id = format!("attachment-{key}-tooltip");
-        foundation_ui_runtime::html! {<Text id={id} class="hover-tooltip att-tooltip">{text}</Text>}
-    });
-    foundation_ui_runtime::html! {
-        <Stack class="hover-group att-wrapper">
-            {card}
-            <Stack class="hover-only att-remove-anchor">{remove}</Stack>
-            {tip}
-        </Stack>
-    }
-}
-
-fn ring(key: &str, style: &str) -> Html {
-    let id = format!("attachment-{key}-ring");
-    let class = format!("progress-ring att-ring {style}");
-    foundation_ui_runtime::html! {<Stack id={id} class={class} value="62"/>}
-}
-
-fn retry<const SERVER: bool>(key: &str, image: bool) -> Html {
-    let command = format!("{key}-retry");
-    let size = if image { "12" } else { "20" };
-    let class = if image {
-        "att-button att-retry-image"
-    } else {
-        "att-button att-retry-file"
-    };
-    let arrow = icon(
-        format!("attachment-{command}-icon"),
-        "refresh-cw",
-        size,
-        "att-error",
-    );
-    button::<SERVER>(&command, "Retry", class).render_with_content(arrow, true)
 }
 
 fn tile<const SERVER: bool>(key: &str) -> Html {
-    let media = artwork(key, "56");
     let id = format!("attachment-{key}");
-    let layer = match key {
-        "composer-image-uploading" => Some(("att-layer att-upload", ring(key, "att-white"))),
-        "composer-image-failed" => Some(("att-layer att-failure", retry::<SERVER>(key, true))),
-        "composer-image-rejected" => Some((
-            "att-layer att-failure",
-            icon(format!("{id}-icon"), "ban", "20", "att-white"),
-        )),
-        "custom-preview" => Some((
-            "att-layer",
-            icon(format!("{id}-overlay"), "play", "20", "att-ink"),
-        )),
-        _ => None,
+    let mut card = Attachment::tile(id.clone(), "/explorer-media/sdk.svg")
+        .with_icons(AttachmentIcons::from_root("/explorer-media"));
+    card = match key {
+        "composer-image-uploading" => card.with_state(AttachmentState::Uploading(Some(62))),
+        "composer-image-failed" => card
+            .with_state(AttachmentState::Failed)
+            .with_retry_action(action_button::<SERVER>(&format!("{key}-retry"), "Retry")),
+        "composer-image-rejected" => card.with_state(AttachmentState::Rejected),
+        "custom-preview" => {
+            let mut play = Icon::new(format!("{id}-overlay"), "")
+                .with_utility_classes("icon-tint att-ink")
+                .render("/explorer-media/play.svg");
+            play.attributes
+                .extend([("width".into(), "20".into()), ("height".into(), "20".into())]);
+            card.with_overlay(play)
+        }
+        _ => card,
     };
-    let overlay = layer.map(|(class, item)| {
-        foundation_ui_runtime::html! {<Stack class={class} align="center">{item}</Stack>}
-    });
-    let card =
-        foundation_ui_runtime::html! {<Stack id={id} class="att-tile">{media}{overlay}</Stack>};
-    if key == "custom-preview" {
-        card
-    } else {
-        removable::<SERVER>(key, card)
+    if key != "custom-preview" {
+        card = card.with_remove_action(action_button::<SERVER>(&format!("{key}-remove"), "Remove"));
+        if let Some(tip) = tooltip_for(key) {
+            card = card.with_tooltip(tip);
+        }
     }
-}
-
-fn metadata<const SERVER: bool>(
-    key: &str,
-    title: &'static str,
-    description: &'static str,
-    size: &str,
-) -> Html {
-    let a = format!("attachment-{key}-title");
-    let b = format!("attachment-{key}-description");
-    let extra = if key == "lifecycle-processing" {
-        "shimmer shimmer-running att-shimmer"
-    } else {
-        ""
-    };
-    let title_style = format!("att-line att-ink att-title-{size} {extra}");
-    let color = if key.ends_with("-failed") || key.ends_with("-rejected") {
-        "att-error"
-    } else {
-        "att-muted"
-    };
-    let style = format!("att-line att-detail-{size} {color}");
-    let detail = foundation_ui_runtime::html! {<Text id={b} class={style}>{description}</Text>};
-    let detail = if key == "composer-file-failed" {
-        let link = button::<SERVER>(
-            "composer-file-failed-retry-link",
-            "Retry",
-            "att-button att-error att-link",
-        )
-        .render(true);
-        foundation_ui_runtime::html! {<Stack axis="horizontal" align="center" spacing="4">{detail}<Text class="att-error">{"·"}</Text>{link}</Stack>}
-    } else {
-        detail
-    };
-    let class = if key == "preview-card" {
-        "att-wide"
-    } else {
-        "att-content"
-    };
-    foundation_ui_runtime::html! {
-        <Stack class={class} spacing="2">
-            <Text id={a} class={title_style}>{title}</Text>{detail}
-        </Stack>
-    }
+    card.render_card()
 }
 
 fn chip<const SERVER: bool>(key: &str, title: &'static str, detail: &'static str) -> Html {
-    let (size, dimension) = match key {
-        "size-large" => ("large", "24"),
-        "size-small" => ("small", "16"),
-        "size-xsmall" => ("xsmall", "14"),
-        _ => ("medium", "20"),
+    let size = match key {
+        "size-large" => AttachmentSize::Large,
+        "size-small" => AttachmentSize::Small,
+        "size-xsmall" => AttachmentSize::XSmall,
+        _ => AttachmentSize::Medium,
     };
-    let id = format!("attachment-{key}");
-    let symbol = format!("{id}-icon");
-    let content = match key {
-        "composer-file-uploading" => ring(key, "att-ink"),
-        "composer-file-failed" => retry::<SERVER>(key, false),
-        "composer-file-rejected" => icon(symbol, "ban", "20", "att-error"),
-        "lifecycle-uploading" | "lifecycle-processing" => {
-            icon(symbol, "spinner", "20", "spinner-ring att-ink")
-        }
-        "lifecycle-complete" => icon(symbol, "circle-check", "20", "att-success"),
-        _ => icon(symbol, "file-text", dimension, "att-ink"),
+    let state = match key {
+        "composer-file-uploading" => AttachmentState::Uploading(Some(62)),
+        "composer-file-failed" => AttachmentState::Failed,
+        "composer-file-rejected" => AttachmentState::Rejected,
+        "lifecycle-pending" => AttachmentState::Pending,
+        "lifecycle-uploading" => AttachmentState::Uploading(None),
+        "lifecycle-processing" => AttachmentState::Processing,
+        "lifecycle-complete" => AttachmentState::Complete,
+        _ => AttachmentState::Ready,
     };
-    let media_id = format!("{id}-media");
-    let tint = if key == "custom-file" {
-        "att-accent"
-    } else {
-        "att-subtle"
-    };
-    let media_style = format!("att-media att-media-{size} {tint}");
-    let copy = metadata::<SERVER>(key, title, detail, size);
-    let variant = match key {
-        "custom-file" => "att-custom",
-        "lifecycle-pending" => "att-pending",
-        "composer-file-failed" | "composer-file-rejected" => "att-invalid",
-        _ => "",
-    };
-    let style = format!("att-file att-file-{size} {variant}");
-    let bar = (key == "composer-file-uploading").then(|| {
-        foundation_ui_runtime::html! {
-            <Stack id="attachment-composer-file-uploading-bar" class="att-bar"/>
-        }
-    });
-    let card = foundation_ui_runtime::html! {
-        <Stack id={id} class={style} axis="horizontal" align="center">
-            <Stack id={media_id} class={media_style} align="center">{content}</Stack>{copy}{bar}
-        </Stack>
-    };
-    if matches!(
+    let mut card = Attachment::file(format!("attachment-{key}"), title, detail)
+        .with_size(size)
+        .with_state(state)
+        .with_icons(AttachmentIcons::from_root("/explorer-media"));
+    if key == "composer-file-failed" {
+        card = card
+            .with_retry_action(action_button::<SERVER>(&format!("{key}-retry"), "Retry"))
+            .with_retry_link(action_button::<SERVER>(
+                "composer-file-failed-retry-link",
+                "Retry",
+            ));
+    }
+    if key == "lifecycle-processing" {
+        card = card.with_shimmer_title(true);
+    }
+    if key == "custom-file" {
+        card = card
+            .with_media_class("att-accent")
+            .with_card_class("att-custom");
+    }
+    if !matches!(
         key,
         "custom-file" | "lifecycle-processing" | "lifecycle-complete"
     ) {
-        card
-    } else {
-        removable::<SERVER>(key, card)
+        card = card.with_remove_action(action_button::<SERVER>(&format!("{key}-remove"), "Remove"));
+        if let Some(tip) = tooltip_for(key) {
+            card = card.with_tooltip(tip);
+        }
     }
+    card.render_card()
 }
 
 fn preview<const SERVER: bool>() -> Html {
-    let media = artwork("preview-card", "102");
-    let open = button::<SERVER>("preview-card-open", "Open", "att-button att-open").render(true);
-    let copy = metadata::<SERVER>(
-        "preview-card",
+    Attachment::preview(
+        "attachment-preview-card",
+        "/explorer-media/sdk.svg",
         "sdk-preview.svg",
         "SVG · 1280 × 720",
-        "medium",
-    );
-    let mut card = foundation_ui_runtime::html! {
-        <Stack id="attachment-preview-card" class="pressable att-preview" spacing="10">
-            {media}{copy}{open}
-        </Stack>
-    };
-    card.attributes.extend([
-        (
-            "value".into(),
-            sample_actions::value("Attachment", "preview-card").into(),
-        ),
-        (
-            "ewe:on:tap".into(),
-            sample_actions::action::<SERVER, Samples<SERVER>>().into(),
-        ),
-    ]);
-    card
+    )
+    .with_open_action(action_button::<SERVER>("preview-card-open", "Open"))
+    .with_press_action(
+        sample_actions::action::<SERVER, Samples<SERVER>>(),
+        sample_actions::value("Attachment", "preview-card"),
+    )
+    .render_card()
 }
 
 fn section(key: &str, title: &'static str, description: &'static str, content: Html) -> Html {

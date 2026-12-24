@@ -294,11 +294,16 @@ pub(super) fn dismiss_action(
 }
 
 fn cancel(node: &DesktopNode) -> Option<(&str, EventInput)> {
-    if node.is_hidden() || node.kind() == NodeKind::MODAL {
+    if node.kind() == NodeKind::MODAL {
         return None;
     }
-    if node.kind() == NodeKind::CANCEL_BUTTON {
+    if node.kind() == NodeKind::CANCEL_BUTTON
+        && (!node.is_hidden() || has_class(node, "popup-escape-dismiss"))
+    {
         return node.tap_action();
+    }
+    if node.is_hidden() {
+        return None;
     }
     node.children().iter().find_map(cancel)
 }

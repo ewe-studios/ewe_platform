@@ -1,6 +1,5 @@
 //! Present one confirmation at a time. Each example owns its permitted choices and feedback.
 use super::{
-    cancel,
     sample_actions::{self, with_class},
     Html, Samples,
 };
@@ -344,10 +343,10 @@ impl Example {
                 "kit-confirm-outline"
             };
             let classes = format!("kit-confirm-button {secondary} {size}");
-            with_class(
-                cancel::<SERVER>("AlertDialog", "cancel", choice.label),
-                &classes,
-            )
+            button::<SERVER>("cancel", choice.label)
+                .as_cancel()
+                .with_utility_classes(classes)
+                .render(true)
         });
         if self.key == "permission" {
             return foundation_ui_runtime::html! {

@@ -6,7 +6,7 @@ use super::{
 };
 use foundation_ui::components::{overlays::Popover, visuals::Icon};
 use foundation_ui::components::{
-    Button, ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, TextInput,
+    Button, CancelButton, ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, TextInput,
 };
 use std::num::NonZeroU32;
 
@@ -218,17 +218,14 @@ fn menu<const SERVER: bool>(name: &str, items: Vec<Html>) -> Html {
     let mut popup =
         Popover::new(format!("{name}-menu"), "Options").with_anchor(format!("{name}-trigger"));
     popup.open();
-    let mut cancel = Html::view_element(
-        "CancelButton",
-        vec![
-            ("id".into(), "select-dismiss".into()),
-            ("value".into(), "select-dismiss".into()),
-            ("a11y_label".into(), "Close".into()),
-            ("ewe:on:tap".into(), change_action::<SERVER>().into()),
-        ],
-        SERVER,
-    );
-    cancel.children.push(Html::text("Close"));
+    let cancel = CancelButton::new("select-dismiss", "Close", change_action::<SERVER>())
+        .with_value("select-dismiss");
+    let cancel = if SERVER {
+        cancel.with_action_state()
+    } else {
+        cancel
+    };
+    let cancel = cancel.render(true);
     let width = if name == "select-fruit" { "420" } else { "280" };
     let content = foundation_ui_runtime::html! {
         <Stack width={width} spacing="6">{items}{cancel}</Stack>

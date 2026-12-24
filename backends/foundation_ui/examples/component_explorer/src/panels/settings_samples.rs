@@ -16,7 +16,7 @@ use foundation_ui::{
     components::{
         menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
-        Switch, Toggle,
+        Switch, Toggle, ToggleSize, ToggleVariant,
     },
     shared::ui_base::SwitchState,
 };
@@ -54,16 +54,16 @@ struct MenuSample {
 pub(super) struct State {
     picker: BTreeMap<&'static str, Picker>,
     menu: BTreeMap<&'static str, MenuSample>,
-    gallery_menu: menu::Gallery,
+    gallery_menu: Box<menu::Gallery>,
     radio: RadioSample,
-    slider: sliders::Examples,
-    select: select::Gallery,
-    combobox: combobox::Gallery,
-    command: command::Gallery,
-    dropdown: dropdown::Gallery,
+    slider: Box<sliders::Examples>,
+    select: Box<select::Gallery>,
+    combobox: Box<combobox::Gallery>,
+    command: Box<command::Gallery>,
+    dropdown: Box<dropdown::Gallery>,
     auto_update: bool,
     toggle: ToggleSample,
-    toolbar: toolbar::Gallery,
+    toolbar: Box<toolbar::Gallery>,
 }
 
 fn picker_prefix(key: &str) -> &'static str {
@@ -124,7 +124,7 @@ impl Family for Commands {
         let state = &mut doc.panel_state.settings_samples;
         match (key, command) {
             ("Settings", "reset") => state.auto_update = false,
-            ("Select", "reset") => state.select = select::Gallery::default(),
+            ("Select", "reset") => *state.select = select::Gallery::default(),
             ("Combobox" | "Command", "reset") => {
                 state.picker.remove(key);
             }
@@ -136,7 +136,7 @@ impl Family for Commands {
                     .ok_or_else(|| input_error("Choose a radio size"))?;
                 state.radio.size = *size;
             }
-            ("Slider", "reset") => state.slider = sliders::Examples::default(),
+            ("Slider", "reset") => *state.slider = sliders::Examples::default(),
             ("Slider", "options") => state.slider.options = !state.slider.options,
             ("Slider", "disabled") if state.slider.options => {
                 state.slider.disabled = !state.slider.disabled;
@@ -151,7 +151,7 @@ impl Family for Commands {
                 state.toggle.size = class;
             }
             ("Toolbar", "reset") => {
-                state.toolbar = toolbar::Gallery::default();
+                *state.toolbar = toolbar::Gallery::default();
             }
             ("Menu", command)
                 if !matches!(
@@ -417,16 +417,29 @@ impl ToggleSample {
     }
 }
 
+fn toggle_size(class: &str) -> ToggleSize {
+    match class {
+        "button-demo-xs" => ToggleSize::XSmall,
+        "button-demo-small" => ToggleSize::Small,
+        "button-demo-large" => ToggleSize::Large,
+        _ => ToggleSize::Medium,
+    }
+}
+
 fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
-    let row = |options: &[(&'static str, &'static str)], style: &'static str| {
+    let scale = toggle_size(state.size);
+    let row = |options: &[(&'static str, &'static str)],
+               variant: ToggleVariant,
+               style: &'static str| {
+        let classes = format!("{style} {}", state.size);
         options
             .iter()
             .map(|&(name, label)| {
-                let mut control = Toggle::new(name, label, change_action::<SERVER>())
-                    .render(state.pressed.contains(name), true);
-                crate::catalog::sample_class(&mut control, state.size);
-                crate::catalog::sample_class(&mut control, style);
-                control
+                Toggle::new(name, label, change_action::<SERVER>())
+                    .with_size(scale)
+                    .with_variant(variant)
+                    .with_utility_classes(classes.clone())
+                    .render(state.pressed.contains(name), true)
             })
             .collect::<Vec<_>>()
     };
@@ -435,6 +448,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
             ("toggle-preview", "Preview"),
             ("toggle-favorite", "★ Favorite"),
         ],
+        ToggleVariant::Ghost,
         "button-demo-ghost",
     );
     let default_row = foundation_ui_runtime::html! {
@@ -457,6 +471,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
             ("toggle-ghost-inbox", "📥 Inbox"),
             ("toggle-ghost-check", "✓ Check"),
         ],
+        ToggleVariant::Ghost,
         "button-demo-ghost",
     );
     let outline = row(
@@ -465,12 +480,13 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
             ("toggle-outline-inbox", "📥 Inbox"),
             ("toggle-outline-check", "✓ Check"),
         ],
+        ToggleVariant::Outline,
         "button-demo-default",
     );
     let segment = "button-demo-default button-demo-segment";
-    let formats = row(&FORMATS, segment);
-    let periods = row(&PERIODS, segment);
-    let densities = row(&DENSITIES, "button-demo-ghost");
+    let formats = row(&FORMATS, ToggleVariant::Outline, segment);
+    let periods = row(&PERIODS, ToggleVariant::Outline, segment);
+    let densities = row(&DENSITIES, ToggleVariant::Ghost, "button-demo-ghost");
     let period = state.summary(&PERIODS);
     let formatting = state.summary(&FORMATS);
     foundation_ui_runtime::html! {

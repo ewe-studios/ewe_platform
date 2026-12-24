@@ -115,7 +115,10 @@ fn picker_trigger(picker: &DesktopNode) -> Option<&DesktopNode> {
         return tab_choice(picker.children().first()?).filter(|button| !button.is_hidden());
     }
     let first = picker.children().first().filter(|node| !node.is_hidden())?;
-    if first.kind() == NodeKind::BUTTON {
+    if has_class(first, "button-with-content") {
+        tab_choice(first)
+            .filter(|button| button.kind() == NodeKind::BUTTON && !button.is_hidden())
+    } else if first.kind() == NodeKind::BUTTON {
         Some(first)
     } else if first.kind() == NodeKind::STACK {
         first

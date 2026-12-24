@@ -19,8 +19,8 @@ pub(crate) fn secondary_click(app: &mut HeadlessDesktop, name: &str) {
 }
 
 pub(crate) fn drag_away_from_folder(app: &mut HeadlessDesktop) {
-    let folder = center(app, "tree-select-documents");
-    let away = center(app, "tree-reset");
+    let folder = center(app, "tree-select-src");
+    let away = center(app, "tree-select-item");
     app.pointer_press(folder);
     app.pointer_drag(away);
     app.pointer_release(away);

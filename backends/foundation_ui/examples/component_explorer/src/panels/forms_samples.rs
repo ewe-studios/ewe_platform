@@ -19,7 +19,8 @@ use foundation_ui::{
             HourCycle, OtpInput, Question, Questionnaire, RgbColor, Time, TimeField,
             TimeFieldLabels,
         },
-        Button, InputGroup, NumberInput, Rating, Speech, Step, Stepper, TextInput, Textarea,
+        Button, Form, FormField, FormLabelPlacement, InputGroup, NumberInput, Rating, Speech, Step,
+        Stepper, TextInput, Textarea,
     },
     shared::speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
 };
@@ -1134,25 +1135,29 @@ fn form_fields<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let email = named::<SERVER>("form-email", "Email").render(state.email.clone());
     let bio = named::<SERVER>("form-bio", "Biography").render(state.bio.clone());
     let birthday = named::<SERVER>("form-birthday", "Birthday").render(state.birthday.clone());
-    let email_label = foundation_i18n::text!(ctx, "Email");
-    let bio_label = foundation_i18n::text!(ctx, "Biography");
-    let birthday_label = foundation_i18n::text!(ctx, "Birthday");
-    let label = foundation_ui_runtime::html! { <Text>{email_label}</Text> };
-    let (above, below) = if state.label_below {
-        (None, Some(label))
+    let email_placement = if state.label_below {
+        FormLabelPlacement::Below
     } else {
-        (Some(label), None)
+        FormLabelPlacement::Above
     };
+    let email_field = FormField::new("form-email-field", foundation_i18n::text!(ctx, "Email"))
+        .with_label_placement(email_placement)
+        .with_utility_classes("explorer-form-field")
+        .render(email);
+    let bio_field = FormField::new("form-bio-field", foundation_i18n::text!(ctx, "Biography"))
+        .with_utility_classes("explorer-form-field")
+        .render(bio);
+    let birthday_field = FormField::new(
+        "form-birthday-field",
+        foundation_i18n::text!(ctx, "Birthday"),
+    )
+    .with_utility_classes("explorer-form-field")
+    .render(birthday);
     let change = sample_actions::button::<SERVER, Commands>("Form", "labels", "Move Email label")
         .render(true);
-    foundation_ui_runtime::html! {
-        <Stack>
-            <Stack class="explorer-form-field">{above}{email}{below}</Stack>
-            <Stack class="explorer-form-field"><Text>{bio_label}</Text>{bio}</Stack>
-            <Stack class="explorer-form-field"><Text>{birthday_label}</Text>{birthday}</Stack>
-            {change}
-        </Stack>
-    }
+    Form::new("form-sample")
+        .with_fields([email_field, bio_field, birthday_field, change])
+        .render()
 }
 
 fn entry_control<const SERVER: bool>(
@@ -1411,16 +1416,13 @@ fn render<const SERVER: bool>(
             .render(&state.speech, true),
         "Stepper" => stepper_sample::<SERVER>(&state.stepper, site, &action),
         "Textarea" => {
-            let mut ordinary =
-                Textarea::new("textarea-notes", "Notes").render(state.notes.clone(), true);
-            ordinary
-                .attributes
-                .push(("ewe:on:change".into(), action.clone().into()));
-            let mut chat = Textarea::new("textarea-chat", "Chat message")
-                .with_submit(action.clone())
+            let ordinary = Textarea::new("textarea-notes", "Notes")
+                .with_change(action.clone())
+                .render(state.notes.clone(), true);
+            let chat = Textarea::new("textarea-chat", "Chat message")
+                .with_change(action.clone())
+                .with_submit(action)
                 .render(state.chat.clone(), true);
-            chat.attributes
-                .push(("ewe:on:change".into(), action.into()));
             let count = state.chat_count.to_string();
             foundation_ui_runtime::html! { <Stack>{ordinary}{chat}<Text id="textarea-chat-count">{count}</Text></Stack> }
         }

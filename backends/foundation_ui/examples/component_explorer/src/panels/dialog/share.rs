@@ -3,7 +3,9 @@
 use std::borrow::Cow;
 
 use foundation_context::Ctx;
-use foundation_ui::components::{overlays::Notification, Button, Dialog, TextInput};
+use foundation_ui::components::{
+    overlays::Notification, Button, CancelButton, Dialog, SheetTitle, TextInput,
+};
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
     view::{template_types::Html, typed_action_reference, RenderPlatform},
@@ -77,20 +79,18 @@ fn cancel_button<const SERVER: bool>(
     face: Cow<'static, str>,
     style: &'static str,
 ) -> Html {
-    let mut button = Html::view_element(
-        "CancelButton",
-        vec![
-            ("id".into(), name.into()),
-            ("a11y_label".into(), label.into()),
-            ("class".into(), style.into()),
-            ("ewe:on:tap".into(), action::<SERVER>().into()),
-        ],
-        SERVER,
-    );
-    let mut content = Html::new();
-    content.text = Some(face.into());
-    button.children.push(content);
-    button
+    let custom_face = face != label;
+    let button = CancelButton::new(name, label, action::<SERVER>()).with_utility_classes(style);
+    let button = if SERVER {
+        button.with_action_state()
+    } else {
+        button
+    };
+    let mut rendered = button.render(true);
+    if custom_face {
+        rendered.children = vec![Html::text(face)];
+    }
+    rendered
 }
 
 fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
@@ -139,10 +139,13 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
         button::<SERVER>(CONFIRM, foundation_i18n::text!(ctx, "Share")),
         "explorer-share-primary",
     );
+    let heading = SheetTitle::new("dialog-share-title", "Share file")
+        .with_utility_classes("explorer-share-title")
+        .render();
     let content = foundation_ui_runtime::html! {
         <Stack id="dialog-share-body" class="explorer-share-body" align="start" spacing="14">
             <Stack class="explorer-share-header" axis="horizontal">
-                <SheetTitle class="explorer-share-title">Share file</SheetTitle>
+                {heading}
                 {close}
             </Stack>
             <Stack class="explorer-share-file-row" axis="horizontal" spacing="12">
