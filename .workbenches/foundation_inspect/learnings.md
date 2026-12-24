@@ -8,6 +8,16 @@
 - Keep `Snapshot::default()` so adding optional rule-family fields never breaks downstream crates.
 - Check all case variants (`DESIGN.json`, `Design.json`, `design.json`) when discovering design sidecar files. macOS hides uppercase-only bugs because its filesystem is case-insensitive, while Kiri Linux catches them immediately.
 
+## Final gap closure and verification sweep (24 December 2026)
+
+- Keep both `desktop-headless-tests` and `inspection-driver` when merging `origin/master` into `backends/foundation_ui_native/Cargo.toml` (`0cfcdf340`).
+- Subscribe to live Chrome DevTools Protocol (CDP) `Runtime.exceptionThrown` and `Log.entryAdded` events for `script-error`, collect `nested-cards`, and call live `probe_hit_test` for `text-occlusion` (`5d978c658`).
+- Test `--inspection-driver` activation and private `0o600` Unix domain socket sessions with a standalone `inspect_validation_app` binary and process-spawn tests (`4879cd167`). This runs cleanly without a desktop display on both macOS and Kiri Linux.
+- Redact password fields inside Swift (`EweIOSObservations`) and Kotlin (`device-host`) `MobileControlTree` JavaScript Object Notation (JSON) emitters at capture time (`33d83928a`).
+- Treat `swiftc -typecheck` and Gradle compilation as build checks. They do not replace live booted Apple mobile operating system (iOS) Simulator (`XCTest`) or Android Debug Bridge (ADB) emulator runs.
+- Keep `visible_chrome_preserves_system_pointer_and_focus` gated on an external read-only guard executable (`EWE_MAC_POINTER_GUARD`), a fresh `EWE_MAC_POINTER_PROOF` directory, and an uninterrupted desktop session.
+- Separate Story 12 (`3dda84a2f`, `12-in-process-mobile-observation-and-streaming`) into in-process library capture, lossless Portable Network Graphics (PNG) screenshots, live frame streaming, and opt-in external tooling adapters. Wait for owner approval before implementation.
+
 ## Distinguish loader and image copies
 
 Turso packages a WebAssembly (Wasm) binary as Base64 text inside its browser module.

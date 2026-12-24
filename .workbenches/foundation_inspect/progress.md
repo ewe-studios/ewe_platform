@@ -9,7 +9,7 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - On 22 December 2026, the owner approves the [shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md).
 - Approved scope covers macOS, Linux through Kiri containers, Web, and mobile.
 - The plan defers Windows implementation and verification because no Windows host is active.
-- Verified commits landed through `7b78d18a8`:
+- Verified commits land through `3dda84a2f`:
   - Stories 02 through 11 (29 features and 29 `plans/data-models/` documents) are approved and committed (`402e3f8c2`).
   - [Issue 2164](https://github.com/ewe-studios/ewe_platform/issues/2164) fixes Apple mobile operating system (iOS) Hello report export (`d59f0ba17`).
   - Shared driver contracts, `SharedInspectionHandler`, private transports, Web adapter, GPUI adapter with the `--inspection-driver` Command-Line Interface (CLI) switch, iOS and Android adapters, and the live validation application harness land (`5dda1ea2f`, `2afa17a4d`, `5b745c204`, `ac502022d`, `4a6bb860c`, `271480574`).
@@ -26,14 +26,21 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
   - Story 07–09 paint, motion/events, and design-token extraction land in `WebInspectionBackend` (`139b1063d`, `0f9523217`, 9/9 live headless Chromium tests passing including `broken-image`).
   - Strict four-layer `spec-by-example` acceptance suites land across all stories: `inspection_driver_spec` (24 Valtron `ewe_specs` scenarios in `foundation_ui_native`, `9af039cfc`), `platform_behavior_spec` (20 scenarios in `foundation_ui`, `c4a2eaeb5`), `catalog_rules_spec` (16 `ewe_specs` scenarios in `foundation_inspect`, `45805ba12`), and `browser_extraction_spec` (14 contract + live Chromium scenarios in `foundation_browser`, `6cb4a2c3c`).
   - Fixed case-sensitive Linux `design.json` sidecar discovery in `discovery.rs` caught by Kiri Linux.
-  - Final Kiri Linux (`x86_64-unknown-linux-gnu`) verification sweep passes 271 of 271 tests across all 6 crates, and macOS passes all live headless Chromium suites (46 tests) plus `wasm-bundle:runtime --check`.
+  - The branch merges `origin/master` cleanly (`0cfcdf340`) and keeps both `desktop-headless-tests` and `inspection-driver` in `backends/foundation_ui_native/Cargo.toml`. Pull Request (PR) `#2960` is `MERGEABLE`.
+  - Commit `33d83928a` closes the mobile emitter gap. Swift (`EweIOSObservations`) and Kotlin (`device-host`) `MobileControlTree` JavaScript Object Notation (JSON) emitters add password redaction and `inspect-control-tree` CLI. iOS Simulator `swiftc -typecheck`, macOS `swiftc -typecheck`, and `./gradlew :device-host:compileKotlin :device-host:standaloneJar` pass.
+  - Commit `5d978c658` closes the live web collector gap. `foundation_browser` and `foundation_ui::inspection::web` add live Chrome DevTools Protocol (CDP) `Runtime.exceptionThrown`, `Log.entryAdded` (`script-error`), `nested-cards`, and `probe_hit_test` (`text-occlusion`). All 11 of 11 `web_inspection` tests pass with live headless Chromium.
+  - Commit `4879cd167` closes the standalone binary validation gap. `inspect_validation_app` and `validation_binary` process-spawn tests verify all four `--inspection-driver` states and private `0o600` Unix domain socket sessions on macOS and Kiri Linux.
+  - Commit `3dda84a2f` drafts Story 12 (`12-in-process-mobile-observation-and-streaming`) for in-process iOS and Android library capture, lossless Portable Network Graphics (PNG) screenshots, live frame streaming, and opt-in external tooling adapters. Implementation waits for Stories 01 through 11 verification and owner approval of Story 12 features and data models.
+  - The final fresh-agent verification sweep (`4879cd167`) passes 385 of 385 tests on Kiri Linux (`x86_64-unknown-linux-gnu`). It also passes 40 of 40 tests on macOS (`PRIMAL_TEST_HEADFUL=0`) plus `wasm-bundle:runtime --check`.
 - Closed issues confirmed on `master`:
   - `#1878`: `Cargo.toml` pins the desktop rendering library GPUI to version `0.3.0`.
   - `#1879`, `#1885`, `#2155`, `#2158`, `#2165`, `#2205`, and `#2206` are closed.
 - Remaining open items for this workstream:
-  - Extend live browser Document Object Model (DOM) and runtime extraction for Story 07 paint, Story 08 motion and events, and Story 09 token rules.
-  - Complete the visible macOS browser pointer proof in `backends/foundation_browser/tests/mac_pointer.rs`.
-  - Obtain native host verification where platform-specific evidence is required by the [release conditions](RELEASE.md).
+  - `visible_chrome_preserves_system_pointer_and_focus` in `backends/foundation_browser/tests/mac_pointer.rs` requires an external read-only guard executable (`EWE_MAC_POINTER_GUARD`) and a fresh `EWE_MAC_POINTER_PROOF` directory. It also requires an uninterrupted macOS desktop session with no physical mouse or focus movement.
+  - `inspect_validation_app` is currently a headless Unix-socket binary. A visible GPUI desktop window mode waits for owner confirmation.
+  - Live booted iOS Simulator (`XCTest`) and running Android emulator (`inspect-control-tree` over Android Debug Bridge (ADB)) runs are not part of this sweep. Compilation and typecheck pass on both platforms.
+  - Story 12 implementation waits for owner confirmation of Story 12 features and data models.
+  - Windows remains explicitly deferred because no Windows host is active.
 
 ## Gallery browser validation on pull request 2178
 

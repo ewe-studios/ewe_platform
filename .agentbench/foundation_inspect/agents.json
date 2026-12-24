@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 132,
+  "revision": 137,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -980,9 +980,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run final fresh-agent verification sweep on macOS and Kiri Linux across all modified crates and check PR #2960 status.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1031,6 +1031,35 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "workbench_records_sync": {
+      "name": "workbench_records_sync",
+      "record": "workers/workbench_records_sync.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update verification.md, progress.md, and learnings.md with final Stories 01-11 macOS and Kiri Linux verification counts, Story 12 addition, and explicit remaining physical-host limits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "0e210c8c-7ee8-465f-97fe-8d52ade0f7c9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1045,60 +1074,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 87,
-    "last_event": 43,
-    "reviewed_through": 37,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 38,
-        "name": "mac_pointer_verification",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/mac_pointer_verification.md",
-        "outcome": "EWE_MAC_POINTER_PREFLIGHT=1 PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test mac_pointer supervised_protocol_preflight_in_headless_chrome passed (1/1 in 0.82s)",
-        "revision": 1
-      },
-      {
-        "number": 39,
-        "name": "mobile_swift_kotlin_tree",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/mobile_swift_kotlin_tree.md",
-        "outcome": "iOS Simulator swiftc -typecheck passed; macOS host swiftc -typecheck passed; ./gradlew :device-host:compileKotlin :device-host:standaloneJar BUILD SUCCESSFUL",
-        "revision": 1
-      },
-      {
-        "number": 40,
-        "name": "mobile_screen_streaming_research",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/mobile_screen_streaming_research.md",
-        "outcome": "Surveyed mobile/ios, mobile/android/device-host, foundation_mobile, and native iOS/Android APIs; produced comparison matrix and trade-offs for owner review.",
-        "revision": 1
-      },
-      {
-        "number": 41,
-        "name": "live_browser_deep_collectors",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/live_browser_deep_collectors.md",
-        "outcome": "cargo test -p foundation_browser PASS; PRIMAL_TEST_HEADFUL=0 cargo test -p foundation_ui --features web-inspection --test web_inspection 11/11 PASS; clippy -D warnings and cargo fmt --check PASS",
-        "revision": 1
-      },
-      {
-        "number": 42,
-        "name": "desktop_validation_binary",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/desktop_validation_binary.md",
-        "outcome": "macOS feature-off 2/2, feature-on 2/2, clippy -D warnings (both), cargo fmt --check PASS; Kiri Linux x86_64 feature-off 2/2, feature-on 2/2 PASS",
-        "revision": 1
-      },
-      {
-        "number": 43,
-        "name": "story12_spec_author",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story12_spec_author.md",
-        "outcome": "Created 6 Story 12 files and updated GOAL.md and WORKBENCH.md in ASD-STE100 Simplified Technical English",
-        "revision": 1
-      }
-    ]
+    "sequence": 90,
+    "last_event": 45,
+    "reviewed_through": 45,
+    "remaining_work": "blocked",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1107,7 +1087,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 23,
+    "revision": 24,
     "resume_required": true,
     "pending": false,
     "history": [],

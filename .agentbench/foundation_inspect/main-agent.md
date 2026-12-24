@@ -99,3 +99,7 @@ Committed Story 07-09 web SnapshotDom extraction (139b1063d) and Story 02 spec-b
 ## 23 · active
 
 Completed all Stories 02-11 implementations, all 62/62 catalog rules, all four strict spec-by-example acceptance suites (74 new scenarios across foundation_ui_native, foundation_ui, foundation_inspect, and foundation_browser), fixed Linux case-sensitive design.json sidecar discovery, and verified 271/271 Kiri Linux tests plus 46/46 macOS live headless Chromium tests on PR #2960.
+
+## 24 · active
+
+Stories 01-11 gap closures and final verification sweep (385 Kiri Linux, 40 macOS, wasm-bundle check) passed and pushed to PR #2960. Story 12 specification drafted and pushed. Awaiting owner confirmation on visible GPUI window mode for inspect_validation_app and Story 12 features/data models.

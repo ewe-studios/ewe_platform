@@ -6,31 +6,53 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## macOS and Kiri Linux verification (24 December 2026)
 
-This run verifies PR #2960 (`foundation_inspect` branch) across all six crates on both macOS and Kiri Linux (`x86_64-unknown-linux-gnu`) using image `ewestudios/ewe-platform-ci:latest`.
+This fresh-agent sweep verifies Pull Request (PR) `#2960` on branch `foundation_inspect` (`MERGEABLE`).
+The branch merges `origin/master` at `0cfcdf340` and keeps both `desktop-headless-tests` and `inspection-driver` in `backends/foundation_ui_native/Cargo.toml`.
+The verified branch state includes commits `33d83928a`, `5d978c658`, `4879cd167`, and `3dda84a2f`.
+The Rust test sweep runs at commit `4879cd167` on macOS and Kiri Linux (`x86_64-unknown-linux-gnu`, image `ewestudios/ewe-platform-ci:latest`).
+
+### Kiri Linux results (`x86_64-unknown-linux-gnu`)
+
+All 385 of 385 Linux tests pass with 0 failures.
+
+| Target command | Passing tests | Scope |
+| --- | --- | --- |
+| `foundation_inspect` | 140 | Source capture, all 62 catalog rules, Story 10 `image_engine`, `catalog_rules_spec`, acceptance, and window contract. |
+| `foundation_browser` | 44 | Browser transport, Chrome DevTools Protocol (CDP) accessibility, Content Security Policy (CSP)-safe `SnapshotDom`, overlay, and extraction contracts. |
+| `foundation_mobile --features inspection` | 7 | Mobile control-tree reports, password redaction, and device inspection helpers. |
+| `foundation_ui --no-default-features` | 22 | Default-free crate compilation and core user interface tests. |
+| `foundation_ui --features inspection-driver` | 65 | Shared driver contracts, `SharedInspectionHandler`, private transports, mobile adapters, and Story 11 `platform_behavior_spec`. |
+| `foundation_ui --features web-inspection -- --skip live_chromium` | 72 | Web inspection driver and rule-bridge unit tests without live Chromium. |
+| `foundation_ui_native --test validation_binary` | 2 | Process-spawn tests for `inspect_validation_app` with `inspection-driver` disabled. |
+| `foundation_ui_native --features inspection-driver --test inspection_activation --test inspection_driver_spec --test validation_binary` | 29 | `--inspection-driver` activation, Valtron `ewe_specs` suite, and private `0o600` Unix domain socket tests. |
+| `foundation_wasm_jsruntime` | 4 | Embedded browser inspection modules. |
 
 ### macOS results (`PRIMAL_TEST_HEADFUL=0`)
 
-| Crate or suite | Passing tests | Scope |
+All 40 of 40 macOS tests pass with 0 failures.
+The runtime bundle check `cargo run --locked -p foundation_wasm_ui --features tasks --bin ewe-wasm-bundle -- task run wasm-bundle:runtime --check` also passes.
+
+| Target suite | Passing tests | Scope |
 | --- | --- | --- |
-| `foundation_inspect` | 140 | Source capture (8), all 62 catalog rules across text (13), typography (19), geometry (26), paint (20), motion (10), tokens (8), Story 10 `image_engine` (9), `catalog_rules_spec` `ewe_specs` suite (16), acceptance (9), and window contract (2). |
-| `foundation_ui` | 43 unit/spec + 9 live Chromium `web_inspection` | Shared driver contracts (8), handler (5), mobile adapters (3), platform behavior (7), Story 11 `platform_behavior_spec` (20), and live headless Chromium `web_inspection` (9, including `broken-image`, `low-contrast`, `bounce-easing`, and design tokens). |
-| `foundation_browser` | 44 unit/spec + 32 live Chromium (`browser-tests`) | Browser transport, CDP accessibility (5), CSP-safe `SnapshotDom` (5), overlay/variant loop (4), Story 10 screenshots (4), and `browser_extraction_spec` (14: 7 contract + 7 live Chromium). |
-| `foundation_mobile` | 7 | Mobile control-tree reports, sensitive-field redaction, and device inspection helpers. |
-| `foundation_ui_native` | 27 driver/spec + 5 live Chromium `validation_app` + 6 `ios_simulator_tests` | Story 02 `inspection_driver_spec` Valtron `ewe_specs` suite (24 across `in_process` and `external_ndjson`), `inspection_activation` (3), live Chromium `validation_app` (5), and iOS simulator export tests (6). |
-| `foundation_wasm_jsruntime` & `foundation_wasm_ui` | 4 + `wasm-bundle:runtime --check` | Embedded inspection modules and single-source runtime bundle verification (exit 0). |
+| `foundation_browser` (`browser_extraction_spec` + `accessibility`) | 19 | Live headless Chromium extraction and CDP accessibility checks. |
+| `foundation_browser` (`mac_pointer` `supervised_protocol_preflight_in_headless_chrome`, `EWE_MAC_POINTER_PREFLIGHT=1`) | 1 | Headless Chrome protocol preflight for focus-preserving window creation. |
+| `foundation_ui` (`web_inspection`) | 11 | Live headless Chromium `web_inspection` including `script-error`, `nested-cards`, and `probe_hit_test` (`text-occlusion`). |
+| `foundation_ui_native` (`validation_app`) | 5 | Live headless Chromium validation application suite. |
+| `foundation_ui_native` (`validation_binary`, feature-off 2 + feature-on 2) | 4 | Standalone `inspect_validation_app` process-spawn tests across all four `--inspection-driver` states and `0o600` Unix domain socket sessions. |
 
-### Kiri Linux results (`ewestudios/ewe-platform-ci:latest`, `x86_64-unknown-linux-gnu`)
+### Mobile emitter build checks (`33d83928a`)
 
-All 271 of 271 Linux tests and `foundation_ui --no-default-features` pass with exit code `0` after fixing case-sensitive `design.json` sidecar discovery in `discovery.rs`.
+- Apple mobile operating system (iOS) Simulator `swiftc -typecheck` passes for `EweIOSObservations` `MobileControlTree` JavaScript Object Notation (JSON) emission and password redaction.
+- macOS `swiftc -typecheck` passes for the same Swift emitter sources.
+- `./gradlew :device-host:compileKotlin :device-host:standaloneJar` passes for Kotlin `device-host` `MobileControlTree` JSON emission and the `inspect-control-tree` Command-Line Interface (CLI).
 
-| Crate | Passing tests |
-| --- | --- |
-| `foundation_inspect` | 140 |
-| `foundation_browser` | 44 |
-| `foundation_ui` (`inspection-driver` + `web_inspection` contract + `--no-default-features` check) | 49 |
-| `foundation_ui_native` (`inspection_activation` + `inspection_driver_spec`) | 27 |
-| `foundation_mobile` (`inspection`) | 7 |
-| `foundation_wasm_jsruntime` | 4 |
+### Explicit remaining verification items
+
+- `visible_chrome_preserves_system_pointer_and_focus` in `backends/foundation_browser/tests/mac_pointer.rs` requires an external read-only guard executable (`EWE_MAC_POINTER_GUARD`) and a fresh `EWE_MAC_POINTER_PROOF` directory. It also requires an uninterrupted macOS desktop session with no physical pointer or focus movement.
+- `inspect_validation_app` is currently a headless Unix-socket binary. A visible GPUI desktop window mode waits for owner confirmation.
+- Live booted iOS Simulator (`XCTest`) and running Android emulator (`inspect-control-tree` over Android Debug Bridge (ADB)) runs are not part of this sweep. Compilation and typecheck pass on both platforms.
+- Story 12 (`12-in-process-mobile-observation-and-streaming`) implementation waits for owner confirmation of Story 12 features and data models.
+- Windows verification stays deferred because no Windows host is active.
 
 ## Current baseline (22 December 2026)
 
