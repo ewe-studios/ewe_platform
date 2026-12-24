@@ -107,3 +107,7 @@ Stories 01-11 gap closures and final verification sweep (385 Kiri Linux, 40 macO
 ## 25 · active
 
 All visible validation apps (Desktop GPUI, Web HTML, iOS/Android in-process Story 12) and Rust/Swift/Kotlin libraries verified and pushed to PR #2960.
+
+## 26 · active
+
+Live end-to-end verification completed across Desktop GPUI, Web Chromium, iOS Simulator (in-process Swift observer), and Android Emulator (device-host inspect-control-tree + lossless PNG).

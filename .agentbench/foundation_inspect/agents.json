@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 150,
+  "revision": 157,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1176,6 +1176,64 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "ios_live_sim_runner": {
+      "name": "ios_live_sim_runner",
+      "record": "workers/ios_live_sim_runner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build and launch an iOS validation app on the booted iPhone 18 Pro Simulator and verify live lossless PNG capture and MobileControlTree/InProcessWindowObserver.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "53a4cd36-9a73-4d16-be79-3c8c9bba5342",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "android_avd_and_live_runner": {
+      "name": "android_avd_and_live_runner",
+      "record": "workers/android_avd_and_live_runner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Install an ARM64 Android system image and AVD via android-cli, boot the Android emulator visibly, and verify live device-host inspect-control-tree and PNG capture.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "5ea7de19-1588-4d77-a2ad-06d40c8bdaf7",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1190,9 +1248,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 98,
-    "last_event": 49,
-    "reviewed_through": 49,
+    "sequence": 102,
+    "last_event": 51,
+    "reviewed_through": 51,
     "remaining_work": "none",
     "events": []
   },
@@ -1203,7 +1261,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 25,
+    "revision": 26,
     "resume_required": true,
     "pending": false,
     "history": [],
