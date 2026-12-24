@@ -13,14 +13,18 @@ use std::thread::{self, JoinHandle};
 
 use foundation_browser::{
     resolve_browser, AccessibilityLimits, AccessibilityNode, AccessibilityTree, Browser,
-    BrowserDriver, BrowserError, LaunchConfig, Page,
+    BrowserDriver, BrowserError, LaunchConfig, Page, ScreenshotLimits, ScreenshotMode,
 };
 use foundation_context::Ctx;
+use foundation_inspect::images::{
+    compute_ssim_structure, evaluate_comp_diff, CompDiffConfig, ImageLimits, PhaseGate, RgbaImage,
+};
 use foundation_inspect::shared::{
     evaluate, BodyCopy, CheckResult, Heading, RuleSettings, SeparatorLimit, Snapshot, Status,
     SNAPSHOT_VERSION,
 };
 use foundation_inspect::window::{Bounds, CoordinateSpace, Fact, Unavailable, WindowSource};
+use foundation_ui::inspection::web::{WebInspectionBackend, WebInspectionConfig};
 use foundation_ui::inspection::{
     in_process_session, serve_ndjson_session, ActionInput, ActionReceipt, ActionTarget,
     Capabilities, ControlAction, ControlHandle, ControlNode, ControlRole, ControlState,
@@ -37,6 +41,9 @@ use serde_json::json;
 
 const RULE_SKIPPED_HEADING: &str = "skipped-heading";
 const RULE_EM_DASH_OVERUSE: &str = "em-dash-overuse";
+const RULE_NESTED_CARDS: &str = "nested-cards";
+const RULE_BROKEN_IMAGE: &str = "broken-image";
+const RULE_TEXT_OCCLUSION: &str = "text-occlusion";
 const FIX_ISSUES_CONTROL: &str = "fix-issues";
 const SWITCH_MISSING_CONTROL: &str = "switch-missing-evidence";
 
@@ -599,7 +606,7 @@ fn observe_text_request(window_name: &str) -> ObservationRequest {
 async fn run_live_edit_and_replay_scenario<S: InspectionSession>(
     session: S,
     window_name: &str,
-    settings: RuleSettings,
+    settings: &RuleSettings,
 ) -> LiveSnapshotPair {
     let capabilities = session
         .capabilities()
@@ -624,8 +631,8 @@ async fn run_live_edit_and_replay_scenario<S: InspectionSession>(
         .observe(observe_text_request(window_name))
         .await
         .expect("initial observe should succeed");
-    let skipped_heading_a = evaluate(RULE_SKIPPED_HEADING, &snapshot_a, &settings);
-    let em_dash_a = evaluate(RULE_EM_DASH_OVERUSE, &snapshot_a, &settings);
+    let skipped_heading_a = evaluate(RULE_SKIPPED_HEADING, &snapshot_a, settings);
+    let em_dash_a = evaluate(RULE_EM_DASH_OVERUSE, &snapshot_a, settings);
     assert_eq!(skipped_heading_a.status, Status::Fail);
     assert_eq!(skipped_heading_a.findings.len(), 1);
     assert_eq!(em_dash_a.status, Status::Advisory);
@@ -650,8 +657,8 @@ async fn run_live_edit_and_replay_scenario<S: InspectionSession>(
         .observe(observe_text_request(window_name))
         .await
         .expect("post-edit observe should succeed");
-    let skipped_heading_b = evaluate(RULE_SKIPPED_HEADING, &snapshot_b, &settings);
-    let em_dash_b = evaluate(RULE_EM_DASH_OVERUSE, &snapshot_b, &settings);
+    let skipped_heading_b = evaluate(RULE_SKIPPED_HEADING, &snapshot_b, settings);
+    let em_dash_b = evaluate(RULE_EM_DASH_OVERUSE, &snapshot_b, settings);
     assert_eq!(skipped_heading_b.status, Status::Pass);
     assert_eq!(skipped_heading_b.findings.len(), 0);
     assert_eq!(em_dash_b.status, Status::Pass);
@@ -660,7 +667,7 @@ async fn run_live_edit_and_replay_scenario<S: InspectionSession>(
     session.close().await.expect("session close should succeed");
 
     let pair = LiveSnapshotPair {
-        settings,
+        settings: *settings,
         snapshot_a,
         skipped_heading_a,
         em_dash_a,
@@ -745,7 +752,7 @@ fn l2_in_process_and_ndjson_transport_run_live_edit_and_immutable_replay() {
     let in_process_pair = futures_lite::future::block_on(run_live_edit_and_replay_scenario(
         in_process_client,
         "validation",
-        settings,
+        &settings,
     ));
     runner_thread
         .join()
@@ -780,7 +787,7 @@ fn l2_in_process_and_ndjson_transport_run_live_edit_and_immutable_replay() {
     let external_pair = futures_lite::future::block_on(run_live_edit_and_replay_scenario(
         external_client,
         "validation",
-        settings,
+        &settings,
     ));
     server_thread
         .join()
@@ -1433,7 +1440,7 @@ fn live_chromium_validation_app_runs_discover_fail_fix_pass_and_replay() {
     let pair = futures_lite::future::block_on(run_live_edit_and_replay_scenario(
         session,
         "main",
-        RuleSettings::default(),
+        &RuleSettings::default(),
     ));
     runner_thread
         .join()
@@ -1442,4 +1449,331 @@ fn live_chromium_validation_app_runs_discover_fail_fix_pass_and_replay() {
     assert_eq!(pair.snapshot_a.surface, "browser");
     assert_eq!(pair.snapshot_b.surface, "browser");
     assert!(handler.is_disconnected());
+}
+
+fn decode_png_to_rgba(png_bytes: &[u8]) -> RgbaImage {
+    let decoded = image::load_from_memory(png_bytes)
+        .expect("captured screenshot bytes must decode as valid PNG")
+        .to_rgba8();
+    let (width, height) = decoded.dimensions();
+    RgbaImage::from_rgba(width, height, decoded.into_raw(), &ImageLimits::default())
+        .expect("decoded RGBA pixels must satisfy foundation_inspect image limits")
+}
+
+fn observe_full_web_request(window_name: &str) -> ObservationRequest {
+    ObservationRequest {
+        window_name: window_name.to_owned(),
+        rule_ids: vec![
+            RULE_SKIPPED_HEADING.to_owned(),
+            RULE_EM_DASH_OVERUSE.to_owned(),
+            RULE_NESTED_CARDS.to_owned(),
+            RULE_BROKEN_IMAGE.to_owned(),
+            RULE_TEXT_OCCLUSION.to_owned(),
+        ],
+        evidence_families: vec![
+            EvidenceFamily::TextAndOrder,
+            EvidenceFamily::Geometry,
+            EvidenceFamily::MotionAndEvents,
+        ],
+        capture_scope: None,
+        limits: DriverLimits::default(),
+        include_accessibility_tree: true,
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct SnapshotStreamRecord {
+    revision: u64,
+    stage: String,
+    screenshot: String,
+    snapshot: Snapshot,
+}
+
+fn assert_failing_web_rules(snapshot: &Snapshot, settings: &RuleSettings) {
+    assert_eq!(
+        evaluate(RULE_SKIPPED_HEADING, snapshot, settings).status,
+        Status::Fail
+    );
+    assert_eq!(
+        evaluate(RULE_EM_DASH_OVERUSE, snapshot, settings).status,
+        Status::Advisory
+    );
+    assert_eq!(
+        evaluate(RULE_NESTED_CARDS, snapshot, settings).status,
+        Status::Fail
+    );
+    assert_eq!(
+        evaluate(RULE_BROKEN_IMAGE, snapshot, settings).status,
+        Status::Fail
+    );
+    assert_eq!(
+        evaluate(RULE_TEXT_OCCLUSION, snapshot, settings).status,
+        Status::Fail
+    );
+}
+
+fn assert_passing_web_rules(snapshot: &Snapshot, settings: &RuleSettings) {
+    for rule in [
+        RULE_SKIPPED_HEADING,
+        RULE_EM_DASH_OVERUSE,
+        RULE_BROKEN_IMAGE,
+        RULE_NESTED_CARDS,
+        RULE_TEXT_OCCLUSION,
+    ] {
+        assert_eq!(
+            evaluate(rule, snapshot, settings).status,
+            Status::Pass,
+            "rule {rule} must pass after clicking #fix-issues"
+        );
+    }
+}
+
+async fn capture_and_record_stage(
+    backend: &WebInspectionBackend,
+    stream_file: &mut std::fs::File,
+    png_path: &std::path::Path,
+    stage: &str,
+    revision: ViewRevision,
+    snapshot: &Snapshot,
+) -> RgbaImage {
+    let capture = backend
+        .capture_screenshot(ScreenshotMode::Viewport, ScreenshotLimits::default())
+        .await
+        .expect("capture lossless viewport PNG screenshot");
+    std::fs::write(png_path, &capture.png_bytes).expect("write PNG screenshot artifact");
+    let rgba = decode_png_to_rgba(&capture.png_bytes);
+    assert_eq!(rgba.width, capture.width);
+    assert_eq!(rgba.height, capture.height);
+
+    let record = json!({
+        "revision": revision.value(),
+        "stage": stage,
+        "screenshot": png_path.display().to_string(),
+        "snapshot": snapshot,
+    });
+    writeln!(
+        stream_file,
+        "{}",
+        serde_json::to_string(&record).expect("serialize NDJSON stream record")
+    )
+    .expect("write NDJSON stream record");
+    rgba
+}
+
+struct VisibleWebArtifacts<'a> {
+    before_png: &'a std::path::Path,
+    after_png: &'a std::path::Path,
+    before_json: &'a std::path::Path,
+    stream_ndjson: &'a std::path::Path,
+}
+
+fn verify_visual_diff_stream_and_replay(
+    artifacts: &VisibleWebArtifacts<'_>,
+    before_rgba: &RgbaImage,
+    after_rgba: &RgbaImage,
+    before_snapshot: &Snapshot,
+    after_snapshot: &Snapshot,
+    settings: &RuleSettings,
+) {
+    assert_ne!(
+        before_rgba.pixels, after_rgba.pixels,
+        "clicking #fix-issues must change rendered screenshot pixels"
+    );
+    let comp_diff = evaluate_comp_diff(
+        "before_vs_after.png",
+        before_rgba,
+        after_rgba,
+        &CompDiffConfig::for_phase(PhaseGate::Hero),
+    );
+    let metrics = comp_diff
+        .images
+        .expect("comp-diff must produce visual metrics for valid screenshots");
+    assert!(
+        metrics.overall < 1.0,
+        "comp-diff overall score must detect visual change (got {})",
+        metrics.overall
+    );
+    let ssim_score = compute_ssim_structure(before_rgba, after_rgba, &ImageLimits::default())
+        .expect("SSIM computation must succeed for valid screenshots");
+    assert!(
+        ssim_score < 1.0,
+        "SSIM must detect real pixel change between before.png and after.png (got {ssim_score})"
+    );
+
+    let stream_text = std::fs::read_to_string(artifacts.stream_ndjson).expect("read stream.ndjson");
+    let stream_records: Vec<SnapshotStreamRecord> = stream_text
+        .lines()
+        .map(|line| {
+            serde_json::from_str::<SnapshotStreamRecord>(line)
+                .expect("every stream.ndjson line must parse as valid JSON")
+        })
+        .collect();
+    assert_eq!(stream_records.len(), 2);
+    assert_eq!(stream_records[0].stage, "before");
+    assert_eq!(stream_records[1].stage, "after");
+    assert_eq!(
+        stream_records[0].screenshot,
+        artifacts.before_png.display().to_string()
+    );
+    assert_eq!(
+        stream_records[1].screenshot,
+        artifacts.after_png.display().to_string()
+    );
+    assert!(stream_records[1].revision > stream_records[0].revision);
+    assert_eq!(&stream_records[0].snapshot, before_snapshot);
+    assert_eq!(&stream_records[1].snapshot, after_snapshot);
+
+    let replayed_before: Snapshot = serde_json::from_slice(
+        &std::fs::read(artifacts.before_json).expect("read persisted before_snapshot.json"),
+    )
+    .expect("deserialize persisted before_snapshot.json");
+    assert_eq!(&replayed_before, before_snapshot);
+    assert_failing_web_rules(&replayed_before, settings);
+}
+
+async fn run_visible_web_session<S: InspectionSession>(
+    session: S,
+    backend: &WebInspectionBackend,
+    artifacts: &VisibleWebArtifacts<'_>,
+    settings: &RuleSettings,
+) -> (Snapshot, Snapshot, RgbaImage, RgbaImage) {
+    let tree = session
+        .discover(Scope::window("main"))
+        .await
+        .expect("discover controls on visible web validation app");
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|node| node.author_name.as_deref() == Some(FIX_ISSUES_CONTROL)),
+        "visible web app must expose #fix-issues control"
+    );
+    assert!(
+        tree.nodes.iter().any(
+            |node| node.author_name.as_deref() == Some("secret-password") && node.redacted_value
+        ),
+        "password field must remain redacted in discovered control tree"
+    );
+
+    let before_snapshot = session
+        .observe(observe_full_web_request("main"))
+        .await
+        .expect("observe initial failing DOM snapshot");
+    assert_eq!(before_snapshot.surface, "browser");
+    assert_failing_web_rules(&before_snapshot, settings);
+
+    std::fs::write(
+        artifacts.before_json,
+        serde_json::to_vec_pretty(&before_snapshot).expect("serialize before_snapshot.json"),
+    )
+    .expect("write before_snapshot.json artifact");
+
+    let mut stream_file =
+        std::fs::File::create(artifacts.stream_ndjson).expect("create stream.ndjson artifact");
+    let before_rgba = capture_and_record_stage(
+        backend,
+        &mut stream_file,
+        artifacts.before_png,
+        "before",
+        tree.view_revision,
+        &before_snapshot,
+    )
+    .await;
+
+    let receipt = session
+        .perform(TargetedAction {
+            target: ActionTarget::Named {
+                window_name: "main".to_owned(),
+                author_name: FIX_ISSUES_CONTROL.to_owned(),
+            },
+            action: ActionInput::Click,
+            preserve_foreground: true,
+        })
+        .await
+        .expect("click #fix-issues through InspectionSession");
+    assert!(receipt.delivered_event_count > 0);
+    assert!(receipt.view_revision > tree.view_revision);
+
+    let after_snapshot = session
+        .observe(observe_full_web_request("main"))
+        .await
+        .expect("observe updated DOM snapshot after #fix-issues");
+    assert_passing_web_rules(&after_snapshot, settings);
+
+    let after_rgba = capture_and_record_stage(
+        backend,
+        &mut stream_file,
+        artifacts.after_png,
+        "after",
+        receipt.view_revision,
+        &after_snapshot,
+    )
+    .await;
+    stream_file.flush().expect("flush stream.ndjson");
+
+    session.close().await.expect("close inspection session");
+
+    (before_snapshot, after_snapshot, before_rgba, after_rgba)
+}
+
+#[test]
+fn live_chromium_visible_web_app_validates_dom_snapshot_images_comp_diff_and_file_stream() {
+    let launch_config = LaunchConfig::chromium()
+        .headless(!foundation_browser::web::is_headful())
+        .ctx(Ctx::host());
+
+    if resolve_browser(&launch_config).is_err() {
+        return;
+    }
+
+    let html_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("examples/inspect_validation/web/index.html")
+        .canonicalize()
+        .expect("visible web validation HTML file must exist");
+    let html_url = format!("file://{}", html_path.display());
+
+    let session_id = SessionId::new("live-visible-web-validation");
+    let config = WebInspectionConfig::new(session_id.clone(), "main");
+    let backend = WebInspectionBackend::launch(config, launch_config, Some(html_url))
+        .expect("WebInspectionBackend must launch Chromium on validation app");
+    let handler = Arc::new(SharedInspectionHandler::new(
+        session_id,
+        DriverLimits::default(),
+        backend,
+    ));
+
+    let (session, runner) = in_process_session(Arc::clone(&handler));
+    let runner_thread = thread::spawn(move || {
+        futures_lite::future::block_on(runner.run());
+    });
+
+    let temp_dir = tempfile::tempdir().expect("create temporary artifact directory");
+    let before_png = temp_dir.path().join("before.png");
+    let after_png = temp_dir.path().join("after.png");
+    let before_json = temp_dir.path().join("before_snapshot.json");
+    let stream_ndjson = temp_dir.path().join("stream.ndjson");
+    let artifacts = VisibleWebArtifacts {
+        before_png: &before_png,
+        after_png: &after_png,
+        before_json: &before_json,
+        stream_ndjson: &stream_ndjson,
+    };
+    let settings = RuleSettings::default();
+
+    let (before_snapshot, after_snapshot, before_rgba, after_rgba) = futures_lite::future::block_on(
+        run_visible_web_session(session, handler.backend(), &artifacts, &settings),
+    );
+
+    runner_thread
+        .join()
+        .expect("visible web validation runner thread must exit cleanly");
+    assert!(handler.is_disconnected());
+
+    verify_visual_diff_stream_and_replay(
+        &artifacts,
+        &before_rgba,
+        &after_rgba,
+        &before_snapshot,
+        &after_snapshot,
+        &settings,
+    );
 }

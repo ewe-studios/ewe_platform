@@ -12,8 +12,8 @@ use std::thread::{self, JoinHandle};
 
 use foundation_browser::{
     AccessibilityLimits, AccessibilityNode, AccessibilityState, AccessibilityTree, Browser,
-    BrowserDriver, BrowserError, BrowserScriptError, LaunchConfig, Page, Rect, SnapshotDom,
-    SnapshotDomLimits, SnapshotElement,
+    BrowserDriver, BrowserError, BrowserScriptError, LaunchConfig, Page, Rect, ScreenshotCapture,
+    ScreenshotLimits, ScreenshotMode, SnapshotDom, SnapshotDomLimits, SnapshotElement,
 };
 use foundation_inspect::shared::{
     composite_color_over, family_names_heavy_face, is_cjk_text, is_word_space_free_script,
@@ -504,6 +504,24 @@ impl WebInspectionBackend {
         reply_rx.await.unwrap_or(Err(DriverError::Disconnected))
     }
 
+    /// Capture a Portable Network Graphics (PNG) screenshot of the underlying page.
+    ///
+    /// # Errors
+    /// Returns [`DriverError::Disconnected`] after shutdown or a mapped browser error.
+    pub async fn capture_screenshot(
+        &self,
+        mode: ScreenshotMode,
+        limits: ScreenshotLimits,
+    ) -> Result<ScreenshotCapture, DriverError> {
+        let (reply_tx, reply_rx) = oneshot();
+        self.send_command(WebCommand::CaptureScreenshot {
+            mode,
+            limits,
+            reply: reply_tx,
+        })?;
+        reply_rx.await.unwrap_or(Err(DriverError::Disconnected))
+    }
+
     fn send_command(&self, command: WebCommand) -> Result<(), DriverError> {
         let guard = self
             .sender
@@ -656,6 +674,11 @@ enum WebCommand {
         expression: String,
         reply: OneshotSender<Result<Value, DriverError>>,
     },
+    CaptureScreenshot {
+        mode: ScreenshotMode,
+        limits: ScreenshotLimits,
+        reply: OneshotSender<Result<ScreenshotCapture, DriverError>>,
+    },
     Discover {
         scope: Scope,
         reply: OneshotSender<Result<ControlTree, DriverError>>,
@@ -724,6 +747,16 @@ fn run_browser_worker(
             }
             WebCommand::Eval { expression, reply } => {
                 reply.send(page.eval(&expression).map_err(map_browser_error));
+            }
+            WebCommand::CaptureScreenshot {
+                mode,
+                limits,
+                reply,
+            } => {
+                reply.send(
+                    page.capture_screenshot_mode(&mode, &limits)
+                        .map_err(map_browser_error),
+                );
             }
             WebCommand::Discover { scope, reply } => {
                 reply.send(handle_discover(&page, config, revision, &scope));

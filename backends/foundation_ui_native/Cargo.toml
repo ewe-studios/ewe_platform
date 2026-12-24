@@ -121,7 +121,7 @@ futures-lite.workspace = true
 foundation_core = { workspace = true, features = ["test-clock"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dev-dependencies]
-foundation_ui = { workspace = true, features = ["components"] }
+foundation_ui = { workspace = true, features = ["components", "web-inspection"] }
 
 [[bin]]
 name = "uniffi-bindgen"

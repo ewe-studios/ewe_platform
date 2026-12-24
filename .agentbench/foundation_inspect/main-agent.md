@@ -103,3 +103,7 @@ Completed all Stories 02-11 implementations, all 62/62 catalog rules, all four s
 ## 24 · active
 
 Stories 01-11 gap closures and final verification sweep (385 Kiri Linux, 40 macOS, wasm-bundle check) passed and pushed to PR #2960. Story 12 specification drafted and pushed. Awaiting owner confirmation on visible GPUI window mode for inspect_validation_app and Story 12 features/data models.
+
+## 25 · active
+
+All visible validation apps (Desktop GPUI, Web HTML, iOS/Android in-process Story 12) and Rust/Swift/Kotlin libraries verified and pushed to PR #2960.

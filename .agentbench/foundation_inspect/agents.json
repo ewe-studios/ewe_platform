@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 148,
+  "revision": 150,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -1067,9 +1067,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Add a real visible GPUI desktop window mode (--window / --headful) to inspect_validation_app wired to --inspection-driver and live findings, keeping all macOS and Kiri Linux headless tests green.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1190,36 +1190,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 97,
-    "last_event": 48,
-    "reviewed_through": 45,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 46,
-        "name": "story12_ios_android_inprocess",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story12_ios_android_inprocess.md",
-        "outcome": "iOS Simulator swiftc -typecheck PASS; macOS swiftc -typecheck PASS; ./gradlew :device-host:compileKotlin :device-host:standaloneJar BUILD SUCCESSFUL; kotlinc InProcessAndroidWindowObserver.kt against android.jar PASS",
-        "revision": 1
-      },
-      {
-        "number": 47,
-        "name": "web_visible_validation_app",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/web_visible_validation_app.md",
-        "outcome": "PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_ui_native --features inspection-driver --test validation_app 6/6 PASS; clippy -D warnings PASS; rustfmt --check PASS",
-        "revision": 1
-      },
-      {
-        "number": 48,
-        "name": "story12_rust_and_adapters",
-        "status": "completed",
-        "record": ".agentbench/foundation_inspect/workers/story12_rust_and_adapters.md",
-        "outcome": "macOS and Kiri Linux x86_64 foundation_mobile --features inspection 12/12 PASS (5 in_process_capture_spec + 7 inspection_tests); clippy -D warnings PASS; cargo fmt --check PASS",
-        "revision": 1
-      }
-    ]
+    "sequence": 98,
+    "last_event": 49,
+    "reviewed_through": 49,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1228,7 +1203,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 24,
+    "revision": 25,
     "resume_required": true,
     "pending": false,
     "history": [],
