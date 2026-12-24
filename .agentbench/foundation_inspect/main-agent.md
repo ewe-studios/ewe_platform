@@ -87,3 +87,7 @@ All 62/62 catalog rules are now implemented and verified (115 foundation_inspect
 ## 20 · active
 
 Story 10 image engine committed. Running final Kiri Linux verification sweep across all five crates.
+
+## 21 · active
+
+All planned Stories 02-11 foundation units, 62/62 catalog rules, Story 10 image engine, Story 11 platform behavior, and macOS plus Kiri Linux (198/198) verification are complete and pushed on foundation_inspect.

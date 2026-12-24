@@ -6,27 +6,31 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## macOS and Kiri Linux verification (24 December 2026)
 
-This run verifies the `foundation_inspect` branch through commit `7b78d18a8` on macOS, and through commit `20a840c40` on Kiri Linux (`x86_64-unknown-linux-gnu`) using image `ewestudios/ewe-platform-ci:latest`.
+This run verifies the `foundation_inspect` branch through commit `0c6bff56a` on both macOS and Kiri Linux (`x86_64-unknown-linux-gnu`) using image `ewestudios/ewe-platform-ci:latest`.
 
 ### macOS results
 
 | Crate or suite | Passing tests | Scope |
 | --- | --- | --- |
-| `foundation_inspect` | 115 | Source capture, text, typography, geometry, paint, motion, and token rules (`all_62_catalog_rules_are_registered_in_evaluate`), acceptance, and window contract tests. |
-| `foundation_ui` | 23 unit/integration + 7 live Chromium `web_inspection` | Shared driver contracts, `SharedInspectionHandler`, `SnapshotDom` to `Snapshot` bridge, and live browser web inspection. |
+| `foundation_inspect` | 124 | Source capture, all 62 catalog rules (`all_62_catalog_rules_are_registered_in_evaluate`), Story 10 `image_engine` (9), acceptance, and window contract tests. |
+| `foundation_ui` | 23 unit/integration + 7 live Chromium `web_inspection` | Shared driver contracts, `SharedInspectionHandler`, `SnapshotDom` to `Snapshot` bridge, Story 11 platform behavior, and live browser web inspection. |
 | `foundation_browser` | 37 unit/integration + 4 live Chromium `screenshots` + live Chromium `accessibility`, `snapshot_dom`, and `overlay_scan` | Browser transport, Story 10 screenshot modes, Content Security Policy (CSP)-safe Document Object Model (DOM) snapshots, and overlay scanning. |
-| `foundation_mobile` | 7 | Story 11 platform behavior, region mapping, and mobile report adapters. |
+| `foundation_mobile` | 7 | Mobile control-tree reports, sensitive-field redaction, and device inspection helpers. |
 | `foundation_ui_native` | 5 live Chromium `validation_app` + 6 `ios_simulator_tests` + 6 `inspection_activation` | Live validation application harness, Apple mobile operating system (iOS) simulator tests, and GPUI inspection activation. |
+| `foundation_wasm_jsruntime` | 4 | Embedded inspection tool modules and bundle verification. |
 
-### Kiri Linux results (`ewestudios/ewe-platform-ci:latest`)
+### Kiri Linux results (`ewestudios/ewe-platform-ci:latest` at `0c6bff56a`)
 
-All 44 of 44 tests pass on `x86_64-unknown-linux-gnu`.
+All 198 of 198 tests and `foundation_ui --no-default-features` pass on `x86_64-unknown-linux-gnu` with exit code `0`.
 
 | Crate | Passing tests |
 | --- | --- |
-| `foundation_browser` | 34 |
-| `foundation_mobile` | 7 |
-| `foundation_ui_native` | 3 |
+| `foundation_inspect` | 124 |
+| `foundation_browser` | 37 |
+| `foundation_ui` (`inspection-driver` + `--no-default-features` check) | 23 |
+| `foundation_mobile` (`inspection`) | 7 |
+| `foundation_wasm_jsruntime` | 4 |
+| `foundation_ui_native` (`inspection_activation`) | 3 |
 
 ## Current baseline (22 December 2026)
 

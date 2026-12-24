@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 101,
+  "revision": 104,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -724,6 +724,28 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "final_kiri_sweep": {
+      "name": "final_kiri_sweep",
+      "record": "workers/final_kiri_sweep.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run final Kiri Linux x86_64-unknown-linux-gnu verification sweep across all 6 crates at commit 0c6bff56a.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "2d9b0f84-d08f-4f2a-87bb-f6d7af133750",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -738,10 +760,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 62,
-    "last_event": 31,
-    "reviewed_through": 31,
-    "remaining_work": "ready",
+    "sequence": 64,
+    "last_event": 32,
+    "reviewed_through": 32,
+    "remaining_work": "none",
     "events": []
   },
   "main_agent": {
@@ -751,7 +773,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_inspect.",
     "status": "active",
-    "revision": 20,
+    "revision": 21,
     "resume_required": true,
     "pending": false,
     "history": [],

@@ -21,7 +21,8 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
   - Story 07 lands 17 paint and contrast rules with `Snapshot::default()` (`c1213d7a1`).
   - The `SnapshotDom` to `Snapshot` bridge lands in `foundation_ui::inspection::web` (`d5855dd6f`). All 7 of 7 live headless Chromium tests pass.
   - Stories 08 and 09 land 7 motion and event rules, `DESIGN.md` and sidecar discovery, and 4 design-system token rules (`7b78d18a8`). All 62 of 62 catalog rules are implemented in Rust, and all 115 of 115 `foundation_inspect` tests pass.
-  - Kiri Linux (`x86_64-unknown-linux-gnu`) verification passes 44 of 44 tests across `foundation_browser` (34), `foundation_mobile` (7), and `foundation_ui_native` (3) at commit `20a840c40`.
+  - Story 10 pure-Rust image engine, visual metrics, `comp-diff`, hero/source-pixels checks, and font lettering fingerprinting land in `foundation_inspect` (`0c6bff56a`, 124 of 124 `foundation_inspect` tests pass).
+  - Final Kiri Linux (`x86_64-unknown-linux-gnu`) verification sweep at commit `0c6bff56a` passes 198 of 198 tests across all 6 crates (`foundation_inspect` 124, `foundation_browser` 37, `foundation_ui` 23 + `--no-default-features` check, `foundation_mobile` 7, `foundation_wasm_jsruntime` 4, `foundation_ui_native` 3).
 - Closed issues confirmed on `master`:
   - `#1878`: `Cargo.toml` pins the desktop rendering library GPUI to version `0.3.0`.
   - `#1879`, `#1885`, `#2155`, `#2158`, `#2165`, `#2205`, and `#2206` are closed.
