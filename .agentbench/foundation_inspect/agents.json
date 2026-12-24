@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 122,
+  "revision": 126,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -863,9 +863,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Add live CDP script-error recording, nested-cards, and live hit-test text-occlusion collectors in foundation_browser and foundation_ui::inspection::web.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_inspect",
@@ -944,6 +944,35 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "mobile_screen_streaming_research": {
+      "name": "mobile_screen_streaming_research",
+      "record": "workers/mobile_screen_streaming_research.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Research iOS and Android live screen streaming, screenshot capture, and accessibility tools to pair with MobileControlTree JSON emitters.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "12b73968-0eb0-425f-84f8-f921b15023a4",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -958,8 +987,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 80,
-    "last_event": 39,
+    "sequence": 83,
+    "last_event": 41,
     "reviewed_through": 37,
     "remaining_work": "unknown",
     "events": [
@@ -977,6 +1006,22 @@
         "status": "completed",
         "record": ".agentbench/foundation_inspect/workers/mobile_swift_kotlin_tree.md",
         "outcome": "iOS Simulator swiftc -typecheck passed; macOS host swiftc -typecheck passed; ./gradlew :device-host:compileKotlin :device-host:standaloneJar BUILD SUCCESSFUL",
+        "revision": 1
+      },
+      {
+        "number": 40,
+        "name": "mobile_screen_streaming_research",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/mobile_screen_streaming_research.md",
+        "outcome": "Surveyed mobile/ios, mobile/android/device-host, foundation_mobile, and native iOS/Android APIs; produced comparison matrix and trade-offs for owner review.",
+        "revision": 1
+      },
+      {
+        "number": 41,
+        "name": "live_browser_deep_collectors",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/live_browser_deep_collectors.md",
+        "outcome": "cargo test -p foundation_browser PASS; PRIMAL_TEST_HEADFUL=0 cargo test -p foundation_ui --features web-inspection --test web_inspection 11/11 PASS; clippy -D warnings and cargo fmt --check PASS",
         "revision": 1
       }
     ]

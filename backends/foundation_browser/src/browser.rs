@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::backend::Backend;
@@ -104,6 +104,19 @@ pub struct ImageObservation {
     pub filter: String,
     /// An optional eight-pixel-square color and alpha sample in row order.
     pub pixels: Option<Vec<u8>>,
+}
+
+/// One uncaught JavaScript error captured from a live browser page.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct BrowserScriptError {
+    /// Exception or error message text.
+    pub message: String,
+    /// Optional script source Uniform Resource Locator (URL).
+    pub source_url: Option<String>,
+    /// Optional one-based source line number.
+    pub line: Option<u32>,
+    /// Optional one-based source column number.
+    pub column: Option<u32>,
 }
 
 /// One request sent by the observed page.
@@ -445,6 +458,14 @@ impl Page<'_> {
     /// Returns a protocol error or an unsupported-operation error.
     pub fn record_requests(&self) -> Result<RequestRecording<'_>> {
         self.backend.record_requests()
+    }
+
+    /// Return uncaught JavaScript errors captured on this page since the last navigation.
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn script_errors(&self) -> Result<Vec<BrowserScriptError>> {
+        self.backend.script_errors()
     }
 
     /// Run a fixture script before application scripts in each new document on this page.

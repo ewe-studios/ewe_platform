@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use foundation_browser::{
-    resolve_browser, AccessibilityNode, AccessibilityState, AccessibilityTree, LaunchConfig, Rect,
-    SnapshotDom, SnapshotElement, SnapshotElementMetrics, SnapshotMediaData,
+    resolve_browser, AccessibilityNode, AccessibilityState, AccessibilityTree, BrowserScriptError,
+    LaunchConfig, Rect, SnapshotDom, SnapshotElement, SnapshotElementMetrics, SnapshotMediaData,
 };
 use foundation_context::Ctx;
 use foundation_inspect::shared::{
@@ -13,8 +13,8 @@ use foundation_inspect::shared::{
 };
 use foundation_inspect::window::{Bounds, CoordinateSpace, Fact, Unavailable, WindowSource};
 use foundation_ui::inspection::web::{
-    attach_design_record, convert_accessibility_tree, map_aria_role, snapshot_from_dom,
-    WebInspectionBackend, WebInspectionConfig,
+    attach_design_record, attach_script_errors, convert_accessibility_tree, map_aria_role,
+    snapshot_from_dom, WebInspectionBackend, WebInspectionConfig,
 };
 use foundation_ui::inspection::{
     in_process_session, ActionInput, ActionTarget, ControlAction, ControlHandle, ControlRole,
@@ -1157,6 +1157,183 @@ fn live_chromium_snapshot_dom_evaluates_paint_motion_and_design_tokens() {
             assert_eq!(
                 evaluate("design-system-color", &snapshot, &settings).status,
                 Status::Advisory
+            );
+
+            session.close().await.expect("close web inspection session");
+        };
+
+        futures_lite::future::zip(runner.run(), client_future).await;
+    });
+}
+
+#[test]
+fn snapshot_from_dom_extracts_nested_cards_and_attaches_script_errors() {
+    let mut body = dom_element(1, "body", None, "");
+    body.child_ids = vec![2];
+    body.styles = styles_map(&[("backgroundColor", "rgb(255, 255, 255)")]);
+
+    let mut outer_card = dom_element(2, "div", Some(1), "");
+    outer_card
+        .attributes
+        .push(("id".to_owned(), "outer-card".to_owned()));
+    outer_card.child_ids = vec![3];
+    outer_card.rect = Some(rect(24.0, 24.0, 420.0, 200.0));
+    outer_card.styles = styles_map(&[
+        ("backgroundColor", "rgb(248, 250, 252)"),
+        ("borderTopWidth", "1px"),
+        ("borderRightWidth", "1px"),
+        ("borderBottomWidth", "1px"),
+        ("borderLeftWidth", "1px"),
+        ("borderTopStyle", "solid"),
+        ("borderRightStyle", "solid"),
+        ("borderBottomStyle", "solid"),
+        ("borderLeftStyle", "solid"),
+        ("borderTopColor", "rgb(203, 213, 225)"),
+        ("borderRightColor", "rgb(203, 213, 225)"),
+        ("borderBottomColor", "rgb(203, 213, 225)"),
+        ("borderLeftColor", "rgb(203, 213, 225)"),
+        ("borderRadius", "12px"),
+        ("boxShadow", "rgba(0, 0, 0, 0.12) 0px 2px 8px 0px"),
+    ]);
+
+    let mut inner_card = dom_element(
+        3,
+        "div",
+        Some(2),
+        "Inner card content that exceeds ten characters.",
+    );
+    inner_card
+        .attributes
+        .push(("id".to_owned(), "inner-card".to_owned()));
+    inner_card.rect = Some(rect(40.0, 48.0, 340.0, 96.0));
+    inner_card.styles = styles_map(&[
+        ("backgroundColor", "rgb(255, 255, 255)"),
+        ("borderTopWidth", "1px"),
+        ("borderRightWidth", "1px"),
+        ("borderBottomWidth", "1px"),
+        ("borderLeftWidth", "1px"),
+        ("borderTopStyle", "solid"),
+        ("borderRightStyle", "solid"),
+        ("borderBottomStyle", "solid"),
+        ("borderLeftStyle", "solid"),
+        ("borderTopColor", "rgb(148, 163, 184)"),
+        ("borderRightColor", "rgb(148, 163, 184)"),
+        ("borderBottomColor", "rgb(148, 163, 184)"),
+        ("borderLeftColor", "rgb(148, 163, 184)"),
+        ("borderRadius", "10px"),
+        ("boxShadow", "rgba(0, 0, 0, 0.1) 0px 1px 4px 0px"),
+    ]);
+
+    let dom = SnapshotDom {
+        version: 1,
+        hostname: "example.test".to_owned(),
+        inner_width: 1280.0,
+        inner_height: 800.0,
+        body_id: Some(1),
+        elements: vec![body, outer_card, inner_card],
+        truncated: false,
+        ..SnapshotDom::default()
+    };
+
+    let mut snapshot = snapshot_from_dom(&dom, "main");
+    attach_script_errors(
+        &mut snapshot,
+        &[BrowserScriptError {
+            message: "ReferenceError: missingSymbol is not defined".to_owned(),
+            source_url: Some("https://example.test/app.js".to_owned()),
+            line: Some(12),
+            column: Some(5),
+        }],
+    );
+
+    let settings = RuleSettings::default();
+    assert_eq!(
+        evaluate("nested-cards", &snapshot, &settings).status,
+        Status::Fail
+    );
+    assert_eq!(
+        evaluate("script-error", &snapshot, &settings).status,
+        Status::Fail
+    );
+}
+
+#[test]
+fn live_chromium_evaluates_script_error_nested_cards_and_text_occlusion() {
+    let launch_config = LaunchConfig::chromium()
+        .headless(!foundation_browser::web::is_headful())
+        .ctx(Ctx::host());
+
+    if resolve_browser(&launch_config).is_err() {
+        return;
+    }
+
+    let html_url = "data:text/html;charset=utf-8,\
+        <!doctype html><html><head><style>\
+        body { margin: 24px; background: %23ffffff; font-family: sans-serif; }\
+        %23outer-card { width: 420px; padding: 16px; background: %23f8fafc; border: 1px solid %23cbd5e1; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }\
+        %23inner-card { width: 340px; padding: 14px; background: %23ffffff; border: 1px solid %2394a3b8; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }\
+        %23occlude-stage { position: relative; margin-top: 24px; width: 360px; height: 80px; }\
+        %23covered-text { margin: 0; padding: 12px; font-size: 16px; color: %23111111; }\
+        %23opaque-cover { position: absolute; inset: 0; background: %231e293b; z-index: 10; }\
+        </style></head>\
+        <body>\
+        <div id='outer-card'><div id='inner-card'>Nested inner card content for layout check.</div></div>\
+        <div id='occlude-stage'>\
+          <p id='covered-text'>This paragraph text is covered by an opaque overlay box.</p>\
+          <div id='opaque-cover'></div>\
+        </div>\
+        <script>throw new Error('intentional live uncaught error');</script>\
+        </body></html>";
+
+    let session_id = SessionId::new("live-deep-collectors");
+    let config = WebInspectionConfig::new(session_id.clone(), "main");
+    let backend = WebInspectionBackend::launch(config, launch_config, Some(html_url.to_owned()))
+        .expect("launch web inspection backend");
+    let handler = Arc::new(SharedInspectionHandler::new(
+        session_id,
+        DriverLimits::default(),
+        backend,
+    ));
+    let (session, runner) = in_process_session(Arc::clone(&handler));
+
+    futures_lite::future::block_on(async {
+        let client_future = async {
+            let snapshot = session
+                .observe(ObservationRequest {
+                    window_name: "main".to_owned(),
+                    rule_ids: Vec::new(),
+                    evidence_families: vec![
+                        EvidenceFamily::Geometry,
+                        EvidenceFamily::MotionAndEvents,
+                    ],
+                    capture_scope: None,
+                    limits: DriverLimits::default(),
+                    include_accessibility_tree: false,
+                })
+                .await
+                .expect("observe deep live web snapshot");
+
+            let settings = RuleSettings::default();
+
+            let script_error_check = evaluate("script-error", &snapshot, &settings);
+            assert_eq!(
+                script_error_check.status,
+                Status::Fail,
+                "expected script-error Fail, got: {script_error_check:?}"
+            );
+
+            let nested_cards_check = evaluate("nested-cards", &snapshot, &settings);
+            assert_eq!(
+                nested_cards_check.status,
+                Status::Fail,
+                "expected nested-cards Fail, got: {nested_cards_check:?}"
+            );
+
+            let text_occlusion_check = evaluate("text-occlusion", &snapshot, &settings);
+            assert_eq!(
+                text_occlusion_check.status,
+                Status::Fail,
+                "expected text-occlusion Fail, got: {text_occlusion_check:?}"
             );
 
             session.close().await.expect("close web inspection session");

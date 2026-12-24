@@ -12,20 +12,22 @@ use std::thread::{self, JoinHandle};
 
 use foundation_browser::{
     AccessibilityLimits, AccessibilityNode, AccessibilityState, AccessibilityTree, Browser,
-    BrowserDriver, BrowserError, LaunchConfig, Page, SnapshotDom, SnapshotDomLimits,
-    SnapshotElement,
+    BrowserDriver, BrowserError, BrowserScriptError, LaunchConfig, Page, Rect, SnapshotDom,
+    SnapshotDomLimits, SnapshotElement,
 };
 use foundation_inspect::shared::{
     composite_color_over, family_names_heavy_face, is_cjk_text, is_word_space_free_script,
     parse_css_color, primary_font_from_stack, relative_luminance, resolve_serif, BodyCopy,
-    BorderAccentBox, CasingSample, ClipContourSample, ColorTokenSample, DesignSystemObservation,
-    DesignSystemRecord, DisplayHeadlineRecord, FinePrintTier, FontSizeTokenSample,
-    FontStackObservation, FontStackSummary, FontTokenSample, GeometryObservation, GradientTextDecl,
-    HardOffsetShadowSample, Heading, ImageSourceCandidate, JustificationSample, LeadingExemption,
-    LeadingSample, MicroTextSample, MotionObservation, MotionSample, PageViewportOverflow,
-    PaintObservation, ProseEdgeSpan, RadiusTokenSample, RepeatingGradientSample,
-    RevealVisibilityTally, RgbaColor, RoleSizeSample, RootCreamSample, Snapshot, SpacingSampleSet,
-    TextContrastSample, TrackingSample, TypographyObservation, UiTextRole, SNAPSHOT_VERSION,
+    BorderAccentBox, BoxRect, CasingSample, ClipContourSample, ColorTokenSample,
+    DesignSystemObservation, DesignSystemRecord, DisplayHeadlineRecord, FinePrintTier,
+    FontSizeTokenSample, FontStackObservation, FontStackSummary, FontTokenSample,
+    GeometryObservation, GradientTextDecl, HardOffsetShadowSample, Heading, HitOcclusionProbe,
+    ImageSourceCandidate, JustificationSample, LeadingExemption, LeadingSample, MicroTextSample,
+    MotionObservation, MotionSample, NestedCardCandidate, OccluderKind, OcclusionShape,
+    PageScriptErrorEvent, PageViewportOverflow, PaintObservation, ProseEdgeSpan, RadiusTokenSample,
+    RepeatingGradientSample, RevealVisibilityTally, RgbaColor, RoleSizeSample, RootCreamSample,
+    Snapshot, SpacingSampleSet, TextContrastSample, TrackingSample, TypographyObservation,
+    UiTextRole, SNAPSHOT_VERSION,
 };
 use foundation_inspect::window::{Bounds, CoordinateSpace, Fact, Unavailable, WindowSource};
 use serde_json::{json, Value};
@@ -50,6 +52,10 @@ pub struct WebInspectionConfig {
     pub driver_limits: DriverLimits,
     /// Whether this session permits foreground window activation.
     pub supports_foreground_activation: bool,
+    /// Maximum number of live hit-test probes run per observation for text occlusion.
+    ///
+    /// Default: `32` (matches bounded per-pass hit-test probing in browser audits).
+    pub max_occlusion_probes: usize,
 }
 
 impl WebInspectionConfig {
@@ -62,6 +68,7 @@ impl WebInspectionConfig {
             accessibility_limits: AccessibilityLimits::default(),
             driver_limits: DriverLimits::default(),
             supports_foreground_activation: false,
+            max_occlusion_probes: 32,
         }
     }
 
@@ -86,6 +93,13 @@ impl WebInspectionConfig {
     #[must_use]
     pub const fn with_foreground_activation(mut self, allowed: bool) -> Self {
         self.supports_foreground_activation = allowed;
+        self
+    }
+
+    /// Override the maximum number of live text-occlusion hit-test probes per observation.
+    #[must_use]
+    pub const fn with_max_occlusion_probes(mut self, max_occlusion_probes: usize) -> Self {
+        self.max_occlusion_probes = max_occlusion_probes;
         self
     }
 }
@@ -906,6 +920,33 @@ pub fn attach_design_record(snapshot: &mut Snapshot, record: DesignSystemRecord)
     observation.record = Some(record);
 }
 
+/// Attach captured live browser script errors to a [`Snapshot`].
+///
+/// Creates an empty [`MotionObservation`] when the snapshot has none.
+pub fn attach_script_errors(snapshot: &mut Snapshot, errors: &[BrowserScriptError]) {
+    let observation = snapshot
+        .motion
+        .get_or_insert_with(|| Box::new(MotionObservation::default()));
+    let events = errors
+        .iter()
+        .map(|error| {
+            let source = error
+                .source_url
+                .as_ref()
+                .map(|url| match (error.line, error.column) {
+                    (Some(line), Some(column)) => format!("at {url}:{line}:{column}"),
+                    (Some(line), None) => format!("at {url}:{line}"),
+                    _ => format!("at {url}"),
+                });
+            PageScriptErrorEvent {
+                message: error.message.clone(),
+                source,
+            }
+        })
+        .collect();
+    observation.script_errors = Some(events);
+}
+
 /// Convert a captured [`SnapshotDom`] into a shared [`Snapshot`] for rule evaluation.
 ///
 /// This function extracts visible headings, body copy, typography, geometry, paint,
@@ -1386,6 +1427,7 @@ fn extract_geometry(
         }
     }
 
+    let nested_cards = extract_nested_cards(dom, by_id);
     let page_overflow = detect_page_overflow(dom, by_id);
     let spacing_samples = (!spacing_values.is_empty()).then(|| SpacingSampleSet {
         target_path: dom.hostname.clone(),
@@ -1397,12 +1439,365 @@ fn extract_geometry(
         viewport_width_px,
         viewport_height_px,
         scroll_y_px,
+        nested_cards: Some(nested_cards),
         prose_edges: Some(prose_edges),
         page_overflow,
         spacing_samples,
         truncated_reason,
         ..GeometryObservation::default()
     }
+}
+
+fn extract_nested_cards(
+    dom: &SnapshotDom,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> Vec<NestedCardCandidate> {
+    let mut entries: Vec<(u32, NestedCardCandidate)> = Vec::new();
+
+    for element in &dom.elements {
+        if let Some(candidate) = build_nested_card_candidate(element, dom, by_id) {
+            entries.push((element.id, candidate));
+        }
+    }
+
+    // Mark outer nested cards that wrap another candidate so only innermost cards flag.
+    let candidate_ids: Vec<u32> = entries.iter().map(|(id, _)| *id).collect();
+    for (id, candidate) in &mut entries {
+        let wraps_inner = candidate_ids
+            .iter()
+            .any(|&other_id| other_id != *id && is_ancestor_id(*id, other_id, by_id));
+        if wraps_inner {
+            candidate.holds_flagged_inner_card = true;
+        }
+    }
+
+    entries
+        .into_iter()
+        .map(|(_, candidate)| candidate)
+        .collect()
+}
+
+fn build_nested_card_candidate(
+    element: &SnapshotElement,
+    dom: &SnapshotDom,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> Option<NestedCardCandidate> {
+    if is_non_text_tag(&element.tag)
+        || !is_element_visible(element, by_id)
+        || is_in_mockup(element, by_id)
+    {
+        return None;
+    }
+    let tag = element.tag.to_ascii_lowercase();
+    if matches!(tag.as_str(), "html" | "body" | "main") {
+        return None;
+    }
+
+    let ancestor = nearest_card_like_ancestor(element, by_id)?;
+    let (border_widths_px, border_colors) = read_border_sides(element);
+    let corner_radii_px =
+        style_value(element, "borderRadius", "border-radius").and_then(parse_corner_radii);
+    let has_rounded_style =
+        corner_radii_px.is_some_and(|radii| radii.iter().any(|&radius| radius > 0.0));
+    let shadow_count =
+        style_value(element, "boxShadow", "box-shadow").map_or(0, count_box_shadow_layers);
+    let has_four_sided_border = border_widths_px.iter().all(|&width| width >= 0.5);
+    let own_bg = style_value(element, "backgroundColor", "background-color")
+        .and_then(parse_css_color)
+        .filter(|color| color.alpha_or_one() > 0.0);
+    let has_background_image = style_value(element, "backgroundImage", "background-image")
+        .is_some_and(|raw| !is_none_keyword(raw));
+
+    let has_visible_border = border_widths_px.iter().any(|&width| width >= 0.5);
+    if shadow_count == 0 && (!has_rounded_style || !has_visible_border) {
+        return None;
+    }
+
+    let parent_bg = element
+        .parent_id
+        .and_then(|parent_id| by_id.get(&parent_id).copied())
+        .map_or_else(
+            || RgbaColor::rgb(255.0, 255.0, 255.0),
+            |parent| resolve_effective_background(parent, by_id),
+        );
+    let fill_channel_delta = own_bg.map(|bg| {
+        let composited = composite_color_over(bg, parent_bg);
+        max_rgb_delta(composited, parent_bg)
+    });
+    let border_channel_delta = border_colors
+        .iter()
+        .zip(border_widths_px.iter())
+        .filter(|(_, &width)| width >= 0.5)
+        .filter_map(|(color, _)| *color)
+        .map(|color| max_rgb_delta(composite_color_over(color, parent_bg), parent_bg))
+        .reduce(f64::max);
+
+    let position = style_value(element, "position", "position").unwrap_or("static");
+    let display = style_value(element, "display", "display").unwrap_or("block");
+    let text_utf16_len = utf16_len(&collect_visible_text(element, by_id));
+    let bounds_px = element.rect.map(|rect| BoxRect {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+    });
+
+    Some(NestedCardCandidate {
+        tag_name: tag,
+        selector: Some(element_selector(element)),
+        outer_panel_id: Some(element_selector(ancestor)),
+        bounds_px,
+        corner_radii_px,
+        border_widths_px,
+        shadow_count,
+        text_utf16_len,
+        has_four_sided_border,
+        has_rounded_style,
+        has_background_fill: own_bg.is_some(),
+        has_background_image,
+        surface_rgba: Some(rgba_to_u8(parent_bg)),
+        text_sanity_ok: true,
+        fill_channel_delta,
+        border_channel_delta,
+        has_card_like_ancestor: true,
+        ancestor_is_page_frame: is_page_frame_ancestor(ancestor, dom),
+        ancestor_is_dialog_card: is_dialog_or_popover(ancestor),
+        is_positioned: position.eq_ignore_ascii_case("absolute")
+            || position.eq_ignore_ascii_case("fixed"),
+        is_popover_or_overlay: is_dialog_or_popover(element),
+        is_excluded_box_kind: display.eq_ignore_ascii_case("inline")
+            || display.eq_ignore_ascii_case("contents"),
+        painted_at_capture: true,
+        ..NestedCardCandidate::default()
+    })
+}
+
+fn nearest_card_like_ancestor<'a>(
+    element: &SnapshotElement,
+    by_id: &HashMap<u32, &'a SnapshotElement>,
+) -> Option<&'a SnapshotElement> {
+    let mut current = element
+        .parent_id
+        .and_then(|parent_id| by_id.get(&parent_id).copied());
+    let mut steps = 0usize;
+    let max_steps = by_id.len().saturating_add(1);
+
+    while let Some(node) = current {
+        if steps > max_steps {
+            return None;
+        }
+        steps += 1;
+        let tag = node.tag.to_ascii_lowercase();
+        if matches!(tag.as_str(), "html" | "body") {
+            return None;
+        }
+        if is_card_like_container(node) {
+            return Some(node);
+        }
+        current = node
+            .parent_id
+            .and_then(|parent_id| by_id.get(&parent_id).copied());
+    }
+    None
+}
+
+fn is_card_like_container(element: &SnapshotElement) -> bool {
+    let Some(rect) = element.rect else {
+        return false;
+    };
+    if !rect.width.is_finite()
+        || !rect.height.is_finite()
+        || rect.width < 50.0
+        || rect.height < 30.0
+    {
+        return false;
+    }
+    let (border_widths_px, _) = read_border_sides(element);
+    let edge_count = border_widths_px.iter().filter(|&&w| w >= 0.5).count();
+    let shadow_count =
+        style_value(element, "boxShadow", "box-shadow").map_or(0, count_box_shadow_layers);
+    let is_rounded = style_value(element, "borderRadius", "border-radius")
+        .and_then(parse_corner_radii)
+        .is_some_and(|radii| radii.iter().any(|&radius| radius > 0.0));
+    let has_bg = style_value(element, "backgroundColor", "background-color")
+        .and_then(parse_css_color)
+        .is_some_and(|color| color.alpha_or_one() > 0.0)
+        || style_value(element, "backgroundImage", "background-image")
+            .is_some_and(|raw| !is_none_keyword(raw));
+
+    shadow_count > 0 || edge_count >= 3 || (is_rounded && has_bg)
+}
+
+fn is_dialog_or_popover(element: &SnapshotElement) -> bool {
+    element.tag.eq_ignore_ascii_case("dialog")
+        || attr_value(element, "popover").is_some()
+        || attr_value(element, "role").is_some_and(|role| {
+            matches!(
+                role.to_ascii_lowercase().as_str(),
+                "dialog" | "alertdialog" | "menu" | "listbox" | "tooltip"
+            )
+        })
+}
+
+fn is_page_frame_ancestor(ancestor: &SnapshotElement, dom: &SnapshotDom) -> bool {
+    if ancestor.tag.eq_ignore_ascii_case("main")
+        || ancestor.tag.eq_ignore_ascii_case("body")
+        || ancestor.tag.eq_ignore_ascii_case("html")
+    {
+        return true;
+    }
+    let Some(rect) = ancestor.rect else {
+        return false;
+    };
+    dom.inner_width > 0.0
+        && dom.inner_height > 0.0
+        && rect.width >= dom.inner_width * 0.95
+        && rect.height >= dom.inner_height * 0.95
+}
+
+fn read_border_sides(element: &SnapshotElement) -> ([f64; 4], [Option<RgbaColor>; 4]) {
+    let sides = [
+        (
+            "borderTopWidth",
+            "border-top-width",
+            "borderTopStyle",
+            "border-top-style",
+            "borderTopColor",
+            "border-top-color",
+        ),
+        (
+            "borderRightWidth",
+            "border-right-width",
+            "borderRightStyle",
+            "border-right-style",
+            "borderRightColor",
+            "border-right-color",
+        ),
+        (
+            "borderBottomWidth",
+            "border-bottom-width",
+            "borderBottomStyle",
+            "border-bottom-style",
+            "borderBottomColor",
+            "border-bottom-color",
+        ),
+        (
+            "borderLeftWidth",
+            "border-left-width",
+            "borderLeftStyle",
+            "border-left-style",
+            "borderLeftColor",
+            "border-left-color",
+        ),
+    ];
+    let mut widths_px = [0.0; 4];
+    let mut colors = [None; 4];
+
+    for (idx, (w_camel, w_kebab, s_camel, s_kebab, c_camel, c_kebab)) in sides.iter().enumerate() {
+        let style = style_value(element, s_camel, s_kebab).unwrap_or("solid");
+        if style.eq_ignore_ascii_case("none") || style.eq_ignore_ascii_case("hidden") {
+            continue;
+        }
+        let width = style_value(element, w_camel, w_kebab)
+            .and_then(parse_px)
+            .unwrap_or(0.0);
+        if width > 0.0 {
+            widths_px[idx] = width;
+            colors[idx] = style_value(element, c_camel, c_kebab).and_then(parse_css_color);
+        }
+    }
+    (widths_px, colors)
+}
+
+fn parse_corner_radii(raw: &str) -> Option<[f64; 4]> {
+    let horizontal = raw.split('/').next()?.trim();
+    let values: Vec<f64> = horizontal.split_whitespace().filter_map(parse_px).collect();
+    match values.as_slice() {
+        [all] => Some([*all; 4]),
+        [tb, lr] => Some([*tb, *lr, *tb, *lr]),
+        [top, lr, bottom] => Some([*top, *lr, *bottom, *lr]),
+        [tl, tr, br, bl, ..] => Some([*tl, *tr, *br, *bl]),
+        [] => None,
+    }
+}
+
+fn count_box_shadow_layers(raw: &str) -> u32 {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("none") {
+        return 0;
+    }
+    let mut count: u32 = 0;
+    let mut depth: u32 = 0;
+    let mut start = 0usize;
+    for (idx, ch) in trimmed.char_indices() {
+        match ch {
+            '(' => depth = depth.saturating_add(1),
+            ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                if !is_none_keyword(&trimmed[start..idx]) {
+                    count = count.saturating_add(1);
+                }
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    if !is_none_keyword(&trimmed[start..]) {
+        count = count.saturating_add(1);
+    }
+    count
+}
+
+fn rgba_to_u8(color: RgbaColor) -> [u8; 4] {
+    let to_byte = |value: f64| -> u8 {
+        if !value.is_finite() {
+            return 0;
+        }
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "clamped to 0.0..=255.0 before integer conversion"
+        )]
+        {
+            value.round().clamp(0.0, 255.0) as u8
+        }
+    };
+    [
+        to_byte(color.r),
+        to_byte(color.g),
+        to_byte(color.b),
+        to_byte(color.alpha_or_one() * 255.0),
+    ]
+}
+
+fn max_rgb_delta(first: RgbaColor, second: RgbaColor) -> f64 {
+    (first.r - second.r)
+        .abs()
+        .max((first.g - second.g).abs())
+        .max((first.b - second.b).abs())
+}
+
+fn is_ancestor_id(
+    ancestor_id: u32,
+    descendant_id: u32,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> bool {
+    let mut current = by_id
+        .get(&descendant_id)
+        .and_then(|element| element.parent_id);
+    let mut steps = 0usize;
+    let max_steps = by_id.len().saturating_add(1);
+    while let Some(parent_id) = current {
+        if steps > max_steps {
+            return false;
+        }
+        steps += 1;
+        if parent_id == ancestor_id {
+            return true;
+        }
+        current = by_id.get(&parent_id).and_then(|element| element.parent_id);
+    }
+    false
 }
 
 fn detect_page_overflow(
@@ -2526,6 +2921,33 @@ fn handle_observe(
             .map_err(map_browser_error)?;
         let mut converted = snapshot_from_dom(&dom, &request.window_name);
         filter_snapshot_families(&mut converted, &request.evidence_families);
+
+        let want_motion = request.evidence_families.is_empty()
+            || request
+                .evidence_families
+                .contains(&EvidenceFamily::MotionAndEvents);
+        if want_motion && !dom.truncated {
+            match page.script_errors() {
+                Ok(errors) => attach_script_errors(&mut converted, &errors),
+                Err(BrowserError::Unsupported { .. }) => {}
+                Err(error) => return Err(map_browser_error(error)),
+            }
+        }
+
+        let want_geometry = request.evidence_families.is_empty()
+            || request
+                .evidence_families
+                .contains(&EvidenceFamily::Geometry);
+        if want_geometry && !dom.truncated {
+            if let Some(probes) =
+                collect_live_occlusion_probes(page, &dom, config.max_occlusion_probes)?
+            {
+                if let Some(geometry) = converted.geometry.as_deref_mut() {
+                    geometry.occlusion_probes = Some(probes);
+                }
+            }
+        }
+
         if converted.document.is_none() {
             converted.document = Some(read_page_href(page, &request.window_name)?);
         }
@@ -2560,6 +2982,267 @@ fn handle_observe(
     }
 
     Ok(snapshot)
+}
+
+/// Probe visible text element centers that overlap higher-stacking elements.
+fn collect_live_occlusion_probes(
+    page: &Page<'_>,
+    dom: &SnapshotDom,
+    max_probes: usize,
+) -> Result<Option<Vec<HitOcclusionProbe>>, DriverError> {
+    if !dom.inner_width.is_finite()
+        || !dom.inner_height.is_finite()
+        || dom.inner_width <= 0.0
+        || dom.inner_height <= 0.0
+    {
+        return Ok(Some(Vec::new()));
+    }
+
+    let by_id: HashMap<u32, &SnapshotElement> = dom
+        .elements
+        .iter()
+        .map(|element| (element.id, element))
+        .collect();
+    let occluders = collect_viewport_occluders(dom, &by_id);
+    let mut probes = Vec::new();
+
+    for element in &dom.elements {
+        if probes.len() >= max_probes {
+            break;
+        }
+        let Some((own_text, text_utf16_len, visible_char_count, center_x, center_y)) =
+            occlusion_probe_target(element, dom, &by_id, &occluders)
+        else {
+            continue;
+        };
+
+        let hit = match page.probe_hit_test(center_x, center_y) {
+            Ok(hit) => hit,
+            Err(BrowserError::Unsupported { .. }) => return Ok(None),
+            Err(error) => return Err(map_browser_error(error)),
+        };
+
+        probes.push(build_occlusion_probe(
+            element,
+            hit.top,
+            own_text,
+            text_utf16_len,
+            visible_char_count,
+            &by_id,
+        ));
+    }
+
+    Ok(Some(probes))
+}
+
+fn collect_viewport_occluders<'a>(
+    dom: &'a SnapshotDom,
+    by_id: &HashMap<u32, &'a SnapshotElement>,
+) -> Vec<(&'a SnapshotElement, Rect)> {
+    dom.elements
+        .iter()
+        .filter_map(|element| {
+            if is_non_text_tag(&element.tag)
+                || matches!(element.tag.to_ascii_lowercase().as_str(), "html" | "body")
+                || !is_element_visible(element, by_id)
+                || is_in_mockup(element, by_id)
+            {
+                return None;
+            }
+            if style_value(element, "pointerEvents", "pointer-events")
+                .is_some_and(|value| value.trim().eq_ignore_ascii_case("none"))
+            {
+                return None;
+            }
+            let rect = element.rect?;
+            if !rect_in_viewport(rect, dom.inner_width, dom.inner_height) {
+                return None;
+            }
+            (classify_occluder_kind(element) != OccluderKind::None).then_some((element, rect))
+        })
+        .collect()
+}
+
+fn occlusion_probe_target(
+    element: &SnapshotElement,
+    dom: &SnapshotDom,
+    by_id: &HashMap<u32, &SnapshotElement>,
+    occluders: &[(&SnapshotElement, Rect)],
+) -> Option<(String, u32, u32, f64, f64)> {
+    if is_non_text_tag(&element.tag)
+        || !is_element_visible(element, by_id)
+        || is_in_mockup(element, by_id)
+    {
+        return None;
+    }
+
+    let own_text = collapse_whitespace(&element.own_text);
+    let text_utf16_len = utf16_len(&own_text);
+    let visible_char_count =
+        u32::try_from(own_text.chars().filter(|ch| !ch.is_whitespace()).count())
+            .unwrap_or(u32::MAX);
+    if text_utf16_len < 2 || visible_char_count < 2 {
+        return None;
+    }
+
+    let text_rect = element.direct_text_rect.or(element.rect)?;
+    if !rect_in_viewport(text_rect, dom.inner_width, dom.inner_height) {
+        return None;
+    }
+
+    // Only hit-test text elements whose box overlaps another higher-stacking element.
+    let has_overlapping_candidate = occluders.iter().any(|&(other, other_rect)| {
+        other.id != element.id
+            && !is_ancestor_id(other.id, element.id, by_id)
+            && !is_ancestor_id(element.id, other.id, by_id)
+            && rects_intersect(text_rect, other_rect)
+            && (is_higher_stacking_element(other) || other.id > element.id)
+    });
+    if !has_overlapping_candidate {
+        return None;
+    }
+
+    let visible_left = text_rect.x.max(0.0);
+    let visible_top = text_rect.y.max(0.0);
+    let visible_right = (text_rect.x + text_rect.width).min(dom.inner_width);
+    let visible_bottom = (text_rect.y + text_rect.height).min(dom.inner_height);
+    if visible_right <= visible_left || visible_bottom <= visible_top {
+        return None;
+    }
+
+    Some((
+        own_text,
+        text_utf16_len,
+        visible_char_count,
+        f64::midpoint(visible_left, visible_right),
+        f64::midpoint(visible_top, visible_bottom),
+    ))
+}
+
+fn build_occlusion_probe(
+    element: &SnapshotElement,
+    top_hit_id: u32,
+    own_text: String,
+    text_utf16_len: u32,
+    visible_char_count: u32,
+    by_id: &HashMap<u32, &SnapshotElement>,
+) -> HitOcclusionProbe {
+    let occluder_el = (top_hit_id != 0
+        && top_hit_id != element.id
+        && !is_ancestor_id(top_hit_id, element.id, by_id)
+        && !is_ancestor_id(element.id, top_hit_id, by_id))
+    .then(|| by_id.get(&top_hit_id).copied())
+    .flatten();
+
+    let (occluder_kind, occluder_selector, occluded_count, is_layered) =
+        if let Some(occluder) = occluder_el {
+            let kind = classify_occluder_kind(occluder);
+            let layered = is_layered_position(element) || is_layered_position(occluder);
+            let count = u32::from(kind != OccluderKind::None);
+            (kind, Some(element_selector(occluder)), count, layered)
+        } else {
+            (OccluderKind::None, None, 0, is_layered_position(element))
+        };
+
+    let opacity = effective_opacity(element, by_id);
+    let font_size_px = style_value(element, "fontSize", "font-size")
+        .and_then(parse_px)
+        .unwrap_or(16.0);
+    let line_height_px = style_value(element, "lineHeight", "line-height")
+        .and_then(|value| parse_line_height(value, font_size_px))
+        .unwrap_or(font_size_px * 1.2);
+
+    HitOcclusionProbe {
+        shape_kind: OcclusionShape::Probe,
+        selector: Some(element_selector(element)),
+        occluder_selector,
+        snippet: Some(own_text),
+        sample_total: 1,
+        occluded_count,
+        occluder_kind,
+        text_utf16_len,
+        visible_char_count,
+        effective_opacity: opacity,
+        max_blur_px: 0.0,
+        font_size_px,
+        line_height_px,
+        is_painted: true,
+        drawn_at_most_1px: font_size_px <= 1.0,
+        is_screen_reader_only: false,
+        clipped_to_sliver: false,
+        is_layered,
+        same_svg_ancestor: false,
+        exempted_occluder: false,
+        in_drawn_mockup: false,
+        ..HitOcclusionProbe::default()
+    }
+}
+
+fn rect_in_viewport(rect: Rect, viewport_width: f64, viewport_height: f64) -> bool {
+    rect.x.is_finite()
+        && rect.y.is_finite()
+        && rect.width.is_finite()
+        && rect.height.is_finite()
+        && rect.width >= 2.0
+        && rect.height >= 2.0
+        && rect.x < viewport_width
+        && rect.x + rect.width > 0.0
+        && rect.y < viewport_height
+        && rect.y + rect.height > 0.0
+}
+
+fn rects_intersect(first: Rect, second: Rect) -> bool {
+    first.x < second.x + second.width
+        && first.x + first.width > second.x
+        && first.y < second.y + second.height
+        && first.y + first.height > second.y
+}
+
+fn is_layered_position(element: &SnapshotElement) -> bool {
+    style_value(element, "position", "position").is_some_and(|position| {
+        position.eq_ignore_ascii_case("absolute")
+            || position.eq_ignore_ascii_case("fixed")
+            || position.eq_ignore_ascii_case("sticky")
+    })
+}
+
+fn is_higher_stacking_element(element: &SnapshotElement) -> bool {
+    if is_layered_position(element) {
+        return true;
+    }
+    if style_value(element, "position", "position")
+        .is_some_and(|position| position.eq_ignore_ascii_case("relative"))
+    {
+        return style_value(element, "zIndex", "z-index")
+            .and_then(|value| value.trim().parse::<i32>().ok())
+            .is_some_and(|z| z > 0);
+    }
+    false
+}
+
+fn classify_occluder_kind(element: &SnapshotElement) -> OccluderKind {
+    let has_opaque_bg = style_value(element, "backgroundColor", "background-color")
+        .and_then(parse_css_color)
+        .is_some_and(|color| color.alpha_or_one() > 0.05);
+    let has_bg_image = style_value(element, "backgroundImage", "background-image")
+        .is_some_and(|raw| !is_none_keyword(raw));
+    if has_opaque_bg || has_bg_image {
+        return OccluderKind::Box;
+    }
+    let (border_widths, _) = read_border_sides(element);
+    if border_widths.iter().any(|&width| width >= 0.5) {
+        return OccluderKind::Border;
+    }
+    let tag = element.tag.to_ascii_lowercase();
+    if matches!(tag.as_str(), "svg" | "img" | "canvas" | "video")
+        || element.namespace == "http://www.w3.org/2000/svg"
+    {
+        return OccluderKind::Graphic;
+    }
+    if !element.own_text.trim().is_empty() {
+        return OccluderKind::Text;
+    }
+    OccluderKind::None
 }
 
 fn map_browser_error(error: BrowserError) -> DriverError {

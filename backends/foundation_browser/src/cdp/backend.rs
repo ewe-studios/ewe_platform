@@ -6,6 +6,7 @@
 use std::{
     io,
     path::{Component, PathBuf},
+    sync::Mutex,
     time::Duration,
 };
 
@@ -17,7 +18,7 @@ use crate::accessibility::{
     extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityTree,
 };
 use crate::backend::Backend;
-use crate::browser::{BrowserRequest, RequestRecording};
+use crate::browser::{BrowserRequest, BrowserScriptError, RequestRecording};
 use crate::cdp::attach_page;
 use crate::error::{BrowserError, Result};
 use crate::geometry::Rect;
@@ -37,6 +38,8 @@ pub(crate) struct CdpBackend<'e> {
     session: String,
     ctx: &'e Ctx,
     navigate_timeout: Duration,
+    drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e>,
+    script_errors: Mutex<Vec<BrowserScriptError>>,
 }
 
 impl<'e> CdpBackend<'e> {
@@ -68,11 +71,32 @@ impl<'e> CdpBackend<'e> {
             json!({ "source": NATIVES_STASH_JS }),
             Some(&session),
         )?;
+        // Subscribe to runtime exceptions and JavaScript log errors before navigation.
+        let exception_sub = engine.subscribe_session("Runtime.exceptionThrown", &session);
+        let log_sub = engine.subscribe_session("Log.entryAdded", &session);
+        let _ = engine.call("Log.enable", json!({}), Some(&session));
+        let drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e> =
+            Box::new(move || {
+                let mut collected = Vec::new();
+                for event in exception_sub.receiver.try_iter() {
+                    if let Some(error) = parse_runtime_exception(&event) {
+                        collected.push(error);
+                    }
+                }
+                for event in log_sub.receiver.try_iter() {
+                    if let Some(error) = parse_log_entry_error(&event) {
+                        collected.push(error);
+                    }
+                }
+                collected
+            });
         Ok(Self {
             engine,
             session,
             ctx,
             navigate_timeout,
+            drain_script_errors,
+            script_errors: Mutex::new(Vec::new()),
         })
     }
 
@@ -484,7 +508,25 @@ impl Backend for CdpBackend<'_> {
         }))
     }
 
+    fn script_errors(&self) -> Result<Vec<BrowserScriptError>> {
+        // Round-trip through the page runtime so pending CDP events arrive first.
+        let _ = self.evaluate("void 0");
+        let incoming = (self.drain_script_errors)();
+        let mut stored = self
+            .script_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        stored.extend(incoming);
+        Ok(stored.clone())
+    }
+
     fn navigate(&self, url: &str) -> Result<()> {
+        // Clear errors from the previous document before starting the new navigation.
+        let _ = (self.drain_script_errors)();
+        self.script_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
         // Chromium can send the load event before it answers the command.
         let events = self
             .engine
@@ -726,6 +768,111 @@ impl Backend for CdpBackend<'_> {
         );
         selected.and(reset.map(|_| ()))
     }
+}
+
+/// Parse one Chrome `DevTools` Protocol (CDP) `Runtime.exceptionThrown` event payload.
+fn parse_runtime_exception(event: &Value) -> Option<BrowserScriptError> {
+    let details = event.get("exceptionDetails")?;
+    let exception = details.get("exception");
+    let description_line = exception
+        .and_then(|value| value.get("description"))
+        .and_then(Value::as_str)
+        .and_then(|text| text.lines().map(str::trim).find(|line| !line.is_empty()));
+    let exception_value = exception
+        .and_then(|value| value.get("value"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty());
+    let detail_text = details
+        .get("text")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty());
+
+    let message = description_line
+        .or(exception_value)
+        .or(detail_text)?
+        .to_owned();
+
+    let top_frame = details
+        .get("stackTrace")
+        .and_then(|trace| trace.get("callFrames"))
+        .and_then(Value::as_array)
+        .and_then(|frames| frames.first());
+
+    let source_url = details
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|url| !url.trim().is_empty())
+        .or_else(|| {
+            top_frame
+                .and_then(|frame| frame.get("url"))
+                .and_then(Value::as_str)
+                .filter(|url| !url.trim().is_empty())
+        })
+        .map(ToOwned::to_owned);
+
+    let line = details
+        .get("lineNumber")
+        .and_then(Value::as_u64)
+        .or_else(|| {
+            top_frame
+                .and_then(|frame| frame.get("lineNumber"))
+                .and_then(Value::as_u64)
+        })
+        .and_then(|num| u32::try_from(num).ok())
+        .map(|num| num.saturating_add(1));
+
+    let column = details
+        .get("columnNumber")
+        .and_then(Value::as_u64)
+        .or_else(|| {
+            top_frame
+                .and_then(|frame| frame.get("columnNumber"))
+                .and_then(Value::as_u64)
+        })
+        .and_then(|num| u32::try_from(num).ok())
+        .map(|num| num.saturating_add(1));
+
+    Some(BrowserScriptError {
+        message,
+        source_url,
+        line,
+        column,
+    })
+}
+
+/// Parse one Chrome `DevTools` Protocol (CDP) `Log.entryAdded` JavaScript error entry.
+fn parse_log_entry_error(event: &Value) -> Option<BrowserScriptError> {
+    let entry = event.get("entry")?;
+    let level = entry.get("level").and_then(Value::as_str)?;
+    let source = entry.get("source").and_then(Value::as_str)?;
+    if !level.eq_ignore_ascii_case("error") || !source.eq_ignore_ascii_case("javascript") {
+        return None;
+    }
+    let message = entry
+        .get("text")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())?
+        .to_owned();
+    let source_url = entry
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|url| !url.trim().is_empty())
+        .map(ToOwned::to_owned);
+    let line = entry
+        .get("lineNumber")
+        .and_then(Value::as_u64)
+        .and_then(|num| u32::try_from(num).ok())
+        .map(|num| num.saturating_add(1));
+
+    Some(BrowserScriptError {
+        message,
+        source_url,
+        line,
+        column: None,
+    })
 }
 
 /// CDP `code` + `windowsVirtualKeyCode` for common keys (component-test set).

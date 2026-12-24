@@ -47,8 +47,8 @@ pub use accessibility::{
     AccessibilityState, AccessibilityTree, DomNodeMetadata,
 };
 pub use browser::{
-    BrowserDriver, BrowserRequest, CollectionElement, CollectionObservation, DocumentObservation,
-    ElementObservation, ImageObservation, Page, RequestRecording,
+    BrowserDriver, BrowserRequest, BrowserScriptError, CollectionElement, CollectionObservation,
+    DocumentObservation, ElementObservation, ImageObservation, Page, RequestRecording,
 };
 pub use cdp::launch::{resolve_browser, Browser, LaunchConfig};
 pub use error::{BrowserError, Result};

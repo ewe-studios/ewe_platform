@@ -20,7 +20,7 @@ use std::{path::PathBuf, time::Duration};
 use serde_json::Value;
 
 use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
-use crate::browser::RequestRecording;
+use crate::browser::{BrowserScriptError, RequestRecording};
 use crate::error::{BrowserError, Result};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState};
 use crate::screenshots::{ScreenshotCapture, ScreenshotLimits, ScreenshotMode};
@@ -43,6 +43,14 @@ pub(crate) trait Backend {
         Err(BrowserError::Unsupported {
             browser: "Firefox",
             operation: "record page requests",
+        })
+    }
+
+    /// Return uncaught JavaScript errors captured on this page since the last navigation.
+    fn script_errors(&self) -> Result<Vec<BrowserScriptError>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "collect page script errors",
         })
     }
 
