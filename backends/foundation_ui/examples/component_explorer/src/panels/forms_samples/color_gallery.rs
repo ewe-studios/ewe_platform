@@ -2,7 +2,9 @@
 mod palette;
 mod view;
 
-use foundation_ui::components::fields::{ColorSelect, RgbColor};
+use foundation_ui::components::fields::{
+    ColorPickerSize, ColorPickerTab, ColorSelect, RgbColor,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Open {
@@ -11,19 +13,13 @@ enum Open {
 }
 
 const TARGETS: [&str; 3] = ["accent", "first", "second"];
-const SIZES: [(&str, &str, u8, u8, u8); 4] = [
-    ("size-xs", "XSmall", 16, 20, 12),
-    ("size-sm", "Small", 20, 24, 14),
-    ("size-md", "Medium", 32, 32, 16),
-    ("size-lg", "Large", 44, 44, 20),
-];
 
 #[derive(Debug)]
 pub(super) struct Gallery {
     fields: [ColorSelect; 3],
-    size: usize,
+    size: ColorPickerSize,
     open: Option<Open>,
-    sliders: bool,
+    tab: ColorPickerTab,
     editing: bool,
 }
 
@@ -36,31 +32,16 @@ impl Default for Gallery {
                 ColorSelect::new(Some(indigo)),
                 ColorSelect::new(None),
             ],
-            size: 2,
+            size: ColorPickerSize::Medium,
             open: None,
-            sliders: false,
+            tab: ColorPickerTab::Palette,
             editing: false,
         }
     }
 }
 
 pub(super) fn swatch(name: &str) -> Option<RgbColor> {
-    if let Some(id) = name.strip_suffix("/dark") {
-        return RgbColor::parse(palette::dark_swatch(
-            id.strip_prefix("color-picker-swatch-")?,
-        )?);
-    }
-    let id = name.strip_prefix("color-picker-")?;
-    let (kind, digits) = id.split_once('-')?;
-    let known = match kind {
-        "shade" => palette::ROWS.iter().any(|(_, row)| row.contains(&digits)),
-        "swatch" => palette::FEATURED.contains(&digits),
-        _ => false,
-    };
-    if !known {
-        return None;
-    }
-    RgbColor::parse(digits)
+    palette::palette().resolve_swatch("color-picker", name)
 }
 
 impl Gallery {
@@ -68,20 +49,24 @@ impl Gallery {
         if let Some(Open::Picker(i)) = self.open.take() {
             self.fields[i].dismiss();
         }
-        self.sliders = false;
+        self.tab = ColorPickerTab::Palette;
         self.editing = false;
     }
 
     pub(super) fn command(&mut self, command: &str) -> Option<()> {
         if matches!(self.open, Some(Open::Picker(_))) && matches!(command, "palette" | "hsla") {
             self.editing = false;
-            self.sliders = command == "hsla";
+            self.tab = if command == "hsla" {
+                ColorPickerTab::Hsla
+            } else {
+                ColorPickerTab::Palette
+            };
             return Some(());
         }
         let next = match command {
             "size" => Open::Sizes,
             command if self.open == Some(Open::Sizes) && command.starts_with("size-") => {
-                self.size = SIZES.iter().position(|size| size.0 == command)?;
+                self.size = ColorPickerSize::from_key(command)?;
                 self.close();
                 return Some(());
             }
@@ -105,7 +90,7 @@ impl Gallery {
         };
         let current = &mut self.fields[i];
         match field {
-            "swatch" if !self.sliders && matches!(event, "preview" | "tap") => {
+            "swatch" if self.tab == ColorPickerTab::Palette && matches!(event, "preview" | "tap") => {
                 let color = swatch(value)?;
                 if event == "preview" && current.displayed() == Some(color) {
                     return Some(false);
@@ -129,7 +114,7 @@ impl Gallery {
                     self.close();
                 }
             }
-            name if self.sliders => {
+            name if self.tab == ColorPickerTab::Hsla => {
                 let mut channels = current.channels();
                 let channel = match name {
                     "color-picker-hue" => &mut channels.hue,

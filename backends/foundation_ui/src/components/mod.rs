@@ -64,7 +64,7 @@ pub mod fields;
 mod slider;
 pub use slider::{RangeSlider, Slider};
 
-mod pickers;
+pub mod pickers;
 pub use pickers::{ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker};
 
 mod speech;

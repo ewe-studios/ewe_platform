@@ -9,12 +9,16 @@ mod bubble;
 #[cfg(feature = "components")]
 mod collapsible;
 #[cfg(feature = "components")]
+mod color_picker;
+#[cfg(feature = "components")]
 mod diff;
 mod input;
 #[cfg(feature = "components")]
 mod menus;
 #[cfg(feature = "components")]
 mod pagination;
+#[cfg(feature = "components")]
+mod pickers;
 #[cfg(feature = "components")]
 mod primitives;
 #[cfg(feature = "stories")]

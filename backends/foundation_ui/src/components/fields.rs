@@ -2,7 +2,10 @@
 
 mod color_select;
 mod month;
-pub use color_select::{ColorChannels, ColorSelect};
+pub use color_select::{
+    ColorCardLabels, ColorChannels, ColorPalette, ColorPickerChannelLabels, ColorPickerPanelConfig,
+    ColorPickerSize, ColorPickerTab, ColorSelect, ColorSelectOptions, ColorSwatch, ColorSwatchRow,
+};
 
 use alloc::{
     borrow::Cow,
@@ -924,6 +927,18 @@ impl TimeField {
 pub struct RgbColor(u32);
 
 impl RgbColor {
+    /// Construct a color from its lower 24 red, green, and blue (RGB) bits (`0x00RRGGBB`).
+    #[must_use]
+    pub const fn new(rgb: u32) -> Self {
+        Self(rgb & 0x00ff_ffff)
+    }
+
+    /// Return the packed 24-bit integer value (`0x00RRGGBB`).
+    #[must_use]
+    pub const fn as_u32(self) -> u32 {
+        self.0
+    }
+
     /// Parse exactly six hexadecimal digits, with an optional number sign.
     #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
@@ -932,6 +947,19 @@ impl RgbColor {
             return None;
         }
         u32::from_str_radix(digits, 16).ok().map(Self)
+    }
+
+    /// Format the color as uppercase `#RRGGBB` text.
+    #[must_use]
+    pub fn to_uppercase_hex(self) -> String {
+        format!("#{:06X}", self.0)
+    }
+
+    /// Format the fill utility class for this color and opacity percentage (0 to 100).
+    #[must_use]
+    pub fn fill_class(self, alpha: u32) -> String {
+        let alpha = alpha.min(100);
+        format!("color-fill-{:06x}{:02x}", self.0, (alpha * 255 + 50) / 100)
     }
 }
 
@@ -994,6 +1022,7 @@ pub struct ColorPicker {
     label: HtmlText,
     action: Cow<'static, str>,
     committed: RgbColor,
+    alpha: u32,
     preview: Option<RgbColor>,
     draft: String,
 }
@@ -1012,9 +1041,23 @@ impl ColorPicker {
             label: label.into(),
             action: action.into(),
             committed: value,
+            alpha: 100,
             preview: None,
             draft: value.to_string(),
         }
+    }
+
+    /// Set the saved opacity percentage (clamped to 100).
+    #[must_use]
+    pub fn with_opacity(mut self, alpha: u32) -> Self {
+        self.alpha = alpha.min(100);
+        self
+    }
+
+    /// Return the saved opacity percentage.
+    #[must_use]
+    pub const fn opacity(&self) -> u32 {
+        self.alpha
     }
 
     /// Preview a color without changing the committed value.
@@ -1164,6 +1207,75 @@ impl ColorPicker {
                 source
             }));
         picker
+    }
+
+    /// Render the swatch card with title, help text, square trigger, and color sample footer.
+    #[must_use]
+    pub fn render_card(
+        &self,
+        card_prefix: &str,
+        trigger: Button,
+        labels: &ColorCardLabels,
+        size: ColorPickerSize,
+    ) -> Html {
+        color_select::render_color_card(
+            Some(self.committed),
+            self.alpha,
+            card_prefix,
+            trigger,
+            labels,
+            size,
+        )
+    }
+
+    /// Render the desktop swatch grid for the supplied palette.
+    #[must_use]
+    pub fn render_swatch_grid(
+        prefix: &str,
+        palette: &ColorPalette<'_>,
+        action: impl Into<Cow<'static, str>>,
+        attach_state: bool,
+    ) -> Html {
+        palette.render(prefix, action, attach_state)
+    }
+
+    /// Render the picker panel with Palette and HSLA tabs and the hexadecimal editor.
+    #[must_use]
+    pub fn render_panel(
+        &self,
+        config: &ColorPickerPanelConfig<'_>,
+        tab: ColorPickerTab,
+        focus_hex: bool,
+    ) -> Html {
+        let mut channels = ColorChannels::from_rgb(self.displayed());
+        channels.alpha = self.alpha;
+        color_select::render_color_panel(
+            Some(self.displayed()),
+            channels,
+            &self.draft,
+            config,
+            tab,
+            focus_hex,
+        )
+    }
+
+    /// Render the picker panel inside an open popover anchored to a named trigger.
+    #[must_use]
+    pub fn render_popover(
+        &self,
+        popup_id: impl Into<Cow<'static, str>>,
+        popup_label: impl Into<HtmlText>,
+        anchor: impl Into<Cow<'static, str>>,
+        config: &ColorPickerPanelConfig<'_>,
+        tab: ColorPickerTab,
+        focus_hex: bool,
+    ) -> Option<Html> {
+        color_select::render_color_popover(
+            popup_id,
+            popup_label,
+            anchor,
+            self.render_panel(config, tab, focus_hex),
+        )
     }
 }
 
