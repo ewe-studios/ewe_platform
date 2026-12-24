@@ -103,13 +103,37 @@ class BridgeSession(private val limit: Int) : AutoCloseable {
 
     /** Read named accessibility nodes from the focused window. The optional image covers the display. */
     fun inspectWindow(packageName: String, names: Set<String>, png: Path? = null): WindowObservation {
+        require(names.none(String::isBlank))
+        return captureWindowDump(packageName, png, includeScaleFactor = false) { window, xmlPath, _ ->
+            val elements = Files.newInputStream(xmlPath).use { readWindowElements(it, packageName, names) }
+            WindowObservation(window, elements)
+        }
+    }
+
+    /** Read the full accessibility control tree from the focused window. The optional image covers the display. */
+    fun inspectControlTree(packageName: String, png: Path? = null): MobileControlTree {
+        return captureWindowDump(packageName, png, includeScaleFactor = true) { window, xmlPath, scaleFactor ->
+            Files.newInputStream(xmlPath).use { readControlTree(it, packageName, window, scaleFactor) }
+        }
+    }
+
+    private fun <T> captureWindowDump(
+        packageName: String,
+        png: Path?,
+        includeScaleFactor: Boolean,
+        parse: (window: String, xmlPath: Path, scaleFactor: Double) -> T,
+    ): T {
         require(limit > 2)
         require(packageName.matches(Regex("[A-Za-z0-9_.]+")))
-        require(names.none(String::isBlank))
         val connection = idle()
         fun shell(command: String) = localShell(connection, command)
         val focus = "dumpsys window displays"
         val window = focusedWindow(shell(focus), packageName)
+        val scaleFactor = if (includeScaleFactor) {
+            runCatching { parseDisplayScaleFactor(shell("wm density")) }.getOrDefault(1.0)
+        } else {
+            1.0
+        }
         val directory = shell("mktemp -d /data/local/tmp/ewe-inspection-XXXXXX").trim()
         require(directory.matches(Regex("/data/local/tmp/ewe-inspection-[A-Za-z0-9]+"))) {
             "Invalid Android inspection directory"
@@ -128,7 +152,7 @@ class BridgeSession(private val limit: Int) : AutoCloseable {
             val localReport = Files.createTempFile("ewe-inspection-", ".xml")
             stashedReport = localReport
             download(localReport, report)
-            val elements = Files.newInputStream(localReport).use { readWindowElements(it, packageName, names) }
+            val result = parse(window, localReport, scaleFactor)
             Files.delete(localReport)
             stashedReport = null
             if (png != null) {
@@ -145,7 +169,7 @@ class BridgeSession(private val limit: Int) : AutoCloseable {
             if (png != null && stashedPng != null) {
                 Files.move(stashedPng, png.toAbsolutePath(), ATOMIC_MOVE, REPLACE_EXISTING)
             }
-            return WindowObservation(window, elements)
+            return result
         } catch (cause: Exception) {
             failure = cause
             throw cause

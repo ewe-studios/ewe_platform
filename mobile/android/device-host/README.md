@@ -58,6 +58,19 @@ The report omits missing names. More than one node with a requested name causes 
 Use a dash in place of `display.png` to skip the full-display Portable Network Graphics (PNG) capture.
 The screenshot covers the primary display. The accessibility report describes the selected application.
 
+## Inspect a control tree
+
+Use `inspect-control-tree` to read the full accessibility hierarchy of the focused window.
+
+```sh
+java -jar "$EWE_DEVICE_JAR" inspect-control-tree \
+  1048576 localhost 5037 emulator-5564 15000 ewe.android.host.fixture \
+  display.png
+```
+
+The response is a JSON object matching `foundation_mobile::inspection::MobileControlTree`.
+Password controls omit their text value and set `sensitive` and `redacted_value` to `true`.
+
 ## Verify on a test device
 
 Supply paths to the Java executable, JVM library, standalone JAR, and fixture APK.
