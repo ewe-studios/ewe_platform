@@ -225,3 +225,66 @@ The [installation guide](../../../../backends/foundation_sandbox/docs/guides/how
 The [offline tests](../../../../backends/foundation_deployment_gcp/tests/kms/live.rs) cover failed reservation, failed confirmation and recovery after cleanup fails.
 They also cover an uncertain second creation and previous records without pending requests.
 See [recovery behaviour](../../../../specifications/92-sandbox-and-agent-rpc-closure/features/13-live-kms-tests/feature.md#google-cloud-cleanup-after-an-interrupted-create).
+
+## Approved operator dependency automation for issue 2577
+
+The owner approves implementation on 20 December 2026. This plan extends decision 26 for the linked Linux operator only.
+The [feature plan](../../../../specifications/92-sandbox-and-agent-rpc-closure/features/15-open-high-issues/feature.md) keeps the separate workspace check.
+
+A scheduled or manual GitHub Actions job prepares the release source before Cargo checks the lock.
+
+```mermaid
+flowchart LR
+    A[Clean checkout] --> B[Verify pinned Firecracker and apply release patches]
+    B --> C[Check both Linux targets with the committed lock]
+    C --> D[Prepare a bounded operator dependency update]
+    D --> E[Check both targets again]
+    E --> F[Save the lock patch for review]
+```
+
+Use a free hosted Linux runner and the repository queue rules.
+Use read-only repository access. Stop on missing source, changed pins, patch errors or failed resolution.
+Accept only the operator lock file in the update. Record a successful empty update when Cargo finds no changes.
+Check both processor families before publishing any patch. Never commit, merge or publish a release from this job.
+Keep the existing build checks and workspace Dependabot configuration.
+Require a successful clean hosted run for [#2577](https://github.com/ewe-studios/ewe_platform/issues/2577).
+[Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
+This job has no user interface or screenshot changes.
+
+## Hosted operator dependency result on 21 December 2026
+
+The [Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master at `e13b25c6fcf0d00a2e4a280b6f542cf83d746a07`.
+The clean checkout prepares the pinned Firecracker source.
+Both locked Linux graphs (x86-64 and Arm64) resolve before and after the registry update.
+The check keeps the Git source revisions and limits the update to the operator lock.
+The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) contains the review patch.
+[Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) meets the approved hosted check condition.
+[Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
+
+
+## Optional hosted key service check
+
+The owner accepts the four real local key service tests on 28 November 2026 for specification 92 Feature 00.
+The [execution record](../../../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-04-result-2026-11-28) confirms the tests and resource cleanup.
+The manual hosted check remains optional. It does not block acceptance of Feature 00.
+No secret changes or workflow dispatch form part of this closure.
+
+## Repair local readiness and Windows guidance
+
+The owner requests corrections for [#2825](https://github.com/ewe-studios/ewe_platform/issues/2825) and [#2826](https://github.com/ewe-studios/ewe_platform/issues/2826).
+Keep the two setup commands. Check the installed release assets for the default driver.
+Report optional network and disk capabilities separately. Check the Firecracker jail policy.
+Preserve explicit driver checks and valid offline workloads.
+Direct Windows users to the remote host guide.
+Test the exit decisions and the operator messages.
+
+The owner defers [hosted package verification](../../../sandbox-external-verification/tasks/03-hosted-package-checks/task.md) after [pull request 2831](https://github.com/ewe-studios/ewe_platform/pull/2831).
+The deferred checks cover Linux jail rejection and Windows installation guidance. No decision remains open.
+
+## Preserve pending master audits
+
+[Issue 2891](https://github.com/ewe-studios/ewe_platform/issues/2891) records two manual audits that lose their place before any job starts.
+Use the [GitHub queue setting](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) for master pushes, scheduled checks and manual audits on master.
+Keep one active run per group. Preserve the runner limits, the release branch policy and pull request cancellation.
+Check the workflow schema and evaluate all event paths before delivery.
+Confirm that a later push preserves a pending full audit on GitHub.

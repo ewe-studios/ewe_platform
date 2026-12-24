@@ -22,8 +22,11 @@ MAIN_HOOKS = ("SessionStart", "UserPromptSubmit", "PostToolUse")
 CHECKLIST = events.CHECKLIST
 RECEIPT_GUIDANCE = (
     "For a current check, follow the checklist and continue coordinating approved work. "
-    "For an early, expired or duplicate check, ignore only this reminder. "
-    "Continue the current approved task unless the owner puts it on hold or stops it."
+    "For an early, expired or duplicate check, ignore the check. "
+    "Continue approved pending work now. "
+    "Do not wait for the owner to ask. "
+    "Start approved work at once after a progress report. "
+    "Stop or hold work only when the owner says so."
 )
 
 

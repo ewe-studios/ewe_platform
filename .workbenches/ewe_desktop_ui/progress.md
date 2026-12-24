@@ -1382,3 +1382,14 @@ The earlier three failures passed again. Both rapid and all four arrow checks pa
 A private profile retained the imported Red image across the old and new server builds.
 The manual Gallery on port 54682 now serves the verified build with the same origin and no data reset.
 Both modes return the isolation headers. The assets and runtime match the tested files.
+
+## Gallery test identities on 21 December 2026
+
+The [Gallery plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#gallery-test-identities) uses a fresh alias cache for each scenario.
+The workspace resolves one registry release of `ewe_specs` and `ewe_specs_macros` at 0.5.0.
+The Gallery uses the platform random source without the optional `get_random_rng` feature.
+Locked workspace metadata and Rust formatting pass on macOS.
+Two isolated checks use the Gallery steps, protocol and domain types with a test host.
+Repeated requests for each role return the same identity.
+Sixteen concurrent scenarios produce 80 distinct identities across five roles.
+These checks exclude the browser and rendering hosts.

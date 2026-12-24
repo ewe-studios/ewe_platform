@@ -35,6 +35,42 @@ For agent turns, use the [Cloudflare model demo](../../examples/cf-sandbox-demo/
 For separate custom workloads, use the [Cloudflare project example](../../examples/cf-sandbox-project/README.md).
 See the [Cloudflare acceptance record](README.md#cloudflare) for deployment and local test coverage.
 
+## Check isolation in a Cloudflare Sandbox product image
+
+Use a compatible preview operator, a control plane configured with the product image, and a private caller token file.
+See the [product image setup](../../../../docs/sandbox-cloudflare-product.md). Use the endpoint, token file and image name from that setup.
+On the client, set `worker` and `token` as above. Run these commands.
+
+```sh
+first=$(ewe_sandbox create cloudflare container --connect "$worker" --token-file "$token" --image sandbox)
+ewe_sandbox exec --connect "$worker" --token-file "$token" "$first" -- /bin/sh -c 'printf kept > /tmp/ewe-product-proof'
+second=$(ewe_sandbox create cloudflare container --connect "$worker" --token-file "$token" --image sandbox)
+ewe_sandbox exec --connect "$worker" --token-file "$token" "$second" -- /usr/bin/test ! -e /tmp/ewe-product-proof
+ewe_sandbox exec --connect "$worker" --token-file "$token" "$first" -- /bin/cat /tmp/ewe-product-proof
+ewe_sandbox stop --connect "$worker" --token-file "$token" "$second"
+ewe_sandbox stop --connect "$worker" --token-file "$token" "$first"
+```
+
+The identifiers differ. The second sandbox has no proof file. The first still prints `kept` after the second starts.
+Stop both identifiers if an earlier command fails.
+The signed local 0.0.11 preview runs these commands on Apple Silicon macOS with Kiri and Wrangler 4.170.0.
+Both stops succeed and the fixture leaves no containers.
+[Local signed package](how-to-install-staged-release-artifacts.md#install-the-local-signed-version-0011-package)
+
+On an Apple Silicon Mac, set up [Kiri](../../../../docs/build-storage.md#local-mac-containers).
+Use the repository toolchain and pinned Wrangler. Run the registered product test from the repository root.
+
+```sh
+EWE_SANDBOX_E2E_REQUIRED=1 bash infrastructure/sandbox_worker/test/product.sh
+```
+
+The script builds the product image and starts local Workers. It stops those Workers when it exits.
+The Rust test stops both sandboxes and checks that neither identifier resolves.
+A successful isolation check prints `Verified separate product sandbox files and stopped both sandboxes.`
+The script also checks the original shim, the guest process, raw requests and the image without a guest.
+Kiri on Apple Silicon macOS with Wrangler 4.170.0 passes seven live product checks and the missing-guest fault.
+[Verification record](../../../../specifications/completed/77-foundation-platform-sandbox/progress.md#registered-product-suite-in-kiri) · [Registered product test](../../../../infrastructure/sandbox_worker/test/product.sh)
+
 ## Check two pinned container classes
 
 A class fixes the image that its containers run. A digest identifies the exact image manifest.
@@ -86,7 +122,7 @@ After expiry, Get returns `not_found` and List omits the sandbox.
 
 The Apple Silicon macOS check uses local Workerd and a Linux guest under Kiri.
 It checks the deadline response, process removal, and cleanup after a Worker restart.
-See the [verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#local-worker-command-deadline-and-lifetime).
+See the [verification record](../../../../specifications/completed/77-foundation-platform-sandbox/progress.md#local-worker-command-deadline-and-lifetime).
 
 ## Register a host protected by Cloudflare Access
 
@@ -124,7 +160,7 @@ This check creates no new resources.
 
 The local Worker tests on macOS verify storage after restart and reject a different identity.
 They do not verify live Cloudflare access.
-See the [storage results](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#worker-storage-verification).
+See the [storage results](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#worker-storage-verification).
 
 ### Update an existing container
 

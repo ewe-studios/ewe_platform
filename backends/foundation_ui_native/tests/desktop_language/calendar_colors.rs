@@ -36,11 +36,22 @@ fn days() -> [CalendarDate; 9] {
 
 struct CalendarDocument {
     control: Calendar,
+    month: Option<CalendarDate>,
     mount: Option<MountedView>,
     selections: Vec<CalendarDate>,
 }
 
-fn render_calendar(calendar: &Calendar) -> Html {
+fn render_calendar(state: &CalendarDocument) -> Html {
+    let calendar = &state.control;
+    if let Some(month) = state.month {
+        let days = calendar.render_month(month);
+        return html! {
+            <Stack id="calendar-fixture">
+                <Button id="start" class="button-passive">Start</Button>
+                <Stack class="calendar-days calendar-paging">{days}</Stack>
+            </Stack>
+        };
+    }
     let control = calendar.render(days().map(|date| (date, date.to_string())));
     html! { <Stack id="calendar-fixture">{control}</Stack> }
 }
@@ -51,7 +62,7 @@ async fn desktop_calendar_index(ctx: &Context, _event: Interaction<()>) -> Actio
         .get::<Mutex<CalendarDocument>>()
         .expect("Calendar fixture");
     let mut state = state.lock().unwrap();
-    let root = render_calendar(&state.control);
+    let root = render_calendar(&state);
     state.mount = full_view_with_mount(ctx, ctx.receiver(), &root, None::<&()>)?;
     Ok(())
 }
@@ -62,10 +73,19 @@ async fn desktop_calendar_select(ctx: &Context, event: Interaction<()>) -> Actio
         .get::<Mutex<CalendarDocument>>()
         .expect("Calendar fixture");
     let mut state = state.lock().unwrap();
-    let date = event.input_value.parse().expect("Accepted calendar date");
-    assert!(state.control.select(date));
-    state.selections.push(date);
-    let root = render_calendar(&state.control);
+    let date = if event.event_name == "calendar-focus" {
+        let (from, to) = event.input_value.split_once('/').unwrap();
+        let target = to.parse().unwrap();
+        state.month = Some(target);
+        state.control = state.control.clone().with_focus_date(target);
+        from.parse::<CalendarDate>().unwrap()
+    } else {
+        let date = event.input_value.parse().expect("Accepted calendar date");
+        assert!(state.control.select(date));
+        state.selections.push(date);
+        date
+    };
+    let root = render_calendar(&state);
     let mount = state.mount.as_mut().expect("Mounted calendar");
     assert!(mount.owns_event(&format!("calendar-{date}"), &event));
     mount.replace_named(ctx, ctx.receiver(), "calendar-fixture", &root, None::<&()>)
@@ -79,6 +99,7 @@ async fn calendar_colors_calendar_keys_skip_a_disabled_day_and_accept_a_range() 
     let ctx = foundation_core::env::host();
     ctx.store(ViewIds::default());
     ctx.store(Mutex::new(CalendarDocument {
+        month: None,
         control: Calendar::new("calendar", "Calendar dates", CALENDAR)
             .with_bounds(DateRange::new(start, last))
             .with_disabled([disabled])
@@ -129,6 +150,186 @@ async fn calendar_colors_calendar_keys_skip_a_disabled_day_and_accept_a_range() 
     assert_eq!(
         state.control.selected_range(),
         Some(DateRange::new(start, end))
+    );
+}
+
+#[valtron_test]
+async fn calendar_month_moves_focus_before_selection_and_never_sends_a_blocked_date() {
+    let today = CalendarDate::new(2026, 12, 16).unwrap();
+    let tuesday = CalendarDate::new(2026, 12, 15).unwrap();
+    for blocked in [false, true] {
+        let ctx = foundation_core::env::host();
+        ctx.store(ViewIds::default());
+        let mut control = Calendar::new("calendar", "Calendar dates", CALENDAR).with_today(today);
+        if blocked {
+            control = control.with_disabled_weekdays([0, 3, 6]);
+        }
+        ctx.store(Mutex::new(CalendarDocument {
+            control,
+            month: Some(today),
+            mount: None,
+            selections: Vec::new(),
+        }));
+        let mut actions = ActionRegistry::new();
+        actions.register(desktop_calendar_index).unwrap();
+        actions.register(desktop_calendar_select).unwrap();
+        let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+        let view = DesktopView::from_action(&core, "host:desktop_calendar_index".into())
+            .await
+            .unwrap();
+        let state = core
+            .host_context()
+            .get::<Mutex<CalendarDocument>>()
+            .unwrap();
+        let mut desktop =
+            HeadlessDesktop::open_with_core(view, Some(core), size(px(640.), px(600.)));
+        assert!(desktop.focus_named("start"));
+        desktop.press_key("tab");
+        assert_eq!(
+            desktop.checked_control_accessibility_disabled("calendar-2026-12-15"),
+            Some(false)
+        );
+        assert_eq!(
+            desktop.checked_control_accessibility_disabled("calendar-2026-12-16"),
+            Some(blocked)
+        );
+        if blocked {
+            assert_eq!(
+                desktop.focused_name().as_deref(),
+                Some("calendar-2026-12-01")
+            );
+            let target = desktop
+                .named_bounds("calendar-2026-12-15")
+                .unwrap()
+                .center();
+            desktop.pointer_press(target);
+            desktop.pointer_release(target);
+            for name in [
+                "calendar-2026-12-16",
+                "calendar-2026-12-19",
+                "calendar-2026-12-20",
+            ] {
+                assert_eq!(
+                    desktop.checked_control_accessibility_disabled(name),
+                    Some(true)
+                );
+                assert!(!desktop.focus_named(name));
+                let target = desktop.named_bounds(name).unwrap().center();
+                desktop.pointer_press(target);
+                desktop.pointer_release(target);
+                assert!(!desktop.invoke_named(name));
+                assert_eq!(state.lock().unwrap().selections, [tuesday]);
+            }
+        } else {
+            assert_eq!(
+                desktop.focused_name().as_deref(),
+                Some("calendar-2026-12-16")
+            );
+            desktop.press_key("left");
+            desktop.press_key("down");
+            assert_eq!(
+                desktop.focused_name().as_deref(),
+                Some("calendar-2026-12-22")
+            );
+            desktop.press_key("up");
+            assert_eq!(
+                desktop.focused_name().as_deref(),
+                Some("calendar-2026-12-15")
+            );
+            assert_eq!(state.lock().unwrap().selections, [] as [CalendarDate; 0]);
+            desktop.press_key("space");
+        }
+        assert_eq!(state.lock().unwrap().selections, [tuesday]);
+        assert!(desktop.focus_named("start"));
+        desktop.press_key("tab");
+        assert_eq!(
+            desktop.focused_name().as_deref(),
+            Some("calendar-2026-12-15")
+        );
+        if blocked {
+            check_blocked_navigation(&mut desktop);
+            assert_eq!(state.lock().unwrap().selections, [tuesday]);
+        }
+    }
+}
+
+fn check_blocked_navigation(desktop: &mut HeadlessDesktop) {
+    for (key, expected) in [
+        ("home", "2026-12-14"),
+        ("end", "2026-12-18"),
+        ("right", "2026-12-21"),
+    ] {
+        desktop.press_key(key);
+        assert_eq!(
+            desktop.focused_name(),
+            Some(format!("calendar-{expected}")),
+            "{key}"
+        );
+    }
+    assert!(desktop.focus_named("calendar-2026-12-28"));
+    for expected in ["2027-01-28", "2027-02-26"] {
+        desktop.press_key("pagedown");
+        desktop.redraw();
+        assert_eq!(desktop.focused_name(), Some(format!("calendar-{expected}")));
+    }
+}
+
+#[valtron_test]
+async fn calendar_week_month_and_year_navigation_leave_the_selection_intact() {
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    let start = CalendarDate::new(2026, 12, 15).unwrap();
+    let mut control = Calendar::new("calendar", "Calendar dates", CALENDAR);
+    assert!(control.select(start));
+    ctx.store(Mutex::new(CalendarDocument {
+        control,
+        month: Some(start),
+        mount: None,
+        selections: Vec::new(),
+    }));
+    let mut actions = ActionRegistry::new();
+    actions.register(desktop_calendar_index).unwrap();
+    actions.register(desktop_calendar_select).unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let view = DesktopView::from_action(&core, "host:desktop_calendar_index".into())
+        .await
+        .unwrap();
+    let state = core
+        .host_context()
+        .get::<Mutex<CalendarDocument>>()
+        .unwrap();
+    let mut desktop = HeadlessDesktop::open_with_core(view, Some(core), size(px(640.), px(600.)));
+    assert!(desktop.focus_named("calendar-2026-12-15"));
+    for (key, expected) in [
+        ("home", "2026-12-13"),
+        ("end", "2026-12-19"),
+        ("pagedown", "2027-01-19"),
+        ("pageup", "2026-12-19"),
+        ("shift-pageup", "2025-12-19"),
+        ("shift-pagedown", "2026-12-19"),
+    ] {
+        desktop.press_key(key);
+        desktop.redraw();
+        assert_eq!(
+            desktop.focused_name(),
+            Some(format!("calendar-{expected}")),
+            "{key}"
+        );
+        let state = state.lock().unwrap();
+        assert_eq!(state.control.selected(), Some(start));
+        assert_eq!(state.selections, [] as [CalendarDate; 0]);
+    }
+    assert!(desktop.focus_named("calendar-2026-12-31"));
+    desktop.press_key("right");
+    desktop.redraw();
+    assert_eq!(
+        desktop.focused_name().as_deref(),
+        Some("calendar-2027-01-01")
+    );
+    desktop.press_key("enter");
+    assert_eq!(
+        state.lock().unwrap().selections,
+        [CalendarDate::new(2027, 1, 1).unwrap()]
     );
 }
 

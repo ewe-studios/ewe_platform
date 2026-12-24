@@ -2182,9 +2182,198 @@ The final Linux run includes the guest, operator, installer and Cloudflare profi
 The same-name workload check verifies both saved owner routes and independent cleanup.
 Agent model completion needs a separate proof through the agent service.
 Use separate agent storage and deterministic model routes for both projects.
-See the [personal agent prerequisites](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
+See the [personal agent prerequisites](../completed/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
 
 The native paired runner uses each disposable Worker's saved owner profile and verifies its exact Access application.
 Distinct model replies check routing. The exact prompt and answer history check upstream state isolation.
 The local paired proof sends a second turn through one owner and checks that both sessions can be removed.
 [Paired personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+
+## The linked operator has a separate lock file
+
+A direct dependency can already exist in the workspace lock and still change the linked operator graph.
+Regenerate the operator lock when a dependency changes in a crate it uses.
+Check the pinned source first. Then check the locked graph for both Linux targets.
+A clean checkout fails earlier because it lacks the generated monitor and event library sources.
+[Prepared lock issue #2759](https://github.com/ewe-studios/ewe_platform/issues/2759) · [Clean checkout issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## Managed update jobs and prepared product graphs
+
+A sibling updater job can succeed while the Cargo update job fails.
+Read the failed Cargo job before drawing a conclusion about the workspace resolver.
+Its MiniJinja attempt selects a major version that removes a named Cargo feature.
+The checked-in 2.21.0 lock still resolves.
+[Failed Cargo updater](https://github.com/ewe-studios/ewe_platform/actions/runs/50123020067/job/154549930105)
+
+The Firecracker preparation command uses a pinned upstream revision and a verified event library archive.
+A clean Actions checkout can run this command before it resolves the linked operator.
+This preserves the release dependency graph.
+A managed updater cannot use that job result as its own successful run.
+[Clean graph issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## The Windows shell changes during provisioning
+
+OpenSSH starts before the guest selects PowerShell 7.
+Start Windows PowerShell explicitly for the readiness command.
+PowerShell 7 can reduce a child process exit status to 0 or 1.
+Read a checked status byte for the three provisioning states. Preserve connection failures as errors.
+The local fixture verifies the host task. The hosted guest then passes readiness, package checks, and shutdown.
+[Passing guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608)
+[Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747)
+
+## MiniJinja uses owned templates without the loader flag
+
+MiniJinja 2.21 defines the loader flag as an empty feature.
+The owned-template method works with the default features and retains the template data after the function returns.
+MiniJinja 3.1 keeps that method and changes the argument type for rendering.
+The packager still uses the 2.21 rendering interface.
+[MiniJinja issue #2764](https://github.com/ewe-studios/ewe_platform/issues/2764)
+
+## Registrar supervision uses the default feature set
+
+The current registrar has no Cargo feature named `testing`.
+Use the default feature set. The nine focused supervision tests pass with it.
+[Verification command issue #2765](https://github.com/ewe-studios/ewe_platform/issues/2765)
+
+## Check every nested lock after a shared dependency change
+
+The Plan task stops at the first stale nested lock.
+After repairing one edge, check all the tracked locks with the same full metadata command.
+The Cloudflare demo and linked Linux operator use different lock files.
+Both must record the direct dependency of the Cloudflare deployment library.
+[Demo lock issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788)
+
+## Generated client packages and transport releases must match
+
+The source workspace can use a new transport method from a path dependency.
+The normalized Deployment archive uses the public version of that transport package.
+The published NetIO version lacks the redirect control for authenticated provider requests.
+The private grouped archive check must include all changed producer packages.
+Compare the locked candidate checksums with the actual archives to confirm the dependency selection.
+The three-package check passes. Public registry acceptance still needs compatible published versions.
+[NetIO issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792) · [Workers issue #2586](https://github.com/ewe-studios/ewe_platform/issues/2586)
+
+## Acceptance evidence has a revision and scope
+
+A passing Plan confirms the planner and dependency resolution.
+The package audit also needs its remaining jobs to finish successfully.
+A canceled matrix fails the aggregate even when the Plan succeeds.
+
+The original Google Cloud feature accepts the localgcp and REST proofs.
+The later native live check has an explicit separate provider test.
+The two-agent guest feature requires the four host combinations. The later hosted repeat has its own issue.
+Keep both later verification records open until they have results.
+
+A green credential gate can report a skipped live test.
+The historical real service proof runs locally. The manual hosted run has no receipt.
+At this review, Feature 00 still requires the hosted result. The owner later changes that condition.
+
+## Prepare the pinned source before the operator dependency update
+
+The clean hosted check prepares the linked Firecracker source before Cargo resolves the operator lock.
+Both Linux target graphs pass before and after the registry update.
+The check preserves Git source revisions and limits tracked changes to the operator lock.
+The separate workspace Dependabot requirement still needs its own successful update.
+[Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) · [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) · [Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) · [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Local live proof and optional hosted repetition
+
+On 21 December 2026, the owner accepts the four real key service tests from 28 November.
+The [original receipt](progress.md#feature-04-result-2026-11-28) records results and provider cleanup.
+A green credential gate confirms the skip behavior when credentials are absent.
+The [optional hosted check](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) can repeat the live proof when the owner supplies credentials.
+The current Feature 00 acceptance uses the earlier real provider results.
+
+## High-severity acceptance scope
+
+On 21 December 2026, the owner confirms the scope of Feature 15.
+Keep the 17 original issue rows and their evidence, including #447.
+For additional high-severity issues, check the direct effect on sandbox or agent serving.
+Include shared dependency defects with that effect.
+Unrelated user interface (UI) and other lane defects have separate acceptance conditions.
+The repository-wide issue counts record the former scope.
+
+The issue scope does not change the full master audit in Feature 11.
+The [acceptance ledger](acceptance.md) keeps these two gates separate.
+[Feature 15 scope](features/15-open-high-issues/feature.md#1-goal)
+
+## Accept the local network clock and firmware proofs
+
+The owner accepts the local checks for #2641 and #2456 on 21 December 2026.
+Both issues close as completed.
+The clock repair passes ten native tests and five sandbox WebAssembly profiles.
+The firmware repair passes both strict feature profiles.
+A separate hosted audit reports an unused receiver and an unused import.
+The two closed issues have direct passing evidence. The full master audit remains a separate acceptance condition.
+[Closure record](progress.md#close-the-network-clock-and-private-firmware-issues-on-21-december-2026)
+
+## Public request type alignment on 21 December 2026
+
+A new NetIO archive can verify independently while its generated clients fail against an earlier public API common archive.
+The request types differ between the two versions.
+The new grouped archive check reports 232 type mismatches in Workers 0.3.0.
+The earlier #2307 repair updates API common, the shared Deployment re-export and the generated consumers together.
+The [seven-package plan](progress.md#targeted-seven-package-release-on-21-december-2026) repeats that dependency-boundary verification.
+[Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810)
+The public NetIO 0.0.22 checksum matches the verified temporary registry archive.
+[Publication receipt](progress.md#public-netio-0022-on-21-december-2026)
+
+## Test the public client types from a separate application
+
+A generated package can compile while its public functions reject the shared client.
+The Cloudflare Deployment package exports 40 older clients beyond the three clients that its own code uses directly.
+The [consumer check](progress.md#cloudflare-consumer-check-on-21-december-2026) passes the same client and request builder to each group.
+All 40 older groups reject those types. Check each public group before releasing the combined package.
+
+## Match the archive to the issue
+
+The [first six public releases](progress.md#first-six-public-archives-on-21-december-2026) include the corrected Workers creation request.
+Issue #2586 concerns the package that calls this request.
+A passing Workers archive cannot prove that the default Cloudflare Deployment archive builds.
+Record the consuming package check separately from the provider tests and the registry receipt.
+
+## Verify each release against its original source
+
+Pull request [#2802](https://github.com/ewe-studios/ewe_platform/pull/2802) includes the first five client batches.
+The squash commit combines their changes under a new revision.
+Each archive still identifies the original source commit.
+Use that revision and the public checksum to verify each download.
+Compare later release changes with the last included batch to avoid replaying the earlier changes.
+
+## Feature 17 installation checks
+
+A successful `ewe_sandbox doctor` result means that at least one driver works.
+The basic check does not verify the guest image or its matching kernel.
+[Issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) tracks these gaps.
+Windows requires a remote execution host.
+[Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) tracks the old operator name in the Windows installation error.
+Use `ewe_sandbox` in the guide. Keep preview task recovery separate from the signed 0.0.10 installation steps.
+
+## Default and explicit driver checks
+
+A basic probe checks a runtime. It cannot establish that a named guest starts.
+The default check needs the installed catalog, guest disks, preset disks and a matching kernel.
+An explicit driver can use a custom disk. Missing release assets do not disable that driver.
+Windows needs a remote host. The package check must verify the operator name and the guide link.
+
+The [hosted package checks](../../.workbenches/sandbox-external-verification/tasks/03-hosted-package-checks/task.md) require the repaired binaries.
+A manual run skips public release publication but can upload two private Docker images.
+This distinguishes package verification from physical Windows and offsite access checks.
+
+## Master audit queue
+
+The default [GitHub queue](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) permits one pending run.
+A new push replaces that run even when the active run continues.
+Use `max` on master to preserve pending audits within the queue limit.
+Use `single` for pull requests because GitHub rejects `max` with active cancellation.
+Check both the template and the evaluated event values.
+The [GitHub schema](https://github.com/actions/languageservices/blob/8e5973b4c9a14ebd526a44799823ac168dbcd291/workflow-parser/src/workflow-v1.0.json) supports the queue key before the pinned local validator does.
+
+## Root Cargo security update on 21 December 2026
+
+The [root security job](https://github.com/ewe-studios/ewe_platform/actions/runs/50902885784/job/157127604391) reports four errors after the workspace adopts Rust 1.98.
+The earlier MiniJinja loader error does not appear in this security job.
+Deno dependencies still require Hickory 0.25. The default `libsql` features select the affected parser and certificate library.
+A local database check with only the core feature misses these paths.
+Use the [workspace dependency evidence](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#root-cargo-security-update-on-21-december-2026) for Feature 15.
+The separate operator check covers a different lock file.

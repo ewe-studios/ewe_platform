@@ -1,6 +1,6 @@
 ---
 feature: "Live proof on the real services"
-status: "complete"
+status: "verified"
 priority: "high"
 model: "sonnet"
 phase: "1"
@@ -115,6 +115,20 @@ The two real-cloud tests run only with their credentials. The job that runs them
 
 - The live Cloudflare run is recorded with its date and result.
 - `sandbox-cloudflare` is green on `master`.
-- The AWS and GCP tests pass against the real services, and their workflow is green.
+- The AWS and GCP tests pass against the real services with verified teardown.
 - The Vault and WebCrypto tests run in the normal jobs.
 - #984 and #985 are closed.
+
+## 9. Acceptance decision on 21 December 2026
+
+The owner accepts the four live key service tests from 28 November 2026.
+Two tests run against each real provider. The tests pass and their teardown completes.
+Amazon Web Services (AWS) schedules both keys for deletion and removes both aliases.
+Google Cloud Platform (GCP) destroys the key versions and keeps the key ring and entries.
+[Original execution receipt](../../progress.md#feature-04-result-2026-11-28)
+
+The owner makes the manual hosted repeat optional. The nightly workflow keeps its credential gate.
+The latest nightly skips both live tests. The [optional hosted key service check](../../../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) records the follow-up.
+The separate native live Google Cloud gRPC check remains open under [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362).
+
+Feature 00 meets the approved acceptance conditions. See the [acceptance ledger](../../acceptance.md).

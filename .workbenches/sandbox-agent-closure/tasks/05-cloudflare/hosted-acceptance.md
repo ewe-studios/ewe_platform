@@ -34,7 +34,7 @@ Use the same two approved identities and temporary projects.
 Register each project under a distinct name in its client's registry.
 Use a separate publication scope and a compatible Python container for each project.
 Use the existing local Deployer for Worker publication. Keep provider credentials on the native client.
-[Feature 05 publication plan](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
+[Feature 05 publication plan](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
 Prepare and run the [four-format check](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
 The check uses the ordinary named command for Python, JavaScript, JavaScript with WebAssembly, and Rust.
 Record the two distinct replies for each format and the second project's reply after the first workload stops.

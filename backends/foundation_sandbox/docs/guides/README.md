@@ -37,7 +37,8 @@ downloads, driver requirements, and supported platforms are in the
 | Guide | Verification |
 | --- | --- |
 | [Run the linked Firecracker host](how-to-run-linked-firecracker.md) | Build a staged Linux package and check the linked monitor and production filters. [Recover a surviving guest](how-to-run-linked-firecracker.md#recover-a-surviving-guest). [Recover published services](how-to-run-linked-firecracker.md#recover-published-services). |
-| [Install staged release artifacts](how-to-install-staged-release-artifacts.md) | The AMD64 guest and Firecracker kernel installed into a clean Linux home. A named guest using both versioned references reported Linux 6.1.155 and Alpine 3.22.8. [The agent preset request](how-to-install-staged-release-artifacts.md#verify-the-installed-agent-preset) passes on macOS with a native agent. The same-revision Linux guest run is pending. [Install tests](../../tests/install/) cover catalog acceptance and verification failures. |
+| [Check local readiness](how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator) | The preview operator checks the default driver, release files and optional capabilities. |
+| [Install staged release artifacts](how-to-install-staged-release-artifacts.md) | The AMD64 guest and Firecracker kernel installed into a clean Linux home. A named guest using both versioned references reported Linux 6.1.155 and Alpine 3.22.8. [The agent preset request](how-to-install-staged-release-artifacts.md#verify-the-installed-agent-preset) passes in the installed Firecracker guest on Linux and the libkrun guest on macOS. [Install tests](../../tests/install/) cover catalog acceptance and verification failures. |
 | [Install private libkrun](how-to-install-private-libkrun.md) | Signed package installation, runtime diagnosis, guest boot, and repair on Linux or Apple Silicon macOS. The [signed runtime fixture](../../tests/install/private_runtime_download.py) also checks private shared dependencies. |
 | [Install private libkrun on Apple Silicon](how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) | The Apple M5 checks verify package and standalone installation, reuse, boot, and repair. |
 
@@ -48,6 +49,7 @@ The [container example](../../examples/cf-sandbox-demo/README.md) and
 [project example](../../examples/cf-sandbox-project/README.md) cover related
 workflows. [Worker tests](../../tests/e2e_cloudflare/) and
 [product tests](../../tests/e2e_cf_product/) exercise the corresponding paths.
+Use the [product image isolation guide](how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image) to check two sandboxes from one product image.
 The [paired personal agent guide](how-to-verify-paired-personal-agent-workers.md) checks independent owner routes and model state.
 A local Worker test and a hosted Cloudflare container run are separate checks.
 The [local Create stream check](../../tests/e2e_cloudflare/mod.rs) uses a real container.

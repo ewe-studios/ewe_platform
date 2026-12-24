@@ -135,8 +135,8 @@ Verify these cases in the local provider fixture and repeat the ordinary client 
 
 ## Related records
 
-- [Specification 83 feature 05](../../specifications/83-agent-rpc-serving-system/features/05-worker-host-and-web-client/feature.md)
-- [Specification 83 feature 06](../../specifications/83-agent-rpc-serving-system/features/06-cloudflare/feature.md#approved-personal-deployment-acceptance-for-t5)
+- [Specification 83 feature 05](../../specifications/completed/83-agent-rpc-serving-system/features/05-worker-host-and-web-client/feature.md)
+- [Specification 83 feature 06](../../specifications/completed/83-agent-rpc-serving-system/features/06-cloudflare/feature.md#approved-personal-deployment-acceptance-for-t5)
 - [Ordinary named Cloudflare project deployment](https://github.com/ewe-studios/ewe_platform/issues/1784)
 - [Cloudflare route readiness](https://github.com/ewe-studios/ewe_platform/issues/1881)
 - [Secure client story](stories/01-secure-agent-calls/STORY.md)

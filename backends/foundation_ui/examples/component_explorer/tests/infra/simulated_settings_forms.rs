@@ -1,7 +1,6 @@
 //! Send native desktop inputs and read the settings and forms examples.
 
 use foundation_ui_native::desktop::HeadlessDesktop;
-use std::future::{ready, Future};
 
 use crate::settings_workflows::protocol::{
     Action, Key, Panel, Preference, QuantityCase, SettingsForms, Target,
@@ -20,23 +19,15 @@ impl SimulatedSettingsForms {
 }
 
 impl SettingsForms for SimulatedSettingsForms {
-    fn act(&mut self, action: Action) -> impl Future<Output = bool> {
-        ready(match action {
+    fn act(&mut self, action: Action) -> bool {
+        match action {
             Action::Enter(target) => enter(&mut self.host, target_name(target)),
             Action::Click(target) => click(&mut self.host, target_name(target)),
             Action::Focus(target) => self.host.focus_named(target_name(target)),
-            Action::Hover(target) => {
-                let Some(bounds) = self.host.named_bounds(target_name(target)) else {
-                    return ready(false);
-                };
-                self.host.pointer_hover(bounds.center());
-                true
-            }
             Action::Press(key) => {
                 match key {
                     Key::Down => self.host.press_key("down"),
                     Key::Enter => self.host.press_key("enter"),
-                    Key::Escape => self.host.press_key("escape"),
                     Key::Left => self.host.press_key("left"),
                     Key::Right => self.host.press_key("right"),
                     Key::Up => self.host.press_key("up"),
@@ -45,7 +36,17 @@ impl SettingsForms for SimulatedSettingsForms {
                 true
             }
             Action::SubmitText(target, text) => {
-                crate::type_into(&mut self.host, target_name(target), text);
+                if !self.host.focus_named(target_name(target)) {
+                    return false;
+                }
+                for key in text.chars() {
+                    if key == ' ' {
+                        self.host.press_key("space");
+                    } else {
+                        self.host.press_key(&key.to_string());
+                    }
+                }
+                self.host.press_key("enter");
                 true
             }
             Action::Erase(target) => erase(&mut self.host, target_name(target)),
@@ -55,27 +56,27 @@ impl SettingsForms for SimulatedSettingsForms {
                 }
                 true
             }
-        })
+        }
     }
 
-    fn shown(&mut self, target: Target) -> impl Future<Output = bool> {
-        ready(self.host.named_bounds(target_name(target)).is_some())
+    fn shown(&mut self, target: Target) -> bool {
+        self.host.named_bounds(target_name(target)).is_some()
     }
 
-    fn text(&mut self, target: Target) -> impl Future<Output = Option<String>> {
-        ready(self.host.named_text(target_name(target)))
+    fn text(&mut self, target: Target) -> Option<String> {
+        self.host.named_text(target_name(target))
     }
 
-    fn value(&mut self, target: Target) -> impl Future<Output = Option<String>> {
-        ready(self.host.named_value(target_name(target)))
+    fn value(&mut self, target: Target) -> Option<String> {
+        self.host.named_value(target_name(target))
     }
 
-    fn selected(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
-        ready(self.host.checked_flag(target_name(target)))
+    fn selected(&mut self, target: Target) -> Option<bool> {
+        self.host.checked_flag(target_name(target))
     }
 
-    fn focused(&mut self, target: Target) -> impl Future<Output = bool> {
-        ready(self.host.focused_name().as_deref() == Some(target_name(target)))
+    fn focused(&mut self, target: Target) -> bool {
+        self.host.focused_name().as_deref() == Some(target_name(target))
     }
 }
 
@@ -116,24 +117,15 @@ target_names! {
     Target::StoriesTab => "catalog-stories",
     Target::ComponentSearch => "component-search",
     Target::PanelBack => "panel-back",
-    Target::StoryBack => "show-catalog",
     Target::InputGroupQuery => "input-group-query",
     Target::InputGroupSelectAll => "input-group-select-all",
     Target::InputGroupLockedSearch => "input-group-locked-search",
     Target::InputGroupSearchCount => "input-group-search-count",
     Target::PreviewInputGroupQuery => "gallery-input-group-query",
-    Target::StockChooser => "command-stock-trigger",
-    Target::StockQuery => "command-stock-query",
-    Target::EmptyStockResult => "command-stock-empty",
-    Target::Save => "button-save",
-    Target::SaveCount => "button-activation-count",
-    Target::SaveStatus => "button-status",
-    Target::FinishSave => "button-finish",
-    Target::NotesFile => "checkbox-notes",
-    Target::PhotosFile => "checkbox-photos",
-    Target::AllFiles => "checkbox-all",
-    Target::ResetFiles => "checkbox-reset",
-    Target::SelectedFileCount => "checkbox-selected-count",
+    Target::Save => "gallery-button-save",
+    Target::SaveCount => "gallery-button-activation-count",
+    Target::SaveStatus => "gallery-button-status",
+    Target::FinishSave => "gallery-button-finish",
     Target::EditableSwitch => "switch-enabled",
     Target::LockedSwitch => "switch-locked",
     Target::SwitchCount => "switch-activation-count",
@@ -155,23 +147,18 @@ target_names! {
     Target::FontChooser => "toolbar-font-trigger",
     Target::SerifFont => "toolbar-font-serif",
     Target::ToolbarFont => "toolbar-font",
-    Target::FoodChooser => "combobox-food-trigger",
-    Target::FoodQuery => "combobox-food-query",
-    Target::Food => "combobox-food",
-    Target::Broccoli => "combobox-food-broccoli",
-    Target::Carrot => "combobox-food-carrot",
     Target::FruitChooser => "select-fruit-trigger",
     Target::FruitQuery => "select-fruit-query",
     Target::Orange => "select-fruit-orange",
     Target::Fruit => "select-fruit",
-    Target::PrimaryExport => "dropdown-button-primary",
-    Target::ExportMenu => "dropdown-button-open",
-    Target::MoreExports => "dropdown-button-more",
-    Target::Report => "dropdown-button-report",
-    Target::ExportResult => "dropdown-button-result",
-    Target::OpenMenu => "menu-open",
-    Target::SearchCommand => "menu-search",
-    Target::MenuResult => "menu-result",
+    Target::PrimaryExport => "gallery-dropdown-button-primary",
+    Target::ExportMenu => "gallery-dropdown-button-open",
+    Target::MoreExports => "gallery-dropdown-button-more",
+    Target::Report => "gallery-dropdown-button-report",
+    Target::ExportResult => "gallery-dropdown-button-result",
+    Target::OpenMenu => "gallery-menu-open",
+    Target::SearchCommand => "gallery-menu-search",
+    Target::MenuResult => "gallery-menu-result",
     Target::OpenNativeMenu => "native-menu-open",
     Target::MoreNativeCommands => "native-menu-more",
     Target::LockedNativeCommand => "native-menu-locked",
@@ -185,8 +172,6 @@ target_names! {
     Target::March3 => "date-picker-range-calendar-2028-03-03",
     Target::ConfirmRange => "date-picker-range-confirm",
     Target::DateResult => "date-picker-result",
-    Target::RedAccent => "color-picker-accent-red",
-    Target::AccentValue => "color-picker-accent-value",
     Target::Email => "form-email",
     Target::Bio => "form-bio",
     Target::Birthday => "form-birthday",
@@ -226,7 +211,6 @@ target_names! {
     Target::OrderReceipt => "order-receipt",
     Target::AcceptedOrders => "accepted-order-count",
     Target::SectionTitle => "catalog-section-title",
-    Target::RelatedProductUpdates => "related-product-updates",
     Target::ComponentCategory => "gallery-category",
     Target::SettingsCategory => "category-settings",
     Target::StoryCategory => "story-category",
@@ -236,23 +220,16 @@ target_names! {
 pub(crate) fn panel_name(panel: Panel) -> &'static str {
     match panel {
         Panel::InputGroup => "InputGroup",
-        Panel::Command => "Command",
-        Panel::Button => "Button",
-        Panel::Checkbox => "Checkbox",
         Panel::Switch => "Switch",
         Panel::Radio => "Radio",
         Panel::Settings => "Settings",
         Panel::Slider => "Slider",
         Panel::Toggle => "Toggle",
         Panel::Toolbar => "Toolbar",
-        Panel::Combobox => "Combobox",
         Panel::Select => "Select",
-        Panel::DropdownButton => "DropdownButton",
-        Panel::Menu => "Menu",
         Panel::NativeMenu => "NativeMenu",
         Panel::Kbd => "Kbd",
         Panel::DatePicker => "DatePicker",
-        Panel::ColorPicker => "ColorPicker",
         Panel::Form => "Form",
         Panel::Input => "Input",
         Panel::NumberInput => "NumberInput",

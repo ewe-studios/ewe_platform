@@ -1,10 +1,10 @@
 # Plan for Combobox gallery example
 
-Product work remains paused. These revisions await owner review.
+The owner [approves the audited components on 20 December 2026](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026).
 
 ## Implementation
 
-- Set up the fixture so Maximum selections shows React and Angular.
+- Start Maximum selections empty. Choose React and Angular. Try a third framework.
 - Use the public control interface to perform the action in the [scenario](../features/03-story.md).
 - Expose the result for inspection so the check can confirm that React and Angular remain selected.
 
@@ -26,3 +26,18 @@ Check the full row order, disabled and checked states, trigger content and repor
 Compare both scroll positions. Keep the four reports independent.
 
 [Cases](../features/03-story.md#scenarios) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)
+
+[Kit audit](../../../checks/explorer-coverage/kit-audit.md) · [Issue 2729](https://github.com/ewe-studios/ewe_platform/issues/2729)
+
+[First view](../../../design/explorer-review/reference/light/18-combobox.jpg) · [Scrolled view](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)
+
+## Desktop comparison
+
+1. Open the visible Combobox card. Compare the 14 pickers and the Values section at both scroll positions.
+2. At 1141 × 1399 pixels, check each 854 × 66 frame and its centered 280 × 32 trigger.
+3. Search with mixed case. Confirm the single match with Enter. Check Escape and disabled rows separately.
+4. Verify grouped results, icons, university creation, custom triggers, pinned checks, rich rows and badge removal.
+5. Check the selection limit, overflow, count and four independent reports after changes.
+
+Use named scenario steps for input and expected results. Keep host setup and observations in the driver.
+Run the same checks in Local and signed Server modes. Record each result separately.

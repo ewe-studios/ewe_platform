@@ -61,7 +61,7 @@ foundation_logging = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true }
 foundation_tasks = { workspace = true, features = ["multi"], optional = true }
 ml-dsa = { version = "0.1.3", optional = true, default-features = false, features = ["alloc", "pkcs8"] }
-foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.4.0", default-features = false, features = ["cloudflare"], optional = true }
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.5.0", default-features = false, features = ["cloudflare"], optional = true }
 foundation_cloudflare_zones = { workspace = true, optional = true }
 # The control plane runs its tasks and its watchers on the shared thread pool.
 # The feature is native only: single-threaded wasm keeps the one-thread executor.
@@ -74,7 +74,7 @@ foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20",
 # `artifacts` feature adds the TLS provider with `foundation_netio/ssl`. The
 # value is not optional: `foundation_http` (the two servers) already depends on
 # it on every native target.
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["standard", "std", "wire-native", "multi"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, features = ["standard", "std", "wire-native", "multi"] }
 # The gzip decoder and the tar reader of the artifact store.
 flate2 = { version = "1", optional = true }
 tar = { version = "0.4", optional = true }
@@ -108,13 +108,13 @@ ext4-view = { workspace = true, optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_nativeapis = { workspace = true, optional = true }
-foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.4.0", default-features = false, features = ["cloudflare_access"], optional = true }
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.5.0", default-features = false, features = ["cloudflare_access"], optional = true }
 # The Connect client transport (`H1Transport`) and the shared HTTP types.
 # `wasm-fetch` adds the browser/Worker fetch client that `H1Transport` needs on
 # wasm; the Cloudflare build is the only wasm consumer of this crate.
 foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", default-features = false, features = ["wasm-fetch"] }
 # The `NetClient` seam that the container port and the Durable Object stub use.
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["standard", "std", "wire-native"], optional = true }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, features = ["standard", "std", "wire-native"], optional = true }
 # The Rust Workers bindings (`worker::Container`, `worker::Storage`, ...).
 # Issue #880 tracks the workspace entry; this crate names the version alone
 # until then.
@@ -139,7 +139,7 @@ tempfile = { workspace = true }
 flate2 = { workspace = true }
 # The streamed bodies of the Docker driver tests (feature 10): the fake Engine
 # answer is a `ByteStream` or a `JsonLinesStream` over a fixed body.
-foundation_deployment = { path = "../foundation_deployment", version = "0.0.9" }
+foundation_deployment = { path = "../foundation_deployment", version = "0.0.10" }
 # `SimulatedClock` for the deterministic identifier test. The feature is
 # test-only; it adds no code to the library build.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }

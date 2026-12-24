@@ -15,6 +15,7 @@ use foundation_ui_wire::{
 };
 
 mod gallery;
+mod icons;
 
 use crate::document::{input_error, render_context, with_state};
 
@@ -105,7 +106,6 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 }
 
 pub(super) fn detail<const SERVER: bool>(state: &State, ctx: &Ctx, surface: MountSurface) -> Html {
-    let save = render::<SERVER>(state, ctx);
     let supports_drawing = ctx.get::<ClientCaps>().is_none_or(|caps| {
         vocab_version(caps.vocabulary_version)
             .is_some_and(|version| PropId::DRAWING.0 <= version.max_prop_id)
@@ -116,10 +116,9 @@ pub(super) fn detail<const SERVER: bool>(state: &State, ctx: &Ctx, surface: Moun
             .is_none_or(|platform| *platform != Platform::Desktop)
         || !supports_drawing
     {
-        return save;
+        return render::<SERVER>(state, ctx);
     }
-    let examples = gallery::render::<SERVER>(&state.gallery, ctx);
-    foundation_ui_runtime::html! { <Stack spacing="20">{save}{examples}</Stack> }
+    gallery::render::<SERVER>(&state.gallery, ctx)
 }
 
 fn apply_gallery_action<const SERVER: bool>(
@@ -128,17 +127,11 @@ fn apply_gallery_action<const SERVER: bool>(
     name: &str,
 ) -> ActionResult {
     match document.panel_state.button.gallery.activate(name) {
-        Some(gallery::Change::Receipt) => Site::Detail.refresh::<SERVER>(
-            ctx,
-            document,
-            "Button",
-            &[gallery::STATUS, gallery::COUNT],
-        ),
+        Some(gallery::Change::NoUpdate) => Ok(()),
         Some(gallery::Change::Replace) => {
             let render_ctx = render_context(ctx, document);
-            let mut examples =
+            let examples =
                 gallery::render::<SERVER>(&document.panel_state.button.gallery, render_ctx.inner());
-            crate::catalog::native_sample_style(&mut examples, true);
             let signed = SERVER.then(|| document.action_value(""));
             let mount = document
                 .mount
@@ -158,7 +151,8 @@ fn apply_gallery_action<const SERVER: bool>(
 
 pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let mut view = render::<SERVER>(state, ctx);
-    view.children.truncate(2);
+    // Keep the Save status and activation count with the application controls.
+    view.children.truncate(4);
     view.children[1].children.remove(0);
     view
 }

@@ -1,6 +1,6 @@
 //! Register each gallery scenario with a fresh simulated desktop.
 
-use foundation_core::valtron::{block_on_future_scoped, valtron_test};
+use foundation_core::valtron::valtron_test;
 
 use super::spec::GalleryDetailSpec;
 use crate::simulated_gallery_detail::SimulatedGalleryDetail;
@@ -9,9 +9,8 @@ macro_rules! register_case {
     ($scenario:ident, $server:literal) => {
         #[valtron_test]
         fn $scenario() {
-            block_on_future_scoped(async {
-                let mut fixture = SimulatedGalleryDetail::setup($server).await;
-                GalleryDetailSpec::new(&mut fixture).$scenario().await;
+            SimulatedGalleryDetail::run($server, async |fixture| {
+                GalleryDetailSpec::new(fixture).$scenario().await;
             });
         }
     };
@@ -34,6 +33,9 @@ macro_rules! register_delivery_modes {
 }
 
 register_delivery_modes!(
+    rapid_search_shows_chart_and_hides_partial_matches,
+    rapid_search_finishes_after_tab,
+    rapid_search_clears_the_filter,
     searching_the_catalog_for_calendar_hides_button,
     opening_filtered_calendar_shows_detail_and_focuses_back,
     searching_the_detail_rail_for_button_hides_calendar,

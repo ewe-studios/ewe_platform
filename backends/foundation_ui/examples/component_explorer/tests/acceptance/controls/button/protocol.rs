@@ -1,17 +1,26 @@
-#[derive(Clone, Copy)]
-pub(super) enum Control {
-    Locked,
-    Save,
-    Finish,
+#[derive(Debug, PartialEq)]
+pub(super) struct Receipts {
+    pub last_action: bool,
+    pub activation_count: bool,
+    pub status: bool,
 }
 
-pub(super) struct SaveState {
-    pub count_text: Option<String>,
-    pub status: Option<String>,
+#[derive(Debug, PartialEq)]
+pub(super) struct PressState {
+    pub title: String,
+    pub label: String,
+    pub center: (f32, f32),
+    pub size: (f32, f32),
+    pub in_view: bool,
+    pub receipts: Receipts,
+    pub save: bool,
+    pub reset: bool,
 }
 
 pub(super) trait ButtonPanel {
-    async fn press_enter(&mut self, control: Control) -> bool;
-    async fn click(&mut self, control: Control);
-    async fn save_state(&mut self) -> SaveState;
+    fn focus_press_me(&mut self) -> bool;
+    fn hold(&mut self);
+    fn release(&mut self);
+    fn surface_error(&self) -> Option<String>;
+    fn state(&mut self) -> PressState;
 }

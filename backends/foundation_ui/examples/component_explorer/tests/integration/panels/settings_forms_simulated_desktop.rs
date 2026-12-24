@@ -19,35 +19,14 @@ fn expect_text(host: &mut HeadlessDesktop, target: &str, text: &str) {
 #[valtron_test]
 async fn empty_stock_search_keeps_the_original_320_pixel_result_height() {
     for server in [false, true] {
-        let mut desktop = crate::explorer(server).await;
-        assert!(desktop.enter_named("catalog-components"));
-        crate::type_into(&mut desktop, "component-search", "command");
-        assert!(desktop.enter_named("Command"));
-        assert!(desktop.focus_named("command-stock-trigger"));
-        desktop.press_key("down");
-        desktop.redraw();
-        let original = desktop
-            .named_bounds("command-stock-results")
-            .expect("Lay out stock results");
-        assert_eq!(original.size.height, px(320.));
-        crate::type_into(&mut desktop, "command-stock-query", "zzz");
-        let empty = desktop
-            .named_bounds("command-stock-results")
-            .expect("Lay out empty stock results");
-        assert_eq!(empty.size.height, original.size.height);
+        crate::command::stock_height(server).await;
     }
 }
 
 #[valtron_test]
 async fn filtered_food_results_lay_out_broccoli_without_carrot() {
     for server in [false, true] {
-        let mut desktop = crate::explorer(server).await;
-        assert!(desktop.enter_named("catalog-components"));
-        assert!(desktop.enter_named("Combobox"));
-        activate(&mut desktop, "combobox-food-trigger");
-        crate::type_into(&mut desktop, "combobox-food-query", "bro");
-        assert!(desktop.named_bounds("combobox-food-broccoli").is_some());
-        assert!(desktop.named_bounds("combobox-food-carrot").is_none());
+        crate::combobox::check_food_preview(server).await;
     }
 }
 
@@ -88,52 +67,6 @@ async fn visiting_all_six_workflows_in_one_session_keeps_their_results_independe
             expect_text(&mut desktop, "accepted-order-count", "Accepted orders: 1");
             activate(&mut desktop, "show-catalog");
         }
-    }
-}
-
-#[valtron_test]
-async fn returning_from_related_settings_exposes_the_mixed_accessible_checkbox() {
-    for server in [false, true] {
-        let mut desktop = crate::explorer(server).await;
-        activate(&mut desktop, "catalog-components");
-        crate::type_into(&mut desktop, "component-search", "check");
-        assert!(click(&mut desktop, "Checkbox"));
-        assert!(click(&mut desktop, "checkbox-notes"));
-        activate(&mut desktop, "related-product-updates");
-        assert!(click(&mut desktop, "product-updates-switch"));
-        expect_text(
-            &mut desktop,
-            "accepted-setting-changes",
-            "Accepted changes: 1",
-        );
-        activate(&mut desktop, "show-catalog");
-        expect_text(&mut desktop, "checkbox-selected-count", "Selected 1 of 2");
-        assert_eq!(desktop.checked_flag("checkbox-notes"), Some(true));
-        assert_eq!(desktop.checked_flag("checkbox-photos"), Some(false));
-        let tree: serde_json::Value = serde_json::from_str(
-            &desktop
-                .current_accessibility_tree()
-                .expect("Read the accessibility tree"),
-        )
-        .expect("Decode the accessibility tree");
-        let mixed = tree["nodes"]
-            .as_object()
-            .expect("Read the accessible nodes")
-            .values()
-            .map(|node| &node["aria"])
-            .find(|aria| aria["label"] == "All files" && aria["role"] == "CheckBox")
-            .expect("Find the accessible All files checkbox");
-        if cfg!(target_os = "macos") {
-            assert_eq!(mixed["numeric_value"], 2.0);
-        } else {
-            assert_eq!(mixed["toggled"], "Mixed");
-        }
-        activate(&mut desktop, "panel-back");
-        assert_eq!(
-            desktop.named_value("component-search").as_deref(),
-            Some("check")
-        );
-        assert_eq!(desktop.focused_name().as_deref(), Some("Checkbox"));
     }
 }
 

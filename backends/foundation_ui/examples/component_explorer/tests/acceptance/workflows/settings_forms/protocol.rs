@@ -3,23 +3,16 @@
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Panel {
     InputGroup,
-    Command,
-    Button,
-    Checkbox,
     Switch,
     Radio,
     Settings,
     Slider,
     Toggle,
     Toolbar,
-    Combobox,
     Select,
-    DropdownButton,
-    Menu,
     NativeMenu,
     Kbd,
     DatePicker,
-    ColorPicker,
     Form,
     Input,
     NumberInput,
@@ -55,24 +48,15 @@ pub(crate) enum Target {
     StoriesTab,
     ComponentSearch,
     PanelBack,
-    StoryBack,
     InputGroupQuery,
     InputGroupSelectAll,
     InputGroupLockedSearch,
     InputGroupSearchCount,
     PreviewInputGroupQuery,
-    StockChooser,
-    StockQuery,
-    EmptyStockResult,
     Save,
     SaveCount,
     SaveStatus,
     FinishSave,
-    NotesFile,
-    PhotosFile,
-    AllFiles,
-    ResetFiles,
-    SelectedFileCount,
     EditableSwitch,
     LockedSwitch,
     SwitchCount,
@@ -94,11 +78,6 @@ pub(crate) enum Target {
     FontChooser,
     SerifFont,
     ToolbarFont,
-    FoodChooser,
-    FoodQuery,
-    Food,
-    Broccoli,
-    Carrot,
     FruitChooser,
     FruitQuery,
     Orange,
@@ -124,8 +103,6 @@ pub(crate) enum Target {
     March3,
     ConfirmRange,
     DateResult,
-    RedAccent,
-    AccentValue,
     Email,
     Bio,
     Birthday,
@@ -165,7 +142,6 @@ pub(crate) enum Target {
     OrderReceipt,
     AcceptedOrders,
     SectionTitle,
-    RelatedProductUpdates,
     ComponentCategory,
     SettingsCategory,
     StoryCategory,
@@ -176,7 +152,6 @@ pub(crate) enum Target {
 pub(crate) enum Key {
     Down,
     Enter,
-    Escape,
     Left,
     Right,
     Up,
@@ -188,18 +163,104 @@ pub(crate) enum Action {
     Enter(Target),
     Click(Target),
     Focus(Target),
-    Hover(Target),
     Press(Key),
     SubmitText(Target, &'static str),
     Erase(Target),
     EraseTyped(&'static str),
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Start {
+    Catalog,
+    Panel(Panel),
+    Preference(Preference),
+    Quantity(QuantityCase),
+}
+
+pub(crate) enum Request {
+    Text(Target),
+    Value(Target),
+    Selected(Target),
+    Focused(Target),
+    Shown(Target),
+    Customer,
+    Accepted,
+}
+pub(crate) struct Input {
+    pub(super) action: Action,
+    pub(super) requests: Vec<Request>,
+}
+pub(crate) struct Record {
+    pub(super) action: Action,
+    pub(super) accepted: bool,
+    pub(super) readings: Vec<Reading>,
+}
+#[derive(Default)]
+pub(crate) struct History {
+    pub(super) setup: Vec<(Target, bool)>,
+    pub(super) customer: Option<String>,
+    pub(super) records: Vec<Record>,
+}
+pub(crate) enum Reading {
+    Text(Option<String>),
+    Value(Option<String>),
+    Selected(Option<bool>),
+    Focused(bool),
+    Shown(bool),
+    Customer(Option<String>),
+    Accepted(bool),
+}
+
 pub(crate) trait SettingsForms {
-    async fn act(&mut self, action: Action) -> bool;
-    async fn shown(&mut self, target: Target) -> bool;
-    async fn text(&mut self, target: Target) -> Option<String>;
-    async fn value(&mut self, target: Target) -> Option<String>;
-    async fn selected(&mut self, target: Target) -> Option<bool>;
-    async fn focused(&mut self, target: Target) -> bool;
+    fn prepare(&mut self, start: Start, prior: Vec<Input>) -> History {
+        let mut history = History::default();
+        let path = match start {
+            Start::Catalog => None,
+            Start::Panel(panel) => Some([Target::ComponentsTab, Target::Panel(panel)]),
+            Start::Preference(example) => Some([Target::StoriesTab, Target::Preference(example)]),
+            Start::Quantity(example) => Some([Target::StoriesTab, Target::QuantityCase(example)]),
+        };
+        if let Some(path) = path {
+            for target in path {
+                history
+                    .setup
+                    .push((target, self.act(Action::Enter(target))));
+            }
+        }
+        if matches!(start, Start::Quantity(_)) {
+            history.customer = self.value(Target::CustomerName);
+        }
+        for input in prior {
+            history.records.push(self.perform(input));
+        }
+        history
+    }
+
+    fn perform(&mut self, input: Input) -> Record {
+        let accepted = self.act(input.action);
+        let mut readings = Vec::with_capacity(input.requests.len());
+        for request in input.requests {
+            readings.push(match request {
+                Request::Text(t) => Reading::Text(self.text(t)),
+                Request::Value(t) => Reading::Value(self.value(t)),
+                Request::Selected(t) => Reading::Selected(self.selected(t)),
+                Request::Focused(t) => Reading::Focused(self.focused(t)),
+                Request::Shown(t) => Reading::Shown(self.shown(t)),
+                Request::Customer => Reading::Customer(self.value(Target::CustomerName)),
+                Request::Accepted => Reading::Accepted(accepted),
+            });
+        }
+        Record {
+            action: input.action,
+            accepted,
+            readings,
+        }
+    }
+
+    fn act(&mut self, action: Action) -> bool;
+    fn shown(&mut self, target: Target) -> bool;
+    fn text(&mut self, target: Target) -> Option<String>;
+    fn value(&mut self, target: Target) -> Option<String>;
+    fn selected(&mut self, target: Target) -> Option<bool>;
+    fn focused(&mut self, target: Target) -> bool;
 }

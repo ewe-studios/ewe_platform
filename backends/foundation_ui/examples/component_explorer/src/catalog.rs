@@ -712,9 +712,12 @@ fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html 
             let navigation = foundation_i18n::text!(render.inner(), "Components");
             foundation_ui_runtime::html! {
                 <Stack id="panel-detail-layout" class="explorer-detail-layout" axis="horizontal">
-                    <Stack id="panel-side" class="explorer-detail-rail" a11y_label={navigation}>
-                        {search}
-                        {list}
+                    <Stack id="panel-side" class="explorer-detail-rail" axis="horizontal" spacing="0" a11y_label={navigation}>
+                        <Stack class="explorer-detail-navigation">
+                            {search}
+                            {list}
+                        </Stack>
+                        <Stack id="panel-side-divider" class="explorer-detail-divider"/>
                     </Stack>
                     {main}
                 </Stack>
@@ -770,6 +773,87 @@ fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
     }
 }
 
+fn desktop_description(panel: &panels::Panel, render: &Context) -> std::borrow::Cow<'static, str> {
+    match panel.key {
+        "Chart" => foundation_i18n::text!(render.inner(), "Beautiful Charts & Graphs."),
+        "Checkbox" => {
+            foundation_i18n::text!(render.inner(), "Select one or more independent options.")
+        }
+        _ => panel.description(render.inner()),
+    }
+}
+
+fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
+    if matches!(
+        key,
+        "AlertDialog"
+            | "Attachment"
+            | "Avatar"
+            | "Badge"
+            | "Breadcrumb"
+            | "Bubble"
+            | "Button"
+            | "Calendar"
+            | "Carousel"
+            | "Combobox"
+            | "Command"
+            | "Checkbox"
+            | "Clipboard"
+            | "Collapsible"
+            | "ColorPicker"
+            | "DescriptionList"
+            | "DropdownButton"
+            | "Menu"
+    ) {
+        (
+            "explorer-detail-header kit-confirm-header",
+            "explorer-desktop-detail-title kit-confirm-page-title",
+        )
+    } else {
+        ("explorer-detail-header", "explorer-desktop-detail-title")
+    }
+}
+
+fn chart_scroll(content: Html, mut related: Option<Html>) -> Html {
+    if let Some(button) = related.as_mut().and_then(|row| row.children.first_mut()) {
+        button
+            .attributes
+            .retain(|(key, _)| key.name() != Some("class"));
+        sample_class(button, "chart-related");
+    }
+    foundation_ui_runtime::html! {
+        <Scroll id="panel-detail-scroll" class="explorer-results explorer-detail-viewport preserve-viewport">
+            <Stack id="chart-scroll-body" class="chart-families" spacing="16">
+                {content}
+                {related}
+            </Stack>
+        </Scroll>
+    }
+}
+
+fn desktop_viewport_class(key: &str) -> &'static str {
+    if matches!(
+        key,
+        "Bubble"
+            | "Button"
+            | "Calendar"
+            | "Carousel"
+            | "Combobox"
+            | "Command"
+            | "Checkbox"
+            | "Clipboard"
+            | "Collapsible"
+            | "ColorPicker"
+            | "DescriptionList"
+            | "DropdownButton"
+            | "Menu"
+    ) {
+        "explorer-results explorer-detail-viewport reveal-tab-focus"
+    } else {
+        "explorer-results explorer-detail-viewport"
+    }
+}
+
 fn desktop_panel_detail<const SERVER: bool>(
     panel: &panels::Panel,
     state: &Document,
@@ -777,7 +861,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     focus_back: bool,
 ) -> Html {
     let title = (panel.title)(render.inner());
-    let description = panel.description(render.inner());
+    let description = desktop_description(panel, render);
     let content = panel_content::<SERVER>(panel, state, render);
     let related = related_story::<SERVER>(state, panel.related_story);
     let back = foundation_i18n::text!(render.inner(), "Back to components");
@@ -786,13 +870,13 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
-    let (header_class, title_class) = if matches!(panel.key, "AlertDialog" | "Attachment") {
-        (
-            "explorer-detail-header kit-confirm-header",
-            "explorer-desktop-detail-title kit-confirm-page-title",
-        )
+    let (header_class, title_class) = desktop_header_classes(panel.key);
+    let wide_heading = if panel.key == "Chart" {
+        "kit-confirm-header chart-heading"
+    } else if panel.key == "DescriptionList" {
+        "kit-confirm-header breadcrumb-heading description-heading"
     } else {
-        ("explorer-detail-header", "explorer-desktop-detail-title")
+        "kit-confirm-header breadcrumb-heading"
     };
     let description_class = if panel.key == "Alert" {
         "explorer-detail-description kit-alert-intro"
@@ -807,9 +891,12 @@ fn desktop_panel_detail<const SERVER: bool>(
                 {related}
             </Stack>
         }
+    } else if panel.key == "Chart" {
+        chart_scroll(content, related)
     } else {
+        let viewport = desktop_viewport_class(panel.key);
         foundation_ui_runtime::html! {
-            <Scroll id="panel-detail-scroll" class="explorer-results explorer-detail-viewport">
+            <Scroll id="panel-detail-scroll" class={viewport}>
                 <Stack class="explorer-detail-body">
                     {content}
                     {related}
@@ -817,16 +904,59 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Scroll>
         }
     };
-    foundation_ui_runtime::html! {
-        <Stack id="panel-detail-main" class="explorer-detail-main">
+    let chart_toolbar =
+        (panel.key == "Chart").then(|| panels::chart_toolbar::<SERVER>(render.inner()));
+    let status_title = title.clone();
+    let full_width_description = matches!(
+        panel.key,
+        "Chart"
+            | "Breadcrumb"
+            | "Carousel"
+            | "Combobox"
+            | "Command"
+            | "Checkbox"
+            | "Clipboard"
+            | "Collapsible"
+            | "ColorPicker"
+            | "DescriptionList"
+            | "DropdownButton"
+            | "Menu"
+    );
+    let back_class = if full_width_description {
+        format!("{back_class} breadcrumb-back")
+    } else {
+        back_class
+    };
+    let back_button = foundation_ui_runtime::html! {
+        <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
+    };
+    let heading = if full_width_description {
+        foundation_ui_runtime::html! {
+            <Stack id="panel-detail-heading" class={wide_heading} spacing="3">
+                <Stack class="breadcrumb-title-row">
+                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
+                    {back_button}
+                </Stack>
+                <Text id="panel-description" class="breadcrumb-intro">{description}</Text>
+            </Stack>
+        }
+    } else {
+        foundation_ui_runtime::html! {
             <Stack id="panel-detail-heading" class={header_class}>
                 <Stack class="explorer-detail-header-copy">
                     <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
                     <Text id="panel-description" class={description_class}>{description}</Text>
                 </Stack>
-                <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
+                {back_button}
             </Stack>
+        }
+    };
+    foundation_ui_runtime::html! {
+        <Stack id="panel-detail-main" class="explorer-detail-main">
+            {heading}
+            {chart_toolbar}
             {body}
+            <Text id="panel-status-name" class="explorer-detail-status">{status_title}</Text>
         </Stack>
     }
 }
@@ -973,6 +1103,22 @@ fn gallery_controls(key: &str) -> bool {
             | "Alert"
             | "AlertDialog"
             | "Attachment"
+            | "Avatar"
+            | "Badge"
+            | "Breadcrumb"
+            | "Bubble"
+            | "Button"
+            | "Calendar"
+            | "Carousel"
+            | "Combobox"
+            | "Command"
+            | "Checkbox"
+            | "Clipboard"
+            | "Collapsible"
+            | "ColorPicker"
+            | "DescriptionList"
+            | "DropdownButton"
+            | "Menu"
             | "Tag"
             | "Tooltip"
             | "Kbd"
@@ -991,6 +1137,8 @@ fn panel_content<const SERVER: bool>(
     let class = if native_desktop(render) && matches!(panel.key, "Editor" | "EditorDiff") {
         sample_class(&mut content, "editor-diff-fit");
         "editor-diff-fit"
+    } else if native_desktop(render) && panel.key == "Chart" {
+        "chart-content"
     } else if native_desktop(render) && gallery_controls(panel.key) {
         "gallery-control-sample"
     } else {
@@ -1118,6 +1266,7 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
                 if !panel_supported::<SERVER>(panel, state, ctx, client_vocabulary(ctx)) {
                     return Err(input_error("Update this client to open the component"));
                 }
+                state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
                 if !state.panel_open && ctx.surface() == MountSurface::Web {
                     state.mounted_view()?.save_web_scroll_named(
                         ctx,

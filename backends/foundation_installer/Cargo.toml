@@ -15,7 +15,7 @@ foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_infracore = { path = "../foundation_infracore", version = "0.0.1", features = ["manifest"] }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", features = ["ssl", "multi"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", features = ["ssl", "multi"] }
 foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.2.0", features = ["docker"] }
 foundation_packager = { path = "../foundation_packager", version = "0.1.9" }
 foundation_macros = { path = "../foundation_macros", version = "0.0.28" }
@@ -25,7 +25,7 @@ base64 = "0.22"
 clap = { version = "4.5", features = ["derive"] }
 fs2 = "0.4"
 futures-lite = "2"
-minijinja = "2.21"
+minijinja = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.10"

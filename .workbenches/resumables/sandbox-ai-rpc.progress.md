@@ -42,7 +42,7 @@ Earlier pull request #2492 combines identity, storage, Worker reader, authentica
 Its signed integration merge is `f683d88bf`.
 See the [closure checklist](../sandbox-agent-closure/closure-checklist.md) for the remaining acceptance gates.
 The native deployment suite passes all 39 tests on macOS. The 17 selected Cargo metadata checks pass.
-See [current verification](../../specifications/100-sandbox-hosts-and-deployment/progress.md) for the scope and open acceptance checks.
+See [current verification](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md) for the scope and open acceptance checks.
 
 ## Historical delivery before consolidation
 
@@ -70,10 +70,10 @@ The release graph audit at `314ad416f` clears the targeted crypto-bigint advisor
 ### Evidence matrices
 
 - [Spec 77 sandbox acceptance](../sandbox-agent-closure/progress.md#spec-77-acceptance-audit)
-- [Spec 83 AgentRPC acceptance](../../specifications/83-agent-rpc-serving-system/progress.md#feature-acceptance-on-15-december-2026)
+- [Spec 83 AgentRPC acceptance](../../specifications/completed/83-agent-rpc-serving-system/progress.md#feature-acceptance-on-15-december-2026)
 - [Spec 92 closure acceptance](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-acceptance-on-15-december-2026)
-- [Spec 99 Firecracker host acceptance](../../specifications/99-vendored-firecracker-host/progress.md#current-acceptance-review-on-15-december-2026)
-- [Spec 100 host and deployment acceptance](../../specifications/100-sandbox-hosts-and-deployment/progress.md#acceptance-review-on-15-december-2026)
+- [Spec 99 Firecracker host acceptance](../../specifications/completed/99-vendored-firecracker-host/progress.md#current-acceptance-review-on-15-december-2026)
+- [Spec 100 host and deployment acceptance](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#acceptance-review-on-15-december-2026)
 
 ## Historical baseline on 14 December 2026
 
@@ -315,7 +315,7 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 
 | Check | State |
 | --- | --- |
-| Linux Arm64 execution | The owner accepts Debian Arm64 with nested virtualization on Apple M5. The staged GNU Arm64 package boots both drivers. [Boot evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5) |
+| Linux Arm64 execution | The owner accepts Debian Arm64 with nested virtualization on Apple M5. The staged GNU Arm64 package boots both drivers. [Boot evidence](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5) |
 | Current staged release | Master rehearsal 49058127975 passes Plan, all four platform packages, and catalog assembly. The boot job fails when it installs libkrun under a shared temporary home. The assembled catalog is version 3 with four guest archives, four kernels, and no presets. [Master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975) |
 | Release boot repair | Replacement rehearsal 49106191533 passes Plan, the signed hosted AMD64 package, all 19 checksums, both driver installations, both physical guest boots, and Sandboxfile. The protected fixture leaves no stale guest or jail. [Rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) |
 | Preset release inputs | Run [49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) passes the four package jobs, both native preset builds, version 3 catalog assembly, and hosted installed-artifact boot. The private version 6 inputs and Worker image push skip because registry inputs are absent. Local Apple Silicon installation from the staged catalog and Alpine guest boot pass. #2076 stays open until the same source run produces and verifies all version 6 inputs. |

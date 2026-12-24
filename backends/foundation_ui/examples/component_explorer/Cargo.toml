@@ -1,5 +1,6 @@
 [package]
 name = "component_explorer"
+build = "build_assets.rs"
 version = "0.1.0"
 default-run = "component_explorer"
 edition.workspace = true
@@ -19,6 +20,8 @@ desktop-headless-acceptance = ["desktop", "server", "foundation_ui_native/deskto
 overlap-acceptance = ["server", "foundation_ui_native/test-infrastructure"]
 
 [dependencies]
+chrono.workspace = true
+foundation_compact.workspace = true
 num-traits = "0.2.19"
 foundation_context.workspace = true
 foundation_errstacks.workspace = true

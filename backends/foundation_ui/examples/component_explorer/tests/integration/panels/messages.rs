@@ -33,8 +33,19 @@ async fn message_details_use_named_document_and_conversation_actions() {
     );
 
     let (core, mut bubble) = open("Bubble").await;
-    tap(&core, &mut bubble, "bubble-react").await;
-    assert_eq!(named(&bubble, "bubble-react")["props"]["CHECKED"], "true");
+    assert_eq!(named(&bubble, "bubble-toggle-details")["text"], "Show more");
+    tap(&core, &mut bubble, "bubble-toggle-details").await;
+    assert_eq!(named(&bubble, "bubble-toggle-details")["text"], "Show less");
+    assert_eq!(
+        named(&bubble, "bubble-menu-advice")["text"],
+        "Update the menu focus token separately from its pointer hover state."
+    );
+    tap(&core, &mut bubble, "bubble-toggle-details").await;
+    assert_eq!(named(&bubble, "bubble-toggle-details")["text"], "Show more");
+    assert_eq!(
+        named(&bubble, "bubble-review")["text"],
+        "The accessibility review found two focus states that need more contrast."
+    );
 
     let (core, mut diff) = open("Diff").await;
     tap(&core, &mut diff, "diff-next").await;

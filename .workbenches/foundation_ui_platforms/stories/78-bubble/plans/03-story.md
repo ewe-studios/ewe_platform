@@ -1,6 +1,6 @@
 # Bubble — gallery acceptance plan
 
-The original approval dates from 15 December 2026. The owner pauses product work during the acceptance review.
+The original approval dates from 15 December 2026. The owner later approves implementation for all components after each audit.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -49,3 +49,20 @@ Run the focus-only case separately from Space. Compare both counts and selection
 Check each body between its caption and the next heading. Inspect the attachment after a real scroll.
 Use the [manual evidence list](../checks/04-acceptance/check.md#evidence-boundaries) for transient overlays and browser results.
 Keep the configured base action and reversible direction checks separate from the static gallery.
+
+## Desktop audit for issue 2592
+
+Revision `41de0d085` shows a single reply with Like and Reset.
+Keep that behavior in the editable preview. The [gallery](../features/03-story.md) has ten sections.
+
+![Variants, alignment, reactions and groups](../../../design/explorer-review/reference/light/09-bubble.jpg)
+
+![Links, disclosure, status, failure, rich content and custom style](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)
+
+1. Match the [section measurements](../checks/04-acceptance/visuals.md). Center the 680-point column in each frame.
+2. Check seven variants, message alignment, group spacing and reaction placement.
+3. Follow the [five keyboard stops](../checks/04-acceptance/check.md#keyboard-order) from Back. Keep both reaction counts unchanged.
+4. Verify the documentation destination and request count. Keep Open report inactive.
+5. Expand and collapse the review. Check the read time, failure details and both dismissal methods.
+6. Scroll to the attachment in a short window. Check the tile, wrapped message and custom style.
+7. Exercise local and signed server examples. Separate observed results from any pending screen captures.

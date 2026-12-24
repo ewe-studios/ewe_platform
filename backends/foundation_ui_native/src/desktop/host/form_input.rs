@@ -1,15 +1,15 @@
 //! Route keyboard input and focus requests for named form controls.
 
 use foundation_ui::components::fields::{
-    CalendarDate, CALENDAR_CLASS, CALENDAR_DAY_CLASS, FOCUS_ON_UPDATE_CLASS, TIME_ADVANCE_CLASS,
-    TIME_FIELD_CLASS, TIME_SEGMENT_CLASS, TIME_TWELVE_HOUR_CLASS,
+    CalendarDate, CALENDAR_CLASS, CALENDAR_DAY_CLASS, CALENDAR_TODAY_CLASS, FOCUS_ON_UPDATE_CLASS,
+    TIME_ADVANCE_CLASS, TIME_FIELD_CLASS, TIME_SEGMENT_CLASS, TIME_TWELVE_HOUR_CLASS,
 };
 
 use crate::{desktop::keyboard::has_class, EventInput};
 
 use super::{DesktopDirection, DesktopNode};
 
-pub(super) enum TimeRoute {
+pub(super) enum FormRoute {
     Focus(u32),
     Step(String, EventInput),
 }
@@ -120,7 +120,7 @@ pub(super) fn time_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bo
     Some(controls(group, TIME_SEGMENT_CLASS).next()?.id() == node.id())
 }
 
-pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<TimeRoute> {
+pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<FormRoute> {
     if !matches!(key, "up" | "down" | "left" | "right") {
         return None;
     }
@@ -138,7 +138,7 @@ pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<Ti
             let (action, mut event) = controls[index].tap_action()?;
             "time-step".clone_into(&mut event.event_name);
             event.value = format!("{}:{key}", event.value);
-            Some(TimeRoute::Step(action.to_owned(), event))
+            Some(FormRoute::Step(action.to_owned(), event))
         }
         "left" | "right" => {
             let forward = (key == "right") == (direction == DesktopDirection::LeftToRight);
@@ -147,7 +147,7 @@ pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<Ti
             } else {
                 index.checked_sub(1)?
             };
-            Some(TimeRoute::Focus(controls.get(target)?.id()))
+            Some(FormRoute::Focus(controls.get(target)?.id()))
         }
         _ => None,
     }
@@ -164,14 +164,31 @@ pub(super) fn calendar_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Optio
         CALENDAR_CLASS,
         CALENDAR_DAY_CLASS,
     )?;
-    let selected = calendar_days(calendar)
-        .into_iter()
-        .find(|day| day.tab_selected() == Some(true));
-    let first = selected.or_else(|| calendar_days(calendar).into_iter().next())?;
+    let days = calendar_days(calendar);
+    let first = days
+        .iter()
+        .find(|day| day.tab_selected() == Some(true))
+        .or_else(|| days.iter().find(|day| has_class(day, CALENDAR_TODAY_CLASS)))
+        .or_else(|| days.first())?;
     Some(first.id() == node.id())
 }
 
-pub(super) fn calendar_key(root: &DesktopNode, focused: u32, key: &str) -> Option<u32> {
+pub(super) fn calendar_key(root: &DesktopNode, focused: u32, key: &str) -> Option<FormRoute> {
+    if !matches!(
+        key,
+        "home"
+            | "end"
+            | "pageup"
+            | "pagedown"
+            | "shift-pageup"
+            | "shift-pagedown"
+            | "up"
+            | "down"
+            | "left"
+            | "right"
+    ) {
+        return None;
+    }
     let (calendar, direction) = control_group(
         root,
         focused,
@@ -179,25 +196,25 @@ pub(super) fn calendar_key(root: &DesktopNode, focused: u32, key: &str) -> Optio
         CALENDAR_CLASS,
         CALENDAR_DAY_CLASS,
     )?;
-    let rtl = direction == DesktopDirection::RightToLeft;
-    let delta = match (key, rtl) {
-        ("left", false) | ("right", true) => -1,
-        ("right", false) | ("left", true) => 1,
-        ("up", _) => -7,
-        ("down", _) => 7,
-        _ => return None,
-    };
-    let ordinal = |node: &DesktopNode| -> Option<u32> {
-        Some(node.value()?.parse::<CalendarDate>().ok()?.day_number())
-    };
-    let current = calendar_days(calendar)
-        .into_iter()
-        .find(|node| node.id() == focused)?;
-    let requested = ordinal(current)?.checked_add_signed(delta)?;
-    calendar_days(calendar)
-        .into_iter()
+    let days = calendar_days(calendar);
+    let current = *days.iter().find(|node| node.id() == focused)?;
+    let origin = current.value()?.parse::<CalendarDate>().ok()?;
+    if has_class(calendar, "calendar-paging") {
+        let target = calendar_target(current, origin, key, direction)?;
+        let value = target.to_string();
+        if let Some(day) = days.iter().find(|day| day.value() == Some(value.as_str())) {
+            return Some(FormRoute::Focus(day.id()));
+        }
+        let (action, mut event) = current.tap_action()?;
+        "calendar-focus".clone_into(&mut event.event_name);
+        event.value = format!("{origin}/{target}");
+        return Some(FormRoute::Step(action.to_owned(), event));
+    }
+    let delta = arrow_delta(key, direction)?;
+    let requested = origin.day_number().checked_add_signed(i32::from(delta))?;
+    days.into_iter()
         .filter_map(|day| {
-            let index = ordinal(day)?;
+            let index = day.value()?.parse::<CalendarDate>().ok()?.day_number();
             let is_candidate = if delta > 0 {
                 index >= requested
             } else {
@@ -206,7 +223,60 @@ pub(super) fn calendar_key(root: &DesktopNode, focused: u32, key: &str) -> Optio
             is_candidate.then_some((index.abs_diff(requested), day.id()))
         })
         .min()
-        .map(|(_, id)| id)
+        .map(|(_, id)| FormRoute::Focus(id))
+}
+
+fn arrow_delta(key: &str, direction: DesktopDirection) -> Option<i8> {
+    match (key, direction == DesktopDirection::RightToLeft) {
+        ("left", false) | ("right", true) => Some(-1),
+        ("right", false) | ("left", true) => Some(1),
+        ("up", _) => Some(-7),
+        ("down", _) => Some(7),
+        _ => None,
+    }
+}
+
+fn calendar_target(
+    current: &DesktopNode,
+    origin: CalendarDate,
+    key: &str,
+    direction: DesktopDirection,
+) -> Option<CalendarDate> {
+    let weekday = i8::try_from(origin.sunday_index()).ok()?;
+    let (mut target, step) = match key {
+        "home" => (origin.shift_days(-weekday)?, 1),
+        "end" => (origin.shift_days(6 - weekday)?, -1),
+        "pageup" => (origin.shift_months(-1)?, -1),
+        "pagedown" => (origin.shift_months(1)?, 1),
+        "shift-pageup" => (origin.shift_months(-12)?, -1),
+        "shift-pagedown" => (origin.shift_months(12)?, 1),
+        _ => {
+            let delta = arrow_delta(key, direction)?;
+            (origin.shift_days(delta)?, delta.signum())
+        }
+    };
+    let available = |date: CalendarDate| {
+        !has_class(
+            current,
+            &format!("calendar-blocked-{}", date.sunday_index()),
+        )
+    };
+    // A month or year step stays in its destination month, including a short February.
+    if key.contains("page") {
+        return [step, -step].into_iter().find_map(|direction| {
+            (0..7)
+                .filter_map(|offset| target.shift_days(direction * offset))
+                .take_while(|date| date.month() == target.month())
+                .find(|date| available(*date))
+        });
+    }
+    for _ in 0..7 {
+        if available(target) {
+            return Some(target);
+        }
+        target = target.shift_days(step)?;
+    }
+    None
 }
 
 fn control_group<'a>(

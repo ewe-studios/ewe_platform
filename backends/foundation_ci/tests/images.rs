@@ -353,39 +353,9 @@ esac
 #[cfg(unix)]
 #[test]
 fn vm_wait_checks_the_same_guest_until_it_is_ready() {
-    use std::os::unix::fs::PermissionsExt;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    for (name, script) in [
-        (
-            "docker",
-            r#"#!/bin/sh
-case "$1" in
-  logs) echo "$@" >> log-calls ;;
-  container)
-    test "$MODE" != daemon || exit 41
-    test "$MODE" != missing || exit 0
-    id=$ORIGINAL
-    if test "$MODE" = replace && test -f polled; then id=$SECOND; fi
-    printf '%s %s\n' "$id" "$STATE" ;;
-esac
-"#,
-        ),
-        (
-            "ssh",
-            r#"#!/bin/sh
-printf '<%s>' "$@" >> probes
-case "$MODE" in
-  pending|replace) if test -f polled; then exit 0; fi; touch polled; exit 2 ;;
-  *) exit "$RESULT" ;;
-esac
-"#,
-        ),
-    ] {
-        let executable = root.join(name);
-        fs::write(&executable, script).unwrap();
-        fs::set_permissions(executable, fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    install_vm_wait_scripts(root);
     let path = std::env::join_paths(
         std::iter::once(root.to_owned())
             .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
@@ -419,11 +389,9 @@ esac
     assert!(invoke("macos", "pending", "running", "0", &[])
         .status
         .success());
-    assert!(invoke("windows", "", "running", "0", &["--ssh-only"])
-        .status
-        .success());
-    let failure = invoke("windows", "", "running", "3", &[]);
-    assert!(String::from_utf8_lossy(&failure.stderr).contains("Provisioning failed"));
+    assert_windows_vm_readiness(|mode, result, args| {
+        invoke("windows", mode, "running", result, args)
+    });
     let calls = fs::read_to_string(root.join("probes")).unwrap();
     assert!(calls.contains("/usr/local/platform-images/status/provisioned.ok"));
     assert!(calls.contains("C:/OEM/status/provision.failed") && calls.contains("<exit 0>"));
@@ -440,11 +408,73 @@ esac
     assert!(fs::read_to_string(root.join("log-calls"))
         .unwrap()
         .contains(&format!("logs --tail 50 {original}")));
-    let timeout = invoke("macos", "", "running", "255", &["--timeout-ms", "0"]);
-    assert!(String::from_utf8_lossy(&timeout.stderr).contains("SSH status 255"));
+    for os in ["macos", "windows"] {
+        let timeout = invoke(os, "", "running", "255", &["--timeout-ms", "0"]);
+        assert!(String::from_utf8_lossy(&timeout.stderr).contains("SSH status 255"));
+    }
     fs::remove_file(root.join("polled")).unwrap();
     let replaced = invoke("macos", "replace", "running", "0", &[]);
     assert!(String::from_utf8_lossy(&replaced.stderr).contains("was replaced or removed"));
+}
+
+#[cfg(unix)]
+fn install_vm_wait_scripts(root: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    for (name, script) in [
+        (
+            "docker",
+            r#"#!/bin/sh
+case "$1" in
+  logs) echo "$@" >> log-calls ;;
+  container)
+    test "$MODE" != daemon || exit 41
+    test "$MODE" != missing || exit 0
+    id=$ORIGINAL
+    if test "$MODE" = replace && test -f polled; then id=$SECOND; fi
+    printf '%s %s\n' "$id" "$STATE" ;;
+esac
+"#,
+        ),
+        (
+            "ssh",
+            r#"#!/bin/sh
+printf '<%s>' "$@" >> probes
+case "$MODE" in
+  pending|replace) if test -f polled; then exit 0; fi; touch polled; exit 2 ;;
+  windows-early|windows-pwsh)
+    for probe do :; done
+    case "$probe" in "powershell.exe "*) ;; *) exit 1 ;; esac
+    if test "$MODE" = windows-pwsh && test ! -f windows-polled; then
+      touch windows-polled
+      printf 2
+    else
+      printf '%s' "$RESULT"
+    fi
+    ;;
+  *) exit "$RESULT" ;;
+esac
+"#,
+        ),
+    ] {
+        let executable = root.join(name);
+        fs::write(&executable, script).unwrap();
+        fs::set_permissions(executable, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+#[cfg(unix)]
+fn assert_windows_vm_readiness(invoke: impl Fn(&str, &str, &[&str]) -> Output) {
+    assert!(invoke("", "0", &["--ssh-only"]).status.success());
+    for mode in ["windows-early", "windows-pwsh"] {
+        assert!(invoke(mode, "0", &[]).status.success());
+    }
+    let failure = invoke("windows-early", "3", &[]);
+    assert!(String::from_utf8_lossy(&failure.stderr).contains("Provisioning failed"));
+    for bad_status in ["", "1", "0extra"] {
+        let invalid = invoke("windows-early", bad_status, &[]);
+        assert!(String::from_utf8_lossy(&invalid.stderr)
+            .contains("Unexpected Windows readiness status"));
+    }
 }
 
 #[cfg(unix)]

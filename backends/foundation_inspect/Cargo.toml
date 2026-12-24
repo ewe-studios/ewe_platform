@@ -28,7 +28,7 @@ tempfile = { workspace = true, optional = true }
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", optional = true, features = ["web"] }
 
 [dev-dependencies]
-ewe_specs = "0.4.0"
+ewe_specs.workspace = true
 
 [[test]]
 name = "acceptance"

@@ -88,6 +88,7 @@ base64.workspace = true
 blocking.workspace = true
 ewe_specs.workspace = true
 foundation_browser.workspace = true
+foundation_compact.workspace = true
 foundation_core.workspace = true
 foundation_ui_native = { workspace = true, features = ["test-infrastructure"] }
 futures-lite.workspace = true

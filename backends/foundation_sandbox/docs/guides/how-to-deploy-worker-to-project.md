@@ -11,7 +11,7 @@ The selected account must allow the token to read the Worker subdomain and read,
 The local Deployer uses this token at Cloudflare. The control plane uses its own saved caller credentials.
 The control plane reserves one provider script for the verified project and deployment receipt.
 The native client checks this reservation before it publishes the prepared modules.
-Hosted verification of this command path remains open. [Feature 05 publication plan](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
+Hosted verification of this command path remains open. [Feature 05 publication plan](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
 
 ## Prepare a source directory
 
@@ -123,9 +123,9 @@ The tests build both recipe variants and verify the streamed bytes through the t
 The local provider test checks destination and checksum rejection, active deployment verification, and safe cleanup.
 A disposable hosted Worker reproduced the initial route error and then served the expected reply.
 The application's own error page still returned status 404.
-See the [provider receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response).
-The [hosted artifact receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-prepared-worker-formats) records the WebAssembly and Rust responses.
-The [paired hosted receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) records the ordinary deployment path.
+See the [provider receipt](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response).
+The [hosted artifact receipt](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#hosted-prepared-worker-formats) records the WebAssembly and Rust responses.
+The [paired hosted receipt](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) records the ordinary deployment path.
 
 ## Check named workload capabilities locally
 

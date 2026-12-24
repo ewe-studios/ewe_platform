@@ -27,6 +27,14 @@ mod avatar_integration;
 mod badge;
 #[path = "../integration/panels/badge_simulated_desktop.rs"]
 mod badge_integration;
+#[path = "../acceptance/controls/breadcrumb/mod.rs"]
+mod breadcrumb;
+#[path = "../integration/panels/breadcrumb_simulated_desktop.rs"]
+mod breadcrumb_integration;
+#[path = "../acceptance/controls/bubble/mod.rs"]
+mod bubble;
+#[path = "../integration/panels/bubble_simulated_desktop.rs"]
+mod bubble_integration;
 #[path = "../acceptance/controls/button/mod.rs"]
 mod button;
 #[path = "../integration/panels/button_simulated_desktop.rs"]
@@ -37,6 +45,8 @@ mod button_variants_integration;
 mod calendar;
 #[path = "../integration/panels/calendar_simulated_desktop.rs"]
 mod calendar_integration;
+#[path = "../acceptance/controls/carousel/mod.rs"]
+mod carousel;
 #[path = "../acceptance/controls/chart/mod.rs"]
 mod chart;
 #[path = "../infra/chart_desktop.rs"]
@@ -45,16 +55,17 @@ mod chart_desktop;
 mod chart_integration;
 #[path = "../integration/panels/chart_simulated_desktop.rs"]
 mod chart_simulated_desktop;
-#[path = "../acceptance/controls/checkbox/mod.rs"]
 mod checkbox;
-#[path = "../integration/panels/checkbox_simulated_desktop.rs"]
 mod checkbox_integration;
-#[path = "../acceptance/controls/clipboard/mod.rs"]
 mod clipboard;
+mod collapsible;
 #[path = "../integration/panels/collection_viewports_simulated_desktop.rs"]
 mod collection_viewports_integration;
 #[path = "../acceptance/workflows/collection_viewports/mod.rs"]
 mod collection_workflow;
+mod color_picker;
+mod combobox;
+mod command;
 #[path = "../acceptance/controls/datatable/mod.rs"]
 mod datatable;
 #[path = "../integration/panels/datatable_simulated_desktop.rs"]
@@ -63,10 +74,13 @@ mod datatable_integration;
 mod date_picker;
 #[path = "../integration/panels/date_picker_simulated_desktop.rs"]
 mod date_picker_integration;
+mod description_list;
+mod detail_sidebar;
 #[path = "../acceptance/controls/dialog/mod.rs"]
 mod dialog;
 #[path = "../integration/panels/dialog_simulated_desktop.rs"]
 mod dialog_integration;
+mod dropdown_button;
 #[path = "../acceptance/controls/editor/mod.rs"]
 mod editor;
 #[path = "../acceptance/controls/editor_diff/mod.rs"]
@@ -93,6 +107,7 @@ mod image_integration;
 mod input;
 #[path = "../integration/panels/input_simulated_desktop.rs"]
 mod input_integration;
+mod menu;
 #[path = "../acceptance/controls/message/mod.rs"]
 mod message;
 #[path = "../integration/panels/message_samples_simulated_desktop.rs"]
@@ -141,10 +156,12 @@ mod sidebar;
 mod sidebar_integration;
 #[path = "../infra/simulated_alert_dialog.rs"]
 mod simulated_alert_dialog;
-#[path = "../infra/simulated_avatar.rs"]
-mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
+#[path = "../infra/simulated_breadcrumb.rs"]
+mod simulated_breadcrumb;
+#[path = "../infra/simulated_bubble.rs"]
+mod simulated_bubble;
 #[path = "../infra/simulated_button.rs"]
 mod simulated_button;
 #[path = "../infra/simulated_button_variants.rs"]
@@ -153,8 +170,6 @@ mod simulated_button_variants;
 mod simulated_calendar;
 #[path = "../infra/simulated_chart.rs"]
 mod simulated_chart;
-#[path = "../infra/simulated_checkbox.rs"]
-mod simulated_checkbox;
 #[path = "../infra/simulated_collection_viewports.rs"]
 mod simulated_collection_viewports;
 #[path = "../infra/simulated_datatable.rs"]

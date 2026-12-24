@@ -8,6 +8,7 @@ pub(super) struct BadgeDsl<'a, D> {
     inbox: Option<Inbox>,
     examples: Option<BadgeExamples>,
     selected: Option<bool>,
+    gallery: Option<super::protocol::Gallery>,
 }
 
 impl<'a, D: BadgePanel> BadgeDsl<'a, D> {
@@ -18,6 +19,7 @@ impl<'a, D: BadgePanel> BadgeDsl<'a, D> {
             inbox: None,
             examples: None,
             selected: None,
+            gallery: None,
         }
     }
 
@@ -98,6 +100,7 @@ impl<'a, D: BadgePanel> BadgeDsl<'a, D> {
 
     pub(super) async fn when_i_select(&mut self, size: Size) {
         self.selected = self.panel.select_size(size).await;
+        self.when_i_read_the_gallery().await;
     }
 
     pub(super) fn then_document_keeps_its_text_and_pin_status(&self) {
@@ -232,4 +235,203 @@ fn check_names(actual: &[String], expected: &[&str]) {
             "Expose the name {name}"
         );
     }
+}
+
+impl<D: BadgePanel> BadgeDsl<'_, D> {
+    pub(super) async fn when_i_open_size(&mut self) -> Vec<(String, bool)> {
+        self.panel.size_choices().await
+    }
+    pub(super) fn then_only_medium_is_selected(options: &[(String, bool)]) {
+        assert_eq!(
+            options,
+            [
+                ("XSmall", false),
+                ("Small", false),
+                ("Medium", true),
+                ("Large", false)
+            ]
+            .map(|(label, selected)| (label.to_owned(), selected))
+        );
+    }
+
+    pub(super) async fn when_i_read_the_gallery(&mut self) {
+        self.gallery = Some(self.panel.gallery().await);
+    }
+
+    fn gallery(&self) -> &super::protocol::Gallery {
+        self.gallery.as_ref().expect("Inspect the Badge examples")
+    }
+
+    pub(super) fn then_only_gallery_examples_appear(&self) {
+        let extras = &self.gallery().app_controls;
+        assert!(
+            extras.is_empty(),
+            "Application controls in Badge: {extras:?}"
+        );
+    }
+
+    pub(super) fn then_each_dot_has_no_number(&self) {
+        for (row, index) in [(3, 0), (4, 1), (5, 3)] {
+            let dot = &self.gallery().groups[row].hosts[index].markers[0];
+            assert!(
+                matches!(dot.text.as_deref(), None | Some("●" | "")),
+                "Unexpected dot text {dot:?}"
+            );
+            assert_eq!((dot.width, dot.height), (6., 6.));
+        }
+    }
+
+    pub(super) async fn when_i_read_the_page_description(&mut self) -> Option<String> {
+        self.panel.description().await
+    }
+
+    pub(super) fn then_the_description_explains_the_indicator(actual: Option<&str>) {
+        assert_eq!(
+            actual,
+            Some("A red dot that indicates the number of unread messages.")
+        );
+    }
+
+    pub(super) fn then_the_six_groups_match(&self, size: Size) {
+        let gallery = self.gallery();
+        let (trigger, portrait, icon, symbol) = match size {
+            Size::ExtraSmall => ("Size: XSmall", 16., 12., 10.),
+            Size::Small => ("Size: Small", 24., 14., 10.),
+            Size::Medium => ("Size: Medium", 48., 16., 16.),
+            Size::Large => ("Size: Large", 80., 24., 24.),
+        };
+        // Kit portraits 5518, 28998859, 20092316, 22312482 and 150917089 in reference order.
+        let [first, second, favorite, important, day] = [
+            0x63d1_3b26_43c7_1036_u64,
+            0x4d7d_4647_8c9d_51e0,
+            0x9567_2a1c_874c_627e,
+            0x01f9_3aa6_a456_bc26,
+            0x55b1_c475_219b_2d93,
+        ]
+        .map(Some);
+        let rows = [
+            ("Icon", vec![None, None]),
+            ("Count", vec![first, second]),
+            ("Badge icon", vec![first, favorite]),
+            ("Dot", vec![first]),
+            ("Color", vec![first, first]),
+            ("Nested", vec![first, favorite, important, day]),
+        ];
+        assert_eq!(gallery.groups.len(), rows.len());
+        let mut previous_bottom = 0_f32;
+        for (group, (heading, images)) in gallery.groups.iter().zip(rows) {
+            assert_eq!(group.heading.as_deref(), Some(heading));
+            assert!(
+                group.heading_top > previous_bottom,
+                "Section order at {heading}"
+            );
+            assert_eq!(group.hosts.len(), images.len());
+            let (cx, cy) = group.box_center.expect("Measure the example box");
+            let first = group.hosts.first().expect("Measure the first example");
+            let last = group.hosts.last().expect("Measure the last example");
+            assert!(
+                ((first.left + last.left + last.width) / 2. - cx).abs() <= 1.,
+                "Center {heading} horizontally"
+            );
+            let mut previous_right = 0_f32;
+            for (i, (host, image)) in group.hosts.iter().zip(images).enumerate() {
+                assert_eq!(host.portrait, image, "{heading} portrait {i}");
+                let diameter = match (heading, i) {
+                    ("Icon", _) => icon,
+                    ("Nested", 1) => 80.,
+                    ("Nested", 3) => 24.,
+                    _ => portrait,
+                };
+                assert_eq!(
+                    (host.width, host.height),
+                    (diameter, diameter),
+                    "{heading} host {i}"
+                );
+                assert!(
+                    host.left > previous_right && host.top > group.heading_top,
+                    "{heading} order at {i}"
+                );
+                assert!(
+                    (host.top + diameter / 2. - cy).abs() <= 1.,
+                    "Center {heading} vertically"
+                );
+                if i > 0 {
+                    assert!(
+                        (host.left - previous_right - 16.).abs() <= 1.,
+                        "Space {heading} examples"
+                    );
+                }
+                previous_right = host.left + diameter;
+                previous_bottom = previous_bottom.max(host.top + diameter);
+                assert_eq!(host.markers.len(), if heading == "Nested" { 2 } else { 1 });
+                for (j, mark) in host.markers.iter().enumerate() {
+                    let is_symbol = heading == "Badge icon" || j == 1;
+                    assert_eq!(mark.symbol, is_symbol, "{heading} symbol {i}");
+                    if is_symbol {
+                        assert_eq!((mark.width, mark.height), (symbol, symbol));
+                        assert!(
+                            (mark.bottom - host.top - diameter).abs() <= 1.
+                                && (mark.right - previous_right).abs() <= 1.,
+                            "Lower corner {heading} {i}"
+                        );
+                    } else {
+                        check_upper_corner(heading, i, size, host, symbol, mark);
+                    }
+                }
+            }
+        }
+        self.then_each_dot_has_no_number();
+        assert_eq!(gallery.size.as_deref(), Some(trigger));
+        check_names(
+            &gallery.names,
+            &["Bell", "Inbox tray", "103 inbox messages", "212 messages"],
+        );
+    }
+}
+
+fn check_upper_corner(
+    heading: &str,
+    i: usize,
+    size: Size,
+    host: &super::protocol::Host,
+    symbol: f32,
+    mark: &super::protocol::Mark,
+) {
+    let expected = match (heading, i) {
+        ("Icon" | "Count" | "Color", 0) | ("Nested", 2) => Some("3"),
+        ("Icon" | "Count", 1) | ("Nested", 0) => Some("99+"),
+        ("Nested", 1) => Some("2"),
+        _ => None,
+    };
+
+    let (kit_top, offset, height): (f32, f32, f32) = if let Some(text) = expected {
+        assert_eq!(mark.text.as_deref(), Some(text));
+        assert!(mark.width >= 14.);
+        let (top, per_character) = match (heading, i, size) {
+            ("Nested", 0 | 1, _) | (_, _, Size::Large) => (2., 1.),
+            (_, _, Size::Medium) => (-3., 3.),
+            _ => (-4., 4.),
+        };
+        (
+            top,
+            per_character * if text == "99+" { 3. } else { 1. },
+            14.,
+        )
+    } else {
+        assert_eq!(mark.width, 6.);
+        (0., 0., 6.)
+    };
+    assert_eq!(mark.height, height, "{heading} marker {i}");
+    // The outer marker paints last. Move it only enough to clear the symbol.
+    let top = if heading == "Nested" {
+        kit_top.min(host.height - symbol - height)
+    } else {
+        kit_top
+    };
+    assert!(
+        (mark.top - host.top - top).abs() <= 1.
+            && (mark.right - host.left - host.width - offset).abs() <= 1.
+            && mark.right - mark.width < host.left + host.width,
+        "Upper corner {heading} {i} at {size:?} needs offsets {top}, {offset} for {host:?}"
+    );
 }

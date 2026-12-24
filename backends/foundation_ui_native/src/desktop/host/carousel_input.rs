@@ -32,6 +32,9 @@ pub(super) fn attach(
     let Some(axis) = axis else {
         return view;
     };
+    if super::super::carousel::has_viewport(node) {
+        return view;
+    }
     let owner = node.id();
     let span = Rc::new(Cell::new(px(0.)));
     let measured = Rc::clone(&span);

@@ -1,6 +1,6 @@
 ---
 feature: "GCP KMS over gRPC, tested on localgcp"
-status: "complete"
+status: "original acceptance verified; native live gRPC follow-up open"
 priority: "high"
 model: "sonnet"
 phase: "1"

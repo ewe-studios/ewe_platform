@@ -47,150 +47,6 @@ const LANGUAGE: &[ComponentRoute] = &[
     },
 ];
 
-const NAVIGATION: &[ComponentRoute] = &[
-    ComponentRoute {
-        card: "Accordion",
-        sequence: "ACCORDION",
-        panel: Target::Accordion,
-        control: "accordion-accessible",
-    },
-    ComponentRoute {
-        card: "Breadcrumb",
-        sequence: "BREADCRUMB",
-        panel: Target::Breadcrumb,
-        control: "breadcrumb-documents",
-    },
-    ComponentRoute {
-        card: "Collapsible",
-        sequence: "COLLAPSIBLE",
-        panel: Target::Collapsible,
-        control: "collapsible-outer",
-    },
-    ComponentRoute {
-        card: "Dock",
-        sequence: "DOCK",
-        panel: Target::Dock,
-        control: "dock-bottom",
-    },
-    ComponentRoute {
-        card: "GridLayout",
-        sequence: "GRID_LAYOUT",
-        panel: Target::GridLayout,
-        control: "grid-layout-edit",
-    },
-    ComponentRoute {
-        card: "GroupBox",
-        sequence: "GROUP_BOX",
-        panel: Target::GroupBox,
-        control: "group-box-notices",
-    },
-    ComponentRoute {
-        card: "Resizable",
-        sequence: "RESIZABLE",
-        panel: Target::Resizable,
-        control: "resizable-divider",
-    },
-    ComponentRoute {
-        card: "Separator",
-        sequence: "SEPARATOR",
-        panel: Target::Separator,
-        control: "separator-docs",
-    },
-    ComponentRoute {
-        card: "Shell",
-        sequence: "SHELL",
-        panel: Target::Shell,
-        control: "shell-events",
-    },
-    ComponentRoute {
-        card: "Sidebar",
-        sequence: "SIDEBAR",
-        panel: Target::Sidebar,
-        control: "sidebar-notes",
-    },
-    ComponentRoute {
-        card: "StatusBar",
-        sequence: "STATUS_BAR",
-        panel: Target::StatusBar,
-        control: "status-bar-end",
-    },
-    ComponentRoute {
-        card: "Tabs",
-        sequence: "TABS",
-        panel: Target::Tabs,
-        control: "tabs-details",
-    },
-    ComponentRoute {
-        card: "Welcome",
-        sequence: "WELCOME",
-        panel: Target::Welcome,
-        control: "welcome-open",
-    },
-    ComponentRoute {
-        card: "RevealTabFocus",
-        sequence: "REVEAL_TAB_FOCUS",
-        panel: Target::RevealTabFocus,
-        control: "reveal-tab-focus-field-14",
-    },
-];
-
-const VISUALS: &[ComponentRoute] = &[
-    ComponentRoute {
-        card: "Avatar",
-        sequence: "AVATAR",
-        panel: Target::Avatar,
-        control: "avatar-fail",
-    },
-    ComponentRoute {
-        card: "Badge",
-        sequence: "BADGE",
-        panel: Target::Badge,
-        control: "badge-count",
-    },
-    ComponentRoute {
-        card: "Carousel",
-        sequence: "CAROUSEL",
-        panel: Target::Carousel,
-        control: "carousel-next",
-    },
-    ComponentRoute {
-        card: "Chart",
-        sequence: "CHART",
-        panel: Target::Chart,
-        control: "chart-update",
-    },
-    ComponentRoute {
-        card: "DescriptionList",
-        sequence: "DESCRIPTION_LIST",
-        panel: Target::DescriptionList,
-        control: "description-list-sample",
-    },
-    ComponentRoute {
-        card: "Icon",
-        sequence: "ICON",
-        panel: Target::Icon,
-        control: "icon-search",
-    },
-    ComponentRoute {
-        card: "Image",
-        sequence: "IMAGE",
-        panel: Target::Image,
-        control: "image-fail",
-    },
-    ComponentRoute {
-        card: "Marker",
-        sequence: "MARKER",
-        panel: Target::Marker,
-        control: "marker-sample",
-    },
-    ComponentRoute {
-        card: "Tag",
-        sequence: "TAG",
-        panel: Target::Tag,
-        control: "tag-filled-danger",
-    },
-];
-
 #[valtron_test]
 fn language_component_routes_draw_and_restore_each_card_in_one_session() {
     block_on_future_scoped(async {
@@ -199,16 +55,28 @@ fn language_component_routes_draw_and_restore_each_card_in_one_session() {
 }
 
 #[valtron_test]
+// Keep the desktop on this thread while the same window receives every action.
 fn navigation_component_routes_draw_and_restore_each_card_in_one_session() {
     block_on_future_scoped(async {
-        visit_components("navigation", NAVIGATION).await;
+        for server in [false, true] {
+            crate::sample_workflows::routes::navigation(crate::sample_workflows::SampleSteps::new(
+                &mut crate::simulated_sample_routes::gallery_session(server).await,
+            ))
+            .await;
+        }
     });
 }
 
 #[valtron_test]
+// The desktop retains Rc<gpui::AppCell> across route steps. Keep the future on this thread.
 fn visual_component_routes_draw_and_restore_each_card_in_one_session() {
     block_on_future_scoped(async {
-        visit_components("visuals", VISUALS).await;
+        for server in [false, true] {
+            crate::sample_workflows::routes::visuals(crate::sample_workflows::SampleSteps::new(
+                &mut crate::simulated_sample_routes::gallery_session(server).await,
+            ))
+            .await;
+        }
     });
 }
 
@@ -392,58 +260,14 @@ fn story_routes_restore_catalog_and_scrolled_position_in_one_session() {
 }
 
 #[valtron_test]
+// The desktop retains Rc<gpui::AppCell> across route steps. Keep the future on this thread.
 fn sibling_sample_controls_keep_their_native_targets() {
     block_on_future_scoped(async {
         for server in [false, true] {
-            let mut desktop = explorer(server).await;
-            assert!(desktop.enter_named("catalog-components"));
-
-            assert!(desktop.enter_named("Chart"));
-            observe_sample_step(
-                &mut desktop,
-                "CHART",
-                "chart_starts_with_seven_visits_on_tuesday",
-            )
+            crate::sample_workflows::routes::siblings(crate::sample_workflows::SampleSteps::new(
+                &mut crate::simulated_sample_routes::gallery_session(server).await,
+            ))
             .await;
-            assert!(desktop.enter_named("chart-update"));
-            observe_sample_step(
-                &mut desktop,
-                "CHART",
-                "updating_chart_shows_nine_visits_in_its_value_and_summaries",
-            )
-            .await;
-            assert!(desktop.enter_named("panel-back"));
-
-            assert!(desktop.enter_named("Carousel"));
-            assert!(desktop.image_source("carousel-visits").is_some());
-            assert!(!desktop.enter_named("carousel-previous"));
-            assert!(desktop.enter_named("carousel-next"));
-            assert!(desktop.image_source("carousel-trend").is_some());
-            assert!(desktop.enter_named("carousel-previous"));
-            assert!(desktop.image_source("carousel-visits").is_some());
-            assert!(desktop.enter_named("panel-back"));
-
-            assert!(desktop.enter_named("Collapsible"));
-            assert!(!desktop.enter_named("collapsible-inner"));
-            assert!(desktop.enter_named("collapsible-outer"));
-            assert!(desktop.enter_named("collapsible-inner"));
-            assert!(desktop.named_bounds("collapsible-inner-content").is_some());
-            assert!(desktop.enter_named("collapsible-outer"));
-            assert!(!desktop.enter_named("collapsible-inner"));
-            assert!(desktop.enter_named("panel-back"));
-
-            assert!(desktop.enter_named("Shell"));
-            assert!(desktop.enter_named("shell-events"));
-            observe_sample_step(&mut desktop, "SHELL", "choosing_events_replaces_activity").await;
-            assert!(desktop.enter_named("shell-events"));
-            observe_sample_step(
-                &mut desktop,
-                "SHELL",
-                "reselecting_events_keeps_one_feed_change",
-            )
-            .await;
-            assert!(desktop.named_bounds("shell-events-feed").is_some());
-            assert!(desktop.named_bounds("shell-activity-feed").is_none());
         }
     });
 }
@@ -733,21 +557,8 @@ async fn welcome_scroll_moves_the_last_paragraph_after_reopening() {
 #[valtron_test]
 async fn description_list_orders_owner_separator_and_size_in_each_layout() {
     for server in [false, true] {
-        let mut desktop = open_component(server, "visuals", "DescriptionList").await;
-        assert_description_order(&desktop);
-        assert!(desktop.enter_named("description-list-vertical"));
-        assert!(desktop.enter_named("description-list-bordered"));
-        assert_description_order(&desktop);
-        assert!(desktop.enter_named("description-list-reset"));
-        assert_description_order(&desktop);
+        crate::description_list::file_order(server).await;
     }
-}
-
-fn assert_description_order(desktop: &HeadlessDesktop) {
-    let owner = desktop.named_bounds("description-list-owner").unwrap();
-    let separator = desktop.named_bounds("description-list-separator").unwrap();
-    let size = desktop.named_bounds("description-list-size").unwrap();
-    assert!(owner.origin.y < separator.origin.y && separator.origin.y < size.origin.y);
 }
 
 #[valtron_test]

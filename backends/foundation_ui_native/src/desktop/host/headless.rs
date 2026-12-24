@@ -9,8 +9,8 @@ use gpui::{
 };
 
 use super::{
-    bind_focus_keys, find_node_id, image_path, DesktopNode, DesktopView, GeneratedTheme,
-    ImagePathLookup, LaunchAssets, NativeCore, NativeStyleValues, Surface,
+    bind_focus_keys, find_node_id, DesktopNode, DesktopView, GeneratedTheme, ImagePathLookup,
+    LaunchAssets, NativeCore, NativeStyleValues, Surface,
 };
 
 /// The desktop renderer with a simulated window and a fixed viewport.
@@ -23,6 +23,21 @@ pub(super) type EditorLines = RefCell<BTreeMap<String, Vec<(usize, usize, gpui::
 pub(super) type FindButtons = Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>;
 
 impl HeadlessDesktop {
+    /// Count action requests sent by this surface, including requests that fail.
+    #[must_use]
+    pub fn action_count(&self) -> usize {
+        self.0.read(|surface, _| surface.action_count)
+    }
+
+    /// Hold the next successful action reply until the caller releases it.
+    ///
+    /// # Errors
+    /// A previous reply hold still awaits an action.
+    pub fn hold_next_reply(&mut self) -> Result<super::DesktopReplyHold, super::DesktopError> {
+        self.0
+            .update(|surface, _, _| super::control::arm_reply_hold(surface))
+    }
+
     /// Read the position of a Find button in the current frame.
     #[must_use]
     pub fn find_button(&self, label: &str) -> Option<Bounds<Pixels>> {
@@ -85,6 +100,36 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Return the opacity passed to the named text element in this frame.
+    #[must_use]
+    pub fn label_opacity(&self, name: &str) -> Option<f32> {
+        self.0
+            .read(|surface, _| surface.label_opacities.borrow().get(name).copied())
+    }
+
+    /// Read the drawing width inside its reveal mask before the enclosing viewport clips it.
+    #[must_use]
+    pub fn plot_paint_width(&self, plot: &str) -> Option<Pixels> {
+        self.0.read(|surface, _| {
+            let paints = surface.painted_plots.borrow();
+            paints.iter().find_map(|((name, _), paint)| {
+                (name == plot && paint.color.is_some()).then_some(paint.paint_width)
+            })
+        })
+    }
+
+    /// Read the stroke width in points from the last paint of a named path.
+    #[must_use]
+    pub fn plot_stroke_width(&self, plot: &str, mark: &str) -> Option<Pixels> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .map(|paint| paint.stroke)
+        })
+    }
+
     /// Return the last painted path endpoints for a named mark.
     #[must_use]
     pub fn plot_mark_points(&self, plot: &str, mark: &str) -> Option<Vec<gpui::Point<Pixels>>> {
@@ -93,7 +138,31 @@ impl HeadlessDesktop {
                 .painted_plots
                 .borrow()
                 .get(&(plot.to_owned(), mark.to_owned()))
-                .cloned()
+                .map(|paint| paint.points.clone())
+        })
+    }
+
+    /// Read the red, green, blue and alpha bytes passed to the last path paint.
+    #[must_use]
+    pub fn plot_mark_color(&self, plot: &str, mark: &str) -> Option<u32> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .and_then(|paint| paint.color)
+        })
+    }
+
+    /// Return the gradient angle in degrees and the two red, green, blue and alpha color stops.
+    #[must_use]
+    pub fn plot_mark_gradient(&self, plot: &str, mark: &str) -> Option<(f32, u32, u32)> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .and_then(|paint| paint.gradient)
         })
     }
 
@@ -103,6 +172,47 @@ impl HeadlessDesktop {
         self.0.read(|surface, _| {
             let choice = surface.plot_guides.get(plot)?;
             visible(surface, &choice.name)?.text().map(str::to_owned)
+        })
+    }
+
+    /// Shape a label at its requested size before clipping or spacing adjustments.
+    pub fn shape_plot_text(&mut self, text: &str, point_size: Pixels) -> gpui::ShapedLine {
+        self.0.update(|_, window, _| {
+            let run = gpui::TextRun {
+                len: text.len(),
+                font: window.text_style().font(),
+                color: gpui::black(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window
+                .text_system()
+                .shape_line(text.to_owned().into(), point_size, &[run], None)
+        })
+    }
+
+    /// Read the text painted at a named chart label after width fitting.
+    #[must_use]
+    pub fn painted_plot_label(&self, plot: &str, label: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), label.to_owned()))
+                .and_then(|mark| mark.tooltip.clone())
+        })
+    }
+
+    /// Read the tooltip that accompanies the guide in the last painted plot.
+    #[must_use]
+    pub fn painted_plot_tooltip(&self, plot: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), "$guide".into()))
+                .and_then(|mark| mark.tooltip.clone())
         })
     }
 
@@ -120,6 +230,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -138,6 +249,7 @@ impl HeadlessDesktop {
         lookup: impl Fn(&str) -> Option<Arc<std::path::Path>> + 'static,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -156,6 +268,7 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -176,6 +289,7 @@ impl HeadlessDesktop {
         let utilities = Rc::new(theme.native_style_values());
         drop(theme);
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -195,9 +309,37 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
         local: bool,
     ) -> Self {
+        Self::open_launch_in(TestApp::new(), view, core, viewport, theme, launch, local)
+    }
+
+    /// Mount a simulated window that measures text with the operating system's fonts.
+    /// Use this for reference layouts that depend on the actual width of each glyph.
+    #[must_use]
+    pub fn open_with_launch_and_platform_text(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+    ) -> Self {
+        let app = TestApp::with_text_system(gpui_platform::current_text_system());
+        Self::open_launch_in(app, view, core, viewport, theme, launch, local)
+    }
+
+    fn open_launch_in(
+        app: TestApp,
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+    ) -> Self {
         let utilities = Rc::new(theme.native_style_values());
         drop(theme);
         let mut host = Self::open_fixture(
+            app,
             view,
             core,
             viewport,
@@ -206,6 +348,7 @@ impl HeadlessDesktop {
             utilities,
         );
         host.0.update(|surface, _, _| {
+            surface.carousel_tracks.settings = launch.carousel;
             surface.external_links = launch.external_links.clone();
             surface.exports = launch.exports.clone();
         });
@@ -223,10 +366,19 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         capacity: NonZeroUsize,
     ) -> Self {
-        Self::open_fixture(view, core, viewport, None, capacity, Rc::default())
+        Self::open_fixture(
+            TestApp::new(),
+            view,
+            core,
+            viewport,
+            None,
+            capacity,
+            Rc::default(),
+        )
     }
 
     fn open_fixture(
+        mut app: TestApp,
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
         viewport: Size<Pixels>,
@@ -236,7 +388,6 @@ impl HeadlessDesktop {
     ) -> Self {
         let requests = Rc::new(RefCell::new(Vec::new()));
         let recorded = Rc::clone(&requests);
-        let mut app = TestApp::new();
         app.update(bind_focus_keys);
         let bounds = Bounds::new(point(px(0.0), px(0.0)), viewport);
         let mut window = app.open_window_with_options(
@@ -270,7 +421,7 @@ impl HeadlessDesktop {
         self.checked_control_accessibility_disabled(name)
     }
 
-    /// Read the disabled flag from a rendered checkbox or switch accessibility node.
+    /// Read the disabled flag from a checkbox, switch or toggle button accessibility node.
     #[must_use]
     pub fn checked_control_accessibility_disabled(&self, name: &str) -> Option<bool> {
         self.0
@@ -287,15 +438,20 @@ impl HeadlessDesktop {
     /// Read the current resource key for a named image.
     #[must_use]
     pub fn image_source(&self, name: &str) -> Option<String> {
-        self.0
-            .read(|surface, _| visible(surface, name)?.image_source().map(str::to_owned))
+        self.0.read(|surface, _| {
+            surface
+                .clipboard
+                .source(visible(surface, name)?)
+                .map(str::to_owned)
+        })
     }
 
     /// Resolve one image key through the mounted view's configured registry.
     #[must_use]
     pub fn resolved_image_path(&self, name: &str) -> Option<Arc<std::path::Path>> {
-        self.0
-            .read(|surface, _| image_path(surface.image_paths.as_ref(), visible(surface, name)?))
+        self.0.read(|surface, _| {
+            surface.image_paths.as_ref()?(surface.clipboard.source(visible(surface, name)?)?)
+        })
     }
 
     /// Return the current selected flag of a named row.
@@ -327,20 +483,48 @@ impl HeadlessDesktop {
     /// Paint the current frame on the simulated platform and inspect its accessibility data.
     #[must_use]
     pub fn current_accessibility_tree(&self) -> Option<String> {
-        let (view, drafts, focus) = self.0.read(|surface, _| {
+        let (view, drafts, focus, utilities, notices) = self.0.read(|surface, cx| {
             (
                 surface.view.clone(),
                 surface.inputs.clone(),
                 surface.focused_draft,
+                surface.utilities.clone(),
+                surface.clipboard.remaining(cx),
             )
         });
-        Self::accessibility_frame(view, None, drafts, focus)
+        Self::accessibility_frame(view, None, drafts, focus, utilities, notices)
+    }
+
+    /// Seed the isolated test clipboard without invoking a copy action.
+    pub fn seed_clipboard(&mut self, text: &str) {
+        self.0.update(|_, _, cx| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.to_owned()));
+        });
+    }
+
+    /// Count copy callbacks dispatched to the application, including rejected requests.
+    #[must_use]
+    pub fn clipboard_request_count(&self) -> usize {
+        self.0.read(|surface, _| surface.clipboard.requests)
+    }
+
+    /// Count accepted copy commands that wrote to the simulated clipboard.
+    #[must_use]
+    pub fn clipboard_write_count(&self) -> usize {
+        self.0.read(|surface, _| surface.clipboard.writes)
     }
 
     /// Read text copied to the simulated platform clipboard.
     #[must_use]
     pub fn clipboard_text(&self) -> Option<String> {
-        self.0.read(|_, cx| cx.read_from_clipboard()?.text())
+        self.0.read(|_, cx| {
+            let item = cx.read_from_clipboard()?;
+            // ClipboardItem::text merges an empty string and an absent entry.
+            match item.entries.as_slice() {
+                [gpui::ClipboardEntry::String(value)] => Some(value.text.clone()),
+                _ => item.text(),
+            }
+        })
     }
 
     /// Read the active command error from the simulated desktop surface.
@@ -384,6 +568,38 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Read the explicit font weight for a named element in the current appearance.
+    #[must_use]
+    pub fn named_font_weight(&mut self, name: &str) -> Option<u16> {
+        self.0.update(|surface, window, _| {
+            let node = visible(surface, name)?;
+            super::super::style::value(
+                node,
+                &surface.utilities,
+                "font-weight",
+                surface.is_dark(window),
+            )?
+            .parse()
+            .ok()
+        })
+    }
+
+    /// Read the horizontal padding utility for the named element and current appearance.
+    #[must_use]
+    pub fn named_horizontal_padding(&mut self, name: &str) -> Option<Pixels> {
+        use super::super::style;
+        self.0.update(|surface, window, _| {
+            let node = visible(surface, name)?;
+            style::value(
+                node,
+                &surface.utilities,
+                "padding-horizontal",
+                surface.is_dark(window),
+            )
+            .and_then(style::points)
+        })
+    }
+
     /// Read the named text element's theme color for the active window appearance.
     #[must_use]
     pub fn named_text_color(&mut self, name: &str) -> Option<String> {
@@ -393,13 +609,65 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Read the prompt of a visible input field.
+    #[must_use]
+    pub fn named_input_placeholder(&self, name: &str) -> Option<String> {
+        self.0
+            .read(|surface, _| visible(surface, name)?.placeholder().map(str::to_owned))
+    }
+
+    /// Read a static label after the renderer wraps or shortens its text.
+    #[must_use]
+    pub fn named_label_layout(&self, name: &str) -> Option<gpui::TextLayout> {
+        self.named_bounds(name)?;
+        self.0
+            .read(|surface, _| surface.label_layouts.borrow().get(name).cloned())
+    }
+
+    /// Read the font that shapes the first run of a static label.
+    #[must_use]
+    pub fn named_label_font(&self, name: &str) -> Option<gpui::Font> {
+        let lines = self.named_label_layout(name)?.line_layouts();
+        let id = lines.first()?.unwrapped_layout.runs.first()?.font_id;
+        self.0.read(|_, cx| cx.text_system().get_font_for_id(id))
+    }
+
     /// Return the text of a visible named element.
     pub fn named_text(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, _, _| {
-            surface
-                .display_text(visible(surface, name)?)
-                .map(str::to_owned)
+            let node = visible(surface, name)?;
+            if crate::desktop::keyboard::has_class(node, "label-highlighted") {
+                return Some(super::rich_label::runs(node, false).0);
+            }
+            surface.display_text(node).map(str::to_owned)
         })
+    }
+
+    /// Read the bold spans from the same styled text runs that the host paints.
+    #[must_use]
+    pub fn bold_spans(&self, name: &str) -> Option<Vec<String>> {
+        self.0.read(|surface, _| {
+            let node = visible(surface, name)?;
+            if !crate::desktop::keyboard::has_class(node, "label-highlighted") {
+                return None;
+            }
+            let (text, runs) = super::rich_label::runs(node, false);
+            Some(
+                runs.into_iter()
+                    .filter_map(|(range, style)| {
+                        (style.font_weight == Some(gpui::FontWeight::BOLD))
+                            .then(|| text[range].to_owned())
+                    })
+                    .collect(),
+            )
+        })
+    }
+
+    /// Read whether a visible control is enabled without moving keyboard focus.
+    #[must_use]
+    pub fn named_enabled(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| visible(surface, name).map(DesktopNode::is_enabled))
     }
 
     /// Give focus to an enabled named control on the simulated platform.
@@ -484,6 +752,50 @@ impl HeadlessDesktop {
         self.0.update(|_, window, _| window.painted_quads())
     }
 
+    /// Read the symbol painted beside the named menu choice in the current frame.
+    #[must_use]
+    pub fn named_menu_mark(&self, name: &str) -> Option<String> {
+        self.0
+            .read(|surface, _| surface.menu_marks.borrow().get(name).cloned())
+    }
+
+    /// Return monochrome glyphs and icons in scaled pixels for the current frame.
+    pub fn painted_monochrome_sprites(&mut self) -> Vec<gpui::MonochromeSprite> {
+        self.0
+            .update(|_, window, _| window.rendered_scene().monochrome_sprites.clone())
+    }
+
+    /// Read the visible underline colors inside a named element, in red, green, blue and alpha order.
+    #[must_use]
+    pub fn named_underline_colors(&mut self, name: &str) -> Vec<[f32; 4]> {
+        let Some(area) = self.named_bounds(name) else {
+            return Vec::new();
+        };
+        self.0.update(|_, window, _| {
+            let bounds = area.scale(window.scale_factor());
+            window
+                .rendered_scene()
+                .underlines
+                .iter()
+                .filter_map(|line| {
+                    let center = line.bounds.center();
+                    let color = line.color.to_rgb();
+                    (bounds.contains(&center)
+                        && line.content_mask.bounds.contains(&center)
+                        && line.thickness.0 > 0.
+                        && color.a > 0.)
+                        .then_some([color.r, color.g, color.b, color.a])
+                })
+                .collect()
+        })
+    }
+
+    /// Return the painted shadows of the last frame in scaled pixels.
+    pub fn painted_shadows(&mut self) -> Vec<gpui::Shadow> {
+        self.0
+            .update(|_, window, _| window.rendered_scene().shadows.clone())
+    }
+
     /// Return the device scale used by the simulated window.
     #[must_use]
     pub fn scale_factor(&mut self) -> f32 {
@@ -562,7 +874,14 @@ impl HeadlessDesktop {
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
     ) -> Option<String> {
-        Self::accessibility_frame(view, core, BTreeMap::new(), None)
+        Self::accessibility_frame(
+            view,
+            core,
+            BTreeMap::new(),
+            None,
+            Rc::default(),
+            BTreeMap::new(),
+        )
     }
 
     fn accessibility_frame(
@@ -570,15 +889,18 @@ impl HeadlessDesktop {
         core: Option<Arc<NativeCore>>,
         drafts: BTreeMap<u32, String>,
         focus: Option<u32>,
+        utilities: Rc<NativeStyleValues>,
+        notices: BTreeMap<String, std::time::Duration>,
     ) -> Option<String> {
         let mut cx = gpui::TestAppContext::single();
-        let (_, window) = cx.add_window_view(move |_, _| {
+        let (_, window) = cx.add_window_view(move |_, cx| {
             let mut surface = Surface::new(
                 view,
                 core,
-                Rc::default(),
+                utilities,
                 super::route_history::DEFAULT_CAPACITY,
             );
+            surface.clipboard.restore(notices, cx);
             surface.inputs = drafts;
             surface.focused_draft = focus;
             surface
@@ -595,6 +917,93 @@ impl HeadlessDesktop {
     pub fn named_bounds(&self, name: &str) -> Option<Bounds<Pixels>> {
         self.0
             .read(|surface, _| surface.measured_bounds.borrow().get(name).copied())
+    }
+
+    /// Read buttons and editors in document order. Include controls without names.
+    /// Each pair contains the editor flag and the control label.
+    #[must_use]
+    pub fn displayed_controls(&self, root: &str) -> Vec<(bool, String)> {
+        fn visit(node: &DesktopNode, hovered: Option<u32>, controls: &mut Vec<(bool, String)>) {
+            use super::NodeKind;
+            for child in node.children() {
+                if child.is_hidden() || !super::interactive::shown(node, child, hovered) {
+                    continue;
+                }
+                let editor = child.is_text_field()
+                    || matches!(child.kind(), NodeKind::SLIDER | NodeKind::RANGE_SLIDER);
+                let button = matches!(
+                    child.kind(),
+                    NodeKind::BUTTON
+                        | NodeKind::TOOLBAR_BUTTON
+                        | NodeKind::CHECKMARK_BUTTON
+                        | NodeKind::DESTRUCTIVE_BUTTON
+                        | NodeKind::SUBMIT_BUTTON
+                        | NodeKind::CANCEL_BUTTON
+                        | NodeKind::TOGGLE_BUTTON
+                );
+                if editor || button || child.tap_action().is_some() {
+                    controls.push((
+                        editor,
+                        child
+                            .label()
+                            .or_else(|| child.text())
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ));
+                }
+                visit(child, hovered, controls);
+            }
+        }
+        self.0.read(|surface, _| {
+            let mut result = Vec::new();
+            if let Some(node) = visible(surface, root) {
+                visit(node, surface.hovered_group, &mut result);
+            }
+            result
+        })
+    }
+
+    /// List each displayed descendant and its nearest named ancestor in document order.
+    #[must_use]
+    pub fn displayed_descendants(&self, name: &str) -> Vec<(String, String)> {
+        fn visit(
+            node: &DesktopNode,
+            parent: &str,
+            hovered: Option<u32>,
+            result: &mut Vec<(String, String)>,
+        ) {
+            for child in node.children() {
+                if child.is_hidden() || !super::interactive::shown(node, child, hovered) {
+                    continue;
+                }
+                let ancestor = if let Some(id) = child.name() {
+                    result.push((id.to_owned(), parent.to_owned()));
+                    id
+                } else {
+                    parent
+                };
+                visit(child, ancestor, hovered, result);
+            }
+        }
+        self.0.read(|surface, _| {
+            let mut result = Vec::new();
+            if let Some(root) = visible(surface, name) {
+                visit(root, name, surface.hovered_group, &mut result);
+            }
+            result
+        })
+    }
+
+    /// Read the vertical displacement of a mounted viewport.
+    #[must_use]
+    pub fn vertical_scroll_offset(&self, name: &str) -> Option<Pixels> {
+        self.0.read(|surface, _| {
+            let region = visible(surface, name)?;
+            surface
+                .scroll_handles
+                .get(&region.id())
+                .map(|handle| handle.offset().y)
+        })
     }
 
     /// Set the offset in a named viewport and draw its next frame.
@@ -666,12 +1075,8 @@ impl HeadlessDesktop {
 }
 
 fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
-    fn visit<'a>(
-        node: &'a DesktopNode,
-        name: &str,
-        hovered: Option<u32>,
-    ) -> Option<&'a DesktopNode> {
-        if node.is_hidden() {
+    fn visit<'a>(node: &'a DesktopNode, name: &str, surface: &Surface) -> Option<&'a DesktopNode> {
+        if node.is_hidden() || !surface.clipboard.shown(node) {
             return None;
         }
         if node.name() == Some(name) {
@@ -679,10 +1084,10 @@ fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
         }
         node.children()
             .iter()
-            .filter(|child| super::interactive::shown(node, child, hovered))
-            .find_map(|child| visit(child, name, hovered))
+            .filter(|child| super::interactive::shown(node, child, surface.hovered_group))
+            .find_map(|child| visit(child, name, surface))
     }
-    visit(surface.view.root(), name, surface.hovered_group)
+    visit(surface.view.root(), name, surface)
 }
 
 pub(super) type MeasuredBounds = Rc<RefCell<BTreeMap<String, Bounds<Pixels>>>>;
@@ -694,7 +1099,7 @@ pub(super) fn measure(surface: &Surface, node: &DesktopNode, element: AnyElement
     MeasureElement {
         name: name.to_owned(),
         child: element,
-        bounds: surface.measured_bounds.clone(),
+        record: Record::Bounds(surface.measured_bounds.clone()),
     }
     .into_any_element()
 }
@@ -702,7 +1107,7 @@ pub(super) fn measure(surface: &Surface, node: &DesktopNode, element: AnyElement
 struct MeasureElement {
     name: String,
     child: AnyElement,
-    bounds: MeasuredBounds,
+    record: Record,
 }
 
 impl Element for MeasureElement {
@@ -736,7 +1141,9 @@ impl Element for MeasureElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        self.bounds.borrow_mut().insert(self.name.clone(), bounds);
+        if let Record::Bounds(measured) = &self.record {
+            measured.borrow_mut().insert(self.name.clone(), bounds);
+        }
         self.child.prepaint(window, cx);
     }
 
@@ -744,12 +1151,36 @@ impl Element for MeasureElement {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         (): &mut (),
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
         self.child.paint(window, cx);
+        if let Record::Mark(marks, symbol) = &self.record {
+            if bounds.intersects(&window.content_mask().bounds) {
+                marks.borrow_mut().insert(self.name.clone(), symbol.clone());
+            }
+        }
     }
+}
+
+pub(super) type MenuMarks = Rc<RefCell<BTreeMap<String, String>>>;
+
+enum Record {
+    Bounds(MeasuredBounds),
+    Mark(MenuMarks, String),
+}
+
+pub(super) fn menu_mark(surface: &Surface, node: &DesktopNode, symbol: String) -> AnyElement {
+    let Some(name) = node.name() else {
+        return symbol.into_any_element();
+    };
+    MeasureElement {
+        name: name.to_owned(),
+        child: symbol.clone().into_any_element(),
+        record: Record::Mark(surface.menu_marks.clone(), symbol),
+    }
+    .into_any_element()
 }

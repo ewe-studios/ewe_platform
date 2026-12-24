@@ -176,10 +176,13 @@ const PANELS: &[(&str, &[Step])] = &[
             Absent("attachment-file"),
         ],
     ),
-    ("Bubble", &[Tap("bubble-react"), Tap("bubble-reset")]),
+    (
+        "Bubble",
+        &[Tap("bubble-toggle-details"), Tap("bubble-toggle-details")],
+    ),
     (
         "Clipboard",
-        &[Tap("clipboard-copy"), Tap("clipboard-reset")],
+        &[Tap("clipboard-default-copy"), Tap("clipboard-copy")],
     ),
     (
         "Diff",

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Changed
+
+- Use the shared Deployment 0.0.10 and NetIO 0.0.22 request and client types.
+
 ## [0.1.4](https://github.com/ewe-studios/ewe_platform/compare/foundation_cloudflare_tracer-v0.1.3...foundation_cloudflare_tracer-v0.1.4) - 2026-12-02
 
 ### Other

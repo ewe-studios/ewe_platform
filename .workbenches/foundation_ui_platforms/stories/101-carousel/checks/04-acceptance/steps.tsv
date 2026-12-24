@@ -1,0 +1,243 @@
+case	scenario line	step	step line	capability or evidence
+opening	9	given_the_gallery_is_open()	31	in_gallery
+opening	10	when_i_open_carousel()	34	open_carousel
+opening	11	then_i_see_the_six_examples()	51	Introduction + example
+copy	15	given_the_gallery_is_open()	31	in_gallery
+copy	16	when_i_open_carousel()	34	open_carousel
+copy	17	then_i_see_the_gallery_copy()	57	Introduction
+vertical_upper_bound	21	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+vertical_upper_bound	22	when_i_press(Vertical, Up)	219	navigate
+vertical_upper_bound	23	then_i_see_slide(Vertical, 1)	178	Visit.example or example for independent groups
+vertical_lower_bound	27	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+vertical_lower_bound	28	when_i_press(Vertical, End)	219	navigate
+vertical_lower_bound	29	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+vertical_lower_bound	30	when_i_press(Vertical, Down)	219	navigate
+vertical_lower_bound	31	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+vertical_home	35	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+vertical_home	36	when_i_press(Vertical, End)	219	navigate
+vertical_home	37	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+vertical_home	38	when_i_press(Vertical, Home)	219	navigate
+vertical_home	39	then_i_see_slide(Vertical, 1)	178	Visit.example or example for independent groups
+vertical_up_from_end	43	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+vertical_up_from_end	44	when_i_press(Vertical, End)	219	navigate
+vertical_up_from_end	45	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+vertical_up_from_end	46	when_i_press(Vertical, Up)	219	navigate
+vertical_up_from_end	47	then_i_see_slide(Vertical, 1)	178	Visit.example or example for independent groups
+multiple_end	51	given_i_see_slide(Multiple, 1)	209	in_gallery + open_carousel + example
+multiple_end	52	when_i_press(Multiple, End)	219	navigate
+multiple_end	53	then_i_see_slide(Multiple, 3)	178	Visit.example or example for independent groups
+multiple_right_bound	57	given_i_see_slide(Multiple, 1)	209	in_gallery + open_carousel + example
+multiple_right_bound	58	when_i_press(Multiple, End)	219	navigate
+multiple_right_bound	59	then_i_see_slide(Multiple, 3)	178	Visit.example or example for independent groups
+multiple_right_bound	60	when_i_press(Multiple, Right)	219	navigate
+multiple_right_bound	61	then_i_see_slide(Multiple, 3)	178	Visit.example or example for independent groups
+multiple_left	65	given_i_see_slide(Multiple, 1)	209	in_gallery + open_carousel + example
+multiple_left	66	when_i_press(Multiple, End)	219	navigate
+multiple_left	67	then_i_see_slide(Multiple, 3)	178	Visit.example or example for independent groups
+multiple_left	68	when_i_press(Multiple, Left)	219	navigate
+multiple_left	69	then_i_see_slide(Multiple, 2)	178	Visit.example or example for independent groups
+pointer_then_left	73	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+pointer_then_left	74	when_i_return_with_left()	233	navigate
+pointer_then_left	75	then_the_pointer_had_selected_two()	236	PointerSelection
+pointer_then_left	76	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+space_on_next	80	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+space_on_next	81	when_i_activate_next_with_space()	242	navigate
+space_on_next	82	then_next_keeps_focus()	245	FocusRetained
+space_on_next	83	then_i_see_slide(Basic, 2)	178	Visit.example or example for independent groups
+repeat_page	87	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+repeat_page	88	when_i_choose(Basic, Page(2))	222	navigate
+repeat_page	89	then_i_see_slide(Basic, 2)	178	Visit.example or example for independent groups
+repeat_page	90	when_i_choose(Basic, Page(2))	222	navigate
+repeat_page	91	then_i_see_slide(Basic, 2)	178	Visit.example or example for independent groups
+hover_forward	95	given_i_see_slide(Custom, 1)	209	in_gallery + open_carousel + example
+hover_forward	96	when_i_hover_over_forward()	248	navigate
+hover_forward	97	then_forward_keeps_its_label_and_tip()	251	Hint
+hover_forward	98	then_i_see_slide(Custom, 1)	178	Visit.example or example for independent groups
+cross_axis	102	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+cross_axis	103	when_i_drag_diagonally()	277	navigate
+cross_axis	104	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+pass_scroll	108	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+pass_scroll	109	when_i_press(Vertical, End)	219	navigate
+pass_scroll	110	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+pass_scroll	111	when_i_scroll_vertically()	298	navigate
+pass_scroll	112	then_the_page_moves_down()	301	PageMovement
+pass_scroll	113	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+keep_scroll	117	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+keep_scroll	118	when_i_scroll_vertically()	298	navigate
+keep_scroll	119	then_the_page_stays_still()	307	PageMovement
+keep_scroll	120	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+cancel_scroll	124	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+cancel_scroll	125	when_i_cancel_the_swipe()	283	navigate
+cancel_scroll	126	then_the_swipe_was_active_without_page_travel()	286	Cancellation
+cancel_scroll	127	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+wheel_pair	131	given_i_see_slide(Multiple, 1)	209	in_gallery + open_carousel + example
+wheel_pair	132	when_i_scroll_twice()	280	navigate
+wheel_pair	133	then_i_see_slide(Multiple, 2)	178	Visit.example or example for independent groups
+drag_below_threshold	137	given_i_see_slide(Looping, 1)	209	in_gallery + open_carousel + example
+drag_below_threshold	138	when_i_release_a_drag(Looping, DragRight(20))	258	navigate
+drag_below_threshold	139	then_the_slide_tracks_my_drag(DragRight(20))	261	Travel
+drag_below_threshold	140	then_i_see_slide(Looping, 1)	178	Visit.example or example for independent groups
+drag_wrap_previous	144	given_i_see_slide(Looping, 1)	209	in_gallery + open_carousel + example
+drag_wrap_previous	145	when_i_release_a_drag(Looping, DragRight(25))	258	navigate
+drag_wrap_previous	146	then_the_slide_tracks_my_drag(DragRight(25))	261	Travel
+drag_wrap_previous	147	then_i_see_slide(Looping, 4)	178	Visit.example or example for independent groups
+drag_wrap_next	151	given_i_see_slide(Looping, 1)	209	in_gallery + open_carousel + example
+drag_wrap_next	152	when_i_press(Looping, End)	219	navigate
+drag_wrap_next	153	then_i_see_slide(Looping, 4)	178	Visit.example or example for independent groups
+drag_wrap_next	154	when_i_release_a_drag(Looping, DragLeft(25))	258	navigate
+drag_wrap_next	155	then_the_slide_tracks_my_drag(DragLeft(25))	261	Travel
+drag_wrap_next	156	then_i_see_slide(Looping, 1)	178	Visit.example or example for independent groups
+repeat_last	160	given_i_see_slide(Controlled, 2)	209	in_gallery + open_carousel + example
+repeat_last	161	when_i_choose(Controlled, Last)	222	navigate
+repeat_last	162	then_i_see_slide(Controlled, 3)	178	Visit.example or example for independent groups
+repeat_last	163	when_i_choose(Controlled, Last)	222	navigate
+repeat_last	164	then_i_see_slide(Controlled, 3)	178	Visit.example or example for independent groups
+controlled_drag	168	given_i_see_slide(Controlled, 2)	209	in_gallery + open_carousel + example
+controlled_drag	169	when_i_release_a_drag(Controlled, DragLeft(65))	258	navigate
+controlled_drag	170	then_the_slide_tracks_my_drag(DragLeft(65))	261	Travel
+controlled_drag	171	then_i_see_slide(Controlled, 3)	178	Visit.example or example for independent groups
+reduced_motion	175	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+reduced_motion	176	when_i_choose(Basic, Page(3))	222	navigate
+reduced_motion	177	then_i_see_slide(Basic, 3)	178	Visit.example or example for independent groups
+reopen_large	181	given_i_see_slide(Custom, 1)	209	in_gallery + open_carousel + example
+reopen_large	182	when_i_choose(Custom, Next)	222	navigate
+reopen_large	183	then_i_see_slide(Custom, 2)	178	Visit.example or example for independent groups
+reopen_large	184	given_i_choose_large_from_medium()	344	size_options + choose_size
+reopen_large	185	when_i_reopen_size()	348	size_options + leave_size_options
+reopen_large	186	then_large_padding_is_visible()	352	SizeMenu + Selection + example
+right	190	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+right	191	when_i_press(Basic, Right)	219	navigate
+right	192	then_i_see_slide(Basic, 2)	178	Visit.example or example for independent groups
+left	196	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+left	197	when_i_press(Basic, Right)	219	navigate
+left	198	then_i_see_slide(Basic, 2)	178	Visit.example or example for independent groups
+left	199	when_i_press(Basic, Left)	219	navigate
+left	200	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+third	204	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+third	205	when_i_choose(Basic, Page(3))	222	navigate
+third	206	then_i_see_slide(Basic, 3)	178	Visit.example or example for independent groups
+forward	210	given_i_see_slide(Custom, 1)	209	in_gallery + open_carousel + example
+forward	211	when_i_choose(Custom, Next)	222	navigate
+forward	212	then_i_see_slide(Custom, 2)	178	Visit.example or example for independent groups
+back	216	given_i_see_slide(Custom, 1)	209	in_gallery + open_carousel + example
+back	217	when_i_choose(Custom, Next)	222	navigate
+back	218	then_i_see_slide(Custom, 2)	178	Visit.example or example for independent groups
+back	219	when_i_choose(Custom, Previous)	222	navigate
+back	220	then_i_see_slide(Custom, 1)	178	Visit.example or example for independent groups
+row_next	224	given_i_see_slide(Multiple, 1)	209	in_gallery + open_carousel + example
+row_next	225	when_i_choose(Multiple, Next)	222	navigate
+row_next	226	then_i_see_slide(Multiple, 2)	178	Visit.example or example for independent groups
+down	230	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+down	231	when_i_press(Vertical, Down)	219	navigate
+down	232	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+up	236	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+up	237	when_i_press(Vertical, Down)	219	navigate
+up	238	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+up	239	when_i_press(Vertical, Up)	219	navigate
+up	240	then_i_see_slide(Vertical, 1)	178	Visit.example or example for independent groups
+wrap_next	244	given_i_see_slide(Looping, 1)	209	in_gallery + open_carousel + example
+wrap_next	245	when_i_press(Looping, End)	219	navigate
+wrap_next	246	then_i_see_slide(Looping, 4)	178	Visit.example or example for independent groups
+wrap_next	247	when_i_choose(Looping, Next)	222	navigate
+wrap_next	248	then_i_see_slide(Looping, 1)	178	Visit.example or example for independent groups
+wrap_previous	252	given_i_see_slide(Looping, 1)	209	in_gallery + open_carousel + example
+wrap_previous	253	when_i_press(Looping, Left)	219	navigate
+wrap_previous	254	then_i_see_slide(Looping, 4)	178	Visit.example or example for independent groups
+last	258	given_i_see_slide(Controlled, 2)	209	in_gallery + open_carousel + example
+last	259	when_i_choose(Controlled, Last)	222	navigate
+last	260	then_i_see_slide(Controlled, 3)	178	Visit.example or example for independent groups
+first	264	given_i_see_slide(Controlled, 2)	209	in_gallery + open_carousel + example
+first	265	when_i_choose(Controlled, Last)	222	navigate
+first	266	then_i_see_slide(Controlled, 3)	178	Visit.example or example for independent groups
+first	267	when_i_choose(Controlled, First)	222	navigate
+first	268	then_i_see_slide(Controlled, 1)	178	Visit.example or example for independent groups
+row_end	272	given_i_see_slide(Multiple, 1)	209	in_gallery + open_carousel + example
+row_end	273	when_i_choose(Multiple, Next)	222	navigate
+row_end	274	then_i_see_slide(Multiple, 2)	178	Visit.example or example for independent groups
+row_end	275	when_i_choose(Multiple, Next)	222	navigate
+row_end	276	then_i_see_slide(Multiple, 3)	178	Visit.example or example for independent groups
+row_end	277	when_i_choose(Multiple, TryNext)	222	navigate
+row_end	278	then_the_move_is_rejected()	225	Attempt.keyboard_accepted
+row_end	279	then_i_see_slide(Multiple, 3)	178	Visit.example or example for independent groups
+row_back	283	given_i_see_slide(Multiple, 1)	209	in_gallery + open_carousel + example
+row_back	284	when_i_choose(Multiple, Next)	222	navigate
+row_back	285	then_i_see_slide(Multiple, 2)	178	Visit.example or example for independent groups
+row_back	286	when_i_choose(Multiple, Next)	222	navigate
+row_back	287	then_i_see_slide(Multiple, 3)	178	Visit.example or example for independent groups
+row_back	288	when_i_choose(Multiple, Previous)	222	navigate
+row_back	289	then_i_see_slide(Multiple, 2)	178	Visit.example or example for independent groups
+ignore_right	293	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+ignore_right	294	when_i_press(Vertical, Right)	219	navigate
+ignore_right	295	then_i_see_slide(Vertical, 1)	178	Visit.example or example for independent groups
+ignore_down	299	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+ignore_down	300	when_i_press(Basic, Down)	219	navigate
+ignore_down	301	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+home	305	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+home	306	when_i_choose(Basic, Page(3))	222	navigate
+home	307	then_i_see_slide(Basic, 3)	178	Visit.example or example for independent groups
+home	308	when_i_press(Basic, Home)	219	navigate
+home	309	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+end	313	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+end	314	when_i_press(Basic, End)	219	navigate
+end	315	then_i_see_slide(Basic, 3)	178	Visit.example or example for independent groups
+page_one	319	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+page_one	320	when_i_choose(Basic, Page(3))	222	navigate
+page_one	321	then_i_see_slide(Basic, 3)	178	Visit.example or example for independent groups
+page_one	322	when_i_choose(Basic, Page(1))	222	navigate
+page_one	323	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+page_two	327	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+page_two	328	when_i_choose(Basic, Page(2))	222	navigate
+page_two	329	then_i_see_slide(Basic, 2)	178	Visit.example or example for independent groups
+controlled_right	333	given_i_see_slide(Controlled, 2)	209	in_gallery + open_carousel + example
+controlled_right	334	when_i_press(Controlled, Right)	219	navigate
+controlled_right	335	then_i_see_slide(Controlled, 3)	178	Visit.example or example for independent groups
+controlled_previous	339	given_i_see_slide(Controlled, 2)	209	in_gallery + open_carousel + example
+controlled_previous	340	when_i_choose(Controlled, Last)	222	navigate
+controlled_previous	341	then_i_see_slide(Controlled, 3)	178	Visit.example or example for independent groups
+controlled_previous	342	when_i_choose(Controlled, Previous)	222	navigate
+controlled_previous	343	then_i_see_slide(Controlled, 2)	178	Visit.example or example for independent groups
+long_drag	347	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+long_drag	348	when_i_release_a_drag(Basic, DragLeft(65))	258	navigate
+long_drag	349	then_the_slide_tracks_my_drag(DragLeft(65))	261	Travel
+long_drag	350	then_i_see_slide(Basic, 2)	178	Visit.example or example for independent groups
+short_drag	354	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+short_drag	355	when_i_release_a_drag(Basic, DragLeft(10))	258	navigate
+short_drag	356	then_the_slide_tracks_my_drag(DragLeft(10))	261	Travel
+short_drag	357	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+previous_arrow	361	given_i_see_slide(Looping, 1)	209	in_gallery + open_carousel + example
+previous_arrow	362	when_i_choose(Looping, Previous)	222	navigate
+previous_arrow	363	then_i_see_slide(Looping, 4)	178	Visit.example or example for independent groups
+bounded	367	given_i_see_slide(Basic, 1)	209	in_gallery + open_carousel + example
+bounded	368	when_i_choose(Basic, TryPrevious)	222	navigate
+bounded	369	then_the_move_is_rejected()	225	Attempt.keyboard_accepted
+bounded	370	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+bounded	371	when_i_choose(Basic, Next)	222	navigate
+bounded	372	then_i_see_slide(Basic, 2)	178	Visit.example or example for independent groups
+bounded	373	when_i_choose(Basic, Previous)	222	navigate
+bounded	374	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+bounded	375	when_i_choose(Basic, Page(3))	222	navigate
+bounded	376	then_i_see_slide(Basic, 3)	178	Visit.example or example for independent groups
+bounded	377	when_i_choose(Basic, TryNext)	222	navigate
+bounded	378	then_the_move_is_rejected()	225	Attempt.keyboard_accepted
+bounded	379	then_i_see_slide(Basic, 3)	178	Visit.example or example for independent groups
+independent_vertical	383	given_i_see_slide(Vertical, 1)	209	in_gallery + open_carousel + example
+independent_vertical	384	when_i_press(Vertical, End)	219	navigate
+independent_vertical	385	then_i_see_slide(Vertical, 2)	178	Visit.example or example for independent groups
+independent_vertical	386	then_i_see_slide(Multiple, 1)	178	Visit.example or example for independent groups
+independent_vertical	387	then_i_see_slide(Basic, 1)	178	Visit.example or example for independent groups
+size_xsmall	391	given_different_positions_and_size("Medium")	357	in_gallery + open_carousel + navigate + size_options + choose_size
+size_xsmall	392	when_i_choose_size("XSmall")	330	choose_size
+size_xsmall	393	then_size_is("XSmall")	333	Selection
+size_xsmall	394	then_positions_survive_the_size_change()	376	example
+size_small	398	given_different_positions_and_size("XSmall")	357	in_gallery + open_carousel + navigate + size_options + choose_size
+size_small	399	when_i_choose_size("Small")	330	choose_size
+size_small	400	then_size_is("Small")	333	Selection
+size_small	401	then_positions_survive_the_size_change()	376	example
+size_large	405	given_different_positions_and_size("Small")	357	in_gallery + open_carousel + navigate + size_options + choose_size
+size_large	406	when_i_choose_size("Large")	330	choose_size
+size_large	407	then_size_is("Large")	333	Selection
+size_large	408	then_positions_survive_the_size_change()	376	example
+size_medium	412	given_different_positions_and_size("Large")	357	in_gallery + open_carousel + navigate + size_options + choose_size
+size_medium	413	when_i_choose_size("Medium")	330	choose_size
+size_medium	414	then_size_is("Medium")	333	Selection
+size_medium	415	then_positions_survive_the_size_change()	376	example

@@ -63,7 +63,36 @@ pub(super) fn place_inline<E: Styled>(
     dark: bool,
     direction: DesktopDirection,
 ) -> E {
+    let rtl = direction == DesktopDirection::RightToLeft;
+    let element = match value(node, utilities, "align-self", dark) {
+        Some("start") if rtl => element.self_end(),
+        Some("end") if !rtl => element.self_end(),
+        Some("start" | "end") => element.self_start(),
+        Some("center") => element.self_center(),
+        _ => element,
+    };
+    let inset = |key| {
+        value(node, utilities, key, dark)
+            .and_then(signed_points)
+            .unwrap_or_default()
+    };
     let element = match value(node, utilities, "position", dark) {
+        Some("absolute-bottom-end") => {
+            let layer = element.absolute().bottom(inset("bottom"));
+            if rtl {
+                layer.left(inset("right"))
+            } else {
+                layer.right(inset("right"))
+            }
+        }
+        Some("absolute-top-start") => {
+            let layer = element.absolute().top(inset("top"));
+            if rtl {
+                layer.right(inset("left"))
+            } else {
+                layer.left(inset("left"))
+            }
+        }
         Some("absolute-fill") => element.absolute().top_0().left_0().size_full(),
         Some("absolute-end") => {
             let top = value(node, utilities, "top", dark)
@@ -192,6 +221,21 @@ fn apply_dimensions<E: Styled>(mut element: E, node: &DesktopNode) -> E {
     element
 }
 
+// A field can hold any red, green, blue and alpha value.
+// A theme swatch also supplies its color for dark windows.
+fn selected_fill(node: &DesktopNode, dark: bool) -> Option<Rgba> {
+    node.classes().split_ascii_whitespace().find_map(|class| {
+        let pair = class.strip_prefix("color-fill-")?;
+        let digits = pair
+            .split_once('-')
+            .map_or(pair, |(light, night)| if dark { night } else { light });
+        if digits.len() != 8 {
+            return None;
+        }
+        u32::from_str_radix(digits, 16).ok().map(gpui::rgba)
+    })
+}
+
 pub(super) fn apply<E: Styled>(
     element: E,
     node: &DesktopNode,
@@ -220,6 +264,10 @@ pub(super) fn apply<E: Styled>(
                 "visually-hidden" if value == "true" => {
                     element.absolute().opacity(0.0).w(px(1.0)).h(px(1.0))
                 }
+                "opacity" => match value.parse::<f32>() {
+                    Ok(alpha) if (0.0..=1.0).contains(&alpha) => element.opacity(alpha),
+                    _ => element,
+                },
                 "box-shadow" if value == "small" => element.shadow_sm(),
                 "fill-width" if value == "true" => element.w_full(),
                 "flex-shrink" => match value.parse::<f32>() {
@@ -254,6 +302,10 @@ pub(super) fn apply<E: Styled>(
                     Ok(grow) if grow.is_finite() && grow >= 0.0 => element.flex_grow(grow),
                     _ => element,
                 },
+                #[cfg(target_os = "macos")]
+                "font-family" if value == "monospace" => element.font_family("Menlo"),
+                #[cfg(target_os = "windows")]
+                "font-family" if value == "monospace" => element.font_family("Consolas"),
                 "font-family" => element.font_family(value.to_owned()),
                 "font-weight" => match value.parse::<f32>() {
                     Ok(weight) if weight.is_finite() => element.font_weight(FontWeight(weight)),
@@ -277,6 +329,26 @@ pub(super) fn apply<E: Styled>(
         }
     }
 
+    apply_fill(element, node, utilities, viewport.dark)
+}
+
+fn apply_fill<E: Styled>(
+    mut element: E,
+    node: &DesktopNode,
+    utilities: &NativeStyleValues,
+    dark: bool,
+) -> E {
+    if let Some(fill) = selected_fill(node, dark) {
+        element = element.bg(fill);
+        if let Some(amount) = value(node, utilities, "fill-border-darken", dark)
+            .and_then(|v| v.parse::<f32>().ok())
+            .filter(|v| (0.0..=1.0).contains(v))
+        {
+            let mut border = gpui::Hsla::from(fill);
+            border.l *= 1.0 - amount;
+            element = element.border_color(border);
+        }
+    }
     element
 }
 
@@ -299,7 +371,7 @@ pub(super) fn points(value: &str) -> Option<Pixels> {
     signed_points(value).filter(|value| *value >= px(0.))
 }
 
-fn signed_points(value: &str) -> Option<Pixels> {
+pub(super) fn signed_points(value: &str) -> Option<Pixels> {
     value
         .strip_suffix("px")
         .or_else(|| value.strip_suffix("pt"))
@@ -338,10 +410,42 @@ fn apply_points<E: Styled>(
         "gap" => element.gap(size),
         "border-width" => element.border(size),
         "border-bottom-width" => element.border_b(size),
+        "border-right-width" => element.border_r(size),
+        "border-left-width" => element.border_l(size),
         "top-rule-width" => element.border_t(size),
         "border-radius" => element.rounded(size),
+        "border-radius-top" => element.rounded_t(size),
         "font-size" | "font-size-narrow" => element.text_size(size),
         "line-height" => element.line_height(size),
         _ => element,
     }
+}
+
+/// Adjacent buttons share one border. Only the ends keep their outer corners.
+pub(super) fn joined_button<E: Styled>(element: E, node: &DesktopNode) -> E {
+    let mut face = element;
+    for class in node.classes().split_ascii_whitespace() {
+        match class {
+            "joined-left" => return face.rounded_r(px(0.)),
+            "joined-center" | "joined-right" => {
+                face.style().border_widths.left = Some(px(0.).into());
+                return if class == "joined-center" {
+                    face.rounded(px(0.))
+                } else {
+                    face.rounded_l(px(0.))
+                };
+            }
+            "joined-top" => return face.rounded_b(px(0.)),
+            "joined-middle" | "joined-bottom" => {
+                face.style().border_widths.top = Some(px(0.).into());
+                return if class == "joined-middle" {
+                    face.rounded(px(0.))
+                } else {
+                    face.rounded_t(px(0.))
+                };
+            }
+            _ => {}
+        }
+    }
+    face
 }

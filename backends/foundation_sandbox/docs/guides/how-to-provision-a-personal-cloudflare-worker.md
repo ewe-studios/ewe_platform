@@ -90,7 +90,18 @@ The command waits 180 seconds for the sign-in by default.
 Add `--login-timeout SECONDS` to change the wait. The value must be from 1 to 3600.
 The email seeds the initial exact allow policy.
 The versioned identity contains the account identifier, normalized owner email, and plane name, in that order.
-Repeat the command from the same project to reuse the recorded deployment.
+Update an existing protected Worker from its original project directory with the saved alias.
+
+```sh
+ewe_sandbox create cloudflare --host work-dev --with-cf-access
+```
+
+The operator verifies the saved owner registration before it changes provider resources.
+The update keeps the current Access application and policy. It uses the saved session.
+On 21 December 2026, both approved projects pass this command on Apple silicon macOS with preview revision `ebcc2d45f`.
+The new versions keep the verified ownership, Worker tag, bindings, container image, and Access policy.
+Both saved aliases pass List after the updates. The previous Worker versions remain readable.
+A new plane still requires its name and owner email.
 Access mode removes the token reference before it reads secrets.
 For an Access-only plan with no other Worker secrets, use these entries in the existing `[plan]` section.
 
@@ -117,6 +128,18 @@ Never delete a resource solely because its name matches.
 
 The macOS checks on 16 December 2026 use simulated Cloudflare responses.
 A denied container read stops deployment before any write. A later failure retains the known deployment identifier in the error.
+
+### Wait for the first Access challenge
+
+Use the Mac operator with the protected provisioning readiness check.
+After Cloudflare confirms a fresh protected deployment, its public address can briefly return status 404.
+The operator waits within the existing creation deadline for the verified Access challenge.
+The browser opens after discovery confirms the exact resource and issuer.
+If the deadline ends, the operator keeps the candidate and exits before it opens the browser.
+Retry the same project command with its existing journal after the address is ready.
+A permission denial still stops the attempt. Existing host registration uses its normal immediate discovery.
+
+[Access readiness issue](https://github.com/ewe-studios/ewe_platform/issues/2751)
 
 ### Recover after a creation conflict
 

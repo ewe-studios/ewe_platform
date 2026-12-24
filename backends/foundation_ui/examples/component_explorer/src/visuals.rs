@@ -129,8 +129,68 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/eye.svg"),
     ),
     (
+        "/explorer-media/palette.svg",
+        include_bytes!("../web/explorer-media/palette.svg"),
+    ),
+    (
+        "/explorer-media/book-open.svg",
+        include_bytes!("../web/explorer-media/book-open.svg"),
+    ),
+    (
+        "/explorer-media/globe.svg",
+        include_bytes!("../web/explorer-media/globe.svg"),
+    ),
+    (
+        "/explorer-media/cpu.svg",
+        include_bytes!("../web/explorer-media/cpu.svg"),
+    ),
+    (
         "/explorer-media/info.svg",
         include_bytes!("../web/explorer-media/info.svg"),
+    ),
+    (
+        "/explorer-media/bell.svg",
+        include_bytes!("../web/explorer-media/bell.svg"),
+    ),
+    (
+        "/explorer-media/frame.svg",
+        include_bytes!("../web/explorer-media/frame.svg"),
+    ),
+    (
+        "/explorer-media/user.svg",
+        include_bytes!("../web/explorer-media/user.svg"),
+    ),
+    (
+        "/explorer-media/circle-user.svg",
+        include_bytes!("../web/explorer-media/circle-user.svg"),
+    ),
+    (
+        "/explorer-media/copy.svg",
+        include_bytes!("../web/explorer-media/copy.svg"),
+    ),
+    (
+        "/explorer-media/delete.svg",
+        include_bytes!("../web/explorer-media/delete.svg"),
+    ),
+    (
+        "/explorer-media/layout-dashboard.svg",
+        include_bytes!("../web/explorer-media/layout-dashboard.svg"),
+    ),
+    (
+        "/explorer-media/square-terminal.svg",
+        include_bytes!("../web/explorer-media/square-terminal.svg"),
+    ),
+    (
+        "/explorer-media/check.svg",
+        include_bytes!("../web/explorer-media/check.svg"),
+    ),
+    (
+        "/explorer-media/sun.svg",
+        include_bytes!("../web/explorer-media/sun.svg"),
+    ),
+    (
+        "/explorer-media/asterisk.svg",
+        include_bytes!("../web/explorer-media/asterisk.svg"),
     ),
     (
         "/explorer-media/sdk.svg",
@@ -149,12 +209,40 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/ban.svg"),
     ),
     (
+        "/explorer-media/chevrons-up-down.svg",
+        include_bytes!("../web/explorer-media/chevrons-up-down.svg"),
+    ),
+    (
         "/explorer-media/circle-check.svg",
         include_bytes!("../web/explorer-media/circle-check.svg"),
     ),
     (
         "/explorer-media/play.svg",
         include_bytes!("../web/explorer-media/play.svg"),
+    ),
+    (
+        "/explorer-media/button-search.svg",
+        include_bytes!("../web/explorer-media/button-search.svg"),
+    ),
+    (
+        "/explorer-media/maximize.svg",
+        include_bytes!("../web/explorer-media/maximize.svg"),
+    ),
+    (
+        "/explorer-media/arrow-left.svg",
+        include_bytes!("../web/explorer-media/arrow-left.svg"),
+    ),
+    (
+        "/explorer-media/heart.svg",
+        include_bytes!("../web/explorer-media/heart.svg"),
+    ),
+    (
+        "/explorer-media/loader.svg",
+        include_bytes!("../web/explorer-media/loader.svg"),
+    ),
+    (
+        "/explorer-media/loader-circle.svg",
+        include_bytes!("../web/explorer-media/loader-circle.svg"),
     ),
     (
         "/explorer-media/spinner.svg",
@@ -195,6 +283,34 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
         "/explorer-media/ellipsis.svg",
         include_bytes!("../web/explorer-media/ellipsis.svg"),
+    ),
+    (
+        "/explorer-media/trending-down.svg",
+        include_bytes!("../web/explorer-media/trending-down.svg"),
+    ),
+    (
+        "/explorer-media/trending-up.svg",
+        include_bytes!("../web/explorer-media/trending-up.svg"),
+    ),
+    (
+        "/explorer-media/file.svg",
+        include_bytes!("../web/explorer-media/file.svg"),
+    ),
+    (
+        "/explorer-media/folder.svg",
+        include_bytes!("../web/explorer-media/folder.svg"),
+    ),
+    (
+        "/explorer-media/folder-open.svg",
+        include_bytes!("../web/explorer-media/folder-open.svg"),
+    ),
+    (
+        "/explorer-media/calendar.svg",
+        include_bytes!("../web/explorer-media/calendar.svg"),
+    ),
+    (
+        "/explorer-media/rotate-cw.svg",
+        include_bytes!("../web/explorer-media/rotate-cw.svg"),
     ),
     (
         "/explorer-media/chevron-right.svg",

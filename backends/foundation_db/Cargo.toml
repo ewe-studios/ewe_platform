@@ -71,7 +71,7 @@ serde-wasm-bindgen = { workspace = true, optional = true }
 # default set enable it, so a consumer that must not link a C TLS library, such
 # as the static musl slave, keeps it off.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
 foundation_cloudflare_types = { path = "../cloudflare/types", version = "0.1.5" }
 async-stream = "0.3"
 # Connection gate for the single-connection SQL stores (already in the tree via foundation_netio).

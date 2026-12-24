@@ -91,7 +91,8 @@ impl Attachment {
 #[derive(Clone, Debug)]
 pub struct Bubble {
     name: Cow<'static, str>,
-    content: HtmlText,
+    content: Html,
+    class: Option<HtmlText>,
     reactions: Vec<Html>,
 }
 
@@ -99,11 +100,29 @@ impl Bubble {
     /// Define the bubble name and message text.
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, content: impl Into<HtmlText>) -> Self {
+        let name = name.into();
+        let mut body = text(content.into());
+        body.attributes
+            .push(("id".into(), format!("{name}-text").into()));
+        Self::rich(name, body)
+    }
+
+    /// Use the supplied content as the first child of the message.
+    #[must_use]
+    pub fn rich(name: impl Into<Cow<'static, str>>, content: Html) -> Self {
         Self {
             name: name.into(),
-            content: content.into(),
+            content,
+            class: None,
             reactions: Vec::new(),
         }
+    }
+
+    /// Apply the supplied style classes to the message surface.
+    #[must_use]
+    pub fn class(mut self, classes: impl Into<HtmlText>) -> Self {
+        self.class = Some(classes.into());
+        self
     }
 
     /// Add a named reaction with its current selected state.
@@ -117,7 +136,10 @@ impl Bubble {
     #[must_use]
     pub fn render(&self) -> Html {
         let mut group = named("Stack", self.name.clone(), None);
-        group.children.push(text(self.content.clone()));
+        if let Some(classes) = &self.class {
+            group.attributes.push(("class".into(), classes.clone()));
+        }
+        group.children.push(self.content.clone());
         group.children.extend(self.reactions.iter().cloned());
         group
     }
@@ -151,6 +173,22 @@ impl Clipboard {
             .render(true);
         button.attributes.push(("value".into(), value.into()));
         button
+    }
+
+    /// Use a custom button face while keeping the accessible label and exact copy value.
+    #[must_use]
+    pub fn render_with_content(
+        &self,
+        value: impl Into<HtmlText>,
+        content: Html,
+        classes: &str,
+    ) -> Html {
+        self.0
+            .clone()
+            .with_utility_classes(String::from(classes))
+            .append_class(CLIPBOARD_VALUE_CLASS)
+            .with_value(value)
+            .render_with_content(content, true)
     }
 
     /// Send the action's text to the caller's clipboard writer.
