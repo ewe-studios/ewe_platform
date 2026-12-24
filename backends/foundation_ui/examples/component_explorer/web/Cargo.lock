@@ -958,6 +958,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_inspect"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "foundation_macros"
 version = "0.0.28"
 dependencies = [
@@ -1095,6 +1103,7 @@ dependencies = [
 name = "foundation_wasm_jsruntime"
 version = "0.0.1"
 dependencies = [
+ "foundation_inspect",
  "foundation_macros",
  "foundation_nostd",
  "foundation_wasm",

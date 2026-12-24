@@ -9,7 +9,7 @@ status: active
 
 # Worker agent
 
-In Codex and Claude Code, the main agent assigns your work directly or through a supervisor.
+In Codex, Claude Code and Antigravity, the main agent assigns your work directly or through a supervisor.
 You remain a worker when you supervise other workers.
 Follow these duties even when no letsagent session exists.
 
@@ -71,6 +71,7 @@ Collect all child handovers before your own handover.
 Use these steps when letsagent manages the workbench.
 
 1. Read `.agentbench/<workbench>/workers/<name>.md` in the main agent's checkout. Check its `Worktree` field against your assigned directory.
+   Each `.workbenches/<workbench>` directory has a 1-to-1 pairing with `.agentbench/<workbench>` using the exact same name. Each workbench is an independent body of work.
 2. Check your name and parent in `agents.json`. Use your name as the parent of workers you supervise.
 3. Review your record after edits, checks, discussions and assignments.
 4. Before answering, record changes with `checkpoint` or give one [state writer](state-writer.md) the full update.

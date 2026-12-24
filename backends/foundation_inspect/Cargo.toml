@@ -13,22 +13,23 @@ autotests = false
 crate-type = ["rlib", "cdylib"]
 
 [features]
-browser-tests = ["dep:foundation_browser", "dep:tempfile"]
+browser-tests = []
+embedded-js = []
 wasm = ["dep:foundation_wasm"]
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_browser = { workspace = true, optional = true }
-tempfile = { workspace = true, optional = true }
-
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", optional = true, features = ["web"] }
 
 [dev-dependencies]
 ewe_specs.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_browser = { workspace = true }
+tempfile = { workspace = true }
 
 [[test]]
 name = "acceptance"
@@ -47,6 +48,42 @@ required-features = ["browser-tests"]
 [[test]]
 name = "window_contract"
 path = "tests/window_contract/mod.rs"
+
+[[test]]
+name = "source_capture"
+path = "tests/source_capture/mod.rs"
+
+[[test]]
+name = "text_rules"
+path = "tests/text_rules/mod.rs"
+
+[[test]]
+name = "typography_rules"
+path = "tests/typography_rules/mod.rs"
+
+[[test]]
+name = "geometry_rules"
+path = "tests/geometry_rules/mod.rs"
+
+[[test]]
+name = "paint_rules"
+path = "tests/paint_rules/mod.rs"
+
+[[test]]
+name = "motion_rules"
+path = "tests/motion_rules/mod.rs"
+
+[[test]]
+name = "token_rules"
+path = "tests/token_rules/mod.rs"
+
+[[test]]
+name = "image_engine"
+path = "tests/image_engine/mod.rs"
+
+[[test]]
+name = "catalog_rules_spec"
+path = "tests/catalog_rules_spec/mod.rs"
 
 [lints]
 workspace = true

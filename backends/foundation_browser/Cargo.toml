@@ -43,5 +43,9 @@ browser-tests = []
 # `test-clock` supplies `SimulatedClock` for the injection test.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
 
+[[test]]
+name = "browser_extraction_spec"
+path = "tests/browser_extraction_spec/mod.rs"
+
 [lints]
 workspace = true

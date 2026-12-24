@@ -67,7 +67,7 @@ pub(super) fn evaluate(snapshot: &Snapshot, settings: &RuleSettings) -> CheckRes
                     selector: Some(format!("h{}", heading.level)),
                     target_identity: heading.identity.clone(),
                     file: (snapshot.surface == "html").then(|| snapshot.target.clone()),
-                    line: 0,
+                    line: heading.line.unwrap_or(0),
                     snippet: Some(text),
                     values: json!({
                         "prevLevel": previous.level,

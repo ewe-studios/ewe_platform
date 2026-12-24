@@ -7,7 +7,7 @@
 
 use std::{cell::Cell, fs::File, path::Path};
 
-use ewe_specs::{Fixture, scenario, specification};
+use ewe_specs::{scenario, specification, Fixture};
 use foundation_browser::test::{Harness, TestConfig};
 use foundation_inspect::window::{Bounds, Capture, CaptureScope};
 use serde::Deserialize;
@@ -121,8 +121,8 @@ impl BrowserWindow for Chromium {
                 "<!doctype html><main><p id=status style='width:240px;height:48px'>{}</p></main>",
                 edit.original
             ),
-            static_dir: Some(root.to_owned()),
-            static_mount: "/js".into(),
+            static_dir: Some(root.join("../foundation_wasm_jsruntime")),
+            static_mount: "/runtimes".into(),
             ..TestConfig::default()
         })
         .expect("Open the browser fixture");
@@ -130,7 +130,7 @@ impl BrowserWindow for Chromium {
         harness.run("inspection_named_elements", |_server, page| {
             page.eval(
                 "Object.defineProperty(globalThis, 'WebAssembly', {value: undefined});
-                 import('/js/index.js').then(module => { globalThis.inspect = module; return true; })",
+                 import('/runtimes/foundation-ui-stats.js').then(module => { globalThis.inspect = module; return true; })",
             )?;
             let read = "globalThis.inspect.observeElements(['#status', '#unreported'])";
             let before = serde_json::from_value(page.eval(read)?).expect("Read original facts");

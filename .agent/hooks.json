@@ -1,0 +1,52 @@
+{
+  "letsagent-writing": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -B -c \"import json,sys;raw=sys.stdin.read().strip();d=json.loads(raw) if raw else {};print(sys.argv[1] if d.get('invocationNum',0)==0 else '{}')\" '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"Write every response in ASD-STE100 Simplified Technical English (STE). Rules: at most 20 words in a step sentence and 25 words in a description sentence; active voice; simple present tense; one idea in each sentence; common words, each word with one meaning; no idioms; spell out each abbreviation at its first use in each document. This applies to all text for the user: explanations, plans, reports, specification documents, code comments, commit messages and pull request text.\"}}]}'"
+      }
+    ]
+  },
+  "letsagent": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness antigravity"
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness antigravity"
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness antigravity"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness antigravity"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "hook=\"$(git rev-parse --git-common-dir)/letsagent-hook.py\"; [ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; python3 -B \"$hook\" hook --harness antigravity"
+          }
+        ]
+      }
+    ]
+  }
+}

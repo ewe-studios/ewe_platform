@@ -1,11 +1,16 @@
 //! Share component rules across hosts. Enable `components` for application view controls.
 //! Enable `web` for the existing browser controls.
 //! Enable `gpui-inspection` to inspect a desktop window.
+//! Enable `inspection-driver` for the shared application inspection handler.
 
 #![cfg_attr(
     not(all(
-        any(feature = "gpui", feature = "gpui-inspection"),
-        any(target_os = "linux", target_os = "macos", target_os = "windows")
+        any(
+            feature = "gpui",
+            feature = "gpui-inspection",
+            feature = "inspection-driver"
+        ),
+        not(target_family = "wasm")
     )),
     no_std
 )]
@@ -20,6 +25,8 @@ pub mod components;
     any(target_os = "linux", target_os = "macos", target_os = "windows")
 ))]
 pub mod gpui;
+#[cfg(all(feature = "inspection-driver", not(target_family = "wasm")))]
+pub mod inspection;
 pub mod shared;
 
 #[cfg(feature = "web")]
