@@ -21,10 +21,11 @@ The second task creates the interactive test application's package (APK) under
 
 Open a Rust `DeviceSession` with a `DeviceConfig` and a host context.
 The context supplies the timer and identifier generator.
-Select the helper mode with an explicit Java executable and JAR.
-Select the embedded mode with an explicit Java Virtual Machine (JVM) library and JAR.
+`HostMode::Helper` is the default host mode (`HostMode::default()` and `DeviceConfig::with_selection`).
+`HostMode::Embedded` loads the Java Virtual Machine (JVM) in the Rust process.
+Both modes resolve `java`, `libjvm`, and the JAR in order: explicit override, `JAVA_HOME`, `PATH`, and standard JDK paths.
 The embedded mode can share an existing JVM.
-Each embedded session loads its adapter from the supplied JAR.
+Each embedded session loads its adapter from the supplied or discovered JAR.
 
 Select an ADB server and device serial, or a direct device address and expected device serial property.
 A session never searches for another device.
