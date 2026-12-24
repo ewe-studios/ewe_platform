@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 84,
+  "revision": 88,
   "workbench": "foundation_inspect",
   "status": "active",
   "agents": {
@@ -570,6 +570,72 @@
       "branch": "foundation_inspect",
       "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
       "harness": "codex"
+    },
+    "story07_paint_rules": {
+      "name": "story07_paint_rules",
+      "record": "workers/story07_paint_rules.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement all 17 Story 07 paint, border, shadow, glow, background, and contrast rules in foundation_inspect.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "3efcb74d-e1b0-4c9e-ac6d-f02263e85e3a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "story10_screenshots": {
+      "name": "story10_screenshots",
+      "record": "workers/story10_screenshots.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 10 Feature 01 viewport, clip, full-page, stitched, and element screenshots in foundation_browser.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "cb623c61-c914-48ec-98a6-371ee3dc29bf",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
+    },
+    "workbench_sync_wave3": {
+      "name": "workbench_sync_wave3",
+      "record": "workers/workbench_sync_wave3.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update coverage.md, progress.md, and verification.md for 34 implemented rules, Stories 02-06 plus 11, and Kiri Linux 44/44 results.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_inspect",
+      "worktree_owned": false,
+      "agent_id": "1b6b1056-2be4-4da0-bec9-02d2bbf7786a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_inspect",
+      "worktree_name": "foundation_inspect",
+      "branch": "foundation_inspect",
+      "session_id": "af7bec22-1da4-499a-a084-a8e04f9a7b6b",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -584,11 +650,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 48,
-    "last_event": 24,
+    "sequence": 52,
+    "last_event": 25,
     "reviewed_through": 24,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 25,
+        "name": "workbench_sync_wave3",
+        "status": "completed",
+        "record": ".agentbench/foundation_inspect/workers/workbench_sync_wave3.md",
+        "outcome": "0 broken links across all 3 files; 62 rows verified in coverage.md.",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

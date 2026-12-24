@@ -2,21 +2,29 @@
 
 The [approved specification](../../specifications/runtime-design-checks.md) defines the inspection contracts.
 
-## Active foundation_inspect session (22 December 2026)
+## Active foundation_inspect session (24 December 2026)
 
-- A new `letsagent` session starts on branch `foundation_inspect` in `.worktrees/foundation_inspect` from `master` commit `3b6d3b123`.
+- The active `letsagent` session runs on branch `foundation_inspect` in `.worktrees/foundation_inspect` from `master` commit `3b6d3b123`.
 - Active Cargo storage for this checkout uses `/Volumes/MacSSD/worktrees/foundation_inspect/cache`.
 - On 22 December 2026, the owner approves the [shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md).
 - Approved scope covers macOS, Linux through Kiri containers, Web, and mobile.
 - The plan defers Windows implementation and verification because no Windows host is active.
+- Verified commits landed through `20a840c40`:
+  - Stories 02 through 11 (29 features and 29 `plans/data-models/` documents) are approved and committed (`402e3f8c2`).
+  - [Issue 2164](https://github.com/ewe-studios/ewe_platform/issues/2164) fixes Apple mobile operating system (iOS) Hello report export (`d59f0ba17`).
+  - Shared driver contracts, `SharedInspectionHandler`, private transports, Web adapter, GPUI adapter with the `--inspection-driver` Command-Line Interface (CLI) switch, iOS and Android adapters, and the live validation application harness land (`5dda1ea2f`, `2afa17a4d`, `5b745c204`, `ac502022d`, `4a6bb860c`, `271480574`).
+  - JavaScript (JS) deduplication lands (`1a12cfe54`).
+  - Story 03 Content Security Policy (CSP)-safe `SnapshotDom`, live probe, overlay, offscreen session, and variant loop land (`1a863ad01`, `ae8bbe999`).
+  - Story 02 static Hypertext Markup Language (HTML) and Scalable Vector Graphics (SVG) source capture lands with Story 04 text rules (4), Story 05 typography rules (15), and Story 06 geometry rules (13) (`19f8fc818`, `334a8182b`, `20a840c40`). All 77 `foundation_inspect` tests pass.
+  - Story 11 platform behavior and region mapping lands (`e5e9d2140`). All 7 tests pass.
+  - Kiri Linux (`x86_64-unknown-linux-gnu`) verification passes 44 of 44 tests across `foundation_browser` (34), `foundation_mobile` (7), and `foundation_ui_native` (3).
 - Closed issues confirmed on `master`:
   - `#1878`: `Cargo.toml` pins the desktop rendering library GPUI to version `0.3.0`.
   - `#1879`, `#1885`, `#2155`, `#2158`, `#2165`, `#2205`, and `#2206` are closed.
-- Open items confirmed for this workstream:
-  - Implement the approved shared inspection driver across macOS, Linux through Kiri, Web, and mobile.
-  - Fix `#2164` for Apple mobile operating system (iOS) Hello report export.
+- Remaining open items for this workstream:
+  - Wire browser-side live Document Object Model (DOM) extraction from `SnapshotDom` to `Snapshot` for Stories 05 and 06 rules.
+  - Implement evaluators and acceptance suites for the 28 pending rules (17 Story 07 paint, 7 Story 08 motion and events, 4 Story 09 design-system tokens).
   - Complete the visible macOS browser pointer proof in `backends/foundation_browser/tests/mac_pointer.rs`.
-  - Implement adapters, evaluators, and acceptance suites for the 60 pending rules.
 
 ## Gallery browser validation on pull request 2178
 
