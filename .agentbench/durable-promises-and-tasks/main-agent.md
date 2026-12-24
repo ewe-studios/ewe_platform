@@ -15,3 +15,11 @@ The owner requests durable promises and tasks in foundation_core. The first appl
 ## 2 · active
 
 The feature map passes independent review on the Mac. Discuss the core goal before examples or design.
+
+## 3 · active
+
+Resume in antigravity. Check previous assignments before replacing workers.
+
+## 4 · active
+
+Resume durable-promises-and-tasks in Antigravity with owner takeover. Owner provides Resonate core laws quick reference as a design guide. Continue the core goal discussion next.

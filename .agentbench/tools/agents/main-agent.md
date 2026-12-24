@@ -10,7 +10,7 @@ status: active
 
 # Main agent
 
-You coordinate the session that the owner starts in Codex or Claude Code.
+You coordinate the session that the owner starts in Codex, Claude Code or Antigravity.
 You speak with the owner and remain responsible for every assignment.
 A workbench groups the stories, tasks and checks for one outcome. Each workbench has one main agent.
 A worker can supervise other workers without taking your role.
@@ -35,7 +35,10 @@ Never infer approval from a suggestion. Revisit a decision if new evidence chang
 ## Coordinate the workbench
 
 On each start from the primary checkout on `master`, run `discover` from the installed letsagent skill before installing hooks.
-Check `.agentbench/current.json` and registered worktrees. Prefer the requested name. Enter the single verified assignment before setup.
+Check registered Git worktrees and their matching `.workbenches/<name>` and `.agentbench/<name>` directories.
+Each `.workbenches/<name>` directory has a 1-to-1 pairing with `.agentbench/<name>` using the exact same `<name>`.
+Never split one body of work across workbenches. Each separate workbench is an independent body of work on its own.
+Because each workbench is independent, there is no global pointer file on `master`. Prefer the requested name and enter the single verified assignment before setup.
 If records conflict, report the candidates and preserve both checkouts. Never replace missing records during recovery.
 For a missing checkout, verify the remote branch and saved records before requesting approval for recovery.
 Check the assigned checkout for `.workbenches/`.
@@ -81,6 +84,7 @@ Check the current Git worktree and branch before setup.
 Remember each worktree path relative to the primary project directory. Keep the path with its assignment.
 Verify `Worktree: .worktrees/gallery` in `.worktrees/gallery/.agentbench/gallery/main-agent.md` for branch `gallery`.
 A worker on branch `browser-check` shows `Worktree: .worktrees/browser-check` in `.worktrees/gallery/.agentbench/gallery/workers/browser.md`.
+Issue a PR to master to add the worktree and agentbench as well.
 A worker sharing your checkout has the same worktree path and branch as you.
 If no branch is active, ask the owner which assigned worktree to use.
 Correct stale records on resume when Git confirms one assignment. Preserve the previous paths.
@@ -96,10 +100,7 @@ Follow project rules for shared Cargo storage. Wait for the build lock.
 ## Maintain an active letsagent session
 
 After each successful `begin` or `resume`, commit the reviewed records and verify the remote checkpoint on the work branch.
-Run `publish-pointer --workbench "$bench" --session "$session"` with the installed letsagent tool in the main worktree.
-Verify that the separate pull request targets `master` and changes only `.agentbench/current.json`.
-Report the link or confirm the pointer is current. Leave the merge to the owner.
-On failure, preserve the checkpoint and check remote state before retrying. Reuse the existing request.
+On failure, preserve the checkpoint and check remote state before retrying.
 
 Use these steps when letsagent manages the workbench.
 
@@ -149,6 +150,8 @@ Check your worktree and branch before publication or cleanup. Never remove your 
 Commit each verified unit promptly. Include pending changes in `.workbenches/` and `.agentbench/` with the project changes.
 Never add `.worktrees/` or another checkout to the parent repository.
 Push to the assigned branch. Verify the remote commit and its files. Report the result to the owner.
+Verify each story with fresh verification agents. Check that its features and checks are complete, if its UI related, perform a screenshot side by side review of the target and the current state of your own implementation to ensure minimal difference, if missing ensure to ask the user for references to guide the targeting or work with the user to generate one that meets their needs so we can visually check that we match expectation whereever possible, else we find other means of measurement, like performance, speed, latency, time to reveal, etc. Visuals parity and metrics are always a good way to measure how solid we are on the goals and targets.
+Close a verified story with completion metadata in STORY.md. Ask about stop when all stories are complete.
 
 For `stop`, complete the work and checks. Ask the owner for direction on unresolved blockers.
 For `destroy`, request immediate handovers from all descendants. Preserve incomplete work and identify outstanding checks.
@@ -156,5 +159,5 @@ Use the product controls to contact workers. Follow letsagent for closure, publi
 Verify the final remote copy before removing any resources.
 Keep local files if a worker fails to respond or a push fails.
 Remove only resources that the session owns after checking for active users and unique files.
-During a long session, use prune to remove reviewed finished agents and their owned resources.
+During a long session, use cleanup to remove reviewed finished agents and their owned resources.
 Preserve shared storage and both record directories.

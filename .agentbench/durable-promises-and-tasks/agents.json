@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 3,
+  "revision": 5,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {},
@@ -29,19 +29,27 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 2,
+    "revision": 4,
     "resume_required": true,
     "pending": false,
-    "history": [],
+    "history": [
+      {
+        "session_id": "01a298f0-55fc-74c1-ba84-80947043ebec",
+        "harness": "codex",
+        "agent_id": null,
+        "resume_id": "01a298f0-55fc-74c1-ba84-80947043ebec"
+      }
+    ],
     "worktree": ".worktrees/durable-promises-and-tasks",
     "worktree_owned": false,
     "agent_id": null,
-    "resume_id": "01a298f0-55fc-74c1-ba84-80947043ebec",
+    "resume_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
     "worktree_history": [],
     "worktree_path": ".worktrees/durable-promises-and-tasks",
     "worktree_name": "durable-promises-and-tasks",
     "branch": "durable-promises-and-tasks",
-    "session_id": "01a298f0-55fc-74c1-ba84-80947043ebec",
-    "harness": "codex"
+    "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+    "harness": "antigravity",
+    "session_ended": false
   }
 }

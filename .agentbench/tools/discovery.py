@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-import re
 
 import registry
 import routing
@@ -21,25 +20,6 @@ def _name(value: str) -> str:
 def _target(name: str) -> dict:
     return dict(workbench=name, branch=name, worktree=f".worktrees/{name}",
                 workbench_path=f".workbenches/{name}", session_path=f".agentbench/{name}")
-
-
-def _pointer(root: Path) -> dict:
-    source = path(root, ".agentbench/current.json")
-    if not source.exists():
-        return {}
-    data = json.loads(source.read_text(encoding="utf-8"))
-    if (not isinstance(data, dict) or not isinstance(data.get("checkpoint"), str)
-            or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", data["checkpoint"])):
-        raise ValueError("Check the workbench pointer and its full checkpoint identifier.")
-    _name(data.get("workbench"))
-    _name(data.get("branch"))
-    for field, parent in (("worktree", ".worktrees"), ("session_path", ".agentbench"),
-                          ("workbench_path", ".workbenches")):
-        value = data.get(field)
-        if not isinstance(value, str) or value != f"{parent}/{Path(value).name}":
-            raise ValueError(f"Unsafe pointer field: {field}")
-        _name(Path(value).name)
-    return data
 
 
 def _trees(root: Path) -> dict[Path, str]:
@@ -58,7 +38,7 @@ def _trees(root: Path) -> dict[Path, str]:
 
 
 def _claims(trees: dict[Path, str], requested: str | None) -> list[tuple[str, Path]]:
-    """Ignore copies that identify another checkout as their main worktree."""
+    """Find worktrees with matching .agentbench/<name> and .workbenches/<name> records."""
     claims = []
     for tree, branch in trees.items():
         if not tree.exists() or tree.resolve() != tree:
@@ -74,9 +54,12 @@ def _claims(trees: dict[Path, str], requested: str | None) -> list[tuple[str, Pa
             if (name != tree.name and agent.get("worktree_path") != f".worktrees/{tree.name}"
                     and agent.get("branch") != branch):
                 continue
-            if (not agent.get("session_id") or not path(folder, "main-agent.md").is_file()
-                    or not path(tree, f".workbenches/{name}/WORKBENCH.md").is_file()):
+            if not agent.get("session_id") or not path(folder, "main-agent.md").is_file():
                 raise ValueError(f"Check the session and workbench records in {tree.name}.")
+            if not path(tree, f".workbenches/{name}/WORKBENCH.md").is_file():
+                raise ValueError(
+                    f"Require matching .agentbench/{name} and .workbenches/{name} records in {tree.name}."
+                )
             claims.append((name, tree))
     return claims
 
@@ -99,41 +82,39 @@ def _check_owner(root: Path, tree: Path, name: str, has_session: bool) -> None:
             raise ValueError(f"Check the active assignment for {bench} before starting {name}.")
 
 
-def _check_history(root: Path, branch: str, checkpoint: str, tip: str) -> None:
-    """Require the selected checkout or recovery branch to contain the saved checkpoint."""
+def _remote_head(root: Path, branch: str) -> str | None:
+    """Return the commit identifier for origin/<branch>, or None when absent."""
     try:
-        git(root, "merge-base", "--is-ancestor", checkpoint, tip)
-    except ValueError as error:
-        raise ValueError(f"Fetch origin/{branch} and review the pointer checkpoint before continuing.") from error
+        return git(root, "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}").split("\t")[0]
+    except ValueError:
+        return None
 
 
-def _recover(root: Path, target: dict, pointer: dict) -> dict:
-    """Use objects from the clone and confirm the current branch head with origin."""
+def _recover(root: Path, target: dict, tip: str) -> dict:
+    """Verify the remote branch head and matching workbench records from local Git objects."""
     branch = target["branch"]
-    checkpoint = pointer["checkpoint"]
-    tip = git(root, "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}").split("\t")[0]
-    _check_history(root, branch, checkpoint, tip)
     files = [target["workbench_path"] + "/WORKBENCH.md", target["session_path"] + "/main-agent.md",
              target["session_path"] + "/agents.json"]
-    for commit in {checkpoint, tip}:
-        entries = git(root, "ls-tree", commit, "--", *files).splitlines()
-        if len(entries) != len(files) or any(not entry.startswith("100") for entry in entries):
-            raise ValueError(f"Missing or unsafe workbench records on {branch}.")
-        data = json.loads(git(root, "show", f"{commit}:{files[-1]}"))
-        if (not isinstance(data, dict) or data.get("workbench") != branch or data.get("version") != 1
-                or not isinstance(data.get("agents"), dict) or not isinstance(data.get("main_agent"), dict)
-                or data["main_agent"].get("name") != registry.MAIN or not data["main_agent"].get("session_id")):
-            raise ValueError(f"Check the remote registry for {branch}.")
-    return dict(target, action="recover", checkpoint=checkpoint, remote_head=tip)
+    try:
+        entries = git(root, "ls-tree", tip, "--", *files).splitlines()
+    except ValueError as error:
+        raise ValueError(f"Fetch origin/{branch} before recovering {branch}.") from error
+    if len(entries) != len(files) or any(not entry.startswith("100") for entry in entries):
+        raise ValueError(f"Missing or unsafe workbench records on {branch}.")
+    data = json.loads(git(root, "show", f"{tip}:{files[-1]}"))
+    if (not isinstance(data, dict) or data.get("workbench") != branch or data.get("version") != 1
+            or not isinstance(data.get("agents"), dict) or not isinstance(data.get("main_agent"), dict)
+            or data["main_agent"].get("name") != registry.MAIN or not data["main_agent"].get("session_id")):
+        raise ValueError(f"Check the remote registry for {branch}.")
+    return dict(target, action="recover", remote_head=tip)
 
 
 def discover(root: Path, args: argparse.Namespace) -> dict:
-    """Return a proposed action. The main agent checks ownership again before setup."""
+    """Return a proposed action from registered Git worktrees without writing files."""
     trees = _trees(root)
-    pointer = _pointer(root)
     if args.begin and not args.workbench:
         raise ValueError("Specify the new workbench with --workbench.")
-    name = _name(args.workbench) if args.workbench is not None else pointer.get("workbench")
+    name = _name(args.workbench) if args.workbench is not None else None
     claims = _claims(trees, name)
     if len(claims) > 1:
         options = sorted(f"{bench} in .worktrees/{tree.name}" for bench, tree in claims)
@@ -141,12 +122,10 @@ def discover(root: Path, args: argparse.Namespace) -> dict:
     if claims:
         name, tree = claims[0]
     if not name:
-        raise ValueError("Specify a workbench. No unique session identifies it.")
+        raise ValueError("Specify a workbench with --workbench. No unique session identifies it.")
     target = _target(name)
     expected = path(root, target["worktree"])
-    target["pointer_stale"] = any(pointer.get(k) != v for k, v in target.items())
-    current = pointer.get("workbench") == name
-    if args.begin and (claims or current):
+    if args.begin and claims:
         raise ValueError(f"Check the existing session and resume {name}.")
     if not claims:
         tree = expected
@@ -154,11 +133,14 @@ def discover(root: Path, args: argparse.Namespace) -> dict:
         if tree.exists() or name in trees.values():
             raise ValueError(f"Check the occupied worktree or branch for {name}.")
         _check_owner(root, tree, name, False)
+        remote_head = _remote_head(root, name)
         if args.begin:
+            if remote_head:
+                raise ValueError(f"Check the existing remote branch and resume {name}.")
             return dict(target, action="create")
-        if current:
-            return _recover(root, target, pointer)
-        raise ValueError(f"No verified session for {name}. Check the worktree and pointer.")
+        if remote_head:
+            return _recover(root, target, remote_head)
+        raise ValueError(f"No verified session for {name}. Check the worktree and remote branch.")
     branch = trees[tree]
     if (not branch or routing.checkout(tree) != tree or routing.common(tree) != routing.common(root)
             or git(tree, "branch", "--show-current") != branch):
@@ -169,12 +151,9 @@ def discover(root: Path, args: argparse.Namespace) -> dict:
             if registry.load(tree, other)["status"] not in registry.CLOSED:
                 raise ValueError(f"Check the active assignment for {other} before starting {name}.")
     if not claims and not args.begin:
-        raise ValueError(f"Cannot resume {name} without a saved session.")
-    if current:
-        head = git(tree, "rev-parse", "HEAD")
-        _check_history(tree, name, pointer["checkpoint"], head)
-        if head != pointer["checkpoint"]:
-            target["pointer_stale"] = True
+        raise ValueError(
+            f"Cannot resume {name} without a saved session in .agentbench/{name} matching .workbenches/{name}."
+        )
     if tree != expected or branch != name:
         if not claims or (tree != expected and expected.exists()):
             raise ValueError(f"Check the conflicting checkout for {name}.")
