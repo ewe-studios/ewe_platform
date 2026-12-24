@@ -19,8 +19,14 @@ use std::{path::PathBuf, time::Duration};
 
 use serde_json::Value;
 
-use crate::browser::RequestRecording;
+use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
+use crate::browser::{BrowserScriptError, RequestRecording};
 use crate::error::{BrowserError, Result};
+use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState};
+use crate::screenshots::{ScreenshotCapture, ScreenshotLimits, ScreenshotMode};
+use crate::snapshot_dom::{
+    ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult, SnapshotDom, SnapshotDomLimits,
+};
 
 /// A browser backend: the protocol-specific operations `Page`/`Locator` need.
 ///
@@ -40,6 +46,14 @@ pub(crate) trait Backend {
         })
     }
 
+    /// Return uncaught JavaScript errors captured on this page since the last navigation.
+    fn script_errors(&self) -> Result<Vec<BrowserScriptError>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "collect page script errors",
+        })
+    }
+
     fn add_init_script(&self, _script: &str) -> Result<()> {
         Err(BrowserError::Unsupported {
             browser: "Firefox",
@@ -54,11 +68,83 @@ pub(crate) trait Backend {
         })
     }
 
+    /// Discover the computed accessibility tree without changing focus.
+    fn observe_accessibility(&self, _limits: &AccessibilityLimits) -> Result<AccessibilityTree> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "observe accessibility tree",
+        })
+    }
+
+    /// Capture a CSP-safe serialized DOM snapshot from the live page.
+    fn capture_snapshot_dom(&self, _limits: &SnapshotDomLimits) -> Result<SnapshotDom> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "capture snapshot DOM",
+        })
+    }
+
+    /// Run a live viewport hit-test query at `(x, y)`.
+    fn probe_hit_test(&self, _x: f64, _y: f64) -> Result<ProbeHitTestResult> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "probe hit test",
+        })
+    }
+
+    /// Read readable linked stylesheets matching live elements.
+    fn probe_linked_stylesheets(&self) -> Result<ProbeStylesheetResult> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "probe linked stylesheets",
+        })
+    }
+
+    /// Read last-two-word client rectangles for a captured element identity.
+    fn probe_last_word_rects(&self, _element_id: u32) -> Result<ProbeWordRectsResult> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "probe last word rects",
+        })
+    }
+
+    /// Render the isolated presentation overlay for finding markers on the live page.
+    fn set_overlay(
+        &self,
+        _markers: &[OverlayFindingMarker],
+        _config: &OverlayConfig,
+    ) -> Result<OverlayState> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "render presentation overlay",
+        })
+    }
+
+    /// Remove all presentation overlay elements, styles, and listeners from the live page.
+    fn clear_overlay(&self) -> Result<OverlayState> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "clear presentation overlay",
+        })
+    }
+
     /// Select this tab in the browser.
     fn activate(&self) -> Result<()>;
 
     /// Capture a full-page PNG screenshot (raw bytes).
     fn screenshot_png(&self) -> Result<Vec<u8>>;
+
+    /// Capture a PNG screenshot in the requested mode with enforced limits.
+    fn capture_screenshot_mode(
+        &self,
+        _mode: &ScreenshotMode,
+        _limits: &ScreenshotLimits,
+    ) -> Result<ScreenshotCapture> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "capture screenshot mode",
+        })
+    }
 
     /// Trusted left click (press + release) at viewport `(x, y)`.
     fn click_at(&self, x: f64, y: f64) -> Result<()>;

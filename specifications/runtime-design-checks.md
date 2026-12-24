@@ -48,7 +48,7 @@ The rule engine compiles without a browser, a display server, or native desktop 
 Place `package.json` in `backends/foundation_inspect/js/`. Use the existing package scope and the name `@ewe-studios/foundation-inspect`.
 Export the collector, direct checks, and runner as JavaScript modules. Keep the Wasm adapter behind an explicit import.
 Importing the collector must work independently of any Ewe application runtime. It must leave the page untouched until called.
-Use the package as the single source for browser inspection code. Keep the existing `foundation-ui-stats.js` consumer path compatible during migration.
+Use `foundation_inspect/js/` as the single source for browser rules and `BrowserFacts`. Keep runtime observation helpers in `foundation-ui-stats.js`.
 Build the package archive and install it in an empty consumer project. Test the public imports in a live browser through CDP.
 Check the published files and package version using the existing npm release conventions.
 
@@ -72,7 +72,7 @@ flowchart LR
 
 Each adapter identifies the evidence it can supply. Pure rules inspect those values without opening a browser or launching an application.
 
-- Move the collector behind the existing [foundation-ui-stats.js](../backends/foundation_wasm_jsruntime/runtimes/foundation-ui-stats.js) entry into the inspection package. Consumers import its public modules.
+- Keep runtime observation helpers in [foundation-ui-stats.js](../backends/foundation_wasm_jsruntime/runtimes/foundation-ui-stats.js). Use `foundation_inspect/js/` as the single source for rules and `BrowserFacts`.
 - Register observation and rule modules through the tooling entry. Development and tests load `bundle.tools.js`. Production loads `bundle.js`.
 - Keep browser session control, viewport selection, screenshots, and error-event collection in [foundation_browser](../backends/foundation_browser).
 - Use `HTMLParser::parse` for file processing or when a caller needs a structured tree from a supplied HTML fragment.

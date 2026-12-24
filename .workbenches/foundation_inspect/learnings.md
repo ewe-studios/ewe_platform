@@ -1,5 +1,26 @@
 # Foundation Inspect learnings
 
+## Keep crate boundaries passive and verify case-sensitive Linux paths
+
+- Keep `foundation_inspect` strictly passive: rules, observation snapshots, window facts, static source capture, and pure-Rust image metrics.
+- Place `InspectionSession`, `SharedInspectionHandler`, and private transports in `foundation_ui::inspection` so `foundation_inspect` stays free of platform drivers.
+- Embed the five browser rule modules from `foundation_inspect::embedded` instead of copying them into `foundation_wasm_jsruntime/runtimes/inspection/`.
+- Keep `Snapshot::default()` so adding optional rule-family fields never breaks downstream crates.
+- Check all case variants (`DESIGN.json`, `Design.json`, `design.json`) when discovering design sidecar files. macOS hides uppercase-only bugs because its filesystem is case-insensitive, while Kiri Linux catches them immediately.
+
+## Final gap closure, Story 12, and live cross-platform proofs (24 December 2026)
+
+- Keep both `desktop-headless-tests` and `inspection-driver` when merging `origin/master` into `backends/foundation_ui_native/Cargo.toml` (`0cfcdf340`).
+- Subscribe to live Chrome DevTools Protocol (CDP) `Runtime.exceptionThrown` and `Log.entryAdded` events for `script-error`, collect `nested-cards`, and call live `probe_hit_test` for `text-occlusion` (`5d978c658`).
+- Test `--inspection-driver` activation and private `0o600` Unix domain socket sessions with a standalone `inspect_validation_app` binary and process-spawn tests (`4879cd167`).
+- Add a visible GPUI window mode (`--window --inspection-driver --stream-file`) to `inspect_validation_app` (`033e8fb5a`) so interactive state transitions stream Newline-Delimited JavaScript Object Notation (NDJSON) findings live on macOS while keeping headless tests working on Kiri Linux.
+- Redact password fields inside Swift (`EweIOSObservations`) and Kotlin (`device-host`) `MobileControlTree` JavaScript Object Notation (JSON) emitters at capture time (`33d83928a`).
+- Guard `import XCTest` with `#if os(iOS) && canImport(XCTest)` in `MobileControlTree.swift`. Non-test Apple mobile operating system (iOS) application targets do not link `XCTest`, so an unguarded `import XCTest` breaks in-process app builds.
+- In-process mobile observers (`InProcessWindowObserver.swift` using `UIGraphicsImageRenderer` and `InProcessAndroidWindowObserver.kt` using `PixelCopy` and `Choreographer`) capture synchronized control trees and lossless Portable Network Graphics (PNG) frames with zero `MediaProjection` prompts and zero plaintext password leaks (`6c3ef876d`, `8eb28c710`, `3a4cb6893`, `32506efcb`).
+- Pair build-time typechecks with live simulator, emulator, headful browser, and desktop runs to prove real frame dimensions, scale factors, and redaction.
+- Keep `visible_chrome_preserves_system_pointer_and_focus` gated on an external read-only guard executable (`EWE_MAC_POINTER_GUARD`), a fresh `EWE_MAC_POINTER_PROOF` directory, and an uninterrupted desktop session.
+- Keep Windows verification explicitly deferred until a Windows host is active.
+
 ## Distinguish loader and image copies
 
 Turso packages a WebAssembly (Wasm) binary as Base64 text inside its browser module.

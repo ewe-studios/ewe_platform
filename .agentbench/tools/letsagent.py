@@ -11,14 +11,14 @@ import sys
 sys.dont_write_bytecode = True
 
 import adoption
+import cleanup
 import delivery
 import discovery
 import hooks
-import pointer
-import pruning
 import registry
 import reminders
 import routing
+import verification
 
 
 def start(root: Path, args: argparse.Namespace) -> dict:
@@ -32,14 +32,15 @@ def commands() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, help="Project checkout root")
     group = parser.add_subparsers(dest="command", required=True)
-    session = os.getenv("CODEX_THREAD_ID") or os.getenv("CLAUDE_CODE_SESSION_ID")
+    session = (os.getenv("CODEX_THREAD_ID") or os.getenv("CLAUDE_CODE_SESSION_ID")
+               or os.getenv("ANTIGRAVITY_CONVERSATION_ID"))
     for command in ("begin", "resume", "overtake", "status", "register", "checkpoint", "stop", "destroy"):
         sub = group.add_parser(command)
         sub.add_argument("--workbench", required=True)
         sub.add_argument("--session", default=None if command == "overtake" else session)
         sub.set_defaults(handler=registry.manage)
         if command in ("begin", "resume", "overtake"):
-            sub.add_argument("--harness", choices=("codex", "claude"), required=True)
+            sub.add_argument("--harness", choices=("codex", "claude", "antigravity"), required=True)
             sub.add_argument("--scheduler", choices=reminders.BACKENDS,
                              help="Select the main session reminder timer for outstanding work")
             sub.set_defaults(handler=start)
@@ -59,6 +60,7 @@ def commands() -> argparse.ArgumentParser:
             sub.add_argument("--worktree")
             sub.add_argument("--own-worktree", action="store_true")
             sub.add_argument("--branch")
+            sub.add_argument("--story", help="Workbench story for one verification agent")
         if command == "checkpoint":
             sub.add_argument("--name", default=registry.MAIN)
             update = sub.add_mutually_exclusive_group(required=True)
@@ -78,13 +80,10 @@ def commands() -> argparse.ArgumentParser:
     lookup.add_argument("--workbench")
     lookup.add_argument("--begin", action="store_true", help="Locate a checkout for a new workbench")
     lookup.set_defaults(handler=discovery.discover)
-    publication = group.add_parser("publish-pointer", help="Open or update a pointer pull request against master")
-    publication.add_argument("--workbench", required=True)
-    publication.add_argument("--session", required=True)
-    publication.set_defaults(handler=pointer.publish)
     hooks.add_commands(group)
     delivery.add_commands(group)
-    pruning.add_commands(group)
+    cleanup.add_commands(group)
+    verification.add_commands(group, session)
     reminders.add_commands(group)
     return parser
 

@@ -26,6 +26,7 @@ desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/de
 desktop-test = ["dep:foundation_mobile", "inspect", "desktop-hello", "tasks", "test-infrastructure"]
 desktop-test-control = ["desktop"]
 desktop-headless-tests = ["desktop-test-control", "visual-inspect", "gpui/test-support", "gpui/bench-support", "gpui_platform/text-system", "gpui_platform/test-support"]
+inspection-driver = ["dep:foundation_inspect", "foundation_ui/inspection-driver", "dep:serde", "dep:serde_json"]
 test-infrastructure = ["visual-inspect", "dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "foundation_ui/gpui-inspection", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 inspect = ["visual-inspect"]
 visual-inspect = ["dep:image"]
@@ -120,7 +121,7 @@ futures-lite.workspace = true
 foundation_core = { workspace = true, features = ["test-clock"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dev-dependencies]
-foundation_ui = { workspace = true, features = ["components"] }
+foundation_ui = { workspace = true, features = ["components", "web-inspection"] }
 
 [[bin]]
 name = "uniffi-bindgen"
@@ -151,6 +152,10 @@ required-features = ["desktop-hello"]
 name = "foundation-desktop-greeting"
 path = "tests/acceptance/greeting/app/desktop.rs"
 required-features = ["desktop-hello"]
+
+[[bin]]
+name = "inspect_validation_app"
+path = "src/bin/inspect_validation_app.rs"
 
 [[test]]
 name = "hello_spec"
@@ -197,3 +202,21 @@ workspace = true
 name = "android_device_host"
 path = "tests/android_device_host/mod.rs"
 required-features = ["android-device-host"]
+
+[[test]]
+name = "inspection_activation"
+path = "tests/inspection_activation.rs"
+
+[[test]]
+name = "validation_app"
+path = "tests/validation_app/mod.rs"
+required-features = ["inspection-driver"]
+
+[[test]]
+name = "inspection_driver_spec"
+path = "tests/inspection_driver_spec/mod.rs"
+required-features = ["inspection-driver"]
+
+[[test]]
+name = "validation_binary"
+path = "tests/validation_binary.rs"

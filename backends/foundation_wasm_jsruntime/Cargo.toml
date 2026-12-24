@@ -17,6 +17,8 @@ foundation_macros = { workspace = true }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
 # Re-export the core ABI runtime from the crate that owns its ABI.
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", features = ["embedded-js"] }
+# Re-export the browser inspection modules from the crate that owns them.
+foundation_inspect = { workspace = true, features = ["embedded-js"] }
 
 [lints]
 workspace = true

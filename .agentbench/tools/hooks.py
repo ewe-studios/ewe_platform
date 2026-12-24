@@ -15,9 +15,14 @@ import routing
 
 EVENTS = ("SessionStart", "UserPromptSubmit", "SubagentStart", "PostToolUse",
           "SubagentStop", "Stop", "PreCompact", "PostCompact", "SessionEnd")
-SETTINGS = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json"}
+AGY_EVENTS = ("SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop")
+AGY_FLAT_EVENTS = ("SessionStart", "PreInvocation", "Stop")
+AGY_GROUPED_EVENTS = ("PreToolUse", "PostToolUse")
+SETTINGS = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json",
+            "antigravity": ".agent/hooks.json"}
 NOTICE = ("Review new or changed hooks in Codex with /hooks. "
-          "Reload Claude Code if the project hooks do not appear.")
+          "Reload Claude Code if the project hooks do not appear. "
+          "Antigravity loads hooks from .agent/hooks.json.")
 
 
 GUIDANCE = (
@@ -33,6 +38,16 @@ PAYLOAD = json.dumps(
     separators=(",", ":"),
 )
 WRITING_COMMAND = f"printf '%s\\n' '{PAYLOAD}'"
+AGY_WRITING_PAYLOAD = json.dumps(
+    {"injectSteps": [{"systemMessage": {"systemMessage": GUIDANCE}}]},
+    separators=(",", ":"),
+)
+AGY_WRITING_COMMAND = (
+    'python3 -B -c "import json,sys;raw=sys.stdin.read().strip();'
+    "d=json.loads(raw) if raw else {};"
+    "print(sys.argv[1] if d.get('invocationNum',0)==0 else '{}')\" "
+    + shlex.quote(AGY_WRITING_PAYLOAD)
+)
 
 
 def _unique(pairs):
@@ -97,7 +112,36 @@ def _ensure(groups: list[dict], command: str, previous: str = "") -> list[dict]:
     return result
 
 
+def _merge_antigravity(path: Path, writing_only: bool) -> bytes:
+    """Merge Antigravity hook entries while keeping unrelated top-level hooks."""
+    original = path.read_bytes() if path.exists() else None
+    settings = json.loads(original, object_pairs_hook=_unique) if original is not None else {}
+    if not isinstance(settings, dict):
+        raise ValueError(f"Invalid settings in {path}")
+    for key in ("letsagent", "letsagent-writing"):
+        if key in settings and not isinstance(settings[key], dict):
+            raise ValueError(f"Invalid hook entry for {key} in {path}")
+    updated = dict(settings)
+    updated["letsagent-writing"] = {
+        "PreInvocation": [{"type": "command", "command": AGY_WRITING_COMMAND}],
+    }
+    if not writing_only:
+        command = ('hook="$(git rev-parse --git-common-dir)/letsagent-hook.py"; '
+                   "[ -f \"$hook\" ] || { printf '{}\\n'; exit 0; }; "
+                   'python3 -B "$hook" hook --harness antigravity')
+        entry = {event: [{"type": "command", "command": command}] for event in AGY_FLAT_EVENTS}
+        for event in AGY_GROUPED_EVENTS:
+            entry[event] = [{"matcher": "*", "hooks": [{"type": "command", "command": command}]}]
+        updated["letsagent"] = entry
+    if original is not None and updated == settings:
+        return original
+    content = json.dumps(updated, indent=2, ensure_ascii=False, allow_nan=False)
+    return (content + "\n").encode("utf-8")
+
+
 def _merge(path: Path, product: str, writing_only: bool) -> bytes:
+    if product == "antigravity":
+        return _merge_antigravity(path, writing_only)
     original = path.read_bytes() if path.exists() else None
     settings = json.loads(original, object_pairs_hook=_unique) if original is not None else {}
     if not isinstance(settings, dict):
@@ -142,8 +186,9 @@ def _runtime(root: Path) -> dict[Path, bytes]:
     scripts = Path(__file__).resolve().parent
     package = scripts.parent if scripts.name == "scripts" else scripts
     sources = {name: scripts / name for name in (
-        "letsagent.py", "registry.py", "delivery.py", "pruning.py", "hooks.py", "reminders.py", "scheduler.py", "events.py",
-        "adoption.py", "routing.py", "dispatcher.py", "discovery.py", "pointer.py")}
+        "letsagent.py", "registry.py", "delivery.py", "cleanup.py", "verification.py",
+        "hooks.py", "reminders.py", "scheduler.py", "events.py",
+        "adoption.py", "routing.py", "dispatcher.py", "discovery.py")}
     for guide in ("main-agent", "worker-agent", "state-writer"):
         sources[f"agents/{guide}.md"] = package / "agents" / f"{guide}.md"
     sources["templates/checkpoint.md"] = package / "templates/checkpoint.md"
@@ -175,7 +220,7 @@ def _runtime(root: Path) -> dict[Path, bytes]:
 
 
 def install(root: Path, *, writing_only: bool = False) -> dict:
-    """Validate both configurations and all destinations before the first write."""
+    """Validate all configurations and destinations before the first write."""
     root = root.resolve()
     if not writing_only:
         registry.worktree_path(root)
@@ -298,8 +343,83 @@ def _handle(root: Path, data: dict, payload: dict, caller: Path) -> dict:
     return _context(event, review)
 
 
+def _agy_inject(text: str) -> dict:
+    return {"injectSteps": [{"systemMessage": {"systemMessage": text}}]} if text else {}
+
+
+def _hook_antigravity(root: Path, args, payload: dict) -> dict:
+    """Handle camelCase Antigravity payloads and return strict protojson responses."""
+    if not isinstance(payload, dict) or payload.get("hookEventName") not in AGY_EVENTS:
+        raise ValueError("Invalid hook event")
+    session = payload.get("conversationId")
+    if not isinstance(session, str) or not session:
+        raise ValueError("Missing session identifier")
+    agy_event = payload["hookEventName"]
+    if agy_event == "PreToolUse":
+        return {}
+    invocation_num = payload.get("invocationNum", 0)
+    if agy_event == "PreInvocation" and invocation_num != 0:
+        return {}
+    prompt = str(payload.get("lastUserInput", ""))
+    continuation_active = bool(payload.get("continuationActive", False))
+    if (agy_event == "PreInvocation"
+            and re.search(r"\b(?:letsagent|letsbegin|lets-begin)[ /]+overtake\b", prompt)):
+        return _agy_inject(f"Use letsagent overtake in the verified target conversation. "
+                           f"This {args.harness} session is {session}. Check identity and ownership before setup.")
+    owner = routing.locate(root, session, harness=args.harness)
+    if not owner:
+        if agy_event == "SessionStart":
+            return _agy_inject(f"Session {session}. For letsagent work, read "
+                               ".agentbench/tools/agents/main-agent.md. Ask which workbench to begin "
+                               "or resume if unclear. Leave unrelated sessions unchanged.")
+        if agy_event == "PreInvocation" and re.search(r"\bletsagent[ /]", prompt):
+            return _agy_inject(f"Use session {session}. Ask for the workbench if unclear.")
+        return {}
+    caller = root
+    root, name = owner
+    if payload.get("cwd"):
+        if not isinstance(payload["cwd"], str) or not Path(payload["cwd"]).is_absolute():
+            raise ValueError("Use an absolute hook working directory.")
+        source = routing.checkout(Path(payload["cwd"]))
+        if source != caller:
+            if caller != root or routing.common(source) != routing.common(root):
+                raise ValueError("The event belongs to another checkout.")
+            caller = source
+    if caller != root:
+        raise ValueError("Only the main checkout can deliver main-session events.")
+    internal_event = "UserPromptSubmit" if agy_event == "PreInvocation" else agy_event
+    normalized = {
+        "hook_event_name": internal_event,
+        "session_id": session,
+        "prompt": prompt,
+        "stop_hook_active": continuation_active,
+        "tool_name": payload.get("toolName", payload.get("tool_name")),
+        "tool_input": payload.get("toolInput", payload.get("tool_input")),
+    }
+    with registry.edit(root, name) as data:
+        routing.verify(root, data)
+        if (data["main_agent"]["session_id"] != session or data["main_agent"]["harness"] != args.harness
+                or data["status"] in registry.CLOSED):
+            return {}
+        result = _handle(root, data, normalized, caller)
+        if agy_event == "PostToolUse":
+            return {}
+        if agy_event == "Stop":
+            if result.get("decision") == "block" and not continuation_active:
+                return {"decision": "continue", "reason": result["reason"]}
+            return {}
+        context = result.get("hookSpecificOutput", {}).get("additionalContext", "")
+        if internal_event in reminders.MAIN_HOOKS:
+            timer = reminders.reconcile(root, data, event=internal_event, main=True)
+            if timer.get("message"):
+                context = (context + "\n" + timer["message"]).strip()
+        return _agy_inject(context)
+
+
 def hook(root: Path, args) -> dict:
     payload = json.load(sys.stdin)
+    if args.harness == "antigravity":
+        return _hook_antigravity(root, args, payload)
     if not isinstance(payload, dict) or payload.get("hook_event_name") not in EVENTS:
         raise ValueError("Invalid hook event")
     session = payload.get("session_id")

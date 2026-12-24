@@ -190,6 +190,22 @@ def _assign(root: Path, agent: dict, target: Path | None, owned: bool = False) -
                  branch=target.name if target else None, worktree_owned=bool(owned and target and target != root))
 
 
+def _ensure_story(text: str, workbench: str, story: str | None) -> str:
+    """Keep the Story line directly after the Workbench line."""
+    if not story:
+        return text
+    lines = text.splitlines(keepends=True)
+    bench = f"Workbench: {workbench}"
+    for index, line in enumerate(lines):
+        if line.strip() == bench:
+            if index + 1 < len(lines) and lines[index + 1].lstrip().startswith("Story:"):
+                lines[index + 1] = f"Story: {story}\n"
+            else:
+                lines.insert(index + 1, f"Story: {story}\n")
+            break
+    return "".join(lines)
+
+
 def _header(root: Path, data: dict, agent: dict) -> None:
     """Update the checkout under the title. Keep all handovers intact."""
     target = _record(root, data, agent)
@@ -199,6 +215,7 @@ def _header(root: Path, data: dict, agent: dict) -> None:
         raise ValueError(f"Preserve the record with an unknown title at {target}.")
     body = re.sub(r"^Worktree: [^\n]*\n*", "", body.lstrip("\n"))
     updated = f"{title}\n\nWorktree: {agent['worktree_path'] or 'Unassigned'}\n\n{body}"
+    updated = _ensure_story(updated, data["workbench"], agent.get("story"))
     if updated != text:
         _write(target, updated)
 
@@ -222,18 +239,22 @@ def _upgrade(root: Path, data: dict) -> None:
         _header(root, data, worker)
 
 
-def _new(root: Path, data: dict, name: str, role: str, assignment: str, parent: str | None) -> dict:
+def _new(root: Path, data: dict, name: str, role: str, assignment: str,
+         parent: str | None, story: str | None = None) -> dict:
     record = "main-agent.md" if name == MAIN else f"workers/{name}.md"
     agent = dict(name=name, record=record, parent=parent, role=role, assignment=assignment,
                  status="active", revision=0, resume_required=role != WRITER,
                  pending=False, history=[], worktree=None, worktree_owned=False,
                  agent_id=None, resume_id=None)
+    if story:
+        agent["story"] = story
     _assign(root, agent, root if role == MAIN else None)
     target = _record(root, data, agent)
     if target.exists():
         raise ValueError(f"Preserve existing record before registration: {target}")
     assignment = "\n".join(line.rstrip() for line in assignment.splitlines())
-    _write(target, f"# {name}\n\nWorktree: {agent['worktree_path'] or 'Unassigned'}\n\nWorkbench: {data['workbench']}\n\n## Assignment\n\n{assignment.strip() or 'Awaiting assignment.'}\n")
+    story_line = f"Story: {story}\n" if story else ""
+    _write(target, f"# {name}\n\nWorktree: {agent['worktree_path'] or 'Unassigned'}\n\nWorkbench: {data['workbench']}\n{story_line}\n## Assignment\n\n{assignment.strip() or 'Awaiting assignment.'}\n")
     return agent
 
 
@@ -256,7 +277,8 @@ def _bind(agent: dict, session: str, harness: str, agent_id: str | None, resume_
 def register(root: Path, data: dict, name: str, agent_id: str | None,
              parent: str = MAIN, role: str = "worker", assignment: str = "",
              resume_id: str | None = None, worktree: str | None = None,
-             branch: str | None = None, own_worktree: bool = False) -> dict:
+             branch: str | None = None, own_worktree: bool = False,
+             story: str | None = None) -> dict:
     """Bind a product identifier to a stable assignment under a supervisor."""
     checked_name(name)
     if name.casefold() == MAIN or role not in ("worker", WRITER):
@@ -265,6 +287,14 @@ def register(root: Path, data: dict, name: str, agent_id: str | None,
         raise ValueError("Resume before assigning work.")
     if own_worktree and not worktree:
         raise ValueError("Specify the owned worktree.")
+    if story is not None:
+        story = checked_name(story)
+        if role != "worker":
+            raise ValueError("Use --story with a verification worker.")
+        story_dir = path(root, f".workbenches/{data['workbench']}/stories/{story}")
+        story_file = path(root, f".workbenches/{data['workbench']}/stories/{story}/STORY.md")
+        if not story_dir.is_dir() or not story_file.is_file():
+            raise ValueError(f"Unknown workbench story: {story}")
     supervisor = member(data, parent)
     if supervisor["role"] == WRITER or supervisor["status"] == "completed":
         raise ValueError("The specified agent cannot supervise workers.")
@@ -283,6 +313,11 @@ def register(root: Path, data: dict, name: str, agent_id: str | None,
     existing = next((a for a in workers.values() if agent_id and a["agent_id"] == agent_id
                      and a["session_id"] == main["session_id"]), None)
     prior = existing or workers.get(name)
+    if prior is not None:
+        if story is None:
+            story = prior.get("story")
+        elif prior.get("story") not in (None, story):
+            raise ValueError("Keep the verification story stable.")
     if worktree is not None:
         target = resolve_worktree(root, worktree, branch)
         if own_worktree and target == root:
@@ -312,8 +347,10 @@ def register(root: Path, data: dict, name: str, agent_id: str | None,
         existing.update(name=name, record=f"workers/{name}.md")
         workers[name] = existing
     if name not in workers:
-        workers[name] = _new(root, data, name, role, assignment, parent)
+        workers[name] = _new(root, data, name, role, assignment, parent, story)
     agent = workers[name]
+    if story is not None:
+        agent["story"] = story
     if agent["status"] == "completed":
         raise ValueError("Completed assignments stay closed.")
     if agent["role"] == WRITER and role != WRITER:
@@ -547,7 +584,8 @@ def manage(root: Path, args) -> dict:
             raise ValueError("Resume the workbench with the correct main session.")
         if args.command == "register":
             result = register(root, data, args.name, args.agent_id, args.parent, args.role,
-                              args.assignment, args.resume_id, args.worktree, args.branch, args.own_worktree)
+                              args.assignment, args.resume_id, args.worktree, args.branch,
+                              args.own_worktree, getattr(args, "story", None))
         elif args.command == "checkpoint":
             result = checkpoint(root, data, args)
         else:

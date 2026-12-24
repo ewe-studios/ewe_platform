@@ -1,7 +1,9 @@
 # Inspect and operate one application across platforms
 
-**Plan for owner review.** The owner selects one driver, two request paths, and separate build and launch switches.
-The owner separately approves one visible Mac browser proof. Cross-platform implementation awaits owner approval.
+**Approved by owner on 22 December 2026.** The owner approves implementation across macOS, Linux through Kiri containers, Web, and mobile.
+This plan defers Windows verification because no Windows host is active.
+The owner selects one driver, two request paths, and separate build and launch switches.
+The owner separately approves one visible Mac browser proof.
 
 As an application author, I want to discover the controls that people can use.
 I want to operate those controls without interrupting another application.
@@ -109,6 +111,7 @@ Verify that discovery and normal test input preserve the current foreground wind
 Keep host adapters optional in `foundation_ui`. Let `foundation_ui_native` configure the host. Reuse `foundation_mobile` for shared device report conversion.
 Keep the default portable core free of desktop, device and browser dependencies.
 Use the [platform catalog](../../../../foundation_ui_platforms/runtime-catalog.md#platform-inspection-in-foundation_ui) for the package boundaries.
+macOS and Linux through Kiri containers are the primary desktop targets. This plan defers Windows implementation and live verification because no Windows host is active.
 
 ## Desktop pointer and focus
 
@@ -122,6 +125,8 @@ Test resize during a drag. A renderer can refresh its local coordinates from the
 Use [GPUI window dispatch](https://github.com/zed-industries/gpui/blob/fea8ce27073b335f000ebc81ffcea82dd0711a47/crates/gpui/src/window.rs#L6675) to test shared application behavior.
 A renderer event cannot establish native menu tracking, platform drag handling, text composition or system focus behavior.
 Test these paths separately on each platform.
+
+macOS and Linux through Kiri containers are the primary desktop targets. This plan defers Windows implementation and live verification because no Windows host is active.
 
 - On macOS, dispatch AppKit events in the owning window on the main thread. Convert view coordinates to window coordinates.
   Check inactive-window clicks and controls that read the application event queue. Verify the actual callback sequence.

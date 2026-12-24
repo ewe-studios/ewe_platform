@@ -21,10 +21,11 @@ The second task creates the interactive test application's package (APK) under
 
 Open a Rust `DeviceSession` with a `DeviceConfig` and a host context.
 The context supplies the timer and identifier generator.
-Select the helper mode with an explicit Java executable and JAR.
-Select the embedded mode with an explicit Java Virtual Machine (JVM) library and JAR.
+`HostMode::Helper` is the default host mode (`HostMode::default()` and `DeviceConfig::with_selection`).
+`HostMode::Embedded` loads the Java Virtual Machine (JVM) in the Rust process.
+Both modes resolve `java`, `libjvm`, and the JAR in order: explicit override, `JAVA_HOME`, `PATH`, and standard JDK paths.
 The embedded mode can share an existing JVM.
-Each embedded session loads its adapter from the supplied JAR.
+Each embedded session loads its adapter from the supplied or discovered JAR.
 
 Select an ADB server and device serial, or a direct device address and expected device serial property.
 A session never searches for another device.
@@ -57,6 +58,19 @@ The response is a JavaScript Object Notation (JSON) object with the window ident
 The report omits missing names. More than one node with a requested name causes an error.
 Use a dash in place of `display.png` to skip the full-display Portable Network Graphics (PNG) capture.
 The screenshot covers the primary display. The accessibility report describes the selected application.
+
+## Inspect a control tree
+
+Use `inspect-control-tree` to read the full accessibility hierarchy of the focused window.
+
+```sh
+java -jar "$EWE_DEVICE_JAR" inspect-control-tree \
+  1048576 localhost 5037 emulator-5564 15000 ewe.android.host.fixture \
+  display.png
+```
+
+The response is a JSON object matching `foundation_mobile::inspection::MobileControlTree`.
+Password controls omit their text value and set `sensitive` and `redacted_value` to `true`.
 
 ## Verify on a test device
 

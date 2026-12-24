@@ -31,6 +31,11 @@ Projects with this repository at `.agents/` use `.agents/ewe-skills/skills/`.
 | --- | --- | --- |
 | <name> | <path> | <reason> |
 
+## Rust runtime
+
+<For Rust only, record the confirmed runtime or no asynchronous runtime. Use Unconfirmed until the owner selects an option.>
+<Copy the confirmed choice to each applicable STORY.md. Follow the coordinator runtime selection rules.>
+
 ## Gates
 
 - A task check passes before a dependent story starts.
