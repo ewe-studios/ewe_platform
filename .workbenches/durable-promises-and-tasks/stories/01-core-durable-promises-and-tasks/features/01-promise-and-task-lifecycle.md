@@ -63,6 +63,12 @@ Feature: Promise and task lifecycle
       Then the task enters state locked with incremented fence, locked_by set to the worker, and lock_expires_at capped at deadline
       And the worker renews lock_expires_at while status is locked, locked_by matches, fence matches, and server time is before lock_expires_at
 
+    Scenario: Locking or renewing a task with a zero or negative lease duration fails
+      Given a pending promise with a pending or locked task and a future deadline
+      When a worker attempts to lock or renew the task with a zero or negative lease duration
+      Then the store rejects the request as invalid
+      And the task state and fence stay unchanged
+
     Scenario: Concurrent lock attempts allow only one worker to win
       Given a pending promise with a pending task and a future deadline
       When Worker A and Worker B attempt to lock the task together
@@ -204,6 +210,11 @@ Feature: Promise and task lifecycle
       When Worker A awaits the pending child promise
       Then in one atomic step the parent task enters state blocked, clears locked_by and lock_expires_at, increments fence, and records the wait edge while its promise stays pending
       And when the child promise settles into resolved, rejected_failed, rejected_cancelled, or rejected_timeout, the parent task returns to state pending with fence incremented
+
+    Scenario: Multiple blocked tasks awaiting the same promise all return to pending on settlement
+      Given Task A and Task B under the same root are both blocked waiting on pending Promise C
+      When Promise C reaches any terminal state
+      Then both Task A and Task B return to state pending with their fences incremented and their wait edges removed
 
     Scenario: Locked task awaiting an already settled promise continues immediately
       Given Worker A holds a locked parent task and a settled child promise exists under the same root

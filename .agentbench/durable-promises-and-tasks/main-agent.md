@@ -55,3 +55,7 @@ Updated promise and task ID seeding (seeded from unique_name and task::{promise_
 ## 12 · active
 
 Updated Promise.result in STORY.md, Feature 01, and learnings.md to hold nullable outcome payload for any terminal state (resolved, rejected_failed, rejected_cancelled, rejected_timeout).
+
+## 13 · active
+
+Added remaining M2 (fan-in unblock) and M3 (zero/negative lease duration) scenarios to Feature 01. All 18 spec-adversary findings are now resolved. Awaiting explicit owner confirmation of Feature 01.
