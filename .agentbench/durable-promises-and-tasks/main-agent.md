@@ -23,3 +23,7 @@ Resume in antigravity. Check previous assignments before replacing workers.
 ## 4 · active
 
 Resume durable-promises-and-tasks in Antigravity with owner takeover. Owner provides Resonate core laws quick reference as a design guide. Continue the core goal discussion next.
+
+## 5 · active
+
+Owner approves GOAL.md with promise, task, fence, and intent-scoped naming rules. Ask the owner to choose the first story next.

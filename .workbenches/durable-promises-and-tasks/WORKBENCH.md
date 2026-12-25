@@ -49,4 +49,4 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Discuss the core goal with the owner. See [progress](progress.md).
+Choose the first story with the owner. See [progress](progress.md).
