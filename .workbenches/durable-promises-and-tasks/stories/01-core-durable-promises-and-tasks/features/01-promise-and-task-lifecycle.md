@@ -3,7 +3,7 @@
 ## Context
 
 A promise is a durable record of an asynchronous operation that finishes now or later.
-Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), a unique name, a root scope, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, metadata, a requester identity, a nullable `result`, and a `deadline` (default 24 hours).
+Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), a unique name, a root scope, an optional `parent` reference within the same root, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque `data`, a server-computed `data_hash`, `metadata`, a `requester_identity`, a nullable `result`, and a `deadline` (default 24 hours).
 A promise exists in one of five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, or `rejected_cancelled`.
 `result` holds the nullable outcome payload for any terminal state: success value on `resolved`, or details on `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`.
 Only the server sets `rejected_timeout` because the server owns the clock.
@@ -14,8 +14,10 @@ A task carries an incremental `fence`, an optional `locked_by` worker name, an o
 A promise with a task stays `pending` until its task reaches `fulfilled`, `failed`, `expired`, or `cancelled`.
 Settling the task settles the linked promise in the same step.
 
-Only a promise with a task can register a durable wait on another promise.
-A task can wait only on a different promise within the same root without forming a wait cycle.
+The parent-child tree itself drives blocking and downward cancellation:
+Creating a pending child promise under a `locked` or `blocked` parent task immediately puts the parent task in state `blocked` while preserving the owning worker's active lock (`locked_by`, `lock_expires_at`, `fence`).
+If the owning worker's lease expires while `blocked`, the server clears `locked_by` and `lock_expires_at` and increments `fence`, while the parent stays `blocked` until all of its children settle.
+When the last pending child of a `blocked` parent settles into any terminal state, the parent returns to `locked` if an unexpired lock remains, or to `pending` (with incremented `fence`) if `locked_by` is null.
 Promises stay durable by default and are not deleted on settlement.
 
 ## Scenarios
@@ -67,7 +69,7 @@ Feature: Promise and task lifecycle
       Given a pending promise with a pending task and a future deadline
       When a matching worker locks the task with a positive lease duration
       Then the task enters state locked with incremented fence, locked_by set to the worker, and lock_expires_at capped at deadline
-      And the worker renews lock_expires_at while status is locked, locked_by matches, fence matches, and server time is before lock_expires_at
+      And the worker renews lock_expires_at while locked_by matches, fence matches, and server time is before lock_expires_at
 
     Scenario: Locking a task with a zero lease duration fails without locking it
       Given a pending promise with a pending or unlocked task and a future deadline
@@ -93,18 +95,18 @@ Feature: Promise and task lifecycle
       Then the task enters state locked with locked_by set to Worker B and fence incremented
 
     Scenario: Worker cannot lock a blocked task
-      Given a blocked task awaiting a pending promise in the same root
+      Given a blocked task with a pending child promise under the same root
       When a worker attempts to lock the blocked task
       Then the store rejects the lock attempt
-      And the task stays blocked with null locked_by and null lock_expires_at
+      And the task stays blocked
 
-    Scenario: Server unlocks a task and increments fence when lock_expires_at passes
+    Scenario: Server unlocks a locked task and increments fence when lock_expires_at passes
       Given Worker A holds a locked task with its current fence and lock_expires_at
       When server time reaches or passes lock_expires_at before deadline
       Then the server moves the task to state unlocked
       And the server clears locked_by and lock_expires_at and increments fence
 
-  Rule: Worker writes require state locked, matching locked_by, matching fence, and an unexpired lease
+  Rule: Worker writes require an active lock with matching locked_by, matching fence, and an unexpired lease
 
     Scenario: Stale worker renew fails immediately once lock_expires_at passes
       Given Worker A holds a locked task whose lock_expires_at has passed on the server clock before deadline
@@ -124,8 +126,57 @@ Feature: Promise and task lifecycle
 
     Scenario: Another worker cannot spoof a locked task using the current fence
       Given Worker A holds a locked task with its current fence
-      When Worker B attempts to renew or settle the task using Worker A's fence
+      When Worker B attempts to renew, create a child, or settle the task using Worker A's fence
       Then the store rejects the request because locked_by does not match Worker B
+
+  Rule: Creating pending children blocks the parent while preserving its active lock, and settling the last child unblocks it
+
+    Scenario: Creating one or more pending children marks the parent blocked while keeping the owning worker's lock
+      Given Worker A holds a locked parent task with matching locked_by and fence before deadline
+      When Worker A creates pending Child 1 and then pending Child 2 under the parent in the same root
+      Then both children are stored linked to the parent and the parent task is in state blocked
+      And Worker A retains locked_by, lock_expires_at, and fence so it can continue spawning children or renewing its lease
+
+    Scenario: Blocked parent cannot settle while any child remains pending
+      Given Worker A holds an active lock on a blocked parent task with a pending child
+      When Worker A attempts to fulfill or fail the parent task
+      Then the store rejects the settlement because the parent task is still blocked by pending children
+
+    Scenario: Lease expiry while blocked clears worker ownership and keeps the parent blocked
+      Given Worker A holds an active lock on a blocked parent task with a pending child
+      When server time reaches or passes lock_expires_at before deadline
+      Then the server clears locked_by and lock_expires_at and increments fence
+      And the parent task stays blocked and cannot be locked by another worker while its child is pending
+
+    Scenario: Settling the last pending child returns a live-locked parent to locked
+      Given Worker A holds an unexpired lock on a blocked parent task whose only pending child is Child 1
+      When Child 1 settles into any terminal state
+      Then the parent task returns to state locked with Worker A's existing locked_by, lock_expires_at, and fence intact
+
+    Scenario: Settling the last pending child moves an unlocked blocked parent to pending
+      Given a blocked parent task with null locked_by whose only pending child is Child 1
+      When Child 1 settles into resolved, rejected_failed, rejected_cancelled, or rejected_timeout
+      Then the parent task moves to state pending with its fence incremented so any matching worker can lock and replay it
+
+    Scenario: Settling one of two pending children keeps the parent blocked until both settle
+      Given a blocked parent task with pending Child 1 and pending Child 2
+      When Child 1 settles while Child 2 is still pending
+      Then the parent task stays blocked until Child 2 also settles
+
+    Scenario: Creating an already-settled child does not block the parent
+      Given Worker A holds a locked parent task before deadline
+      When Worker A creates a taskless child with a past deadline (born resolved) or replays an already-settled child
+      Then the parent task stays locked with Worker A and does not enter state blocked
+
+    Scenario: Stale worker cannot create a child under a parent task
+      Given Worker A lost its lock on Parent P
+      When Worker A attempts to create a child promise under Parent P with its old fence
+      Then the store rejects the child creation and stores no child promise
+
+    Scenario: Parent task cannot create a child under a different root or create a parent cycle
+      Given Worker A holds a locked parent task under Root A
+      When Worker A attempts to link a child with a different root or self-parent
+      Then the store rejects the request as invalid
 
   Rule: Taskless promises settle with matching version and task-backed promises settle only through their locked task
 
@@ -181,28 +232,34 @@ Feature: Promise and task lifecycle
 
     Scenario: Overdue promise times out and rejects any late mutation
       Given a pending promise with a locked task whose deadline has passed on the server clock
-      When a worker or caller attempts to lock, renew, await, cancel, or settle the overdue promise or task
+      When a worker or caller attempts to lock, renew, create a child, cancel, or settle the overdue promise or task
       Then the server marks the task expired with null lock fields and incremented fence and marks the promise rejected_timeout
       And the late mutation fails with an error
 
-    Scenario: Pending or unlocked overdue task expires when deadline passes
-      Given a pending promise with a pending or unlocked task whose deadline has passed on the server clock
+    Scenario: Pending, unlocked, or blocked overdue task expires when deadline passes
+      Given a pending promise with a pending, unlocked, or blocked task whose deadline has passed on the server clock
       When the server processes deadline expiry
-      Then the server marks the task expired with incremented fence and marks the promise rejected_timeout
+      Then the server marks the task expired with null lock fields and incremented fence and marks the promise rejected_timeout
 
-  Rule: Only the recorded requester or owning locked worker can cancel, targeting only that promise
+  Rule: Only the recorded requester or owning worker can cancel, cascading downward to pending descendants only
 
-    Scenario: Requester cancels a locked task immediately without cascading to children
-      Given the requester created a parent promise with a locked task and a pending child promise under the same root
-      When the requester explicitly cancels the parent promise
-      Then the server immediately sets the parent promise to rejected_cancelled, sets its task to cancelled, clears lock fields, and increments fence
-      And the pending child promise stays pending
-      And the running worker's next renew or settle fails
+    Scenario: Requester cancels a parent promise and cascades downward to pending descendants only
+      Given the requester created Parent P with pending Child 1 and already-resolved Child 2 under the same root
+      When the requester explicitly cancels Parent P
+      Then the server sets Parent P and Child 1 to rejected_cancelled (and their tasks to cancelled with cleared lock fields and incremented fences)
+      And already-resolved Child 2 stays resolved unchanged
+      And any running worker's next renew, child create, or settle on Parent P or Child 1 fails
 
-    Scenario: Owning locked worker cancels its own task
-      Given Worker A holds a locked task with matching locked_by and fence before deadline
+    Scenario: Cancelling a child leaves its parent and siblings intact and helps unblock the parent
+      Given a blocked Parent P with pending Child 1 and already-resolved Child 2
+      When the requester cancels Child 1
+      Then Child 1 enters rejected_cancelled (and any task cancelled) while Parent P and Child 2 are not cancelled
+      And because no pending children remain under Parent P, Parent P unblocks and can read Child 1's rejected_cancelled outcome
+
+    Scenario: Owning worker cancels its own locked or blocked task
+      Given Worker A holds an active lock on a task with matching locked_by and fence before deadline
       When Worker A explicitly cancels the task
-      Then the server sets the promise to rejected_cancelled, sets the task to cancelled, clears lock fields, and increments fence
+      Then the server sets the promise to rejected_cancelled, sets the task to cancelled, clears lock fields, increments fence, and cascades downward to any pending descendants
 
     Scenario: Unauthorized caller cannot cancel another requester's promise
       Given the requester created a promise with a locked task
@@ -214,69 +271,21 @@ Feature: Promise and task lifecycle
       Given a promise is already in state resolved
       When the requester attempts to cancel the promise
       Then the store writes nothing and returns AlreadySettled carrying the existing resolved promise
-
-  Rule: Only a locked task can atomically await a distinct same-root promise without forming a cycle
-
-    Scenario: Locked task blocks on a pending same-root promise and returns to pending on any terminal state
-      Given Worker A holds a locked parent task and a pending child promise exists under the same root
-      When Worker A awaits the pending child promise
-      Then in one atomic step the parent task enters state blocked, clears locked_by and lock_expires_at, increments fence, and records the wait edge while its promise stays pending
-      And when the child promise settles into resolved, rejected_failed, rejected_cancelled, or rejected_timeout, the parent task returns to state pending with fence incremented
-
-    Scenario: Multiple blocked tasks awaiting the same promise all return to pending on settlement
-      Given Task A and Task B under the same root are both blocked waiting on pending Promise C
-      When Promise C reaches any terminal state
-      Then both Task A and Task B return to state pending with their fences incremented and their wait edges removed
-
-    Scenario: Locked task awaiting an already settled promise continues immediately
-      Given Worker A holds a locked parent task and a settled child promise exists under the same root
-      When Worker A awaits the settled child promise
-      Then the parent task stays locked with Worker A and does not enter state blocked
-      And Worker A receives the settled child promise immediately
-
-    Scenario: Taskless promise cannot register a durable wait
-      Given a pending taskless promise and another pending promise under the same root
-      When a caller attempts to register a durable wait from the taskless promise
-      Then the store rejects the wait as invalid
-
-    Scenario: Locked task cannot await itself
-      Given Worker A holds a locked task
-      When Worker A attempts to await the task's own promise
-      Then the store rejects the wait as invalid
-      And the task stays locked
-
-    Scenario: Locked task cannot await a promise under a different root
-      Given Worker A holds a locked task under Root A and a pending promise exists under Root B
-      When Worker A attempts to await the promise under Root B
-      Then the store rejects the wait as invalid
-      And no wait edge is recorded
-
-    Scenario: Locked task cannot create a wait cycle of any depth
-      Given Task A under Root R is blocked waiting on Task B under Root R and Worker B holds Task B locked
-      When Worker B attempts to await Task A
-      Then the store rejects the wait as a cycle error
-      And Task B stays locked with no cycle edge recorded
-
-    Scenario: Blocked task times out when its deadline passes
-      Given a blocked task awaiting a pending promise in the same root
-      When server time reaches or passes the blocked task's promise deadline
-      Then the server marks the task expired with incremented fence, removes its wait edge, and marks its promise rejected_timeout
 ```
 
 ## Verbs (actions)
 
 | Verb | Kind | Trigger | Effect |
 | --- | --- | --- | --- |
-| Create promise | Behaviour | A requester initiates a durable operation with or without a task. | If `unique_name` exists, compares `action_name`, `version`, task shape, and `data_hash`: returns existing promise when matching, or rejects as conflict when differing. Otherwise creates one pending promise (and optional task), or resolves immediately if taskless with `deadline <= server_now`. |
+| Create promise | Behaviour | A requester initiates a root durable operation, or an owning locked/blocked worker creates a child under its parent in the same root. | If `unique_name` exists, compares `action_name`, `version`, task shape, and `data_hash`: returns existing promise when matching, or rejects as conflict when differing. Otherwise creates one pending promise (and optional task), or resolves immediately if taskless with `deadline <= server_now`. If created as a pending child under a parent task, marks the parent `blocked` while keeping the owning worker's active lock. |
 | Lock task | Entity | A worker matching `(action_name, version)` claims a `pending` or `unlocked` task before `deadline`. | Sets `status = locked`, sets `locked_by`, sets `lock_expires_at` (positive duration capped at `deadline`), and increments `fence`. |
-| Renew lease | Entity | The owning locked worker heartbeats before `lock_expires_at` and `deadline`. | Extends `lock_expires_at` (capped at `deadline`) when `status == locked`, `locked_by` matches, and `fence` matches. |
-| Expire lease | Entity | `server_now >= lock_expires_at` (before `deadline`) for a `locked` task. | Sets `status = unlocked`, clears `locked_by` and `lock_expires_at`, and increments `fence`. |
-| Await promise | Behaviour | The owning locked worker awaits a distinct same-root promise before `lock_expires_at` and `deadline`. | Atomically returns target if settled, rejects self/cross-root/cycle waits, or moves task `locked -> blocked`, clears lock fields, increments `fence`, and records the wait edge. |
-| Unblock task | Entity | An awaited promise reaches any terminal state (`resolved`, `rejected_failed`, `rejected_cancelled`, `rejected_timeout`). | Removes satisfied wait edges and moves each waiting `blocked` task to `pending` with `fence` incremented. |
-| Settle taskless promise | Behaviour | A caller with matching `version` finishes a pending taskless promise before `deadline`. | Moves promise permanently to `resolved` or `rejected_failed` with `result`; returns `AlreadySettled` if already terminal. |
-| Settle task | Behaviour | The owning locked worker with matching `locked_by`, `fence`, and `version` finishes before `lock_expires_at` and `deadline`. | Moves task to `fulfilled` or `failed`, clears lock fields, and moves linked promise to `resolved` or `rejected_failed` with `result` in the same step. |
-| Cancel promise | Behaviour | The recorded requester (or owning locked worker) explicitly cancels before `deadline`. | Cancels only the target promise (`rejected_cancelled`) and its task (`cancelled`), clears lock fields, removes wait edges, and increments `fence`. |
-| Expire deadline | Behaviour | `server_now >= deadline` for a pending promise. | Sets promise `rejected_timeout`, sets any linked task `expired`, clears lock fields, removes wait edges, and increments `fence`. |
+| Renew lease | Entity | The owning worker (`locked` or `blocked`) heartbeats before `lock_expires_at` and `deadline`. | Extends `lock_expires_at` (capped at `deadline`) when `locked_by` and `fence` match; zero or negative wire duration triggers immediate lease expiry. |
+| Expire lease | Entity | `server_now >= lock_expires_at` (before `deadline`) for a task with non-null `locked_by`. | Clears `locked_by` and `lock_expires_at` and increments `fence`; moves `locked -> unlocked` while keeping `blocked -> blocked`. |
+| Unblock parent | Entity | The last still-pending child of a `blocked` parent task reaches any terminal state (`resolved`, `rejected_failed`, `rejected_cancelled`, `rejected_timeout`). | Moves parent `blocked -> locked` (if `locked_by` is non-null and unexpired) or `blocked -> pending` with incremented `fence` (if `locked_by` is null). |
+| Settle taskless promise | Behaviour | A caller with matching `version` finishes a pending taskless promise before `deadline`. | Moves promise permanently to `resolved` or `rejected_failed` with `result`; triggers `Unblock parent` if it was the last pending child; returns `AlreadySettled` if already terminal. |
+| Settle task | Behaviour | The owning worker holds `status == locked` (no pending children), matching `locked_by`, `fence`, and `version` before `lock_expires_at` and `deadline`. | Moves task to `fulfilled` or `failed`, clears lock fields, moves linked promise to `resolved` or `rejected_failed` with `result`, and triggers `Unblock parent` if applicable, all in one step. |
+| Cancel promise | Behaviour | The recorded requester (or owning worker with active lock) explicitly cancels before `deadline`. | Sets target promise and all still-pending descendants to `rejected_cancelled` (and their tasks to `cancelled` with cleared lock fields and incremented fences), leaves already-settled descendants unchanged, and triggers `Unblock parent` on the target's parent if applicable. |
+| Expire deadline | Behaviour | `server_now >= deadline` for a pending promise. | Sets promise `rejected_timeout`, sets any linked task `expired`, clears lock fields, increments `fence`, and triggers `Unblock parent` if applicable. |
 
 ## Scope
 
@@ -288,9 +297,8 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Model | Data and rules | Who controls it |
 | --- | --- | --- |
-| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `data_hash` (computed by the server directly from the received opaque `data` bytes without parsing), `metadata`, `requester_identity`, nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
+| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, optional `parent` reference (same root, acyclic), `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `data_hash` (computed by the server directly from received opaque `data` bytes without parsing), `metadata`, `requester_identity`, nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
 | Task | Optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone, `status` (`pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, `cancelled`), incremental `fence`, optional `locked_by`, and optional `lock_expires_at` (capped at `deadline`). Shares `action_name`, `version`, `requester_identity`, `deadline`, and `result` with its linked Promise. | Durable store |
-| Wait dependency | Directed edge from a `blocked` task to an awaited promise within the same root. Forms a Directed Acyclic Graph (DAG) and is removed on unblock, cancel, or deadline expiry. | Durable store |
 
 ## Laws
 
@@ -298,14 +306,14 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 | --- | --- | --- |
 | L1 | Idempotence | Lookup by `unique_name` runs first: if a promise exists (pending or settled) and `action_name`, `version`, task shape, and `data_hash` match, `Create promise` returns the existing record unchanged; if any of those differ, `Create promise` rejects the call as a conflict. |
 | L2 | Bound | Creating a new task-backed promise with `deadline <= server_now` fails; creating a new taskless promise with `deadline <= server_now` immediately resolves it with a null `result`. |
-| L3 | Monotone | A task `fence` strictly increases on every `Lock task`, `Expire lease`, `Await promise` (when blocking), `Unblock task`, `Cancel promise`, and `Expire deadline`. |
-| L4 | Ordering | Worker task writes (`Renew lease`, `Await promise`, `Settle task`, and worker `Cancel promise`) succeed only when `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`; a positive lease duration is required (zero or negative wire duration on `Lock task` fails unchanged, and on `Renew lease` immediately moves `locked -> unlocked` with incremented `fence` and returns a lease-expired error). |
+| L3 | Monotone | A task `fence` strictly increases on every `Lock task`, `Expire lease`, `Unblock parent` (when moving `blocked -> pending`), `Cancel promise`, and `Expire deadline`. |
+| L4 | Ordering | Worker task writes require matching `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`: `Renew lease`, child `Create promise`, and worker `Cancel promise` require `status` in `{locked, blocked}`, while `Settle task` requires `status == locked` (zero pending children); a positive lease duration is required (zero or negative wire duration on `Lock task` fails unchanged, and on `Renew lease` triggers immediate `Expire lease` and returns a lease-expired error). |
 | L5 | Freeze | Once a promise reaches any terminal state, its state and `result` never change; any later settle or cancel writes nothing and returns `AlreadySettled` with the existing record. |
 | L6 | Linkage | A task-backed promise rejects direct taskless settlement and is settled if and only if its task is in the matching terminal state (`fulfilled`/`resolved`, `failed`/`rejected_failed`, `expired`/`rejected_timeout`, `cancelled`/`rejected_cancelled`). |
 | L7 | Authority | Only the server can transition a promise to `rejected_timeout` and a task to `expired`; once `server_now >= deadline`, every mutating operation triggers expiry and rejects the mutation. |
-| L8 | Authority | Only the recorded `requester_identity` or the owning locked worker can cancel a promise; cancellation affects only the target promise and immediately clears lock fields and increments `fence`. |
-| L9 | Bound | Only a locked task-backed promise can register a durable wait, and only on a distinct promise within the same root without creating a wait cycle; checking settlement and blocking occur in one atomic step. |
-| L10 | Atomicity | A failed create, lock, renew, await, cancel, or settle leaves no partial state change. |
+| L8 | Authority | Only the recorded `requester_identity` or the owning worker with an active lock can cancel a promise; cancellation cascades downward to all still-pending descendants without cancelling its parent or siblings. |
+| L9 | Linkage | A non-terminal task is in state `blocked` if and only if at least one direct child promise under it is `pending`; creating a pending child under a parent requires an active lock on the parent and same-root acyclic lineage, and settling the last pending child returns the parent to `locked` (if an unexpired lock remains) or `pending` (with incremented `fence`). |
+| L10 | Atomicity | A failed create, lock, renew, cancel, or settle leaves no partial state change. |
 
 ## Invariants
 
@@ -315,7 +323,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 | I2 | A settled promise never returns to `pending` and never changes its terminal state or `result`. |
 | I3 | A task without a linked promise never exists. |
 | I4 | A promise with a task is `pending` if and only if its task is `pending`, `locked`, `unlocked`, or `blocked`. |
-| I5 | Both `locked_by` and `lock_expires_at` are non-null if and only if `task.status == locked`, and `lock_expires_at <= deadline`. |
-| I6 | A `blocked` task is never lockable by a worker until its awaited promise reaches a terminal state and moves it to `pending`. |
-| I7 | All wait dependencies connect distinct promises within the same root and form a Directed Acyclic Graph (DAG) with no cycles. |
+| I5 | `locked_by` and `lock_expires_at` are non-null only when `task.status` is `locked` (always non-null) or `blocked` (optional), and always null in `pending`, `unlocked`, and terminal states; when non-null, `lock_expires_at <= deadline`. |
+| I6 | A `blocked` task is never lockable by another worker while any direct child promise under it remains `pending`. |
+| I7 | Every parent-child link connects two distinct promises within the same root and forms an acyclic tree. |
 | I8 | Promises are never deleted on settlement and remain readable in the durable store. |

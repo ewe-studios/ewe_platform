@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 27,
+  "revision": 30,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -68,9 +68,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Inspect backends/foundation_core (Durable Streams layout, feature gates, error/clock/entropy/context patterns) and root Cargo.toml workspace dependencies to inform Story 1 Feature 01 technical design.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -104,9 +104,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 5,
-    "last_event": 2,
-    "reviewed_through": 2,
+    "sequence": 6,
+    "last_event": 3,
+    "reviewed_through": 3,
     "remaining_work": "none",
     "events": []
   },
@@ -117,7 +117,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 18,
+    "revision": 20,
     "resume_required": true,
     "pending": false,
     "history": [

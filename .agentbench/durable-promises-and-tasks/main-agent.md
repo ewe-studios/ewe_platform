@@ -79,3 +79,11 @@ Updated Feature 01 L4 and scenarios: zero or negative wire lease duration on Ren
 ## 18 · active
 
 Owner explicitly confirmed Feature 01 at commit 48e11431 (quote: Approved). Starting technical exploration; launched core-researcher and asking Decision 1 (Rust runtime confirmation).
+
+## 19 · active
+
+Reviewed core-researcher report. Sharing key evidence with the owner and awaiting Decision 1 (Valtron runtime confirmation).
+
+## 20 · active
+
+Revised Story 1 STORY.md, Feature 01 (01-promise-and-task-lifecycle.md), learnings.md, and progress.md to adopt the owner's parent-child automatic blocking model (keeping active lock while blocked) and downward-only cancel cascade. Awaiting fresh explicit confirmation of revised Feature 01 before resuming technical exploration.

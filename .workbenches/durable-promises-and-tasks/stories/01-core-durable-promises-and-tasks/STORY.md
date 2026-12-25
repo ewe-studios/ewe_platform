@@ -7,7 +7,7 @@
 ## Context
 
 A promise is a durable record of an asynchronous operation that finishes now or later.
-Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, metadata, a requester identity, a nullable `result`, and a `deadline` (default 24 hours).
+Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, a server-computed `data_hash`, metadata, a requester identity, a nullable `result`, an optional `parent` reference, and a `deadline` (default 24 hours).
 A promise has five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, and `rejected_cancelled`.
 `result` holds the nullable outcome payload for any terminal state: success value on `resolved`, or details on `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`.
 Only the server sets `rejected_timeout` because the server owns the clock.
@@ -18,6 +18,11 @@ Its `action_name` is also stored as a separate field, so workers match `(action_
 A task has an incremental `fence`, an optional `locked_by` worker name, an optional `lock_expires_at` timestamp (capped at `deadline`), and eight states: `pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, and `cancelled`.
 A promise with a task stays `pending` until its task settles into `fulfilled`, `failed`, `expired`, or `cancelled`.
 Task settlement settles the linked promise in the same step.
+
+The parent-child tree itself drives blocking and downward cancellation:
+Creating a pending child promise under a locked or blocked parent task marks the parent task `blocked` while keeping the owning worker's active lock (`locked_by`, `lock_expires_at`, `fence`).
+If the owning worker's lease expires while `blocked`, the server clears `locked_by` and `lock_expires_at` and increments `fence`, while the parent stays `blocked` until all of its children settle.
+When the last pending child settles, the parent returns to `locked` if the owning worker still holds an unexpired lock, or to `pending` (with incremented `fence`) if `locked_by` is null.
 
 A local taskless promise executes where its originator calls it and settles with matching `version`.
 Promises stay durable by default and are not deleted when they settle.
@@ -39,53 +44,52 @@ No promise exists yet for the requested unique name.
 ## Behaviours
 
 - B1: A caller creates a promise with or without a task and receives a promise handle.
-- B2: A second caller creates the same unique name with matching parameters (`action_name`, `version`, task shape, and `data` hash) and receives the existing promise unchanged; mismatched parameters fail immediately.
+- B2: A second caller creates the same unique name with matching parameters (`action_name`, `version`, task shape, and `data_hash`) and receives the existing promise unchanged; mismatched parameters fail immediately.
 - B3: A caller creates a taskless promise with a past deadline and receives a `resolved` promise with a null result.
 - B4: A caller attempts to create a promise with a task and a past deadline, and the system rejects the request.
 - B5: A worker matching `(action_name, version)` locks a `pending` or `unlocked` task with `locked_by`, `lock_expires_at`, and incremented `fence`, and renews before expiry.
-- B6: When `server_now >= lock_expires_at`, the server moves a `locked` task to `unlocked`, clears `locked_by` and `lock_expires_at`, and increments `fence`.
-- B7: A stale or non-owning worker tries to renew, await, cancel, or settle with an outdated fence or wrong `locked_by`, and the system rejects the write.
-- B8: A locked task awaits a pending promise in the same root, enters `blocked` (clearing `locked_by` and `lock_expires_at` and incrementing `fence`), and returns to `pending` when that promise reaches any terminal state.
-- B9: A locked task awaits an already-settled promise and receives the settled result immediately without blocking.
-- B10: A task attempts to await itself, a promise in another root, or a promise that forms a wait cycle, and the system rejects the wait.
-- B11: A promise settles once ever into its terminal state; any later settle or cancel attempt writes nothing and returns `AlreadySettled` with the existing record.
-- B12: The recorded requester or the owning locked worker cancels a promise immediately, marking the promise `rejected_cancelled`, marking any task `cancelled`, and incrementing `fence`.
-- B13: Once `server_now >= deadline`, every mutating operation triggers `rejected_timeout` (and `expired` for a task) and rejects the mutation.
+- B6: When `server_now >= lock_expires_at`, the server clears `locked_by` and `lock_expires_at` and increments `fence`; a `locked` task moves to `unlocked`, while a `blocked` task stays `blocked`.
+- B7: A stale or non-owning worker tries to create a child, renew, cancel, or settle with an outdated fence or wrong `locked_by`, and the system rejects the write.
+- B8: An owning worker creates one or more pending children under a parent task, moving the parent to `blocked` while keeping its active lock; a `blocked` task cannot settle until all children settle.
+- B9: When the last pending child of a `blocked` parent settles into any terminal state, the parent returns to `locked` (if an unexpired lock remains) or `pending` with incremented `fence` (if unlocked).
+- B10: A promise settles once ever into its terminal state; any later settle or cancel attempt writes nothing and returns `AlreadySettled` with the existing record.
+- B11: The recorded requester or the owning worker cancels a promise immediately, cascading downward to all still-pending descendants without cancelling its parent or siblings.
+- B12: Once `server_now >= deadline`, every mutating operation triggers `rejected_timeout` (and `expired` for a task) and rejects the mutation.
 
 ## Examples
 
 The examples extracted from the owner during the conversation, written in the owner's terms.
 
-### Example: Create, run, wait, and settle durable work
+### Example: Create, run, spawn children, and settle durable work
 
-I create an execution that promises some task will finish at some point in time and receive a normal promise.
-The promise hides whether execution runs locally or remotely.
-A worker matching `(action_name, version)` locks the task with `locked_by`, `lock_expires_at`, and `fence`, and renews `lock_expires_at` before expiry.
-When the task awaits another promise in the same root, the waiting execution enters `blocked` and drops local state until the awaited promise settles.
-When the awaited promise reaches any terminal state, the waiting task returns to `pending` so any matching worker can lock it and continue until it fulfills the task and resolves the promise.
+I execute a durable task, which creates a root promise and task in state `pending`.
+A matching worker locks the task, sets `locked_by`, `lock_expires_at`, and `fence`, and runs the action.
+When the action creates one or more pending child promises, the parent task immediately enters `blocked` while the owning worker keeps its active lock and can continue spawning parallel children or heartbeating.
+If the owning worker stays live and holds its lock when all children settle, the parent returns to `locked` and finishes directly.
+If the owning worker crashes or hibernates, its lease expires (clearing `locked_by` and incrementing `fence`) while the parent stays `blocked`; once all children settle, the parent moves to `pending` so another worker locks it, replays past the already-settled children, and finishes the task.
 
 #### Narratives
 
-1. A caller creates a promise with a task and a future deadline.
-2. A worker locks the task, sets `locked_by`, `lock_expires_at`, and `fence`, and records them locally.
-3. The worker renews `lock_expires_at` while `status == locked`, `locked_by` matches, and `fence` matches.
-4. The task awaits a pending promise in the same root and enters `blocked` with `locked_by` and `lock_expires_at` cleared and `fence` incremented.
-5. The awaited promise settles, and the system returns the waiting task to `pending`.
-6. A matching worker locks the task, finishes the work, and settles the task to `fulfilled` and the promise to `resolved`.
+1. A caller creates a root promise with a task and a future deadline.
+2. Worker A locks the task, sets `locked_by`, `lock_expires_at`, and `fence`, and runs the action.
+3. Worker A creates pending Child 1 (and optionally Child 2) under Parent P; Parent P moves to `blocked` while Worker A keeps its active lock.
+4. All children settle into terminal states.
+5. If Worker A still holds an unexpired lock, Parent P returns to `locked` so Worker A continues; if Worker A lost its lease, Parent P moves to `pending` so Worker B locks and replays it.
+6. The owning worker fulfills the task to `fulfilled` and resolves the promise to `resolved` in one step.
 
 #### Activities
 
-- Start durable work: caller creates the promise with a task; server stores the record and returns the promise handle.
+- Start durable work: caller creates the root promise with a task; server stores the record and returns the promise handle.
 - Claim and protect work: worker locks the task with `locked_by`, `lock_expires_at`, and `fence`; worker renews the lease before expiry.
-- Wait on another promise: task awaits a same-root promise; task blocks while pending; awaited promise settles; task returns to `pending`.
-- Finish work: worker settles the task and promise together with matching lock ownership and fence.
+- Spawn children and block: owning worker creates pending children under the parent; parent enters `blocked` while keeping active lease; lease expiry clears worker ownership while keeping parent `blocked`.
+- Unblock and finish: last pending child settles; parent returns to `locked` or `pending`; owning worker settles task and promise together.
 
 ### Example: Recover from a stalled worker and reject stale writes
 
 A worker locks a task and stops renewing `lock_expires_at`.
-Once `server_now >= lock_expires_at`, the server increments `fence`, clears `locked_by` and `lock_expires_at`, and moves the task to `unlocked`.
+Once `server_now >= lock_expires_at`, the server increments `fence`, clears `locked_by` and `lock_expires_at`, and moves a `locked` task to `unlocked`.
 A second worker locks the task with its own `locked_by`, a new `lock_expires_at`, and a newer `fence`.
-The first worker wakes up and tries to renew or settle using its old fence, and the system rejects the stale write.
+The first worker wakes up and tries to create a child, renew, or settle using its old fence, and the system rejects the stale write.
 
 #### Narratives
 
@@ -93,7 +97,7 @@ The first worker wakes up and tries to renew or settle using its old fence, and 
 2. Worker A fails to renew before `lock_expires_at` passes on the server clock.
 3. The server moves the task to `unlocked`, clears `locked_by` and `lock_expires_at`, and increments `fence`.
 4. Worker B locks the task and receives `locked_by = Worker B` and a newer `fence`.
-5. Worker A sends a heartbeat or settle with `fence = 1`.
+5. Worker A sends a child create, heartbeat, or settle with `fence = 1`.
 6. The system rejects Worker A's stale request and preserves Worker B's state.
 
 #### Activities
@@ -102,57 +106,52 @@ The first worker wakes up and tries to renew or settle using its old fence, and 
 - Take over work: Worker B locks the unlocked task with a newer fence.
 - Reject stale worker: server rejects Worker A's outdated fence and writes nothing.
 
-### Example: Requester cancels a running task
+### Example: Cancel a parent vs cancel a child
 
-I submit a promise with a task, and a worker locks it.
-I decide to cancel my request before the worker finishes.
-Because the promise records my requester identity, the server immediately marks the promise `rejected_cancelled`, marks the task `cancelled`, clears `locked_by` and `lock_expires_at`, and increments `fence`.
-Only that target promise is cancelled; any waiting task unblocks to `pending` and observes the cancelled result.
-When the running worker tries to renew or settle with its old fence, the system rejects the write.
+I submit a parent promise with a task that spawns pending child promises.
+If I cancel the parent promise, the server immediately marks the parent `rejected_cancelled` (and its task `cancelled` with cleared lock fields and incremented `fence`) and cascades downward to every still-pending descendant, leaving already-settled descendants unchanged.
+If instead a child promise is cancelled, its parent and siblings are not cancelled; once no pending children remain, the parent unblocks and observes the child's `rejected_cancelled` outcome.
 
 #### Narratives
 
-1. The requester submits a promise with a task.
-2. A worker locks the task with its current fence.
-3. The requester sends an explicit cancel request.
-4. The server sets the promise to `rejected_cancelled`, sets the task to `cancelled`, clears lock fields, and increments `fence`.
-5. The worker attempts a heartbeat or settle with its old fence and receives a rejection error.
+1. The requester submits Parent P, which spawns pending Child 1 and Child 2.
+2. Case A: Requester cancels Parent P; server marks Parent P and all still-pending descendants `rejected_cancelled` / `cancelled` and increments their fences.
+3. Case B: Requester cancels Child 1 only; Parent P and Child 2 stay intact, and when all children finish, Parent P unblocks and reads Child 1's `rejected_cancelled` state.
 
 #### Activities
 
-- Cancel request: requester cancels the target promise; server marks both records cancelled and increments `fence`.
-- Stop stale worker: server rejects the worker's next write.
+- Cancel parent downward: requester cancels Parent P; server cascades cancellation only to still-pending descendants.
+- Cancel child locally: cancelling Child 1 leaves parent and siblings intact and helps unblock Parent P.
 
-### Example: Reject invalid creation, cycles, and overdue mutations
+### Example: Reject invalid creation and overdue mutations
 
 A caller attempts to create a promise with a task and a deadline already in the past, and the system rejects the request.
-A task attempts to await itself, a promise under a different root, or a promise that creates a wait cycle, and the system rejects the wait.
+A duplicate create with different arguments (`data_hash`), `action_name`, `version`, or task shape fails immediately as a conflict.
 Once the server clock reaches `deadline`, any mutating request fails and the server marks the promise `rejected_timeout` and any task `expired`.
 
 #### Narratives
 
 1. A caller submits a promise with a task and a past deadline, and the server rejects it.
-2. A task attempts to await itself, a different root, or a cycle, and the server rejects the wait.
+2. A caller submits a duplicate unique name with different parameters, and the server rejects it as a conflict.
 3. A pending promise reaches its `deadline` on the server clock, and a late worker or caller sends a mutation.
 4. The server marks the promise `rejected_timeout` (and any task `expired`) and rejects the late mutation.
 
 #### Activities
 
-- Reject invalid creation: server rejects a task-backed promise with a past deadline.
-- Reject invalid waits: server rejects self-waits, cross-root waits, and wait cycles.
+- Reject invalid creation: server rejects task-backed past deadlines and mismatched duplicate creates.
 - Enforce server deadline: server times out overdue promises and rejects all post-deadline mutations.
 
 ## Entities and aggregates
 
 - **Promise**: Durable record of an asynchronous operation and aggregate root for a promise-and-task pair.
 - **Task**: Optional executable face linked to one promise, owning `fence`, `locked_by`, `lock_expires_at`, and execution status.
-- **Wait dependency**: Same-root link from a `blocked` task to the promise it waits on.
+- **Parent-child lineage**: Directed tree link from each child promise to its parent promise within the same root, driving both blocking and downward cancel cascade.
 
 ## End
 
 Promises and tasks move only through valid state transitions.
 Every promise settles at most once and stays durable by default.
-Stale workers, unauthorized cancellers, past-deadline task creations, wait cycles, and post-deadline mutations all fail without corrupting state.
+Stale workers, unauthorized cancellers, past-deadline task creations, mismatched duplicate creates, and post-deadline mutations all fail without corrupting state.
 
 ## Checks
 
@@ -164,5 +163,5 @@ Stale workers, unauthorized cancellers, past-deadline task creations, wait cycle
 
 ## Authority and boundaries
 
-This story owns the core promise and task state machines, deadlines, leases, fences, cancellation authority, and same-root task waits.
+This story owns the core promise and task state machines, deadlines, leases, fences, parent-child blocking and unblocking, and downward cancellation cascade.
 Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`document_blob` and `document_metadata`), retention pruning, client transport adapters, proc macros, and `TaskContext` helpers belong to later stories.

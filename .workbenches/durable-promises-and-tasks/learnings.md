@@ -8,6 +8,7 @@
 | L2 | Core promise, task, fence, and naming rules | Goal discussion | 2026-12-25 |
 | L3 | Attached documents and decoupled content-addressable storage | Goal discussion | 2026-12-25 |
 | L4 | Adversarial review fixes for Story 1 Feature 01 | Story 1 | 2026-12-25 |
+| L5 | Parent-child automatic blocking and downward cancel cascade | Story 1 | 2026-12-25 |
 
 ## L1
 
@@ -49,3 +50,12 @@ Fresh adversarial review (`spec-adversary`) and owner review settled these Story
 - The server hashes received opaque `data` bytes in one pass without parsing; clients use canonical serialization (fixed struct field order and sorted maps such as `BTreeMap`) so replays produce identical bytes.
 - Settling or cancelling any already-settled promise returns `AlreadySettled`.
 - Cancellation targets only that promise (no cascade); `Promise.result` holds the nullable outcome payload for any terminal state (`resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`).
+
+## L5
+
+The owner simplifies blocking and cancellation around the parent-child tree (superseding the explicit `Await promise` verb and no-cascade cancel note in L4):
+
+- Creating a pending child under a `locked` or `blocked` parent task immediately marks the parent `blocked` while keeping the owning worker's active lock (`locked_by`, `lock_expires_at`, `fence`).
+- Lease expiry while `blocked` clears `locked_by` and `lock_expires_at` and increments `fence`, while keeping the parent `blocked` until all direct children settle.
+- When the last pending child settles into any terminal state, the parent returns to `locked` (if an unexpired lock remains) or `pending` with incremented `fence` (if `locked_by` is null).
+- Cancellation cascades downward to all still-pending descendants of the cancelled promise without cancelling its parent or siblings.
