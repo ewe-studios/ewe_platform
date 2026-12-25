@@ -2,7 +2,8 @@
 
 ## Current discussion
 
-Fresh adversarial review (`spec-adversary`) and owner review completed for Story 1 (`01-core-durable-promises-and-tasks`).
-All Critical (`C1`–`C5`), High (`H1`–`H6`), Medium (`M1`–`M4`), and Low (`L1`–`L3`) findings are resolved in [STORY.md](stories/01-core-durable-promises-and-tasks/STORY.md) and [01-promise-and-task-lifecycle.md](stories/01-core-durable-promises-and-tasks/features/01-promise-and-task-lifecycle.md).
-Next, wait for explicit owner confirmation of the revised Feature 01 before starting technical exploration.
-No technical research, data model plan, or feature plan has approval yet.
+Feature 01 (`01-promise-and-task-lifecycle.md`) is explicitly confirmed by the owner on 2026-12-25 at commit `48e114317400ed638d17194d6fbdc86e3a4f08f2` (owner quote: `"Approved"`).
+Technical exploration for Story 1 Feature 01 is now starting.
+Worker `core-researcher` is inspecting `backends/foundation_core` (Durable Streams layout, workspace dependencies, clock/entropy/hash/serialization crates, and feature gates).
+Decision 1 (Rust asynchronous runtime confirmation) is open with the owner.
+No data model plan, database plan, or feature plan has approval yet.

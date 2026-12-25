@@ -75,3 +75,7 @@ Recorded direct server byte hashing for data_hash in Feature 01 and canonical se
 ## 17 · active
 
 Updated Feature 01 L4 and scenarios: zero or negative wire lease duration on Renew lease immediately moves locked -> unlocked with fence incremented so another worker can pick it up.
+
+## 18 · active
+
+Owner explicitly confirmed Feature 01 at commit 48e11431 (quote: Approved). Starting technical exploration; launched core-researcher and asking Decision 1 (Rust runtime confirmation).

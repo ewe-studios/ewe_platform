@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 24,
+  "revision": 27,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -61,6 +61,35 @@
       "branch": "durable-promises-and-tasks",
       "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
       "harness": "antigravity"
+    },
+    "core-researcher": {
+      "name": "core-researcher",
+      "record": "workers/core-researcher.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect backends/foundation_core (Durable Streams layout, feature gates, error/clock/entropy/context patterns) and root Cargo.toml workspace dependencies to inform Story 1 Feature 01 technical design.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "8cad11ab-f677-44c3-8f16-a6084cadfb1d",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -75,7 +104,7 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 4,
+    "sequence": 5,
     "last_event": 2,
     "reviewed_through": 2,
     "remaining_work": "none",
@@ -88,7 +117,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 17,
+    "revision": 18,
     "resume_required": true,
     "pending": false,
     "history": [
