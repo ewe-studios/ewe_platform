@@ -31,3 +31,7 @@ Owner approves GOAL.md with promise, task, fence, and intent-scoped naming rules
 ## 6 · active
 
 Record six candidate stories in RELEASE.md and document attachment rules in learnings.md. Start Story 1 ideation (Core durable promises and tasks).
+
+## 7 · active
+
+Draft Story 1 STORY.md and Feature 01 (01-promise-and-task-lifecycle.md) from settled domain laws. Awaiting explicit owner confirmation before technical discussion.

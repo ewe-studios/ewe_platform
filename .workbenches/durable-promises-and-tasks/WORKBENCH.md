@@ -16,6 +16,7 @@ See the [owner goal](GOAL.md).
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
 | 01 | [Map the feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | 01-feature-map |
+| 02 | [Core durable promises and tasks](stories/01-core-durable-promises-and-tasks/STORY.md) | story | 01 | 01-promise-and-task-lifecycle, 02-story-verification |
 
 ## Skills
 
@@ -49,4 +50,4 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Ideate Story 1 (**Core durable promises and tasks**) with the owner. See [progress](progress.md) and [releases](RELEASE.md).
+Review Story 1 and Feature 01 (`01-promise-and-task-lifecycle.md`) with the owner for explicit confirmation. See [progress](progress.md).
