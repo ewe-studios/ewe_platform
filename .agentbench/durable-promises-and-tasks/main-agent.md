@@ -59,3 +59,7 @@ Updated Promise.result in STORY.md, Feature 01, and learnings.md to hold nullabl
 ## 13 · active
 
 Added remaining M2 (fan-in unblock) and M3 (zero/negative lease duration) scenarios to Feature 01. All 18 spec-adversary findings are now resolved. Awaiting explicit owner confirmation of Feature 01.
+
+## 14 · active
+
+Updated L4 and lease duration scenario in Feature 01: zero or negative wire lease duration means expired and returns an error. Awaiting explicit owner confirmation of Feature 01.

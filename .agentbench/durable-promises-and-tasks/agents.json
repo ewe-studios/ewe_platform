@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 20,
+  "revision": 21,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -88,7 +88,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 13,
+    "revision": 14,
     "resume_required": true,
     "pending": false,
     "history": [

@@ -63,10 +63,10 @@ Feature: Promise and task lifecycle
       Then the task enters state locked with incremented fence, locked_by set to the worker, and lock_expires_at capped at deadline
       And the worker renews lock_expires_at while status is locked, locked_by matches, fence matches, and server time is before lock_expires_at
 
-    Scenario: Locking or renewing a task with a zero or negative lease duration fails
+    Scenario: Locking or renewing a task with a zero lease duration fails
       Given a pending promise with a pending or locked task and a future deadline
-      When a worker attempts to lock or renew the task with a zero or negative lease duration
-      Then the store rejects the request as invalid
+      When a worker attempts to lock or renew the task with a zero (or negative wire) lease duration
+      Then the store treats the lease duration as expired and rejects the request as invalid
       And the task state and fence stay unchanged
 
     Scenario: Concurrent lock attempts allow only one worker to win
@@ -287,7 +287,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 | L1 | Idempotence | Lookup by `unique_name` runs first: if a promise already exists (pending or settled), `Create promise` always returns that existing record as is. |
 | L2 | Bound | Creating a new task-backed promise with `deadline <= server_now` fails; creating a new taskless promise with `deadline <= server_now` immediately resolves it with a null `result`. |
 | L3 | Monotone | A task `fence` strictly increases on every `Lock task`, `Expire lease`, `Await promise` (when blocking), `Unblock task`, `Cancel promise`, and `Expire deadline`. |
-| L4 | Ordering | Worker task writes (`Renew lease`, `Await promise`, `Settle task`, and worker `Cancel promise`) succeed only when `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`. |
+| L4 | Ordering | Worker task writes (`Renew lease`, `Await promise`, `Settle task`, and worker `Cancel promise`) succeed only when `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`; a lease duration must be positive (zero or any negative wire value means expired and returns an error). |
 | L5 | Freeze | Once a promise reaches any terminal state, its state and `result` never change; any later settle or cancel writes nothing and returns `AlreadySettled` with the existing record. |
 | L6 | Linkage | A task-backed promise rejects direct taskless settlement and is settled if and only if its task is in the matching terminal state (`fulfilled`/`resolved`, `failed`/`rejected_failed`, `expired`/`rejected_timeout`, `cancelled`/`rejected_cancelled`). |
 | L7 | Authority | Only the server can transition a promise to `rejected_timeout` and a task to `expired`; once `server_now >= deadline`, every mutating operation triggers expiry and rejects the mutation. |
