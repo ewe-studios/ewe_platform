@@ -1504,6 +1504,18 @@ impl Editor {
     }
 }
 
+/// Horizontal alignment of a chat message inside a conversation column.
+pub type MessageAlignment = BubbleAlignment;
+
+#[derive(Clone, Debug)]
+enum MessageAvatarSlot {
+    Content(Html),
+    Spacer {
+        id: Cow<'static, str>,
+        class: Cow<'static, str>,
+    },
+}
+
 /// A named message with separate content and action parts.
 #[derive(Clone, Debug)]
 pub struct Message {
@@ -1511,6 +1523,16 @@ pub struct Message {
     sender: HtmlText,
     bubbles: Vec<Html>,
     actions: Vec<Html>,
+    alignment: Option<MessageAlignment>,
+    avatar: Option<MessageAvatarSlot>,
+    header: Option<Html>,
+    show_sender: bool,
+    footer: Option<Html>,
+    container_class: Option<Cow<'static, str>>,
+    column_class: Option<Cow<'static, str>>,
+    body_row_class: Option<Cow<'static, str>>,
+    bubbles_class: Option<Cow<'static, str>>,
+    bubble_gap: Option<HtmlText>,
 }
 
 impl Message {
@@ -1522,7 +1544,101 @@ impl Message {
             sender: sender.into(),
             bubbles: Vec::new(),
             actions: Vec::new(),
+            alignment: None,
+            avatar: None,
+            header: None,
+            show_sender: true,
+            footer: None,
+            container_class: None,
+            column_class: None,
+            body_row_class: None,
+            bubbles_class: None,
+            bubble_gap: None,
         }
+    }
+
+    /// Set the horizontal alignment for this message and its slots.
+    #[must_use]
+    pub const fn with_alignment(mut self, alignment: MessageAlignment) -> Self {
+        self.alignment = Some(alignment);
+        self
+    }
+
+    /// Attach a sender avatar aligned with the end of the bubble group.
+    #[must_use]
+    pub fn with_avatar(mut self, avatar: Html) -> Self {
+        self.avatar = Some(MessageAvatarSlot::Content(avatar));
+        self
+    }
+
+    /// Reserve an invisible avatar slot to keep grouped replies aligned.
+    #[must_use]
+    pub fn with_empty_avatar(
+        mut self,
+        id: impl Into<Cow<'static, str>>,
+        class: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.avatar = Some(MessageAvatarSlot::Spacer {
+            id: id.into(),
+            class: class.into(),
+        });
+        self
+    }
+
+    /// Replace the default sender label with a custom header element.
+    #[must_use]
+    pub fn with_header(mut self, header: Html) -> Self {
+        self.header = Some(header);
+        self
+    }
+
+    /// Omit the default sender header when grouping consecutive messages.
+    #[must_use]
+    pub const fn without_header(mut self) -> Self {
+        self.show_sender = false;
+        self
+    }
+
+    /// Append a footer element aligned with this message.
+    #[must_use]
+    pub fn with_footer(mut self, footer: Html) -> Self {
+        self.footer = Some(footer);
+        self
+    }
+
+    /// Apply utility classes to the outer message container.
+    #[must_use]
+    pub fn with_container_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.container_class = Some(classes.into());
+        self
+    }
+
+    /// Apply utility classes to the inner aligned message column.
+    #[must_use]
+    pub fn with_column_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.column_class = Some(classes.into());
+        self
+    }
+
+    /// Apply utility classes to the horizontal avatar and bubble row.
+    #[must_use]
+    pub fn with_body_row_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.body_row_class = Some(classes.into());
+        self
+    }
+
+    /// Apply utility classes to the vertical stack of message bubbles.
+    #[must_use]
+    pub fn with_bubbles_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.bubbles_class = Some(classes.into());
+        self
+    }
+
+    /// Set the vertical spacing between multiple bubbles inside this message.
+    #[must_use]
+    pub fn with_bubble_gap(mut self, spacing: impl Into<HtmlText>) -> Self {
+        self.bubble_gap = Some(spacing.into());
+        self
     }
 
     /// Add a bubble in message reading order.
@@ -1539,23 +1655,203 @@ impl Message {
         self
     }
 
+    /// Group consecutive messages vertically with the supplied spacing.
+    #[must_use]
+    pub fn group(
+        name: impl Into<Cow<'static, str>>,
+        spacing: impl Into<HtmlText>,
+        messages: impl IntoIterator<Item = Html>,
+    ) -> Html {
+        let mut stack = named("Stack", name.into(), None);
+        stack.attributes.extend([
+            ("class".into(), "msg-group".into()),
+            ("spacing".into(), spacing.into()),
+        ]);
+        stack.children.extend(messages);
+        stack
+    }
+
+    fn uses_structured_layout(&self) -> bool {
+        self.alignment.is_some()
+            || self.avatar.is_some()
+            || self.header.is_some()
+            || !self.show_sender
+            || self.footer.is_some()
+            || self.container_class.is_some()
+            || self.column_class.is_some()
+            || self.body_row_class.is_some()
+            || self.bubbles_class.is_some()
+            || self.bubble_gap.is_some()
+    }
+
     /// Render the sender, message parts, and commands in reading order.
     #[must_use]
     pub fn render(&self) -> Html {
-        let mut group = named("Stack", self.name.clone(), Some(self.sender.clone()));
-        group.children.push(text(self.sender.clone()));
-        group.children.extend(self.bubbles.iter().cloned());
-        group.children.extend(self.actions.iter().cloned());
+        if !self.uses_structured_layout() {
+            let mut group = named("Stack", self.name.clone(), Some(self.sender.clone()));
+            group.children.push(text(self.sender.clone()));
+            group.children.extend(self.bubbles.iter().cloned());
+            group.children.extend(self.actions.iter().cloned());
+            return group;
+        }
+        let outgoing = matches!(self.alignment, Some(BubbleAlignment::Outgoing));
+        let align = if outgoing { "end" } else { "start" };
+        let label = (!self.sender.is_empty()).then(|| self.sender.clone());
+        let mut group = named("Stack", self.name.clone(), label);
+        group.attributes.push(("align".into(), align.into()));
+        let default_class = if outgoing {
+            "msg-row msg-out"
+        } else {
+            "msg-row msg-in"
+        };
+        let container_class = self
+            .container_class
+            .as_deref()
+            .unwrap_or(default_class);
+        group
+            .attributes
+            .push(("class".into(), String::from(container_class).into()));
+
+        let mut column = Html::view_element(
+            "Stack",
+            vec![
+                ("align".into(), align.into()),
+                (
+                    "class".into(),
+                    String::from(self.column_class.as_deref().unwrap_or("msg-col")).into(),
+                ),
+            ],
+            false,
+        );
+
+        let header = self
+            .header
+            .clone()
+            .or_else(|| (self.show_sender && !self.sender.is_empty()).then(|| text(self.sender.clone())));
+        if let Some(header) = header {
+            column.children.push(header);
+        }
+
+        let mut bubbles = Html::view_element(
+            "Stack",
+            vec![
+                ("align".into(), align.into()),
+                (
+                    "spacing".into(),
+                    self.bubble_gap.clone().unwrap_or_else(|| "8".into()),
+                ),
+                (
+                    "class".into(),
+                    String::from(self.bubbles_class.as_deref().unwrap_or("msg-bubbles")).into(),
+                ),
+            ],
+            false,
+        );
+        bubbles.children.extend(self.bubbles.iter().cloned());
+
+        if let Some(avatar_slot) = &self.avatar {
+            let slot_node = match avatar_slot {
+                MessageAvatarSlot::Content(avatar) => avatar.clone(),
+                MessageAvatarSlot::Spacer { id, class } => Html::view_element(
+                    "Stack",
+                    vec![
+                        ("id".into(), id.clone().into()),
+                        ("class".into(), class.clone().into()),
+                    ],
+                    false,
+                ),
+            };
+            let mut row = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "end".into()),
+                    ("spacing".into(), "8".into()),
+                    (
+                        "class".into(),
+                        String::from(self.body_row_class.as_deref().unwrap_or("msg-body-row"))
+                            .into(),
+                    ),
+                ],
+                false,
+            );
+            if outgoing {
+                row.children.extend([bubbles, slot_node]);
+            } else {
+                row.children.extend([slot_node, bubbles]);
+            }
+            column.children.push(row);
+        } else {
+            column.children.push(bubbles);
+        }
+
+        column.children.extend(self.actions.iter().cloned());
+        if let Some(footer) = &self.footer {
+            column.children.push(footer.clone());
+        }
+        group.children.push(column);
         group
     }
+}
+
+/// One row entry stored by [`MessageScroller`].
+#[derive(Clone, Debug)]
+pub struct MessageScrollerRow {
+    key: String,
+    text: String,
+    content: Option<Html>,
+}
+
+impl MessageScrollerRow {
+    /// Create a plain text row keyed by its stable identifier.
+    #[must_use]
+    pub fn text(key: impl Into<String>, content: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            text: content.into(),
+            content: None,
+        }
+    }
+
+    /// Create a custom element row keyed by its stable identifier.
+    #[must_use]
+    pub fn custom(key: impl Into<String>, content: Html) -> Self {
+        Self {
+            key: key.into(),
+            text: String::new(),
+            content: Some(content),
+        }
+    }
+
+    fn render(&self) -> Html {
+        if let Some(content) = &self.content {
+            return content.clone();
+        }
+        let mut node = text(self.text.clone().into());
+        node.attributes.push(("id".into(), self.key.clone().into()));
+        node
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ScrollJumpTarget {
+    End,
+    Row(usize),
 }
 
 /// A named conversation that keeps reading and streaming state by message key.
 #[derive(Clone, Debug)]
 pub struct MessageScroller {
     name: Cow<'static, str>,
-    messages: Vec<(String, String)>,
+    messages: Vec<MessageScrollerRow>,
     reading: Option<String>,
+    following_tail: bool,
+    scrolled_up: bool,
+    jump_target: Option<ScrollJumpTarget>,
+    jump_generation: u64,
+    viewport_action: Option<Cow<'static, str>>,
+    scroll_classes: Option<Cow<'static, str>>,
+    show_scrollbar: bool,
 }
 
 impl MessageScroller {
@@ -1565,18 +1861,59 @@ impl MessageScroller {
         name: impl Into<Cow<'static, str>>,
         messages: impl IntoIterator<Item = (impl Into<String>, String)>,
     ) -> Self {
+        Self::from_rows(
+            name,
+            messages
+                .into_iter()
+                .map(|(key, content)| MessageScrollerRow::text(key, content)),
+        )
+    }
+
+    /// Create the conversation from custom or plain rows in chronological order.
+    #[must_use]
+    pub fn from_rows(
+        name: impl Into<Cow<'static, str>>,
+        rows: impl IntoIterator<Item = MessageScrollerRow>,
+    ) -> Self {
         let mut result = Self {
             name: name.into(),
             messages: Vec::new(),
             reading: None,
+            following_tail: true,
+            scrolled_up: false,
+            jump_target: None,
+            jump_generation: 0,
+            viewport_action: None,
+            scroll_classes: None,
+            show_scrollbar: true,
         };
-        for (key, message) in messages {
-            let key = key.into();
-            if !result.contains(&key) {
-                result.messages.push((key, message));
+        for row in rows {
+            if !result.contains(&row.key) {
+                result.messages.push(row);
             }
         }
         result
+    }
+
+    /// Register the action fired when the desktop viewport crosses the tail boundary.
+    #[must_use]
+    pub fn with_viewport_action(mut self, action: impl Into<Cow<'static, str>>) -> Self {
+        self.viewport_action = Some(action.into());
+        self
+    }
+
+    /// Add utility classes to the rendered scroll viewport.
+    #[must_use]
+    pub fn with_scroll_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.scroll_classes = Some(classes.into());
+        self
+    }
+
+    /// Control whether the rendered scroll viewport shows a vertical scrollbar.
+    #[must_use]
+    pub const fn with_scrollbar(mut self, show: bool) -> Self {
+        self.show_scrollbar = show;
+        self
     }
 
     /// Record the stable key of the message in the current reading position.
@@ -1594,46 +1931,176 @@ impl MessageScroller {
         self.reading.as_deref()
     }
 
-    /// Add one older message. An existing message keeps its identity and content.
-    pub fn prepend(&mut self, key: impl Into<String>, content: impl Into<String>) -> bool {
-        let key = key.into();
-        if self.contains(&key) {
+    /// Return the number of rows currently stored in the list.
+    #[must_use]
+    pub const fn row_count(&self) -> usize {
+        self.messages.len()
+    }
+
+    /// Return the zero-based position of a message key if present.
+    #[must_use]
+    pub fn index_of(&self, key: &str) -> Option<usize> {
+        self.messages.iter().position(|row| row.key == key)
+    }
+
+    /// Return true when the scroller follows new tail additions.
+    #[must_use]
+    pub const fn is_following_tail(&self) -> bool {
+        self.following_tail
+    }
+
+    /// Return true when the reader has scrolled away from the tail.
+    #[must_use]
+    pub const fn is_scrolled_up(&self) -> bool {
+        self.scrolled_up
+    }
+
+    /// Update tail-following and scrolled-up state from a viewport notification.
+    pub const fn set_scrolled_up(&mut self, scrolled_up: bool) {
+        self.scrolled_up = scrolled_up;
+        self.following_tail = !scrolled_up;
+    }
+
+    /// Request a jump to the bottom of the list and resume tail following.
+    pub const fn jump_to_end(&mut self) {
+        self.following_tail = true;
+        self.scrolled_up = false;
+        self.jump_target = Some(ScrollJumpTarget::End);
+        self.jump_generation = self.jump_generation.wrapping_add(1);
+    }
+
+    /// Request a jump to a zero-based row index.
+    pub fn jump_to_index(&mut self, index: usize) -> bool {
+        if index >= self.messages.len() {
             return false;
         }
-        self.messages.insert(0, (key, content.into()));
+        let at_end = index + 1 == self.messages.len();
+        self.following_tail = at_end;
+        self.scrolled_up = !at_end;
+        self.jump_target = Some(ScrollJumpTarget::Row(index));
+        self.jump_generation = self.jump_generation.wrapping_add(1);
+        true
+    }
+
+    /// Request a jump to a message key if present.
+    pub fn jump_to_key(&mut self, key: &str) -> bool {
+        let Some(index) = self.index_of(key) else {
+            return false;
+        };
+        self.jump_to_index(index)
+    }
+
+    /// Add one older message. An existing message keeps its identity and content.
+    pub fn prepend(&mut self, key: impl Into<String>, content: impl Into<String>) -> bool {
+        self.prepend_row(MessageScrollerRow::text(key, content))
+    }
+
+    /// Prepend one row at the top of the list when its key is new.
+    pub fn prepend_row(&mut self, row: MessageScrollerRow) -> bool {
+        if self.contains(&row.key) {
+            return false;
+        }
+        self.messages.insert(0, row);
+        true
+    }
+
+    /// Append one row at the end of the list when its key is new.
+    pub fn append_row(&mut self, row: MessageScrollerRow) -> bool {
+        if self.contains(&row.key) {
+            return false;
+        }
+        self.messages.push(row);
+        if self.following_tail {
+            self.jump_to_end();
+        }
+        true
+    }
+
+    /// Insert a row before the named key when both conditions hold.
+    pub fn insert_row_before(&mut self, before_key: &str, row: MessageScrollerRow) -> bool {
+        if self.contains(&row.key) {
+            return false;
+        }
+        let Some(index) = self.index_of(before_key) else {
+            return false;
+        };
+        self.messages.insert(index, row);
+        true
+    }
+
+    /// Replace the rendered element for an existing key.
+    pub fn update_row(&mut self, key: &str, content: Html) -> bool {
+        let Some(row) = self.messages.iter_mut().find(|existing| existing.key == key) else {
+            return false;
+        };
+        row.content = Some(content);
+        if self.following_tail {
+            self.jump_to_end();
+        }
         true
     }
 
     /// Extend a streaming response in its current row.
     pub fn append_chunk(&mut self, key: &str, chunk: &str) -> bool {
-        let Some((_, message)) = self
+        let Some(row) = self
             .messages
             .iter_mut()
-            .find(|(existing, _)| existing == key)
+            .find(|existing| existing.key == key)
         else {
             return false;
         };
         if chunk.is_empty() {
             return false;
         }
-        message.push_str(chunk);
+        row.text.push_str(chunk);
         true
     }
 
     /// Render one ordered row per message key inside a desktop scroll region.
     #[must_use]
     pub fn render(&self) -> Html {
-        scroll_rows(
+        let mut viewport = scroll_rows(
             self.name.clone(),
-            self.messages.iter().map(|(key, content)| {
-                let mut node = text(content.clone().into());
-                node.attributes.push(("id".into(), key.clone().into()));
-                node
-            }),
-        )
+            self.messages.iter().map(MessageScrollerRow::render),
+        );
+        let mut classes = String::from(crate::shared::rows::PRESERVE_VIEWPORT_CLASS);
+        classes.push_str(if self.scrolled_up {
+            " scroll-scrolled-up"
+        } else {
+            " scroll-at-tail"
+        });
+        if let Some(target) = self.jump_target {
+            use core::fmt::Write;
+            match target {
+                ScrollJumpTarget::End => {
+                    let _ = write!(classes, " scroll-jump-end-{}", self.jump_generation);
+                }
+                ScrollJumpTarget::Row(index) => {
+                    let _ = write!(classes, " scroll-jump-row-{index}-{}", self.jump_generation);
+                }
+            }
+        }
+        if self.show_scrollbar {
+            classes.push(' ');
+            classes.push_str(crate::shared::rows::SCROLLBAR_VERTICAL_CLASS);
+        }
+        if let Some(extra) = self.scroll_classes.as_deref().filter(|c| !c.is_empty()) {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
+        viewport
+            .attributes
+            .retain(|(name, _)| name.name() != Some("class"));
+        viewport.attributes.push(("class".into(), classes.into()));
+        if let Some(action) = &self.viewport_action {
+            viewport
+                .attributes
+                .push(("ewe:on:viewport".into(), action.clone().into()));
+        }
+        viewport
     }
 
     fn contains(&self, key: &str) -> bool {
-        self.messages.iter().any(|(existing, _)| existing == key)
+        self.messages.iter().any(|existing| existing.key == key)
     }
 }

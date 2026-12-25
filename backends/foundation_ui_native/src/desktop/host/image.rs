@@ -197,7 +197,14 @@ fn tinted_icon(
             if !reduced && has_class(node, "spinner-ring") {
                 use gpui::AnimationExt as _;
                 let mut spin = gpui::Animation::new(std::time::Duration::from_millis(800)).repeat();
-                if has_class(node, "spinner-eased") {
+                if has_class(node, "spinner-bounce") {
+                    spin = spin.with_easing(|t| {
+                        let u = if t < 0.5 { t * 2.0 } else { (1.0 - t) * 2.0 };
+                        gpui::ease_in_out(u)
+                    });
+                } else if has_class(node, "spinner-ease-out-quint") {
+                    spin = spin.with_easing(|t| 1.0 - (1.0 - t).powi(5));
+                } else if has_class(node, "spinner-eased") {
                     spin = spin.with_easing(gpui::ease_in_out);
                 }
                 let icon =

@@ -528,7 +528,7 @@ impl Gallery {
         }
 
         foundation_ui_runtime::html! {
-            <Stack id="nm-gallery" spacing="48" class="gallery-control-sample kit-combo-section">
+            <Stack id="nm-gallery" spacing="48" class="kit-combo-section">
                 {builder}
                 {items}
                 {dropdown}

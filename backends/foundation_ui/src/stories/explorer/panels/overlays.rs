@@ -4,8 +4,8 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use crate::components::{
     overlays::{
-        Alert, HoverCard, Notification, Popover, Progress, ProgressFormat, Severity, Sheet,
-        SheetEdge, SheetTitle, Shimmer, Skeleton, Spinner, Tooltip,
+        Alert, HoverCard, Notification, Popover, Progress, ProgressFormat, Severity, Shimmer,
+        Spinner, Tooltip,
     },
     CancelButton,
 };
@@ -23,23 +23,18 @@ use super::{
 };
 
 #[derive(Debug, Default)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "The controls store independent sample choices"
-)]
 pub(super) struct State {
     alerts: alert_examples::Examples,
     confirmation: alert_dialog_examples::Examples,
     hover_open: bool,
     notice_one: bool,
     notice_two: bool,
+    notification_gallery: notification_gallery::Gallery,
     popover: popover_examples::Examples,
     progress: Upload,
-    sheet_open: bool,
-    shimmer_running: bool,
-    reduced_motion: bool,
-    skeleton_ready: bool,
-    spinner_active: bool,
+    sheet: sheet_examples::Examples,
+    shimmer: shimmer_examples::Examples,
+    spinner: spinner_examples::Examples,
     tips: tooltip_examples::Examples,
 }
 
@@ -47,6 +42,18 @@ pub(super) struct State {
 mod alert_dialog_examples;
 #[path = "alert_examples.rs"]
 mod alert_examples;
+#[path = "hover_card_gallery.rs"]
+mod hover_card_gallery;
+#[path = "notification_gallery.rs"]
+mod notification_gallery;
+#[path = "sheet_examples.rs"]
+mod sheet_examples;
+#[path = "shimmer_examples.rs"]
+mod shimmer_examples;
+#[path = "skeleton_examples.rs"]
+mod skeleton_examples;
+#[path = "spinner_examples.rs"]
+mod spinner_examples;
 #[path = "tooltip_examples.rs"]
 mod tooltip_examples;
 
@@ -80,21 +87,10 @@ impl Family for Samples {
             }
             ("Popover", "reset") => state.popover = popover_examples::Examples::default(),
             ("Progress", command) => state.progress.change(command)?,
-            ("Sheet", "open-end") => state.sheet_open = true,
-            ("Sheet", "close" | "reset") => state.sheet_open = false,
-            ("Shimmer", "replay") if !state.reduced_motion => state.shimmer_running = true,
-            ("Shimmer", "motion") => {
-                state.reduced_motion = !state.reduced_motion;
-                state.shimmer_running = false;
-            }
-            ("Shimmer", "reset") => {
-                state.reduced_motion = false;
-                state.shimmer_running = false;
-            }
-            ("Skeleton", "load") => state.skeleton_ready = true,
-            ("Skeleton", "reset") => state.skeleton_ready = false,
-            ("Spinner", "start") => state.spinner_active = true,
-            ("Spinner", "finish" | "reset") => state.spinner_active = false,
+            ("Sheet", "reset") => state.sheet.reset(),
+            ("Shimmer", command) if state.shimmer.change(command) => {}
+            ("Skeleton", command) if skeleton_examples::Examples::change(command) => {}
+            ("Spinner", command) if state.spinner.change(command) => {}
             ("Tooltip", "remove") => state.tips.set_removed(true),
             ("Tooltip", "restore") => state.tips.set_removed(false),
             ("Tooltip", "reset") => state.tips = tooltip_examples::Examples::default(),
@@ -112,18 +108,14 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     popover_examples::register::<SERVER>(actions)?;
+    notification_gallery::register::<SERVER>(actions)?;
+    sheet_examples::register::<SERVER>(actions)?;
     tooltip_examples::register::<SERVER>(actions)?;
     sample_actions::register::<SERVER, Samples>(actions)
 }
 
 fn control<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>) -> Html {
     sample_actions::button::<SERVER, Samples>(key, command, label).render(true)
-}
-
-fn cancel<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>) -> Html {
-    sample_actions::button::<SERVER, Samples>(key, command, label)
-        .as_cancel()
-        .render(true)
 }
 
 fn hover_card<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
@@ -896,108 +888,32 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
-fn sheet<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let opener = control::<SERVER>(
-        "Sheet",
-        "open-end",
-        foundation_i18n::text!(ctx, "Open end sheet"),
-    );
-    let panel = state.sheet_open.then(|| {
-        let mut sheet = Sheet::new("sheet-end-panel", foundation_i18n::text!(ctx, "File options"), SheetEdge::End);
-        sheet.open();
-        let title = SheetTitle::new("sheet-end-title", "File options").render();
-        let close = cancel::<SERVER>("Sheet", "close", foundation_i18n::text!(ctx, "Close sheet"));
-        sheet.render(foundation_ui_runtime::html! {
-            <Stack width="180" spacing="8">{title}<Text>Project brief</Text>{close}</Stack>
-        })
-    }).flatten();
-    foundation_ui_runtime::html! { <Stack>{opener}{panel}</Stack> }
-}
-
-fn shimmer<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let mut shimmer = Shimmer::new(
-        "shimmer-text",
-        foundation_i18n::text!(ctx, "Loading file information"),
-    );
-    shimmer.set_reduced_motion(state.reduced_motion);
-    if state.shimmer_running {
-        shimmer.replay();
-    }
-    let sample = shimmer.render();
-    let replay = sample_actions::button::<SERVER, Samples>(
-        "Shimmer",
-        "replay",
-        foundation_i18n::text!(ctx, "Replay sweep"),
-    )
-    .render(!state.reduced_motion);
-    let motion = control::<SERVER>(
-        "Shimmer",
-        "motion",
-        foundation_i18n::text!(ctx, "Toggle reduced motion"),
-    );
-    foundation_ui_runtime::html! { <Stack>{sample}{replay}{motion}</Stack> }
-}
-
-fn skeleton<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let content = state.skeleton_ready.then(|| {
-        foundation_ui_runtime::html! {
-            <Text id="skeleton-loaded-name">{"Morgan Lee"}</Text>
-        }
-    });
-    let sample = Skeleton::new(
-        "skeleton-slot",
-        foundation_i18n::text!(ctx, "Loading profile"),
-    )
-    .render(content);
-    let load = control::<SERVER>(
-        "Skeleton",
-        "load",
-        foundation_i18n::text!(ctx, "Load profile"),
-    );
-    foundation_ui_runtime::html! { <Stack>{sample}{load}</Stack> }
-}
-
-fn spinner<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let sample = state.spinner_active.then(|| {
-        Spinner::new(
-            "spinner-status",
-            foundation_i18n::text!(ctx, "Checking sample file"),
-        )
-        .compact()
-        .render()
-    });
-    let start = control::<SERVER>(
-        "Spinner",
-        "start",
-        foundation_i18n::text!(ctx, "Start check"),
-    );
-    let finish = control::<SERVER>(
-        "Spinner",
-        "finish",
-        foundation_i18n::text!(ctx, "Finish check"),
-    );
-    foundation_ui_runtime::html! { <Stack>{sample}{start}{finish}</Stack> }
-}
-
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
-    _: MountSurface,
+    surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.overlays;
+    let gallery = surface == MountSurface::Native
+        && matches!(site, Site::Detail)
+        && ctx
+            .get::<foundation_ui_wire::Platform>()
+            .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop);
     let content = match key {
         "Alert" => state.alerts.render::<SERVER>(),
         "AlertDialog" => state.confirmation.render::<SERVER>(),
+        "HoverCard" if gallery => return hover_card_gallery::render(),
         "HoverCard" => hover_card::<SERVER>(state, ctx),
+        "Notification" if gallery => return state.notification_gallery.render::<SERVER>(),
         "Notification" => notifications::<SERVER>(state, ctx),
         "Popover" => popover_examples::render::<SERVER>(&state.popover, site, ctx),
         "Progress" => progress::<SERVER>(state, ctx),
-        "Sheet" => sheet::<SERVER>(state, ctx),
-        "Shimmer" => shimmer::<SERVER>(state, ctx),
-        "Skeleton" => skeleton::<SERVER>(state, ctx),
-        "Spinner" => spinner::<SERVER>(state, ctx),
+        "Sheet" => state.sheet.render::<SERVER>(site, ctx),
+        "Shimmer" => state.shimmer.render::<SERVER>(site),
+        "Skeleton" => skeleton_examples::Examples::render(site),
+        "Spinner" => state.spinner.render::<SERVER>(site),
         "Tooltip" => tooltip_examples::render::<SERVER>(&state.tips),
         _ => unreachable!("Render a registered overlay sample"),
     };
@@ -1030,7 +946,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "HoverCard",
         |ctx| foundation_i18n::text!(ctx, "HoverCard"),
-        |ctx| foundation_i18n::text!(ctx, "Read the final line in a long supporting card."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "A hover card displays content when hovering over a trigger element, with configurable delays."
+            )
+        },
         "interrupt-draft",
         Category::Dialogs,
         [render::<false>, render::<true>],
@@ -1038,7 +959,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Notification",
         |ctx| foundation_i18n::text!(ctx, "Notification"),
-        |ctx| foundation_i18n::text!(ctx, "Send one local notice per task key."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Show transient feedback without interrupting the current task."
+            )
+        },
         "interrupt-announcement",
         Category::Dialogs,
         [render::<false>, render::<true>],
@@ -1062,7 +988,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Sheet",
         |ctx| foundation_i18n::text!(ctx, "Sheet"),
-        |ctx| foundation_i18n::text!(ctx, "Dismiss a sheet from the logical end edge."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Sheet for open a popup in the edge of the window"
+            )
+        },
         "interrupt-draft",
         Category::Dialogs,
         [render::<false>, render::<true>],
@@ -1070,7 +1001,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Shimmer",
         |ctx| foundation_i18n::text!(ctx, "Shimmer"),
-        |ctx| foundation_i18n::text!(ctx, "Replay a sweep and pause it with reduced motion."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Reusable, theme-aware text loading effects with composable timing and appearance."
+            )
+        },
         "interrupt-announcement",
         Category::Dialogs,
         [render::<false>, render::<true>],
@@ -1078,7 +1014,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Skeleton",
         |ctx| foundation_i18n::text!(ctx, "Skeleton"),
-        |ctx| foundation_i18n::text!(ctx, "Replace a loading placeholder with a profile."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Use to show a placeholder while content is loading."
+            )
+        },
         "interrupt-announcement",
         Category::Dialogs,
         [render::<false>, render::<true>],
@@ -1086,7 +1027,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Spinner",
         |ctx| foundation_i18n::text!(ctx, "Spinner"),
-        |ctx| foundation_i18n::text!(ctx, "Show the status while checking a sample file."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Displays an spinner showing the completion progress of a task."
+            )
+        },
         "interrupt-announcement",
         Category::Dialogs,
         [render::<false>, render::<true>],

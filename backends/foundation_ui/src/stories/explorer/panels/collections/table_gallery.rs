@@ -175,7 +175,7 @@ impl Gallery {
         let workflow = self.render_workflow_controls::<SERVER>(ctx);
         foundation_ui_runtime::html! {
             <Stack id="table-gallery" class="example-block" spacing="0">
-                <Stack height="12"/>
+                <Stack height="8"/>
                 {toolbar}
                 <Stack height="22"/>
                 {default_section}

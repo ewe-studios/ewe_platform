@@ -16,6 +16,7 @@ struct Pointer {
     trigger: bool,
     pane: bool,
     pending: Option<Arc<()>>,
+    close_pending: Option<Arc<()>>,
 }
 
 #[derive(Default)]
@@ -31,16 +32,15 @@ impl State {
     fn pointing(&self, anchor: &str) -> bool {
         self.pointer
             .get(anchor)
-            .is_some_and(|pointer| pointer.trigger || pointer.pane)
+            .is_some_and(|pointer| pointer.trigger || pointer.pane || pointer.close_pending.is_some())
     }
 
     pub(super) fn shows(&self, anchor: &str) -> bool {
         self.suppressed.as_deref() != Some(anchor)
             && (self.focused.as_deref() == Some(anchor)
-                || self
-                    .pointer
-                    .get(anchor)
-                    .is_some_and(|p| p.pending.is_none() && (p.trigger || p.pane)))
+                || self.pointer.get(anchor).is_some_and(|p| {
+                    p.pending.is_none() && (p.trigger || p.pane || p.close_pending.is_some())
+                }))
     }
 
     pub(super) fn update_focus(&mut self, focused: Option<String>) {
@@ -98,14 +98,19 @@ impl State {
         Some(tabs_focus::find_control(root, &anchor)?.id())
     }
 
-    fn set_hover(&mut self, anchor: &str, on_pane: bool, hover: bool) {
+    fn set_hover(&mut self, anchor: &str, on_pane: bool, hover: bool, keep_closing: bool) {
         let pointer = self.pointer.entry(anchor.to_owned()).or_default();
         if on_pane {
             pointer.pane = hover;
         } else {
             pointer.trigger = hover;
         }
-        if !pointer.trigger && !pointer.pane {
+        if hover {
+            pointer.close_pending = None;
+        } else if !pointer.trigger
+            && !pointer.pane
+            && (pointer.pending.is_some() || !keep_closing)
+        {
             self.pointer.remove(anchor);
         }
     }
@@ -152,14 +157,19 @@ pub(super) fn trigger(
     else {
         return view;
     };
-    let delay = pane.classes().split_ascii_whitespace().find_map(|token| {
+    let delay = delay_token(pane, "tooltip-delay-");
+    let close_delay = delay_token(pane, "hover-close-delay-");
+    watch_hover(view, anchor, false, delay, close_delay, cx)
+}
+
+fn delay_token(pane: &DesktopNode, prefix: &str) -> Option<Duration> {
+    pane.classes().split_ascii_whitespace().find_map(|token| {
         token
-            .strip_prefix("tooltip-delay-")?
+            .strip_prefix(prefix)?
             .parse::<u64>()
             .ok()
             .map(Duration::from_millis)
-    });
-    watch_hover(view, anchor, false, delay, cx)
+    })
 }
 
 pub(super) fn pane(
@@ -192,7 +202,10 @@ pub(super) fn pane(
         }));
     }
     match node.popup_anchor().filter(|_| is_local(node)) {
-        Some(anchor) => watch_hover(view, anchor, true, None, cx),
+        Some(anchor) => {
+            let close_delay = delay_token(node, "hover-close-delay-");
+            watch_hover(view, anchor, true, None, close_delay, cx)
+        }
         None => view,
     }
 }
@@ -202,19 +215,57 @@ fn watch_hover(
     anchor: &str,
     on_pane: bool,
     delay: Option<Duration>,
+    close_delay: Option<Duration>,
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
     let anchor = anchor.to_owned();
     view.on_hover(cx.listener(move |surface, hovered: &bool, window, cx| {
         let input = &mut surface.overlay_input;
         let visible = input.shows(&anchor);
-        input.set_hover(&anchor, on_pane, *hovered);
+        let keep_closing = visible
+            && close_delay.is_some_and(|duration| !duration.is_zero());
+        input.set_hover(&anchor, on_pane, *hovered, keep_closing);
         cx.notify();
-        let Some(delay) = delay else {
-            return;
-        };
         if !hovered {
             if visible {
+                if let Some(close_delay) = close_delay.filter(|d| !d.is_zero()) {
+                    if let Some(pointer) = input.pointer.get_mut(&anchor) {
+                        if !pointer.trigger && !pointer.pane {
+                            let ticket = Arc::new(());
+                            pointer.close_pending = Some(ticket.clone());
+                            let name = anchor.clone();
+                            let timer = cx.background_executor().timer(close_delay);
+                            cx.spawn_in(window, async move |surface, cx| {
+                                timer.await;
+                                let _closed_surface = surface.update_in(cx, |surface, _, cx| {
+                                    if !surface.is_mounted() {
+                                        return;
+                                    }
+                                    let should_close = surface
+                                        .overlay_input
+                                        .pointer
+                                        .get(&name)
+                                        .is_some_and(|pointer| {
+                                            !pointer.trigger
+                                                && !pointer.pane
+                                                && pointer
+                                                    .close_pending
+                                                    .as_ref()
+                                                    .is_some_and(|current| {
+                                                        Arc::ptr_eq(current, &ticket)
+                                                    })
+                                        });
+                                    if should_close {
+                                        surface.overlay_input.pointer.remove(&name);
+                                        cx.notify();
+                                    }
+                                });
+                            })
+                            .detach();
+                        }
+                    }
+                    return;
+                }
                 input.switching = Some(anchor.clone());
                 // The next trigger can take over during this pointer transition.
                 cx.on_next_frame(window, |surface, _, _| {
@@ -223,6 +274,9 @@ fn watch_hover(
             }
             return;
         }
+        let Some(delay) = delay else {
+            return;
+        };
         if visible
             || delay.is_zero()
             || input.switching.take().is_some_and(|other| other != anchor)

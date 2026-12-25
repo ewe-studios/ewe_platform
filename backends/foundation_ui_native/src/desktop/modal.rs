@@ -37,6 +37,7 @@ impl FocusTarget {
 struct FocusScope {
     modal: FocusTarget,
     entries: Vec<u32>,
+    escape_only: Vec<u32>,
     opener: Option<FocusTarget>,
 }
 
@@ -46,7 +47,9 @@ impl FocusScope {
     }
 
     fn contains(&self, node: u32) -> bool {
-        self.modal.id == node || self.entries.contains(&node)
+        self.modal.id == node
+            || self.entries.contains(&node)
+            || self.escape_only.contains(&node)
     }
 }
 
@@ -139,6 +142,11 @@ impl DesktopModalFocus {
     pub fn current(&self) -> Option<u32> {
         self.active.last().map(|scope| scope.modal.id)
     }
+
+    /// Return all active modal handles from bottom to top.
+    pub fn stack(&self) -> impl Iterator<Item = u32> + '_ {
+        self.active.iter().map(|scope| scope.modal.id)
+    }
 }
 
 fn collect(
@@ -158,12 +166,19 @@ fn collect(
         scopes.push(FocusScope {
             modal,
             entries: Vec::new(),
+            escape_only: Vec::new(),
             opener: None,
         });
     } else if node.is_enabled() && (accepts_focus(node) || has_handle(node)) {
-        targets.push(FocusTarget::of(node));
-        if let Some(index) = scope {
-            scopes[index].entries.push(node.id());
+        if super::keyboard::has_class(node, "modal-escape-only") {
+            if let Some(index) = scope {
+                scopes[index].escape_only.push(node.id());
+            }
+        } else {
+            targets.push(FocusTarget::of(node));
+            if let Some(index) = scope {
+                scopes[index].entries.push(node.id());
+            }
         }
     }
     for child in node.children() {

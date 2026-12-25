@@ -311,6 +311,7 @@ pub(super) fn apply<E: Styled>(
                     Ok(weight) if weight.is_finite() => element.font_weight(FontWeight(weight)),
                     _ => element,
                 },
+                "justify-content" if value == "start" => element.justify_start(),
                 "justify-content" if value == "center" => element.justify_center(),
                 "justify-content" if value == "end" => element.justify_end(),
                 "justify-content" if value == "space-between" => element.justify_between(),

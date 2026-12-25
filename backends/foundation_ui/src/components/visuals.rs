@@ -372,6 +372,7 @@ pub struct Avatar {
     size: Option<AvatarSize>,
     utility_classes: Option<Cow<'static, str>>,
     fallback_icon: Option<Vec<DrawingMark>>,
+    initials: Option<HtmlText>,
 }
 
 impl Avatar {
@@ -384,7 +385,15 @@ impl Avatar {
             size: None,
             utility_classes: None,
             fallback_icon: None,
+            initials: None,
         }
+    }
+
+    /// Override the fallback initials while keeping the person's accessible name.
+    #[must_use]
+    pub fn with_initials(mut self, initials: impl Into<HtmlText>) -> Self {
+        self.initials = Some(initials.into());
+        self
     }
 
     /// Set the portrait size. Omit this to keep the default size.
@@ -458,7 +467,11 @@ impl Avatar {
             ],
             false,
         );
-        set_text(&mut view, avatar_initials(&self.person).into());
+        let fallback = self
+            .initials
+            .clone()
+            .unwrap_or_else(|| avatar_initials(&self.person).into());
+        set_text(&mut view, fallback);
         view
     }
 }

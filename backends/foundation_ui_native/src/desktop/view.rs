@@ -1270,7 +1270,8 @@ impl DesktopNode {
             self.enabled
                 && (self.kind != NodeKind::RADIO
                     || !self.checked
-                    || super::keyboard::has_class(self, "rating-star"))
+                    || super::keyboard::has_class(self, "rating-star")
+                    || super::keyboard::has_class(self, "kit-alert-choice"))
         })?;
         Some((
             reference,

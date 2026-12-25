@@ -33,6 +33,8 @@ mod clipboard_gallery;
 mod diff_gallery;
 mod editor;
 mod editor_diff;
+mod message_gallery;
+mod message_scroller_gallery;
 
 const ATTACHMENT: &str = "attachment-file";
 const CLIPBOARD: &str = "clipboard-input";
@@ -63,6 +65,7 @@ pub(super) struct State {
     message_draft: Option<String>,
     conversation: Option<MessageScroller>,
     reply_complete: bool,
+    scroller_gallery: message_scroller_gallery::Gallery,
 }
 
 struct Samples<const SERVER: bool>;
@@ -161,7 +164,9 @@ impl<const SERVER: bool> Family for Samples<SERVER> {
             ("MessageScroller", "reset") => {
                 state.conversation = None;
                 state.reply_complete = false;
+                state.scroller_gallery = message_scroller_gallery::Gallery::default();
             }
+            ("MessageScroller", command) => return state.scroller_gallery.change(command),
             _ => return Err(input_error("Choose a named message command")),
         }
         Ok(Update::Replace)
@@ -172,6 +177,7 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     sample_actions::register::<SERVER, Samples<SERVER>>(actions)?;
+    message_scroller_gallery::register::<SERVER>(actions)?;
     if SERVER {
         actions.register(ServerField)
     } else {
@@ -229,6 +235,13 @@ fn field<const SERVER: bool, T>(
         if let Ok(site) = Site::for_panel(document, "Diff") {
             if matches!(site, Site::Detail) && diff_gallery::owns_field(document, site, event) {
                 return diff_gallery::field::<SERVER, _>(ctx, document, event);
+            }
+        }
+        if let Ok(site) = Site::for_panel(document, "MessageScroller") {
+            if matches!(site, Site::Detail)
+                && message_scroller_gallery::owns_field(document, site, event)
+            {
+                return message_scroller_gallery::field::<SERVER, _>(ctx, document, event);
             }
         }
         let site = Site::for_panel(document, "Clipboard")?;
@@ -475,7 +488,9 @@ fn render<const SERVER: bool>(
         "Diff" => diff::<SERVER>(state, ctx),
         "EditorDiff" => editor_diff::view::<SERVER>(&state.editor_diff, ctx, site),
         "Editor" => editor::view::<SERVER>(&state.editor, ctx, site),
+        "Message" if gallery => return message_gallery::render(),
         "Message" => message::<SERVER>(state, ctx),
+        "MessageScroller" if gallery => return state.scroller_gallery.render::<SERVER>(ctx),
         "MessageScroller" => message_scroller::<SERVER>(state, ctx),
         _ => unreachable!("Render a registered message sample"),
     };
@@ -563,7 +578,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Message",
         |ctx| foundation_i18n::text!(ctx, "Message"),
-        |ctx| foundation_i18n::text!(ctx, "Retry the named file and keep the reply draft."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Compose sender identity, metadata, rich content, and message actions."
+            )
+        },
         "message-retry",
         Category::Messages,
         [render::<false>, render::<true>],
@@ -574,7 +594,7 @@ pub(super) const PANELS: &[Panel] = &[
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Grow one reply without moving the current reading row."
+                "A virtualized message list with tail following, unread navigation, and anchor preservation."
             )
         },
         "message-held-retry",

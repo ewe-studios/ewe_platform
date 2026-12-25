@@ -27,7 +27,8 @@ mod macos_compare {
 
     const VIEWPORT_WIDTH: f32 = 1141.0;
     const VIEWPORT_HEIGHT: f32 = 1399.0;
-    const DEFAULT_MIN_SSIM: f64 = 0.70;
+    const DEFAULT_MIN_SSIM: f64 = 0.99;
+    const DEFAULT_MAX_DIFF_PCT: f64 = 1.0;
 
     #[derive(Clone, Debug)]
     struct StoryTarget {
@@ -143,6 +144,7 @@ mod macos_compare {
 
     struct GateConfig {
         min_ssim: f64,
+        max_diff_pct: f64,
         max_delta_e: Option<f64>,
         enforce: bool,
     }
@@ -156,6 +158,13 @@ mod macos_compare {
                     .map_err(|err| format!("Invalid EWE_VISUAL_MIN_SSIM={val}: {err}"))?,
                 _ => DEFAULT_MIN_SSIM,
             };
+            let max_diff_pct = match env::var("EWE_VISUAL_MAX_DIFF_PCT") {
+                Ok(val) if !val.trim().is_empty() => val
+                    .trim()
+                    .parse::<f64>()
+                    .map_err(|err| format!("Invalid EWE_VISUAL_MAX_DIFF_PCT={val}: {err}"))?,
+                _ => DEFAULT_MAX_DIFF_PCT,
+            };
             let max_delta_e = match env::var("EWE_VISUAL_MAX_DELTA_E") {
                 Ok(val) if !val.trim().is_empty() => Some(
                     val.trim()
@@ -164,12 +173,13 @@ mod macos_compare {
                 ),
                 _ => None,
             };
-            let enforce = matches!(
+            let enforce = !matches!(
                 env::var("EWE_VISUAL_ENFORCE").ok().as_deref(),
-                Some("1" | "true" | "TRUE" | "yes")
+                Some("0" | "false" | "FALSE" | "no")
             );
             Ok(Self {
                 min_ssim,
+                max_diff_pct,
                 max_delta_e,
                 enforce,
             })
@@ -178,6 +188,7 @@ mod macos_compare {
         fn evaluate(&self, report: &VisualComparison) -> bool {
             report.non_blank
                 && report.ssim >= self.min_ssim
+                && report.differing_pixel_percent < self.max_diff_pct
                 && self
                     .max_delta_e
                     .is_none_or(|limit| report.mean_delta_e <= limit)
@@ -273,9 +284,10 @@ mod macos_compare {
         let failures: Vec<&SummaryRow> = rows.iter().filter(|row| row.status == "FAIL").collect();
         if gate.enforce && !failures.is_empty() {
             return Err(format!(
-                "Visual similarity gate failed for {} capture(s) (min SSIM {:.3})",
+                "Visual similarity gate failed for {} capture(s) (min SSIM {:.3}, max DiffPct < {:.2}%)",
                 failures.len(),
-                gate.min_ssim
+                gate.min_ssim,
+                gate.max_diff_pct
             )
             .into());
         }
@@ -520,24 +532,26 @@ mod macos_compare {
         if !crop_stage {
             return Ok(None);
         }
-        Ok(desktop.named_crop_rect("panel-detail-main")?)
+        Ok(desktop.named_crop_rect("panel-detail-scroll")?)
     }
 
     fn reference_stage_crop(reference_path: &Path, ref_w: u32, ref_h: u32) -> Option<VisualCropRect> {
         let path_str = reference_path.to_string_lossy();
         if path_str.contains("/reference/light/") || path_str.contains("/reference/dark/") {
+            // Crop past the 255px sidebar, 147px titlebar+header+gap, and 29px status bar to match panel-detail-scroll.
             return Some(VisualCropRect {
-                x: 220,
-                y: 34,
-                width: ref_w.saturating_sub(220),
-                height: ref_h.saturating_sub(63),
+                x: 255,
+                y: 147,
+                width: ref_w.saturating_sub(255),
+                height: ref_h.saturating_sub(176),
             });
         }
         if path_str.contains("/reference/states/") && ref_w == 1456 && ref_h == 1762 {
+            // Narrow state reference has no sidebar; crop only titlebar and status bar.
             return Some(VisualCropRect {
-                x: 220,
-                y: 76,
-                width: ref_w.saturating_sub(220),
+                x: 0,
+                y: 68,
+                width: ref_w,
                 height: ref_h.saturating_sub(126),
             });
         }
@@ -774,8 +788,9 @@ mod macos_compare {
     fn print_summary(rows: &[SummaryRow], gate: &GateConfig) {
         println!();
         println!(
-            "Gate: min_ssim={:.3}, max_delta_e={}, enforce={}",
+            "Gate: min_ssim={:.3}, max_diff_pct<{:.2}%, max_delta_e={}, enforce={}",
             gate.min_ssim,
+            gate.max_diff_pct,
             gate.max_delta_e
                 .map_or_else(|| "none".to_owned(), |v| format!("{v:.2}")),
             gate.enforce

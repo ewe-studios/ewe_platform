@@ -402,33 +402,109 @@ pub(super) fn shimmer(
     }
     let prop = |key| style::value(node, utilities, key, dark);
     let reverse = (direction == DesktopDirection::RightToLeft)
-        != (prop("shimmer-direction") == Some("reverse"));
-    let spread = prop("shimmer-spread")
-        .and_then(|s| s.parse::<f32>().ok())
+        != (has_class(node, "shimmer-reverse") || prop("shimmer-direction") == Some("reverse"));
+    let duration_ms = node
+        .classes()
+        .split_ascii_whitespace()
+        .find_map(|token| token.strip_prefix("shimmer-duration-ms-")?.parse::<u64>().ok())
+        .or_else(|| prop("shimmer-duration-ms").and_then(|s| s.parse::<u64>().ok()))
+        .filter(|ms| *ms > 0)
+        .unwrap_or(950);
+    let spread_px = node
+        .classes()
+        .split_ascii_whitespace()
+        .find_map(|token| token.strip_prefix("shimmer-spread-px-")?.parse::<f32>().ok())
+        .or_else(|| prop("shimmer-spread-px").and_then(|s| s.parse::<f32>().ok()))
+        .filter(|px| *px > 0.0);
+    let spread = node
+        .classes()
+        .split_ascii_whitespace()
+        .find_map(|token| {
+            token
+                .strip_prefix("shimmer-spread-rel-")?
+                .parse::<f32>()
+                .ok()
+                .map(|v| v / 1000.0)
+        })
+        .or_else(|| prop("shimmer-spread").and_then(|s| s.parse::<f32>().ok()))
         .filter(|v| (0.0..=1.0).contains(v))
         .unwrap_or(0.3);
-    let color = prop("shimmer-color")
-        .and_then(|s| gpui::Rgba::try_from(s).ok())
-        .unwrap_or_else(|| rgb(if dark { 0x0081_95d5 } else { 0x0077_99ea }));
+    let color = if has_class(node, "shimmer-color-primary") {
+        rgb(if dark { 0x00fa_fafa } else { 0x0017_1717 })
+    } else if has_class(node, "shimmer-color-success") {
+        rgb(0x0022_c55e)
+    } else {
+        prop("shimmer-color")
+            .and_then(|s| gpui::Rgba::try_from(s).ok())
+            .unwrap_or_else(|| rgb(if dark { 0x0081_95d5 } else { 0x0077_99ea }))
+    };
+    let once = has_class(node, "shimmer-once");
+    let generation = node
+        .classes()
+        .split_ascii_whitespace()
+        .find_map(|token| token.strip_prefix("shimmer-gen-")?.parse::<usize>().ok())
+        .unwrap_or(0);
+    let mut anim = Animation::new(Duration::from_millis(duration_ms));
+    if !once {
+        anim = anim.repeat();
+    }
+    let band = div()
+        .absolute()
+        .top_0()
+        .h_full()
+        .bg(linear_gradient(
+            90.,
+            linear_color_stop(color.alpha(0.), 0.),
+            linear_color_stop(color.alpha(0.45), 1.),
+        ));
+    let band = if let Some(half_px) = spread_px {
+        band.w(px(half_px * 2.0))
+    } else {
+        band.w(relative(spread))
+    };
     view.child(
-        div()
-            .absolute()
-            .top_0()
-            .h_full()
-            .w(relative(spread))
-            .bg(linear_gradient(
-                90.,
-                linear_color_stop(color.alpha(0.), 0.),
-                linear_color_stop(color.alpha(0.45), 1.),
-            ))
-            .with_animation(
-                ("foundation-shimmer", node.id() as usize),
-                Animation::new(Duration::from_millis(950)).repeat(),
-                move |sweep, progress| {
-                    let progress = if reverse { 1. - progress } else { progress };
+        band.with_animation(
+            ("foundation-shimmer", (node.id() as usize) ^ (generation << 20)),
+            anim,
+            move |sweep, progress| {
+                let progress = if reverse { 1. - progress } else { progress };
+                // Keep a sliver inside the clipped box at t = 0 so the sweep paints immediately.
+                let progress = 0.01 + 0.98 * progress;
+                if let Some(half_px) = spread_px {
+                    sweep.left(relative(progress)).ml(px(-half_px))
+                } else {
                     sweep.left(relative(progress * (1. + spread) - spread))
-                },
-            ),
+                }
+            },
+        ),
+    )
+    .into_any_element()
+}
+
+pub(super) fn skeleton(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    dark: bool,
+    reduced: bool,
+) -> AnyElement {
+    let base = rgb(if dark { 0x0027_272a } else { 0x00f5_f5f5 });
+    let view = if has_class(node, "skeleton-circle") {
+        view.rounded_full()
+    } else {
+        view.rounded(px(6.0))
+    };
+    if reduced || !has_class(node, "skeleton-pulse") {
+        return view.bg(base).into_any_element();
+    }
+    view.with_animation(
+        ("foundation-skeleton", node.id() as usize),
+        Animation::new(Duration::from_millis(2000))
+            .repeat()
+            .with_easing(gpui::ease_in_out),
+        move |shape, progress| {
+            let pulse = 1.0 - 0.5 * (1.0 - (2.0 * progress - 1.0).abs());
+            shape.bg(base.alpha(pulse))
+        },
     )
     .into_any_element()
 }

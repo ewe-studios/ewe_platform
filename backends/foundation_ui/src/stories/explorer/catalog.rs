@@ -805,11 +805,16 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Collapsible"
             | "ColorPicker"
             | "DescriptionList"
+            | "Diff"
             | "DropdownButton"
             | "Kbd"
             | "Menu"
+            | "NativeMenu"
             | "Settings"
+            | "Table"
             | "Tag"
+            | "Toolbar"
+            | "Tree"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -851,9 +856,14 @@ fn desktop_viewport_class(key: &str) -> &'static str {
             | "Collapsible"
             | "ColorPicker"
             | "DescriptionList"
+            | "Diff"
             | "DropdownButton"
             | "Menu"
+            | "NativeMenu"
             | "Settings"
+            | "Table"
+            | "Toolbar"
+            | "Tree"
     ) {
         "explorer-results explorer-detail-viewport reveal-tab-focus"
     } else {
@@ -861,16 +871,14 @@ fn desktop_viewport_class(key: &str) -> &'static str {
     }
 }
 
-fn desktop_panel_detail<const SERVER: bool>(
+fn desktop_panel_heading<const SERVER: bool>(
     panel: &panels::Panel,
     state: &Document,
     render: &Context,
     focus_back: bool,
+    title: std::borrow::Cow<'static, str>,
+    description: std::borrow::Cow<'static, str>,
 ) -> Html {
-    let title = (panel.title)(render.inner());
-    let description = desktop_description(panel, render);
-    let content = panel_content::<SERVER>(panel, state, render);
-    let related = related_story::<SERVER>(state, panel.related_story);
     let back = foundation_i18n::text!(render.inner(), "Back to components");
     let back_class = if focus_back {
         format!("explorer-detail-back explorer-desktop-detail-back {FOCUS_ON_UPDATE_CLASS}")
@@ -890,6 +898,68 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-description"
     };
+    let full_width_description = matches!(
+        panel.key,
+        "Chart"
+            | "Breadcrumb"
+            | "Carousel"
+            | "Combobox"
+            | "Command"
+            | "Checkbox"
+            | "Clipboard"
+            | "Collapsible"
+            | "ColorPicker"
+            | "DescriptionList"
+            | "Diff"
+            | "DropdownButton"
+            | "Menu"
+            | "NativeMenu"
+            | "Settings"
+            | "Table"
+            | "Toolbar"
+            | "Tree"
+    );
+    let back_class = if full_width_description {
+        format!("{back_class} breadcrumb-back")
+    } else {
+        back_class
+    };
+    let back_button = foundation_ui_runtime::html! {
+        <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
+    };
+    if full_width_description {
+        foundation_ui_runtime::html! {
+            <Stack id="panel-detail-heading" class={wide_heading} spacing="3">
+                <Stack class="breadcrumb-title-row">
+                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
+                    {back_button}
+                </Stack>
+                <Text id="panel-description" class="breadcrumb-intro">{description}</Text>
+            </Stack>
+        }
+    } else {
+        foundation_ui_runtime::html! {
+            <Stack id="panel-detail-heading" class={header_class}>
+                <Stack class="explorer-detail-header-copy">
+                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
+                    <Text id="panel-description" class={description_class}>{description}</Text>
+                </Stack>
+                {back_button}
+            </Stack>
+        }
+    }
+}
+
+fn desktop_panel_detail<const SERVER: bool>(
+    panel: &panels::Panel,
+    state: &Document,
+    render: &Context,
+    focus_back: bool,
+) -> Html {
+    let title = (panel.title)(render.inner());
+    let description = desktop_description(panel, render);
+    let content = panel_content::<SERVER>(panel, state, render);
+    let related = related_story::<SERVER>(state, panel.related_story);
     // The comparison owns its vertical scroll. Its headings and gutters need a finite viewport.
     let body = if matches!(panel.key, "Editor" | "EditorDiff") {
         foundation_ui_runtime::html! {
@@ -914,51 +984,14 @@ fn desktop_panel_detail<const SERVER: bool>(
     let chart_toolbar =
         (panel.key == "Chart").then(|| panels::chart_toolbar::<SERVER>(render.inner()));
     let status_title = title.clone();
-    let full_width_description = matches!(
-        panel.key,
-        "Chart"
-            | "Breadcrumb"
-            | "Carousel"
-            | "Combobox"
-            | "Command"
-            | "Checkbox"
-            | "Clipboard"
-            | "Collapsible"
-            | "ColorPicker"
-            | "DescriptionList"
-            | "DropdownButton"
-            | "Menu"
-            | "Settings"
+    let heading = desktop_panel_heading::<SERVER>(
+        panel,
+        state,
+        render,
+        focus_back,
+        title,
+        description,
     );
-    let back_class = if full_width_description {
-        format!("{back_class} breadcrumb-back")
-    } else {
-        back_class
-    };
-    let back_button = foundation_ui_runtime::html! {
-        <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
-    };
-    let heading = if full_width_description {
-        foundation_ui_runtime::html! {
-            <Stack id="panel-detail-heading" class={wide_heading} spacing="3">
-                <Stack class="breadcrumb-title-row">
-                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
-                    {back_button}
-                </Stack>
-                <Text id="panel-description" class="breadcrumb-intro">{description}</Text>
-            </Stack>
-        }
-    } else {
-        foundation_ui_runtime::html! {
-            <Stack id="panel-detail-heading" class={header_class}>
-                <Stack class="explorer-detail-header-copy">
-                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
-                    <Text id="panel-description" class={description_class}>{description}</Text>
-                </Stack>
-                {back_button}
-            </Stack>
-        }
-    };
     foundation_ui_runtime::html! {
         <Stack id="panel-detail-main" class="explorer-detail-main">
             {heading}
@@ -1125,10 +1158,15 @@ fn gallery_controls(key: &str) -> bool {
             | "Collapsible"
             | "ColorPicker"
             | "DescriptionList"
+            | "Diff"
             | "DropdownButton"
             | "Menu"
+            | "NativeMenu"
             | "Tag"
+            | "Table"
+            | "Toolbar"
             | "Tooltip"
+            | "Tree"
             | "Kbd"
             | "Pagination"
             | "Rating"

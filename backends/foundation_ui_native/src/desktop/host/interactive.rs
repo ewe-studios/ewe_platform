@@ -212,3 +212,47 @@ pub(super) fn fade(
         .child(overlay)
         .into_any_element()
 }
+
+pub(super) fn fade_vertical(
+    scroll: AnyElement,
+    handle: ScrollHandle,
+    height: Pixels,
+    color: Rgba,
+) -> AnyElement {
+    let overlay = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let max_y = handle.max_offset().y;
+            let offset = -handle.offset().y;
+            if max_y <= px(1.) || offset >= max_y - px(2.) {
+                return;
+            }
+            let band = height.min(bounds.size.height / 2.);
+            let edge = Bounds::new(
+                point(bounds.left(), bounds.bottom() - band),
+                gpui::size(bounds.size.width, band),
+            );
+            window.paint_quad(fill(
+                edge,
+                linear_gradient(
+                    0.,
+                    linear_color_stop(color, 0.),
+                    linear_color_stop(color.alpha(0.), 1.),
+                ),
+            ));
+        },
+    )
+    .absolute()
+    .size_full();
+    div()
+        .relative()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .min_w_0()
+        .w_full()
+        .child(scroll)
+        .child(overlay)
+        .into_any_element()
+}

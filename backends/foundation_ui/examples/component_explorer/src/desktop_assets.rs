@@ -76,6 +76,16 @@ pub fn launch_assets() -> LaunchAssets {
     )
     .with_external_link("menu-item-docs-rs", "Menu/item-docs-rs", "https://docs.rs")
     .with_external_link("checkbox-terms-link", "terms", "https://github.com")
+    .with_external_link(
+        "hover-card-api-link",
+        "HoverCard/api-link",
+        "https://github.com/longbridge/gpui-kit",
+    )
+    .with_external_link(
+        "notification-custom-link",
+        "Notification/custom-link",
+        "https://github.com/longbridge/gpui-kit",
+    )
 }
 
 /// Return the Explorer native theme, with a readable error if its manifest is invalid.

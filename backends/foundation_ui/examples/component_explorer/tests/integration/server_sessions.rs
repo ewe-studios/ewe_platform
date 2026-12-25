@@ -909,3 +909,5 @@ async fn signed_info_icon_restores_after_loading() {
 }
 
 mod checkbox;
+mod wave_a1_messages_overlays;
+mod wave_a2_feedback;

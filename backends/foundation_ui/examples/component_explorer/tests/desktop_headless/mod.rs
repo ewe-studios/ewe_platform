@@ -258,6 +258,8 @@ mod toolbar;
 mod tree;
 #[path = "../integration/panels/tree_simulated_desktop.rs"]
 mod tree_integration;
+mod wave_a1;
+mod wave_a2;
 
 use std::sync::Arc;
 

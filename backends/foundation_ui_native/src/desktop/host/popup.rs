@@ -14,7 +14,7 @@ pub(super) struct Placement {
     element: AnyElement,
     edge: Option<Anchor>,
     bounded: bool,
-    offset: Pixels,
+    offset: gpui::Point<Pixels>,
     menu: Option<MenuAnchor>,
 }
 
@@ -31,22 +31,34 @@ impl Placement {
         origin: Option<&super::menu_input::Origin>,
     ) -> Self {
         let edge = edge(node);
+        let gap = node
+            .classes()
+            .split_whitespace()
+            .find_map(|class| {
+                class
+                    .strip_prefix("popup-gap-")
+                    .and_then(super::style::points)
+            });
+        let offset = if has_class(node, "popup-dropdown") {
+            point(px(0.), gap.unwrap_or(px(6.)))
+        } else if has_class(node, "hover-card") {
+            let gap = gap.unwrap_or(px(4.));
+            match edge {
+                Some(Anchor::BottomLeft | Anchor::BottomCenter | Anchor::BottomRight) => {
+                    point(px(0.), -gap)
+                }
+                Some(Anchor::LeftCenter) => point(-gap, px(0.)),
+                Some(Anchor::RightCenter) => point(gap, px(0.)),
+                _ => point(px(0.), gap),
+            }
+        } else {
+            point(px(0.), px(0.))
+        };
         Self {
             element,
             edge,
             bounded: has_class(node, "popup-bounded"),
-            offset: if has_class(node, "popup-dropdown") {
-                node.classes()
-                    .split_whitespace()
-                    .find_map(|class| {
-                        class
-                            .strip_prefix("popup-gap-")
-                            .and_then(super::style::points)
-                    })
-                    .unwrap_or(px(6.))
-            } else {
-                px(0.)
-            },
+            offset,
             menu: if has_class(node, "menu-branch") || has_class(node, "app-menu-subpopup") {
                 Some(MenuAnchor::Branch)
             } else if has_class(node, "menu-root") || has_class(node, "app-menu-popup") {
@@ -288,7 +300,7 @@ impl Element for PopupTrigger {
                 None => anchored()
                     .anchor(popup_edge)
                     .attach(bounds, trigger_edge)
-                    .offset(point(px(0.), popup.offset)),
+                    .offset(popup.offset),
             };
             let mut element = attachment
                 .snap_to_window_with_margin(Edges::all(px(8.)))

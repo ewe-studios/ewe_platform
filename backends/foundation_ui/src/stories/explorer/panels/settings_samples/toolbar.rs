@@ -119,7 +119,7 @@ impl Gallery {
                         {default_bar}
                     </Stack>
                 </Stack>
-                <Stack class="kit-combo-section" spacing="0">
+                <Stack class="kit-combo-section toolbar-mixed-section" spacing="0">
                     <Text id="toolbar-mixed-heading" class="kit-combo-heading">{"Mixed controls"}</Text>
                     <Text id="toolbar-mixed-description" class="kit-combo-description">
                         {"Select and Combobox inherit the same density while preserving their own popup behavior."}

@@ -436,9 +436,9 @@ impl Gallery {
         )
         .with_selected(!self.doc.split)
         .with_utility_classes(if self.doc.split {
-            "toolbar-picker-trigger toolbar-item-small joined-left"
+            "toolbar-picker-trigger toolbar-item-small joined-left selected-face"
         } else {
-            "toolbar-picker-trigger toolbar-item-small joined-left color-fill-f5f5f5FF-262626FF"
+            "toolbar-picker-trigger toolbar-item-small joined-left selected-face color-fill-f5f5f5FF-262626FF"
         })
         .render(true);
 
@@ -449,9 +449,9 @@ impl Gallery {
         )
         .with_selected(self.doc.split)
         .with_utility_classes(if self.doc.split {
-            "toolbar-picker-trigger toolbar-item-small joined-right color-fill-f5f5f5FF-262626FF"
+            "toolbar-picker-trigger toolbar-item-small joined-right selected-face color-fill-f5f5f5FF-262626FF"
         } else {
-            "toolbar-picker-trigger toolbar-item-small joined-right"
+            "toolbar-picker-trigger toolbar-item-small joined-right selected-face"
         })
         .render(true);
 

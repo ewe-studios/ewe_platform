@@ -3,6 +3,10 @@
 use std::{fs, path::Path};
 
 use derive_more::{Display, Error};
+use foundation_inspect::images::{
+    crop_clamped, delta_e, resize_auto, rgb_to_lab, ssim, to_gray, ImageLimits,
+    RgbaImage as InspectRgba,
+};
 use image::{GenericImage as _, ImageFormat, Rgba, RgbaImage};
 
 const SIDE_BY_SIDE_DIVIDER_WIDTH: u32 = 2;
@@ -122,7 +126,7 @@ pub fn compare_png_regions(
 ) -> Result<VisualComparison, VisualCompareError> {
     let reference = load_and_crop(reference_path, reference_crop, "reference")?;
     let actual = load_and_crop(actual_path, actual_crop, "actual")?;
-    Ok(compute_visual_comparison(&reference, &actual))
+    compute_visual_comparison(&reference, &actual)
 }
 
 /// Write a 3-panel comparison (`Reference | Actual | Diff Heatmap`) and return pixel metrics.
@@ -138,11 +142,11 @@ pub fn save_comparison_triptych_png(
 ) -> Result<VisualComparison, VisualCompareError> {
     let reference = load_and_crop(reference_path, reference_crop, "reference")?;
     let actual = load_and_crop(actual_path, actual_crop, "actual")?;
-    let report = compute_visual_comparison(&reference, &actual);
+    let report = compute_visual_comparison(&reference, &actual)?;
 
     let ref_w = reference.width();
     let ref_h = reference.height();
-    let aligned = align_to_width(&actual, ref_w);
+    let aligned = align_to_width(&actual, ref_w)?;
     let aligned_h = aligned.height();
     let common_h = ref_h.min(aligned_h);
     let diff = build_diff_heatmap(&reference, &aligned, ref_w, common_h);
@@ -252,7 +256,7 @@ pub fn save_motion_strip_with_reference_png(
     for path in frame_paths {
         let frame = load_and_crop(path, frame_crop, "motion frame")?;
         panels.push(match target_width {
-            Some(width) => align_to_width(&frame, width),
+            Some(width) => align_to_width(&frame, width)?,
             None => frame,
         });
     }
@@ -302,6 +306,25 @@ pub(crate) fn save_rgba_png(image: &RgbaImage, path: &Path) -> Result<(), Visual
     })
 }
 
+fn to_inspect_rgba(image: &RgbaImage) -> Result<InspectRgba, VisualCompareError> {
+    InspectRgba::from_rgba(
+        image.width(),
+        image.height(),
+        image.as_raw().clone(),
+        &ImageLimits::default(),
+    )
+    .map_err(|error| VisualCompareError::new(format!("Invalid RGBA buffer: {error}")))
+}
+
+fn from_inspect_rgba(image: InspectRgba) -> Result<RgbaImage, VisualCompareError> {
+    RgbaImage::from_raw(image.width, image.height, image.pixels).ok_or_else(|| {
+        VisualCompareError::new(format!(
+            "Cannot build RGBA image from {}x{} buffer",
+            image.width, image.height
+        ))
+    })
+}
+
 fn load_and_crop(
     path: &Path,
     crop: Option<VisualCropRect>,
@@ -330,7 +353,19 @@ fn load_and_crop(
             path.display()
         )));
     }
-    Ok(image::imageops::crop_imm(&image, x, y, w, h).to_image())
+    let inspect_img = to_inspect_rgba(&image)?;
+    let cropped = crop_clamped(
+        &inspect_img,
+        f64::from(x),
+        f64::from(y),
+        f64::from(w),
+        f64::from(h),
+        &ImageLimits::default(),
+    )
+    .map_err(|error| {
+        VisualCompareError::new(format!("Cannot crop {label} {}: {error}", path.display()))
+    })?;
+    from_inspect_rgba(cropped)
 }
 
 #[allow(
@@ -338,20 +373,18 @@ fn load_and_crop(
     clippy::cast_sign_loss,
     reason = "Positive non-zero dimensions scale cleanly to target width"
 )]
-fn align_to_width(image: &RgbaImage, target_width: u32) -> RgbaImage {
+fn align_to_width(image: &RgbaImage, target_width: u32) -> Result<RgbaImage, VisualCompareError> {
     if image.width() == target_width {
-        return image.clone();
+        return Ok(image.clone());
     }
     let scaled_h = (f64::from(image.height()) * f64::from(target_width)
         / f64::from(image.width().max(1)))
     .round()
     .max(1.0) as u32;
-    image::imageops::resize(
-        image,
-        target_width,
-        scaled_h,
-        image::imageops::FilterType::Triangle,
-    )
+    let inspect_img = to_inspect_rgba(image)?;
+    let (resized, _) = resize_auto(&inspect_img, target_width, scaled_h, &ImageLimits::default())
+        .map_err(|error| VisualCompareError::new(format!("Cannot resize image: {error}")))?;
+    from_inspect_rgba(resized)
 }
 
 fn draw_vertical_divider(canvas: &mut RgbaImage, x: u32, height: u32) {
@@ -364,7 +397,10 @@ fn draw_vertical_divider(canvas: &mut RgbaImage, x: u32, height: u32) {
     }
 }
 
-fn compute_visual_comparison(reference: &RgbaImage, actual: &RgbaImage) -> VisualComparison {
+fn compute_visual_comparison(
+    reference: &RgbaImage,
+    actual: &RgbaImage,
+) -> Result<VisualComparison, VisualCompareError> {
     let non_blank = actual
         .pixels()
         .next()
@@ -375,7 +411,7 @@ fn compute_visual_comparison(reference: &RgbaImage, actual: &RgbaImage) -> Visua
     let act_w = actual.width();
     let act_h = actual.height();
 
-    let aligned = align_to_width(actual, ref_w);
+    let aligned = align_to_width(actual, ref_w)?;
     let common_w = ref_w;
     let common_h = ref_h.min(aligned.height());
 
@@ -422,9 +458,9 @@ fn compute_visual_comparison(reference: &RgbaImage, actual: &RgbaImage) -> Visua
         (mean_rgb, total_delta_e / count_f, diff_pct)
     };
 
-    let ssim = compute_luminance_ssim(reference, &aligned, common_w, common_h);
+    let ssim_score = compute_luminance_ssim(reference, &aligned, common_w, common_h)?;
 
-    VisualComparison {
+    Ok(VisualComparison {
         reference_width: ref_w,
         reference_height: ref_h,
         actual_width: act_w,
@@ -432,11 +468,11 @@ fn compute_visual_comparison(reference: &RgbaImage, actual: &RgbaImage) -> Visua
         compared_width: common_w,
         compared_height: common_h,
         non_blank,
-        ssim,
+        ssim: ssim_score,
         mean_delta_e,
         mean_rgb_diff,
         differing_pixel_percent,
-    }
+    })
 }
 
 fn build_diff_heatmap(
@@ -480,109 +516,36 @@ fn compute_luminance_ssim(
     actual: &RgbaImage,
     width: u32,
     height: u32,
-) -> f64 {
+) -> Result<f64, VisualCompareError> {
     if width < 8 || height < 8 {
-        return 0.0;
+        return Ok(0.0);
     }
-    let window = 8_u32;
-    let step = 4_u32;
-    let c1 = (0.01_f64 * 255.0).powi(2);
-    let c2 = (0.03_f64 * 255.0).powi(2);
-    let n = f64::from(window * window);
-
-    let mut total_ssim = 0.0_f64;
-    let mut windows = 0_u64;
-
-    let mut y0 = 0;
-    while y0 + window <= height {
-        let mut x0 = 0;
-        while x0 + window <= width {
-            let mut ref_sum = 0.0_f64;
-            let mut act_sum = 0.0_f64;
-            let mut ref_sq_sum = 0.0_f64;
-            let mut act_sq_sum = 0.0_f64;
-            let mut cross_sum = 0.0_f64;
-
-            for dy in 0..window {
-                for dx in 0..window {
-                    let ref_px = reference.get_pixel(x0 + dx, y0 + dy).0;
-                    let act_px = actual.get_pixel(x0 + dx, y0 + dy).0;
-                    let left_luma = 0.299 * f64::from(ref_px[0])
-                        + 0.587 * f64::from(ref_px[1])
-                        + 0.114 * f64::from(ref_px[2]);
-                    let right_luma = 0.299 * f64::from(act_px[0])
-                        + 0.587 * f64::from(act_px[1])
-                        + 0.114 * f64::from(act_px[2]);
-                    ref_sum += left_luma;
-                    act_sum += right_luma;
-                    ref_sq_sum += left_luma * left_luma;
-                    act_sq_sum += right_luma * right_luma;
-                    cross_sum += left_luma * right_luma;
-                }
-            }
-
-            let mean_ref = ref_sum / n;
-            let mean_act = act_sum / n;
-            let var_ref = (ref_sq_sum / n - mean_ref * mean_ref).max(0.0);
-            let var_act = (act_sq_sum / n - mean_act * mean_act).max(0.0);
-            let cov = cross_sum / n - mean_ref * mean_act;
-
-            let num = (2.0 * mean_ref * mean_act + c1) * (2.0 * cov + c2);
-            let den = (mean_ref * mean_ref + mean_act * mean_act + c1) * (var_ref + var_act + c2);
-            total_ssim += num / den;
-            windows += 1;
-            x0 += step;
-        }
-        y0 += step;
-    }
-
-    if windows == 0 {
-        0.0
-    } else {
-        #[allow(
-            clippy::cast_precision_loss,
-            reason = "Window count fits within 53-bit f64 mantissa"
-        )]
-        let denom = windows as f64;
-        total_ssim / denom
-    }
+    let limits = ImageLimits::default();
+    let ref_crop = crop_clamped(
+        &to_inspect_rgba(reference)?,
+        0.0,
+        0.0,
+        f64::from(width),
+        f64::from(height),
+        &limits,
+    )
+    .map_err(|error| {
+        VisualCompareError::new(format!("Cannot crop reference for SSIM: {error}"))
+    })?;
+    let act_crop = crop_clamped(
+        &to_inspect_rgba(actual)?,
+        0.0,
+        0.0,
+        f64::from(width),
+        f64::from(height),
+        &limits,
+    )
+    .map_err(|error| VisualCompareError::new(format!("Cannot crop actual for SSIM: {error}")))?;
+    Ok(ssim(&to_gray(&ref_crop), &to_gray(&act_crop), 8))
 }
 
 fn rgb_delta_e(left: [u8; 4], right: [u8; 4]) -> f64 {
-    let (l1, a1, b1) = srgb_to_lab(left[0], left[1], left[2]);
-    let (l2, a2, b2) = srgb_to_lab(right[0], right[1], right[2]);
-    let dl = l1 - l2;
-    let da = a1 - a2;
-    let db = b1 - b2;
-    (dl * dl + da * da + db * db).sqrt()
-}
-
-fn srgb_to_lab(red: u8, green: u8, blue: u8) -> (f64, f64, f64) {
-    fn linearize(channel: u8) -> f64 {
-        let c = f64::from(channel) / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    }
-    fn f_lab(t: f64) -> f64 {
-        if t > 0.008_856 {
-            t.cbrt()
-        } else {
-            7.787 * t + 16.0 / 116.0
-        }
-    }
-    let rl = linearize(red);
-    let gl = linearize(green);
-    let bl = linearize(blue);
-
-    let cie_x = (0.412_456_4 * rl + 0.357_576_1 * gl + 0.180_437_5 * bl) / 0.950_47;
-    let cie_y = 0.212_672_9 * rl + 0.715_152_2 * gl + 0.072_175_0 * bl;
-    let cie_z = (0.019_333_9 * rl + 0.119_192_0 * gl + 0.950_304_1 * bl) / 1.088_83;
-
-    let fx = f_lab(cie_x);
-    let fy = f_lab(cie_y);
-    let fz = f_lab(cie_z);
-    (116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
+    let lab1 = rgb_to_lab(f64::from(left[0]), f64::from(left[1]), f64::from(left[2]));
+    let lab2 = rgb_to_lab(f64::from(right[0]), f64::from(right[1]), f64::from(right[2]));
+    delta_e(lab1, lab2)
 }

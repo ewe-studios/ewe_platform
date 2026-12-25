@@ -497,9 +497,9 @@ impl Gallery {
 
     fn rail_classes(selected: bool, depth_1: bool) -> &'static str {
         match (selected, depth_1) {
-            (true, true) => "settings-rail-item settings-rail-item-selected selected-face co-depth-1",
+            (true, true) => "settings-rail-item settings-rail-item-selected selected-face settings-rail-depth-1",
             (true, false) => "settings-rail-item settings-rail-item-selected selected-face",
-            (false, true) => "settings-rail-item co-depth-1",
+            (false, true) => "settings-rail-item settings-rail-depth-1",
             (false, false) => "settings-rail-item",
         }
     }
@@ -822,7 +822,7 @@ impl Gallery {
             ));
         }
         if ItemId::GroupVariant.matches(needle) {
-            let select = select_control::<SERVER>("settings-group-variant", &GROUP_VARIANTS, 108);
+            let select = select_control::<SERVER>("settings-group-variant", &GROUP_VARIANTS, 84);
             rows.push(Self::row(
                 "settings-row-group-variant",
                 "Group Variant",
@@ -833,7 +833,7 @@ impl Gallery {
             ));
         }
         if ItemId::GroupSize.matches(needle) {
-            let select = select_control::<SERVER>("settings-group-size", &GROUP_SIZES, 108);
+            let select = select_control::<SERVER>("settings-group-size", &GROUP_SIZES, 88);
             rows.push(Self::row(
                 "settings-row-group-size",
                 "Group Size",
@@ -866,7 +866,7 @@ impl Gallery {
         let locked = self.has(FLAG_LOCKED);
         let mut rows = Vec::new();
         if ItemId::FontFamily.matches(needle) {
-            let select = select_control::<SERVER>("settings-font-family", &FONT_FAMILIES, 150);
+            let select = select_control::<SERVER>("settings-font-family", &FONT_FAMILIES, 78);
             rows.push(Self::row(
                 "settings-row-font-family",
                 "Font Family",

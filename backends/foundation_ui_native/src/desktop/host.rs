@@ -57,6 +57,7 @@ mod search;
 mod selectable_text;
 mod slider;
 mod tabs_focus;
+mod toast_stack;
 mod viewport;
 
 use super::{
@@ -765,6 +766,8 @@ struct Surface {
     popups: BTreeMap<String, Vec<u32>>,
     menu_panes: std::cell::RefCell<BTreeMap<u32, AnyElement>>,
     toasts: std::cell::RefCell<Vec<AnyElement>>,
+    toast_stacks: std::cell::RefCell<Vec<AnyElement>>,
+    toast_state: toast_stack::State,
     overlay_input: overlay_input::State,
     app_menu_bar: app_menu_bar::State,
     context_origin: Option<menu_input::Origin>,
@@ -831,7 +834,9 @@ struct Surface {
     viewport_anchors: Vec<viewport::Anchor>,
     viewport_restore: BTreeMap<u32, viewport::Restore>,
     viewport_jumps: BTreeMap<String, usize>,
+    viewport_scroll_jumps: BTreeMap<String, String>,
     viewport_requests: BTreeMap<u32, foundation_ui::shared::rows::VirtualListViewport>,
+    viewport_tail_requests: BTreeMap<u32, bool>,
     carousel_tracks: carousel_track::Tracks,
     carousel_swipe: Option<carousel_input::Swipe>,
     slider_drag: Option<(ButtonFocusKey, SliderDrag)>,
@@ -865,6 +870,8 @@ impl Surface {
             popups: view.popup_index(),
             menu_panes: std::cell::RefCell::default(),
             toasts: std::cell::RefCell::default(),
+            toast_stacks: std::cell::RefCell::default(),
+            toast_state: toast_stack::State::default(),
             overlay_input: overlay_input::State::default(),
             app_menu_bar: app_menu_bar::State::default(),
             context_origin: None,
@@ -932,7 +939,9 @@ impl Surface {
             viewport_anchors: Vec::new(),
             viewport_restore: BTreeMap::new(),
             viewport_jumps: BTreeMap::new(),
+            viewport_scroll_jumps: BTreeMap::new(),
             viewport_requests: BTreeMap::new(),
+            viewport_tail_requests: BTreeMap::new(),
             carousel_tracks: carousel_track::Tracks::default(),
             carousel_swipe: None,
             slider_drag: None,
@@ -1222,6 +1231,33 @@ impl Surface {
             );
             if self.pending {
                 self.viewport_requests.insert(id, range);
+            }
+        }
+    }
+
+    fn scroll_tail_state(
+        &mut self,
+        id: u32,
+        scrolled_up: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pending || self.viewport_tail_requests.get(&id) == Some(&scrolled_up) {
+            return;
+        }
+        let Some(node) = find_node_id(self.view.root(), id) else {
+            return;
+        };
+        if let Some(action) = node.viewport_action() {
+            let value = if scrolled_up { "up" } else { "tail" };
+            self.activate(
+                action.to_owned(),
+                node.viewport_event(value.to_owned()),
+                window,
+                cx,
+            );
+            if self.pending {
+                self.viewport_tail_requests.insert(id, scrolled_up);
             }
         }
     }
@@ -1742,9 +1778,7 @@ impl Surface {
         let routes_before =
             route_history::RouteHistory::capture(self.view.root(), &self.scroll_handles);
         let tabs_before = self.tabs_focus.capture(self.view.root(), focused);
-        let focused_control = replaces_surface
-            .then_some(focused)
-            .flatten()
+        let focused_control = focused
             .and_then(|id| find_node_id(self.view.root(), id))
             .and_then(|node| {
                 Some((
@@ -1793,23 +1827,22 @@ impl Surface {
             .take()
             .filter(|preview| color_input::valid(preview, self.view.root()));
         self.retain_editor_drafts();
-        if replaces_surface {
-            self.regions.clear();
-            let focused_control =
-                focused_control.and_then(|(old_id, name, kind, old_value, scope)| {
-                    let node = tabs_focus::retained_control(self.view.root(), &name)?;
-                    if node.kind() != kind
-                        || route_history::scope_for(self.view.root(), node.id()) != scope.as_deref()
-                    {
-                        return None;
-                    }
-                    if node.is_text_field() {
-                        let id = node.id();
-                        if id != old_id {
-                            if let Some(handle) = self.focus.remove(&old_id) {
-                                self.focus.insert(id, handle);
-                            }
+        let retained_focus =
+            focused_control.and_then(|(old_id, name, kind, old_value, scope)| {
+                let node = tabs_focus::retained_control(self.view.root(), &name)?;
+                if node.kind() != kind
+                    || route_history::scope_for(self.view.root(), node.id()) != scope.as_deref()
+                {
+                    return None;
+                }
+                if node.is_text_field() {
+                    let id = node.id();
+                    if id != old_id {
+                        if let Some(handle) = self.focus.remove(&old_id) {
+                            self.focus.insert(id, handle);
                         }
+                    }
+                    if id != old_id || replaces_surface {
                         let draft = self.inputs.remove(&old_id);
                         self.inputs.remove(&id);
                         if old_value.as_deref() == node.value() {
@@ -1818,10 +1851,13 @@ impl Surface {
                             }
                         }
                     }
-                    Some(ButtonFocusKey::from(node))
-                });
+                }
+                Some(ButtonFocusKey::from(node))
+            });
+        if replaces_surface {
+            self.regions.clear();
             self.button_focus
-                .retain(|key, _| Some(key) == focused_control.as_ref());
+                .retain(|key, _| Some(key) == retained_focus.as_ref());
         } else {
             self.regions.retain(|name, region| {
                 self.view
@@ -2016,6 +2052,11 @@ impl Render for Surface {
             &mut self.viewport_jumps,
             &mut self.viewport_restore,
         );
+        viewport::resolve_scroll_jumps(
+            self.view.root(),
+            &mut self.viewport_scroll_jumps,
+            &mut self.viewport_restore,
+        );
         let mut scrolls = BTreeSet::new();
         collect_scroll_ids(
             self.view.root(),
@@ -2025,6 +2066,8 @@ impl Render for Surface {
         );
         self.scroll_handles.retain(|id, _| scrolls.contains(id));
         self.viewport_requests.retain(|id, _| scrolls.contains(id));
+        self.viewport_tail_requests
+            .retain(|id, _| scrolls.contains(id));
         self.revealed_rows.retain(|id, _| scrolls.contains(id));
         self.reveal = tabs_focus::Reveal::default();
         for id in scrolls {
@@ -2108,7 +2151,7 @@ impl Render for Surface {
                 .or_insert_with(|| cx.focus_handle().tab_stop(true));
         }
         let layer_target = self.layer_focus(viewport, window, cx);
-        let focused = self.focus_origin.take().or(focused);
+        let focused = focused.or_else(|| self.focus_origin.take());
         let modal_target = self
             .modal_focus
             .update_with_controls(&self.view, focused, |node| {
@@ -2190,12 +2233,21 @@ impl Render for Surface {
             .and_then(DesktopNode::name);
         self.time_entry.keep_partial_for(focused_name);
         self.overlay_input.update_focus(overlay_focus);
+        self.toast_state
+            .reconcile(self.view.root(), self.focused_draft, window, cx);
         menu_input::prepare(self, viewport, cx);
-        let modal = self
+        let top_modal = self.modal_focus.current();
+        let modals: Vec<_> = self
             .modal_focus
-            .current()
-            .and_then(|id| match_node_direction(self.view.root(), id, DesktopDirection::default()))
-            .map(|(node, direction)| render_modal(node, self, viewport, direction, cx));
+            .stack()
+            .filter_map(|id| {
+                match_node_direction(self.view.root(), id, DesktopDirection::default()).map(
+                    |(node, direction)| {
+                        render_modal(node, self, viewport, direction, top_modal == Some(id), cx)
+                    },
+                )
+            })
+            .collect();
         div()
             .id("foundation-desktop-surface")
             .relative()
@@ -2288,8 +2340,9 @@ impl Render for Surface {
                 DesktopDirection::default(),
                 cx,
             ))
-            .children(modal)
+            .children(modals)
             .children(render_toasts(self.toasts.take()))
+            .children(self.toast_stacks.take())
             .children(self.error.as_deref().map(render_error))
     }
 }
@@ -2372,13 +2425,49 @@ fn render_toasts(list: Vec<AnyElement>) -> Option<AnyElement> {
     })
 }
 
-fn render_modal(
+fn modal_edge_alignment(
+    layer: Stateful<Div>,
+    node: &DesktopNode,
+    direction: DesktopDirection,
+    top: Option<gpui::Pixels>,
+) -> Stateful<Div> {
+    let edge = node.classes().split_ascii_whitespace().find(|class| {
+        matches!(
+            *class,
+            "sheet-start"
+                | "sheet-end"
+                | "sheet-top"
+                | "sheet-left"
+                | "sheet-right"
+                | "sheet-bottom"
+        )
+    });
+    match (edge, direction, top) {
+        (Some("sheet-top"), _, _) => layer.items_start().justify_center(),
+        (Some("sheet-bottom"), _, _) => layer.items_end().justify_center(),
+        (Some("sheet-left"), _, _)
+        | (Some("sheet-start"), DesktopDirection::LeftToRight, _)
+        | (Some("sheet-end"), DesktopDirection::RightToLeft, _) => {
+            layer.items_center().justify_start()
+        }
+        (Some("sheet-right"), _, _)
+        | (Some("sheet-end"), DesktopDirection::LeftToRight, _)
+        | (Some("sheet-start"), DesktopDirection::RightToLeft, _) => {
+            layer.items_center().justify_end()
+        }
+        (_, _, Some(offset)) => layer.pt(offset).items_start().justify_center(),
+        _ => layer.items_center().justify_center(),
+    }
+}
+
+fn modal_card(
     node: &DesktopNode,
     surface: &Surface,
     viewport: style::Viewport,
     direction: DesktopDirection,
+    is_top: bool,
     cx: &Context<Surface>,
-) -> AnyElement {
+) -> Stateful<Div> {
     let role = if node
         .classes()
         .split_ascii_whitespace()
@@ -2415,9 +2504,14 @@ fn render_modal(
     )
     .flex()
     .flex_col()
-    .role(role);
-    if let Some(handle) = &surface.modal_handle {
-        card = card.track_focus(handle);
+    .role(role)
+    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+        cx.stop_propagation();
+    });
+    if is_top {
+        if let Some(handle) = &surface.modal_handle {
+            card = card.track_focus(handle);
+        }
     }
     if let Some(name) = node.name() {
         card = card.accessibility_id(name.to_owned());
@@ -2425,15 +2519,30 @@ fn render_modal(
     if let Some(label) = node.label() {
         card = card.aria_label(label.to_owned());
     }
-    let card = card.children(
+    card.children(
         node.children()
             .iter()
             .filter_map(|child| element(child, surface, viewport, direction, cx)),
-    );
+    )
+}
+
+fn render_modal(
+    node: &DesktopNode,
+    surface: &Surface,
+    viewport: style::Viewport,
+    direction: DesktopDirection,
+    is_top: bool,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let card = modal_card(node, surface, viewport, direction, is_top, cx);
     let property = |key| style::value(node, &surface.utilities, key, viewport.dark);
-    let overlay = property("modal-overlay")
-        .and_then(|v| Rgba::try_from(v).ok())
-        .unwrap_or_else(|| gpui::rgba(0x261A_3161));
+    let overlay = if super::keyboard::has_class(node, "sheet-no-overlay") {
+        gpui::transparent_black().into()
+    } else {
+        property("modal-overlay")
+            .and_then(|v| Rgba::try_from(v).ok())
+            .unwrap_or_else(|| gpui::rgba(0x261A_3161))
+    };
     let margin = property("modal-margin")
         .and_then(style::points)
         .unwrap_or_default();
@@ -2441,7 +2550,7 @@ fn render_modal(
         .and_then(|value| value.parse::<f32>().ok())
         .filter(|v| (0.0..1.0).contains(v))
         .map(|v| px(viewport.height * v).max(margin));
-    let layer = div()
+    let mut layer = div()
         .id(("desktop-modal-layer", node.id() as usize))
         .absolute()
         .top_0()
@@ -2451,23 +2560,18 @@ fn render_modal(
         .occlude()
         .bg(overlay)
         .p(margin);
-    let edge = node
-        .classes()
-        .split_ascii_whitespace()
-        .find(|class| matches!(*class, "sheet-start" | "sheet-end" | "sheet-bottom"));
-    let layer = match (edge, direction, top) {
-        (Some("sheet-bottom"), _, _) => layer.items_end().justify_center(),
-        (Some("sheet-start"), DesktopDirection::LeftToRight, _)
-        | (Some("sheet-end"), DesktopDirection::RightToLeft, _) => {
-            layer.items_center().justify_start()
-        }
-        (Some("sheet-end"), DesktopDirection::LeftToRight, _)
-        | (Some("sheet-start"), DesktopDirection::RightToLeft, _) => {
-            layer.items_center().justify_end()
-        }
-        (_, _, Some(offset)) => layer.pt(offset).items_start().justify_center(),
-        _ => layer.items_center().justify_center(),
-    };
+    if is_top
+        && super::keyboard::has_class(node, "sheet-overlay-closable")
+        && !super::keyboard::has_class(node, "sheet-overlay-locked")
+    {
+        layer = layer.on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(|surface, _, window, cx| {
+                surface.cancel_modal(window, cx);
+            }),
+        );
+    }
+    let layer = modal_edge_alignment(layer, node, direction, top);
     let card = if property("modal-margin").is_some() || top.is_some() {
         card.max_w((px(viewport.width) - margin * 2.).max(px(0.)))
             .max_h((px(viewport.height) - top.unwrap_or(margin) - margin).max(px(0.)))
@@ -2486,7 +2590,23 @@ fn element(
     inherited_direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
-    if node.popup_anchor().is_some() || !surface.clipboard.shown(node) {
+    if node.popup_anchor().is_some()
+        || !surface.clipboard.shown(node)
+        || super::keyboard::has_class(node, "toast-expire")
+    {
+        return None;
+    }
+    if super::keyboard::has_class(node, "notification-stack") {
+        if let Some(stack) = toast_stack::render_stack(
+            node,
+            surface,
+            viewport,
+            inherited_direction,
+            surface.focused_draft,
+            cx,
+        ) {
+            surface.toast_stacks.borrow_mut().push(stack);
+        }
         return None;
     }
     let trigger = if let Some(reveal) = surface.disclosures.body(node) {
@@ -2523,59 +2643,79 @@ fn element(
     let direction = node.direction().unwrap_or(inherited_direction);
     let popups = popup_ids
         .iter()
-        .filter_map(|id| {
-            let popup = find_node_id(surface.view.root(), *id)?;
-            if overlay_input::is_local(popup) && !surface.overlay_input.shows(anchor) {
-                return None;
-            }
-            let content = if menu_input::pane(popup) {
-                surface.menu_panes.borrow_mut().remove(id)?
-            } else {
-                element_content(popup, surface, viewport, direction, cx)?
-            };
-            let bg = if viewport.dark {
-                gpui::rgb(0x0018_181B)
-            } else {
-                gpui::rgb(0x00FF_FFFF)
-            };
-            let overlay = div()
-                .id(("foundation-popup", popup.id() as usize))
-                .occlude()
-                .bg(bg)
-                .rounded_md()
-                .border_1()
-                .border_color(if viewport.dark {
-                    gpui::rgb(0x0027_272A)
-                } else {
-                    gpui::rgb(0x0077_6985)
-                })
-                .p_2()
-                .child(content);
-            let overlay = if super::keyboard::has_class(popup, "popup-primary") {
-                overlay
-                    .bg(gpui::rgb(0x003B_53D1))
-                    .text_color(gpui::white())
-                    .rounded(gpui::rems(0.1875))
-                    .shadow_2xl()
-            } else {
-                overlay
-            };
-            let overlay = overlay_input::pane(overlay, popup, cx);
-            let overlay = if super::keyboard::has_class(popup, "popup-dropdown") {
-                popup::dropdown(overlay, popup, viewport.dark)
-            } else {
-                overlay.into_any_element()
-            };
-            #[cfg(feature = "desktop-headless-tests")]
-            let overlay = headless::measure(surface, popup, overlay);
-            Some(popup::Placement::new(
-                popup,
-                overlay,
-                surface.context_origin.as_ref(),
-            ))
-        })
+        .filter_map(|id| popup_placement(*id, anchor, surface, viewport, direction, cx))
         .collect();
     Some(popup::attach(trigger, popups, direction))
+}
+
+fn popup_placement(
+    id: u32,
+    anchor: &str,
+    surface: &Surface,
+    viewport: style::Viewport,
+    direction: DesktopDirection,
+    cx: &Context<Surface>,
+) -> Option<popup::Placement> {
+    let popup = find_node_id(surface.view.root(), id)?;
+    if overlay_input::is_local(popup) && !surface.overlay_input.shows(anchor) {
+        return None;
+    }
+    let content = if menu_input::pane(popup) {
+        surface.menu_panes.borrow_mut().remove(&id)?
+    } else {
+        element_content(popup, surface, viewport, direction, cx)?
+    };
+    let bg = if viewport.dark {
+        gpui::rgb(0x0018_181B)
+    } else {
+        gpui::rgb(0x00FF_FFFF)
+    };
+    let overlay = div()
+        .id(("foundation-popup", popup.id() as usize))
+        .occlude()
+        .bg(bg)
+        .rounded_md()
+        .border_1()
+        .border_color(if viewport.dark {
+            gpui::rgb(0x0027_272A)
+        } else {
+            gpui::rgb(0x0077_6985)
+        })
+        .p_2()
+        .child(content);
+    let overlay = if super::keyboard::has_class(popup, "popup-primary") {
+        overlay
+            .bg(gpui::rgb(0x003B_53D1))
+            .text_color(gpui::white())
+            .rounded(gpui::rems(0.1875))
+            .shadow_2xl()
+    } else if super::keyboard::has_class(popup, "hover-card") {
+        overlay
+            .rounded_lg()
+            .border_color(if viewport.dark {
+                gpui::rgb(0x0027_272A)
+            } else {
+                gpui::rgb(0x00E5_E5E5)
+            })
+            .p_3()
+            .shadow_md()
+            .overflow_hidden()
+    } else {
+        overlay
+    };
+    let overlay = overlay_input::pane(overlay, popup, cx);
+    let overlay = if super::keyboard::has_class(popup, "popup-dropdown") {
+        popup::dropdown(overlay, popup, viewport.dark)
+    } else {
+        overlay.into_any_element()
+    };
+    #[cfg(feature = "desktop-headless-tests")]
+    let overlay = headless::measure(surface, popup, overlay);
+    Some(popup::Placement::new(
+        popup,
+        overlay,
+        surface.context_origin.as_ref(),
+    ))
 }
 
 #[expect(
@@ -2633,7 +2773,7 @@ fn element_content(
                 .into_any_element(),
         );
     }
-    if node.kind() == NodeKind::MODAL {
+    if node.kind() == NodeKind::MODAL || super::keyboard::has_class(node, "modal-escape-only") {
         return None;
     }
     if node.kind() == NodeKind::TOGGLE {
@@ -3708,7 +3848,10 @@ fn element_content(
             scroll.child(content)
         };
         if let Some(handle) = surface.scroll_handles.get(&node.id()) {
-            let scroll = if virtual_viewport.is_some() {
+            let isolate_vertical = virtual_viewport.is_some()
+                || style::value(node, &surface.utilities, "scroll-axis-only", viewport.dark)
+                    == Some("true");
+            let scroll = if isolate_vertical {
                 let rows = handle.clone();
                 scroll
                     .restrict_scroll_to_axis()
@@ -3727,14 +3870,21 @@ fn element_content(
                 scroll
             };
             let scroll = scroll.track_scroll(handle).into_any_element();
-            let scroll = if let Some(width) = prop("scroll-fade")
-                .and_then(style::points)
-                .filter(|_| horizontal)
-            {
+            let scroll = if let Some(width) = prop("scroll-fade").and_then(style::points) {
                 let color = prop("scroll-fade-color")
                     .and_then(|color| Rgba::try_from(color).ok())
-                    .unwrap_or_else(|| gpui::rgb(0x00ff_ffff));
-                interactive::fade(scroll, handle.clone(), width, color)
+                    .unwrap_or_else(|| {
+                        if viewport.dark {
+                            gpui::rgb(0x0017_1717)
+                        } else {
+                            gpui::rgb(0x00ff_ffff)
+                        }
+                    });
+                if horizontal {
+                    interactive::fade(scroll, handle.clone(), width, color)
+                } else {
+                    interactive::fade_vertical(scroll, handle.clone(), width, color)
+                }
             } else {
                 scroll
             };
@@ -3745,8 +3895,24 @@ fn element_content(
             };
             let restore = surface.viewport_restore.get(&node.id()).copied();
             let observe = virtual_viewport.map(|spec| (node.id(), spec, cx.entity().downgrade()));
-            if restore.is_some() || observe.is_some() {
-                return Some(viewport::track(scroll, handle.clone(), restore, observe));
+            let tail_observe = (virtual_viewport.is_none()
+                && node.preserves_viewport()
+                && node.viewport_action().is_some())
+            .then(|| {
+                (
+                    node.id(),
+                    super::keyboard::has_class(node, "scroll-scrolled-up"),
+                    cx.entity().downgrade(),
+                )
+            });
+            if restore.is_some() || observe.is_some() || tail_observe.is_some() {
+                return Some(viewport::track(
+                    scroll,
+                    handle.clone(),
+                    restore,
+                    observe,
+                    tail_observe,
+                ));
             }
             return Some(scroll);
         }
@@ -3812,6 +3978,14 @@ fn element_content(
     }
     if let Some(region) = node.name().and_then(|name| surface.regions.get(name)) {
         return Some(view.child(region.surface.clone()).into_any_element());
+    }
+    if super::keyboard::has_class(node, "skeleton") {
+        return Some(decorations::skeleton(
+            view,
+            node,
+            viewport.dark,
+            cx.reduce_motion(),
+        ));
     }
     Some(
         view.children(surface.display_text(node).map(str::to_owned))

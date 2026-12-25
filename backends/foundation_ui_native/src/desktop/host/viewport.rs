@@ -157,6 +157,64 @@ fn collect_jumps(
     }
 }
 
+pub(super) fn resolve_scroll_jumps(
+    root: &DesktopNode,
+    previous: &mut BTreeMap<String, String>,
+    restores: &mut BTreeMap<u32, Restore>,
+) {
+    let mut next = BTreeMap::new();
+    collect_scroll_jumps(root, previous, &mut next, restores);
+    *previous = next;
+}
+
+fn collect_scroll_jumps(
+    node: &DesktopNode,
+    previous: &BTreeMap<String, String>,
+    next: &mut BTreeMap<String, String>,
+    restores: &mut BTreeMap<u32, Restore>,
+) {
+    if node.is_hidden() {
+        return;
+    }
+    if node.preserves_viewport() && node.virtual_viewport().is_none() {
+        if let Some(name) = node.name() {
+            if let Some(token) = node.classes().split_ascii_whitespace().find(|class| {
+                class.starts_with("scroll-jump-end-") || class.starts_with("scroll-jump-row-")
+            }) {
+                next.insert(name.to_owned(), token.to_owned());
+                if previous.get(name).map(String::as_str) != Some(token) {
+                    if token.starts_with("scroll-jump-end-") {
+                        restores.insert(
+                            node.id(),
+                            Restore {
+                                row: None,
+                                inset: px(-1_000_000.0),
+                                horizontal: None,
+                            },
+                        );
+                    } else if let Some(rest) = token.strip_prefix("scroll-jump-row-") {
+                        if let Some((row_str, _)) = rest.split_once('-') {
+                            if let Ok(index) = row_str.parse::<usize>() {
+                                restores.insert(
+                                    node.id(),
+                                    Restore {
+                                        row: Some(index),
+                                        inset: px(0.0),
+                                        horizontal: None,
+                                    },
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for child in node.children() {
+        collect_scroll_jumps(child, previous, next, restores);
+    }
+}
+
 fn named_viewport<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
     if node.is_hidden() {
         return None;
@@ -174,12 +232,14 @@ pub(super) fn track(
     handle: ScrollHandle,
     restore: Option<Restore>,
     observe: Option<(u32, VirtualViewport, WeakEntity<Surface>)>,
+    tail_observe: Option<(u32, bool, WeakEntity<Surface>)>,
 ) -> AnyElement {
     RestoreElement {
         element,
         handle,
         restore,
         observe,
+        tail_observe,
     }
     .into_any_element()
 }
@@ -189,6 +249,7 @@ struct RestoreElement {
     handle: ScrollHandle,
     restore: Option<Restore>,
     observe: Option<(u32, VirtualViewport, WeakEntity<Surface>)>,
+    tail_observe: Option<(u32, bool, WeakEntity<Surface>)>,
 }
 
 impl Element for RestoreElement {
@@ -276,6 +337,24 @@ impl Element for RestoreElement {
                         });
                     }
                 });
+            }
+        }
+        if let Some((id, was_scrolled_up, surface)) = &self.tail_observe {
+            if self.restore.is_none() {
+                let max_y = f32::from(self.handle.max_offset().y);
+                let offset_y = f32::from(-self.handle.offset().y);
+                let scrolled_up = max_y > 1.0 && (max_y - offset_y) > 2.0;
+                if scrolled_up != *was_scrolled_up && (max_y > 1.0 || *was_scrolled_up) {
+                    let id = *id;
+                    let surface = surface.clone();
+                    window.defer(cx, move |window, cx| {
+                        if let Some(surface) = surface.upgrade() {
+                            surface.update(cx, |surface, cx| {
+                                surface.scroll_tail_state(id, scrolled_up, window, cx);
+                            });
+                        }
+                    });
+                }
             }
         }
     }
