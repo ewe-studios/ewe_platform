@@ -49,4 +49,4 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Choose the first story with the owner. See [progress](progress.md).
+Ideate Story 1 (**Core durable promises and tasks**) with the owner. See [progress](progress.md) and [releases](RELEASE.md).

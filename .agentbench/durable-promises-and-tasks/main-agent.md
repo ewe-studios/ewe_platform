@@ -27,3 +27,7 @@ Resume durable-promises-and-tasks in Antigravity with owner takeover. Owner prov
 ## 5 · active
 
 Owner approves GOAL.md with promise, task, fence, and intent-scoped naming rules. Ask the owner to choose the first story next.
+
+## 6 · active
+
+Record six candidate stories in RELEASE.md and document attachment rules in learnings.md. Start Story 1 ideation (Core durable promises and tasks).

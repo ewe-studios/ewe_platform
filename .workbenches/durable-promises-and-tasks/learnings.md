@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | L1 | Scope of durable promises and tasks | Goal discussion | 2026-12-21 |
 | L2 | Core promise, task, fence, and naming rules | Goal discussion | 2026-12-25 |
+| L3 | Attached documents and decoupled content-addressable storage | Goal discussion | 2026-12-25 |
 
 ## L1
 
@@ -22,3 +23,12 @@ The owner settles the initial domain terms for [GOAL.md](GOAL.md):
 - Lease expiry moves a `locked` task to `unlocked`, clears `expired_at`, and increments the fence so stale workers fail.
 - Root names never contain a dot; the first dot separates the root from its child path, and `::` separates nested sub-children.
 - A task uses the `task:` prefix with the same unique name as its promise.
+
+## L3
+
+A promise or task can carry optional `document_blob` and `document_metadata` fields:
+
+- Both absent means no document is attached.
+- `document_blob` absent with `document_metadata` present points to an external document.
+- Both present stores an inline blob with metadata describing that blob.
+- Content-addressable storage (CAS) stays decoupled in a separate future crate and plugs in through `document_metadata`.
