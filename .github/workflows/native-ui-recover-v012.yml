@@ -79,7 +79,7 @@ jobs:
           test "$fingerprint" = 9650A201269A0768F5D34DCC03A01ECE6BC5C71F
       - name: Create a release token
         id: release-token
-        uses: actions/create-github-app-token@v3.3.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           client-id: ${{ secrets.EWE_RUNNER_REGISTRA_CLIENT_ID }}
           private-key: ${{ secrets.EWE_RUNNER_REGISTRA_PRIVATE_KEY }}
