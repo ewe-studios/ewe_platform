@@ -23,23 +23,29 @@ Promises stay durable by default and are not deleted on settlement.
 ```gherkin
 Feature: Promise and task lifecycle
 
-  Rule: Creating a promise with an existing unique name always returns the existing promise as is
+  Rule: Creating a promise with an existing unique name returns the existing promise when parameters match and fails when they differ
 
     Scenario: Creating a new promise with a future deadline succeeds
       Given the durable store is ready
       When the requester creates a taskless promise with a unique name, action name, and future deadline
-      Then the store creates one pending promise with a deterministic identifier seeded from the unique name and default version
+      Then the store creates one pending promise with a deterministic identifier seeded from the unique name, a stored data hash, and default version
       And the requester receives a handle to that promise
 
-    Scenario: Creating a promise with an existing unique name returns it as is
+    Scenario: Creating a promise with an existing unique name and matching parameters is idempotent
       Given a promise exists for the requested unique name
-      When another caller creates a promise with the same unique name and different parameters or a past deadline
+      When another caller creates a promise with the same unique name, action name, version, task shape, and data hash (even with a different or past deadline on replay)
       Then the store creates no second promise
       And the caller receives the existing promise unchanged
 
-    Scenario: Creating a promise with an existing settled unique name returns the settled record as is
+    Scenario: Creating a promise with an existing unique name and different parameters fails
+      Given a promise exists for the requested unique name
+      When another caller creates a promise with the same unique name but a different data hash, action name, version, or task shape
+      Then the store rejects the request as a parameter mismatch conflict
+      And the existing promise stays unchanged
+
+    Scenario: Creating a promise with an existing settled unique name and matching parameters returns the settled record
       Given a resolved promise exists for the requested unique name
-      When a caller creates a promise with the same unique name
+      When a caller creates a promise with the same unique name and matching parameters
       Then the caller receives the existing resolved promise unchanged
 
   Rule: New past-deadline promises fail when task-backed and resolve immediately with null result when taskless
@@ -255,7 +261,7 @@ Feature: Promise and task lifecycle
 
 | Verb | Kind | Trigger | Effect |
 | --- | --- | --- | --- |
-| Create promise | Behaviour | A requester initiates a durable operation with or without a task. | Returns existing promise as is if unique name exists; otherwise creates one pending promise (and optional task), or resolves immediately if taskless with `deadline <= server_now`. |
+| Create promise | Behaviour | A requester initiates a durable operation with or without a task. | If `unique_name` exists, compares `action_name`, `version`, task shape, and `data_hash`: returns existing promise when matching, or rejects as conflict when differing. Otherwise creates one pending promise (and optional task), or resolves immediately if taskless with `deadline <= server_now`. |
 | Lock task | Entity | A worker matching `(action_name, version)` claims a `pending` or `unlocked` task before `deadline`. | Sets `status = locked`, sets `locked_by`, sets `lock_expires_at` (positive duration capped at `deadline`), and increments `fence`. |
 | Renew lease | Entity | The owning locked worker heartbeats before `lock_expires_at` and `deadline`. | Extends `lock_expires_at` (capped at `deadline`) when `status == locked`, `locked_by` matches, and `fence` matches. |
 | Expire lease | Entity | `server_now >= lock_expires_at` (before `deadline`) for a `locked` task. | Sets `status = unlocked`, clears `locked_by` and `lock_expires_at`, and increments `fence`. |
@@ -276,7 +282,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Model | Data and rules | Who controls it |
 | --- | --- | --- |
-| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `metadata`, `requester_identity`, nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
+| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `data_hash` (digest of `data`), `metadata`, `requester_identity`, nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
 | Task | Optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone, `status` (`pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, `cancelled`), incremental `fence`, optional `locked_by`, and optional `lock_expires_at` (capped at `deadline`). Shares `action_name`, `version`, `requester_identity`, `deadline`, and `result` with its linked Promise. | Durable store |
 | Wait dependency | Directed edge from a `blocked` task to an awaited promise within the same root. Forms a Directed Acyclic Graph (DAG) and is removed on unblock, cancel, or deadline expiry. | Durable store |
 
@@ -284,7 +290,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Law | Kind | Statement |
 | --- | --- | --- |
-| L1 | Idempotence | Lookup by `unique_name` runs first: if a promise already exists (pending or settled), `Create promise` always returns that existing record as is. |
+| L1 | Idempotence | Lookup by `unique_name` runs first: if a promise exists (pending or settled) and `action_name`, `version`, task shape, and `data_hash` match, `Create promise` returns the existing record unchanged; if any of those differ, `Create promise` rejects the call as a conflict. |
 | L2 | Bound | Creating a new task-backed promise with `deadline <= server_now` fails; creating a new taskless promise with `deadline <= server_now` immediately resolves it with a null `result`. |
 | L3 | Monotone | A task `fence` strictly increases on every `Lock task`, `Expire lease`, `Await promise` (when blocking), `Unblock task`, `Cancel promise`, and `Expire deadline`. |
 | L4 | Ordering | Worker task writes (`Renew lease`, `Await promise`, `Settle task`, and worker `Cancel promise`) succeed only when `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`; a lease duration must be positive (zero or any negative wire value means expired and returns an error). |

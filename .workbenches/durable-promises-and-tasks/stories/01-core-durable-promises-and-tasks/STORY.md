@@ -39,7 +39,7 @@ No promise exists yet for the requested unique name.
 ## Behaviours
 
 - B1: A caller creates a promise with or without a task and receives a promise handle.
-- B2: A second caller creates the same unique name and always receives the existing promise as is.
+- B2: A second caller creates the same unique name with matching parameters (`action_name`, `version`, task shape, and `data` hash) and receives the existing promise unchanged; mismatched parameters fail immediately.
 - B3: A caller creates a taskless promise with a past deadline and receives a `resolved` promise with a null result.
 - B4: A caller attempts to create a promise with a task and a past deadline, and the system rejects the request.
 - B5: A worker matching `(action_name, version)` locks a `pending` or `unlocked` task with `locked_by`, `lock_expires_at`, and incremented `fence`, and renews before expiry.

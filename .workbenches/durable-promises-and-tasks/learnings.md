@@ -45,5 +45,6 @@ Fresh adversarial review (`spec-adversary`) and owner review settled these Story
 - Worker writes verify `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`.
 - Once `server_now >= deadline`, every mutating operation triggers `rejected_timeout` / `expired` and fails.
 - `Await promise` checks settlement and blocks atomically; `Unblock task` moves `blocked` to `pending` on any terminal state; wait cycles of any depth are rejected.
-- Duplicate `Create promise` always returns the existing promise as is; settling or cancelling any already-settled promise returns `AlreadySettled`.
+- Duplicate `Create promise` checks `action_name`, `version`, task shape, and `data_hash`: matching parameters return the existing promise unchanged, and mismatched parameters fail immediately as a conflict.
+- Settling or cancelling any already-settled promise returns `AlreadySettled`.
 - Cancellation targets only that promise (no cascade); `Promise.result` holds the nullable outcome payload for any terminal state (`resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`).
