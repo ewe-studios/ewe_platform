@@ -1,16 +1,20 @@
 //! Share component rules across hosts. Enable `components` for application view controls.
+//! Enable `stories` for embedded story assets and component story definitions.
 //! Enable `web` for the existing browser controls.
 //! Enable `gpui-inspection` to inspect a desktop window.
 //! Enable `inspection-driver` for the shared application inspection handler.
 
 #![cfg_attr(
-    not(all(
-        any(
-            feature = "gpui",
-            feature = "gpui-inspection",
-            feature = "inspection-driver"
-        ),
-        not(target_family = "wasm")
+    not(any(
+        feature = "stories",
+        all(
+            any(
+                feature = "gpui",
+                feature = "gpui-inspection",
+                feature = "inspection-driver"
+            ),
+            not(target_family = "wasm")
+        )
     )),
     no_std
 )]
@@ -28,6 +32,8 @@ pub mod gpui;
 #[cfg(all(feature = "inspection-driver", not(target_family = "wasm")))]
 pub mod inspection;
 pub mod shared;
+#[cfg(feature = "stories")]
+pub mod stories;
 
 #[cfg(feature = "web")]
 pub mod web;

@@ -44,3 +44,35 @@ Repeat each step in Local and signed Server modes. Use [the sample table](visual
 
 The observer checks a left-edge sample. It cannot certify a continuous perimeter or distinguish every rounded corner.
 If a host samples inside the stroke, record the actual pixel and retain the failed result for investigation.
+
+## Recorded verification
+
+Date: 2026-12-24. Host: macOS (`1141 × 1399` simulated desktop target).
+
+### Commands run
+
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo clippy --locked -p foundation_ui --no-deps --features stories --tests -- -D warnings` — Pass (0 warnings).
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -p foundation_ui --features stories` — Pass (0, 3, 5, 54, 82, and 1 doctest).
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -p component_explorer --all-features --test desktop_headless -- settings:: --test-threads=8` — Pass (60 passed, 0 failed across Local and in-process signed Server modes).
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -p component_explorer --all-features --test desktop_headless -- choose_open_general_font clicking_auto_update resetting_auto_update --test-threads=4` — Pass (4 `settings_workflows` tests verified in `task-2112` before the `steps.rs` option-label edit; `choose_open_general_font` also verified in `settings::` 60/60).
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -p component_explorer --test integration -- server_sessions::toolbar_and_menus` — Pass (4 passed, 0 failed; includes `signed_settings_navigates_searches_edits_and_resets`).
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache EWE_VISUAL_FILTER="26-settings" cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_visual_compare -- --nocapture` — Pass for Light mode and Dark mode.
+
+### Visual comparison metrics
+
+We measure Structural Similarity Index Measure (SSIM) and mean color difference (DeltaE) against the Kit reference captures.
+
+| Mode | Stage crop | Compared size | SSIM | DeltaE | Mean diff | Diff percent | Result |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| Light | 1772 × 1586 | 921 × 824 | 0.739 | 3.22 | 8.62 | 10.2% | Pass |
+| Dark | 1772 × 1586 | 921 × 824 | 0.703 | 4.72 | 11.58 | 11.5% | Pass |
+
+### Wired suites
+
+- Desktop acceptance suite ([settings](../../../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/settings/mod.rs)): Pass (60 passed, 0 failed across all 29 Story 26 cases and the sidebar search Kit reference case in `desktop_local` and `desktop_in_process_server`).
+- External signed Server session test ([toolbar_and_menus.rs](../../../../../../backends/foundation_ui/examples/component_explorer/tests/integration/server_sessions/toolbar_and_menus.rs)): Pass (`signed_settings_navigates_searches_edits_and_resets` verifies `Panel::open("Settings")`, `Open General › Font`, `Font Size` increase, `Search "update"`, `Auto Update` toggle, `Reset All`, and clearing search without resetting unrelated edits).
+
+### Open items
+
+- Add external link targets (`settings-general-help`, `settings-other-repository`, `settings-about-repository`, `settings-about-rust-docs`, `settings-about-website`) to `desktop_assets.rs` `launch_assets()` for the live desktop binary (already registered in the acceptance driver).
+- Run the manual pixel, scroll, and browser-request checks listed above.

@@ -73,7 +73,7 @@ impl<S> HttpApp<S> {
     pub fn mount<H, K>(&mut self, handler: H) -> crate::shared::router::RouteResult<()>
     where
         S: Clone,
-        H: crate::Route + crate::shared::router::IntoHandler<K, Stored = S>,
+        H: crate::Route + crate::shared::router::IntoHandler<K, S>,
     {
         self.router.mount(handler)
     }

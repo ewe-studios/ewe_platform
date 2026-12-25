@@ -1,8 +1,27 @@
 //! Controlled desktop selection and command controls.
 
+pub mod combobox;
+pub mod command;
+pub mod select;
+
+pub use combobox::{
+    Combobox, ComboboxFooterAction, ComboboxGroup, ComboboxIcons, ComboboxOption,
+    ComboboxSelectionMode, ComboboxState, ComboboxTriggerMode,
+};
+pub use command::{
+    CommandEventResult, CommandGroup, CommandIcons, CommandItem, CommandItemLayout,
+    CommandPalette, CommandQuote, CommandScroll, CommandState,
+};
+pub use select::{
+    Select, SelectActions, SelectClearButton, SelectDismissButton, SelectGroup, SelectOption,
+    SelectSize, SelectState,
+};
+
 use alloc::{
     borrow::{Cow, ToOwned},
-    format, vec,
+    format,
+    string::ToString,
+    vec,
     vec::Vec,
 };
 
@@ -10,7 +29,93 @@ use core::num::NonZeroU32;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{Button, Radio};
+use super::{visuals::Icon, Button, Radio};
+
+pub(super) fn named_text(
+    id: impl Into<HtmlText>,
+    value: impl Into<HtmlText>,
+    class: impl Into<HtmlText>,
+) -> Html {
+    let mut node = Html::view_element(
+        "Text",
+        vec![("id".into(), id.into()), ("class".into(), class.into())],
+        false,
+    );
+    node.children.push(Html {
+        text: Some(value.into()),
+        ..Html::new()
+    });
+    node
+}
+
+pub(super) fn sized_icon(
+    id: impl Into<Cow<'static, str>>,
+    classes: impl Into<Cow<'static, str>>,
+    asset: impl Into<HtmlText>,
+    size: u8,
+) -> Html {
+    let mut item = Icon::new(id, "").with_utility_classes(classes).render(asset);
+    let dimension = size.to_string();
+    for key in ["width", "height"] {
+        item.attributes.push((key.into(), dimension.clone().into()));
+    }
+    item
+}
+
+pub(super) fn with_class(mut node: Html, classes: &str) -> Html {
+    if let Some((_, current)) = node
+        .attributes
+        .iter_mut()
+        .find(|(name, _)| name.name() == Some("class"))
+    {
+        *current = format!("{} {classes}", current.as_ref()).into();
+    } else {
+        node.attributes
+            .push(("class".into(), classes.to_owned().into()));
+    }
+    node
+}
+
+pub(super) fn picker_button(
+    id: impl Into<Cow<'static, str>>,
+    label: impl Into<HtmlText>,
+    action: impl Into<Cow<'static, str>>,
+    class: impl Into<Cow<'static, str>>,
+    attach_state: bool,
+) -> Button {
+    let id = id.into();
+    let button = Button::new(id.clone(), label, action)
+        .with_value(id)
+        .with_utility_classes(class);
+    if attach_state {
+        button.with_action_state()
+    } else {
+        button
+    }
+}
+
+pub(super) fn fill_spacer() -> Html {
+    Html::view_element("Stack", vec![("class".into(), "kit-combo-fill".into())], false)
+}
+
+pub(super) fn horizontal_row(
+    items: Vec<Html>,
+    class: impl Into<HtmlText>,
+    spacing: &'static str,
+) -> Html {
+    let mut row = Html::view_element(
+        "Stack",
+        vec![
+            ("axis".into(), "horizontal".into()),
+            ("class".into(), class.into()),
+            ("spacing".into(), spacing.into()),
+            ("align".into(), "center".into()),
+        ],
+        false,
+    );
+    row.children = items;
+    row
+}
 
 /// The named actions used by a choice control.
 #[derive(Clone, Debug)]

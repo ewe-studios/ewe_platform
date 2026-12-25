@@ -1,13 +1,23 @@
 //! Serve the explorer from the standard Foundation HTTP host.
 
-use std::sync::Arc;
+use std::{
+    net::{SocketAddr, TcpListener},
+    sync::Arc,
+};
 
 use foundation_context::{
     env::{EntropySourceExt, Env},
     Ctx,
 };
 use foundation_ui_http::{
-    http::{get, native::handlers::static_asset::StaticAssetHandler, shared::app::HttpApp, Serve},
+    http::{
+        get,
+        native::handlers::{
+            embedded_directory::EmbeddedDirectoryHandler, static_asset::StaticAssetHandler,
+        },
+        shared::app::HttpApp,
+        Serve, ShutdownSignal,
+    },
     serve_view, ActionRegistryRouteHandler, Html, MediaHtmlRoute, Response, ViewError, ViewRequest,
 };
 use foundation_ui_runtime::{
@@ -89,6 +99,36 @@ pub fn browser_theme() -> String {
     )
 }
 
+/// Bound loopback listener, socket address, and configured Explorer HTTP app.
+pub type LoopbackServer = (TcpListener, SocketAddr, HttpApp<Arc<dyn Serve>>);
+
+/// Bind a loopback HTTP listener and construct the explorer server app.
+///
+/// # Errors
+/// Return an error when `endpoint` is not loopback, fails to bind, or app setup fails.
+pub fn bind_loopback(endpoint: &str) -> Result<LoopbackServer, ServerError> {
+    let listener = TcpListener::bind(endpoint)?;
+    let address = listener.local_addr()?;
+    if !address.ip().is_loopback() {
+        return Err("Use a loopback address for the component explorer".into());
+    }
+    let ctx = foundation_core::env::try_host()?;
+    let app = app(ctx)?;
+    Ok((listener, address, app))
+}
+
+/// Serve the explorer on `endpoint` until shut down.
+///
+/// # Errors
+/// Return an error when binding or serving fails.
+pub fn serve_loopback(endpoint: &str) -> Result<(), ServerError> {
+    let (listener, address, app) = bind_loopback(endpoint)?;
+    println!("READY http://{address}");
+    app.server(&address.to_string())
+        .serve_with_listener(&listener, &Arc::new(ShutdownSignal::new()));
+    Ok(())
+}
+
 /// Register the explorer cases and their scoped actions.
 ///
 /// # Errors
@@ -96,6 +136,18 @@ pub fn browser_theme() -> String {
 pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
     crate::install(&ctx);
     explorer_document::install_server(&ctx);
+    ctx.store(explorer_document::WebReplaceChildren(Arc::new(
+        |render_ctx, name, html| {
+            foundation_ui_http::replace_named_children(render_ctx, name, html).map_err(|error| {
+                foundation_errstacks::ErrorTrace::new(
+                    foundation_ui_runtime::action::ActionError::new(
+                        foundation_ui_wire::ErrorCode::ActionFailed,
+                        error.to_string(),
+                    ),
+                )
+            })
+        },
+    )));
     if !ctx.contains::<SignerEntry>() {
         let effects = ctx
             .get::<Env>()
@@ -142,19 +194,13 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
         )?;
     }
     mount_frame_cases(&mut app)?;
-    for (path, content) in visuals::ASSETS {
-        let mime = match std::path::Path::new(path)
-            .extension()
-            .and_then(std::ffi::OsStr::to_str)
-        {
-            Some("svg") => "image/svg+xml",
-            Some("jpg" | "jpeg") => "image/jpeg",
-            Some("png") => "image/png",
-            _ => return Err(format!("Unsupported image type for {path}").into()),
-        };
-        app.router
-            .at(path, get(StaticAssetHandler::new(*content, mime)))?;
-    }
+    app.router.at(
+        "/explorer-media/*",
+        get(EmbeddedDirectoryHandler::new(
+            foundation_ui::stories::ExplorerMedia::directory(),
+            "/explorer-media/",
+        )),
+    )?;
     for (name, contents) in BROWSER_MODULES {
         app.router.at(
             &format!("{ASSETS}{name}"),

@@ -1,14 +1,36 @@
 //! Named controls for dates, time, colors, verification codes, and questions.
 
 mod color_select;
+mod date_picker;
 mod month;
-pub use color_select::{ColorChannels, ColorSelect};
+mod questionnaire;
+pub use color_select::{
+    ColorCardLabels, ColorChannels, ColorPalette, ColorPickerChannelLabels, ColorPickerPanel,
+    ColorPickerPanelConfig, ColorPickerPopup, ColorPickerSize, ColorPickerTab, ColorSelect,
+    ColorSelectOptions, ColorSwatch, ColorSwatchRow,
+};
+pub use date_picker::{
+    DatePicker, DatePickerDropdownLabels, DatePickerLabels, DatePickerPreset, DatePickerSize,
+};
+pub use month::{
+    CalendarMonth, CalendarMonthSection, CalendarMonthStyle, CalendarNavigation, CalendarView,
+};
+pub use questionnaire::{
+    ChoiceOutcome, ConfirmOutcome, Question, QuestionChoice, QuestionKind, QuestionRule,
+    QuestionStatus, Questionnaire, QuestionnaireActionLabels, QuestionnaireAnswer,
+    QuestionnaireNavigationState, QuestionnaireRenderOptions, QuestionnaireSize,
+    QUESTIONNAIRE_CAN_CONFIRM_CLASS, QUESTIONNAIRE_CHECK_ICON, QUESTIONNAIRE_CHOICE_CLASS,
+    QUESTIONNAIRE_CONFIRM_BTN_CLASS, QUESTIONNAIRE_FOCUS_CLASS, QUESTIONNAIRE_FREEFORM_CLASS,
+    QUESTIONNAIRE_GROUP_CLASS, QUESTIONNAIRE_HAS_ANSWER_CLASS, QUESTIONNAIRE_PREV_BTN_CLASS,
+    QUESTIONNAIRE_RADIO_CHOICE_CLASS, QUESTIONNAIRE_SHORTCUT_PREFIX,
+};
 
 use alloc::{
     borrow::Cow,
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeSet,
     format,
     string::{String, ToString},
+    vec,
     vec::Vec,
 };
 use core::{fmt, num::NonZeroUsize, str::FromStr};
@@ -19,7 +41,8 @@ use crate::shared::slider::SliderRange;
 
 use super::{
     collections::{named, text},
-    Button, Dialog, Slider, TextInput,
+    visuals::Icon,
+    Button, Slider, TextInput,
 };
 
 /// A validated date in the Gregorian calendar.
@@ -154,6 +177,7 @@ struct AllowedDates {
     bounds: Option<DateRange>,
     disabled: BTreeSet<CalendarDate>,
     weekdays: BTreeSet<u8>,
+    custom: Option<fn(CalendarDate) -> bool>,
 }
 
 impl AllowedDates {
@@ -161,6 +185,7 @@ impl AllowedDates {
         self.bounds.is_none_or(|bounds| bounds.contains(date))
             && !self.disabled.contains(&date)
             && !self.weekdays.contains(&date.sunday_index())
+            && !self.custom.is_some_and(|predicate| predicate(date))
     }
 }
 
@@ -185,6 +210,7 @@ pub struct Calendar {
     today: Option<CalendarDate>,
     focus_date: Option<CalendarDate>,
     scoped_adjacent: bool,
+    attach_state: bool,
 }
 
 impl Calendar {
@@ -205,6 +231,7 @@ impl Calendar {
             today: None,
             focus_date: None,
             scoped_adjacent: false,
+            attach_state: false,
         }
     }
 
@@ -261,12 +288,25 @@ impl Calendar {
         self.selected
     }
 
-    fn is_selected(&self, date: CalendarDate) -> bool {
+    fn is_endpoint(&self, date: CalendarDate) -> bool {
         self.allowed.accepts(date)
-            && (self.selected == Some(date)
-                || self
-                    .selected_range()
-                    .is_some_and(|range| range.contains(date)))
+            && match self.range {
+                Some(PendingDate::Complete(range)) => date == range.start || date == range.end,
+                Some(PendingDate::First(first)) => date == first,
+                Some(PendingDate::Empty) => false,
+                None => self.selected == Some(date),
+            }
+    }
+
+    fn is_in_range(&self, date: CalendarDate) -> bool {
+        self.allowed.accepts(date)
+            && self
+                .selected_range()
+                .is_some_and(|range| date > range.start && date < range.end)
+    }
+
+    fn is_selected(&self, date: CalendarDate) -> bool {
+        self.is_endpoint(date) || self.is_in_range(date)
     }
 
     /// Render the supplied dates in reading order and use the supplied display labels.
@@ -300,272 +340,6 @@ enum PendingDate {
     Complete(DateRange),
 }
 
-/// Visible and accessible labels for the date picker commands.
-#[derive(Clone, Debug)]
-pub struct DatePickerLabels {
-    /// Label for the action that opens the editor.
-    pub open: HtmlText,
-    /// Label for the action that commits and closes the editor.
-    pub confirm: HtmlText,
-    /// Label for the action that closes the editor and keeps the prior value.
-    pub cancel: HtmlText,
-}
-
-/// A named date or date-range field with explicit confirmation.
-#[derive(Clone, Debug)]
-pub struct DatePicker {
-    name: Cow<'static, str>,
-    label: HtmlText,
-    action: Cow<'static, str>,
-    allowed: AllowedDates,
-    range: bool,
-    open: bool,
-    current: Option<DateRange>,
-    pending: PendingDate,
-    invalid_draft: bool,
-    draft: String,
-}
-
-impl DatePicker {
-    /// Activation value that opens the editor.
-    pub const OPEN: &'static str = "open";
-    /// Activation value that commits the complete draft.
-    pub const CONFIRM: &'static str = "confirm";
-    /// Activation value that discards the current draft.
-    pub const CANCEL: &'static str = "cancel";
-
-    /// Create a field for one date.
-    #[must_use]
-    pub fn date(
-        name: impl Into<Cow<'static, str>>,
-        label: impl Into<HtmlText>,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            name: name.into(),
-            label: label.into(),
-            action: action.into(),
-            allowed: AllowedDates::default(),
-            range: false,
-            open: false,
-            current: None,
-            pending: PendingDate::Empty,
-            invalid_draft: false,
-            draft: String::new(),
-        }
-    }
-
-    /// Create a field that commits only after both endpoints exist.
-    #[must_use]
-    pub fn range(
-        name: impl Into<Cow<'static, str>>,
-        label: impl Into<HtmlText>,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            range: true,
-            ..Self::date(name, label, action)
-        }
-    }
-
-    /// Limit selection to an inclusive range.
-    #[must_use]
-    pub fn with_bounds(mut self, bounds: DateRange) -> Self {
-        self.allowed.bounds = Some(bounds);
-        self
-    }
-
-    /// Exclude specific dates from selection.
-    #[must_use]
-    pub fn with_disabled(mut self, dates: impl IntoIterator<Item = CalendarDate>) -> Self {
-        self.allowed.disabled.extend(dates);
-        self
-    }
-
-    /// Open the editor for this date field.
-    pub fn open(&mut self) -> bool {
-        if self.open {
-            return false;
-        }
-        self.open = true;
-        self.pending = PendingDate::Empty;
-        self.invalid_draft = false;
-        true
-    }
-
-    /// Keep the current typed text and accept it only when it is an allowed date.
-    pub fn edit_date(&mut self, value: &str) -> bool {
-        if !self.open {
-            return false;
-        }
-        self.draft.clear();
-        self.draft.push_str(value);
-        if let Ok(date) = value.parse() {
-            if self.select(date) {
-                return true;
-            }
-        }
-        self.invalid_draft = true;
-        false
-    }
-
-    /// Update the draft with an allowed date from the calendar.
-    pub fn select(&mut self, date: CalendarDate) -> bool {
-        if !self.open || !self.allowed.accepts(date) {
-            return false;
-        }
-        self.invalid_draft = false;
-        self.pending = match (self.range, self.pending) {
-            (false, _) => PendingDate::Complete(DateRange::new(date, date)),
-            (true, PendingDate::First(first)) => PendingDate::Complete(DateRange::new(first, date)),
-            (true, _) => PendingDate::First(date),
-        };
-        self.draft = match self.pending {
-            PendingDate::First(first) => first.to_string(),
-            PendingDate::Complete(range) => range.to_string(),
-            PendingDate::Empty => String::new(),
-        };
-        true
-    }
-
-    /// Commit a complete selection and close the editor.
-    pub fn confirm(&mut self) -> bool {
-        let PendingDate::Complete(selection) = self.pending else {
-            return false;
-        };
-        if !self.open || self.invalid_draft {
-            return false;
-        }
-        self.current = Some(selection);
-        self.open = false;
-        self.pending = PendingDate::Empty;
-        true
-    }
-
-    /// Close the editor and restore the display of the last committed value.
-    pub fn cancel(&mut self) -> bool {
-        if !self.open {
-            return false;
-        }
-        self.open = false;
-        self.pending = PendingDate::Empty;
-        self.invalid_draft = false;
-        self.draft = self
-            .current
-            .map_or_else(String::new, |date| date.to_string());
-        true
-    }
-
-    /// Return the last confirmed date or range.
-    #[must_use]
-    pub const fn committed(&self) -> Option<DateRange> {
-        self.current
-    }
-
-    /// Return the currently displayed draft, including invalid text.
-    #[must_use]
-    pub fn draft(&self) -> &str {
-        &self.draft
-    }
-
-    /// Render the named editable date value.
-    #[must_use]
-    pub fn render(&self) -> Html {
-        TextInput::new(self.name.clone(), self.label.clone())
-            .with_submit(self.action.clone())
-            .render(self.draft.clone())
-    }
-
-    /// Render a named editor with the supplied calendar days and translated labels.
-    ///
-    /// The action receives a command value, a selected date, or the submitted field text.
-    #[must_use]
-    pub fn render_picker(
-        &self,
-        labels: DatePickerLabels,
-        days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
-    ) -> Html {
-        let mut picker = named("Stack", format!("{}-picker", self.name), None);
-        let mut opener = Button::new(
-            format!("{}-open", self.name),
-            labels.open,
-            self.action.clone(),
-        )
-        .with_value(Self::OPEN)
-        .render(true);
-        opener.attributes.push((
-            "expanded".into(),
-            if self.open { "true" } else { "false" }.into(),
-        ));
-        picker.children.push(opener);
-        if !self.open {
-            if !self.draft.is_empty() {
-                picker.children.push(text(self.draft.clone().into()));
-            }
-            return picker;
-        }
-
-        let mut content = Html::view_element("Stack", Vec::new(), false);
-        content.children.push(self.render());
-        content.children.extend(self.render_days(days));
-        let confirmation = matches!(self.pending, PendingDate::Complete(_)) && !self.invalid_draft;
-        content.children.push(
-            Button::new(
-                format!("{}-confirm", self.name),
-                labels.confirm,
-                self.action.clone(),
-            )
-            .with_value(Self::CONFIRM)
-            .render(confirmation),
-        );
-        let mut cancel = named(
-            "CancelButton",
-            format!("{}-cancel", self.name),
-            Some(labels.cancel.clone()),
-        );
-        cancel
-            .attributes
-            .push(("value".into(), Self::CANCEL.into()));
-        cancel
-            .attributes
-            .push(("ewe:on:tap".into(), self.action.clone().into()));
-        let mut label = Html::new();
-        label.text = Some(labels.cancel);
-        cancel.children.push(label);
-        content.children.push(cancel);
-
-        let dialog = Dialog::new(format!("{}-dialog", self.name), self.label.clone());
-        picker.children.push(dialog.render(content));
-        picker
-    }
-
-    /// Render the available days while the date field is open.
-    #[must_use]
-    pub fn render_days(
-        &self,
-        days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
-    ) -> Option<Html> {
-        self.open.then(|| {
-            Calendar {
-                name: format!("{}-calendar", self.name).into(),
-                label: self.label.clone(),
-                action: self.action.clone(),
-                allowed: self.allowed.clone(),
-                range: self.range.then_some(self.pending),
-                today: None,
-                focus_date: None,
-                scoped_adjacent: false,
-                selected: match self.pending {
-                    PendingDate::Empty => None,
-                    PendingDate::First(date) => Some(date),
-                    PendingDate::Complete(range) => Some(range.end),
-                },
-            }
-            .render(days)
-        })
-    }
-}
-
 /// A valid time of day in 24-hour storage.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Time {
@@ -587,6 +361,24 @@ impl Time {
         } else {
             None
         }
+    }
+
+    /// Return the hour of day (`0..=23`).
+    #[must_use]
+    pub const fn hour(&self) -> u8 {
+        self.hour
+    }
+
+    /// Return the minute within the hour (`0..=59`).
+    #[must_use]
+    pub const fn minute(&self) -> u8 {
+        self.minute
+    }
+
+    /// Return the second within the minute (`0..=59`).
+    #[must_use]
+    pub const fn second(&self) -> u8 {
+        self.second
     }
 }
 
@@ -617,6 +409,36 @@ pub const TIME_FIELD_CLASS: &str = "time-segments";
 /// Marks a named time segment that accepts arrow input.
 pub const TIME_SEGMENT_CLASS: &str = "time-segment";
 
+/// Marks the AM/PM period segment in a 12-hour time field.
+pub const TIME_PERIOD_SEGMENT_CLASS: &str = "time-period-segment";
+
+/// Visual height scale for a `TimeField`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TimeFieldSize {
+    /// Extra-small field height (20 logical pixels).
+    XSmall,
+    /// Small field height (24 logical pixels).
+    Small,
+    /// Default field height (32 logical pixels).
+    #[default]
+    Medium,
+    /// Large field height (44 logical pixels).
+    Large,
+}
+
+impl TimeFieldSize {
+    /// Return the utility class suffix for this size.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "time-field-xs",
+            Self::Small => "time-field-sm",
+            Self::Medium => "time-field-md",
+            Self::Large => "time-field-lg",
+        }
+    }
+}
+
 /// Lets desktop digit entry move to the next named time segment.
 pub const TIME_ADVANCE_CLASS: &str = "time-advance";
 
@@ -638,6 +460,10 @@ pub struct TimeFieldLabels {
 }
 
 /// A named editable time field with a separate display format.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Independent time-field presentation and state flags"
+)]
 #[derive(Clone, Debug)]
 pub struct TimeField {
     name: Cow<'static, str>,
@@ -647,6 +473,10 @@ pub struct TimeField {
     cycle: HourCycle,
     seconds: bool,
     enabled: bool,
+    invalid: bool,
+    size: TimeFieldSize,
+    attach_state: bool,
+    utility_classes: Option<Cow<'static, str>>,
     draft: Option<String>,
     auto_advance: bool,
 }
@@ -668,6 +498,10 @@ impl TimeField {
             cycle: HourCycle::default(),
             seconds: false,
             enabled: true,
+            invalid: false,
+            size: TimeFieldSize::Medium,
+            attach_state: false,
+            utility_classes: None,
             draft: None,
             auto_advance: false,
         }
@@ -680,10 +514,60 @@ impl TimeField {
         self
     }
 
+    /// Set the height scale of the segmented field.
+    #[must_use]
+    pub const fn with_size(mut self, size: TimeFieldSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Mark the field as invalid while keeping edits enabled.
+    #[must_use]
+    pub const fn with_invalid(mut self, invalid: bool) -> Self {
+        self.invalid = invalid;
+        self
+    }
+
+    /// Append caller-owned utility classes to the segmented field container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Attach signed view state to each segment action.
+    #[must_use]
+    pub const fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
+        self
+    }
+
     /// Return the committed time of day.
     #[must_use]
     pub const fn value(&self) -> Time {
         self.value
+    }
+
+    /// Return whether the field accepts edits.
+    #[must_use]
+    pub const fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    /// Return whether the field currently displays an invalid border.
+    #[must_use]
+    pub const fn is_invalid(&self) -> bool {
+        self.invalid
+    }
+
+    /// Update the height scale of the segmented field.
+    pub const fn set_size(&mut self, size: TimeFieldSize) {
+        self.size = size;
+    }
+
+    /// Update the invalid validation state.
+    pub const fn set_invalid(&mut self, invalid: bool) {
+        self.invalid = invalid;
     }
 
     /// Change the display cycle without changing the time of day.
@@ -794,21 +678,29 @@ impl TimeField {
         }
     }
 
-    fn segment_action(action: &str) -> Option<(TimeSegment, &str)> {
-        let (segment, value) = action.split_once(':')?;
-        let segment = match segment {
-            "hour" => TimeSegment::Hour,
-            "minute" => TimeSegment::Minute,
-            "second" => TimeSegment::Second,
-            _ => return None,
-        };
-        Some((segment, value))
+    fn segment_action(action: &str) -> Option<(&str, &str)> {
+        action.split_once(':')
     }
 
     /// Apply the segment and direction from a desktop time-step event.
     pub fn step_from_action(&mut self, action: &str) -> bool {
+        if !self.enabled {
+            return false;
+        }
         let Some((segment, direction)) = Self::segment_action(action) else {
             return false;
+        };
+        if segment == "period" && matches!(direction, "up" | "down") && self.cycle == HourCycle::Twelve
+        {
+            self.value.hour = (self.value.hour + 12) % 24;
+            self.draft = None;
+            return true;
+        }
+        let segment = match segment {
+            "hour" => TimeSegment::Hour,
+            "minute" => TimeSegment::Minute,
+            "second" => TimeSegment::Second,
+            _ => return false,
         };
         let delta = match direction {
             "up" => 1,
@@ -818,16 +710,36 @@ impl TimeField {
         self.step(segment, delta)
     }
 
-    /// Apply the segment value from a desktop digit event.
+    /// Apply the segment value from a desktop digit or period-key event.
     pub fn set_segment_from_action(&mut self, action: &str) -> bool {
-        let Some((segment, digits)) = Self::segment_action(action) else {
-            return false;
-        };
-        if !self.enabled || !exact_digits(digits, 2) {
+        if !self.enabled {
             return false;
         }
-        let Ok(digit_value) = digits.parse::<u8>() else {
+        let Some((segment, raw_value)) = Self::segment_action(action) else {
             return false;
+        };
+        if segment == "period" && self.cycle == HourCycle::Twelve {
+            let next_hour = match raw_value {
+                "am" => self.value.hour % 12,
+                "pm" => self.value.hour % 12 + 12,
+                _ => return false,
+            };
+            let changed = self.value.hour != next_hour;
+            self.value.hour = next_hour;
+            self.draft = None;
+            return changed;
+        }
+        if !exact_digits(raw_value, 2) {
+            return false;
+        }
+        let Ok(digit_value) = raw_value.parse::<u8>() else {
+            return false;
+        };
+        let segment = match segment {
+            "hour" => TimeSegment::Hour,
+            "minute" => TimeSegment::Minute,
+            "second" => TimeSegment::Second,
+            _ => return false,
         };
         let (value, next) = match (segment, self.cycle) {
             (TimeSegment::Hour, HourCycle::Twelve) if (1..=12).contains(&digit_value) => {
@@ -855,7 +767,7 @@ impl TimeField {
     #[must_use]
     pub fn render_segmented(&self, labels: TimeFieldLabels) -> Html {
         let mut field = named("Stack", self.name.clone(), Some(self.label.clone()));
-        let mut classes = String::from(TIME_FIELD_CLASS);
+        let mut classes = format!("{TIME_FIELD_CLASS} {}", self.size.class());
         if self.auto_advance {
             classes.push(' ');
             classes.push_str(TIME_ADVANCE_CLASS);
@@ -864,43 +776,82 @@ impl TimeField {
             classes.push(' ');
             classes.push_str(TIME_TWELVE_HOUR_CLASS);
         }
+        if !self.enabled {
+            classes.push_str(" time-field-disabled");
+        }
+        if self.invalid {
+            classes.push_str(" time-field-invalid");
+        }
+        if let Some(extra) = self.utility_classes.as_deref().filter(|s| !s.is_empty()) {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
         field.attributes.extend([
             ("class".into(), classes.into()),
             ("axis".into(), "horizontal".into()),
+            ("align".into(), "center".into()),
+            (
+                "enabled".into(),
+                if self.enabled { "true" } else { "false" }.into(),
+            ),
         ]);
         let hour = match self.cycle {
             HourCycle::TwentyFour => self.value.hour,
             HourCycle::Twelve => (self.value.hour + 11) % 12 + 1,
         };
         field.children.extend([
-            self.render_segment("hour", labels.hour, hour),
-            text(":".into()),
-            self.render_segment("minute", labels.minute, self.value.minute),
+            self.render_segment("hour", labels.hour, &format!("{hour:02}"), TIME_SEGMENT_CLASS),
+            colon_node(),
+            self.render_segment(
+                "minute",
+                labels.minute,
+                &format!("{:02}", self.value.minute),
+                TIME_SEGMENT_CLASS,
+            ),
         ]);
         if self.seconds {
             field.children.extend([
-                text(":".into()),
-                self.render_segment("second", labels.second, self.value.second),
+                colon_node(),
+                self.render_segment(
+                    "second",
+                    labels.second,
+                    &format!("{:02}", self.value.second),
+                    TIME_SEGMENT_CLASS,
+                ),
             ]);
         }
         if self.cycle == HourCycle::Twelve {
             let period = if self.value.hour < 12 { "AM" } else { "PM" };
-            field.children.push(text(period.into()));
+            field.children.push(self.render_segment(
+                "period",
+                "AM or PM".into(),
+                period,
+                "time-segment time-period-segment",
+            ));
         }
         field
     }
 
-    fn render_segment(&self, segment: &str, label: HtmlText, value: u8) -> Html {
-        let mut button = Button::new(
+    fn render_segment(
+        &self,
+        segment: &str,
+        label: HtmlText,
+        display: &str,
+        classes: impl Into<Cow<'static, str>>,
+    ) -> Html {
+        let mut builder = Button::new(
             format!("{}-{segment}", self.name),
             label,
             self.action.clone(),
         )
-        .with_utility_classes(TIME_SEGMENT_CLASS)
-        .with_value(String::from(segment))
-        .render(self.enabled);
+        .with_utility_classes(classes)
+        .with_value(String::from(segment));
+        if self.attach_state {
+            builder = builder.with_action_state();
+        }
+        let mut button = builder.render(self.enabled);
         let mut value_text = Html::new();
-        value_text.text = Some(format!("{value:02}").into());
+        value_text.text = Some(String::from(display).into());
         button.children = alloc::vec![value_text];
         button
     }
@@ -924,6 +875,18 @@ impl TimeField {
 pub struct RgbColor(u32);
 
 impl RgbColor {
+    /// Construct a color from its lower 24 red, green, and blue (RGB) bits (`0x00RRGGBB`).
+    #[must_use]
+    pub const fn new(rgb: u32) -> Self {
+        Self(rgb & 0x00ff_ffff)
+    }
+
+    /// Return the packed 24-bit integer value (`0x00RRGGBB`).
+    #[must_use]
+    pub const fn as_u32(self) -> u32 {
+        self.0
+    }
+
     /// Parse exactly six hexadecimal digits, with an optional number sign.
     #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
@@ -932,6 +895,19 @@ impl RgbColor {
             return None;
         }
         u32::from_str_radix(digits, 16).ok().map(Self)
+    }
+
+    /// Format the color as uppercase `#RRGGBB` text.
+    #[must_use]
+    pub fn to_uppercase_hex(self) -> String {
+        format!("#{:06X}", self.0)
+    }
+
+    /// Format the fill utility class for this color and opacity percentage (0 to 100).
+    #[must_use]
+    pub fn fill_class(self, alpha: u32) -> String {
+        let alpha = alpha.min(100);
+        format!("color-fill-{:06x}{:02x}", self.0, (alpha * 255 + 50) / 100)
     }
 }
 
@@ -994,6 +970,7 @@ pub struct ColorPicker {
     label: HtmlText,
     action: Cow<'static, str>,
     committed: RgbColor,
+    alpha: u32,
     preview: Option<RgbColor>,
     draft: String,
 }
@@ -1012,9 +989,23 @@ impl ColorPicker {
             label: label.into(),
             action: action.into(),
             committed: value,
+            alpha: 100,
             preview: None,
             draft: value.to_string(),
         }
+    }
+
+    /// Set the saved opacity percentage (clamped to 100).
+    #[must_use]
+    pub fn with_opacity(mut self, alpha: u32) -> Self {
+        self.alpha = alpha.min(100);
+        self
+    }
+
+    /// Return the saved opacity percentage.
+    #[must_use]
+    pub const fn opacity(&self) -> u32 {
+        self.alpha
     }
 
     /// Preview a color without changing the committed value.
@@ -1165,16 +1156,164 @@ impl ColorPicker {
             }));
         picker
     }
+
+    /// Render the swatch card with title, help text, square trigger, and color sample footer.
+    #[must_use]
+    pub fn render_card(
+        &self,
+        card_prefix: &str,
+        trigger: Button,
+        labels: &ColorCardLabels,
+        size: ColorPickerSize,
+    ) -> Html {
+        color_select::render_color_card(
+            Some(self.committed),
+            self.alpha,
+            card_prefix,
+            trigger,
+            labels,
+            size,
+        )
+    }
+
+    /// Render the desktop swatch grid for the supplied palette.
+    #[must_use]
+    pub fn render_swatch_grid(
+        prefix: &str,
+        palette: &ColorPalette<'_>,
+        action: impl Into<Cow<'static, str>>,
+        attach_state: bool,
+    ) -> Html {
+        palette.render(prefix, action, attach_state)
+    }
+
+    /// Build a standalone [`ColorPickerPanel`] initialized from this picker's displayed color and alpha.
+    #[must_use]
+    pub fn panel<'a>(
+        &'a self,
+        config: &ColorPickerPanelConfig<'a>,
+        tab: ColorPickerTab,
+        focus_hex: bool,
+    ) -> ColorPickerPanel<'a> {
+        let mut channels = ColorChannels::from_rgb(self.displayed());
+        channels.alpha = self.alpha;
+        ColorPickerPanel::new(config.clone())
+            .with_displayed(Some(self.displayed()))
+            .with_channels(channels)
+            .with_draft(&self.draft)
+            .with_tab(tab)
+            .with_focus_hex(focus_hex)
+    }
+
+    /// Render the picker panel with Palette and HSLA tabs and the hexadecimal editor.
+    #[must_use]
+    pub fn render_panel(
+        &self,
+        config: &ColorPickerPanelConfig<'_>,
+        tab: ColorPickerTab,
+        focus_hex: bool,
+    ) -> Html {
+        self.panel(config, tab, focus_hex).render()
+    }
+
+    /// Render the picker panel inside an open popover anchored to a named trigger.
+    #[must_use]
+    pub fn render_popover(
+        &self,
+        popup_id: impl Into<Cow<'static, str>>,
+        popup_label: impl Into<HtmlText>,
+        anchor: impl Into<Cow<'static, str>>,
+        config: &ColorPickerPanelConfig<'_>,
+        tab: ColorPickerTab,
+        focus_hex: bool,
+    ) -> Option<Html> {
+        ColorPickerPopup::new(
+            popup_id,
+            popup_label,
+            anchor,
+            self.panel(config, tab, focus_hex),
+        )
+        .render()
+    }
 }
 
-/// A private fixed-width verification code and its completion state.
+/// Cell size scale for `OtpInput`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum OtpInputSize {
+    /// Extra-small 24-pixel cells.
+    XSmall,
+    /// Small 24-pixel cells with larger text.
+    Small,
+    /// Standard 32-pixel cells.
+    #[default]
+    Medium,
+    /// Large 44-pixel cells.
+    Large,
+}
+
+impl OtpInputSize {
+    /// All four sizes in toolbar menu order.
+    pub const ALL: [Self; 4] = [Self::XSmall, Self::Small, Self::Medium, Self::Large];
+
+    /// Return the stable lowercase key for this size.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::XSmall => "xsmall",
+            Self::Small => "small",
+            Self::Medium => "medium",
+            Self::Large => "large",
+        }
+    }
+
+    /// Return the display label for this size.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::XSmall => "XSmall",
+            Self::Small => "Small",
+            Self::Medium => "Medium",
+            Self::Large => "Large",
+        }
+    }
+
+    /// Return the cell width and height in logical pixels.
+    #[must_use]
+    pub const fn cell_side(self) -> u32 {
+        match self {
+            Self::XSmall | Self::Small => 24,
+            Self::Medium => 32,
+            Self::Large => 44,
+        }
+    }
+
+    /// Return the utility class for this size.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "kit-otp-size-xsmall",
+            Self::Small => "kit-otp-size-small",
+            Self::Medium => "kit-otp-size-medium",
+            Self::Large => "kit-otp-size-large",
+        }
+    }
+}
+
+/// A private fixed-width verification code with grouped cells and masking.
+#[derive(Clone, Debug)]
 pub struct OtpInput {
     name: Cow<'static, str>,
     label: HtmlText,
     action: Cow<'static, str>,
     length: NonZeroUsize,
+    groups: Vec<usize>,
     entered: String,
     enabled: bool,
+    masked: bool,
+    size: OtpInputSize,
+    custom_cell_side: Option<u32>,
+    mask_icon: Cow<'static, str>,
+    attach_state: bool,
 }
 
 impl OtpInput {
@@ -1186,14 +1325,98 @@ impl OtpInput {
         length: NonZeroUsize,
         action: impl Into<Cow<'static, str>>,
     ) -> Self {
+        let len = length.get();
+        let groups = if len == 6 { vec![3, 3] } else { vec![len] };
         Self {
             name: name.into(),
             label: label.into(),
             action: action.into(),
             length,
+            groups,
             entered: String::new(),
             enabled: true,
+            masked: true,
+            size: OtpInputSize::Medium,
+            custom_cell_side: None,
+            mask_icon: Cow::Borrowed("/explorer-media/asterisk.svg"),
+            attach_state: false,
         }
+    }
+
+    /// Set the cell group sizes in display order.
+    #[must_use]
+    pub fn with_groups(mut self, groups: impl Into<Vec<usize>>) -> Self {
+        let groups = groups.into();
+        if !groups.is_empty() && groups.iter().all(|&count| count > 0) {
+            self.groups = groups;
+        }
+        self
+    }
+
+    /// Control whether entered digits appear as mask icons.
+    #[must_use]
+    pub const fn with_masked(mut self, masked: bool) -> Self {
+        self.masked = masked;
+        self
+    }
+
+    /// Set the standard cell size preset.
+    #[must_use]
+    pub const fn with_size(mut self, size: OtpInputSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Override the cell square side in logical pixels independently of `OtpInputSize`.
+    #[must_use]
+    pub const fn with_custom_cell_side(mut self, side: u32) -> Self {
+        self.custom_cell_side = Some(side);
+        self
+    }
+
+    /// Override the asset path used to mask populated cells.
+    #[must_use]
+    pub fn with_mask_icon(mut self, asset: impl Into<Cow<'static, str>>) -> Self {
+        self.mask_icon = asset.into();
+        self
+    }
+
+    /// Attach signed view state to interactive events.
+    #[must_use]
+    pub const fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
+        self
+    }
+
+    /// Initialize the code buffer with accepted digits up to the configured length.
+    #[must_use]
+    pub fn with_value(mut self, value: &str) -> Self {
+        self.set_value(value);
+        self
+    }
+
+    /// Replace the code buffer with accepted digits up to the configured length.
+    pub fn set_value(&mut self, value: &str) {
+        self.entered.clear();
+        for ch in value.chars() {
+            if self.entered.len() >= self.length.get() {
+                break;
+            }
+            if let Some(digit) = normalize_otp_digit(ch) {
+                self.entered.push(digit);
+            }
+        }
+    }
+
+    /// Update whether entered digits are masked.
+    pub const fn set_masked(&mut self, masked: bool) {
+        self.masked = masked;
+    }
+
+    /// Return the current digits in order.
+    #[must_use]
+    pub fn value(&self) -> &str {
+        &self.entered
     }
 
     /// Append a batch of digits. Emit a code only when this batch completes it.
@@ -1208,6 +1431,29 @@ impl OtpInput {
         } else {
             None
         }
+    }
+
+    /// Accept one typed digit or backspace from a controlled input draft, rejecting paste bursts.
+    pub fn accept_keystroke(&mut self, next_draft: &str) -> Option<Option<String>> {
+        if !self.enabled {
+            return None;
+        }
+        if let Some(prefix) = self.entered.strip_suffix(|_| true) {
+            if next_draft == prefix {
+                self.entered.pop();
+                return Some(None);
+            }
+        }
+        let added = next_draft.strip_prefix(&self.entered)?;
+        let mut chars = added.chars();
+        let ch = chars.next()?;
+        if chars.next().is_some() {
+            return None;
+        }
+        let digit = normalize_otp_digit(ch)?;
+        let mut buf = [0u8; 4];
+        let encoded = digit.encode_utf8(&mut buf);
+        Some(self.input(encoded))
     }
 
     /// Remove the last entered digit when editing is enabled.
@@ -1242,6 +1488,213 @@ impl OtpInput {
         ));
         control
     }
+
+    /// Render grouped cells with optional focus ring, caret, and masking icons.
+    #[must_use]
+    pub fn render_cells(&self, focused: bool, focus_input: bool) -> Html {
+        let cell_side = self.custom_cell_side.unwrap_or_else(|| self.size.cell_side());
+        let size_class = if let Some(custom) = self.custom_cell_side {
+            format!("kit-otp-cell-custom kit-otp-custom-{custom}")
+        } else {
+            String::from(self.size.class())
+        };
+        let mask_side = match self.custom_cell_side {
+            Some(side) => (side / 2).max(12),
+            None => match self.size {
+                OtpInputSize::XSmall | OtpInputSize::Small => 12,
+                OtpInputSize::Medium => 14,
+                OtpInputSize::Large => 16,
+            },
+        };
+        let active_cell = if focused && self.enabled {
+            Some((self.entered.len() + 1).min(self.length.get()))
+        } else {
+            None
+        };
+
+        let mut groups_row = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-row", self.name).into()),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("class".into(), "kit-otp-groups".into()),
+            ],
+            false,
+        );
+
+        let digits: Vec<char> = self.entered.chars().collect();
+        let mut cell_index = 1usize;
+        for (group_index, &count) in self.groups.iter().enumerate() {
+            if cell_index > self.length.get() {
+                break;
+            }
+            let mut group_node = Html::view_element(
+                "Stack",
+                vec![
+                    (
+                        "id".into(),
+                        format!("{}-group-{group_index}", self.name).into(),
+                    ),
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("class".into(), "kit-otp-group".into()),
+                ],
+                false,
+            );
+            for _ in 0..count {
+                if cell_index > self.length.get() {
+                    break;
+                }
+                let cell = self.render_cell(
+                    cell_index,
+                    cell_side,
+                    &size_class,
+                    mask_side,
+                    active_cell,
+                    digits.get(cell_index - 1).copied(),
+                );
+                group_node.children.push(cell);
+                cell_index += 1;
+            }
+            groups_row.children.push(group_node);
+        }
+
+        let mut wrapper = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-wrapper", self.name).into()),
+                ("align".into(), "center".into()),
+                ("class".into(), "kit-otp-wrapper".into()),
+            ],
+            false,
+        );
+        if self.enabled {
+            let mut input_classes = String::from("kit-otp-hidden-input");
+            if focus_input {
+                input_classes.push(' ');
+                input_classes.push_str(FOCUS_ON_UPDATE_CLASS);
+            }
+            let mut hidden_input = TextInput::new(self.name.clone(), self.label.clone())
+                .with_change(self.action.clone())
+                .masked(self.masked)
+                .with_utility_classes(input_classes);
+            if self.attach_state {
+                hidden_input = hidden_input.with_action_state();
+            }
+            wrapper.children.push(hidden_input.render(self.entered.clone()));
+        }
+        wrapper.children.push(groups_row);
+        wrapper
+    }
+
+    fn render_cell(
+        &self,
+        cell_index: usize,
+        cell_side: u32,
+        size_class: &str,
+        mask_side: u32,
+        active_cell: Option<usize>,
+        digit: Option<char>,
+    ) -> Html {
+        let is_active = active_cell == Some(cell_index);
+        let mut cell_classes = format!("kit-otp-cell {size_class}");
+        if !self.enabled {
+            cell_classes.push_str(" kit-otp-cell-disabled");
+        } else if is_active {
+            cell_classes.push_str(" kit-otp-cell-active");
+        }
+
+        let cell_id = format!("{}-cell-{cell_index}", self.name);
+        let mut content = Html::view_element(
+            "Stack",
+            vec![
+                ("align".into(), "center".into()),
+                ("class".into(), "kit-otp-cell-face".into()),
+            ],
+            false,
+        );
+        if let Some(ch) = digit {
+            if self.masked {
+                let mask_class = if self.enabled {
+                    "icon-tint kit-otp-mask-icon"
+                } else {
+                    "icon-tint kit-otp-mask-icon kit-otp-mask-disabled"
+                };
+                let mut mask = Icon::new(format!("{cell_id}-mask"), "Masked digit")
+                    .with_utility_classes(mask_class)
+                    .render(self.mask_icon.clone());
+                let side_str: HtmlText = mask_side.to_string().into();
+                mask.attributes.push(("width".into(), side_str.clone()));
+                mask.attributes.push(("height".into(), side_str));
+                content.children.push(mask);
+            } else {
+                let digit_class = if self.enabled {
+                    format!("kit-otp-digit {size_class}-text")
+                } else {
+                    format!("kit-otp-digit kit-otp-digit-disabled {size_class}-text")
+                };
+                let mut text_node = Html::view_element(
+                    "Text",
+                    vec![
+                        ("id".into(), format!("{cell_id}-digit").into()),
+                        ("class".into(), digit_class.into()),
+                    ],
+                    false,
+                );
+                text_node.children.push(Html {
+                    text: Some(ch.to_string().into()),
+                    ..Html::new()
+                });
+                content.children.push(text_node);
+            }
+        } else if is_active {
+            content.children.push(Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{cell_id}-caret").into()),
+                    ("class".into(), "kit-otp-caret".into()),
+                ],
+                false,
+            ));
+        }
+
+        let side_str: HtmlText = cell_side.to_string().into();
+        if self.enabled {
+            let mut button = Button::new(cell_id, self.label.clone(), self.action.clone())
+                .with_value(format!("focus:{}", self.name))
+                .with_utility_classes(cell_classes);
+            if self.attach_state {
+                button = button.with_action_state();
+            }
+            let mut node = button.render_with_content(content, true);
+            node.attributes.push(("width".into(), side_str.clone()));
+            node.attributes.push(("height".into(), side_str));
+            node
+        } else {
+            let mut node = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), cell_id.into()),
+                    ("class".into(), cell_classes.into()),
+                    ("enabled".into(), "false".into()),
+                ],
+                false,
+            );
+            node.attributes.push(("width".into(), side_str.clone()));
+            node.attributes.push(("height".into(), side_str));
+            node.children.extend(content.children);
+            node
+        }
+    }
+}
+
+const fn normalize_otp_digit(ch: char) -> Option<char> {
+    match ch {
+        '0'..='9' => Some(ch),
+        '０'..='９' => char::from_u32(ch as u32 - '０' as u32 + '0' as u32),
+        _ => None,
+    }
 }
 
 fn field(
@@ -1261,190 +1714,10 @@ fn field(
     }
 }
 
-/// One named required or optional item in a questionnaire.
-#[derive(Clone, Debug)]
-pub struct Question {
-    key: String,
-    label: HtmlText,
-    required: bool,
-    choices: Vec<(String, HtmlText)>,
-}
-
-impl Question {
-    /// Define an item that must have a valid answer.
-    #[must_use]
-    pub fn required(key: impl Into<String>, label: impl Into<HtmlText>) -> Self {
-        Self {
-            required: true,
-            ..Self::optional(key, label)
-        }
-    }
-
-    /// Define an item that may be left empty.
-    #[must_use]
-    pub fn optional(key: impl Into<String>, label: impl Into<HtmlText>) -> Self {
-        Self {
-            key: key.into(),
-            label: label.into(),
-            required: false,
-            choices: Vec::new(),
-        }
-    }
-
-    /// Add a validated choice and its display label.
-    #[must_use]
-    pub fn with_choice(mut self, key: impl Into<String>, label: impl Into<HtmlText>) -> Self {
-        let key = key.into();
-        if !self.choices.iter().any(|(existing, _)| existing == &key) {
-            self.choices.push((key, label.into()));
-        }
-        self
-    }
-}
-
-/// A named questionnaire with ordered validation and retained answers.
-#[derive(Clone, Debug)]
-pub struct Questionnaire {
-    name: Cow<'static, str>,
-    label: HtmlText,
-    action: Cow<'static, str>,
-    questions: Vec<Question>,
-    answers: BTreeMap<String, String>,
-    errors: BTreeMap<String, HtmlText>,
-}
-
-impl Questionnaire {
-    /// Create an empty questionnaire. Question keys must be unique.
-    #[must_use]
-    pub fn new(
-        name: impl Into<Cow<'static, str>>,
-        label: impl Into<HtmlText>,
-        questions: impl IntoIterator<Item = Question>,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            name: name.into(),
-            label: label.into(),
-            action: action.into(),
-            questions: questions.into_iter().collect(),
-            answers: BTreeMap::new(),
-            errors: BTreeMap::new(),
-        }
-    }
-
-    /// Accept one permitted answer and clear the previous error for that item.
-    pub fn answer(&mut self, key: &str, value: &str) -> bool {
-        let Some(question) = self.questions.iter().find(|question| question.key == key) else {
-            return false;
-        };
-        if !question.choices.is_empty()
-            && !question.choices.iter().any(|(choice, _)| choice == value)
-        {
-            return false;
-        }
-        if self.answers.get(key).is_some_and(|answer| answer == value) {
-            return false;
-        }
-        self.answers.insert(String::from(key), String::from(value));
-        self.errors.remove(key);
-        true
-    }
-
-    /// Apply an external error to a known item without changing any answer.
-    pub fn external_error(&mut self, key: &str, message: impl Into<HtmlText>) -> bool {
-        if !self.questions.iter().any(|question| question.key == key) {
-            return false;
-        }
-        self.errors.insert(String::from(key), message.into());
-        true
-    }
-
-    /// Validate in display order. Return the first invalid key or all accepted answers.
-    /// # Errors
-    /// Return the key of the first item with a missing answer or an external error.
-    pub fn validate(&self) -> Result<&BTreeMap<String, String>, String> {
-        for question in &self.questions {
-            let missing = question.required
-                && self
-                    .answers
-                    .get(&question.key)
-                    .is_none_or(|answer| answer.trim().is_empty());
-            if missing || self.errors.contains_key(&question.key) {
-                return Err(question.key.clone());
-            }
-        }
-        Ok(&self.answers)
-    }
-
-    /// Activation value sent by the questionnaire submit control.
-    pub const SUBMIT: &'static str = "submit";
-
-    /// Render the submit action and request focus on a known invalid question.
-    #[must_use]
-    pub fn render_form(&self, submit_label: impl Into<HtmlText>, invalid: Option<&str>) -> Html {
-        let mut form = self.render();
-        for (question, item) in self.questions.iter().zip(&mut form.children) {
-            if invalid == Some(question.key.as_str()) {
-                if let Some(control) = item.children.first_mut() {
-                    control
-                        .attributes
-                        .push(("class".into(), FOCUS_ON_UPDATE_CLASS.into()));
-                }
-                break;
-            }
-        }
-        form.children.push(
-            Button::new(
-                format!("{}-submit", self.name),
-                submit_label,
-                self.action.clone(),
-            )
-            .with_value(Self::SUBMIT)
-            .render(true),
-        );
-        form
-    }
-
-    /// Render each question and its own validation message.
-    #[must_use]
-    pub fn render(&self) -> Html {
-        let mut form = named("Stack", self.name.clone(), Some(self.label.clone()));
-        for question in &self.questions {
-            let name = format!("{}-{}", self.name, question.key);
-            let value = self.answers.get(&question.key);
-            let mut item = named(
-                "Stack",
-                format!("{name}-item"),
-                Some(question.label.clone()),
-            );
-            if question.choices.is_empty() {
-                item.children.push(
-                    TextInput::new(name.clone(), question.label.clone())
-                        .with_submit(self.action.clone())
-                        .render(value.cloned().unwrap_or_default()),
-                );
-            } else {
-                item.children
-                    .extend(question.choices.iter().map(|(choice, label)| {
-                        Button::new(
-                            format!("{name}-{choice}"),
-                            label.clone(),
-                            self.action.clone(),
-                        )
-                        .with_value(choice.clone())
-                        .with_selected(value == Some(choice))
-                        .render(true)
-                    }));
-            }
-            if let Some(message) = self.errors.get(&question.key) {
-                let mut message = text(message.clone());
-                message
-                    .attributes
-                    .push(("id".into(), format!("{name}-error").into()));
-                item.children.push(message);
-            }
-            form.children.push(item);
-        }
-        form
-    }
+fn colon_node() -> Html {
+    let mut colon = text(":".into());
+    colon
+        .attributes
+        .push(("class".into(), "time-field-colon".into()));
+    colon
 }

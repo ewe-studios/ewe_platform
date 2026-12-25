@@ -12,21 +12,18 @@ publish = false
 default = ["server"]
 server = ["dep:foundation_core", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime"]
 desktop = ["dep:foundation_core", "dep:foundation_netio", "dep:foundation_resources", "dep:gpui", "foundation_ui/gpui", "foundation_ui_native/desktop"]
+tasks = ["dep:foundation_core", "dep:foundation_tasks", "dep:foundation_ui_project", "foundation_ui_native/tasks"]
 
-android-acceptance = ["server", "foundation_ui_native/tasks"]
+android-acceptance = ["server", "tasks"]
 desktop-acceptance = ["desktop", "server", "foundation_ui_native/desktop-test-control", "foundation_ui_native/test-infrastructure"]
 desktop-headless-acceptance = ["desktop", "server", "foundation_ui_native/desktop-headless-tests"]
 
 overlap-acceptance = ["server", "foundation_ui_native/test-infrastructure"]
 
 [dependencies]
-chrono.workspace = true
-foundation_compact.workspace = true
-num-traits = "0.2.19"
 foundation_context.workspace = true
 foundation_errstacks.workspace = true
-foundation_i18n = { workspace = true, features = ["context"] }
-foundation_ui = { workspace = true, features = ["components"] }
+foundation_ui = { workspace = true, features = ["stories"] }
 foundation_ui_runtime.workspace = true
 foundation_ui_wire.workspace = true
 serde.workspace = true
@@ -40,10 +37,13 @@ foundation_wasm_jsruntime = { workspace = true, optional = true }
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
 foundation_netio = { workspace = true, optional = true }
 foundation_resources = { workspace = true, optional = true }
+foundation_tasks = { workspace = true, features = ["multi"], optional = true }
 foundation_ui_native = { workspace = true, optional = true }
+foundation_ui_project = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+chrono.workspace = true
 ewe_specs.workspace = true
 foundation_browser.workspace = true
 foundation_tasks.workspace = true
@@ -51,14 +51,11 @@ foundation_core.workspace = true
 foundation_netio.workspace = true
 foundation_ui_native.workspace = true
 foundation_ui_wire = { workspace = true, features = ["reference"] }
-
-[build-dependencies]
-foundation_i18n_build.workspace = true
+num-traits = "0.2.19"
 
 [[bin]]
 name = "component_explorer"
-path = "src/bin/server.rs"
-required-features = ["server"]
+path = "src/bin/component_explorer.rs"
 
 [[bin]]
 name = "component_explorer_desktop"
@@ -88,6 +85,12 @@ required-features = ["desktop-acceptance"]
 [[test]]
 name = "desktop_headless"
 path = "tests/desktop_headless/mod.rs"
+required-features = ["desktop-headless-acceptance"]
+
+[[test]]
+name = "desktop_visual_compare"
+path = "tests/desktop_visual_compare.rs"
+harness = false
 required-features = ["desktop-headless-acceptance"]
 
 [[test]]

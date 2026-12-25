@@ -64,7 +64,7 @@ impl RouteHistory {
 
     pub(super) fn capture(
         root: &DesktopNode,
-        handles: &BTreeMap<u32, ScrollHandle>,
+        handles: &BTreeMap<viewport::ScrollKey, ScrollHandle>,
     ) -> Vec<Bookmark> {
         let mut scopes = Vec::new();
         collect_scopes(root, &mut scopes);

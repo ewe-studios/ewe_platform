@@ -2,7 +2,11 @@
 
 use foundation_ui::components::fields::{
     CalendarDate, CALENDAR_CLASS, CALENDAR_DAY_CLASS, CALENDAR_TODAY_CLASS, FOCUS_ON_UPDATE_CLASS,
-    TIME_ADVANCE_CLASS, TIME_FIELD_CLASS, TIME_SEGMENT_CLASS, TIME_TWELVE_HOUR_CLASS,
+    QUESTIONNAIRE_CHOICE_CLASS, QUESTIONNAIRE_CONFIRM_BTN_CLASS, QUESTIONNAIRE_FOCUS_CLASS,
+    QUESTIONNAIRE_FREEFORM_CLASS, QUESTIONNAIRE_GROUP_CLASS, QUESTIONNAIRE_HAS_ANSWER_CLASS,
+    QUESTIONNAIRE_PREV_BTN_CLASS, QUESTIONNAIRE_RADIO_CHOICE_CLASS, QUESTIONNAIRE_SHORTCUT_PREFIX,
+    TIME_ADVANCE_CLASS, TIME_FIELD_CLASS, TIME_PERIOD_SEGMENT_CLASS, TIME_SEGMENT_CLASS,
+    TIME_TWELVE_HOUR_CLASS,
 };
 
 use crate::{desktop::keyboard::has_class, EventInput};
@@ -69,6 +73,9 @@ impl TimeEntry {
         let mut entries =
             controls(group, TIME_SEGMENT_CLASS).skip_while(|node| node.id() != focused);
         let node = entries.next()?;
+        if has_class(node, TIME_PERIOD_SEGMENT_CLASS) {
+            return None;
+        }
         let name = node.name()?;
         let (action, mut event) = node.tap_action()?;
         let (min, max) = match event.value.as_str() {
@@ -106,24 +113,13 @@ impl TimeEntry {
     }
 }
 
-pub(super) fn time_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bool> {
-    if !has_class(node, TIME_SEGMENT_CLASS) {
-        return None;
-    }
-    let (group, _) = control_group(
-        root,
-        node.id(),
-        DesktopDirection::default(),
-        TIME_FIELD_CLASS,
-        TIME_SEGMENT_CLASS,
-    )?;
-    Some(controls(group, TIME_SEGMENT_CLASS).next()?.id() == node.id())
+pub(super) fn time_tab_stop_id(group: &DesktopNode) -> Option<u32> {
+    controls(group, TIME_SEGMENT_CLASS)
+        .next()
+        .map(DesktopNode::id)
 }
 
 pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<FormRoute> {
-    if !matches!(key, "up" | "down" | "left" | "right") {
-        return None;
-    }
     let (group, direction) = control_group(
         root,
         focused,
@@ -133,9 +129,20 @@ pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<Fo
     )?;
     let controls: Vec<_> = controls(group, TIME_SEGMENT_CLASS).collect();
     let index = controls.iter().position(|node| node.id() == focused)?;
+    let current = controls[index];
+    if has_class(current, TIME_PERIOD_SEGMENT_CLASS) && matches!(key, "a" | "A" | "p" | "P") {
+        let (action, mut event) = current.tap_action()?;
+        "time-digit".clone_into(&mut event.event_name);
+        let period = if matches!(key, "a" | "A") { "am" } else { "pm" };
+        event.value = format!("period:{period}");
+        return Some(FormRoute::Step(action.to_owned(), event));
+    }
+    if !matches!(key, "up" | "down" | "left" | "right") {
+        return None;
+    }
     match key {
         "up" | "down" => {
-            let (action, mut event) = controls[index].tap_action()?;
+            let (action, mut event) = current.tap_action()?;
             "time-step".clone_into(&mut event.event_name);
             event.value = format!("{}:{key}", event.value);
             Some(FormRoute::Step(action.to_owned(), event))
@@ -153,24 +160,199 @@ pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<Fo
     }
 }
 
-pub(super) fn calendar_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bool> {
-    if !has_class(node, CALENDAR_DAY_CLASS) {
+pub(super) fn questionnaire_cmd_enter(
+    root: &DesktopNode,
+    focused: u32,
+) -> Option<(String, EventInput)> {
+    let group = find_ancestor_with_class(root, focused, QUESTIONNAIRE_GROUP_CLASS)?;
+    let confirm = find_descendant_with_class(group, QUESTIONNAIRE_CONFIRM_BTN_CLASS)?;
+    let (action, event) = confirm.tap_action()?;
+    Some((action.to_owned(), event))
+}
+
+pub(super) fn questionnaire_key(
+    root: &DesktopNode,
+    focused: u32,
+    key: &str,
+    input_empty: bool,
+) -> Option<FormRoute> {
+    let group = find_ancestor_with_class(root, focused, QUESTIONNAIRE_GROUP_CLASS)?;
+    let focus_node = find_descendant_with_class(group, QUESTIONNAIRE_FOCUS_CLASS)
+        .filter(|node| node.id() == focused);
+    let freeform = find_descendant_with_class(group, QUESTIONNAIRE_FREEFORM_CLASS);
+    let choices = collect_descendants_with_class(group, QUESTIONNAIRE_CHOICE_CLASS);
+    let has_answer = has_class(group, QUESTIONNAIRE_HAS_ANSWER_CLASS);
+
+    if freeform.is_some_and(|node| node.id() == focused) {
+        if !input_empty {
+            return None;
+        }
+        return match key {
+            "up" => choices.last().map(|choice| FormRoute::Focus(choice.id())),
+            "down" => choices.first().map(|choice| FormRoute::Focus(choice.id())),
+            _ => None,
+        };
+    }
+
+    let mut focus_ring: Vec<&DesktopNode> = choices.clone();
+    if let Some(input) = freeform {
+        focus_ring.push(input);
+    }
+
+    match key {
+        "up" | "down" => {
+            if focus_ring.is_empty() {
+                return None;
+            }
+            if let Some(pos) = focus_ring.iter().position(|node| node.id() == focused) {
+                let target = if key == "down" {
+                    (pos + 1) % focus_ring.len()
+                } else if pos == 0 {
+                    focus_ring.len() - 1
+                } else {
+                    pos - 1
+                };
+                return Some(FormRoute::Focus(focus_ring[target].id()));
+            }
+            if focus_node.is_some() {
+                let target = if key == "down" {
+                    focus_ring.first()
+                } else {
+                    focus_ring.last()
+                };
+                return target.map(|node| FormRoute::Focus(node.id()));
+            }
+            None
+        }
+        "left" | "right" => {
+            if let Some(pos) = choices.iter().position(|node| node.id() == focused) {
+                if has_class(choices[pos], QUESTIONNAIRE_RADIO_CHOICE_CLASS) {
+                    let target = if key == "right" {
+                        (pos + 1) % choices.len()
+                    } else if pos == 0 {
+                        choices.len() - 1
+                    } else {
+                        pos - 1
+                    };
+                    return Some(FormRoute::Focus(choices[target].id()));
+                }
+            }
+            if key == "left" {
+                let prev = find_descendant_with_class(group, QUESTIONNAIRE_PREV_BTN_CLASS)?;
+                let (action, event) = prev.tap_action()?;
+                return Some(FormRoute::Step(action.to_owned(), event));
+            }
+            if has_answer {
+                let confirm = find_descendant_with_class(group, QUESTIONNAIRE_CONFIRM_BTN_CLASS)?;
+                let (action, event) = confirm.tap_action()?;
+                return Some(FormRoute::Step(action.to_owned(), event));
+            }
+            Some(FormRoute::Focus(focused))
+        }
+        "enter" if focus_node.is_some() => {
+            if has_answer {
+                let confirm = find_descendant_with_class(group, QUESTIONNAIRE_CONFIRM_BTN_CLASS)?;
+                let (action, event) = confirm.tap_action()?;
+                return Some(FormRoute::Step(action.to_owned(), event));
+            }
+            Some(FormRoute::Focus(focused))
+        }
+        _ if key.len() == 1 => {
+            let ch = key.chars().next()?.to_ascii_lowercase();
+            if !(ch.is_ascii_alphabetic() || ch.is_ascii_digit()) {
+                return None;
+            }
+            let target_class = format!("{QUESTIONNAIRE_SHORTCUT_PREFIX}{ch}");
+            let choice = choices
+                .into_iter()
+                .find(|node| has_class(node, &target_class))?;
+            let (action, event) = choice.tap_action()?;
+            Some(FormRoute::Step(action.to_owned(), event))
+        }
+        _ => None,
+    }
+}
+
+fn find_ancestor_with_class<'a>(
+    node: &'a DesktopNode,
+    target_id: u32,
+    class: &str,
+) -> Option<&'a DesktopNode> {
+    if node.is_hidden() || !node.is_enabled() {
         return None;
     }
-    let (calendar, _) = control_group(
-        root,
-        node.id(),
-        DesktopDirection::default(),
-        CALENDAR_CLASS,
-        CALENDAR_DAY_CLASS,
-    )?;
-    let days = calendar_days(calendar);
-    let first = days
+    if has_class(node, class) && contains_node_id(node, target_id) {
+        if let Some(deeper) = node
+            .children()
+            .iter()
+            .find_map(|child| find_ancestor_with_class(child, target_id, class))
+        {
+            return Some(deeper);
+        }
+        return Some(node);
+    }
+    node.children()
         .iter()
+        .find_map(|child| find_ancestor_with_class(child, target_id, class))
+}
+
+fn contains_node_id(node: &DesktopNode, target_id: u32) -> bool {
+    if node.id() == target_id {
+        return true;
+    }
+    node.children()
+        .iter()
+        .any(|child| contains_node_id(child, target_id))
+}
+
+fn find_descendant_with_class<'a>(node: &'a DesktopNode, class: &str) -> Option<&'a DesktopNode> {
+    if node.is_hidden() || !node.is_enabled() {
+        return None;
+    }
+    if has_class(node, class) {
+        return Some(node);
+    }
+    for child in node.children() {
+        if has_class(child, QUESTIONNAIRE_GROUP_CLASS) {
+            continue;
+        }
+        if let Some(found) = find_descendant_with_class(child, class) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn collect_descendants_with_class<'a>(
+    node: &'a DesktopNode,
+    class: &str,
+) -> Vec<&'a DesktopNode> {
+    fn collect<'a>(node: &'a DesktopNode, class: &str, out: &mut Vec<&'a DesktopNode>) {
+        if node.is_hidden() || !node.is_enabled() {
+            return;
+        }
+        if has_class(node, class) {
+            out.push(node);
+        }
+        for child in node.children() {
+            if has_class(child, QUESTIONNAIRE_GROUP_CLASS) {
+                continue;
+            }
+            collect(child, class, out);
+        }
+    }
+    let mut out = Vec::new();
+    collect(node, class, &mut out);
+    out
+}
+
+pub(super) fn calendar_tab_stop_id(calendar: &DesktopNode) -> Option<u32> {
+    let days = calendar_days(calendar);
+    days.iter()
         .find(|day| day.tab_selected() == Some(true))
         .or_else(|| days.iter().find(|day| has_class(day, CALENDAR_TODAY_CLASS)))
-        .or_else(|| days.first())?;
-    Some(first.id() == node.id())
+        .or_else(|| days.first())
+        .map(|day| day.id())
 }
 
 pub(super) fn calendar_key(root: &DesktopNode, focused: u32, key: &str) -> Option<FormRoute> {

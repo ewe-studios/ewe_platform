@@ -103,7 +103,7 @@ fn run_window(mode: &'static str, stories_scroll: bool) -> TestResult {
         BundledLaunchAssets {
             png: include_bytes!("../../public/splash.png"),
             light: 0x00FA_FAFC,
-            dark: 0x001D_1E22,
+            dark: 0x0009_090B,
         },
         "Component explorer",
     )

@@ -59,20 +59,55 @@ pub(super) fn schedule(
                 {
                     return;
                 }
-                let Some((action, event)) = find_control(surface.view.root(), &name)
-                    .and_then(|region| {
-                        region
-                            .children()
-                            .iter()
-                            .find(|node| has_class(node, "progress-step"))
-                    })
-                    .and_then(DesktopNode::tap_action)
-                else {
+                if surface.pending {
+                    if !surface
+                        .pending_progress
+                        .iter()
+                        .any(|(queued, prev)| queued == &name && Arc::ptr_eq(prev, &instance))
+                    {
+                        surface.pending_progress.push((name, instance));
+                    }
+                    return;
+                }
+                let Some((action, event)) = step_action(surface, &name) else {
                     return;
                 };
-                surface.activate(action.to_owned(), event, window, cx);
+                surface.activate(action, event, window, cx);
             });
         })
         .detach();
     }
+}
+
+pub(super) fn flush_deferred(
+    surface: &mut Surface,
+    window: &mut gpui::Window,
+    cx: &mut gpui::Context<Surface>,
+) {
+    while !surface.pending && !surface.pending_progress.is_empty() {
+        let (name, instance) = surface.pending_progress.remove(0);
+        if !surface.is_mounted()
+            || !surface
+                .view
+                .region_instance(&name)
+                .is_some_and(|current| Arc::ptr_eq(&instance, &current))
+        {
+            continue;
+        }
+        if let Some((action, event)) = step_action(surface, &name) {
+            surface.activate(action, event, window, cx);
+        }
+    }
+}
+
+fn step_action(surface: &Surface, name: &str) -> Option<(String, crate::EventInput)> {
+    find_control(surface.view.root(), name)
+        .and_then(|region| {
+            region
+                .children()
+                .iter()
+                .find(|node| has_class(node, "progress-step"))
+        })
+        .and_then(DesktopNode::tap_action)
+        .map(|(action, event)| (action.to_owned(), event))
 }

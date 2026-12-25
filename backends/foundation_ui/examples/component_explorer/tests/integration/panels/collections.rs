@@ -59,11 +59,11 @@ async fn collection_details_demonstrate_the_eight_named_controls() {
     assert_eq!(named(&table, "table-style")["text"], "Bordered");
 
     let (core, mut tree) = open("Tree").await;
-    tap(&core, &mut tree, "tree-open-documents").await;
-    tap(&core, &mut tree, "tree-select-brief").await;
+    tap(&core, &mut tree, "tree-select-src").await;
+    tap(&core, &mut tree, "tree-select-tree-rs").await;
     assert_eq!(
-        named(&tree, "tree-current")["text"],
-        "Selected: Project brief.pdf"
+        named(&tree, "tree-path")["text"],
+        "Selected: gpui-component/crates/component/src/tree.rs"
     );
 
     let (core, mut rows) = open("VirtualList").await;

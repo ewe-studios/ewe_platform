@@ -23,12 +23,14 @@ bindgen-cli = ["uniffi/cli"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
 desktop = ["dep:accesskit", "dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "foundation_ui/components", "foundation_ui/gpui", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
-desktop-test = ["dep:foundation_mobile", "dep:image", "desktop-hello", "tasks", "test-infrastructure"]
+desktop-test = ["dep:foundation_mobile", "inspect", "desktop-hello", "tasks", "test-infrastructure"]
 desktop-test-control = ["desktop"]
-desktop-headless-tests = ["desktop-test-control", "gpui/test-support", "gpui/bench-support", "gpui_platform/text-system"]
+desktop-headless-tests = ["desktop-test-control", "visual-inspect", "gpui/test-support", "gpui/bench-support", "gpui_platform/text-system", "gpui_platform/test-support"]
 inspection-driver = ["dep:foundation_inspect", "foundation_ui/inspection-driver", "dep:serde", "dep:serde_json"]
-test-infrastructure = ["dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "foundation_ui/gpui-inspection", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
-window-inspection-tests = ["dep:foundation_inspect", "dep:foundation_mobile", "foundation_ui/gpui-inspection"]
+test-infrastructure = ["visual-inspect", "dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "foundation_ui/gpui-inspection", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
+inspect = ["visual-inspect"]
+visual-inspect = ["dep:image", "dep:foundation_inspect"]
+window-inspection-tests = ["inspect", "dep:foundation_inspect", "dep:foundation_mobile", "foundation_ui/gpui-inspection"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 greeting-acceptance = ["desktop-test"]
 mobile-greeting-acceptance = ["greeting-acceptance"]
@@ -79,6 +81,7 @@ foundation_ui_wire.workspace = true
 foundation_wasm_ui = { path = "../foundation_wasm_ui", optional = true, version = "0.1.14" }
 foundation_wasm_jsruntime = { path = "../foundation_wasm_jsruntime", optional = true, version = "0.0.1" }
 foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0.12" }
+image = { workspace = true, features = ["png", "jpeg"], optional = true }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 accesskit = { workspace = true, optional = true }
@@ -90,9 +93,6 @@ jni = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform_apple = { workspace = true, optional = true, features = ["runtime_shaders"] }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-image = { workspace = true, features = ["png"], optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 ash.workspace = true
@@ -188,6 +188,17 @@ required-features = ["desktop"]
 name = "desktop_visual_components"
 path = "tests/desktop_visual_components/mod.rs"
 required-features = ["desktop"]
+
+[[test]]
+name = "desktop_visual_screenshot"
+path = "tests/desktop_visual_screenshot.rs"
+harness = false
+required-features = ["desktop-headless-tests"]
+
+[[test]]
+name = "desktop_input_caret"
+path = "tests/desktop_input_caret.rs"
+required-features = ["desktop-headless-tests"]
 
 [lints]
 workspace = true

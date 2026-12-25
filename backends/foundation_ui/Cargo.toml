@@ -12,6 +12,22 @@ description = "Shared user interface component rules and platform adapters."
 [features]
 default = []
 components = ["dep:foundation_ui_traits"]
+stories = [
+  "components",
+  "dep:chrono",
+  "dep:foundation_compact",
+  "dep:foundation_context",
+  "dep:foundation_errstacks",
+  "dep:foundation_i18n",
+  "dep:foundation_macros",
+  "dep:foundation_nostd",
+  "dep:foundation_ui_runtime",
+  "dep:foundation_ui_wire",
+  "foundation_ui_wire/std",
+  "dep:num-traits",
+  "dep:serde",
+  "dep:serde_json",
+]
 web = ["dep:foundation_signals", "dep:foundation_ui_traits", "dep:foundation_ui_wire", "dep:foundation_wasm_ui"]
 gpui = ["dep:gpui"]
 inspection-driver = [
@@ -45,19 +61,28 @@ gpui-inspection = [
 ]
 
 [dependencies]
+chrono = { workspace = true, optional = true }
 libm.workspace = true
+num-traits = { version = "0.2.19", optional = true }
+foundation_compact = { workspace = true, optional = true }
+foundation_context = { workspace = true, optional = true }
+foundation_errstacks = { workspace = true, optional = true }
+foundation_i18n = { workspace = true, features = ["context"], optional = true }
+foundation_macros = { workspace = true, optional = true }
+foundation_nostd = { path = "../foundation_nostd", version = "0.0.10", optional = true }
 # The browser adapter uses the single-threaded signal runtime without the standard library.
 foundation_signals = { path = "../foundation_signals", version = "0.0.8", default-features = false, features = ["single_threaded"], optional = true }
+foundation_ui_runtime = { workspace = true, optional = true }
 foundation_ui_traits = { workspace = true, optional = true }
 foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.8", default-features = false, optional = true }
 foundation_wasm_ui = { path = "../foundation_wasm_ui", version = "0.1.14", default-features = false, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_browser = { workspace = true, optional = true }
 foundation_inspect = { workspace = true, optional = true }
 futures-lite = { workspace = true, optional = true }
-serde = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
 blocking = { workspace = true, optional = true }
@@ -70,10 +95,12 @@ tracing = { workspace = true, optional = true }
 async-io = { version = "2.6.0", optional = true }
 async-process = { version = "2.5.0", optional = true }
 atspi = { version = "0.29.0", default-features = false, features = ["proxies", "zbus"], optional = true }
-foundation_context = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 ewe_mobile_ios = { workspace = true, optional = true }
+
+[build-dependencies]
+foundation_i18n_build.workspace = true
 
 [lints]
 workspace = true

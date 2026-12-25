@@ -15,6 +15,7 @@ pub struct Slider {
     scale: SliderScale,
     vertical: bool,
     value_text: Option<HtmlText>,
+    utility_classes: Option<Cow<'static, str>>,
     action: Cow<'static, str>,
 }
 
@@ -34,6 +35,7 @@ impl Slider {
             scale: SliderScale::Linear,
             vertical: false,
             value_text: None,
+            utility_classes: None,
             action: action.into(),
         }
     }
@@ -60,6 +62,13 @@ impl Slider {
         self
     }
 
+    /// Add utility classes to the rendered slider element.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
     /// Show the committed value and permit changes when enabled.
     #[must_use]
     pub fn render(&self, value: u32, enabled: bool) -> Html {
@@ -82,8 +91,14 @@ impl Slider {
         if enabled {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
-        if self.vertical {
-            props.push(("class".into(), "slider-vertical".into()));
+        let classes = match (self.vertical, self.utility_classes.as_deref()) {
+            (true, Some(extra)) if !extra.is_empty() => Some(format!("slider-vertical {extra}")),
+            (true, _) => Some(String::from("slider-vertical")),
+            (false, Some(extra)) if !extra.is_empty() => Some(String::from(extra)),
+            (false, _) => None,
+        };
+        if let Some(classes) = classes {
+            props.push(("class".into(), classes.into()));
         }
         let mut slider = Html::view_element("Slider", props, false);
         if let Some(value) = &self.value_text {

@@ -34,6 +34,8 @@ const INDUSTRIES: &[&str] = &[
     "Entertainment",
 ];
 
+const MENU_BAR_HEIGHT: f32 = 32.;
+
 impl Steps {
     pub(super) fn new(gallery: Gallery) -> Self {
         Self {
@@ -156,6 +158,14 @@ impl Steps {
             self.settled = Some(self.gallery.popup_frame());
         }
     }
+    pub(super) fn when_i_click_the_background(&mut self) {
+        assert!(self.gallery.click_background());
+        self.capture();
+    }
+    pub(super) fn when_i_click_the_trigger(&mut self, p: Picker) {
+        assert!(self.gallery.show_choices(p));
+        self.capture();
+    }
     pub(super) fn then_the_search_precedes_the_choices(&self, p: Picker) {
         let section = &self.page.sections[&p];
         Self::read(&section.prompt, "Search…");
@@ -216,10 +226,18 @@ impl Steps {
             (Values, 1168.),
         ] {
             let frame = Self::rect(&self.page.sections[&p].frame);
-            assert_eq!((frame.x, frame.y, frame.right()), (271., y, 1125.), "{p:?}");
+            assert_eq!(
+                (frame.x, frame.y, frame.right()),
+                (271., y + MENU_BAR_HEIGHT, 1125.),
+                "{p:?}"
+            );
             if !matches!(p, Values) {
                 let trigger = Self::rect(&self.page.sections[&p].trigger);
-                assert_eq!((trigger.x, trigger.y), (558., y + 17.), "{p:?}");
+                assert_eq!(
+                    (trigger.x, trigger.y),
+                    (558., y + MENU_BAR_HEIGHT + 17.),
+                    "{p:?}"
+                );
             }
         }
     }
@@ -228,7 +246,7 @@ impl Steps {
             let frame = Self::rect(&self.page.sections[&p].frame);
             assert_eq!(
                 (frame.x, frame.y, frame.w),
-                (271., 203. + 157. * f32::from(i), 854.),
+                (271., 203. + MENU_BAR_HEIGHT + 157. * f32::from(i), 854.),
                 "{p:?}"
             );
             assert_eq!(self.page.insets(p), (16., 16.));
@@ -656,6 +674,7 @@ impl Steps {
         Self::check_settled_surface(end);
     }
 }
+
 impl Steps {
     pub(super) fn when_i_try_broccoli(&mut self) {
         self.selection = Some(self.gallery.try_broccoli());

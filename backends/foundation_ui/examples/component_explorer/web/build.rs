@@ -8,6 +8,9 @@ fn main() -> std::io::Result<()> {
     resources.merge_resource_env()?;
     resources.generated("title.txt", app_identity::TITLE)?;
     resources.generated("explorer.css", include_str!("explorer.css"))?;
+    for (name, bytes) in foundation_ui::stories::ExplorerMedia::directory().entries() {
+        resources.generated(&format!("explorer-media/{name}"), bytes)?;
+    }
     if resources.selected_targets()?.web() {
         resources.web()?.build_browser_from_manifest()?;
     }

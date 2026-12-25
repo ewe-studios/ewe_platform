@@ -35,8 +35,12 @@ mod button;
 mod calendar;
 mod carousel;
 mod combobox;
+mod diff_table_tree;
 mod editors;
 mod live;
+mod toolbar_and_menus;
+mod wave_d1_collections;
+mod wave_d2_language_visuals;
 
 struct Panel {
     server: SessionServer,
@@ -863,6 +867,18 @@ async fn signed_info_icon_restores_after_loading() {
     );
     for (step, loading) in [false, true, false].into_iter().enumerate() {
         if step > 0 {
+            let menu = named(&view, "button-options");
+            let menu_action = menu["actions"]["TAP"]
+                .as_str()
+                .expect("Options menu accepts a tap");
+            let mut menu_event = signed_field_input(&frame, &view, "button-options");
+            menu_event.event_name = "tap".into();
+            menu_event.value = menu["props"]["VALUE"].as_str().unwrap().into();
+            frame = server
+                .dispatch_request(&connection, signed_action(menu_action, menu_event))
+                .await;
+            assert!(view.receive(&frame));
+
             let option = named(&view, "button-option-loading");
             let action = option["actions"]["TAP"]
                 .as_str()
@@ -895,3 +911,9 @@ async fn signed_info_icon_restores_after_loading() {
 }
 
 mod checkbox;
+mod wave_a1_messages_overlays;
+mod wave_a2_feedback;
+mod wave_b1_forms;
+mod wave_b2_forms;
+mod wave_c1_navigation;
+mod wave_c2_navigation;

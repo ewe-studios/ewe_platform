@@ -5,9 +5,9 @@ use super::protocol::{Action, DatePickerPanel, Display, Picker, Target};
 #[derive(Clone, Copy)]
 pub(super) enum Observation {
     Accepted(bool),
-    Draft(Picker, &'static str),
     Display(Display, &'static str),
     Expanded(Picker, bool),
+    Present(Target, bool),
     Focused(Target),
     Unavailable(Target),
 }
@@ -55,13 +55,6 @@ impl<'a, D: DatePickerPanel> DatePickerSteps<'a, D> {
         for observation in observations {
             match *observation {
                 Observation::Accepted(expected) => assert_eq!(result, Some(expected)),
-                Observation::Draft(picker, expected) => {
-                    assert_eq!(
-                        self.driver.draft(picker).await.as_deref(),
-                        Some(expected),
-                        "{picker:?}"
-                    );
-                }
                 Observation::Display(display, expected) => {
                     assert_eq!(
                         self.driver.display(display).await.as_deref(),
@@ -74,6 +67,13 @@ impl<'a, D: DatePickerPanel> DatePickerSteps<'a, D> {
                         self.driver.expanded(picker).await,
                         Some(expected),
                         "{picker:?}"
+                    );
+                }
+                Observation::Present(target, expected) => {
+                    assert_eq!(
+                        self.driver.present(target).await,
+                        expected,
+                        "Present {target:?}"
                     );
                 }
                 Observation::Focused(target) => {

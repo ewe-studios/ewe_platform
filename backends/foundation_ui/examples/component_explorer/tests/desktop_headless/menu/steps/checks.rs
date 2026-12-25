@@ -38,6 +38,8 @@ fn measured(actual: [f32; 4], expected: [f32; 4]) {
         assert!((a - b).abs() <= 2., "{actual:?} expected {expected:?}");
     }
 }
+const MENU_BAR_HEIGHT: f32 = 32.;
+
 impl<D> Steps<D> {
     pub(in crate::menu) fn then_sections(&self) {
         let p = &self.now;
@@ -49,7 +51,7 @@ impl<D> Steps<D> {
             ("Scrollable", 778., 66.),
         ]) {
             assert_eq!(title, label);
-            measured(*rect, [271., y, 854., h]);
+            measured(*rect, [271., y + MENU_BAR_HEIGHT, 854., h]);
         }
         for ((title, rect), (label, x, y, width)) in p.triggers.iter().zip([
             ("Edit", 584., 220., 47.),
@@ -58,7 +60,7 @@ impl<D> Steps<D> {
             ("Scrollable Menu (5 items)", 713., 795., 188.),
         ]) {
             assert_eq!(title, label);
-            measured(*rect, [x, y, width, 32.]);
+            measured(*rect, [x, y + MENU_BAR_HEIGHT, width, 32.]);
         }
         for ((title, rect), (label, y, h)) in p.regions.iter().zip([
             ("Right click to open ContextMenu", 385., 85.),
@@ -66,7 +68,7 @@ impl<D> Steps<D> {
             ("ContextMenu area 1", 582., 80.),
         ]) {
             assert_eq!(title, label);
-            measured(*rect, [378., y, 640., h]);
+            measured(*rect, [378., y + MENU_BAR_HEIGHT, 640., h]);
         }
         assert_eq!(
             p.hint,

@@ -1,8 +1,8 @@
 //! Draw and control scroll thumbs from the measured desktop viewport.
 
 use foundation_ui::shared::rows::{
-    SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS, SCROLLBAR_LEFT_CLASS, SCROLLBAR_TOP_CLASS,
-    SCROLLBAR_VERTICAL_CLASS,
+    SCROLLBAR_AUTO_HIDE_CLASS, SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS,
+    SCROLLBAR_LEFT_CLASS, SCROLLBAR_TOP_CLASS, SCROLLBAR_VERTICAL_CLASS,
 };
 use gpui::{
     canvas, div, fill, point, px, size, AnyElement, Bounds, Context, DispatchPhase,
@@ -11,7 +11,7 @@ use gpui::{
     Styled,
 };
 
-use super::{ButtonFocusKey, DesktopNode, Surface};
+use super::{viewport::ScrollKey, ButtonFocusKey, DesktopNode, Surface};
 use crate::desktop::keyboard::has_class;
 
 const TRACK_WIDTH: f32 = 14.0;
@@ -76,7 +76,7 @@ struct Geometry {
 }
 
 pub(super) struct Drag {
-    node: u32,
+    key: ScrollKey,
     axis: Axis,
     origin: Pixels,
     offset: Pixels,
@@ -164,6 +164,7 @@ pub(super) fn attach(
     content: AnyElement,
     axes: Axes,
     handle: ScrollHandle,
+    key: ScrollKey,
     node: &DesktopNode,
     surface: &Surface,
     cx: &Context<Surface>,
@@ -173,10 +174,21 @@ pub(super) fn attach(
         node,
         foundation_ui::components::editor_diff::PAIRED_SCROLLBARS_CLASS,
     );
+    let auto_hide = has_class(node, SCROLLBAR_AUTO_HIDE_CLASS);
+    let show_bars = !auto_hide
+        || surface.scrollbar_revealed.contains(&key)
+        || surface
+            .scrollbar_drag
+            .as_ref()
+            .is_some_and(|drag| drag.key == key);
     let measure = handle.clone();
     let weak = cx.entity().downgrade();
+    let paint_key = key.clone();
     let paint = canvas(
         move |bounds, _, _| {
+            if !show_bars {
+                return [None, None, None];
+            }
             let extent = measure.max_offset();
             let corner =
                 if axes.horizontal && axes.vertical && extent.x > px(0.0) && extent.y > px(0.0) {
@@ -227,6 +239,9 @@ pub(super) fn attach(
                     hit.origin.x -= px(TRACK_PADDING);
                     hit.size.width += px(2. * TRACK_PADDING);
                 }
+                let start_key = paint_key.clone();
+                let move_key = paint_key.clone();
+                let up_key = paint_key.clone();
                 window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture
                         || event.button != MouseButton::Left
@@ -241,7 +256,7 @@ pub(super) fn attach(
                             }
                             surface.divider_drag = None;
                             surface.scrollbar_drag = Some(Drag {
-                                node: id,
+                                key: start_key.clone(),
                                 axis: bar.axis,
                                 origin: bar.axis.coordinate(event.position),
                                 offset: bar.axis.coordinate(start_handle.offset()),
@@ -260,7 +275,7 @@ pub(super) fn attach(
                             if let Some(drag) = surface
                                 .scrollbar_drag
                                 .as_ref()
-                                .filter(|drag| drag.node == id && drag.axis == bar.axis)
+                                .filter(|drag| drag.key == move_key && drag.axis == bar.axis)
                             {
                                 bar.axis.update_offset(
                                     &move_handle,
@@ -281,7 +296,7 @@ pub(super) fn attach(
                             let active = surface
                                 .scrollbar_drag
                                 .as_ref()
-                                .is_some_and(|drag| drag.node == id && drag.axis == bar.axis);
+                                .is_some_and(|drag| drag.key == up_key && drag.axis == bar.axis);
                             if active {
                                 if let Some(drag) = surface.scrollbar_drag.take() {
                                     bar.axis.update_offset(
@@ -311,6 +326,26 @@ pub(super) fn attach(
         .role(Role::ScrollView)
         .child(content)
         .child(paint);
+    if auto_hide {
+        let hover_key = key.clone();
+        let scroll_key = key.clone();
+        frame = frame
+            .on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
+                let changed = if *entered {
+                    surface.scrollbar_revealed.insert(hover_key.clone())
+                } else {
+                    surface.scrollbar_revealed.remove(&hover_key)
+                };
+                if changed {
+                    cx.notify();
+                }
+            }))
+            .on_scroll(cx.listener(move |surface, _, _, cx| {
+                if surface.scrollbar_revealed.insert(scroll_key.clone()) {
+                    cx.notify();
+                }
+            }));
+    }
     if let Some(name) = node.name() {
         frame = frame.accessibility_id(name.to_owned());
     }
@@ -319,12 +354,42 @@ pub(super) fn attach(
     }
     if let Some(focus) = surface.button_focus.get(&ButtonFocusKey::from(node)) {
         let focus = focus.clone();
+        let list_viewport = has_class(node, foundation_ui::shared::rows::LIST_VIEWPORT_CLASS);
         frame = frame.track_focus(&focus).on_key_down(cx.listener(
             move |surface, event: &KeyDownEvent, window, cx| {
-                if !focus.is_focused(window) || event.keystroke.modifiers.modified() {
+                if !focus.is_focused(window) {
                     return;
                 }
-                if let Some(handle) = surface.scroll_handles.get(&id) {
+                if list_viewport {
+                    let stroke = &event.keystroke;
+                    let cmd = match stroke.key.as_str() {
+                        "up" if stroke.modifiers.number_of_modifiers() == 0 => Some("key:up"),
+                        "down" if stroke.modifiers.number_of_modifiers() == 0 => Some("key:down"),
+                        "escape" if stroke.modifiers.number_of_modifiers() == 0 => Some("key:escape"),
+                        "enter"
+                            if stroke.modifiers.number_of_modifiers() == 0
+                                || (stroke.modifiers.number_of_modifiers() == 1
+                                    && (stroke.modifiers.platform || stroke.modifiers.control)) =>
+                        {
+                            Some("key:confirm")
+                        }
+                        _ => None,
+                    };
+                    if let Some(cmd) = cmd {
+                        if let Some((action, mut input)) = super::find_node_id(surface.view.root(), id)
+                            .and_then(first_list_record_action)
+                        {
+                            cmd.clone_into(&mut input.value);
+                            surface.activate(action.to_owned(), input, window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
+                    }
+                }
+                if event.keystroke.modifiers.modified() {
+                    return;
+                }
+                if let Some(handle) = surface.scroll_handles.get(&key) {
                     if scroll_by_key(handle, axes, &event.keystroke.key) {
                         cx.notify();
                         cx.stop_propagation();
@@ -334,6 +399,21 @@ pub(super) fn attach(
         ));
     }
     frame.into_any_element()
+}
+
+fn first_list_record_action(node: &DesktopNode) -> Option<(&str, crate::EventInput)> {
+    if node.is_hidden() {
+        return None;
+    }
+    if has_class(node, foundation_ui::shared::rows::LIST_RECORD_CLASS) && node.is_enabled() {
+        return node.tap_action();
+    }
+    for child in node.children() {
+        if let Some(found) = first_list_record_action(child) {
+            return Some(found);
+        }
+    }
+    None
 }
 
 fn scroll_by_key(handle: &ScrollHandle, axes: Axes, key: &str) -> bool {

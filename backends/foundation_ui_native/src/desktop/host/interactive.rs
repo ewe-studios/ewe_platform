@@ -6,7 +6,7 @@ use gpui::{
     ScrollHandle, Stateful, StatefulInteractiveElement, Styled,
 };
 
-use super::{element, popup, style, ButtonFocusKey, DesktopDirection, DesktopNode, Surface};
+use super::{element, popup, style, ButtonFocusKey, DesktopNode, Surface};
 use crate::desktop::keyboard::has_class;
 
 pub(super) fn pressable(
@@ -46,12 +46,11 @@ pub(super) fn shown(parent: &DesktopNode, child: &DesktopNode, hovered: Option<u
         || !(has_class(child, "hover-only") || has_class(child, "hover-tooltip"))
 }
 
-pub(super) fn group(
+pub(super) fn group<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    direction: DesktopDirection,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: super::render_context::RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let id = node.id();
@@ -60,7 +59,7 @@ pub(super) fn group(
         node,
         &surface.utilities,
         "group-hover-background",
-        viewport.dark,
+        scope.viewport.dark,
     )
     .filter(|_| active)
     .and_then(|value| Rgba::try_from(value).ok())
@@ -69,6 +68,7 @@ pub(super) fn group(
     } else {
         view
     };
+    let child_scope = scope.enter(node, scope.direction);
     let trigger = view
         .on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
             if *entered {
@@ -85,7 +85,7 @@ pub(super) fn group(
                     !has_class(child, "hover-tooltip")
                         && (active || !has_class(child, "hover-only"))
                 })
-                .filter_map(|child| element(child, surface, viewport, direction, cx)),
+                .filter_map(|child| element(child, surface, child_scope, cx)),
         )
         .into_any_element();
     if !active {
@@ -96,11 +96,12 @@ pub(super) fn group(
         .iter()
         .filter(|child| has_class(child, "hover-tooltip"))
         .filter_map(|child| {
-            element(child, surface, viewport, direction, cx)
-                .map(|tip| popup::Placement::new(child, tip, None))
+            element(child, surface, child_scope, cx).map(|tip| {
+                popup::Placement::new(child, tip, None, std::rc::Rc::new(std::cell::Cell::new(None)))
+            })
         })
         .collect();
-    popup::attach(trigger, tips, direction)
+    popup::attach(trigger, tips, scope.direction)
 }
 
 pub(super) fn ring(
@@ -206,6 +207,50 @@ pub(super) fn fade(
         .relative()
         .flex()
         .flex_col()
+        .min_w_0()
+        .w_full()
+        .child(scroll)
+        .child(overlay)
+        .into_any_element()
+}
+
+pub(super) fn fade_vertical(
+    scroll: AnyElement,
+    handle: ScrollHandle,
+    height: Pixels,
+    color: Rgba,
+) -> AnyElement {
+    let overlay = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let max_y = handle.max_offset().y;
+            let offset = -handle.offset().y;
+            if max_y <= px(1.) || offset >= max_y - px(2.) {
+                return;
+            }
+            let band = height.min(bounds.size.height / 2.);
+            let edge = Bounds::new(
+                point(bounds.left(), bounds.bottom() - band),
+                gpui::size(bounds.size.width, band),
+            );
+            window.paint_quad(fill(
+                edge,
+                linear_gradient(
+                    0.,
+                    linear_color_stop(color, 0.),
+                    linear_color_stop(color.alpha(0.), 1.),
+                ),
+            ));
+        },
+    )
+    .absolute()
+    .size_full();
+    div()
+        .relative()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
         .min_w_0()
         .w_full()
         .child(scroll)

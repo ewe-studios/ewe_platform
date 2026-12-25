@@ -36,6 +36,9 @@ pub use host::{DesktopControl, DesktopReplyHold};
 ))]
 pub use host::HeadlessDesktop;
 
+#[cfg(all(feature = "desktop-headless-tests", target_os = "macos"))]
+pub use host::{VisualAppearance, VisualDesktop, VisualDesktopOptions};
+
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use stream::DesktopStreams;
 
@@ -70,6 +73,18 @@ pub enum DesktopError {
     Launch { detail: String },
     #[display("Cannot open the desktop window: {detail}")]
     Window { detail: String },
+}
+
+#[cfg(all(
+    feature = "visual-inspect",
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
+impl From<crate::inspect::VisualCompareError> for DesktopError {
+    fn from(error: crate::inspect::VisualCompareError) -> Self {
+        Self::Window {
+            detail: error.detail,
+        }
+    }
 }
 
 impl DesktopView {

@@ -2009,3 +2009,32 @@ A settled image cannot show when a sector moves. The previous pie chart changes 
 Both desktop modes show an immediate opacity change from 255 to 165.
 Sample the first frame, the next position and a change in direction with the same clock.
 The gradient example can show the correct January tooltip without a selection band. Check the band separately.
+
+### Profile desktop idle CPU and memory (#2971)
+
+Side-by-side comparison shows `component_explorer --desktop` uses ~99% Central Processing Unit (CPU) and ~165 megabytes (MB) Random Access Memory (RAM) while idle.
+In the same test, `gpui-component-story` uses ~0.2% CPU and ~120.8 MB RAM.
+Check `backends/foundation_ui_native/src/desktop/host.rs` for an active redraw loop or timer poll during idle frames.
+Check `component_explorer` view and asset retention as well.
+Profile this behavior with `letsimprove` after component parity work finishes in [issue #2971](https://github.com/ewe-studios/ewe_platform/issues/2971).
+
+## Host rendering, color profiles, and font findings on 25 December 2026 (20:04 +01:00)
+
+### Replace `O(N^2)` root scans and `u32` scroll keys (#2983)
+
+`Surface::render` previously ran Depth-First Search (`DFS`) scans from the root node for each painted element (`O(N^2)`).
+Carrying `RenderScope`, `RenderAncestors`, and lazy `RenderCache` down the render pass reduces traversal cost to `O(N)`.
+Incremental `PlacementKind::Swap` updates previously allocated a new `u32` node identifier and reset the `ScrollHandle` state.
+Keying scroll handles by `ScrollKey` and restoring offsets before `prepaint` keeps `List` and `VirtualList` scroll positions steady without flicker.
+
+### Account for Display P3 color profiles in golden references
+
+The `17-colorpicker.jpg` golden reference embeds an Apple Display P3 International Color Consortium (`ICC`) profile.
+Decoding the reference without Display P3 to standard Red-Green-Blue (`sRGB`) conversion shifts indigo swatches (`DeltaE 1.01`, `DiffPct 7.5%`).
+Compare color-sensitive captures in a consistent color space or convert embedded Display P3 profiles before pixel comparison.
+
+### Review `nsh` font rendering pull requests
+
+`.workbenches/foundation_ui_platforms/todo.md` records five `longbridge/nsh` font rendering pull requests (`#6825`, `#745`, `#3974`, `#3655`, `#5661`) for `#3026`.
+Inspect those changes when implementing the shared Cascading Style Sheets (`CSS`) font-stack resolver, `skrifa`/`wuff` font decoding, and emoji cluster splitting.
+

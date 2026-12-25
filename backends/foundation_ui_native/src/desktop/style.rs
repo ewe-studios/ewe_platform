@@ -269,6 +269,7 @@ pub(super) fn apply<E: Styled>(
                     _ => element,
                 },
                 "box-shadow" if value == "small" => element.shadow_sm(),
+                "box-shadow" if value == "dialog" => element.shadow(dialog_shadow()),
                 "fill-width" if value == "true" => element.w_full(),
                 "flex-shrink" => match value.parse::<f32>() {
                     Ok(shrink) if shrink.is_finite() && shrink >= 0. => element.flex_shrink(shrink),
@@ -311,6 +312,7 @@ pub(super) fn apply<E: Styled>(
                     Ok(weight) if weight.is_finite() => element.font_weight(FontWeight(weight)),
                     _ => element,
                 },
+                "justify-content" if value == "start" => element.justify_start(),
                 "justify-content" if value == "center" => element.justify_center(),
                 "justify-content" if value == "end" => element.justify_end(),
                 "justify-content" if value == "space-between" => element.justify_between(),
@@ -330,6 +332,26 @@ pub(super) fn apply<E: Styled>(
     }
 
     apply_fill(element, node, utilities, viewport.dark)
+}
+
+/// Return the two-layer shadow that modal dialogs use.
+fn dialog_shadow() -> Vec<gpui::BoxShadow> {
+    vec![
+        gpui::BoxShadow {
+            color: gpui::hsla(0., 0., 0., 0.1),
+            offset: gpui::point(gpui::px(0.), gpui::px(20.)),
+            blur_radius: gpui::px(25.),
+            spread_radius: gpui::px(-5.),
+            inset: false,
+        },
+        gpui::BoxShadow {
+            color: gpui::hsla(0., 0., 0., 0.1),
+            offset: gpui::point(gpui::px(0.), gpui::px(8.)),
+            blur_radius: gpui::px(10.),
+            spread_radius: gpui::px(-6.),
+            inset: false,
+        },
+    ]
 }
 
 fn apply_fill<E: Styled>(

@@ -4,9 +4,8 @@ use alloc::{borrow::Cow, format, string::ToString, vec, vec::Vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
+use super::visuals::Icon;
 use crate::shared::ui_base::RADIO_GROUP_CLASS;
-
-use super::Button;
 
 /// Set the indicator and label size for a radio option.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,12 +126,64 @@ impl Radio {
     }
 }
 
+/// Set the size for a toggle command. Medium keeps the default host size.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ToggleSize {
+    /// The smallest toggle size.
+    XSmall,
+    /// One step below medium.
+    Small,
+    /// The default toggle size.
+    #[default]
+    Medium,
+    /// One step above medium.
+    Large,
+}
+
+impl ToggleSize {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "toggle-xsmall",
+            Self::Small => "toggle-small",
+            Self::Medium => "toggle-medium",
+            Self::Large => "toggle-large",
+        }
+    }
+}
+
+/// Set the visual treatment for a toggle command.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ToggleVariant {
+    /// The standard toggle appearance.
+    #[default]
+    Default,
+    /// A minimal toggle with no resting border.
+    Ghost,
+    /// A toggle with an explicit border outline.
+    Outline,
+}
+
+impl ToggleVariant {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Default => "toggle-default",
+            Self::Ghost => "toggle-ghost",
+            Self::Outline => "toggle-outline",
+        }
+    }
+}
+
 /// A command with a persistent pressed state.
 #[derive(Clone, Debug)]
 pub struct Toggle {
     name: Cow<'static, str>,
     label: HtmlText,
+    text: Option<HtmlText>,
     action: Cow<'static, str>,
+    size: Option<ToggleSize>,
+    variant: Option<ToggleVariant>,
+    utility_classes: Option<Cow<'static, str>>,
+    attach_state: bool,
 }
 
 impl Toggle {
@@ -146,8 +197,48 @@ impl Toggle {
         Self {
             name: name.into(),
             label: label.into(),
+            text: None,
             action: action.into(),
+            size: None,
+            variant: None,
+            utility_classes: None,
+            attach_state: false,
         }
+    }
+
+    /// Set the visible text separately from the accessible name.
+    #[must_use]
+    pub fn with_text(mut self, text: impl Into<HtmlText>) -> Self {
+        self.text = Some(text.into());
+        self
+    }
+
+    /// Set the toggle size without changing its label or pressed state.
+    #[must_use]
+    pub const fn with_size(mut self, size: ToggleSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Set the toggle visual treatment.
+    #[must_use]
+    pub const fn with_variant(mut self, variant: ToggleVariant) -> Self {
+        self.variant = Some(variant);
+        self
+    }
+
+    /// Append caller-owned utility classes after the toggle classes.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Attach the receiving view state to toggle requests.
+    #[must_use]
+    pub fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
+        self
     }
 
     /// Expose the current pressed value and the action that requests its inverse.
@@ -165,11 +256,43 @@ impl Toggle {
                 if enabled { "true" } else { "false" }.into(),
             ),
         ];
+        let mut classes = Vec::new();
+        if let Some(size) = self.size {
+            classes.push(size.class());
+        }
+        if let Some(variant) = self.variant {
+            classes.push(variant.class());
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(extra);
+        }
+        if !classes.is_empty() {
+            props.push(("class".into(), classes.join(" ").into()));
+        }
         if enabled {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
-        Html::view_element("ToggleButton", props, false)
+        let mut control = Html::view_element("ToggleButton", props, self.attach_state && enabled);
+        if let Some(text) = &self.text {
+            let mut child = Html::new();
+            child.text = Some(text.clone());
+            control.children.push(child);
+        }
+        control
     }
+}
+
+#[derive(Clone, Debug)]
+struct StarIconStyle {
+    filled_asset: HtmlText,
+    empty_asset: HtmlText,
+    tone_class: Cow<'static, str>,
+    outline_class: Cow<'static, str>,
+    size: u16,
 }
 
 /// A rating with one selectable option for each configured value.
@@ -178,6 +301,9 @@ pub struct Rating {
     name: Cow<'static, str>,
     label: HtmlText,
     options: Vec<Radio>,
+    spacing: Option<u16>,
+    cumulative: bool,
+    star_icons: Option<StarIconStyle>,
 }
 
 impl Rating {
@@ -208,18 +334,146 @@ impl Rating {
             name,
             label: label.into(),
             options,
+            spacing: None,
+            cumulative: false,
+            star_icons: None,
         }
+    }
+
+    /// Set horizontal spacing between rating options.
+    #[must_use]
+    pub const fn with_spacing(mut self, spacing: u16) -> Self {
+        self.spacing = Some(spacing);
+        self
+    }
+
+    /// Use each option identifier as its submitted radio value.
+    #[must_use]
+    pub fn with_id_values(mut self) -> Self {
+        for option in &mut self.options {
+            option.value = option.name.clone().into();
+        }
+        self
+    }
+
+    /// Keep tap bindings on checked options when the host updates checked state directly.
+    #[must_use]
+    pub fn with_property_updates(mut self) -> Self {
+        for option in &mut self.options {
+            option.property_updates = true;
+        }
+        self
+    }
+
+    /// Attach receiving view state to rating selection requests.
+    #[must_use]
+    pub fn with_action_state(mut self) -> Self {
+        for option in &mut self.options {
+            option.attach_state = true;
+        }
+        self
+    }
+
+    /// Mark every option up to the current value as checked.
+    #[must_use]
+    pub const fn with_cumulative_selection(mut self) -> Self {
+        self.cumulative = true;
+        self
+    }
+
+    /// Render each option with a filled or empty star icon at the given pixel size.
+    #[must_use]
+    pub fn with_star_icons(
+        mut self,
+        filled_asset: impl Into<HtmlText>,
+        empty_asset: impl Into<HtmlText>,
+        tone_class: impl Into<Cow<'static, str>>,
+        outline_class: impl Into<Cow<'static, str>>,
+        size: u16,
+    ) -> Self {
+        self.star_icons = Some(StarIconStyle {
+            filled_asset: filled_asset.into(),
+            empty_asset: empty_asset.into(),
+            tone_class: tone_class.into(),
+            outline_class: outline_class.into(),
+            size,
+        });
+        self
     }
 
     /// Show the current rating. Zero represents an unselected rating.
     #[must_use]
     pub fn render(&self, value: usize, enabled: bool) -> Html {
         let mut group = choice_group(self.name.clone(), &self.label, false);
+        if let Some(spacing) = self.spacing {
+            set_attribute(&mut group, "spacing", spacing.to_string().into());
+        }
         group.children.extend(
             self.options
                 .iter()
                 .enumerate()
-                .map(|(index, option)| option.render(index + 1 == value, enabled)),
+                .map(|(index, option)| {
+                    let selected = if self.cumulative {
+                        index < value
+                    } else {
+                        index + 1 == value
+                    };
+                    let mut item = option.render(selected, enabled);
+                    if let Some(style) = &self.star_icons {
+                        let filled = index < value;
+                        let (asset, icon_class) = if filled {
+                            (&style.filled_asset, style.tone_class.as_ref())
+                        } else {
+                            (&style.empty_asset, style.outline_class.as_ref())
+                        };
+                        item.attributes.push((
+                            "class".into(),
+                            format!("rating-star {}", style.tone_class).into(),
+                        ));
+                        let mut icon = Icon::new(format!("{}-icon", option.name), "")
+                            .with_utility_classes(format!("icon-tint {icon_class}"))
+                            .render(asset.clone());
+                        let side = style.size.to_string();
+                        let icon_side = style.size.saturating_sub(4).to_string();
+                        for attr in ["height", "width"] {
+                            item.attributes.push((attr.into(), side.clone().into()));
+                            icon.attributes.push((attr.into(), icon_side.clone().into()));
+                        }
+                        item.children.push(icon);
+                    }
+                    item
+                }),
+        );
+        group
+    }
+
+    /// Render the rating with caller-supplied custom icon elements for each option.
+    #[must_use]
+    pub fn render_with_icons(
+        &self,
+        value: usize,
+        enabled: bool,
+        mut icon_for: impl FnMut(usize, bool) -> Html,
+    ) -> Html {
+        let mut group = choice_group(self.name.clone(), &self.label, false);
+        if let Some(spacing) = self.spacing {
+            set_attribute(&mut group, "spacing", spacing.to_string().into());
+        }
+        group.children.extend(
+            self.options
+                .iter()
+                .enumerate()
+                .map(|(index, option)| {
+                    let filled = index < value;
+                    let selected = if self.cumulative {
+                        filled
+                    } else {
+                        index + 1 == value
+                    };
+                    let mut item = option.render(selected, enabled);
+                    item.children.push(icon_for(index, filled));
+                    item
+                }),
         );
         group
     }
@@ -231,6 +485,7 @@ pub struct Step {
     name: Cow<'static, str>,
     label: HtmlText,
     enabled: bool,
+    description: Option<HtmlText>,
 }
 
 impl Step {
@@ -245,7 +500,15 @@ impl Step {
             name: name.into(),
             label: label.into(),
             enabled,
+            description: None,
         }
+    }
+
+    /// Show details below the step label.
+    #[must_use]
+    pub fn with_description(mut self, description: impl Into<HtmlText>) -> Self {
+        self.description = Some(description.into());
+        self
     }
 }
 
@@ -256,6 +519,8 @@ pub struct Stepper {
     label: HtmlText,
     action: Cow<'static, str>,
     steps: Vec<Step>,
+    size: Option<RadioSize>,
+    utility_classes: Option<Cow<'static, str>>,
 }
 
 impl Stepper {
@@ -272,23 +537,64 @@ impl Stepper {
             label: label.into(),
             action: action.into(),
             steps,
+            size: None,
+            utility_classes: None,
         }
+    }
+
+    /// Set the indicator and label size for every step.
+    #[must_use]
+    pub const fn with_size(mut self, size: RadioSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Append caller-owned utility classes to the stepper container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
     }
 
     /// Keep the current step selected in either layout axis.
     #[must_use]
     pub fn render(&self, current: &str, vertical: bool) -> Html {
         let mut group = choice_group(self.name.clone(), &self.label, vertical);
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            set_attribute(&mut group, "class", format!("{RADIO_GROUP_CLASS} {extra}").into());
+        }
         group.children.extend(self.steps.iter().map(|step| {
-            Radio::new(
+            let mut radio = Radio::new(
                 step.name.clone(),
                 step.label.clone(),
                 step.name.clone(),
                 self.action.clone(),
-            )
-            .render(step.name == current, step.enabled)
+            );
+            if let Some(size) = self.size {
+                radio = radio.with_size(size);
+            }
+            if let Some(description) = &step.description {
+                radio = radio.with_description(description.clone());
+            }
+            radio.render(step.name == current, step.enabled)
         }));
         group
+    }
+}
+
+fn set_attribute(node: &mut Html, key: &'static str, value: HtmlText) {
+    if let Some((_, existing)) = node
+        .attributes
+        .iter_mut()
+        .find(|(name, _)| name.name() == Some(key))
+    {
+        *existing = value;
+    } else {
+        node.attributes.push((key.into(), value));
     }
 }
 
@@ -306,53 +612,6 @@ fn choice_group(name: Cow<'static, str>, label: &HtmlText, vertical: bool) -> Ht
         ],
         false,
     )
-}
-
-/// A named toolbar whose commands keep their own identities and enabled states.
-#[derive(Clone, Debug)]
-pub struct Toolbar {
-    name: Cow<'static, str>,
-    label: HtmlText,
-    commands: Vec<(Button, bool)>,
-}
-
-impl Toolbar {
-    /// Set the accessible name of the command group.
-    #[must_use]
-    pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
-        Self {
-            name: name.into(),
-            label: label.into(),
-            commands: Vec::new(),
-        }
-    }
-
-    /// Add a named command with its own availability.
-    #[must_use]
-    pub fn with_command(mut self, button: Button, enabled: bool) -> Self {
-        self.commands.push((button, enabled));
-        self
-    }
-
-    /// Render a toolbar and keep the caller's command order.
-    #[must_use]
-    pub fn render(&self) -> Html {
-        let mut toolbar = Html::view_element(
-            "Toolbar",
-            vec![
-                ("id".into(), self.name.clone().into()),
-                ("a11y_label".into(), self.label.clone()),
-                ("axis".into(), "horizontal".into()),
-            ],
-            false,
-        );
-        toolbar.children.extend(
-            self.commands
-                .iter()
-                .map(|(button, enabled)| button.render(*enabled)),
-        );
-        toolbar
-    }
 }
 
 /// A controlled group of named radio options with one shared tab stop.

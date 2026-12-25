@@ -2,8 +2,10 @@
 
 use alloc::{
     borrow::Cow,
+    boxed::Box,
     format,
     string::{String, ToString},
+    vec,
     vec::Vec,
 };
 use core::ops::Range;
@@ -12,9 +14,144 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     collections::{named, scroll_rows, text},
+    navigation::{Collapsible, CollapsibleTriggerPlacement},
+    overlays::Tooltip,
+    visuals::Icon,
     Button, TextInput, Textarea,
 };
 use crate::shared::attachment::{AttachmentAttempt, AttachmentRetry, AttachmentStatus};
+
+/// Visual size scale for a file attachment chip.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AttachmentSize {
+    /// Extra-small chip geometry.
+    XSmall,
+    /// Small chip geometry.
+    Small,
+    /// Standard chip geometry.
+    #[default]
+    Medium,
+    /// Large chip geometry.
+    Large,
+}
+
+impl AttachmentSize {
+    const fn token(self) -> &'static str {
+        match self {
+            Self::XSmall => "xsmall",
+            Self::Small => "small",
+            Self::Medium => "medium",
+            Self::Large => "large",
+        }
+    }
+
+    const fn icon_dimension(self) -> &'static str {
+        match self {
+            Self::XSmall => "14",
+            Self::Small => "16",
+            Self::Medium => "20",
+            Self::Large => "24",
+        }
+    }
+}
+
+/// Visual transfer state for a Kit attachment card.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AttachmentState {
+    /// Ready attachment with default media or file icon.
+    #[default]
+    Ready,
+    /// Queued attachment awaiting upload start.
+    Pending,
+    /// Active upload with an optional completion percentage (0 to 100).
+    Uploading(Option<u8>),
+    /// Post-upload processing state.
+    Processing,
+    /// Completed upload state.
+    Complete,
+    /// Recoverable transfer failure.
+    Failed,
+    /// Rejected attachment that cannot be sent.
+    Rejected,
+}
+
+/// Icon asset sources used by Kit attachment cards.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AttachmentIcons {
+    /// Close icon for the remove action.
+    pub close: Cow<'static, str>,
+    /// Retry icon for failed attachments.
+    pub retry: Cow<'static, str>,
+    /// Rejected indicator icon.
+    pub rejected: Cow<'static, str>,
+    /// Indeterminate spinner icon.
+    pub spinner: Cow<'static, str>,
+    /// Complete checkmark icon.
+    pub complete: Cow<'static, str>,
+    /// Default file document icon.
+    pub file: Cow<'static, str>,
+}
+
+impl AttachmentIcons {
+    /// Build standard icon paths under the given asset directory prefix.
+    #[must_use]
+    pub fn from_root(root: &str) -> Self {
+        let root = root.trim_end_matches('/');
+        Self {
+            close: format!("{root}/close.svg").into(),
+            retry: format!("{root}/refresh-cw.svg").into(),
+            rejected: format!("{root}/ban.svg").into(),
+            spinner: format!("{root}/spinner.svg").into(),
+            complete: format!("{root}/circle-check.svg").into(),
+            file: format!("{root}/file-text.svg").into(),
+        }
+    }
+}
+
+impl Default for AttachmentIcons {
+    fn default() -> Self {
+        Self {
+            close: Cow::Borrowed("/explorer-media/close.svg"),
+            retry: Cow::Borrowed("/explorer-media/refresh-cw.svg"),
+            rejected: Cow::Borrowed("/explorer-media/ban.svg"),
+            spinner: Cow::Borrowed("/explorer-media/spinner.svg"),
+            complete: Cow::Borrowed("/explorer-media/circle-check.svg"),
+            file: Cow::Borrowed("/explorer-media/file-text.svg"),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+enum AttachmentKind {
+    ImageTile {
+        source: HtmlText,
+    },
+    FileChip {
+        description: HtmlText,
+        size: AttachmentSize,
+    },
+    PreviewCard {
+        source: HtmlText,
+        description: HtmlText,
+    },
+}
+
+#[derive(Clone, Debug)]
+struct AttachmentCard {
+    kind: AttachmentKind,
+    presentation: AttachmentState,
+    remove_button: Option<Button>,
+    retry_button: Option<Button>,
+    retry_link: Option<Button>,
+    open_button: Option<Button>,
+    press_action: Option<(Cow<'static, str>, HtmlText)>,
+    tooltip: Option<HtmlText>,
+    shimmer_title: bool,
+    overlay: Option<Box<Html>>,
+    media_class: Option<Cow<'static, str>>,
+    card_class: Option<Cow<'static, str>>,
+    icons: AttachmentIcons,
+}
 
 /// One named attachment with separate retry and remove actions.
 #[derive(Clone, Debug)]
@@ -24,6 +161,7 @@ pub struct Attachment {
     retry: Button,
     remove: Button,
     state: AttachmentRetry,
+    card: Option<AttachmentCard>,
 }
 
 impl Attachment {
@@ -44,7 +182,205 @@ impl Attachment {
             remove: Button::new(format!("{name}-remove"), remove_label, remove_action),
             name,
             state: AttachmentRetry::default(),
+            card: None,
         }
+    }
+
+    /// Create a square image tile attachment card.
+    #[must_use]
+    pub fn tile(name: impl Into<Cow<'static, str>>, source: impl Into<HtmlText>) -> Self {
+        Self::with_card(
+            name.into(),
+            "".into(),
+            AttachmentKind::ImageTile {
+                source: source.into(),
+            },
+        )
+    }
+
+    /// Create a horizontal file chip attachment card.
+    #[must_use]
+    pub fn file(
+        name: impl Into<Cow<'static, str>>,
+        title: impl Into<HtmlText>,
+        description: impl Into<HtmlText>,
+    ) -> Self {
+        Self::with_card(
+            name.into(),
+            title.into(),
+            AttachmentKind::FileChip {
+                description: description.into(),
+                size: AttachmentSize::Medium,
+            },
+        )
+    }
+
+    /// Create a vertical preview attachment card.
+    #[must_use]
+    pub fn preview(
+        name: impl Into<Cow<'static, str>>,
+        source: impl Into<HtmlText>,
+        title: impl Into<HtmlText>,
+        description: impl Into<HtmlText>,
+    ) -> Self {
+        Self::with_card(
+            name.into(),
+            title.into(),
+            AttachmentKind::PreviewCard {
+                source: source.into(),
+                description: description.into(),
+            },
+        )
+    }
+
+    fn with_card(name: Cow<'static, str>, file: HtmlText, kind: AttachmentKind) -> Self {
+        let retry = Button::passive(format!("{name}-retry"), "Retry");
+        let remove = Button::passive(format!("{name}-remove"), "Remove");
+        Self {
+            name,
+            file,
+            retry,
+            remove,
+            state: AttachmentRetry::default(),
+            card: Some(AttachmentCard {
+                kind,
+                presentation: AttachmentState::Ready,
+                remove_button: None,
+                retry_button: None,
+                retry_link: None,
+                open_button: None,
+                press_action: None,
+                tooltip: None,
+                shimmer_title: false,
+                overlay: None,
+                media_class: None,
+                card_class: None,
+                icons: AttachmentIcons::default(),
+            }),
+        }
+    }
+
+    /// Set the geometry size scale for a file chip card.
+    #[must_use]
+    pub fn with_size(mut self, size: AttachmentSize) -> Self {
+        if let Some(card) = &mut self.card {
+            if let AttachmentKind::FileChip { size: current, .. } = &mut card.kind {
+                *current = size;
+            }
+        }
+        self
+    }
+
+    /// Set the visual transfer state for a Kit attachment card.
+    #[must_use]
+    pub fn with_state(mut self, state: AttachmentState) -> Self {
+        if let Some(card) = &mut self.card {
+            card.presentation = state;
+        }
+        self
+    }
+
+    /// Enable the hover remove button on a Kit attachment card.
+    #[must_use]
+    pub fn with_remove_action(mut self, button: Button) -> Self {
+        if let Some(card) = &mut self.card {
+            card.remove_button = Some(button);
+        }
+        self
+    }
+
+    /// Set the retry button shown inside a failed tile or file chip.
+    #[must_use]
+    pub fn with_retry_action(mut self, button: Button) -> Self {
+        if let Some(card) = &mut self.card {
+            card.retry_button = Some(button);
+        }
+        self
+    }
+
+    /// Set the inline retry link shown next to the description on a failed file chip.
+    #[must_use]
+    pub fn with_retry_link(mut self, button: Button) -> Self {
+        if let Some(card) = &mut self.card {
+            card.retry_link = Some(button);
+        }
+        self
+    }
+
+    /// Set the open action button rendered on a preview card.
+    #[must_use]
+    pub fn with_open_action(mut self, button: Button) -> Self {
+        if let Some(card) = &mut self.card {
+            card.open_button = Some(button);
+        }
+        self
+    }
+
+    /// Make a preview card pressable with the given action reference and payload value.
+    #[must_use]
+    pub fn with_press_action(
+        mut self,
+        action: impl Into<Cow<'static, str>>,
+        value: impl Into<HtmlText>,
+    ) -> Self {
+        if let Some(card) = &mut self.card {
+            card.press_action = Some((action.into(), value.into()));
+        }
+        self
+    }
+
+    /// Attach a hover tooltip to a removable Kit attachment card.
+    #[must_use]
+    pub fn with_tooltip(mut self, tooltip: impl Into<HtmlText>) -> Self {
+        if let Some(card) = &mut self.card {
+            card.tooltip = Some(tooltip.into());
+        }
+        self
+    }
+
+    /// Toggle the animated shimmer style on the attachment title.
+    #[must_use]
+    pub fn with_shimmer_title(mut self, shimmer: bool) -> Self {
+        if let Some(card) = &mut self.card {
+            card.shimmer_title = shimmer;
+        }
+        self
+    }
+
+    /// Set custom overlay content painted over an image tile preview.
+    #[must_use]
+    pub fn with_overlay(mut self, overlay: Html) -> Self {
+        if let Some(card) = &mut self.card {
+            card.overlay = Some(Box::new(overlay));
+        }
+        self
+    }
+
+    /// Override the media container tint class on a file chip.
+    #[must_use]
+    pub fn with_media_class(mut self, class: impl Into<Cow<'static, str>>) -> Self {
+        if let Some(card) = &mut self.card {
+            card.media_class = Some(class.into());
+        }
+        self
+    }
+
+    /// Append a custom variant class to the card surface.
+    #[must_use]
+    pub fn with_card_class(mut self, class: impl Into<Cow<'static, str>>) -> Self {
+        if let Some(card) = &mut self.card {
+            card.card_class = Some(class.into());
+        }
+        self
+    }
+
+    /// Override the icon asset paths used by a Kit attachment card.
+    #[must_use]
+    pub fn with_icons(mut self, icons: AttachmentIcons) -> Self {
+        if let Some(card) = &mut self.card {
+            card.icons = icons;
+        }
+        self
     }
 
     /// Start one retry and return its identity.
@@ -68,12 +404,24 @@ impl Attachment {
         self.state.status()
     }
 
+    /// Render the Kit attachment card view when configured, or fall back to the basic view.
+    #[must_use]
+    pub fn render_card(&self) -> Html {
+        if let Some(card) = &self.card {
+            return self.render_kit_card(card);
+        }
+        self.render().unwrap_or_default()
+    }
+
     /// Render the file and available actions. Removed files have no view.
     #[must_use]
     pub fn render(&self) -> Option<Html> {
         let status = self.status();
         if status == AttachmentStatus::Removed {
             return None;
+        }
+        if let Some(card) = &self.card {
+            return Some(self.render_kit_card(card));
         }
         let mut group = named("Stack", self.name.clone(), Some(self.file.clone()));
         group.children.push(text(self.file.clone()));
@@ -85,6 +433,384 @@ impl Attachment {
         group.children.push(self.remove.render(true));
         Some(group)
     }
+
+    fn render_kit_card(&self, card: &AttachmentCard) -> Html {
+        match &card.kind {
+            AttachmentKind::ImageTile { source } => self.render_tile(card, source),
+            AttachmentKind::FileChip { description, size } => {
+                self.render_chip(card, description, *size)
+            }
+            AttachmentKind::PreviewCard {
+                source,
+                description,
+            } => self.render_preview(card, source, description),
+        }
+    }
+
+    fn render_tile(&self, card: &AttachmentCard, source: &HtmlText) -> Html {
+        let media = Self::artwork(&self.name, source, "56");
+        let layer = match card.presentation {
+            AttachmentState::Uploading(Some(progress)) => Some((
+                "att-layer att-upload",
+                Self::ring(&self.name, "att-white", progress),
+            )),
+            AttachmentState::Failed => card.retry_button.as_ref().map(|button| {
+                (
+                    "att-layer att-failure",
+                    Self::retry_control(button, card.icons.retry.clone(), true),
+                )
+            }),
+            AttachmentState::Rejected => Some((
+                "att-layer att-failure",
+                Self::icon(
+                    format!("{}-icon", self.name),
+                    card.icons.rejected.clone(),
+                    "20",
+                    "att-white",
+                ),
+            )),
+            _ => card
+                .overlay
+                .as_ref()
+                .map(|item| ("att-layer", (**item).clone())),
+        };
+        let mut tile = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("class".into(), "att-tile".into()),
+            ],
+            false,
+        );
+        tile.children.push(media);
+        if let Some((class, item)) = layer {
+            let mut overlay = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), class.into()),
+                    ("align".into(), "center".into()),
+                ],
+                false,
+            );
+            overlay.children.push(item);
+            tile.children.push(overlay);
+        }
+        self.wrap_removable(card, tile)
+    }
+
+    fn render_chip(
+        &self,
+        card: &AttachmentCard,
+        description: &HtmlText,
+        size: AttachmentSize,
+    ) -> Html {
+        let size_token = size.token();
+        let symbol = format!("{}-icon", self.name);
+        let content = match card.presentation {
+            AttachmentState::Uploading(Some(progress)) => {
+                Self::ring(&self.name, "att-ink", progress)
+            }
+            AttachmentState::Uploading(None) | AttachmentState::Processing => Self::icon(
+                symbol,
+                card.icons.spinner.clone(),
+                "20",
+                "spinner-ring att-ink",
+            ),
+            AttachmentState::Failed => card.retry_button.as_ref().map_or_else(
+                || Self::icon(symbol, card.icons.retry.clone(), "20", "att-error"),
+                |button| Self::retry_control(button, card.icons.retry.clone(), false),
+            ),
+            AttachmentState::Rejected => {
+                Self::icon(symbol, card.icons.rejected.clone(), "20", "att-error")
+            }
+            AttachmentState::Complete => {
+                Self::icon(symbol, card.icons.complete.clone(), "20", "att-success")
+            }
+            AttachmentState::Ready | AttachmentState::Pending => Self::icon(
+                symbol,
+                card.icons.file.clone(),
+                size.icon_dimension(),
+                "att-ink",
+            ),
+        };
+        let tint = card.media_class.as_deref().unwrap_or("att-subtle");
+        let mut media_box = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-media", self.name).into()),
+                (
+                    "class".into(),
+                    format!("att-media att-media-{size_token} {tint}").into(),
+                ),
+                ("align".into(), "center".into()),
+            ],
+            false,
+        );
+        media_box.children.push(content);
+        let copy = self.render_metadata(card, description, size_token, "att-content");
+        let state_variant = match card.presentation {
+            AttachmentState::Pending => "att-pending",
+            AttachmentState::Failed | AttachmentState::Rejected => "att-invalid",
+            _ => "",
+        };
+        let variant = match (card.card_class.as_deref(), state_variant) {
+            (Some(custom), "") => Cow::Borrowed(custom),
+            (Some(custom), state) => Cow::Owned(format!("{custom} {state}")),
+            (None, state) => Cow::Borrowed(state),
+        };
+        let mut chip = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                (
+                    "class".into(),
+                    format!("att-file att-file-{size_token} {variant}").into(),
+                ),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+            ],
+            false,
+        );
+        chip.children.push(media_box);
+        chip.children.push(copy);
+        if matches!(card.presentation, AttachmentState::Uploading(Some(_))) {
+            chip.children.push(Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{}-bar", self.name).into()),
+                    ("class".into(), "att-bar".into()),
+                ],
+                false,
+            ));
+        }
+        self.wrap_removable(card, chip)
+    }
+
+    fn render_preview(
+        &self,
+        card: &AttachmentCard,
+        source: &HtmlText,
+        description: &HtmlText,
+    ) -> Html {
+        let media = Self::artwork(&self.name, source, "102");
+        let copy = self.render_metadata(card, description, "medium", "att-wide");
+        let mut attributes = vec![
+            ("id".into(), self.name.clone().into()),
+            ("class".into(), "pressable att-preview".into()),
+            ("spacing".into(), "10".into()),
+        ];
+        if let Some((action, value)) = &card.press_action {
+            attributes.push(("value".into(), value.clone()));
+            attributes.push(("ewe:on:tap".into(), action.clone().into()));
+        }
+        let mut preview = Html::view_element("Stack", attributes, false);
+        preview.children.push(media);
+        preview.children.push(copy);
+        if let Some(open) = &card.open_button {
+            preview.children.push(
+                open.clone()
+                    .append_class("att-button att-open")
+                    .render(true),
+            );
+        }
+        preview
+    }
+
+    fn render_metadata(
+        &self,
+        card: &AttachmentCard,
+        description: &HtmlText,
+        size: &str,
+        container_class: &'static str,
+    ) -> Html {
+        let shimmer = if card.shimmer_title {
+            "shimmer shimmer-running att-shimmer"
+        } else {
+            ""
+        };
+        let mut title = text(self.file.clone());
+        title.attributes.extend([
+            ("id".into(), format!("{}-title", self.name).into()),
+            (
+                "class".into(),
+                format!("att-line att-ink att-title-{size} {shimmer}").into(),
+            ),
+        ]);
+        let color = if matches!(
+            card.presentation,
+            AttachmentState::Failed | AttachmentState::Rejected
+        ) {
+            "att-error"
+        } else {
+            "att-muted"
+        };
+        let mut detail = text(description.clone());
+        detail.attributes.extend([
+            ("id".into(), format!("{}-description", self.name).into()),
+            (
+                "class".into(),
+                format!("att-line att-detail-{size} {color}").into(),
+            ),
+        ]);
+        let detail = if let Some(link) = &card.retry_link {
+            let mut sep = text("·".into());
+            sep.attributes.push(("class".into(), "att-error".into()));
+            let mut row = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("spacing".into(), "4".into()),
+                ],
+                false,
+            );
+            row.children.extend([
+                detail,
+                sep,
+                link.clone()
+                    .append_class("att-button att-error att-link")
+                    .render(true),
+            ]);
+            row
+        } else {
+            detail
+        };
+        let mut block = Html::view_element(
+            "Stack",
+            vec![
+                ("class".into(), container_class.into()),
+                ("spacing".into(), "2".into()),
+            ],
+            false,
+        );
+        block.children.extend([title, detail]);
+        block
+    }
+
+    fn wrap_removable(&self, card: &AttachmentCard, surface: Html) -> Html {
+        let Some(remove) = &card.remove_button else {
+            return surface;
+        };
+        let cross = Self::icon(
+            format!("{}-icon", remove.name()),
+            card.icons.close.clone(),
+            "10",
+            "att-ink",
+        );
+        let remove_node = remove
+            .clone()
+            .append_class("att-button att-remove")
+            .render_with_content(cross, true);
+        let mut anchor = Html::view_element(
+            "Stack",
+            vec![("class".into(), "hover-only att-remove-anchor".into())],
+            false,
+        );
+        anchor.children.push(remove_node);
+        let mut wrapper = Html::view_element(
+            "Stack",
+            vec![("class".into(), "hover-group att-wrapper".into())],
+            false,
+        );
+        wrapper.children.extend([surface, anchor]);
+        if let Some(tip_text) = &card.tooltip {
+            let mut tip = text(tip_text.clone());
+            tip.attributes.extend([
+                ("id".into(), format!("{}-tooltip", self.name).into()),
+                ("class".into(), "hover-tooltip att-tooltip".into()),
+            ]);
+            wrapper.children.push(tip);
+        }
+        wrapper
+    }
+
+    fn artwork(name: &str, source: &HtmlText, size: &'static str) -> Html {
+        Html::view_element(
+            "Image",
+            vec![
+                ("id".into(), format!("{name}-media").into()),
+                ("source".into(), source.clone()),
+                ("class".into(), "att-cover".into()),
+                ("width".into(), size.into()),
+                ("height".into(), size.into()),
+            ],
+            false,
+        )
+    }
+
+    fn icon(id: String, source: Cow<'static, str>, size: &'static str, class: &str) -> Html {
+        let mut node = Icon::new(id, "")
+            .with_utility_classes(format!("icon-tint {class}"))
+            .render(source);
+        node.attributes.extend([
+            ("width".into(), size.into()),
+            ("height".into(), size.into()),
+        ]);
+        node
+    }
+
+    fn ring(name: &str, style: &str, progress: u8) -> Html {
+        Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{name}-ring").into()),
+                (
+                    "class".into(),
+                    format!("progress-ring att-ring {style}").into(),
+                ),
+                ("value".into(), progress.to_string().into()),
+            ],
+            false,
+        )
+    }
+
+    fn retry_control(button: &Button, icon_source: Cow<'static, str>, image: bool) -> Html {
+        let size = if image { "12" } else { "20" };
+        let class = if image {
+            "att-button att-retry-image"
+        } else {
+            "att-button att-retry-file"
+        };
+        let arrow = Self::icon(
+            format!("{}-icon", button.name()),
+            icon_source,
+            size,
+            "att-error",
+        );
+        button
+            .clone()
+            .append_class(class)
+            .render_with_content(arrow, true)
+    }
+}
+
+/// Horizontal alignment of a chat bubble inside a message column.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BubbleAlignment {
+    /// Align the bubble to the incoming edge.
+    #[default]
+    Incoming,
+    /// Align the bubble to the outgoing edge.
+    Outgoing,
+}
+
+/// Edge placement for a reaction badge attached to a bubble.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BubbleReactionEdge {
+    /// Place the reaction badge on the top-start edge.
+    Top,
+    /// Place the reaction badge on the bottom-end edge.
+    #[default]
+    Bottom,
+}
+
+impl BubbleReactionEdge {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Top => "bubble-top",
+            Self::Bottom => "bubble-bottom",
+        }
+    }
 }
 
 /// Named message text with application-owned reactions.
@@ -93,6 +819,7 @@ pub struct Bubble {
     name: Cow<'static, str>,
     content: Html,
     class: Option<HtmlText>,
+    alignment: Option<BubbleAlignment>,
     reactions: Vec<Html>,
 }
 
@@ -114,14 +841,48 @@ impl Bubble {
             name: name.into(),
             content,
             class: None,
+            alignment: None,
             reactions: Vec::new(),
         }
+    }
+
+    /// Compose a collapsible disclosure body inside a named bubble.
+    #[must_use]
+    pub fn disclosure(
+        name: impl Into<Cow<'static, str>>,
+        panel: impl Into<Cow<'static, str>>,
+        summary: Html,
+        trigger: Button,
+        trigger_face: Html,
+        details: Vec<Html>,
+        expanded: bool,
+    ) -> Self {
+        let body = Collapsible::new("", panel, trigger)
+            .with_container_class("")
+            .with_spacing("8")
+            .with_trigger_placement(CollapsibleTriggerPlacement::Bottom)
+            .render_custom(
+                expanded,
+                true,
+                trigger_face,
+                |item| item,
+                Some(summary),
+                details,
+            );
+        Self::rich(name, body)
     }
 
     /// Apply the supplied style classes to the message surface.
     #[must_use]
     pub fn class(mut self, classes: impl Into<HtmlText>) -> Self {
         self.class = Some(classes.into());
+        self
+    }
+
+    /// Set the horizontal bubble alignment inside a message column.
+    #[must_use]
+    pub const fn with_alignment(mut self, alignment: BubbleAlignment) -> Self {
+        self.alignment = Some(alignment);
         self
     }
 
@@ -132,12 +893,107 @@ impl Bubble {
         self
     }
 
+    /// Add multiple reactions in message reading order.
+    #[must_use]
+    pub fn with_reactions(mut self, reactions: impl IntoIterator<Item = Html>) -> Self {
+        self.reactions.extend(reactions);
+        self
+    }
+
+    /// Group consecutive bubbles vertically with the supplied spacing.
+    #[must_use]
+    pub fn group(spacing: impl Into<HtmlText>, bubbles: impl IntoIterator<Item = Html>) -> Html {
+        let mut stack = Html::view_element(
+            "Stack",
+            vec![
+                ("class".into(), "example-block".into()),
+                ("spacing".into(), spacing.into()),
+            ],
+            false,
+        );
+        stack.children.extend(bubbles);
+        stack
+    }
+
+    /// Render a horizontal reaction bar for bubble actions and counts.
+    #[must_use]
+    pub fn reaction_bar(
+        name: impl Into<Cow<'static, str>>,
+        spacing: impl Into<HtmlText>,
+        reactions: impl IntoIterator<Item = Html>,
+    ) -> Html {
+        let mut bar = named("Stack", name.into(), None);
+        bar.attributes.extend([
+            ("class".into(), "bubble-reactions".into()),
+            ("axis".into(), "horizontal".into()),
+            ("align".into(), "center".into()),
+            ("spacing".into(), spacing.into()),
+        ]);
+        bar.children.extend(reactions);
+        bar
+    }
+
+    /// Wrap reaction content in an edge-anchored pill container.
+    #[must_use]
+    pub fn reaction_pill(edge: BubbleReactionEdge, content: Html) -> Html {
+        let mut pill = Html::view_element(
+            "Stack",
+            vec![(
+                "class".into(),
+                format!("bubble-pill {}", edge.class()).into(),
+            )],
+            false,
+        );
+        pill.children.push(content);
+        pill
+    }
+
+    /// Wrap a reaction control in an edge-anchored pill with a desktop hover tooltip.
+    #[must_use]
+    pub fn reaction_tooltip(
+        pill_id: impl Into<Cow<'static, str>>,
+        tooltip_id: impl Into<Cow<'static, str>>,
+        hint: impl Into<HtmlText>,
+        edge: BubbleReactionEdge,
+        control: Html,
+    ) -> Html {
+        let mut pill = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), pill_id.into().into()),
+                ("class".into(), "bubble-pill".into()),
+            ],
+            false,
+        );
+        pill.children.push(control);
+        let mut tipped = Tooltip::new(tooltip_id, hint)
+            .with_desktop_trigger()
+            .render(Some(pill));
+        tipped
+            .attributes
+            .push(("class".into(), edge.class().into()));
+        tipped
+    }
+
     /// Render the message and the supplied reactions in reading order.
     #[must_use]
     pub fn render(&self) -> Html {
         let mut group = named("Stack", self.name.clone(), None);
-        if let Some(classes) = &self.class {
-            group.attributes.push(("class".into(), classes.clone()));
+        let outgoing = matches!(self.alignment, Some(BubbleAlignment::Outgoing));
+        match (&self.class, outgoing) {
+            (Some(classes), true) if !classes.is_empty() => {
+                group.attributes.push((
+                    "class".into(),
+                    format!("{} bubble-out", classes.as_ref()).into(),
+                ));
+            }
+            (Some(classes), _) => {
+                group.attributes.push(("class".into(), classes.clone()));
+            }
+            (None, true) => {
+                group.attributes.push(("class".into(), "bubble-out".into()));
+            }
+            (None, false) => {}
         }
         group.children.push(self.content.clone());
         group.children.extend(self.reactions.iter().cloned());
@@ -648,6 +1504,18 @@ impl Editor {
     }
 }
 
+/// Horizontal alignment of a chat message inside a conversation column.
+pub type MessageAlignment = BubbleAlignment;
+
+#[derive(Clone, Debug)]
+enum MessageAvatarSlot {
+    Content(Html),
+    Spacer {
+        id: Cow<'static, str>,
+        class: Cow<'static, str>,
+    },
+}
+
 /// A named message with separate content and action parts.
 #[derive(Clone, Debug)]
 pub struct Message {
@@ -655,6 +1523,16 @@ pub struct Message {
     sender: HtmlText,
     bubbles: Vec<Html>,
     actions: Vec<Html>,
+    alignment: Option<MessageAlignment>,
+    avatar: Option<MessageAvatarSlot>,
+    header: Option<Html>,
+    show_sender: bool,
+    footer: Option<Html>,
+    container_class: Option<Cow<'static, str>>,
+    column_class: Option<Cow<'static, str>>,
+    body_row_class: Option<Cow<'static, str>>,
+    bubbles_class: Option<Cow<'static, str>>,
+    bubble_gap: Option<HtmlText>,
 }
 
 impl Message {
@@ -666,7 +1544,101 @@ impl Message {
             sender: sender.into(),
             bubbles: Vec::new(),
             actions: Vec::new(),
+            alignment: None,
+            avatar: None,
+            header: None,
+            show_sender: true,
+            footer: None,
+            container_class: None,
+            column_class: None,
+            body_row_class: None,
+            bubbles_class: None,
+            bubble_gap: None,
         }
+    }
+
+    /// Set the horizontal alignment for this message and its slots.
+    #[must_use]
+    pub const fn with_alignment(mut self, alignment: MessageAlignment) -> Self {
+        self.alignment = Some(alignment);
+        self
+    }
+
+    /// Attach a sender avatar aligned with the end of the bubble group.
+    #[must_use]
+    pub fn with_avatar(mut self, avatar: Html) -> Self {
+        self.avatar = Some(MessageAvatarSlot::Content(avatar));
+        self
+    }
+
+    /// Reserve an invisible avatar slot to keep grouped replies aligned.
+    #[must_use]
+    pub fn with_empty_avatar(
+        mut self,
+        id: impl Into<Cow<'static, str>>,
+        class: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.avatar = Some(MessageAvatarSlot::Spacer {
+            id: id.into(),
+            class: class.into(),
+        });
+        self
+    }
+
+    /// Replace the default sender label with a custom header element.
+    #[must_use]
+    pub fn with_header(mut self, header: Html) -> Self {
+        self.header = Some(header);
+        self
+    }
+
+    /// Omit the default sender header when grouping consecutive messages.
+    #[must_use]
+    pub const fn without_header(mut self) -> Self {
+        self.show_sender = false;
+        self
+    }
+
+    /// Append a footer element aligned with this message.
+    #[must_use]
+    pub fn with_footer(mut self, footer: Html) -> Self {
+        self.footer = Some(footer);
+        self
+    }
+
+    /// Apply utility classes to the outer message container.
+    #[must_use]
+    pub fn with_container_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.container_class = Some(classes.into());
+        self
+    }
+
+    /// Apply utility classes to the inner aligned message column.
+    #[must_use]
+    pub fn with_column_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.column_class = Some(classes.into());
+        self
+    }
+
+    /// Apply utility classes to the horizontal avatar and bubble row.
+    #[must_use]
+    pub fn with_body_row_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.body_row_class = Some(classes.into());
+        self
+    }
+
+    /// Apply utility classes to the vertical stack of message bubbles.
+    #[must_use]
+    pub fn with_bubbles_class(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.bubbles_class = Some(classes.into());
+        self
+    }
+
+    /// Set the vertical spacing between multiple bubbles inside this message.
+    #[must_use]
+    pub fn with_bubble_gap(mut self, spacing: impl Into<HtmlText>) -> Self {
+        self.bubble_gap = Some(spacing.into());
+        self
     }
 
     /// Add a bubble in message reading order.
@@ -683,23 +1655,203 @@ impl Message {
         self
     }
 
+    /// Group consecutive messages vertically with the supplied spacing.
+    #[must_use]
+    pub fn group(
+        name: impl Into<Cow<'static, str>>,
+        spacing: impl Into<HtmlText>,
+        messages: impl IntoIterator<Item = Html>,
+    ) -> Html {
+        let mut stack = named("Stack", name.into(), None);
+        stack.attributes.extend([
+            ("class".into(), "msg-group".into()),
+            ("spacing".into(), spacing.into()),
+        ]);
+        stack.children.extend(messages);
+        stack
+    }
+
+    fn uses_structured_layout(&self) -> bool {
+        self.alignment.is_some()
+            || self.avatar.is_some()
+            || self.header.is_some()
+            || !self.show_sender
+            || self.footer.is_some()
+            || self.container_class.is_some()
+            || self.column_class.is_some()
+            || self.body_row_class.is_some()
+            || self.bubbles_class.is_some()
+            || self.bubble_gap.is_some()
+    }
+
     /// Render the sender, message parts, and commands in reading order.
     #[must_use]
     pub fn render(&self) -> Html {
-        let mut group = named("Stack", self.name.clone(), Some(self.sender.clone()));
-        group.children.push(text(self.sender.clone()));
-        group.children.extend(self.bubbles.iter().cloned());
-        group.children.extend(self.actions.iter().cloned());
+        if !self.uses_structured_layout() {
+            let mut group = named("Stack", self.name.clone(), Some(self.sender.clone()));
+            group.children.push(text(self.sender.clone()));
+            group.children.extend(self.bubbles.iter().cloned());
+            group.children.extend(self.actions.iter().cloned());
+            return group;
+        }
+        let outgoing = matches!(self.alignment, Some(BubbleAlignment::Outgoing));
+        let align = if outgoing { "end" } else { "start" };
+        let label = (!self.sender.is_empty()).then(|| self.sender.clone());
+        let mut group = named("Stack", self.name.clone(), label);
+        group.attributes.push(("align".into(), align.into()));
+        let default_class = if outgoing {
+            "msg-row msg-out"
+        } else {
+            "msg-row msg-in"
+        };
+        let container_class = self
+            .container_class
+            .as_deref()
+            .unwrap_or(default_class);
+        group
+            .attributes
+            .push(("class".into(), String::from(container_class).into()));
+
+        let mut column = Html::view_element(
+            "Stack",
+            vec![
+                ("align".into(), align.into()),
+                (
+                    "class".into(),
+                    String::from(self.column_class.as_deref().unwrap_or("msg-col")).into(),
+                ),
+            ],
+            false,
+        );
+
+        let header = self
+            .header
+            .clone()
+            .or_else(|| (self.show_sender && !self.sender.is_empty()).then(|| text(self.sender.clone())));
+        if let Some(header) = header {
+            column.children.push(header);
+        }
+
+        let mut bubbles = Html::view_element(
+            "Stack",
+            vec![
+                ("align".into(), align.into()),
+                (
+                    "spacing".into(),
+                    self.bubble_gap.clone().unwrap_or_else(|| "8".into()),
+                ),
+                (
+                    "class".into(),
+                    String::from(self.bubbles_class.as_deref().unwrap_or("msg-bubbles")).into(),
+                ),
+            ],
+            false,
+        );
+        bubbles.children.extend(self.bubbles.iter().cloned());
+
+        if let Some(avatar_slot) = &self.avatar {
+            let slot_node = match avatar_slot {
+                MessageAvatarSlot::Content(avatar) => avatar.clone(),
+                MessageAvatarSlot::Spacer { id, class } => Html::view_element(
+                    "Stack",
+                    vec![
+                        ("id".into(), id.clone().into()),
+                        ("class".into(), class.clone().into()),
+                    ],
+                    false,
+                ),
+            };
+            let mut row = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "end".into()),
+                    ("spacing".into(), "8".into()),
+                    (
+                        "class".into(),
+                        String::from(self.body_row_class.as_deref().unwrap_or("msg-body-row"))
+                            .into(),
+                    ),
+                ],
+                false,
+            );
+            if outgoing {
+                row.children.extend([bubbles, slot_node]);
+            } else {
+                row.children.extend([slot_node, bubbles]);
+            }
+            column.children.push(row);
+        } else {
+            column.children.push(bubbles);
+        }
+
+        column.children.extend(self.actions.iter().cloned());
+        if let Some(footer) = &self.footer {
+            column.children.push(footer.clone());
+        }
+        group.children.push(column);
         group
     }
+}
+
+/// One row entry stored by [`MessageScroller`].
+#[derive(Clone, Debug)]
+pub struct MessageScrollerRow {
+    key: String,
+    text: String,
+    content: Option<Html>,
+}
+
+impl MessageScrollerRow {
+    /// Create a plain text row keyed by its stable identifier.
+    #[must_use]
+    pub fn text(key: impl Into<String>, content: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            text: content.into(),
+            content: None,
+        }
+    }
+
+    /// Create a custom element row keyed by its stable identifier.
+    #[must_use]
+    pub fn custom(key: impl Into<String>, content: Html) -> Self {
+        Self {
+            key: key.into(),
+            text: String::new(),
+            content: Some(content),
+        }
+    }
+
+    fn render(&self) -> Html {
+        if let Some(content) = &self.content {
+            return content.clone();
+        }
+        let mut node = text(self.text.clone().into());
+        node.attributes.push(("id".into(), self.key.clone().into()));
+        node
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ScrollJumpTarget {
+    End,
+    Row(usize),
 }
 
 /// A named conversation that keeps reading and streaming state by message key.
 #[derive(Clone, Debug)]
 pub struct MessageScroller {
     name: Cow<'static, str>,
-    messages: Vec<(String, String)>,
+    messages: Vec<MessageScrollerRow>,
     reading: Option<String>,
+    following_tail: bool,
+    scrolled_up: bool,
+    jump_target: Option<ScrollJumpTarget>,
+    jump_generation: u64,
+    viewport_action: Option<Cow<'static, str>>,
+    scroll_classes: Option<Cow<'static, str>>,
+    show_scrollbar: bool,
 }
 
 impl MessageScroller {
@@ -709,18 +1861,59 @@ impl MessageScroller {
         name: impl Into<Cow<'static, str>>,
         messages: impl IntoIterator<Item = (impl Into<String>, String)>,
     ) -> Self {
+        Self::from_rows(
+            name,
+            messages
+                .into_iter()
+                .map(|(key, content)| MessageScrollerRow::text(key, content)),
+        )
+    }
+
+    /// Create the conversation from custom or plain rows in chronological order.
+    #[must_use]
+    pub fn from_rows(
+        name: impl Into<Cow<'static, str>>,
+        rows: impl IntoIterator<Item = MessageScrollerRow>,
+    ) -> Self {
         let mut result = Self {
             name: name.into(),
             messages: Vec::new(),
             reading: None,
+            following_tail: true,
+            scrolled_up: false,
+            jump_target: None,
+            jump_generation: 0,
+            viewport_action: None,
+            scroll_classes: None,
+            show_scrollbar: true,
         };
-        for (key, message) in messages {
-            let key = key.into();
-            if !result.contains(&key) {
-                result.messages.push((key, message));
+        for row in rows {
+            if !result.contains(&row.key) {
+                result.messages.push(row);
             }
         }
         result
+    }
+
+    /// Register the action fired when the desktop viewport crosses the tail boundary.
+    #[must_use]
+    pub fn with_viewport_action(mut self, action: impl Into<Cow<'static, str>>) -> Self {
+        self.viewport_action = Some(action.into());
+        self
+    }
+
+    /// Add utility classes to the rendered scroll viewport.
+    #[must_use]
+    pub fn with_scroll_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.scroll_classes = Some(classes.into());
+        self
+    }
+
+    /// Control whether the rendered scroll viewport shows a vertical scrollbar.
+    #[must_use]
+    pub const fn with_scrollbar(mut self, show: bool) -> Self {
+        self.show_scrollbar = show;
+        self
     }
 
     /// Record the stable key of the message in the current reading position.
@@ -738,46 +1931,176 @@ impl MessageScroller {
         self.reading.as_deref()
     }
 
-    /// Add one older message. An existing message keeps its identity and content.
-    pub fn prepend(&mut self, key: impl Into<String>, content: impl Into<String>) -> bool {
-        let key = key.into();
-        if self.contains(&key) {
+    /// Return the number of rows currently stored in the list.
+    #[must_use]
+    pub const fn row_count(&self) -> usize {
+        self.messages.len()
+    }
+
+    /// Return the zero-based position of a message key if present.
+    #[must_use]
+    pub fn index_of(&self, key: &str) -> Option<usize> {
+        self.messages.iter().position(|row| row.key == key)
+    }
+
+    /// Return true when the scroller follows new tail additions.
+    #[must_use]
+    pub const fn is_following_tail(&self) -> bool {
+        self.following_tail
+    }
+
+    /// Return true when the reader has scrolled away from the tail.
+    #[must_use]
+    pub const fn is_scrolled_up(&self) -> bool {
+        self.scrolled_up
+    }
+
+    /// Update tail-following and scrolled-up state from a viewport notification.
+    pub const fn set_scrolled_up(&mut self, scrolled_up: bool) {
+        self.scrolled_up = scrolled_up;
+        self.following_tail = !scrolled_up;
+    }
+
+    /// Request a jump to the bottom of the list and resume tail following.
+    pub const fn jump_to_end(&mut self) {
+        self.following_tail = true;
+        self.scrolled_up = false;
+        self.jump_target = Some(ScrollJumpTarget::End);
+        self.jump_generation = self.jump_generation.wrapping_add(1);
+    }
+
+    /// Request a jump to a zero-based row index.
+    pub fn jump_to_index(&mut self, index: usize) -> bool {
+        if index >= self.messages.len() {
             return false;
         }
-        self.messages.insert(0, (key, content.into()));
+        let at_end = index + 1 == self.messages.len();
+        self.following_tail = at_end;
+        self.scrolled_up = !at_end;
+        self.jump_target = Some(ScrollJumpTarget::Row(index));
+        self.jump_generation = self.jump_generation.wrapping_add(1);
+        true
+    }
+
+    /// Request a jump to a message key if present.
+    pub fn jump_to_key(&mut self, key: &str) -> bool {
+        let Some(index) = self.index_of(key) else {
+            return false;
+        };
+        self.jump_to_index(index)
+    }
+
+    /// Add one older message. An existing message keeps its identity and content.
+    pub fn prepend(&mut self, key: impl Into<String>, content: impl Into<String>) -> bool {
+        self.prepend_row(MessageScrollerRow::text(key, content))
+    }
+
+    /// Prepend one row at the top of the list when its key is new.
+    pub fn prepend_row(&mut self, row: MessageScrollerRow) -> bool {
+        if self.contains(&row.key) {
+            return false;
+        }
+        self.messages.insert(0, row);
+        true
+    }
+
+    /// Append one row at the end of the list when its key is new.
+    pub fn append_row(&mut self, row: MessageScrollerRow) -> bool {
+        if self.contains(&row.key) {
+            return false;
+        }
+        self.messages.push(row);
+        if self.following_tail {
+            self.jump_to_end();
+        }
+        true
+    }
+
+    /// Insert a row before the named key when both conditions hold.
+    pub fn insert_row_before(&mut self, before_key: &str, row: MessageScrollerRow) -> bool {
+        if self.contains(&row.key) {
+            return false;
+        }
+        let Some(index) = self.index_of(before_key) else {
+            return false;
+        };
+        self.messages.insert(index, row);
+        true
+    }
+
+    /// Replace the rendered element for an existing key.
+    pub fn update_row(&mut self, key: &str, content: Html) -> bool {
+        let Some(row) = self.messages.iter_mut().find(|existing| existing.key == key) else {
+            return false;
+        };
+        row.content = Some(content);
+        if self.following_tail {
+            self.jump_to_end();
+        }
         true
     }
 
     /// Extend a streaming response in its current row.
     pub fn append_chunk(&mut self, key: &str, chunk: &str) -> bool {
-        let Some((_, message)) = self
+        let Some(row) = self
             .messages
             .iter_mut()
-            .find(|(existing, _)| existing == key)
+            .find(|existing| existing.key == key)
         else {
             return false;
         };
         if chunk.is_empty() {
             return false;
         }
-        message.push_str(chunk);
+        row.text.push_str(chunk);
         true
     }
 
     /// Render one ordered row per message key inside a desktop scroll region.
     #[must_use]
     pub fn render(&self) -> Html {
-        scroll_rows(
+        let mut viewport = scroll_rows(
             self.name.clone(),
-            self.messages.iter().map(|(key, content)| {
-                let mut node = text(content.clone().into());
-                node.attributes.push(("id".into(), key.clone().into()));
-                node
-            }),
-        )
+            self.messages.iter().map(MessageScrollerRow::render),
+        );
+        let mut classes = String::from(crate::shared::rows::PRESERVE_VIEWPORT_CLASS);
+        classes.push_str(if self.scrolled_up {
+            " scroll-scrolled-up"
+        } else {
+            " scroll-at-tail"
+        });
+        if let Some(target) = self.jump_target {
+            use core::fmt::Write;
+            match target {
+                ScrollJumpTarget::End => {
+                    let _ = write!(classes, " scroll-jump-end-{}", self.jump_generation);
+                }
+                ScrollJumpTarget::Row(index) => {
+                    let _ = write!(classes, " scroll-jump-row-{index}-{}", self.jump_generation);
+                }
+            }
+        }
+        if self.show_scrollbar {
+            classes.push(' ');
+            classes.push_str(crate::shared::rows::SCROLLBAR_VERTICAL_CLASS);
+        }
+        if let Some(extra) = self.scroll_classes.as_deref().filter(|c| !c.is_empty()) {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
+        viewport
+            .attributes
+            .retain(|(name, _)| name.name() != Some("class"));
+        viewport.attributes.push(("class".into(), classes.into()));
+        if let Some(action) = &self.viewport_action {
+            viewport
+                .attributes
+                .push(("ewe:on:viewport".into(), action.clone().into()));
+        }
+        viewport
     }
 
     fn contains(&self, key: &str) -> bool {
-        self.messages.iter().any(|(existing, _)| existing == key)
+        self.messages.iter().any(|existing| existing.key == key)
     }
 }

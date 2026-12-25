@@ -91,7 +91,7 @@ macro_rules! owned_workflow_examples {
                 _ => Activate(Panel(PanelName::Tree)), [],
                 _ => Activate(TreeOpenDocuments), [],
                 selecting_the_brief_reports_the_selected_file =>
-                    Activate(TreeBrief), [Text(TreeCurrent, "Selected: Project brief.pdf")],
+                    Activate(TreeBrief), [Text(TreeCurrent, "Selected: gpui-component/crates/component/src/tree.rs")],
                 resetting_the_tree_hides_the_brief => Activate(TreeReset), [Shown(TreeBrief, false)],
             }
             VIRTUALLIST(Frames) {

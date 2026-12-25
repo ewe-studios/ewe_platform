@@ -17,6 +17,7 @@ mod accordion;
 mod alert;
 #[path = "../acceptance/controls/alert_dialog/mod.rs"]
 mod alert_dialog;
+mod app_menu_bar;
 #[path = "../acceptance/controls/attachment/mod.rs"]
 mod attachment;
 #[path = "../acceptance/controls/avatar/mod.rs"]
@@ -33,6 +34,15 @@ mod breadcrumb;
 mod breadcrumb_integration;
 #[path = "../acceptance/controls/bubble/mod.rs"]
 mod bubble;
+mod bucket_b;
+#[path = "../acceptance/controls/diff/mod.rs"]
+mod diff;
+#[path = "../acceptance/controls/native_menu/mod.rs"]
+mod native_menu;
+#[path = "../acceptance/controls/settings/mod.rs"]
+mod settings;
+#[path = "../acceptance/controls/table/mod.rs"]
+mod table;
 #[path = "../integration/panels/bubble_simulated_desktop.rs"]
 mod bubble_integration;
 #[path = "../acceptance/controls/button/mod.rs"]
@@ -95,8 +105,6 @@ mod gallery_detail;
 mod gallery_detail_integration;
 #[path = "../integration/panels/gallery_navigation.rs"]
 mod gallery_navigation;
-#[path = "../acceptance/controls/grid_layout/mod.rs"]
-mod grid_layout;
 #[path = "../integration/panels/grid_layout_simulated_desktop.rs"]
 mod grid_layout_integration;
 #[path = "../acceptance/controls/image/mod.rs"]
@@ -242,10 +250,20 @@ mod tabs_integration;
 mod toggle;
 #[path = "../integration/panels/toggle_simulated_desktop.rs"]
 mod toggle_integration;
+#[path = "../acceptance/controls/toolbar/mod.rs"]
+mod toolbar;
 #[path = "../acceptance/controls/tree/mod.rs"]
 mod tree;
 #[path = "../integration/panels/tree_simulated_desktop.rs"]
 mod tree_integration;
+mod wave_a1;
+mod wave_a2;
+mod wave_b1;
+mod wave_b2;
+mod wave_c1;
+mod wave_c2;
+mod wave_d1;
+mod wave_d2;
 
 use std::sync::Arc;
 

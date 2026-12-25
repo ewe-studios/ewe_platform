@@ -115,6 +115,7 @@ pub(super) fn outside(
     window: &mut Window,
     cx: &mut Context<Surface>,
 ) {
+    let _ = super::app_menu_bar::outside(surface, cx);
     if open(surface) {
         dispatch(surface, "outside", window, cx);
     }
@@ -132,6 +133,11 @@ pub(super) fn button(
     node: &DesktopNode,
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
+    if has_class(node, "app-menu-trigger")
+        || (has_class(node, "menu-submenu") && node.tap_action().is_none())
+    {
+        return view;
+    }
     if has_class(node, "menu-trigger") {
         return keep_open(view, cx);
     }
@@ -160,12 +166,20 @@ pub(super) fn button(
 }
 
 pub(super) fn pane(node: &DesktopNode) -> bool {
-    has_class(node, "menu-root") || has_class(node, "menu-branch")
+    has_class(node, "menu-root")
+        || has_class(node, "menu-branch")
+        || has_class(node, "app-menu-popup")
+        || has_class(node, "app-menu-subpopup")
 }
 
 // Build leaf panes first. Each menu then consumes its prepared children without
 // adding a full desktop element frame to the stack for each submenu level.
-pub(super) fn prepare(surface: &Surface, viewport: super::style::Viewport, cx: &Context<Surface>) {
+pub(super) fn prepare<'a>(
+    surface: &'a Surface,
+    viewport: super::style::Viewport,
+    cache: &'a super::render_context::RenderCache<'a>,
+    cx: &Context<Surface>,
+) {
     surface.menu_panes.borrow_mut().clear();
     let root = surface.view.root();
     let mut pending = surface
@@ -177,7 +191,8 @@ pub(super) fn prepare(surface: &Surface, viewport: super::style::Viewport, cx: &
                 if !pane(node) {
                     return None;
                 }
-                let trigger = super::tabs_focus::find_control(root, anchor)?;
+                let trigger = super::tabs_focus::find_control(root, anchor)
+                    .or_else(|| find_open_control(root, root, anchor, &surface.app_menu_bar))?;
                 let (_, direction) = super::match_node_direction(
                     root,
                     trigger.id(),
@@ -193,8 +208,25 @@ pub(super) fn prepare(surface: &Surface, viewport: super::style::Viewport, cx: &
             .all(|(_, trigger, _)| find_node_id(node, *trigger).is_none())
     }) {
         let (node, _, direction) = pending.swap_remove(index);
-        if let Some(view) = super::element_content(node, surface, viewport, direction, cx) {
+        let scope = super::render_context::RenderScope::root(viewport, direction, cache);
+        if let Some(view) = super::element_content(node, surface, scope, cx) {
             surface.menu_panes.borrow_mut().insert(node.id(), view);
         }
     }
+}
+fn find_open_control<'a>(
+    root: &'a DesktopNode,
+    node: &'a DesktopNode,
+    name: &str,
+    app_menu_bar: &super::app_menu_bar::State,
+) -> Option<&'a DesktopNode> {
+    if app_menu_bar.is_hidden(root, node) {
+        return None;
+    }
+    if node.name() == Some(name) && node.is_enabled() {
+        return Some(node);
+    }
+    node.children()
+        .iter()
+        .find_map(|child| find_open_control(root, child, name, app_menu_bar))
 }

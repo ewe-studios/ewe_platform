@@ -140,7 +140,12 @@ pub(super) enum Effect {
     },
     PointerSelection(Vec<Card>),
     FocusRetained(bool),
-    Hint(String, String),
+    Hint {
+        tip: String,
+        label: String,
+        shown_early: bool,
+        above_and_centered: bool,
+    },
     Travel {
         direction: TravelDirection,
         distance: f32,

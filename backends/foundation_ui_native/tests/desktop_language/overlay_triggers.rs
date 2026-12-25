@@ -1,11 +1,12 @@
 //! Check native pointer and keyboard triggers for anchored supporting content.
 
-use std::sync::Mutex;
+use std::{sync::Mutex, time::Duration};
 
 use foundation_core::valtron::valtron_test;
 use foundation_ui::components::{
     overlays::{HoverCard, Popover, Tooltip},
-    Button,
+    pickers::{Combobox, ComboboxOption, ComboboxState},
+    Button, ToolbarOption, ToolbarSelect,
 };
 use foundation_ui_native::{
     desktop::{point, px, size, DesktopView, HeadlessDesktop},
@@ -35,7 +36,7 @@ async fn overlay_triggers_hover_card_stays_open_during_pointer_crossover() {
     assert!(desktop.named_bounds("help-card").is_none());
     let trigger = desktop.named_bounds("help-trigger").unwrap();
     desktop.pointer_hover(trigger.center());
-    desktop.redraw();
+    desktop.advance_animation(Duration::from_millis(600));
     let card = desktop
         .named_bounds("help-card")
         .expect("Hover enters the card");
@@ -43,7 +44,7 @@ async fn overlay_triggers_hover_card_stays_open_during_pointer_crossover() {
     desktop.redraw();
     assert!(desktop.named_bounds("help-card").is_some());
     desktop.pointer_hover(outside);
-    desktop.redraw();
+    desktop.advance_animation(Duration::from_millis(300));
     assert!(desktop.named_bounds("help-card").is_none());
 }
 
@@ -183,7 +184,7 @@ async fn catalog_last_column_hover_card_scrolls_to_its_final_line() {
     let mut host = HeadlessDesktop::open(view, size(px(420.), px(300.)));
     let parent = host.named_bounds("parent-reading-line").unwrap();
     host.pointer_hover(host.named_bounds("long-help-trigger").unwrap().center());
-    host.redraw();
+    host.advance_animation(Duration::from_millis(600));
     let viewport = host.named_bounds("long-help-scroll").unwrap();
     let last_before = host.named_bounds("long-help-16").unwrap();
     assert!(
@@ -201,7 +202,192 @@ async fn catalog_last_column_hover_card_scrolls_to_its_final_line() {
     let last = host.named_bounds("long-help-16").unwrap();
     assert!(last.top() >= viewport.top() && last.bottom() <= viewport.bottom());
     host.pointer_hover(point(px(410.), px(290.)));
-    host.redraw();
+    host.advance_animation(Duration::from_millis(300));
     assert!(host.named_bounds("long-help-card").is_none());
     assert_eq!(host.named_bounds("parent-reading-line"), Some(parent));
+}
+
+// WHY: Non-dropdown popovers must share the popover_style surface, 4px gap, and bounded offset.
+#[valtron_test]
+async fn desktop_popup_frame_uses_popover_style_gap_and_bounded_offset() {
+    let mut popover = Popover::new("plain-popup", "Details")
+        .with_anchor("plain-trigger")
+        .with_utility_classes("popup-bounded");
+    popover.open();
+    let panel = popover
+        .render(html! { <Stack width="120" height="48"><Text>Body</Text></Stack> })
+        .unwrap();
+    let trigger = Button::new("plain-trigger", "Open", FEEDBACK).render(true);
+    let (_, view, _) = mount(html! {
+        <Stack class="popup-boundary" width="320" height="240">{trigger}{panel}</Stack>
+    })
+    .await;
+    let mut desktop = HeadlessDesktop::open(view, size(px(320.), px(240.)));
+    let opener = desktop.named_bounds("plain-trigger").expect("Trigger bounds");
+    let popup = desktop.named_bounds("plain-popup").expect("Popup bounds");
+    assert_eq!(popup.top() - opener.bottom(), px(4.));
+
+    let scale = desktop.scale_factor();
+    let scaled_popup = popup.scale(scale);
+    let has_muddy_border = desktop
+        .painted_quads()
+        .into_iter()
+        .filter(|q| q.bounds == scaled_popup)
+        .any(|q| q.border_color.to_rgb() == gpui::rgb(0x0077_6985));
+    assert!(!has_muddy_border);
+
+    let shadows = desktop.painted_shadows();
+    assert!(shadows.iter().any(|s| scaled_popup.contains(&s.shape_bounds.center())));
+}
+
+struct MultiPopupFixture {
+    popover: Popover,
+    combobox: ComboboxState,
+    toolbar_open: bool,
+    mount: Option<MountedView>,
+}
+
+fn multi_popup_view(state: &MultiPopupFixture) -> Html {
+    let pop_trigger =
+        Button::new("multi-pop-trigger", "Popover", "host:desktop_multi_pop_toggle").render(true);
+    let pop_panel = state
+        .popover
+        .render(html! { <Stack width="120" height="40"><Text>Inside</Text></Stack> });
+    let combo = Combobox::new(
+        "multi-combo",
+        "Framework",
+        "Select...",
+        "host:desktop_multi_combo",
+        vec![ComboboxOption::new("Rust"), ComboboxOption::new("Zig")],
+    )
+    .render(&state.combobox);
+    let select = ToolbarSelect::new(
+        "multi-select",
+        "Size",
+        "Medium",
+        "host:desktop_multi_select",
+        vec![ToolbarOption::new("md", "Medium")],
+    )
+    .render(Some("md"), state.toolbar_open, true);
+    html! {
+        <Stack id="multi-popup-root" width="480" height="640">
+            <Stack id="multi-bg" height="24"><Text>Background</Text></Stack>
+            {pop_trigger}{pop_panel}{combo}{select}
+        </Stack>
+    }
+}
+
+#[action(host)]
+async fn desktop_multi_index(ctx: &Context, _event: Interaction<()>) -> ActionResult {
+    let state = ctx.get::<Mutex<MultiPopupFixture>>().expect("Multi fixture");
+    let mut state = state.lock().unwrap();
+    let view = multi_popup_view(&state);
+    state.mount = full_view_with_mount(ctx, ctx.receiver(), &view, None::<&()>)?;
+    Ok(())
+}
+
+#[action(host)]
+async fn desktop_multi_pop_toggle(ctx: &Context, _event: Interaction<()>) -> ActionResult {
+    let state = ctx.get::<Mutex<MultiPopupFixture>>().expect("Multi fixture");
+    let mut state = state.lock().unwrap();
+    if !state.popover.open() {
+        let _ = state.popover.dismiss();
+    }
+    let root = multi_popup_view(&state);
+    let mount = state.mount.as_mut().expect("Mounted fixture");
+    mount.replace_named(ctx, ctx.receiver(), "multi-popup-root", &root, None::<&()>)
+}
+
+#[action(host)]
+async fn desktop_multi_combo(ctx: &Context, event: Interaction<()>) -> ActionResult {
+    let state = ctx.get::<Mutex<MultiPopupFixture>>().expect("Multi fixture");
+    let mut state = state.lock().unwrap();
+    let control = Combobox::new(
+        "multi-combo",
+        "Framework",
+        "Select...",
+        "host:desktop_multi_combo",
+        vec![ComboboxOption::new("Rust"), ComboboxOption::new("Zig")],
+    );
+    let suffix = event.input_value.strip_prefix("multi-combo-").unwrap_or("");
+    let _ = control.apply(&mut state.combobox, suffix);
+    let root = multi_popup_view(&state);
+    let mount = state.mount.as_mut().expect("Mounted fixture");
+    mount.replace_named(ctx, ctx.receiver(), "multi-popup-root", &root, None::<&()>)
+}
+
+#[action(host)]
+async fn desktop_multi_select(ctx: &Context, event: Interaction<()>) -> ActionResult {
+    let state = ctx.get::<Mutex<MultiPopupFixture>>().expect("Multi fixture");
+    let mut state = state.lock().unwrap();
+    state.toolbar_open = event.input_value == "open";
+    let root = multi_popup_view(&state);
+    let mount = state.mount.as_mut().expect("Mounted fixture");
+    mount.replace_named(ctx, ctx.receiver(), "multi-popup-root", &root, None::<&()>)
+}
+
+// WHY: Clicking outside any open desktop popup must dismiss it cleanly without double-toggling its trigger.
+#[valtron_test]
+async fn desktop_all_popups_dismiss_on_outside_click() {
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    ctx.store(Mutex::new(MultiPopupFixture {
+        popover: Popover::new("multi-pop-pane", "Popover").with_anchor("multi-pop-trigger"),
+        combobox: ComboboxState::new(),
+        toolbar_open: false,
+        mount: None,
+    }));
+    let mut actions = ActionRegistry::new();
+    actions.register(desktop_multi_index).unwrap();
+    actions.register(desktop_multi_pop_toggle).unwrap();
+    actions.register(desktop_multi_combo).unwrap();
+    actions.register(desktop_multi_select).unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let view = DesktopView::from_action(&core, "host:desktop_multi_index".into())
+        .await
+        .unwrap();
+    let mut desktop = HeadlessDesktop::open_with_core(view, Some(core), size(px(480.), px(640.)));
+    let bg = desktop.named_bounds("multi-bg").unwrap().center();
+
+    // Plain Popover without dismiss-on-trigger closes on outside click.
+    let pop_trigger = desktop.named_bounds("multi-pop-trigger").unwrap().center();
+    desktop.pointer_press(pop_trigger);
+    desktop.pointer_release(pop_trigger);
+    desktop.redraw();
+    assert!(desktop.named_bounds("multi-pop-pane").is_some());
+    desktop.pointer_press(bg);
+    desktop.pointer_release(bg);
+    desktop.redraw();
+    assert!(desktop.named_bounds("multi-pop-pane").is_none());
+
+    // Combobox closes on outside click and on clicking its own trigger again.
+    let combo_trigger = desktop.named_bounds("multi-combo-trigger").unwrap().center();
+    desktop.pointer_press(combo_trigger);
+    desktop.pointer_release(combo_trigger);
+    desktop.redraw();
+    assert!(desktop.named_bounds("multi-combo-popup").is_some());
+    desktop.pointer_press(bg);
+    desktop.pointer_release(bg);
+    desktop.redraw();
+    assert!(desktop.named_bounds("multi-combo-popup").is_none());
+
+    desktop.pointer_press(combo_trigger);
+    desktop.pointer_release(combo_trigger);
+    desktop.redraw();
+    assert!(desktop.named_bounds("multi-combo-popup").is_some());
+    desktop.pointer_press(combo_trigger);
+    desktop.pointer_release(combo_trigger);
+    desktop.redraw();
+    assert!(desktop.named_bounds("multi-combo-popup").is_none());
+
+    // ToolbarSelect dropdown closes on outside click.
+    let select_trigger = desktop.named_bounds("multi-select-trigger").unwrap().center();
+    desktop.pointer_press(select_trigger);
+    desktop.pointer_release(select_trigger);
+    desktop.redraw();
+    assert!(desktop.named_bounds("multi-select-menu").is_some());
+    desktop.pointer_press(bg);
+    desktop.pointer_release(bg);
+    desktop.redraw();
+    assert!(desktop.named_bounds("multi-select-menu").is_none());
 }

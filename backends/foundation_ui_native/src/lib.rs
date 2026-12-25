@@ -18,6 +18,8 @@ pub mod graphics;
 mod host;
 #[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
 pub mod infrastructure;
+#[cfg(all(feature = "visual-inspect", not(target_family = "wasm")))]
+pub mod inspect;
 pub mod inspection_activation;
 #[cfg(not(target_family = "wasm"))]
 pub mod resources;

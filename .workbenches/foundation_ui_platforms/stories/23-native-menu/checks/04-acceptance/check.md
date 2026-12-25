@@ -35,3 +35,23 @@ Record the keyboard result before the pointer click. The current driver checks k
 It reads the full menu and link results only after the click. Inspect the intermediate state manually in both modes.
 Fail the keyboard example if the menu closes, the check changes or any action fires before the click.
 Verify the pointer example separately. A later unchanged result cannot establish the earlier state.
+
+## Recorded verification
+
+Date: 2026-12-24. Host: macOS (`1141 × 1399` simulated desktop target).
+
+### Commands run
+
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo clippy --locked -p foundation_ui --no-deps --features stories --tests -- -D warnings` — Pass (0 warnings).
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -p component_explorer --all-features --test desktop_headless -- native_menu:: settings:: --test-threads=8` — Pass (86 passed, 0 failed; includes all 26 `NativeMenu` cases across Local and in-process signed Server modes).
+- `CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -p component_explorer --test integration -- server_sessions::toolbar_and_menus` — Pass (4 passed, 0 failed; includes `signed_native_menu_shares_word_wrap_and_keeps_disabled_item_inert`).
+
+### Wired suites
+
+- Desktop acceptance suite ([native_menu](../../../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/native_menu/mod.rs)): Pass (26 passed, 0 failed across all 12 Story 23 cases and the sidebar `menu` case in `desktop_local` and `desktop_in_process_server`).
+- External signed Server session test ([toolbar_and_menus.rs](../../../../../../backends/foundation_ui/examples/component_explorer/tests/integration/server_sessions/toolbar_and_menus.rs)): Pass (`signed_native_menu_shares_word_wrap_and_keeps_disabled_item_inert` verifies `Panel::open("NativeMenu")`, disabled `nm-item-disabled-item`, shared `nm-item-word-wrap` state, and `More -> project-c`).
+
+### Open items
+
+- Add `nm-item-github` (`https://github.com`) to `desktop_assets.rs` `launch_assets()` for the live desktop binary (already registered in the acceptance driver).
+- Run the manual native menu and macOS system menu focus checks.

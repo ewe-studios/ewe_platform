@@ -48,18 +48,18 @@ impl ReferenceSteps {
     fn then_all_sections_match_the_reference(&self) {
         // The continuation image scrolls the detail up by 961 pixels.
         for (section, top, height) in [
-            (Section::Pressed, 232., 66.),
-            (Section::Variants, 397., 114.),
-            (Section::Icons, 610., 66.),
-            (Section::Progress, 775., 66.),
-            (Section::Outline, 940., 149.),
-            (Section::Dropdown, 1188., 114.),
-            (Section::Horizontal, 1382., 66.),
-            (Section::Vertical, 1528., 130.),
-            (Section::Selection, 1757., 66.),
-            (Section::IconOnly, 1922., 66.),
-            (Section::CustomSize, 2087., 58.),
-            (Section::CustomColor, 2225., 66.),
+            (Section::Pressed, 264., 66.),
+            (Section::Variants, 429., 114.),
+            (Section::Icons, 642., 66.),
+            (Section::Progress, 807., 66.),
+            (Section::Outline, 972., 149.),
+            (Section::Dropdown, 1220., 114.),
+            (Section::Horizontal, 1414., 66.),
+            (Section::Vertical, 1560., 130.),
+            (Section::Selection, 1789., 66.),
+            (Section::IconOnly, 1954., 66.),
+            (Section::CustomSize, 2119., 58.),
+            (Section::CustomColor, 2257., 66.),
         ] {
             let region = self.0.frame(section);
             assert_eq!(
@@ -90,7 +90,7 @@ impl ReferenceSteps {
             let bounds = self.0.example(example);
             assert_eq!(
                 (bounds.x, bounds.width, bounds.center()[1]),
-                (x, width, 643.),
+                (x, width, 675.),
                 "{example:?}"
             );
             if let Some(right) = previous {
@@ -102,7 +102,7 @@ impl ReferenceSteps {
 
     fn then_the_search_icon_is_centered(&self) {
         let first = self.0.example(Example::Search);
-        assert_eq!(first.center(), [578., 1955.]);
+        assert_eq!(first.center(), [578., 1987.]);
     }
     fn then_all_variants_fit(&self) {
         let panel = self.0.panel();

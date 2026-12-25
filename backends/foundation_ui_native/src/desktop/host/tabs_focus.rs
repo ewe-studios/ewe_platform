@@ -142,7 +142,7 @@ impl Reveal {
         if node.is_hidden() || node.popup_anchor().is_some() {
             return;
         }
-        if node.kind() == foundation_ui_wire::NodeKind::BUTTON {
+        if node.kind() == foundation_ui_wire::NodeKind::BUTTON || node.is_text_field() {
             self.buttons.entry(node.id()).or_default();
         }
         for child in node.children() {
@@ -178,21 +178,36 @@ impl Reveal {
         )
     }
 
-    pub(super) fn show(&self, handle: &gpui::ScrollHandle, row: usize, focused: u32) {
+    pub(super) fn show_within(
+        &self,
+        handle: &gpui::ScrollHandle,
+        row: usize,
+        focused: u32,
+        nested_viewport: Option<gpui::Bounds<gpui::Pixels>>,
+    ) {
         let viewport = handle.bounds();
-        let Some(button) = self
+        let Some(mut button) = self
             .buttons
             .get(&focused)
             .and_then(|value| value.get())
             .filter(|_| {
-                handle
-                    .bounds_for_item(row)
-                    .is_some_and(|r| r.size.height > viewport.size.height)
+                nested_viewport.is_some()
+                    || handle
+                        .bounds_for_item(row)
+                        .is_some_and(|r| r.size.height > viewport.size.height)
             })
         else {
             handle.scroll_to_item(row);
             return;
         };
+        if let Some(nested) = nested_viewport {
+            let top = button.origin.y.max(nested.top());
+            let bottom = button.bottom().min(nested.bottom());
+            if bottom >= top {
+                button.origin.y = top;
+                button.size.height = bottom - top;
+            }
+        }
         let delta = if button.top() < viewport.top() {
             viewport.top() - button.top()
         } else if button.bottom() > viewport.bottom() {

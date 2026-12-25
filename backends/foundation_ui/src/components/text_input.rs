@@ -1,11 +1,40 @@
 use alloc::{borrow::Cow, vec, vec::Vec};
+use core::ops::Range;
 
 use foundation_ui_traits::{Html, HtmlText};
 
 use crate::shared::input_format::{
-    InputFormat, InputPurpose, CLEAR_ON_ESCAPE, FOCUSED_VALUE, PUBLIC_DRAFT, READ_ONLY,
+    atomic_ranges as parse_atomic_ranges, InputFormat, InputPurpose, CLEAR_ON_ESCAPE,
+    FOCUSED_VALUE, PUBLIC_DRAFT, READ_ONLY,
 };
 use crate::shared::phone_mask::{PhoneMask, PHONE_MASK_CLASS, SELECTABLE_INPUT_CLASS};
+
+/// Visual height scale for a `TextInput` field.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TextInputSize {
+    /// Extra-small field height.
+    XSmall,
+    /// Small field height.
+    Small,
+    /// Standard field height.
+    #[default]
+    Medium,
+    /// Large field height.
+    Large,
+}
+
+impl TextInputSize {
+    /// Return the utility class for this `TextInputSize`.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "text-input-xsmall",
+            Self::Small => "text-input-small",
+            Self::Medium => "text-input-medium",
+            Self::Large => "text-input-large",
+        }
+    }
+}
 
 /// A named editable field with an optional application action for submission.
 #[derive(Clone, Debug)]
@@ -15,6 +44,7 @@ pub struct TextInput {
     submit: Option<Cow<'static, str>>,
     change: Option<Cow<'static, str>>,
     phone_mask: bool,
+    size: Option<TextInputSize>,
     classes: Vec<Cow<'static, str>>,
     placeholder: Option<HtmlText>,
     attach_state: bool,
@@ -33,6 +63,7 @@ impl TextInput {
             submit: None,
             change: None,
             phone_mask: false,
+            size: None,
             classes: Vec::new(),
             placeholder: None,
             attach_state: false,
@@ -94,7 +125,17 @@ impl TextInput {
     /// Apply visual utilities alongside the input's editing options.
     #[must_use]
     pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
-        self.classes.push(classes.into());
+        let classes = classes.into();
+        if !classes.is_empty() {
+            self.classes.push(classes);
+        }
+        self
+    }
+
+    /// Set the field height scale using `TextInputSize`.
+    #[must_use]
+    pub const fn with_size(mut self, size: TextInputSize) -> Self {
+        self.size = Some(size);
         self
     }
 
@@ -159,9 +200,60 @@ impl TextInput {
     /// Highlight the reference at these byte offsets. Backspace removes the full label.
     /// Supply valid, non-overlapping ranges in document order for the current draft.
     #[must_use]
-    pub fn with_atomic_range(self, range: core::ops::Range<usize>) -> Self {
+    pub fn with_atomic_range(self, range: Range<usize>) -> Self {
         self.with_local_selection()
             .with_utility_classes(alloc::format!("input-token-{}-{}", range.start, range.end))
+    }
+
+    /// Highlight multiple non-overlapping atomic token ranges in document order.
+    #[must_use]
+    pub fn with_atomic_ranges(
+        mut self,
+        ranges: impl IntoIterator<Item = Range<usize>>,
+    ) -> Self {
+        self = self.with_local_selection();
+        for range in ranges {
+            if !range.is_empty() {
+                self = self.with_atomic_range(range);
+            }
+        }
+        self
+    }
+
+    /// Resolve non-overlapping byte ranges for registered token labels in `text`.
+    #[must_use]
+    pub fn resolve_atomic_ranges<T: Clone>(
+        text: &str,
+        registered: &[(&str, T)],
+    ) -> Vec<(T, Range<usize>)> {
+        let mut ranges: Vec<(T, Range<usize>)> = registered
+            .iter()
+            .filter_map(|(label, id)| {
+                if label.is_empty() {
+                    return None;
+                }
+                let start = text.find(label)?;
+                Some((id.clone(), start..start + label.len()))
+            })
+            .collect();
+        ranges.sort_by_key(|(_, range)| range.start);
+        let mut filtered = Vec::with_capacity(ranges.len());
+        let mut cursor = 0;
+        for (id, range) in ranges {
+            if range.start >= cursor {
+                cursor = range.end;
+                filtered.push((id, range));
+            }
+        }
+        filtered
+    }
+
+    /// Read valid non-empty atomic token byte ranges from rendered utility classes.
+    pub fn atomic_ranges<'a>(
+        classes: &'a str,
+        text: &'a str,
+    ) -> impl Iterator<Item = Range<usize>> + 'a {
+        parse_atomic_ranges(classes, text)
     }
 
     /// Keep the desktop field focusable while rejecting edits.
@@ -250,6 +342,9 @@ impl TextInput {
             attributes.push(("placeholder".into(), hint.clone()));
         }
         let mut classes = self.classes.clone();
+        if let Some(size) = self.size {
+            classes.push(size.class().into());
+        }
         if self.phone_mask {
             classes.push(PHONE_MASK_CLASS.into());
         }

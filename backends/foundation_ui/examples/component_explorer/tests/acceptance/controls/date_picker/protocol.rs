@@ -34,11 +34,17 @@ pub(super) enum Size {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Target {
     Open(Picker),
-    Confirm(Picker),
+    Popup(Picker),
     Day(Picker, &'static str),
     Preset(Picker, u8),
     Clear(Picker),
+    Prev(Picker),
+    Next(Picker),
+    MonthView(Picker),
+    YearView(Picker),
+    PickYear(Picker, u16),
     Time(Picker, TimePart),
+    SizeMenu,
     ChooseSize(Size),
     Detail,
 }
@@ -48,26 +54,22 @@ pub(super) enum Action {
     Enter(Target),
     ClickDay(Picker, &'static str),
     Focus(Target),
-    TypeBirthday(&'static str),
     Increment,
-    ConfirmFocused,
     Escape,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Display {
     Value(Picker),
-    Result,
-    PreviewResult,
-    TimeResult,
-    Changes,
+    DateValue,
+    TimeValue,
 }
 
 pub(super) trait DatePickerPanel {
     async fn act(&mut self, action: Action) -> Option<bool>;
     async fn display(&mut self, display: Display) -> Option<String>;
-    async fn draft(&mut self, picker: Picker) -> Option<String>;
     async fn expanded(&mut self, picker: Picker) -> Option<bool>;
+    async fn present(&mut self, target: Target) -> bool;
     async fn focused(&mut self, target: Target) -> bool;
     async fn can_focus(&mut self, target: Target) -> bool;
 }

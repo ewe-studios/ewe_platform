@@ -1306,6 +1306,13 @@ mod gui {
                 )
         }
 
+        #[cfg_attr(
+            not(feature = "inspection-driver"),
+            expect(
+                clippy::unused_self,
+                reason = "The inspection driver reads the window name"
+            )
+        )]
         fn render_findings_and_snapshot_panel(&self, snap: &ViewSnapshot) -> impl IntoElement {
             let mut panel = card_container("findings-panel").child(section_heading(
                 "findings-heading",
