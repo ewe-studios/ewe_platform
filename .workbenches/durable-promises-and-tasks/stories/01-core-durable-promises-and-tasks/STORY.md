@@ -9,7 +9,7 @@
 A promise is a durable record of an asynchronous operation that finishes now or later.
 Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, metadata, a requester identity, a nullable `result`, and a `deadline` (default 24 hours).
 A promise has five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, and `rejected_cancelled`.
-When `resolved`, `result` holds the success value; when `rejected_failed`, `result` holds the failure details.
+`result` holds the nullable outcome payload for any terminal state: success value on `resolved`, or details on `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`.
 Only the server sets `rejected_timeout` because the server owns the clock.
 
 A promise exists with or without a task.

@@ -5,7 +5,7 @@
 A promise is a durable record of an asynchronous operation that finishes now or later.
 Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), a unique name, a root scope, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, metadata, a requester identity, a nullable `result`, and a `deadline` (default 24 hours).
 A promise exists in one of five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, or `rejected_cancelled`.
-When `resolved`, `result` holds the success value; when `rejected_failed`, `result` holds the failure details.
+`result` holds the nullable outcome payload for any terminal state: success value on `resolved`, or details on `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`.
 Only the server sets `rejected_timeout` because the server owns the clock.
 
 A promise can include an optional linked task named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone.
@@ -265,7 +265,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Model | Data and rules | Who controls it |
 | --- | --- | --- |
-| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `metadata`, `requester_identity`, nullable `result` (holds success value on `resolved` or failure details on `rejected_failed`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
+| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `metadata`, `requester_identity`, nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
 | Task | Optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone, `status` (`pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, `cancelled`), incremental `fence`, optional `locked_by`, and optional `lock_expires_at` (capped at `deadline`). Shares `action_name`, `version`, `requester_identity`, `deadline`, and `result` with its linked Promise. | Durable store |
 | Wait dependency | Directed edge from a `blocked` task to an awaited promise within the same root. Forms a Directed Acyclic Graph (DAG) and is removed on unblock, cancel, or deadline expiry. | Durable store |
 

@@ -51,3 +51,7 @@ Revised Story 1 STORY.md and Feature 01 (01-promise-and-task-lifecycle.md) with 
 ## 11 · active
 
 Updated promise and task ID seeding (seeded from unique_name and task::{promise_name} alone, never version) in STORY.md, Feature 01, and learnings.md. Awaiting explicit owner confirmation of Feature 01.
+
+## 12 · active
+
+Updated Promise.result in STORY.md, Feature 01, and learnings.md to hold nullable outcome payload for any terminal state (resolved, rejected_failed, rejected_cancelled, rejected_timeout).
