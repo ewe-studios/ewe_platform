@@ -46,5 +46,6 @@ Fresh adversarial review (`spec-adversary`) and owner review settled these Story
 - Once `server_now >= deadline`, every mutating operation triggers `rejected_timeout` / `expired` and fails.
 - `Await promise` checks settlement and blocks atomically; `Unblock task` moves `blocked` to `pending` on any terminal state; wait cycles of any depth are rejected.
 - Duplicate `Create promise` checks `action_name`, `version`, task shape, and `data_hash`: matching parameters return the existing promise unchanged, and mismatched parameters fail immediately as a conflict.
+- The server hashes received opaque `data` bytes in one pass without parsing; clients use canonical serialization (fixed struct field order and sorted maps such as `BTreeMap`) so replays produce identical bytes.
 - Settling or cancelling any already-settled promise returns `AlreadySettled`.
 - Cancellation targets only that promise (no cascade); `Promise.result` holds the nullable outcome payload for any terminal state (`resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`).

@@ -67,3 +67,7 @@ Updated L4 and lease duration scenario in Feature 01: zero or negative wire leas
 ## 15 · active
 
 Updated L1 and Create promise scenarios in Story 1 and Feature 01 to store data_hash and reject mismatched parameters on duplicate Create promise while keeping replay idempotent when action_name, version, task shape, and data_hash match.
+
+## 16 · active
+
+Recorded direct server byte hashing for data_hash in Feature 01 and canonical serialization guidance in learnings.md. Awaiting explicit owner confirmation of Feature 01 to begin technical exploration.
