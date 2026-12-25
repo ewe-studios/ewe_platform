@@ -3,13 +3,13 @@
 ## Context
 
 A promise is a durable record of an asynchronous operation that finishes now or later.
-Each promise has a deterministic identifier (ID) seeded from its unique name, a unique name, a root scope, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, metadata, a requester identity, a nullable `result`, and a `deadline` (default 24 hours).
+Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), a unique name, a root scope, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, metadata, a requester identity, a nullable `result`, and a `deadline` (default 24 hours).
 A promise exists in one of five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, or `rejected_cancelled`.
 When `resolved`, `result` holds the success value; when `rejected_failed`, `result` holds the failure details.
 Only the server sets `rejected_timeout` because the server owns the clock.
 
-A promise can include an optional linked task (`task:` + unique name).
-The task name equals the promise `action_name`, so workers match `(action_name, version)` against their action registry.
+A promise can include an optional linked task named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone.
+`action_name` is also stored as a separate field, so workers match `(action_name, version)` against their action registry.
 A task carries an incremental `fence`, an optional `locked_by` worker name, an optional `lock_expires_at` timestamp (capped at `deadline`), and one of eight states: `pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, or `cancelled`.
 A promise with a task stays `pending` until its task reaches `fulfilled`, `failed`, `expired`, or `cancelled`.
 Settling the task settles the linked promise in the same step.
@@ -265,8 +265,8 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Model | Data and rules | Who controls it |
 | --- | --- | --- |
-| Promise | Deterministic ID seeded from `unique_name`, `unique_name`, `root_scope`, `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `metadata`, `requester_identity`, nullable `result` (holds success value on `resolved` or failure details on `rejected_failed`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
-| Task | Optional linked record (`task:` + `unique_name`), `status` (`pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, `cancelled`), incremental `fence`, optional `locked_by`, and optional `lock_expires_at` (capped at `deadline`). Shares `action_name`, `version`, `requester_identity`, `deadline`, and `result` with its linked Promise. | Durable store |
+| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `metadata`, `requester_identity`, nullable `result` (holds success value on `resolved` or failure details on `rejected_failed`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
+| Task | Optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone, `status` (`pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, `cancelled`), incremental `fence`, optional `locked_by`, and optional `lock_expires_at` (capped at `deadline`). Shares `action_name`, `version`, `requester_identity`, `deadline`, and `result` with its linked Promise. | Durable store |
 | Wait dependency | Directed edge from a `blocked` task to an awaited promise within the same root. Forms a Directed Acyclic Graph (DAG) and is removed on unblock, cancel, or deadline expiry. | Durable store |
 
 ## Laws
@@ -288,7 +288,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Invariant | Statement |
 | --- | --- |
-| I1 | At most one promise exists for any `unique_name`, and its ID is deterministically seeded from `unique_name`. |
+| I1 | At most one promise exists for any `unique_name`, with its ID seeded from `unique_name` alone and any linked task ID seeded from `task::{promise_name}` alone. |
 | I2 | A settled promise never returns to `pending` and never changes its terminal state or `result`. |
 | I3 | A task without a linked promise never exists. |
 | I4 | A promise with a task is `pending` if and only if its task is `pending`, `locked`, `unlocked`, or `blocked`. |

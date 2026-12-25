@@ -7,14 +7,14 @@
 ## Context
 
 A promise is a durable record of an asynchronous operation that finishes now or later.
-Each promise has a deterministic identifier (ID) seeded from its unique name, an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, metadata, a requester identity, a nullable `result`, and a `deadline` (default 24 hours).
+Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, metadata, a requester identity, a nullable `result`, and a `deadline` (default 24 hours).
 A promise has five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, and `rejected_cancelled`.
 When `resolved`, `result` holds the success value; when `rejected_failed`, `result` holds the failure details.
 Only the server sets `rejected_timeout` because the server owns the clock.
 
 A promise exists with or without a task.
-A task is an optional linked record with the `task:` prefix and the same unique name as its promise.
-The task name is also the `action_name`, so workers match `(action_name, version)` against their action registry before locking work.
+A task is an optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone.
+Its `action_name` is also stored as a separate field, so workers match `(action_name, version)` against their action registry before locking work.
 A task has an incremental `fence`, an optional `locked_by` worker name, an optional `lock_expires_at` timestamp (capped at `deadline`), and eight states: `pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, and `cancelled`.
 A promise with a task stays `pending` until its task settles into `fulfilled`, `failed`, `expired`, or `cancelled`.
 Task settlement settles the linked promise in the same step.

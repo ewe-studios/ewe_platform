@@ -23,7 +23,7 @@ The owner settles the initial domain terms for [GOAL.md](GOAL.md):
 - A task is an optional record attached to a promise with states `pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, and `cancelled`.
 - Lease expiry moves a `locked` task to `unlocked`, clears `expired_at`, and increments the fence so stale workers fail.
 - Root names never contain a dot; the first dot separates the root from its child path, and `::` separates nested sub-children.
-- A task uses the `task:` prefix with the same unique name as its promise.
+- A task uses the `task::` prefix with the same unique name as its promise (`task::{promise_name}`).
 
 ## L3
 
@@ -39,8 +39,8 @@ A promise or task can carry optional `document_blob` and `document_metadata` fie
 
 Fresh adversarial review (`spec-adversary`) and owner review settled these Story 1 Feature 01 rules:
 
-- Promise ID is deterministic and seeded from `unique_name`.
-- Promise carries `action_name` (same as task name) and immutable `version` (default `"0.0.1"` for local taskless promises); no separate `revision` field exists.
+- Promise ID is deterministic and seeded from `unique_name` alone (never from `version`), and task ID is seeded from `task::{promise_name}` alone.
+- Promise carries `action_name` as a separate field and immutable `version` (default `"0.0.1"` for local taskless promises); no separate `revision` field exists.
 - Task carries `locked_by`, `lock_expires_at` (capped at `deadline`), and `fence`; no separate `max_execution_expiration_timestamp` exists.
 - Worker writes verify `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`.
 - Once `server_now >= deadline`, every mutating operation triggers `rejected_timeout` / `expired` and fails.

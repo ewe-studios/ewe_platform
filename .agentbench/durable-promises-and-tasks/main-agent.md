@@ -47,3 +47,7 @@ ewe-skills-updater completed. Waiting for owner response on C1.
 ## 10 · active
 
 Revised Story 1 STORY.md and Feature 01 (01-promise-and-task-lifecycle.md) with all settled adversarial review fixes (C1-C5, H1-H6, M1-M4, L1-L3) and owner review updates. Awaiting explicit owner confirmation of Feature 01 before technical exploration.
+
+## 11 · active
+
+Updated promise and task ID seeding (seeded from unique_name and task::{promise_name} alone, never version) in STORY.md, Feature 01, and learnings.md. Awaiting explicit owner confirmation of Feature 01.
