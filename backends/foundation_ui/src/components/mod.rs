@@ -39,7 +39,8 @@ pub mod visuals;
 
 mod forms;
 pub use forms::{
-    Form, FormField, FormLabelPlacement, InputGroup, NumberInput, NumberInputRange, Textarea,
+    Form, FormField, FormLabelPlacement, InlineTokenKind, InlineTokenRef, InputGroup, NumberInput,
+    NumberInputRange, Textarea, TokenComposerState,
 };
 
 mod choices;
@@ -68,4 +69,7 @@ pub mod pickers;
 pub use pickers::{ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker};
 
 mod speech;
-pub use speech::Speech;
+pub use speech::{
+    Speech, SpeechButton, SpeechButtonLabels, SpeechIndicator, SpeechInput, SpeechWaveform,
+    SpeechWaveformKind, SPEECH_MIC_ICON, SPEECH_STOP_ICON,
+};

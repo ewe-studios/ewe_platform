@@ -2,10 +2,12 @@
 
 use foundation_ui::{
     components::{
+        fields::{OtpInput, OtpInputSize},
         overlays::{SheetTitle, Tooltip, TooltipPlacement, DESKTOP_OVERLAY_TRIGGER_CLASS},
         visuals::{Tag, TagShape, TagSize, TagStyle, TagVariant},
-        Button, CancelButton, Checkbox, Form, FormField, FormLabelPlacement, Kbd, KbdStyle,
-        TextInput, Textarea, Toggle, ToggleSize, ToggleVariant,
+        Button, CancelButton, Checkbox, Form, FormField, FormLabelPlacement, InlineTokenKind,
+        InputGroup, Kbd, KbdStyle, TextInput, TextInputSize, Textarea, Toggle, ToggleSize,
+        ToggleVariant, TokenComposerState,
     },
     shared::ui_base::CheckState,
 };
@@ -179,6 +181,134 @@ fn textarea_with_change_binds_change_action_only_when_enabled() {
     assert_eq!(attr(&disabled, "enabled"), Some("false"));
     assert!(attr(&disabled, "ewe:on:change").is_none());
     assert!(attr(&disabled, "ewe:on:submit").is_none());
+}
+
+#[test]
+fn textarea_helpers_and_token_composer_preserve_references_and_positions() {
+    assert_eq!(Textarea::line_column("a\nbc", 0), (0, 0));
+    assert_eq!(Textarea::line_column("aHello 你好b", 13), (0, 9));
+    assert_eq!(
+        Textarea::insert_at("ab", 1, "Hello 你好"),
+        ("aHello 你好b".into(), 13)
+    );
+    assert_eq!(
+        Textarea::replace_range("abcdef", 0..6, "Hello 你好"),
+        ("Hello 你好".into(), 12)
+    );
+    assert_eq!(Textarea::trim_chat_message("  \n "), None);
+    assert_eq!(
+        Textarea::trim_chat_message(" one\ntwo "),
+        Some("one\ntwo".into())
+    );
+    assert_eq!(Textarea::next_attachment_name(0), "pasted-image-0.png");
+
+    let mut composer = TokenComposerState::default();
+    let refs = composer.references();
+    assert_eq!(refs.len(), 4);
+    assert_eq!(refs[0].kind, InlineTokenKind::Command);
+    assert_eq!(refs[0].range, 0..10);
+    assert_eq!(refs[1].kind, InlineTokenKind::Mention);
+    assert_eq!(refs[1].range, 44..50);
+    assert_eq!(refs[2].kind, InlineTokenKind::Image);
+    assert_eq!(refs[2].range, 61..70);
+    assert_eq!(refs[3].kind, InlineTokenKind::Skill);
+    assert_eq!(refs[3].range, 79..88);
+
+    assert!(composer.save_draft());
+    assert_eq!(composer.status(), Some("Draft saved"));
+    assert!(composer.can_restore());
+
+    assert!(composer.insert_token(InlineTokenKind::Skill, None));
+    assert_eq!(composer.references().len(), 5);
+    assert!(composer.restore_draft());
+    assert_eq!(composer.references().len(), 4);
+    assert_eq!(composer.status(), Some("Draft restored"));
+
+    assert!(composer.toggle_readonly());
+    assert!(!composer.can_restore());
+    assert!(!composer.insert_token(InlineTokenKind::Command, None));
+    assert!(composer.send());
+    assert!(composer
+        .status()
+        .is_some_and(|status| status.contains("\\n") && status.ends_with("with 4 references")));
+}
+
+#[test]
+fn input_group_renders_inline_and_block_addons_in_one_frame() {
+    let group = InputGroup::textarea(
+        "ig-script",
+        Textarea::new("ig-script-editor", "Script text").with_rows(4),
+    )
+    .with_size(TextInputSize::Medium)
+    .with_block_start(InputGroup::addon_text("ig-script-file", "script.js"))
+    .with_inline_start(InputGroup::addon_icon(
+        "ig-script-icon",
+        "File",
+        "/explorer-media/file.svg",
+        16,
+    ))
+    .with_inline_end(InputGroup::addon_text("ig-script-meta", "JS"))
+    .with_block_end(InputGroup::addon_text("ig-script-runs", "Run count: 0"))
+    .with_invalid(true);
+
+    let frame = group.render_frame("console.log('hi');", true);
+    assert_eq!(attr(&frame, "id"), Some("ig-script"));
+    assert!(attr(&frame, "class").is_some_and(|c| c.contains("input-group-invalid")));
+    assert_eq!(frame.children.len(), 3);
+    assert_eq!(attr(&frame.children[0], "id"), Some("ig-script-file"));
+    assert_eq!(attr(&frame.children[2], "id"), Some("ig-script-runs"));
+}
+
+#[test]
+fn otp_input_groups_digits_normalizes_fullwidth_and_rejects_paste_bursts() {
+    let mut otp = OtpInput::new(
+        "otp-code",
+        "Verification code",
+        core::num::NonZeroUsize::new(6).expect("nonzero"),
+        "host:otp",
+    )
+    .with_groups([2, 2, 2])
+    .with_size(OtpInputSize::Large)
+    .with_masked(false);
+
+    assert_eq!(otp.accept_keystroke("１"), Some(None));
+    assert_eq!(otp.accept_keystroke("1２"), Some(None));
+    assert_eq!(otp.accept_keystroke("12x"), None);
+    assert_eq!(otp.accept_keystroke("123456"), None);
+    assert_eq!(otp.value(), "12");
+
+    otp.set_value("012345");
+    let rendered = otp.render_cells(true, false);
+    assert_eq!(attr(&rendered, "id"), Some("otp-code-wrapper"));
+    assert_eq!(rendered.children.len(), 2);
+    assert_eq!(rendered.children[1].children.len(), 3);
+}
+
+#[test]
+fn form_supports_required_horizontal_labels_and_two_columns() {
+    let name = FormField::new("name-field", "Name")
+        .with_label_placement(FormLabelPlacement::Horizontal)
+        .with_label_width(100)
+        .render(TextInput::new("name", "Name").render("Jason Lee"));
+    let email = FormField::new("email-field", "Email")
+        .with_required(true)
+        .with_label_placement(FormLabelPlacement::Horizontal)
+        .with_label_width(100)
+        .with_error("Email is required.")
+        .with_error_icon("/explorer-media/circle-x.svg")
+        .render(TextInput::new("email", "Email").render(""));
+    let full = TextInput::new("note", "Note").render("Full width");
+
+    let form = Form::new("two-col")
+        .with_columns(2)
+        .with_fields([name, email])
+        .with_full_width_field(full)
+        .render();
+
+    assert!(attr(&form, "class").is_some_and(|c| c.contains("form-multi-column")));
+    assert_eq!(form.children.len(), 2);
+    assert_eq!(attr(&form.children[0], "id"), Some("two-col-row-0"));
+    assert_eq!(attr(&form.children[1], "id"), Some("two-col-row-1"));
 }
 
 #[test]

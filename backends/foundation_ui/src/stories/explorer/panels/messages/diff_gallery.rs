@@ -1216,7 +1216,7 @@ impl Gallery {
             </Stack>
         };
         if !self.wrap_long_lines {
-            row.attributes.push(("height".into(), "20".into()));
+            row.attributes.push(("height".into(), "21".into()));
         }
         row
     }

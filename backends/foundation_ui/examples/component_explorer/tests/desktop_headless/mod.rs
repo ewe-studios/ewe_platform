@@ -260,6 +260,8 @@ mod tree;
 mod tree_integration;
 mod wave_a1;
 mod wave_a2;
+mod wave_b1;
+mod wave_b2;
 
 use std::sync::Arc;
 

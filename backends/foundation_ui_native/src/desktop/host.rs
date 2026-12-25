@@ -810,6 +810,7 @@ struct Surface {
     utilities: Rc<NativeStyleValues>,
     image_paths: Option<ImagePathLookup>,
     inputs: BTreeMap<u32, String>,
+    submitted_input: Option<u32>,
     focused_draft: Option<u32>,
     editor_drafts: BTreeMap<String, editor_input::Draft>,
     focus: BTreeMap<u32, gpui::FocusHandle>,
@@ -915,6 +916,7 @@ impl Surface {
             utilities,
             image_paths: None,
             inputs: BTreeMap::new(),
+            submitted_input: None,
             focused_draft: None,
             editor_drafts: BTreeMap::new(),
             focus: BTreeMap::new(),
@@ -1106,6 +1108,9 @@ impl Surface {
         if self.pending || !self.is_mounted() {
             return;
         }
+        if event.event_name != "submit" {
+            self.submitted_input = None;
+        }
         let Some(core) = self.core.clone() else {
             return;
         };
@@ -1149,6 +1154,7 @@ impl Surface {
                     .and_then(|search| search.newer_edit(surface));
                 let placed =
                     response.and_then(|update| surface.apply_update(update, None, window, cx));
+                surface.submitted_input = None;
                 match placed {
                     Ok(()) => {
                         if origin.is_some() {
@@ -1386,33 +1392,36 @@ impl Surface {
             return false;
         };
         if let [digit @ b'0'..=b'9'] = key.as_bytes() {
-            let Some(route) = self
+            if let Some(route) = self
                 .time_entry
                 .digit(self.view.root(), focused, digit - b'0')
-            else {
-                return false;
-            };
-            match route {
-                form_input::TimeDigitRoute::Consumed => {}
-                form_input::TimeDigitRoute::Focus(id) => self.focus_node(id, window, cx),
-                form_input::TimeDigitRoute::Set {
-                    action,
-                    event,
-                    next,
-                } => {
-                    if !self.pending {
-                        self.activate(action, event, window, cx);
-                        if self.pending {
-                            self.time_entry.advance_after_update(next);
+            {
+                match route {
+                    form_input::TimeDigitRoute::Consumed => {}
+                    form_input::TimeDigitRoute::Focus(id) => self.focus_node(id, window, cx),
+                    form_input::TimeDigitRoute::Set {
+                        action,
+                        event,
+                        next,
+                    } => {
+                        if !self.pending {
+                            self.activate(action, event, window, cx);
+                            if self.pending {
+                                self.time_entry.advance_after_update(next);
+                            }
                         }
                     }
                 }
+                return true;
             }
-            return true;
         }
         self.time_entry.clear_partial();
+        let input_empty = find_node_id(self.view.root(), focused)
+            .is_some_and(DesktopNode::is_text_field)
+            && self.input_value(focused).is_empty();
         let Some(route) = form_input::calendar_key(self.view.root(), focused, key)
             .or_else(|| form_input::time_key(self.view.root(), focused, key))
+            .or_else(|| form_input::questionnaire_key(self.view.root(), focused, key, input_empty))
         else {
             return false;
         };
@@ -1655,6 +1664,9 @@ impl Surface {
         } else {
             value
         };
+        if self.submitted_input == Some(event.node_id) {
+            self.submitted_input = None;
+        }
         self.inputs.insert(event.node_id, value.clone());
         cx.notify();
         if let Some(reference) = change {
@@ -1738,6 +1750,7 @@ impl Surface {
             return;
         };
         let value = self.input_value(event.node_id);
+        self.submitted_input = Some(event.node_id);
         self.activate(
             reference,
             EventInput {
@@ -1845,7 +1858,10 @@ impl Surface {
                     if id != old_id || replaces_surface {
                         let draft = self.inputs.remove(&old_id);
                         self.inputs.remove(&id);
-                        if old_value.as_deref() == node.value() {
+                        if !super::keyboard::has_class(node, "kit-otp-hidden-input")
+                            && self.submitted_input != Some(old_id)
+                            && old_value.as_deref() == node.value()
+                        {
                             if let Some(draft) = draft {
                                 self.inputs.insert(id, draft);
                             }
@@ -2295,11 +2311,24 @@ impl Render for Surface {
                         cx.stop_propagation();
                         return;
                     }
+                    if key.keystroke.key == "enter" && key.keystroke.modifiers.secondary(cx) {
+                        if let Some((action, event)) = surface
+                            .focused_node(window)
+                            .and_then(|id| {
+                                form_input::questionnaire_cmd_enter(surface.view.root(), id)
+                            })
+                        {
+                            surface.activate(action, event, window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
+                    }
                     let key_modifiers = key.keystroke.modifiers;
                     let shift_only =
                         key_modifiers.shift && key_modifiers.number_of_modifiers() == 1;
                     let form_key = match key.keystroke.key.as_str() {
                         key if !key_modifiers.modified() => Some(key),
+                        key if shift_only && key.len() == 1 => Some(key),
                         "pageup" if shift_only => Some("shift-pageup"),
                         "pagedown" if shift_only => Some("shift-pagedown"),
                         _ => None,
@@ -2971,6 +3000,7 @@ fn element_content(
         let clear_on_escape = super::keyboard::has_class(node, CLEAR_ON_ESCAPE);
         let read_only = super::keyboard::has_class(node, READ_ONLY);
         let otp_input = node.otp_length().is_some();
+        let is_textarea = node.kind() == NodeKind::TEXTAREA;
         let newline_on_enter = node.inserts_newline_on_enter();
         let editor_classes = editor_name.map(|_| node.classes().to_owned());
         let editor_name = editor_name.map(str::to_owned);
@@ -3093,6 +3123,15 @@ fn element_content(
                         }
                         return;
                     }
+                    if name == "enter" && key.keystroke.modifiers.secondary(cx) {
+                        if let Some((action, event)) =
+                            form_input::questionnaire_cmd_enter(view.view.root(), id)
+                        {
+                            view.activate(action, event, window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
+                    }
                     if local_selection && name == "enter" {
                         view.submit_input(&submit_event, submit.clone(), window, cx);
                         cx.stop_propagation();
@@ -3120,7 +3159,10 @@ fn element_content(
                         return;
                     }
                     match name {
-                        "enter" if newline_on_enter => {
+                        "enter"
+                            if newline_on_enter
+                                || (is_textarea && key.keystroke.modifiers.shift) =>
+                        {
                             let mut value = view.input_value(id);
                             value.push('\n');
                             view.edit_input(&change_event, value, change.clone(), window, cx);
@@ -3140,6 +3182,31 @@ fn element_content(
                             value.push(' ');
                             view.edit_input(&change_event, value, change.clone(), window, cx);
                         }
+                        _ if key.keystroke.modifiers.secondary(cx) && name == "v" => {
+                            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+                            {
+                                let pasted = if is_textarea {
+                                    text
+                                } else {
+                                    text.chars()
+                                        .filter(|ch| !matches!(ch, '\r' | '\n'))
+                                        .collect()
+                                };
+                                if !pasted.is_empty() {
+                                    let mut value = view.input_value(id);
+                                    value.push_str(&pasted);
+                                    view.edit_input(
+                                        &change_event,
+                                        value,
+                                        change.clone(),
+                                        window,
+                                        cx,
+                                    );
+                                }
+                            }
+                            cx.stop_propagation();
+                        }
+                        _ if key.keystroke.modifiers.platform || key.keystroke.modifiers.control => {}
                         _ => {
                             let text = key
                                 .keystroke
@@ -3197,20 +3264,34 @@ fn element_content(
         } else {
             view
         };
-        let mut button = style::apply(
+        let base = if super::keyboard::has_class(
+            node,
+            foundation_ui::components::fields::TIME_SEGMENT_CLASS,
+        ) {
+            view.px(px(2.)).py(px(0.)).rounded(px(3.)).border_0()
+        } else {
             view.px_3()
                 .py_2()
                 .rounded_md()
                 .border_1()
-                .border_color(gpui::black()),
-            node,
-            &surface.utilities,
-            viewport,
-        )
+                .border_color(gpui::black())
+        };
+        let mut button = style::apply(base, node, &surface.utilities, viewport)
         .role(Role::Button)
         .aria_disabled(!node.is_enabled())
         .aria_label(node.label().unwrap_or(text).to_owned())
         .child(face.unwrap_or_else(|| text.to_owned().into_any_element()));
+        if super::keyboard::has_class(node, "speech-stop-button") {
+            let button_id = node.id();
+            button = button.on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
+                if *entered {
+                    surface.hovered_group = Some(button_id);
+                } else if surface.hovered_group == Some(button_id) {
+                    surface.hovered_group = None;
+                }
+                cx.notify();
+            }));
+        }
         if let Some(expanded) = node.expanded_state() {
             button = button.aria_expanded(expanded);
         }
@@ -3404,9 +3485,14 @@ fn element_content(
                     .or(tab_group_stop)
                     .or_else(|| collection_input::tree_tab_stop(surface.view.root(), node))
                     .unwrap_or(true);
-            button = button
-                .track_focus(&handle.clone().tab_stop(tab_stop))
-                .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
+            button = button.track_focus(&handle.clone().tab_stop(tab_stop));
+            if time_tab_stop.is_some() {
+                if surface.focused_draft == Some(node.id()) {
+                    button = button.bg(gpui::rgba(0x55a0_fc4d)).rounded(px(3.));
+                }
+            } else {
+                button = button.focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
+            }
         }
         #[cfg(feature = "desktop-headless-tests")]
         if let Some(name) = node.name().filter(|_| node.tab_selected().is_some()) {
@@ -3986,6 +4072,50 @@ fn element_content(
             viewport.dark,
             cx.reduce_motion(),
         ));
+    }
+    if super::keyboard::has_class(node, foundation_ui::components::fields::TIME_FIELD_CLASS) {
+        let has_focused_segment = surface.focused_draft.is_some_and(|id| {
+            find_node_id(node, id).is_some_and(|child| {
+                super::keyboard::has_class(
+                    child,
+                    foundation_ui::components::fields::TIME_SEGMENT_CLASS,
+                )
+            })
+        });
+        if has_focused_segment {
+            view = view.shadow(vec![gpui::BoxShadow {
+                color: gpui::rgba(0xa3a3_a380).into(),
+                offset: gpui::point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(3.),
+                inset: false,
+            }]);
+        }
+        if super::keyboard::has_class(node, "time-field-disabled") {
+            view = view.opacity(0.5);
+        }
+    }
+    if super::keyboard::has_class(node, "speech-indicator") {
+        let active = find_node_id(surface.view.root(), node.parent())
+            .and_then(content_button)
+            .is_some_and(|(btn, _)| {
+                surface.focused_draft == Some(btn.id())
+                    || surface.hovered_group == Some(btn.id())
+            });
+        let desired = if active {
+            "speech-stop-square"
+        } else {
+            "speech-stop-bars"
+        };
+        return Some(
+            view.children(
+                node.children()
+                    .iter()
+                    .filter(|child| super::keyboard::has_class(child, desired))
+                    .filter_map(|child| element(child, surface, viewport, direction, cx)),
+            )
+            .into_any_element(),
+        );
     }
     Some(
         view.children(surface.display_text(node).map(str::to_owned))

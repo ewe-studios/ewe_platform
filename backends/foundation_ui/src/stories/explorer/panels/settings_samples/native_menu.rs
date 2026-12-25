@@ -274,7 +274,7 @@ fn context_area<const SERVER: bool>(id: &str, label_id: &str) -> Html {
     )
     .render_with_content(box_body, true);
     foundation_ui_runtime::html! {
-        <Stack class="explorer-input-column" spacing="0">{area}</Stack>
+        <Stack class="kit-menu-column" spacing="0">{area}</Stack>
     }
 }
 

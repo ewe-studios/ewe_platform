@@ -959,7 +959,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     let title = (panel.title)(render.inner());
     let description = desktop_description(panel, render);
     let content = panel_content::<SERVER>(panel, state, render);
-    let related = related_story::<SERVER>(state, panel.related_story);
+    let related = related_story::<SERVER>(state, panel.related_story, gallery_controls(panel.key));
     // The comparison owns its vertical scroll. Its headings and gutters need a finite viewport.
     let body = if matches!(panel.key, "Editor" | "EditorDiff") {
         foundation_ui_runtime::html! {
@@ -1082,12 +1082,18 @@ fn active_panel(state: &Document) -> Option<&'static panels::Panel> {
     state.selected_panel.and_then(panels::by_key)
 }
 
-fn related_story<const SERVER: bool>(state: &Document, name: &str) -> Option<Html> {
+fn related_story<const SERVER: bool>(
+    state: &Document,
+    name: &str,
+    visually_hidden: bool,
+) -> Option<Html> {
     macro_rules! choice {
         ($group:ident) => {
             if let Some(case) = $group::CASES.iter().find(|case| case.name == name) {
                 return Some(related_story_button::<$group::Open<SERVER>>(
-                    state, case.name,
+                    state,
+                    case.name,
+                    visually_hidden,
                 ));
             }
         };
@@ -1103,13 +1109,18 @@ fn related_story<const SERVER: bool>(state: &Document, name: &str) -> Option<Htm
     None
 }
 
-fn related_story_button<V>(state: &Document, name: &'static str) -> Html
+fn related_story_button<V>(state: &Document, name: &'static str, visually_hidden: bool) -> Html
 where
     V: RenderPlatform<State = (), Input = String>,
 {
     let id = format!("related-{name}");
+    let container_class = if visually_hidden {
+        "explorer-related-hidden"
+    } else {
+        ""
+    };
     foundation_ui_runtime::html! {
-        <Stack id="related-story">
+        <Stack id="related-story" class={container_class}>
             <Button id={id} class="explorer-detail-link" value={state.action_value(name)} on:tap={V}>Open related story</Button>
         </Stack>
     }
@@ -1123,7 +1134,7 @@ fn panel_detail<const SERVER: bool>(
     let title = (panel.title)(render.inner());
     let description = panel.description(render.inner());
     let content = panel_content::<SERVER>(panel, state, render);
-    let related = related_story::<SERVER>(state, panel.related_story);
+    let related = related_story::<SERVER>(state, panel.related_story, false);
     foundation_ui_runtime::html! {
         <Stack id="component-panel" class="explorer-detail" align="start">
             <Button id="panel-back" class="explorer-detail-back" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Back to components</Button>

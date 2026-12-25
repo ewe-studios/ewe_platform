@@ -179,7 +179,7 @@ impl Gallery {
                 {toolbar}
                 <Stack height="22"/>
                 {default_section}
-                <Stack height="48"/>
+                <Stack height="50"/>
                 {bordered_section}
                 {workflow}
             </Stack>
@@ -423,7 +423,13 @@ fn apply_default_layout(grid: &mut Html, header_cell_class: &str, pad: &str, siz
     for (row_index, row) in grid.children.iter_mut().enumerate() {
         row.attributes.push(("width".into(), "100%".into()));
         if size == TableSize::Medium {
-            let h = if row_index == 4 { "53" } else { "31" };
+            let h = if row_index == 0 {
+                "31"
+            } else if row_index == 4 {
+                "55"
+            } else {
+                "32"
+            };
             row.attributes.push(("height".into(), h.into()));
         }
         if row_index == 0 {
@@ -467,7 +473,13 @@ fn apply_bordered_layout(grid: &mut Html, pad: &str, size: TableSize) {
     for (row_index, row) in grid.children.iter_mut().enumerate() {
         row.attributes.push(("width".into(), "100%".into()));
         if size == TableSize::Medium {
-            let h = if row_index == 4 { "53" } else { "31" };
+            let h = if row_index == 0 {
+                "31"
+            } else if row_index == 4 {
+                "55"
+            } else {
+                "32"
+            };
             row.attributes.push(("height".into(), h.into()));
         }
         if row_index == 0 {

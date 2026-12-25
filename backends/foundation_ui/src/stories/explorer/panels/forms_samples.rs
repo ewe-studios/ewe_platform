@@ -2,28 +2,27 @@
 
 mod calendar_gallery;
 mod color_gallery;
+mod form_gallery;
+mod input_group_gallery;
 mod numbers;
+mod otp_input_gallery;
+mod questionnaire_gallery;
+mod speech_gallery;
 mod stars;
+mod textarea_gallery;
+mod time_field_gallery;
 
-use std::{
-    borrow::Cow,
-    future::{ready, Future},
-    num::NonZeroUsize,
-};
+use std::{borrow::Cow, num::NonZeroUsize};
 
 use foundation_context::Ctx;
-use crate::{
-    components::{
-        fields::{
-            Calendar, CalendarDate, CalendarMonth, CalendarMonthSection, CalendarMonthStyle,
-            CalendarNavigation, CalendarView, ColorPicker, DatePicker, DatePickerLabels,
-            DatePickerPreset, DatePickerSize, DateRange, HourCycle, OtpInput, Question,
-            Questionnaire, RgbColor, Time, TimeField, TimeFieldLabels,
-        },
-        Button, Form, FormField, FormLabelPlacement, InputGroup, NumberInput, Rating, Speech, Step,
-        Stepper, TextInput, Textarea,
+use crate::components::{
+    fields::{
+        Calendar, CalendarDate, CalendarMonth, CalendarMonthSection, CalendarMonthStyle,
+        CalendarNavigation, CalendarView, ColorPicker, DatePicker, DatePickerLabels,
+        DatePickerPreset, DatePickerSize, DateRange, HourCycle, RgbColor, Time, TimeField,
+        TimeFieldLabels,
     },
-    shared::speech::{SpeechAttempt, SpeechError, SpeechRecognizer, SpeechState},
+    Button, Dialog, NumberInput, Radio, Rating, Step, Stepper, TextInput,
 };
 use foundation_ui_runtime::{
     action::{
@@ -42,7 +41,7 @@ use super::{
 };
 use crate::stories::explorer::document::{input_error, with_state, Document};
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(super) struct State {
     calendar: [Option<CalendarDate>; 4],
     calendar_today: Option<CalendarDate>,
@@ -52,65 +51,16 @@ pub(super) struct State {
     color: Option<ColorPicker>,
     picker: color_gallery::Gallery,
     date: PickerGallery,
-    email: String,
-    bio: String,
-    birthday: String,
-    label_below: bool,
-    group_draft: String,
-    group_search_count: u32,
+    form: form_gallery::Gallery,
+    input_group: input_group_gallery::Gallery,
     number: numbers::Numbers,
-    otp_entered: usize,
-    questionnaire: Option<Questionnaire>,
-    questionnaire_note: String,
-    questionnaire_error: bool,
+    otp_input: otp_input_gallery::Gallery,
+    questionnaire_gallery: Option<questionnaire_gallery::Gallery>,
     rating: stars::Stars,
-    speech: SpeechState,
-    speech_attempt: Option<SpeechAttempt>,
-    speech_revision: u64,
+    speech_gallery: speech_gallery::Gallery,
     stepper: StepperSample,
-    notes: String,
-    chat: String,
-    chat_count: u32,
-    time: Option<TimeField>,
-}
-
-impl Default for State {
-    fn default() -> Self {
-        Self {
-            calendar: [None; 4],
-            calendar_today: None,
-            calendar_navigation: [None; 4],
-            calendar_focus: None,
-            calendar_day_focus: None,
-            color: None,
-            picker: color_gallery::Gallery::default(),
-            date: PickerGallery::default(),
-            email: String::new(),
-            bio: "Platform engineer".into(),
-            birthday: "1995-05-10".into(),
-            label_below: false,
-            group_draft: "Initial text".into(),
-            group_search_count: 0,
-            number: numbers::Numbers::default(),
-            otp_entered: 0,
-            questionnaire: None,
-            questionnaire_note: String::new(),
-            questionnaire_error: false,
-            rating: stars::Stars::default(),
-            speech: SpeechState::default(),
-            speech_attempt: None,
-            speech_revision: 0,
-            stepper: StepperSample::default(),
-            notes: String::new(),
-            chat: String::new(),
-            chat_count: 0,
-            time: None,
-        }
-    }
-}
-
-fn named<const SERVER: bool>(name: &'static str, label: &'static str) -> TextInput {
-    TextInput::new(name, label).with_change(action::<SERVER>())
+    textarea: textarea_gallery::Gallery,
+    time_gallery: Option<time_field_gallery::Gallery>,
 }
 
 fn date(year: u16, month: u8, day: u8) -> CalendarDate {
@@ -569,39 +519,6 @@ fn color_picker(action: String) -> ColorPicker {
     ColorPicker::new("color-picker-accent", "Accent color", colors()[0].2, action)
 }
 
-fn otp(action: impl Into<Cow<'static, str>>) -> OtpInput {
-    OtpInput::new(
-        "otp-input-code",
-        "Sign-in code",
-        NonZeroUsize::new(6).unwrap(),
-        action,
-    )
-}
-
-fn questionnaire(action: String) -> Questionnaire {
-    let mut form = Questionnaire::new(
-        "questionnaire-profile",
-        "Profile",
-        [
-            Question::required("contact", "Contact")
-                .with_choice("email", "Email")
-                .with_choice("phone", "Phone"),
-            Question::required("reason", "Reason"),
-        ],
-        action,
-    );
-    form.answer("contact", "email");
-    form.answer("reason", "Project review");
-    form
-}
-
-fn time_field(name: &'static str, label: &'static str, action: String, enabled: bool) -> TimeField {
-    let mut time = TimeField::new(name, label, Time::new(9, 59, 0).unwrap(), action);
-    time.set_seconds(true);
-    time.set_enabled(enabled);
-    time
-}
-
 fn time_labels() -> TimeFieldLabels {
     TimeFieldLabels {
         hour: "Hours".into(),
@@ -622,23 +539,8 @@ impl Family for Commands {
     ) -> Result<Update, foundation_errstacks::ErrorTrace<ActionError>> {
         let state = &mut document.panel_state.forms_samples;
         match (key, command) {
-            ("Form", "labels") => state.label_below = !state.label_below,
             ("Stepper", "axis") => state.stepper.vertical = !state.stepper.vertical,
             ("Stepper", "disabled") => state.stepper.disabled = !state.stepper.disabled,
-            ("Questionnaire", "error") => {
-                state.questionnaire_error = true;
-                if let Some(form) = &mut state.questionnaire {
-                    form.external_error("reason", "Enter more detail");
-                }
-            }
-            ("InputGroup", "clear") => state.group_draft.clear(),
-            ("InputGroup", "search") => {
-                state.group_search_count = state.group_search_count.saturating_add(1);
-            }
-            ("InputGroup", "reset") => {
-                state.group_draft = State::default().group_draft;
-                state.group_search_count = 0;
-            }
             ("Calendar", command) => change_calendar_navigation(state, command)
                 .ok_or_else(|| input_error("Choose an available calendar command"))?,
             ("ColorPicker", "reset") => state.color = None,
@@ -647,19 +549,11 @@ impl Family for Commands {
                 .command(command)
                 .ok_or_else(|| input_error("Choose an available picker action"))?,
             ("DatePicker", "reset") => state.date = PickerGallery::default(),
-            ("Form", "reset") => {
-                state.email.clear();
-                state.bio = State::default().bio;
-                state.birthday = State::default().birthday;
-                state.label_below = false;
-            }
+            ("Form", "reset") => state.form.reset(),
+            ("InputGroup", "reset") => state.input_group.reset(),
             ("NumberInput", "reset") => state.number = State::default().number,
-            ("OtpInput", "reset") => state.otp_entered = 0,
-            ("Questionnaire", "reset") => {
-                state.questionnaire = None;
-                state.questionnaire_note.clear();
-                state.questionnaire_error = false;
-            }
+            ("OtpInput", "reset") => state.otp_input.reset(),
+            ("Questionnaire", "reset") => state.questionnaire_gallery = None,
             ("Rating", "reset") => state.rating = State::default().rating,
             ("Stepper", "reset") => state.stepper = StepperSample::default(),
             ("Stepper", command) => {
@@ -668,17 +562,9 @@ impl Family for Commands {
                     .find(|(name, _, _)| *name == command)
                     .ok_or_else(|| input_error("Choose a step size"))?;
             }
-            ("Speech", "reset") => {
-                state.speech = SpeechState::default();
-                state.speech_attempt = None;
-                state.speech_revision = state.speech_revision.saturating_add(1);
-            }
-            ("Textarea", "reset") => {
-                state.notes.clear();
-                state.chat.clear();
-                state.chat_count = 0;
-            }
-            ("TimeField", "reset") => state.time = None,
+            ("Speech", "reset") => state.speech_gallery.reset(),
+            ("Textarea", "reset") => state.textarea.reset(),
+            ("TimeField", "reset") => state.time_gallery = None,
             _ => return Err(input_error("Use a named forms command")),
         }
         Ok(Update::Replace)
@@ -884,109 +770,15 @@ fn date_control(gallery: &PickerGallery, ctx: &Ctx, site: Site, action: &str) ->
     }
 }
 
-fn form_fields<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let email = named::<SERVER>("form-email", "Email").render(state.email.clone());
-    let bio = named::<SERVER>("form-bio", "Biography").render(state.bio.clone());
-    let birthday = named::<SERVER>("form-birthday", "Birthday").render(state.birthday.clone());
-    let email_placement = if state.label_below {
-        FormLabelPlacement::Below
-    } else {
-        FormLabelPlacement::Above
-    };
-    let email_field = FormField::new("form-email-field", foundation_i18n::text!(ctx, "Email"))
-        .with_label_placement(email_placement)
-        .with_utility_classes("explorer-form-field")
-        .render(email);
-    let bio_field = FormField::new("form-bio-field", foundation_i18n::text!(ctx, "Biography"))
-        .with_utility_classes("explorer-form-field")
-        .render(bio);
-    let birthday_field = FormField::new(
-        "form-birthday-field",
-        foundation_i18n::text!(ctx, "Birthday"),
-    )
-    .with_utility_classes("explorer-form-field")
-    .render(birthday);
-    let change = sample_actions::button::<SERVER, Commands>("Form", "labels", "Move Email label")
-        .render(true);
-    Form::new("form-sample")
-        .with_fields([email_field, bio_field, birthday_field, change])
-        .render()
-}
-
 fn entry_control<const SERVER: bool>(
     state: &State,
     ctx: &Ctx,
     site: Site,
     key: &str,
-    action: String,
+    action: &str,
 ) -> Html {
     match key {
-        "Form" => form_fields::<SERVER>(state, ctx),
-        "InputGroup" => {
-            let draft = InputGroup::new(
-                "input-group-editable",
-                named::<SERVER>("input-group-query", "Query"),
-            )
-            .with_select_all("input-group-select-all", "Select all")
-            .with_addon(sample_actions::button::<SERVER, Commands>(
-                key, "clear", "Clear",
-            ))
-            .with_addon(sample_actions::button::<SERVER, Commands>(
-                key, "search", "Search",
-            ))
-            .render(state.group_draft.clone(), true);
-            let locked = InputGroup::new(
-                "input-group-locked",
-                TextInput::new("input-group-locked-query", "Locked query"),
-            )
-            .with_addon(Button::new("input-group-locked-search", "Search", action))
-            .render("Locked draft", false);
-            if matches!(site, Site::Preview) {
-                draft
-            } else {
-                let count = format!("Searches: {}", state.group_search_count);
-                foundation_ui_runtime::html! { <Stack>{draft}{locked}<Text id="input-group-search-count">{count}</Text></Stack> }
-            }
-        }
-        "NumberInput" => state.number.render(ctx, site, &action),
-        "OtpInput" => {
-            let active = otp(action.clone()).render();
-            let mut locked = OtpInput::new(
-                "otp-input-locked",
-                "Locked code",
-                NonZeroUsize::new(6).unwrap(),
-                action,
-            );
-            locked.set_enabled(false);
-            let disabled = locked.render();
-            let entered = state.otp_entered.to_string();
-            let code_label = foundation_i18n::text!(ctx, "Sign-in code");
-            let locked_label = foundation_i18n::text!(ctx, "Locked code");
-            let count_label = foundation_i18n::text!(ctx, "Digits entered");
-            foundation_ui_runtime::html! {
-                <Stack>
-                    <Stack class="explorer-form-field"><Text>{code_label}</Text>{active}</Stack>
-                    <Stack class="explorer-form-field"><Text>{locked_label}</Text>{disabled}</Stack>
-                    <Stack class="explorer-form-field"><Text>{count_label}</Text><Text id="otp-input-entered">{entered}</Text></Stack>
-                </Stack>
-            }
-        }
-        "Questionnaire" => {
-            let mut form = state
-                .questionnaire
-                .clone()
-                .unwrap_or_else(|| questionnaire(action));
-            if state.questionnaire_error {
-                form.external_error("reason", "Enter more detail");
-            }
-            let error =
-                sample_actions::button::<SERVER, Commands>(key, "error", "Apply server error")
-                    .render(true);
-            let invalid = form.validate().err();
-            let control = form.render_form("Submit answers", invalid.as_deref());
-            let note = state.questionnaire_note.clone();
-            foundation_ui_runtime::html! { <Stack>{control}{error}<Text id="questionnaire-result">{note}</Text></Stack> }
-        }
+        "NumberInput" => state.number.render(ctx, site, action),
         _ => unreachable!("Render a registered form input"),
     }
 }
@@ -1165,44 +957,34 @@ fn render<const SERVER: bool>(
             .unwrap_or_else(|| color_picker(action))
             .render_hover_palette(colors(), "Preview color"),
         "DatePicker" => date_control(&state.date, ctx, site, &action),
-        "Form" | "InputGroup" | "NumberInput" | "OtpInput" | "Questionnaire" => {
-            entry_control::<SERVER>(state, ctx, site, key, action)
+        "Form" => return state.form.render::<SERVER>(site, ctx),
+        "InputGroup" => return state.input_group.render::<SERVER>(site),
+        "NumberInput" => entry_control::<SERVER>(state, ctx, site, key, &action),
+        "OtpInput" => return state.otp_input.render::<SERVER>(site),
+        "Questionnaire" => {
+            if let Some(gallery) = state.questionnaire_gallery.as_ref() {
+                gallery.render::<SERVER>(site)
+            } else {
+                questionnaire_gallery::Gallery::new::<SERVER>().render::<SERVER>(site)
+            }
         }
         "Rating" => state.rating.render::<SERVER>(),
-        "Speech" => Speech::new("speech-sample", "Speech input", action.clone(), action)
-            .render(&state.speech, true),
+        "Speech" => state.speech_gallery.render::<SERVER>(site),
         "Stepper" => stepper_sample::<SERVER>(&state.stepper, site, &action),
-        "Textarea" => {
-            let ordinary = Textarea::new("textarea-notes", "Notes")
-                .with_change(action.clone())
-                .render(state.notes.clone(), true);
-            let chat = Textarea::new("textarea-chat", "Chat message")
-                .with_change(action.clone())
-                .with_submit(action)
-                .render(state.chat.clone(), true);
-            let count = state.chat_count.to_string();
-            foundation_ui_runtime::html! { <Stack>{ordinary}{chat}<Text id="textarea-chat-count">{count}</Text></Stack> }
-        }
+        "Textarea" => return state.textarea.render::<SERVER>(site),
         "TimeField" => {
-            let time = state
-                .time
-                .clone()
-                .unwrap_or_else(|| {
-                    time_field(
-                        "time-field-appointment",
-                        "Appointment time",
-                        action.clone(),
-                        true,
-                    )
-                })
-                .render_segmented(time_labels());
-            let locked = time_field("time-field-locked", "Locked time", action, false)
-                .render_segmented(time_labels());
-            foundation_ui_runtime::html! { <Stack>{time}{locked}</Stack> }
+            if let Some(gallery) = state.time_gallery.as_ref() {
+                gallery.render::<SERVER>(site)
+            } else {
+                time_field_gallery::Gallery::new::<SERVER>().render::<SERVER>(site)
+            }
         }
         _ => unreachable!("Render a registered forms panel"),
     };
-    if matches!(site, Site::Preview) || matches!(key, "Calendar" | "Rating") {
+    if matches!(
+        site,
+        Site::Preview
+    ) || matches!(key, "Calendar" | "Rating" | "Questionnaire" | "Speech" | "TimeField") {
         return content;
     }
     let reset = button("reset", "Reset example");
@@ -1223,16 +1005,7 @@ fn fields(key: &str) -> &'static [&'static str] {
             "color-picker-accent-blue",
             "color-picker-accent-red",
         ],
-        "Form" => &["form-email", "form-bio", "form-birthday"],
-        "InputGroup" => &["input-group-query"],
         "NumberInput" => numbers::FIELDS,
-        "OtpInput" => &["otp-input-code"],
-        "Questionnaire" => &[
-            "questionnaire-profile-submit",
-            "questionnaire-profile-contact-email",
-            "questionnaire-profile-contact-phone",
-            "questionnaire-profile-reason",
-        ],
         "Rating" => &[
             "rating-stars-1",
             "rating-stars-2",
@@ -1249,13 +1022,6 @@ fn fields(key: &str) -> &'static [&'static str] {
             "rating-size-small",
             "rating-size-medium",
             "rating-size-large",
-        ],
-        "Speech" => &["speech-sample-start", "speech-sample-cancel"],
-        "Textarea" => &["textarea-notes", "textarea-chat"],
-        "TimeField" => &[
-            "time-field-appointment-hour",
-            "time-field-appointment-minute",
-            "time-field-appointment-second",
         ],
         _ => &[],
     }
@@ -1315,6 +1081,28 @@ fn locate<T>(
                     Some("swatch")
                 }
                 "DatePicker" => picker_field(site, document, event),
+                "Questionnaire"
+                    if document
+                        .panel_state
+                        .forms_samples
+                        .questionnaire_gallery
+                        .as_ref()
+                        .is_some_and(|g| g.owns(site, document, event))
+                        || questionnaire_gallery::Gallery::new::<false>()
+                            .owns(site, document, event) =>
+                {
+                    Some("questionnaire")
+                }
+                "Speech"
+                    if speech_gallery::Gallery::owns(site, document, event) =>
+                {
+                    Some("speech")
+                }
+                "TimeField"
+                    if time_field_gallery::Gallery::owns(site, document, event) =>
+                {
+                    Some("time-field")
+                }
                 "Stepper" => STEP_GROUPS
                     .iter()
                     .flat_map(|group| group.items)
@@ -1325,63 +1113,6 @@ fn locate<T>(
             Some((site, panel.key, field.or(calendar_field)?))
         })
         .ok_or_else(|| input_error("Use a named forms control"))
-}
-
-#[derive(Clone, Copy)]
-struct DemoRecognizer;
-
-impl SpeechRecognizer for DemoRecognizer {
-    fn start(&self, _: SpeechAttempt) -> impl Future<Output = Result<(), SpeechError>> + Send {
-        ready(Ok(()))
-    }
-    fn cancel(&self, _: SpeechAttempt) -> impl Future<Output = Result<(), SpeechError>> + Send {
-        ready(Ok(()))
-    }
-}
-
-async fn change_speech<const SERVER: bool, T>(
-    ctx: &Context,
-    token: &str,
-    event: &Interaction<T>,
-) -> ActionResult {
-    let (mut speech, attempt, revision) = with_state::<SERVER, _>(ctx, token, |document, _| {
-        let state = &document.panel_state.forms_samples;
-        (
-            state.speech.clone(),
-            state.speech_attempt,
-            state.speech_revision,
-        )
-    })?;
-    let attempt = match event.input_value.as_str() {
-        "start" => Some(
-            speech
-                .start(&DemoRecognizer)
-                .await
-                .map_err(|_| input_error("Start the demo recognizer once"))?,
-        ),
-        "cancel" => {
-            speech
-                .cancel(&DemoRecognizer)
-                .await
-                .map_err(|_| input_error("Cancel the demo recognizer"))?;
-            if let Some(attempt) = attempt {
-                speech.accept_final(attempt, "Late sample response".into());
-            }
-            None
-        }
-        _ => return Err(input_error("Use a named speech action")),
-    };
-    with_state::<SERVER, _>(ctx, token, |document, _| {
-        let (site, key, _) = locate(document, event)?;
-        let state = &mut document.panel_state.forms_samples;
-        if state.speech_revision != revision {
-            return Err(input_error("Use the current recognition attempt"));
-        }
-        state.speech = speech;
-        state.speech_attempt = attempt;
-        state.speech_revision = state.speech_revision.saturating_add(1);
-        site.replace::<SERVER>(ctx, document, key)
-    })?
 }
 
 fn change_date<const SERVER: bool>(
@@ -1422,22 +1153,6 @@ fn change_date<const SERVER: bool>(
     Ok(())
 }
 
-async fn change<const SERVER: bool, T>(
-    ctx: &Context,
-    token: &str,
-    event: &Interaction<T>,
-) -> ActionResult {
-    let key = with_state::<SERVER, _>(ctx, token, |document, _| {
-        let (_, key, _) = locate(document, event)?;
-        Ok::<_, foundation_errstacks::ErrorTrace<ActionError>>(key)
-    })??;
-    if key == "Speech" {
-        return change_speech::<SERVER, _>(ctx, token, event).await;
-    }
-
-    change_form::<SERVER, _>(ctx, token, event)
-}
-
 struct LocalChange;
 struct ServerChange;
 
@@ -1445,8 +1160,12 @@ impl RenderPlatform for LocalChange {
     type State = ();
     type Input = String;
     const NAME: &'static str = "explorer_forms_change";
-    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
-        change::<false, _>(ctx, "", &event).await
+    fn web(
+        &self,
+        ctx: &Context,
+        event: Interaction<()>,
+    ) -> impl std::future::Future<Output = ActionResult> {
+        std::future::ready(change_form::<false, _>(ctx, "", &event))
     }
 }
 
@@ -1457,8 +1176,12 @@ impl RenderPlatform for ServerChange {
     fn origin() -> Option<Origin> {
         Some(Origin::Server)
     }
-    async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
-        change::<true, _>(ctx, &event.state, &event).await
+    fn web(
+        &self,
+        ctx: &Context,
+        event: Interaction<String>,
+    ) -> impl std::future::Future<Output = ActionResult> {
+        std::future::ready(change_form::<true, _>(ctx, &event.state, &event))
     }
 }
 
@@ -1466,6 +1189,10 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     sample_actions::register::<SERVER, Commands>(actions)?;
+    form_gallery::register::<SERVER>(actions)?;
+    input_group_gallery::register::<SERVER>(actions)?;
+    otp_input_gallery::register::<SERVER>(actions)?;
+    textarea_gallery::register::<SERVER>(actions)?;
     if SERVER {
         actions.register(ServerChange)
     } else {
@@ -1502,7 +1229,7 @@ fn title_form(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_form(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Edit one field and keep the other drafts.")
+    foundation_i18n::text!(ctx, "Form to collect multiple inputs.")
 }
 
 fn title_input_group(ctx: &Ctx) -> Cow<'static, str> {
@@ -1510,7 +1237,10 @@ fn title_input_group(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_input_group(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Select or clear text with a named addon.")
+    foundation_i18n::text!(
+        ctx,
+        "Compose inputs and textareas with icons, text, actions, and toolbars in one frame."
+    )
 }
 
 fn title_number(ctx: &Ctx) -> Cow<'static, str> {
@@ -1526,7 +1256,10 @@ fn title_otp(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_otp(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Enter a code across grouped positions.")
+    foundation_i18n::text!(
+        ctx,
+        "Enter short verification and recovery codes with clear grouping and masking controls."
+    )
 }
 
 fn title_questionnaire(ctx: &Ctx) -> Cow<'static, str> {
@@ -1536,7 +1269,7 @@ fn title_questionnaire(ctx: &Ctx) -> Cow<'static, str> {
 fn description_questionnaire(ctx: &Ctx) -> Cow<'static, str> {
     foundation_i18n::text!(
         ctx,
-        "Correct a reported answer without changing the others."
+        "Composable multi-step questions with answers, validation, progress, and navigation."
     )
 }
 
@@ -1553,7 +1286,10 @@ fn title_speech(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_speech(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Start and cancel an injected recognizer.")
+    foundation_i18n::text!(
+        ctx,
+        "Dictate text through the system recognizer or your own."
+    )
 }
 
 fn title_stepper(ctx: &Ctx) -> Cow<'static, str> {
@@ -1569,7 +1305,7 @@ fn title_textarea(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_textarea(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Compare newline entry with chat submission.")
+    foundation_i18n::text!(ctx, "Input with multi-line mode.")
 }
 
 fn title_time(ctx: &Ctx) -> Cow<'static, str> {
@@ -1577,7 +1313,10 @@ fn title_time(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_time(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Edit the hours and minutes of an appointment.")
+    foundation_i18n::text!(
+        ctx,
+        "Edit a time of day segment by segment, on a 24-hour or 12-hour clock."
+    )
 }
 
 pub(super) const PANELS: &[Panel] = &[
@@ -1688,20 +1427,6 @@ pub(super) const PANELS: &[Panel] = &[
     ),
 ];
 
-fn change_time<const SERVER: bool>(state: &mut State, value: &str) {
-    let time = state.time.get_or_insert_with(|| {
-        time_field(
-            "time-field-appointment",
-            "Appointment time",
-            action::<SERVER>(),
-            true,
-        )
-    });
-    if !time.set_segment_from_action(value) {
-        time.step_from_action(value);
-    }
-}
-
 fn change_form<const SERVER: bool, T>(
     ctx: &Context,
     token: &str,
@@ -1724,12 +1449,6 @@ fn change_form<const SERVER: bool, T>(
             "Calendar" | "ColorPicker" | "DatePicker" => {
                 change_date::<SERVER>(state, key, field, value, &event.event_name)?;
             }
-            "Form" => match field {
-                "form-email" => state.email.clone_from(&event.input_value),
-                "form-bio" => state.bio.clone_from(&event.input_value),
-                _ => state.birthday.clone_from(&event.input_value),
-            },
-            "InputGroup" => state.group_draft.clone_from(&event.input_value),
             "NumberInput" => {
                 return numbers::change::<SERVER>(
                     ctx,
@@ -1740,31 +1459,11 @@ fn change_form<const SERVER: bool, T>(
                     value,
                 );
             }
-            "OtpInput" => {
-                let mut control = otp(action::<SERVER>());
-                control.input(value);
-                state.otp_entered = control.entered();
-            }
             "Questionnaire" => {
-                let form = state
-                    .questionnaire
-                    .get_or_insert_with(|| questionnaire(action::<SERVER>()));
-                match field {
-                    "questionnaire-profile-submit" => {
-                        state.questionnaire_note = form.validate().map_or_else(
-                            |_| "Correct the flagged answer".into(),
-                            |values| values.values().cloned().collect::<Vec<_>>().join(", "),
-                        );
-                    }
-                    "questionnaire-profile-reason" => {
-                        if form.answer("reason", value) {
-                            state.questionnaire_error = false;
-                        }
-                    }
-                    _ => {
-                        form.answer("contact", value);
-                    }
-                }
+                return questionnaire_gallery::interact::<SERVER, _>(ctx, document, site, event);
+            }
+            "Speech" => {
+                return speech_gallery::interact::<SERVER, _>(ctx, document, site, event);
             }
             "Rating" => {
                 if event.event_name != "tap" || field != value || !state.rating.activate(field) {
@@ -1781,22 +1480,11 @@ fn change_form<const SERVER: bool, T>(
                     .ok_or_else(|| input_error("Choose a named step"))?;
                 state.stepper.current[group] = field;
             }
-            "Textarea" if field == "textarea-notes" => value.clone_into(&mut state.notes),
-            "Textarea" => {
-                value.clone_into(&mut state.chat);
-                if event.event_name == "submit" {
-                    state.chat_count = state.chat_count.saturating_add(1);
-                }
+            "TimeField" => {
+                return time_field_gallery::interact::<SERVER, _>(ctx, document, site, event);
             }
-            "TimeField" => change_time::<SERVER>(state, value),
             _ => return Err(input_error("Use a named forms control")),
         }
-        match key {
-            "Form" | "InputGroup" => site.refresh::<SERVER>(ctx, document, key, &[field]),
-            "Textarea" if event.event_name != "submit" => Ok(()),
-            "TimeField" => site.refresh::<SERVER>(ctx, document, key, fields(key)),
-            "OtpInput" => site.refresh::<SERVER>(ctx, document, key, &["otp-input-entered"]),
-            _ => site.replace::<SERVER>(ctx, document, key),
-        }
+        site.replace::<SERVER>(ctx, document, key)
     })?
 }

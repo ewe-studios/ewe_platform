@@ -18,6 +18,8 @@ mod collapsible;
 mod color_picker;
 #[cfg(feature = "components")]
 mod diff;
+#[cfg(feature = "components")]
+mod forms_b2;
 mod input;
 #[cfg(feature = "components")]
 mod menus;
