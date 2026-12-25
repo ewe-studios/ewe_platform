@@ -11,14 +11,14 @@ use crate::{
     components::{
         overlays::{Popover, Tooltip, TooltipPlacement},
         visuals::Icon,
-        Button, Checkbox, CheckboxSize, InlineTokenKind, TextInputSize, Textarea,
+        Button, Checkbox, CheckboxSize, InlineTokenKind, InputGroup, TextInputSize, Textarea,
         TokenComposerState,
     },
     shared::ui_base::CheckState,
     stories::explorer::document::{input_error, with_state},
 };
 
-const NOTES_INITIAL: &str = "Hello 世界，this is GPUI component.\n\nThe GPUI Component is a collection of UI components for GPUI framework,\nincluding.\n\nButton, Input, Checkbox, Radio, Dropdown, Tab, and more...\n\nHere is an application that is built by using GPUI Component.\n\n> This application is still under development, not published yet.\n\n![image](https://github.com/user-attachments/assets/559a648d-19df-4b5a-b563-b78cc79c8894)\n\n![image](https://github.com/user-attachments/assets/5c06ad5d-7ca9-43db-86a2-40da4c8d)\n\n#### Demo\n\nThis is a demo text.";
+const NOTES_INITIAL: &str = "Hello 世界，this is GPUI component.\n\nThe GPUI Component is a collection of UI components for GPUI framework, including.\n\nButton, Input, Checkbox, Radio, Dropdown, Tab, and more...\n\nHere is an application that is built by using GPUI Component.\n\n> This application is still under development, not published yet.\n\n![image](https://github.com/user-attachments/assets/559a648d-19df-4b5a-b563-b78cc79c8894)\n\n![image](https://github.com/user-attachments/assets/5e06ad5d-7ea0-43db-8d13-86a240da4c8d)\n\n## Demo\n\nIf you want to see the demo, here is a some demo applications.\n";
 
 const LONG_TEXT: &str = "This is a very long line of text to test if the horizontal scrolling function is working properly, and it should not wrap automatically but display a horizontal scrollbar.\nThe second line is also very long text, used to test the horizontal scrolling effect under multiple lines, and you can input more content to test.\nThe third line: Here you can input other long text content that requires horizontal scrolling.\n";
 
@@ -499,7 +499,7 @@ impl Gallery {
                 <Stack width="560" spacing="8" class="kit-textarea-col kit-textarea-chat-col">
                     {messages}
                     {editor}
-                    <Text id="textarea-chat-count" class="input-gallery-status">{count}</Text>
+                    <Text id="textarea-chat-count" class="kit-textarea-chat-count">{count}</Text>
                 </Stack>
             },
         )
@@ -588,7 +588,7 @@ impl Gallery {
         let readout = self.render_tokens_readout::<SERVER>(action, &refs);
 
         let body = foundation_ui_runtime::html! {
-            <Stack width="820" spacing="16" class="kit-textarea-tokens-col">
+            <Stack spacing="16" class="kit-textarea-tokens-col">
                 {tokens_box}
                 {controls}
                 {readout}
@@ -618,7 +618,6 @@ impl Gallery {
         if SERVER {
             editor = editor.with_action_state();
         }
-        let editor_node = editor.render(self.tokens.text().to_owned(), !self.tokens.is_disabled());
 
         let toolbar_specs = [
             ("cmd", InlineTokenKind::Command, "textarea-tokens-cmd"),
@@ -660,17 +659,18 @@ impl Gallery {
         )
         .render(!self.tokens.is_disabled());
 
-        foundation_ui_runtime::html! {
-            <Stack class="kit-textarea-tokens-box" spacing="8">
-                {editor_node}
-                <Stack axis="horizontal" align="center" class="kit-textarea-tokens-bar">
-                    <Stack axis="horizontal" align="center" spacing="4" class="kit-textarea-tokens-icons">
-                        {token_buttons}
-                    </Stack>
-                    {send_btn}
+        let bar = foundation_ui_runtime::html! {
+            <Stack id="textarea-tokens-bar" axis="horizontal" align="center" class="kit-textarea-tokens-bar">
+                <Stack axis="horizontal" align="center" spacing="4" class="kit-textarea-tokens-icons">
+                    {token_buttons}
                 </Stack>
+                {send_btn}
             </Stack>
-        }
+        };
+        InputGroup::textarea("textarea-tokens-group", editor)
+            .with_utility_classes("kit-ig-frame kit-ig-ta-frame kit-textarea-tokens-box")
+            .with_block_end(bar)
+            .render_frame(self.tokens.text().to_owned(), !self.tokens.is_disabled())
     }
 
     fn render_tokens_controls<const SERVER: bool>(&self, action: &str) -> Html {
@@ -733,11 +733,15 @@ impl Gallery {
         );
 
         foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" spacing="8" class="kit-textarea-tokens-controls">
-                {save_btn}
-                {restore_btn}
-                {readonly_node}
-                {disabled_node}
+            <Stack axis="horizontal" align="center" spacing="24" class="kit-textarea-tokens-controls">
+                <Stack axis="horizontal" align="center" spacing="8">
+                    {save_btn}
+                    {restore_btn}
+                </Stack>
+                <Stack axis="horizontal" align="center" spacing="16">
+                    {readonly_node}
+                    {disabled_node}
+                </Stack>
             </Stack>
         }
     }

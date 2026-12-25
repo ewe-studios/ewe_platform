@@ -7,7 +7,7 @@ use foundation_inspect::images::{
     crop_clamped, delta_e, resize_auto, rgb_to_lab, ssim, to_gray, ImageLimits,
     RgbaImage as InspectRgba,
 };
-use image::{GenericImage as _, ImageFormat, Rgba, RgbaImage};
+use image::{GenericImage as _, ImageDecoder as _, ImageFormat, ImageReader, Rgba, RgbaImage};
 
 const SIDE_BY_SIDE_DIVIDER_WIDTH: u32 = 2;
 const SIDE_BY_SIDE_BACKGROUND: Rgba<u8> = Rgba([24, 24, 27, 255]);
@@ -325,19 +325,115 @@ fn from_inspect_rgba(image: InspectRgba) -> Result<RgbaImage, VisualCompareError
     })
 }
 
+/// Return true when an embedded International Color Consortium (ICC) profile describes Display P3.
+#[must_use]
+pub fn is_display_p3_icc_profile(profile: &[u8]) -> bool {
+    // Match ASCII "display p3" in the profile description or copyright tags.
+    let needle = b"display p3";
+    if profile.len() >= needle.len()
+        && profile
+            .windows(needle.len())
+            .any(|window| window.eq_ignore_ascii_case(needle))
+    {
+        return true;
+    }
+    // Match UTF-16BE "Display P3" used by ICC `mluc` description tags on macOS.
+    let utf16_be: [u8; 20] = [
+        0, b'D', 0, b'i', 0, b's', 0, b'p', 0, b'l', 0, b'a', 0, b'y', 0, b' ', 0, b'P', 0, b'3',
+    ];
+    profile.len() >= utf16_be.len()
+        && profile
+            .windows(utf16_be.len())
+            .any(|window| window == utf16_be)
+}
+
+/// Convert an RGBA image in-place from Display P3 to Standard Red Green Blue (sRGB).
+///
+/// Display P3 shares the sRGB transfer function and D65 white point, so each pixel converts by:
+/// decoding sRGB electro-optical transfer function (EOTF), multiplying by the linear Display P3
+/// to linear sRGB matrix, clamping to `[0.0, 1.0]`, and re-encoding with the sRGB transfer curve.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Converted channels are clamped to [0.0, 255.0] before casting to u8"
+)]
+pub fn convert_display_p3_to_srgb(image: &mut RgbaImage) {
+    for pixel in image.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        let lr = srgb_to_linear(f64::from(r) / 255.0);
+        let lg = srgb_to_linear(f64::from(g) / 255.0);
+        let lb = srgb_to_linear(f64::from(b) / 255.0);
+
+        let sr = (1.224_940_1 * lr - 0.224_940_4 * lg).clamp(0.0, 1.0);
+        let sg = (-0.042_056_9 * lr + 1.042_057_1 * lg).clamp(0.0, 1.0);
+        let sb = (-0.019_637_6 * lr - 0.078_636_1 * lg + 1.098_273_5 * lb).clamp(0.0, 1.0);
+
+        pixel.0 = [
+            (linear_to_srgb(sr) * 255.0).round().clamp(0.0, 255.0) as u8,
+            (linear_to_srgb(sg) * 255.0).round().clamp(0.0, 255.0) as u8,
+            (linear_to_srgb(sb) * 255.0).round().clamp(0.0, 255.0) as u8,
+            a,
+        ];
+    }
+}
+
+fn srgb_to_linear(channel: f64) -> f64 {
+    if channel <= 0.04045 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn linear_to_srgb(channel: f64) -> f64 {
+    if channel <= 0.003_130_8 {
+        12.92 * channel
+    } else {
+        1.055 * channel.powf(1.0 / 2.4) - 0.055
+    }
+}
+
 fn load_and_crop(
     path: &Path,
     crop: Option<VisualCropRect>,
     label: &str,
 ) -> Result<RgbaImage, VisualCompareError> {
-    let image = image::open(path)
+    let reader = ImageReader::open(path)
         .map_err(|error| {
             VisualCompareError::new(format!(
                 "Cannot open {label} image {}: {error}",
                 path.display()
             ))
         })?
+        .with_guessed_format()
+        .map_err(|error| {
+            VisualCompareError::new(format!(
+                "Cannot detect format for {label} image {}: {error}",
+                path.display()
+            ))
+        })?;
+    let mut decoder = reader.into_decoder().map_err(|error| {
+        VisualCompareError::new(format!(
+            "Cannot decode {label} image {}: {error}",
+            path.display()
+        ))
+    })?;
+    let is_display_p3 = decoder
+        .icc_profile()
+        .ok()
+        .flatten()
+        .is_some_and(|profile| is_display_p3_icc_profile(&profile));
+    let mut image = image::DynamicImage::from_decoder(decoder)
+        .map_err(|error| {
+            VisualCompareError::new(format!(
+                "Cannot decode pixels for {label} image {}: {error}",
+                path.display()
+            ))
+        })?
         .to_rgba8();
+    if is_display_p3 {
+        convert_display_p3_to_srgb(&mut image);
+    }
     let Some(rect) = crop else {
         return Ok(image);
     };

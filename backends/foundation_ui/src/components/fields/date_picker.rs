@@ -14,6 +14,8 @@ use super::{
     super::{
         collections::named,
         overlays::Popover,
+        pickers::{DropdownMode, PickerPresentation},
+        visuals::Icon,
         Button, CancelButton, TextInput,
     },
     AllowedDates, Calendar, CalendarDate, CalendarMonth, CalendarNavigation, CalendarView,
@@ -210,6 +212,7 @@ pub struct DatePicker {
     clear_icon: Cow<'static, str>,
     prev_icon: Cow<'static, str>,
     next_icon: Cow<'static, str>,
+    presentation: PickerPresentation,
 }
 
 impl DatePicker {
@@ -269,7 +272,27 @@ impl DatePicker {
             clear_icon: Cow::Borrowed("/explorer-media/close.svg"),
             prev_icon: Cow::Borrowed("/explorer-media/chevron-left.svg"),
             next_icon: Cow::Borrowed("/explorer-media/chevron-right.svg"),
+            presentation: PickerPresentation::BuiltIn,
         }
+    }
+
+    /// Select built-in popup rendering or native operating system picker binding.
+    #[must_use]
+    pub const fn with_presentation(mut self, presentation: PickerPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
+
+    /// Alias for [`Self::with_presentation`] using [`DropdownMode`].
+    #[must_use]
+    pub const fn with_mode(self, mode: DropdownMode) -> Self {
+        self.with_presentation(mode)
+    }
+
+    /// Return the configured date picker presentation mode.
+    #[must_use]
+    pub const fn presentation(&self) -> PickerPresentation {
+        self.presentation
     }
 
     /// Create a field that selects an inclusive start and end date.
@@ -853,9 +876,19 @@ impl DatePicker {
     #[must_use]
     pub fn render_dropdown(&self, labels: &DatePickerDropdownLabels, today: CalendarDate) -> Html {
         let mut picker = named("Stack", format!("{}-picker", self.name), None);
+        let wrap_class = if matches!(self.presentation, PickerPresentation::Native) {
+            "kit-dp-wrap native-picker"
+        } else {
+            "kit-dp-wrap"
+        };
         picker
             .attributes
-            .push(("class".into(), "kit-dp-wrap".into()));
+            .push(("class".into(), wrap_class.into()));
+        if matches!(self.presentation, PickerPresentation::Native) {
+            picker
+                .attributes
+                .push(("presentation".into(), "native".into()));
+        }
 
         let display_value = self.formatted_value();
         let has_value = display_value.is_some();
@@ -877,18 +910,13 @@ impl DatePicker {
 
     fn render_trigger_icon(&self, has_value: bool, clear_label: &HtmlText) -> Html {
         if self.clearable && has_value {
-            let mut clear_icon = Html::view_element(
-                "Image",
-                vec![
-                    ("id".into(), format!("{}-clear-icon", self.name).into()),
-                    ("class".into(), "icon-tint kit-dp-icon".into()),
-                    ("source".into(), self.clear_icon.clone().into()),
-                    ("width".into(), "12".into()),
-                    ("height".into(), "12".into()),
-                ],
-                false,
-            );
-            clear_icon.attributes.push(("a11y_label".into(), "".into()));
+            let mut clear_icon = Icon::new(format!("{}-clear-icon", self.name), "")
+                .with_utility_classes("icon-tint kit-dp-icon")
+                .render(self.clear_icon.clone());
+            clear_icon.attributes.extend([
+                ("width".into(), "12".into()),
+                ("height".into(), "12".into()),
+            ]);
             let mut clear_btn = Button::new(
                 format!("{}-clear", self.name),
                 clear_label.clone(),
@@ -902,17 +930,14 @@ impl DatePicker {
             return clear_btn.render_with_content(clear_icon, true);
         }
 
-        Html::view_element(
-            "Image",
-            vec![
-                ("id".into(), format!("{}-icon", self.name).into()),
-                ("class".into(), "icon-tint kit-dp-icon".into()),
-                ("source".into(), self.calendar_icon.clone().into()),
-                ("width".into(), "12".into()),
-                ("height".into(), "12".into()),
-            ],
-            false,
-        )
+        let mut calendar_icon = Icon::new(format!("{}-icon", self.name), "")
+            .with_utility_classes("icon-tint kit-dp-icon")
+            .render(self.calendar_icon.clone());
+        calendar_icon.attributes.extend([
+            ("width".into(), "12".into()),
+            ("height".into(), "12".into()),
+        ]);
+        calendar_icon
     }
 
     fn render_trigger_button(
@@ -1333,20 +1358,13 @@ impl DatePicker {
         } else {
             &self.next_icon
         };
-        let icon = Html::view_element(
-            "Image",
-            vec![
-                ("id".into(), format!("{}-{key}-icon", self.name).into()),
-                (
-                    "class".into(),
-                    "icon-tint decorative-icon kit-calendar-symbol".into(),
-                ),
-                ("source".into(), source.clone().into()),
-                ("width".into(), "16".into()),
-                ("height".into(), "16".into()),
-            ],
-            false,
-        );
+        let mut icon = Icon::new(format!("{}-{key}-icon", self.name), "")
+            .with_utility_classes("icon-tint decorative-icon kit-calendar-symbol")
+            .render(source.clone());
+        icon.attributes.extend([
+            ("width".into(), "16".into()),
+            ("height".into(), "16".into()),
+        ]);
         let mut btn = Button::new(format!("{}-{key}", self.name), label, self.action.clone())
             .with_value(key)
             .with_utility_classes("kit-calendar-trigger kit-calendar-arrow center-face");

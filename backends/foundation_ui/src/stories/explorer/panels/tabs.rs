@@ -1,23 +1,23 @@
-//! Change the selected item with the public Tab component.
+//! Render the `Tabs` Kit parity examples with size, width, overflow, and dynamic reorder controls.
 
 use std::borrow::Cow;
 
 use foundation_context::Ctx;
-use crate::components::{
-    menus::{Menu, MenuCommand, MenuEntry},
-    navigation::{NavigationTab, Tabs},
-    visuals::{DrawingCommand, DrawingMark, Icon},
-    Button, Tab,
-};
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use super::Site;
-use crate::shared::tabs::{TabSize, TabStyle, TAB_SCROLL_CLASS};
-
-use crate::stories::explorer::document::{input_error, with_state};
+use crate::{
+    components::{
+        menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+        navigation::{NavigationTab, Separator, SeparatorAxis, Tabs},
+        Button, Tab,
+    },
+    shared::tabs::{TabSize, TabStyle, TAB_SCROLL_CLASS},
+    stories::explorer::document::{input_error, with_state},
+};
 
 const OVERVIEW: &str = "tabs-overview";
 const DETAILS: &str = "tabs-details";
@@ -25,6 +25,13 @@ const SELECTED: &str = "tabs-selected";
 const COUNT: &str = "tabs-selection-count";
 const MORE: &str = "tabs-more";
 const RESET: &str = "tabs-reset";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ToolbarMenu {
+    Size,
+    Width,
+    Options,
+}
 
 #[derive(Debug)]
 pub(super) struct State {
@@ -35,6 +42,7 @@ pub(super) struct State {
     size: TabSize,
     max_width: Option<u16>,
     show_more: bool,
+    open_menu: Option<ToolbarMenu>,
 }
 
 impl Default for State {
@@ -47,6 +55,7 @@ impl Default for State {
             size: TabSize::Medium,
             max_width: None,
             show_more: false,
+            open_menu: None,
         }
     }
 }
@@ -215,6 +224,296 @@ impl Row {
         }
         self.name == "dynamic" && self.edit(value)
     }
+
+    fn choice<const SERVER: bool>(&self, key: &str, state: &State, ctx: &Ctx) -> Tab {
+        let label = self.label(key, ctx);
+        let mut item = tab::<SERVER>(self.id(key), label)
+            .with_style(self.style)
+            .with_size(state.size);
+        if matches!(key, "bot" | "map" | "calendar") {
+            let asset = match key {
+                "bot" => "/explorer-media/bot.svg",
+                "calendar" => "/explorer-media/calendar.svg",
+                _ => "/explorer-media/map.svg",
+            };
+            return item.with_content(Button::icon_asset(
+                self.id(&format!("{key}-glyph")),
+                asset,
+                14,
+                "icon-tint kit-tabs-glyph-icon",
+            ));
+        }
+        if let Some(width) = state.max_width {
+            item = item.with_max_width(width);
+        }
+        match self.name {
+            "fill" => item.with_equal_width(),
+            "folder" | "dynamic" => {
+                let dynamic = self.name == "dynamic";
+                let book = dynamic.then(|| {
+                    Button::icon_asset(
+                        self.id(&format!("book-{key}")),
+                        "/explorer-media/book-open.svg",
+                        14,
+                        "icon-tint kit-tabs-glyph-icon",
+                    )
+                });
+                if dynamic {
+                    item = item.with_editing();
+                }
+                item.with_closable_content(self.id(&format!("close-{key}")), book)
+            }
+            _ => item,
+        }
+    }
+
+    fn tools<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
+        let can_remove = self.keys.len() > 1;
+        let add = button::<SERVER>(
+            self.id("add"),
+            "add",
+            foundation_i18n::text!(ctx, "Add Tab"),
+        )
+        .with_utility_classes("kit-tabs-tool-btn joined-left selected-face")
+        .render(true);
+        let remove_cls = if can_remove {
+            "kit-tabs-tool-btn joined-right selected-face"
+        } else {
+            "kit-tabs-tool-btn kit-tabs-tool-disabled joined-right selected-face"
+        };
+        let remove = button::<SERVER>(
+            self.id("remove"),
+            "remove",
+            foundation_i18n::text!(ctx, "Remove Last"),
+        )
+        .with_utility_classes(remove_cls)
+        .render(can_remove);
+        foundation_ui_runtime::html! {
+            <Stack class="kit-tabs-dynamic-tools" axis="horizontal" spacing="0">
+                {add}{remove}
+            </Stack>
+        }
+    }
+
+    fn menu<const SERVER: bool>(&self, ctx: &Ctx) -> Option<Html> {
+        let index = self
+            .keys
+            .iter()
+            .position(|key| Some(key) == self.context.as_ref())?;
+        let commands = [
+            (
+                "close",
+                foundation_i18n::text!(ctx, "Close"),
+                self.keys.len() > 1,
+            ),
+            (
+                "close-others",
+                foundation_i18n::text!(ctx, "Close Others"),
+                self.keys.len() > 1,
+            ),
+            (
+                "close-right",
+                foundation_i18n::text!(ctx, "Close to the Right"),
+                index + 1 < self.keys.len(),
+            ),
+        ];
+        let entries = commands
+            .into_iter()
+            .map(|(key, label, enabled)| {
+                let command = MenuCommand::new(self.id(key), label, action::<SERVER>(), key)
+                    .with_enabled(enabled)
+                    .with_utility_classes("kit-tabs-menu-row selected-face");
+                MenuEntry::Command(if SERVER {
+                    command.with_action_state()
+                } else {
+                    command
+                })
+            })
+            .collect();
+        let title = self.label(&self.keys[index], ctx);
+        let trigger = button::<SERVER>(self.id("menu"), "menu", title.clone())
+            .with_utility_classes("kit-tabs-tool-btn selected-face");
+        Some(
+            Menu::new(self.id("commands"), title, trigger, entries)
+                .with_popup_placement(MenuPopupPlacement::Dropdown)
+                .with_popup_classes("kit-tabs-menu")
+                .render(true),
+        )
+    }
+
+    fn strip<const SERVER: bool>(&self, state: &State, ctx: &Ctx) -> Html {
+        let selected = self.selected.as_deref().unwrap_or_default();
+        let name = self.id("strip");
+        if !matches!(self.name, "dynamic" | "fill") && state.show_more {
+            let choices = self
+                .keys
+                .iter()
+                .map(|key| {
+                    NavigationTab::new(key.clone(), self.choice::<SERVER>(key, state, ctx))
+                        .with_enabled(self.enabled(key))
+                })
+                .collect::<Vec<_>>();
+            let more =
+                button::<SERVER>(self.id("more"), "more", foundation_i18n::text!(ctx, "More"))
+                    .with_utility_classes("kit-tabs-more-btn selected-face");
+            return Tabs::new(name, selected.to_owned()).render_with_menu(
+                &choices,
+                2,
+                (&more, self.more),
+                &self.id("menu-"),
+            );
+        }
+        let choices = self
+            .keys
+            .iter()
+            .map(|key| {
+                let enabled = self.enabled(key);
+                let mut rendered = self.choice::<SERVER>(key, state, ctx).render_enabled(
+                    key.clone(),
+                    selected == key.as_str(),
+                    enabled,
+                );
+                if !enabled {
+                    super::sample_actions::add_classes(&mut rendered, "kit-tab-disabled");
+                }
+                rendered
+            })
+            .collect::<Vec<_>>();
+        let classes = if self.name == "fill" {
+            "tab-fill-strip"
+        } else {
+            TAB_SCROLL_CLASS
+        };
+        let spacing = match self.name {
+            "pill" | "outline" => "4",
+            "segmented" | "dynamic" | "fill" => "2",
+            _ => "0",
+        };
+        Tab::render_strip(name, classes, spacing, choices)
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn render<const SERVER: bool>(
+        &self,
+        state: &State,
+        ctx: &Ctx,
+        title: Cow<'static, str>,
+        description: Option<Cow<'static, str>>,
+    ) -> Html {
+        let title_id = self.id("title");
+        let frame_id = self.id("frame");
+        let strip = self.strip::<SERVER>(state, ctx);
+        let menu = self.menu::<SERVER>(ctx);
+        let tools = (self.name == "dynamic").then(|| self.tools::<SERVER>(ctx));
+
+        let body = match self.name {
+            "standard" => {
+                let prev = Button::icon_asset(
+                    "tabs-standard-previous",
+                    "/explorer-media/arrow-left.svg",
+                    14,
+                    "icon-tint kit-tabs-strip-icon",
+                );
+                let next = Button::icon_asset(
+                    "tabs-standard-next",
+                    "/explorer-media/arrow-right.svg",
+                    14,
+                    "icon-tint kit-tabs-strip-icon",
+                );
+                let inbox = Button::icon_asset(
+                    "tabs-standard-inbox",
+                    "/explorer-media/inbox.svg",
+                    14,
+                    "icon-tint kit-tabs-strip-icon",
+                );
+                let ellipsis = Button::icon_asset(
+                    "tabs-standard-ellipsis",
+                    "/explorer-media/ellipsis.svg",
+                    14,
+                    "icon-tint kit-tabs-strip-icon",
+                );
+                foundation_ui_runtime::html! {
+                    <Stack class="kit-tabs-standard-bar" axis="horizontal" align="center" spacing="4">
+                        <Stack class="kit-tabs-affix" axis="horizontal" align="center" spacing="4">
+                            {prev}{next}
+                        </Stack>
+                        {strip}
+                        <Stack class="kit-tabs-grow"/>
+                        <Stack class="kit-tabs-affix" axis="horizontal" align="center" spacing="6">
+                            {inbox}{ellipsis}
+                        </Stack>
+                    </Stack>
+                }
+            }
+            "underline" => {
+                let rule = Separator::new(self.id("rule"), SeparatorAxis::Horizontal, false)
+                    .with_utility_classes("kit-tabs-underline-tail")
+                    .render(None);
+                foundation_ui_runtime::html! {
+                    <Stack class="kit-tabs-underline-wrap" axis="horizontal" align="end" spacing="0">
+                        {strip}
+                        {rule}
+                    </Stack>
+                }
+            }
+            "pill" | "outline" => foundation_ui_runtime::html! {
+                <Stack class="kit-tabs-row-wrap" axis="horizontal" align="center" spacing="4">
+                    {strip}
+                </Stack>
+            },
+            "segmented" | "fill" => foundation_ui_runtime::html! {
+                <Stack class="kit-tabs-segmented-track" axis="horizontal" align="center" spacing="0">
+                    {strip}
+                </Stack>
+            },
+            "folder" => {
+                let add = Button::icon_asset(
+                    "tabs-folder-add",
+                    "/explorer-media/plus.svg",
+                    14,
+                    "icon-tint kit-tabs-strip-icon",
+                );
+                foundation_ui_runtime::html! {
+                    <Stack class="kit-tabs-folder-box" spacing="0">
+                        <Stack class="kit-tabs-folder-bar" axis="horizontal" align="center" spacing="4">
+                            {strip}
+                            <Stack class="kit-tabs-grow"/>
+                            <Stack class="kit-tabs-affix" axis="horizontal" align="center">{add}</Stack>
+                        </Stack>
+                        <Stack class="kit-tabs-folder-body" height="80"/>
+                    </Stack>
+                }
+            }
+            "dynamic" => foundation_ui_runtime::html! {
+                <Stack class="kit-tabs-dynamic-col" align="center" spacing="16">
+                    {tools}
+                    <Stack class="kit-tabs-segmented-track" axis="horizontal" align="center" spacing="0">
+                        {strip}
+                    </Stack>
+                    {menu}
+                </Stack>
+            },
+            _ => strip,
+        };
+
+        let desc = description.map(|copy| {
+            foundation_ui_runtime::html! {
+                <Text id={self.id("description")} class="kit-tabs-section-desc">{copy}</Text>
+            }
+        });
+
+        foundation_ui_runtime::html! {
+            <Stack class="kit-tabs-section" spacing="12">
+                <Stack spacing="2">
+                    <Text id={title_id} class="kit-tabs-section-title">{title}</Text>
+                    {desc}
+                </Stack>
+                <Stack id={frame_id} class="kit-tabs-frame" align="center">
+                    {body}
+                </Stack>
+            </Stack>
+        }
+    }
 }
 
 fn examples() -> [Row; 8] {
@@ -269,314 +568,192 @@ fn button<const SERVER: bool>(name: String, key: &str, label: Cow<'static, str>)
     }
 }
 
-fn glyph(id: String, key: &str) -> Html {
-    use DrawingCommand::{Line as L, Move as M};
-    let commands = match key {
-        "calendar" => vec![
-            M([0.2, 0.25]),
-            L([0.8, 0.25]),
-            L([0.8, 0.8]),
-            L([0.2, 0.8]),
-            L([0.2, 0.25]),
-            M([0.2, 0.42]),
-            L([0.8, 0.42]),
-            M([0.35, 0.15]),
-            L([0.35, 0.33]),
-            M([0.65, 0.15]),
-            L([0.65, 0.33]),
-        ],
-        "map" => vec![
-            M([0.12, 0.26]),
-            L([0.36, 0.15]),
-            L([0.64, 0.26]),
-            L([0.88, 0.15]),
-            L([0.88, 0.74]),
-            L([0.64, 0.85]),
-            L([0.36, 0.74]),
-            L([0.12, 0.85]),
-            L([0.12, 0.26]),
-            M([0.36, 0.15]),
-            L([0.36, 0.74]),
-            M([0.64, 0.26]),
-            L([0.64, 0.85]),
-        ],
-        "bot" => vec![
-            M([0.2, 0.32]),
-            L([0.8, 0.32]),
-            L([0.8, 0.8]),
-            L([0.2, 0.8]),
-            L([0.2, 0.32]),
-            M([0.5, 0.32]),
-            L([0.5, 0.14]),
-            M([0.37, 0.49]),
-            L([0.37, 0.63]),
-            M([0.63, 0.49]),
-            L([0.63, 0.63]),
-        ],
-        "inbox" => vec![
-            M([0.1, 0.6]),
-            L([0.25, 0.25]),
-            L([0.75, 0.25]),
-            L([0.9, 0.6]),
-            L([0.9, 0.8]),
-            L([0.1, 0.8]),
-            L([0.1, 0.6]),
-            L([0.35, 0.6]),
-            L([0.4, 0.68]),
-            L([0.6, 0.68]),
-            L([0.65, 0.6]),
-            L([0.9, 0.6]),
-        ],
-        _ => vec![
-            M([0.15, 0.2]),
-            L([0.5, 0.28]),
-            L([0.85, 0.2]),
-            L([0.85, 0.72]),
-            L([0.5, 0.8]),
-            L([0.15, 0.72]),
-            L([0.15, 0.2]),
-            M([0.5, 0.28]),
-            L([0.5, 0.8]),
-        ],
-    };
-    Icon::new(id, "")
-        .render_inline(vec![DrawingMark {
-            name: key.to_owned(),
-            color: 0x6875_88FF,
-            stroke_width: 0.065,
-            commands,
-        }])
-        .expect("Use finite icon geometry")
+fn menu_command<const SERVER: bool>(
+    name: &'static str,
+    key: &'static str,
+    label: Cow<'static, str>,
+    checked: bool,
+) -> MenuEntry {
+    let cmd = MenuCommand::new(name, label, action::<SERVER>(), key)
+        .with_checked(checked)
+        .with_utility_classes("kit-tabs-menu-row selected-face");
+    MenuEntry::Command(if SERVER { cmd.with_action_state() } else { cmd })
 }
 
-impl Row {
-    fn choice<const SERVER: bool>(&self, key: &str, state: &State, ctx: &Ctx) -> Tab {
-        let label = self.label(key, ctx);
-        let mut item = tab::<SERVER>(self.id(key), label)
-            .with_style(self.style)
-            .with_size(state.size);
-        if matches!(key, "bot" | "map" | "calendar") {
-            return item.with_content(glyph(self.id(&format!("{key}-glyph")), key));
-        }
-        if let Some(width) = state.max_width {
-            item = item.with_max_width(width);
-        }
-        match self.name {
-            "fill" => item.with_equal_width(),
-            "folder" | "dynamic" => {
-                let dynamic = self.name == "dynamic";
-                let book = dynamic.then(|| glyph(self.id(&format!("book-{key}")), "book"));
-                if dynamic {
-                    item = item.with_editing();
-                }
-                item.with_closable_content(self.id(&format!("close-{key}")), book)
-            }
-            _ => item,
-        }
-    }
+#[allow(clippy::too_many_lines)]
+fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let size_name = match state.size {
+        TabSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
+        TabSize::Small => foundation_i18n::text!(ctx, "Small"),
+        TabSize::Medium => foundation_i18n::text!(ctx, "Medium"),
+        TabSize::Large => foundation_i18n::text!(ctx, "Large"),
+    };
+    let size_label: Cow<'static, str> = format!("Size: {size_name}").into();
+    let xsmall_label = foundation_i18n::text!(ctx, "XSmall");
+    let small_label = foundation_i18n::text!(ctx, "Small");
+    let medium_label = foundation_i18n::text!(ctx, "Medium");
+    let large_label = foundation_i18n::text!(ctx, "Large");
+    let size_entries = vec![
+        menu_command::<SERVER>(
+            "tabs-size-xsmall",
+            "size-xsmall",
+            xsmall_label,
+            state.size == TabSize::XSmall,
+        ),
+        menu_command::<SERVER>(
+            "tabs-size-small",
+            "size-small",
+            small_label,
+            state.size == TabSize::Small,
+        ),
+        menu_command::<SERVER>(
+            "tabs-size-medium",
+            "size-medium",
+            medium_label,
+            state.size == TabSize::Medium,
+        ),
+        menu_command::<SERVER>(
+            "tabs-size-large",
+            "size-large",
+            large_label,
+            state.size == TabSize::Large,
+        ),
+    ];
+    let size_menu = Menu::new(
+        "tabs-size-wrap",
+        size_label.clone(),
+        button::<SERVER>("tabs-size".into(), "menu-size", size_label)
+            .with_utility_classes("kit-tabs-tool-btn joined-left selected-face"),
+        size_entries,
+    )
+    .with_container_spacing("0")
+    .with_popup_id("tabs-size-menu")
+    .with_popup_anchor("tabs-size")
+    .with_popup_placement(MenuPopupPlacement::Dropdown)
+    .with_popup_classes("kit-tabs-menu")
+    .render(state.open_menu == Some(ToolbarMenu::Size));
 
-    fn tools<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
-        let add = button::<SERVER>(
-            self.id("add"),
-            "add",
-            foundation_i18n::text!(ctx, "Add Tab"),
-        );
-        let remove = button::<SERVER>(
-            self.id("remove"),
-            "remove",
-            foundation_i18n::text!(ctx, "Remove Last"),
-        )
-        .render(self.keys.len() > 1);
-        let add = add.render(true);
-        foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="4">{add}{remove}</Stack>}
-    }
+    let width_text = match state.max_width {
+        Some(width) => format!("{width}px"),
+        None => "Unlimited".to_owned(),
+    };
+    let width_label: Cow<'static, str> = format!("Max width: {width_text}").into();
+    let unlimited_label = foundation_i18n::text!(ctx, "Unlimited");
+    let narrow_width = foundation_i18n::text!(ctx, "{width} px", width = 60);
+    let compact_width = foundation_i18n::text!(ctx, "{width} px", width = 90);
+    let medium_width = foundation_i18n::text!(ctx, "{width} px", width = 120);
+    let wide_width = foundation_i18n::text!(ctx, "{width} px", width = 160);
+    let width_entries = vec![
+        menu_command::<SERVER>(
+            "tabs-width-unlimited",
+            "width-unlimited",
+            unlimited_label,
+            state.max_width.is_none(),
+        ),
+        menu_command::<SERVER>(
+            "tabs-width-60",
+            "width-60",
+            narrow_width,
+            state.max_width == Some(60),
+        ),
+        menu_command::<SERVER>(
+            "tabs-width-90",
+            "width-90",
+            compact_width,
+            state.max_width == Some(90),
+        ),
+        menu_command::<SERVER>(
+            "tabs-width-120",
+            "width-120",
+            medium_width,
+            state.max_width == Some(120),
+        ),
+        menu_command::<SERVER>(
+            "tabs-width-160",
+            "width-160",
+            wide_width,
+            state.max_width == Some(160),
+        ),
+    ];
+    let width_menu = Menu::new(
+        "tabs-max-width-wrap",
+        width_label.clone(),
+        button::<SERVER>("tabs-max-width".into(), "menu-width", width_label)
+            .with_utility_classes("kit-tabs-tool-btn joined-center selected-face"),
+        width_entries,
+    )
+    .with_container_spacing("0")
+    .with_popup_id("tabs-width-menu")
+    .with_popup_anchor("tabs-max-width")
+    .with_popup_placement(MenuPopupPlacement::Dropdown)
+    .with_popup_classes("kit-tabs-menu")
+    .render(state.open_menu == Some(ToolbarMenu::Width));
 
-    fn menu<const SERVER: bool>(&self, ctx: &Ctx) -> Option<Html> {
-        let index = self
-            .keys
-            .iter()
-            .position(|key| Some(key) == self.context.as_ref())?;
-        let commands = [
-            (
-                "close",
-                foundation_i18n::text!(ctx, "Close"),
-                self.keys.len() > 1,
-            ),
-            (
-                "close-others",
-                foundation_i18n::text!(ctx, "Close Others"),
-                self.keys.len() > 1,
-            ),
-            (
-                "close-right",
-                foundation_i18n::text!(ctx, "Close to the Right"),
-                index + 1 < self.keys.len(),
-            ),
-        ];
-        let entries = commands
-            .into_iter()
-            .map(|(key, label, enabled)| {
-                let command = MenuCommand::new(self.id(key), label, action::<SERVER>(), key)
-                    .with_enabled(enabled);
-                MenuEntry::Command(if SERVER {
-                    command.with_action_state()
-                } else {
-                    command
-                })
-            })
-            .collect();
-        let title = self.label(&self.keys[index], ctx);
-        let trigger = button::<SERVER>(self.id("menu"), "menu", title.clone());
-        Some(Menu::new(self.id("commands"), title, trigger, entries).render(true))
-    }
+    let options_label = foundation_i18n::text!(ctx, "Options");
+    let show_more_label = foundation_i18n::text!(ctx, "Show More");
+    let options_entries = vec![menu_command::<SERVER>(
+        "tabs-show-more",
+        "show-more",
+        show_more_label,
+        state.show_more,
+    )];
+    let options_menu = Menu::new(
+        "tabs-options-wrap",
+        options_label.clone(),
+        button::<SERVER>("tabs-options".into(), "menu-options", options_label)
+            .with_utility_classes("kit-tabs-tool-btn joined-right selected-face"),
+        options_entries,
+    )
+    .with_container_spacing("0")
+    .with_popup_id("tabs-options-menu")
+    .with_popup_anchor("tabs-options")
+    .with_popup_placement(MenuPopupPlacement::Dropdown)
+    .with_popup_classes("kit-tabs-menu")
+    .render(state.open_menu == Some(ToolbarMenu::Options));
 
-    fn strip<const SERVER: bool>(&self, state: &State, ctx: &Ctx) -> Html {
-        let selected = self.selected.as_deref().unwrap_or_default();
-        let name = self.id("strip");
-        if !matches!(self.name, "dynamic" | "fill") && state.show_more {
-            let choices = self
-                .keys
-                .iter()
-                .map(|key| {
-                    NavigationTab::new(key.clone(), self.choice::<SERVER>(key, state, ctx))
-                        .with_enabled(self.enabled(key))
-                })
-                .collect::<Vec<_>>();
-            let more =
-                button::<SERVER>(self.id("more"), "more", foundation_i18n::text!(ctx, "More"));
-            return Tabs::new(name, selected.to_owned()).render_with_menu(
-                &choices,
-                2,
-                (&more, self.more),
-                &self.id("menu-"),
-            );
-        }
-        let choices = self
-            .keys
-            .iter()
-            .map(|key| {
-                self.choice::<SERVER>(key, state, ctx).render_enabled(
-                    key.clone(),
-                    selected == key.as_str(),
-                    self.enabled(key),
-                )
-            })
-            .collect::<Vec<_>>();
-        let classes = if self.name == "fill" {
-            "tab-fill-strip"
-        } else {
-            TAB_SCROLL_CLASS
-        };
-        Tab::render_strip(name, classes, "2", choices)
-    }
-
-    fn render<const SERVER: bool>(
-        &self,
-        state: &State,
-        ctx: &Ctx,
-        title: Cow<'static, str>,
-    ) -> Html {
-        let title_id = self.id("title");
-        let strip = self.strip::<SERVER>(state, ctx);
-        let menu = self.menu::<SERVER>(ctx);
-        let tools = (self.name == "dynamic").then(|| self.tools::<SERVER>(ctx));
-        let strip = match self.name {
-            "standard" => {
-                let inbox = glyph(self.id("inbox"), "inbox");
-                foundation_ui_runtime::html! {
-                    <Stack axis="horizontal" align="center" spacing="5">
-                        <Text id="tabs-standard-previous">"←"</Text><Text id="tabs-standard-next">"→"</Text>
-                        {strip}{inbox}<Text id="tabs-standard-ellipsis">"…"</Text>
-                    </Stack>
-                }
-            }
-            "folder" => foundation_ui_runtime::html! {
-                <Stack axis="horizontal" align="center" spacing="4">{strip}<Text id="tabs-folder-add">"+"</Text></Stack>
-            },
-            _ => strip,
-        };
-        foundation_ui_runtime::html! {<Stack spacing="8"><Text id={title_id}>{title}</Text>{tools}{strip}{menu}</Stack>}
+    foundation_ui_runtime::html! {
+        <Stack id="tabs-toolbar" class="kit-tabs-toolbar" axis="horizontal" spacing="0">
+            {size_menu}{width_menu}{options_menu}
+        </Stack>
     }
 }
 
 fn gallery<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let titles = [
-        foundation_i18n::text!(ctx, "Tabs"),
-        foundation_i18n::text!(ctx, "Underline Tabs"),
-        foundation_i18n::text!(ctx, "Pill Tabs"),
-        foundation_i18n::text!(ctx, "Outline Tabs"),
-        foundation_i18n::text!(ctx, "Segmented Tabs"),
-        foundation_i18n::text!(ctx, "Folder Tabs"),
-        foundation_i18n::text!(ctx, "Dynamic Tabs"),
-        foundation_i18n::text!(ctx, "Filling Space"),
+    let sections = [
+        (foundation_i18n::text!(ctx, "Tabs"), None),
+        (foundation_i18n::text!(ctx, "Underline Tabs"), None),
+        (foundation_i18n::text!(ctx, "Pill Tabs"), None),
+        (foundation_i18n::text!(ctx, "Outline Tabs"), None),
+        (foundation_i18n::text!(ctx, "Segmented Tabs"), None),
+        (foundation_i18n::text!(ctx, "Folder Tabs"), None),
+        (
+            foundation_i18n::text!(ctx, "Dynamic Tabs"),
+            Some(foundation_i18n::text!(
+                ctx,
+                "Tabs can be added, removed, and composed with prefix and suffix content. Right-click a tab to close it, the others, or those to its right. Drag a tab onto another to move it before or after that tab."
+            )),
+        ),
+        (
+            foundation_i18n::text!(ctx, "Filling Space"),
+            Some(foundation_i18n::text!(
+                ctx,
+                "Segmented tabs can share the available width equally."
+            )),
+        ),
     ];
     let examples = state
         .rows
         .iter()
-        .zip(titles)
-        .map(|(row, title)| row.render::<SERVER>(state, ctx, title))
+        .zip(sections)
+        .map(|(row, (title, description))| row.render::<SERVER>(state, ctx, title, description))
         .collect::<Vec<_>>();
-    let options = [
-        (
-            "size-xsmall",
-            foundation_i18n::text!(ctx, "XSmall"),
-            state.size == TabSize::XSmall,
-        ),
-        (
-            "size-small",
-            foundation_i18n::text!(ctx, "Small"),
-            state.size == TabSize::Small,
-        ),
-        (
-            "size-medium",
-            foundation_i18n::text!(ctx, "Medium"),
-            state.size == TabSize::Medium,
-        ),
-        (
-            "size-large",
-            foundation_i18n::text!(ctx, "Large"),
-            state.size == TabSize::Large,
-        ),
-        (
-            "width-60",
-            foundation_i18n::text!(ctx, "{width} px", width = 60),
-            state.max_width == Some(60),
-        ),
-        (
-            "width-90",
-            foundation_i18n::text!(ctx, "{width} px", width = 90),
-            state.max_width == Some(90),
-        ),
-        (
-            "width-120",
-            foundation_i18n::text!(ctx, "{width} px", width = 120),
-            state.max_width == Some(120),
-        ),
-        (
-            "width-160",
-            foundation_i18n::text!(ctx, "{width} px", width = 160),
-            state.max_width == Some(160),
-        ),
-        (
-            "width-unlimited",
-            foundation_i18n::text!(ctx, "Unlimited"),
-            state.max_width.is_none(),
-        ),
-        (
-            "show-more",
-            foundation_i18n::text!(ctx, "Show More"),
-            state.show_more,
-        ),
-    ];
-    let options = options
-        .into_iter()
-        .map(|(key, label, selected)| {
-            button::<SERVER>(format!("tabs-{key}"), key, label)
-                .with_selected(selected)
-                .render(true)
-        })
-        .collect::<Vec<_>>();
-    foundation_ui_runtime::html! {<Stack spacing="20"><Stack class="explorer-wrapping-row" axis="horizontal" spacing="6">{options}</Stack>{examples}</Stack>}
+    let bar = toolbar::<SERVER>(state, ctx);
+    foundation_ui_runtime::html! {
+        <Stack class="kit-tabs-page" spacing="16">
+            {bar}
+            {examples}
+        </Stack>
+    }
 }
 
 fn selection_text(state: &State, ctx: &Ctx) -> Cow<'static, str> {
@@ -675,6 +852,24 @@ fn select<const SERVER: bool, T>(
                 *document.panel_state.tabs = State::default();
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
+            "menu-size" if site.owns(document, "tabs-size", event) => {
+                let state = &mut document.panel_state.tabs;
+                state.open_menu =
+                    (state.open_menu != Some(ToolbarMenu::Size)).then_some(ToolbarMenu::Size);
+                return site.replace::<SERVER>(ctx, document, "Tabs");
+            }
+            "menu-width" if site.owns(document, "tabs-max-width", event) => {
+                let state = &mut document.panel_state.tabs;
+                state.open_menu =
+                    (state.open_menu != Some(ToolbarMenu::Width)).then_some(ToolbarMenu::Width);
+                return site.replace::<SERVER>(ctx, document, "Tabs");
+            }
+            "menu-options" if site.owns(document, "tabs-options", event) => {
+                let state = &mut document.panel_state.tabs;
+                state.open_menu = (state.open_menu != Some(ToolbarMenu::Options))
+                    .then_some(ToolbarMenu::Options);
+                return site.replace::<SERVER>(ctx, document, "Tabs");
+            }
             value if site.owns(document, &format!("tabs-{value}"), event) => {
                 let state = &mut document.panel_state.tabs;
                 match value {
@@ -690,6 +885,7 @@ fn select<const SERVER: bool, T>(
                     "show-more" => state.show_more = !state.show_more,
                     _ => return Err(input_error("Select an available tab option")),
                 }
+                state.open_menu = None;
                 for row in &mut state.rows {
                     row.more = false;
                 }
@@ -711,6 +907,7 @@ fn select<const SERVER: bool, T>(
                                 }
                             }
                         }
+                        document.panel_state.tabs.open_menu = None;
                         document.panel_state.tabs.rows[index] = row;
                         return site.replace::<SERVER>(ctx, document, "Tabs");
                     }
@@ -719,6 +916,7 @@ fn select<const SERVER: bool, T>(
             }
         };
         let state = &mut document.panel_state.tabs;
+        state.open_menu = None;
         if state.selected != selected {
             state.selected = selected;
             state.selections = state.selections.saturating_add(1);

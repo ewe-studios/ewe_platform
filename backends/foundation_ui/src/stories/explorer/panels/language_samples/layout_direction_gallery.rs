@@ -9,7 +9,7 @@ use foundation_ui_runtime::{
 
 use crate::{
     components::{
-        language::LayoutDirection,
+        language::{Label, LayoutDirection},
         navigation::{NavigationTab, Tabs},
         visuals::Icon,
         Button, Checkbox, Slider, Switch, SwitchColor, Tab, TextInput,
@@ -305,18 +305,20 @@ impl Gallery {
         if SERVER {
             toggle = toggle.with_action_state();
         }
-        let status = self.direction.status_label();
+        let status = Label::new("layout-direction-status", self.direction.status_label())
+            .with_utility_classes("kit-dir-status")
+            .render();
         let row = foundation_ui_runtime::html! {
             <Stack id="layout-direction-direction-row" axis="horizontal" align="center" spacing="12" class="kit-dir-row">
-                <Text id="layout-direction-status" class="kit-dir-status">{status}</Text>
+                {status}
                 {toggle.render(true)}
             </Stack>
         };
         foundation_ui_runtime::html! {
-            <Stack id="layout-direction-direction-section" class="kit-section" spacing="0">
-                <Text id="layout-direction-heading" class="kit-alert-section-title">{"Direction"}</Text>
-                <Text id="layout-direction-description" class="kit-alert-caption">{"One global setting; components never take a per-instance direction."}</Text>
-                <Stack id="layout-direction-direction-frame" class="kit-alert-frame" align="center">
+            <Stack id="layout-direction-direction-section" class="kit-dir-section" spacing="0">
+                <Text id="layout-direction-heading" class="kit-dir-heading">{"Direction"}</Text>
+                <Text id="layout-direction-description" class="kit-dir-caption">{"One global setting; components never take a per-instance direction."}</Text>
+                <Stack id="layout-direction-direction-frame" class="kit-dir-frame" align="center">
                     {row}
                 </Stack>
             </Stack>
@@ -329,23 +331,39 @@ impl Gallery {
             self.render_arabic_controls::<SERVER>(act);
         let actions = self.render_arabic_actions::<SERVER>(act);
 
+        let name_label = Label::new("layout-direction-name-label", "الاسم")
+            .with_utility_classes("kit-dir-field-label")
+            .render();
+        let notif_label = Label::new("layout-direction-notifications-label", "الإشعارات")
+            .with_utility_classes("kit-dir-field-label")
+            .render();
+        let notif_desc = Label::new(
+            "layout-direction-notifications-desc",
+            "تلقي التحديثات حول نشاط حسابك.",
+        )
+        .with_utility_classes("kit-dir-field-desc")
+        .render();
+        let volume_label = Label::new("layout-direction-volume-label", "مستوى الصوت")
+            .with_utility_classes("kit-dir-field-label")
+            .render();
+
         let form_inner = foundation_ui_runtime::html! {
             <Stack id="layout-direction-form" class="kit-dir-form" spacing="16">
                 {tabs}
                 <Stack id="layout-direction-name-group" class="kit-dir-field-group" spacing="4">
-                    <Text id="layout-direction-name-label" class="kit-dir-field-label">{"الاسم"}</Text>
+                    {name_label}
                     {name_field}
                 </Stack>
                 {search_field}
                 <Stack id="layout-direction-notifications-row" axis="horizontal" align="center" class="kit-dir-notif-row">
                     <Stack class="kit-dir-notif-copy" spacing="4">
-                        <Text id="layout-direction-notifications-label" class="kit-dir-field-label">{"الإشعارات"}</Text>
-                        <Text id="layout-direction-notifications-desc" class="kit-dir-field-desc">{"تلقي التحديثات حول نشاط حسابك."}</Text>
+                        {notif_label}
+                        {notif_desc}
                     </Stack>
                     {notifications}
                 </Stack>
                 <Stack id="layout-direction-volume-group" class="kit-dir-field-group" spacing="8">
-                    <Text id="layout-direction-volume-label" class="kit-dir-field-label">{"مستوى الصوت"}</Text>
+                    {volume_label}
                     {volume_slider}
                 </Stack>
                 {remember}
@@ -362,9 +380,9 @@ impl Gallery {
         );
 
         foundation_ui_runtime::html! {
-            <Stack id="layout-direction-form-section" class="kit-section" spacing="0">
-                <Text id="layout-direction-form-heading" class="kit-alert-section-title">{"Arabic Form"}</Text>
-                <Stack id="layout-direction-form-frame" class="kit-alert-frame" align="center">
+            <Stack id="layout-direction-form-section" class="kit-dir-section" spacing="0">
+                <Text id="layout-direction-form-heading" class="kit-dir-heading">{"Arabic Form"}</Text>
+                <Stack id="layout-direction-form-frame" class="kit-dir-frame" align="center">
                     {form_root}
                 </Stack>
             </Stack>
@@ -387,6 +405,9 @@ impl Gallery {
         let mut tabs = Tabs::new("layout-direction-tabs", self.tab).render(&choices, 3, None);
         if let Some(strip) = tabs.children.first_mut() {
             crate::stories::explorer::catalog::sample_class(strip, "kit-dir-tabs");
+            for child in &mut strip.children {
+                crate::stories::explorer::catalog::sample_class(child, "kit-dir-tab");
+            }
         }
         tabs
     }
@@ -458,11 +479,11 @@ impl Gallery {
             "/explorer-media/chevron-right.svg"
         };
         let chevron = Icon::new("layout-direction-next-icon", "")
-            .with_size(14)
+            .with_size(16)
             .with_utility_classes("icon-tint kit-dir-next-icon")
             .render(chevron_asset);
         let next_btn =
-            next.render_with_icons(Some(chevron), None, None, "6", "kit-dir-next-face", true);
+            next.render_with_icons(Some(chevron), None, None, "8", "kit-dir-next-face", true);
         foundation_ui_runtime::html! {
             <Stack id="layout-direction-actions" axis="horizontal" align="center" spacing="8" class="kit-dir-actions">
                 {save.render(true)}

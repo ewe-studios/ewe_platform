@@ -10,9 +10,8 @@ use crate::{
         language::{Label, LabelAlignment},
         menus::{Menu, MenuCommand, MenuEntry},
         visuals::Icon,
-        Button, Checkbox, TextInput,
+        Button, TextInput, Toggle, ToggleVariant,
     },
-    shared::ui_base::CheckState,
     stories::explorer::{
         catalog::replace_sample_target,
         document::{input_error, with_state},
@@ -111,7 +110,8 @@ fn handle<const SERVER: bool, T>(
             gallery.mask = event.input_value == "true";
             gallery.options_open = false;
             replace_sample_target::<SERVER>(ctx, document, "Label", site, "label-highlighting-box")?;
-            return replace_sample_target::<SERVER>(ctx, document, "Label", site, "label-masked-box");
+            replace_sample_target::<SERVER>(ctx, document, "Label", site, "label-masked-box")?;
+            return site.refresh::<SERVER>(ctx, document, "Label", &["label-mask"]);
         }
         if event.event_name != "tap" {
             return Err(input_error("Activate a Label gallery control"));
@@ -178,7 +178,7 @@ impl Gallery {
     fn render_options<const SERVER: bool>(&self, act: &str) -> Html {
         let trigger = Button::new("label-options", "Options", act.to_owned())
             .with_value("options")
-            .with_utility_classes("kit-alert-trigger");
+            .with_utility_classes("kit-label-options-trigger");
         let trigger = if SERVER {
             trigger.with_action_state()
         } else {
@@ -224,18 +224,19 @@ impl Gallery {
             search = search.with_action_state();
         }
         let search_input = search.render(self.query.clone());
-        let mut mask_check = Checkbox::new("label-mask", "Mask", act.to_owned())
-            .with_visible_label()
-            .with_utility_classes("kit-label-mask-check");
-        if SERVER {
-            mask_check = mask_check.with_action_state();
-        }
-        let mask_state = if self.mask {
-            CheckState::Checked
+        let mask_classes = if self.mask {
+            "kit-label-mask-toggle kit-label-mask-toggle-on center-face"
         } else {
-            CheckState::Unchecked
+            "kit-label-mask-toggle center-face"
         };
-        let mask_box = mask_check.render(mask_state, true);
+        let mut mask_toggle = Toggle::new("label-mask", "Mask", act.to_owned())
+            .with_text("Mask")
+            .with_variant(ToggleVariant::Ghost)
+            .with_utility_classes(mask_classes);
+        if SERVER {
+            mask_toggle = mask_toggle.with_action_state();
+        }
+        let mask_box = mask_toggle.render(self.mask, true);
 
         let results = self.render_highlighting_box();
 
@@ -402,10 +403,10 @@ fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
     let title = title.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack id={id.to_owned()} class="kit-section" spacing="0">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame" align="center">
+        <Stack id={id.to_owned()} class="kit-label-section" spacing="0">
+            <Text id={heading} class="kit-label-heading">{title}</Text>
+            <Text id={caption} class="kit-label-caption-text">{description}</Text>
+            <Stack id={frame} class="kit-label-frame" align="center">
                 {body}
             </Stack>
         </Stack>

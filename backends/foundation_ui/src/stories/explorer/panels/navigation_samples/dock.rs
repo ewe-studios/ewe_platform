@@ -1,13 +1,14 @@
 //! Render the `Dock` Kit parity workspace with multi-group splits, options, and save/restore.
 
-use super::{button, gesture_action, gesture_button, ActionError, ErrorTrace, Html};
+use super::{button, sample_actions, ActionError, ErrorTrace, Html};
 use crate::{
     components::{
         dock::{
             DockEdge, DockGroupPlacement, DockPanelStyle, DockTabGroup, DockWorkspace,
             DockWorkspaceSnapshot,
         },
-        Button,
+        menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+        Button, Tab,
     },
     shared::layout::DOCK_PANEL_DRAG_CLASS,
 };
@@ -270,7 +271,7 @@ impl Gallery {
             return self.render_preview::<SERVER>();
         }
         let toolbar = self.render_toolbar::<SERVER>();
-        let action = gesture_action::<SERVER>();
+        let action = super::gesture_action::<SERVER>();
         let workspace = self.workspace.render_workspace(&action, SERVER, &|group, placement| {
             self.render_group::<SERVER>(group, placement)
         });
@@ -301,22 +302,18 @@ impl Gallery {
 
     fn render_toolbar<const SERVER: bool>(&self) -> Html {
         let save = button::<SERVER>("Dock", "save-layout", "Save layout")
-            .with_utility_classes("kit-dock-tool-btn kit-dock-tool-start")
+            .with_utility_classes("kit-dock-tool-btn joined-left selected-face")
             .render(true);
-        let restore = button::<SERVER>("Dock", "restore-layout", "Restore layout")
-            .with_utility_classes("kit-dock-tool-btn kit-dock-tool-mid")
-            .render(self.workspace.has_saved_layout());
-        let options_trigger = button::<SERVER>("Dock", "options", "Options")
-            .with_selected(self.options_open)
-            .with_utility_classes("kit-dock-tool-btn kit-dock-tool-end menu-trigger")
-            .render(true);
-        let options_popup = self.options_open.then(|| self.render_options_menu::<SERVER>());
-        let options = foundation_ui_runtime::html! {
-            <Stack id="dock-options-wrap" class="menu" spacing="0">
-                {options_trigger}
-                {options_popup}
-            </Stack>
+        let has_saved = self.workspace.has_saved_layout();
+        let restore_classes = if has_saved {
+            "kit-dock-tool-btn joined-center selected-face"
+        } else {
+            "kit-dock-tool-btn kit-dock-tool-disabled joined-center selected-face"
         };
+        let restore = button::<SERVER>("Dock", "restore-layout", "Restore layout")
+            .with_utility_classes(restore_classes)
+            .render(has_saved);
+        let options = self.render_options_menu::<SERVER>();
         foundation_ui_runtime::html! {
             <Stack id="dock-toolbar" class="kit-dock-toolbar" axis="horizontal" spacing="0">
                 {save}{restore}{options}
@@ -326,76 +323,76 @@ impl Gallery {
 
     fn render_options_menu<const SERVER: bool>(&self) -> Html {
         let opts = self.workspace.options;
-        let style_submenu = self.panel_style_open.then(|| {
-            let auto = option_item::<SERVER>(
-                "opt-style-auto",
-                "Auto",
-                opts.panel_style == DockPanelStyle::Auto,
-            );
-            let tabbar = option_item::<SERVER>(
-                "opt-style-tabbar",
-                "Tab bar",
-                opts.panel_style == DockPanelStyle::TabBar,
-            );
-            foundation_ui_runtime::html! {
-                <Stack id="dock-opt-panel-style-menu" class="menu-entries kit-dock-submenu popup-anchor-dock-opt-panel-style">
-                    {auto}{tabbar}
-                </Stack>
-            }
-        });
-        let panel_style_trigger = button::<SERVER>("Dock", "opt-panel-style", "Panel style")
-            .with_selected(self.panel_style_open)
-            .with_utility_classes("menu-item kit-dock-menu-row")
-            .render_with_content(
-                foundation_ui_runtime::html! {
-                    <Stack class="kit-dock-menu-face" axis="horizontal" spacing="8">
-                        <Text class="kit-dock-menu-label">Panel style</Text>
-                        <Stack class="kit-dock-grow"/>
-                        <Text class="kit-dock-menu-caret">{"›"}</Text>
-                    </Stack>
-                },
-                true,
-            );
-        let panel_style_row = foundation_ui_runtime::html! {
-            <Stack id="dock-opt-panel-style-wrap" class="menu" spacing="0">
-                {panel_style_trigger}
-                {style_submenu}
+        let panel_style_menu = Menu::new(
+            "dock-opt-panel-style-wrap",
+            "Panel style",
+            button::<SERVER>("Dock", "opt-panel-style", "Panel style")
+                .with_utility_classes("menu-item kit-dock-menu-row selected-face"),
+            vec![
+                option_item::<SERVER>(
+                    "opt-style-auto",
+                    "Auto",
+                    opts.panel_style == DockPanelStyle::Auto,
+                ),
+                option_item::<SERVER>(
+                    "opt-style-tabbar",
+                    "Tab bar",
+                    opts.panel_style == DockPanelStyle::TabBar,
+                ),
+            ],
+        )
+        .with_trigger_content(foundation_ui_runtime::html! {
+            <Stack class="kit-dock-menu-face" axis="horizontal" spacing="8">
+                <Text class="kit-dock-menu-label">Panel style</Text>
+                <Stack class="kit-dock-grow"/>
+                <Text class="kit-dock-menu-caret">{"›"}</Text>
             </Stack>
-        };
-        let lock_layout = option_item::<SERVER>("opt-lock-layout", "Lock layout", opts.lock_layout);
-        let rule = foundation_ui_runtime::html! { <Stack id="dock-opt-rule" class="kit-dock-menu-rule"/> };
-        let tab_close = option_item::<SERVER>(
-            "opt-tab-close",
-            "Tab close buttons",
-            opts.tab_close_buttons,
-        );
-        let collapsed_bottom = option_item::<SERVER>(
-            "opt-collapsed-bottom",
-            "Collapsed bottom tab bar",
-            opts.collapsed_bottom_tab_bar,
-        );
-        let split_lines = option_item::<SERVER>(
-            "opt-split-lines",
-            "Split divider lines",
-            opts.split_divider_lines,
-        );
-        let dock_toggles = option_item::<SERVER>(
-            "opt-dock-toggles",
-            "Dock toggle buttons",
-            opts.dock_toggle_buttons,
-        );
+        })
+        .with_popup_id("dock-opt-panel-style-menu")
+        .with_popup_anchor("dock-opt-panel-style")
+        .with_popup_placement(MenuPopupPlacement::Branch)
+        .with_popup_classes("kit-dock-submenu");
 
-        foundation_ui_runtime::html! {
-            <Stack id="dock-options-menu" class="menu-entries kit-dock-options-menu popup-anchor-dock-options popup-top-right">
-                {panel_style_row}
-                {lock_layout}
-                {rule}
-                {tab_close}
-                {collapsed_bottom}
-                {split_lines}
-                {dock_toggles}
-            </Stack>
-        }
+        let entries = vec![
+            MenuEntry::Submenu(panel_style_menu, self.panel_style_open),
+            option_item::<SERVER>("opt-lock-layout", "Lock layout", opts.lock_layout),
+            MenuEntry::Separator,
+            option_item::<SERVER>(
+                "opt-tab-close",
+                "Tab close buttons",
+                opts.tab_close_buttons,
+            ),
+            option_item::<SERVER>(
+                "opt-collapsed-bottom",
+                "Collapsed bottom tab bar",
+                opts.collapsed_bottom_tab_bar,
+            ),
+            option_item::<SERVER>(
+                "opt-split-lines",
+                "Split divider lines",
+                opts.split_divider_lines,
+            ),
+            option_item::<SERVER>(
+                "opt-dock-toggles",
+                "Dock toggle buttons",
+                opts.dock_toggle_buttons,
+            ),
+        ];
+
+        Menu::new(
+            "dock-options-wrap",
+            "Options",
+            button::<SERVER>("Dock", "options", "Options")
+                .with_utility_classes("kit-dock-tool-btn joined-right selected-face"),
+            entries,
+        )
+        .with_container_spacing("0")
+        .with_popup_id("dock-options-menu")
+        .with_popup_anchor("dock-options")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-dock-options-menu")
+        .with_separator_prefix("dock-opt-rule")
+        .render(self.options_open)
     }
 
     fn render_group<const SERVER: bool>(
@@ -488,28 +485,38 @@ impl Gallery {
             14,
             "icon-tint kit-dock-icon",
         );
-        let ellipsis_btn = button::<SERVER>("Dock", &menu_id, "Panel menu")
-            .with_utility_classes("kit-dock-icon-btn")
-            .render_with_content(menu_icon, true);
-        let group_popup = (self.group_menu.as_deref() == Some(group.id.as_str())).then(|| {
-            let active_panel = group.active.clone();
-            let close_item = (active_panel != "editor").then(|| {
-                button::<SERVER>("Dock", &format!("close-{active_panel}"), "Close")
-                    .with_utility_classes("menu-item kit-dock-menu-row")
-                    .render(true)
-            });
-            foundation_ui_runtime::html! {
-                <Stack id={format!("dock-group-menu-{}", group.id)} class={format!("menu-entries kit-dock-group-menu popup-anchor-dock-menu-{}", group.id)}>
-                    {close_item}
-                </Stack>
-            }
-        });
-        foundation_ui_runtime::html! {
-            <Stack class="menu" spacing="0">
-                {ellipsis_btn}
-                {group_popup}
-            </Stack>
-        }
+        let active_panel = group.active.as_str();
+        let entries = if active_panel == "editor" {
+            Vec::new()
+        } else {
+            let cmd = format!("close-{active_panel}");
+            let close = MenuCommand::new(
+                sample_actions::name("Dock", &cmd),
+                "Close",
+                sample_actions::action::<SERVER, super::Navigation>(),
+                sample_actions::value("Dock", &cmd),
+            )
+            .with_utility_classes("kit-dock-menu-row selected-face");
+            vec![MenuEntry::Command(if SERVER {
+                close.with_action_state()
+            } else {
+                close
+            })]
+        };
+        Menu::new(
+            format!("dock-menu-wrap-{}", group.id),
+            "Panel menu",
+            button::<SERVER>("Dock", &menu_id, "Panel menu")
+                .with_utility_classes("kit-dock-icon-btn selected-face"),
+            entries,
+        )
+        .with_container_spacing("0")
+        .with_trigger_content(menu_icon)
+        .with_popup_id(format!("dock-group-menu-{}", group.id))
+        .with_popup_anchor(format!("dock-menu-{}", group.id))
+        .with_popup_placement(MenuPopupPlacement::TopRight)
+        .with_popup_classes("kit-dock-group-menu")
+        .render(self.group_menu.as_deref() == Some(group.id.as_str()))
     }
 
     fn render_tab_bar_header<const SERVER: bool>(
@@ -528,6 +535,12 @@ impl Gallery {
                 self.render_tab_button::<SERVER>(panel, active, show_close)
             })
             .collect();
+        let strip = Tab::render_strip(
+            format!("dock-tabs-{}", group.id),
+            "kit-dock-tabs-row",
+            "0",
+            tabs,
+        );
         let leading_cell = leading.map(|btn| {
             foundation_ui_runtime::html! {
                 <Stack class="kit-dock-strip-leading" axis="horizontal">{btn}</Stack>
@@ -542,7 +555,7 @@ impl Gallery {
         foundation_ui_runtime::html! {
             <Stack id={format!("dock-header-{}", group.id)} class="kit-dock-tab-bar" axis="horizontal" spacing="0">
                 {leading_cell}
-                <Stack class="kit-dock-tabs-row" axis="horizontal" spacing="0">{tabs}</Stack>
+                {strip}
                 <Stack class="kit-dock-grow"/>
                 {trailing_cell}
             </Stack>
@@ -559,14 +572,25 @@ impl Gallery {
     ) -> Html {
         let panel = group.active.as_str();
         let spec = panel_spec(panel);
-        let title_btn = gesture_button::<SERVER>(format!("dock-tab-{panel}"), spec.title)
-            .with_value(panel.to_owned())
-            .with_utility_classes(if lock_layout {
-                "kit-dock-single-title"
-            } else {
-                "kit-dock-single-title dock-panel-drag"
-            })
-            .render(true);
+        let title_tab = Tab::new(
+            format!("dock-tab-{panel}"),
+            spec.title,
+            super::gesture_action::<SERVER>(),
+        );
+        let title_tab = if SERVER {
+            title_tab.with_action_state()
+        } else {
+            title_tab
+        };
+        let title_classes = if lock_layout {
+            "kit-dock-single-title selected-face"
+        } else {
+            "kit-dock-single-title selected-face dock-panel-drag"
+        };
+        let title_btn = sample_actions::with_class(
+            title_tab.render(panel.to_owned(), false),
+            title_classes,
+        );
         let close_btn = (tab_close_buttons && panel != "editor").then(|| {
             let icon = Button::icon_asset(
                 format!("dock-close-{panel}-icon"),
@@ -599,26 +623,32 @@ impl Gallery {
         show_close: bool,
     ) -> Html {
         let spec = panel_spec(panel);
-        let drag_class = if self.workspace.options.lock_layout {
-            ""
-        } else {
-            DOCK_PANEL_DRAG_CLASS
-        };
         let state_class = if active {
             "kit-dock-tab kit-dock-tab-active"
         } else {
             "kit-dock-tab kit-dock-tab-inactive"
         };
-        let classes = if drag_class.is_empty() {
-            state_class.to_owned()
-        } else {
-            format!("{state_class} {drag_class}")
+        let btn_classes = match (active, self.workspace.options.lock_layout) {
+            (true, true) => "kit-dock-tab kit-dock-tab-active selected-face".to_owned(),
+            (true, false) => {
+                format!("kit-dock-tab kit-dock-tab-active selected-face {DOCK_PANEL_DRAG_CLASS}")
+            }
+            (false, true) => "kit-dock-tab kit-dock-tab-inactive selected-face".to_owned(),
+            (false, false) => {
+                format!("kit-dock-tab kit-dock-tab-inactive selected-face {DOCK_PANEL_DRAG_CLASS}")
+            }
         };
-        let tab_btn = gesture_button::<SERVER>(format!("dock-tab-{panel}"), spec.title)
-            .with_selected(active)
-            .with_value(panel.to_owned())
-            .with_utility_classes(classes)
-            .render(true);
+        let tab = Tab::new(
+            format!("dock-tab-{panel}"),
+            spec.title,
+            super::gesture_action::<SERVER>(),
+        );
+        let tab = if SERVER {
+            tab.with_action_state()
+        } else {
+            tab
+        };
+        let tab_btn = sample_actions::with_class(tab.render(panel.to_owned(), active), &btn_classes);
         let close_btn = (show_close && panel != "editor").then(|| {
             let icon = Button::icon_asset(
                 format!("dock-close-{panel}-icon"),
@@ -661,24 +691,18 @@ fn edge_toggle<const SERVER: bool>(
         .render_with_content(icon, true)
 }
 
-fn option_item<const SERVER: bool>(command: &str, label: &str, checked: bool) -> Html {
-    let check_id = format!("dock-{command}-check");
-    let label_id = format!("dock-{command}-label");
-    let mark = checked.then(|| {
-        foundation_ui_runtime::html! { <Text id={check_id} class="kit-dock-menu-check">{"✓"}</Text> }
-    });
-    let face = foundation_ui_runtime::html! {
-        <Stack class="kit-dock-menu-face" axis="horizontal" spacing="8">
-            <Stack class="kit-dock-menu-mark-slot">{mark}</Stack>
-            <Text id={label_id} class="kit-dock-menu-label">{label}</Text>
-        </Stack>
-    };
-    button::<SERVER>("Dock", command, label.to_owned())
-        .with_selected(checked)
-        .with_utility_classes(if checked {
-            "menu-item kit-dock-menu-row kit-dock-menu-selected"
-        } else {
-            "menu-item kit-dock-menu-row"
-        })
-        .render_with_content(face, true)
+fn option_item<const SERVER: bool>(command: &str, label: &str, checked: bool) -> MenuEntry {
+    let item = MenuCommand::new(
+        sample_actions::name("Dock", command),
+        label.to_owned(),
+        sample_actions::action::<SERVER, super::Navigation>(),
+        sample_actions::value("Dock", command),
+    )
+    .with_checked(checked)
+    .with_utility_classes("kit-dock-menu-row selected-face");
+    MenuEntry::Command(if SERVER {
+        item.with_action_state()
+    } else {
+        item
+    })
 }

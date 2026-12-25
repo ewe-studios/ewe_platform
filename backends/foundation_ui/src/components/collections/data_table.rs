@@ -1651,15 +1651,14 @@ impl<'a> DataTableGrid<'a> {
                 false,
             );
             for col_ix in 0..6 {
-                let mut bar = Html::view_element(
-                    "Stack",
-                    vec![
-                        ("id".into(), format!("{}-skeleton-{ix}-{col_ix}", self.id).into()),
-                        ("class".into(), "kit-dt-skeleton-bar".into()),
-                    ],
-                    false,
-                );
-                bar.attributes.push(("height".into(), "14".into()));
+                let bar = crate::components::overlays::Skeleton::new(
+                    format!("{}-skeleton-{ix}-{col_ix}", self.id),
+                    "",
+                )
+                .with_variant(crate::components::overlays::SkeletonVariant::Text)
+                .with_height("14")
+                .with_utility_classes("kit-dt-skeleton-bar")
+                .render(None);
                 row.children.push(bar);
             }
             container.children.push(row);

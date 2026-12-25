@@ -207,7 +207,7 @@ fn tinted_icon(
                     });
                 } else if has_class(node, "spinner-ease-out-quint") {
                     spin = spin.with_easing(|t| 1.0 - (1.0 - t).powi(5));
-                } else if has_class(node, "spinner-eased") {
+                } else {
                     spin = spin.with_easing(gpui::ease_in_out);
                 }
                 let icon =

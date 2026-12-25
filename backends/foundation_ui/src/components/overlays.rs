@@ -793,24 +793,190 @@ impl AlertDialog {
 /// Marks supporting content whose desktop host controls pointer and keyboard visibility.
 pub const DESKTOP_OVERLAY_TRIGGER_CLASS: &str = "desktop-overlay-trigger";
 
+/// Reusable headless overlay surface with sizing, dismissal, focus, and motion controls.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Independent overlay open, desktop trigger, dismissal, and focus flags"
+)]
 #[derive(Clone, Debug)]
-struct Popup {
+pub struct Panel {
     anchor: Option<Cow<'static, str>>,
     name: Cow<'static, str>,
     label: HtmlText,
     open: bool,
     desktop_trigger: bool,
+    width: Option<HtmlText>,
+    max_width: Option<HtmlText>,
+    height: Option<HtmlText>,
+    max_height: Option<HtmlText>,
+    overlay_closable: bool,
+    escape_dismiss: bool,
+    auto_focus: bool,
+    motion_classes: Option<Cow<'static, str>>,
+    utility_classes: Option<Cow<'static, str>>,
 }
 
-impl Popup {
-    fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
+impl Panel {
+    /// Create a closed overlay panel with a stable identifier and accessible label.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
         Self {
             anchor: None,
             name: name.into(),
             label: label.into(),
             open: false,
             desktop_trigger: false,
+            width: None,
+            max_width: None,
+            height: None,
+            max_height: None,
+            overlay_closable: true,
+            escape_dismiss: true,
+            auto_focus: false,
+            motion_classes: None,
+            utility_classes: None,
         }
+    }
+
+    /// Attach this panel to a named trigger on hosts that support anchored overlays.
+    #[must_use]
+    pub fn with_anchor(mut self, trigger: impl Into<Cow<'static, str>>) -> Self {
+        self.anchor = Some(trigger.into());
+        self
+    }
+
+    /// Set the panel width attribute.
+    #[must_use]
+    pub fn with_width(mut self, width: impl Into<HtmlText>) -> Self {
+        self.width = Some(width.into());
+        self
+    }
+
+    /// Set the panel maximum width attribute.
+    #[must_use]
+    pub fn with_max_width(mut self, max_width: impl Into<HtmlText>) -> Self {
+        self.max_width = Some(max_width.into());
+        self
+    }
+
+    /// Set the panel height attribute.
+    #[must_use]
+    pub fn with_height(mut self, height: impl Into<HtmlText>) -> Self {
+        self.height = Some(height.into());
+        self
+    }
+
+    /// Set the panel maximum height attribute.
+    #[must_use]
+    pub fn with_max_height(mut self, max_height: impl Into<HtmlText>) -> Self {
+        self.max_height = Some(max_height.into());
+        self
+    }
+
+    /// Control whether pressing outside the panel dismisses it.
+    #[must_use]
+    pub const fn with_overlay_closable(mut self, enabled: bool) -> Self {
+        self.overlay_closable = enabled;
+        self
+    }
+
+    /// Alias for [`Self::with_overlay_closable`] controlling outside-click dismissal.
+    #[must_use]
+    pub const fn with_dismiss_on_outside_click(self, enabled: bool) -> Self {
+        self.with_overlay_closable(enabled)
+    }
+
+    /// Update whether pressing outside the panel dismisses it.
+    pub const fn set_overlay_closable(&mut self, enabled: bool) {
+        self.overlay_closable = enabled;
+    }
+
+    /// Control whether the Escape key dismisses this panel.
+    #[must_use]
+    pub const fn with_escape_dismiss(mut self, enabled: bool) -> Self {
+        self.escape_dismiss = enabled;
+        self
+    }
+
+    /// Control whether opening this panel requests initial focus.
+    #[must_use]
+    pub const fn with_auto_focus(mut self, enabled: bool) -> Self {
+        self.auto_focus = enabled;
+        self
+    }
+
+    /// Set entrance and exit motion utility classes on the panel surface.
+    #[must_use]
+    pub fn with_motion_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.motion_classes = Some(classes.into());
+        self
+    }
+
+    /// Add utility classes to the panel surface.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Return the stable panel identifier.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Return true when the panel is open.
+    #[must_use]
+    pub const fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Return true when outside clicks dismiss the panel.
+    #[must_use]
+    pub const fn is_overlay_closable(&self) -> bool {
+        self.overlay_closable
+    }
+
+    /// Alias for [`Self::is_overlay_closable`].
+    #[must_use]
+    pub const fn dismiss_on_outside_click(&self) -> bool {
+        self.overlay_closable
+    }
+
+    /// Return true when Escape dismisses the panel.
+    #[must_use]
+    pub const fn is_escape_dismissible(&self) -> bool {
+        self.escape_dismiss
+    }
+
+    /// Return true when the panel requests initial focus on open.
+    #[must_use]
+    pub const fn is_auto_focus(&self) -> bool {
+        self.auto_focus
+    }
+
+    /// Show this panel and report whether its open state changed.
+    pub fn open(&mut self) -> bool {
+        self.update(true)
+    }
+
+    /// Hide this panel and report whether its open state changed.
+    pub fn dismiss(&mut self) -> bool {
+        self.update(false)
+    }
+
+    /// Request closure according to the close reason and dismissal rules.
+    pub fn close(&mut self, reason: CloseReason) -> bool {
+        if !self.open {
+            return false;
+        }
+        if matches!(reason, CloseReason::Backdrop) && !self.overlay_closable {
+            return false;
+        }
+        if matches!(reason, CloseReason::Escape) && !self.escape_dismiss {
+            return false;
+        }
+        self.update(false)
     }
 
     fn update(&mut self, open: bool) -> bool {
@@ -819,7 +985,46 @@ impl Popup {
         changed
     }
 
-    fn render(&self, kind: &'static str, classes: &'static str, content: Html) -> Option<Html> {
+    fn apply_panel_attributes(&self, view: &mut Html, include_policy_classes: bool) {
+        if let Some(width) = &self.width {
+            view.attributes.push(("width".into(), width.clone()));
+        }
+        if let Some(max_width) = &self.max_width {
+            view.attributes
+                .push(("max_width".into(), max_width.clone()));
+        }
+        if let Some(height) = &self.height {
+            view.attributes.push(("height".into(), height.clone()));
+        }
+        if let Some(max_height) = &self.max_height {
+            view.attributes
+                .push(("max_height".into(), max_height.clone()));
+        }
+        if include_policy_classes {
+            append_class(
+                view,
+                if self.overlay_closable {
+                    "panel-closable"
+                } else {
+                    "panel-locked"
+                },
+            );
+            if self.escape_dismiss {
+                append_class(view, "popup-escape-dismiss");
+            }
+        }
+        if self.auto_focus {
+            append_class(view, "popup-initial-focus");
+        }
+        if let Some(motion) = self.motion_classes.as_deref() {
+            append_class(view, motion);
+        }
+        if let Some(extra) = self.utility_classes.as_deref() {
+            append_class(view, extra);
+        }
+    }
+
+    fn render_surface(&self, kind: &'static str, classes: &'static str, content: Html) -> Option<Html> {
         let local = self.desktop_trigger && self.anchor.is_some();
         (self.open || local).then(|| {
             let classes = if local {
@@ -831,11 +1036,34 @@ impl Popup {
                 named(kind, self.name.clone(), Some(self.label.clone())),
                 popup_class(&classes, self.anchor.as_deref()),
             );
+            self.apply_panel_attributes(&mut view, false);
+            view.children.push(content);
+            view
+        })
+    }
+
+    /// Render the open overlay panel with sizing, dismissal, focus, and motion attributes.
+    #[must_use]
+    pub fn render(&self, content: Html) -> Option<Html> {
+        let local = self.desktop_trigger && self.anchor.is_some();
+        (self.open || local).then(|| {
+            let classes = if local {
+                format!("panel {DESKTOP_OVERLAY_TRIGGER_CLASS}")
+            } else {
+                String::from("panel")
+            };
+            let mut view = with_class(
+                named("Stack", self.name.clone(), Some(self.label.clone())),
+                popup_class(&classes, self.anchor.as_deref()),
+            );
+            self.apply_panel_attributes(&mut view, true);
             view.children.push(content);
             view
         })
     }
 }
+
+type Popup = Panel;
 
 fn popup_class(classes: &str, anchor: Option<&str>) -> HtmlText {
     match anchor {
@@ -953,9 +1181,9 @@ impl HoverCard {
             && self.close_delay_ms.is_none()
             && self.utility_classes.is_none()
         {
-            return self.surface.render("Stack", "hover-card", content);
+            return self.surface.render_surface("Stack", "hover-card", content);
         }
-        let mut view = self.surface.render("Stack", "hover-card", content)?;
+        let mut view = self.surface.render_surface("Stack", "hover-card", content)?;
         if self.surface.desktop_trigger {
             let open_ms = self.open_delay_ms.unwrap_or(600);
             let close_ms = self.close_delay_ms.unwrap_or(300);
@@ -1540,7 +1768,7 @@ pub type PopoverPlacement = TooltipPlacement;
 /// A named nonmodal surface with application-owned visibility.
 #[derive(Clone, Debug)]
 pub struct Popover {
-    surface: Popup,
+    panel: Panel,
     placement: Option<PopoverPlacement>,
     arrow: bool,
     arrow_id: Option<Cow<'static, str>>,
@@ -1552,7 +1780,7 @@ impl Popover {
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
         Self {
-            surface: Popup::new(name, label),
+            panel: Panel::new(name, label),
             placement: None,
             arrow: false,
             arrow_id: None,
@@ -1563,7 +1791,7 @@ impl Popover {
     /// Attach this surface to a named trigger on hosts that support anchored overlays.
     #[must_use]
     pub fn with_anchor(mut self, trigger: impl Into<Cow<'static, str>>) -> Self {
-        self.surface.anchor = Some(trigger.into());
+        self.panel = self.panel.with_anchor(trigger);
         self
     }
 
@@ -1588,6 +1816,68 @@ impl Popover {
         self
     }
 
+    /// Set the popover width attribute via its underlying [`Panel`].
+    #[must_use]
+    pub fn with_width(mut self, width: impl Into<HtmlText>) -> Self {
+        self.panel = self.panel.with_width(width);
+        self
+    }
+
+    /// Set the popover maximum width attribute via its underlying [`Panel`].
+    #[must_use]
+    pub fn with_max_width(mut self, max_width: impl Into<HtmlText>) -> Self {
+        self.panel = self.panel.with_max_width(max_width);
+        self
+    }
+
+    /// Set the popover height attribute via its underlying [`Panel`].
+    #[must_use]
+    pub fn with_height(mut self, height: impl Into<HtmlText>) -> Self {
+        self.panel = self.panel.with_height(height);
+        self
+    }
+
+    /// Set the popover maximum height attribute via its underlying [`Panel`].
+    #[must_use]
+    pub fn with_max_height(mut self, max_height: impl Into<HtmlText>) -> Self {
+        self.panel = self.panel.with_max_height(max_height);
+        self
+    }
+
+    /// Control whether pressing outside the popover dismisses it.
+    #[must_use]
+    pub const fn with_overlay_closable(mut self, enabled: bool) -> Self {
+        self.panel.overlay_closable = enabled;
+        self
+    }
+
+    /// Alias for [`Self::with_overlay_closable`] controlling outside-click dismissal.
+    #[must_use]
+    pub const fn with_dismiss_on_outside_click(self, enabled: bool) -> Self {
+        self.with_overlay_closable(enabled)
+    }
+
+    /// Control whether the Escape key dismisses this popover.
+    #[must_use]
+    pub const fn with_escape_dismiss(mut self, enabled: bool) -> Self {
+        self.panel.escape_dismiss = enabled;
+        self
+    }
+
+    /// Control whether opening this popover requests initial focus.
+    #[must_use]
+    pub const fn with_auto_focus(mut self, enabled: bool) -> Self {
+        self.panel.auto_focus = enabled;
+        self
+    }
+
+    /// Set entrance and exit motion utility classes on the popover surface.
+    #[must_use]
+    pub fn with_motion_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.panel = self.panel.with_motion_classes(classes);
+        self
+    }
+
     /// Add utility classes to the popover container.
     #[must_use]
     pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
@@ -1595,14 +1885,25 @@ impl Popover {
         self
     }
 
+    /// Borrow the composed [`Panel`] state and layout settings.
+    #[must_use]
+    pub const fn panel(&self) -> &Panel {
+        &self.panel
+    }
+
     /// Show this popover.
     pub fn open(&mut self) -> bool {
-        self.surface.update(true)
+        self.panel.open()
     }
 
     /// Close this popover.
     pub fn dismiss(&mut self) -> bool {
-        self.surface.update(false)
+        self.panel.dismiss()
+    }
+
+    /// Request closure according to the close reason and dismissal policy.
+    pub fn close(&mut self, reason: CloseReason) -> bool {
+        self.panel.close(reason)
     }
 
     /// Build the directional arrow tip node when arrow display and placement are both set.
@@ -1625,7 +1926,7 @@ impl Popover {
         let id = self
             .arrow_id
             .clone()
-            .unwrap_or_else(|| format!("{}-tip", self.surface.name).into());
+            .unwrap_or_else(|| format!("{}-tip", self.panel.name).into());
         let mut tip = Html::view_element(
             "Stack",
             vec![
@@ -1657,9 +1958,12 @@ impl Popover {
                 content = wrapper;
             }
         }
-        let mut view = self.surface.render("Stack", "popover", content)?;
+        let mut view = self.panel.render_surface("Stack", "popover", content)?;
         if let Some(placement) = self.placement {
             append_class(&mut view, placement.class());
+        }
+        if !self.panel.overlay_closable {
+            append_class(&mut view, "panel-locked");
         }
         if let Some(extra) = self.utility_classes.as_deref() {
             append_class(&mut view, extra);
@@ -1826,6 +2130,88 @@ impl Progress {
     }
 }
 
+/// A determinate radial progress ring with value and vector drawing support.
+#[derive(Clone, Debug)]
+pub struct ProgressRing {
+    name: Cow<'static, str>,
+    label: Option<HtmlText>,
+    percent: u8,
+    track_color: u32,
+    fill_color: u32,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl ProgressRing {
+    /// Create a named progress ring clamped to the inclusive 0 through 100 range.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, percent: u8) -> Self {
+        Self {
+            name: name.into(),
+            label: None,
+            percent: percent.min(100),
+            track_color: Progress::DEFAULT_TRACK_COLOR,
+            fill_color: Progress::DEFAULT_FILL_COLOR,
+            utility_classes: None,
+        }
+    }
+
+    /// Attach an accessible label to the progress ring.
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<HtmlText>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Override the track and fill RGBA colors for vector drawing.
+    #[must_use]
+    pub const fn with_colors(mut self, track_color: u32, fill_color: u32) -> Self {
+        self.track_color = track_color;
+        self.fill_color = fill_color;
+        self
+    }
+
+    /// Append utility classes to the progress ring element.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Return the clamped completion percentage.
+    #[must_use]
+    pub const fn percent(&self) -> u8 {
+        self.percent
+    }
+
+    /// Render the semantic progress ring element with its `value` attribute.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let classes = join_classes("progress-ring", self.utility_classes.as_deref());
+        let mut attrs = vec![
+            ("id".into(), self.name.clone().into()),
+            ("class".into(), classes.into()),
+            ("value".into(), alloc::string::ToString::to_string(&self.percent).into()),
+        ];
+        if let Some(label) = &self.label {
+            attrs.push(("a11y_label".into(), label.clone()));
+        }
+        Html::view_element("Stack", attrs, false)
+    }
+
+    /// Render the progress ring as a radial `DrawingSurface`.
+    #[must_use]
+    pub fn render_drawing(&self) -> Html {
+        let progress = Progress::new(self.name.clone(), self.label.clone().unwrap_or_else(|| "".into()))
+            .with_value(u64::from(self.percent), 100)
+            .with_track_colors(self.track_color, self.fill_color);
+        let mut surface = progress.render_track(self.name.clone(), ProgressFormat::Radial);
+        if let Some(extra) = self.utility_classes.as_deref() {
+            append_class(&mut surface, extra);
+        }
+        surface
+    }
+}
+
 /// The logical or physical edge from which a sheet opens.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SheetEdge {
@@ -1859,10 +2245,9 @@ impl SheetEdge {
 /// A sheet with an independent application-owned open state.
 #[derive(Clone, Debug)]
 pub struct Sheet {
-    surface: Popup,
+    panel: Panel,
     edge: SheetEdge,
     overlay: bool,
-    overlay_closable: bool,
     utility_classes: Option<Cow<'static, str>>,
     header_classes: Option<Cow<'static, str>>,
     body_classes: Option<Cow<'static, str>>,
@@ -1878,10 +2263,9 @@ impl Sheet {
         edge: SheetEdge,
     ) -> Self {
         Self {
-            surface: Popup::new(name, label),
+            panel: Panel::new(name, label),
             edge,
             overlay: true,
-            overlay_closable: true,
             utility_classes: None,
             header_classes: None,
             body_classes: None,
@@ -1899,7 +2283,62 @@ impl Sheet {
     /// Control whether pressing the backdrop requests sheet dismissal.
     #[must_use]
     pub const fn with_overlay_closable(mut self, enabled: bool) -> Self {
-        self.overlay_closable = enabled;
+        self.panel.overlay_closable = enabled;
+        self
+    }
+
+    /// Alias for [`Self::with_overlay_closable`] controlling outside-click dismissal.
+    #[must_use]
+    pub const fn with_dismiss_on_outside_click(self, enabled: bool) -> Self {
+        self.with_overlay_closable(enabled)
+    }
+
+    /// Set the sheet width attribute via its underlying [`Panel`].
+    #[must_use]
+    pub fn with_width(mut self, width: impl Into<HtmlText>) -> Self {
+        self.panel = self.panel.with_width(width);
+        self
+    }
+
+    /// Set the sheet maximum width attribute via its underlying [`Panel`].
+    #[must_use]
+    pub fn with_max_width(mut self, max_width: impl Into<HtmlText>) -> Self {
+        self.panel = self.panel.with_max_width(max_width);
+        self
+    }
+
+    /// Set the sheet height attribute via its underlying [`Panel`].
+    #[must_use]
+    pub fn with_height(mut self, height: impl Into<HtmlText>) -> Self {
+        self.panel = self.panel.with_height(height);
+        self
+    }
+
+    /// Set the sheet maximum height attribute via its underlying [`Panel`].
+    #[must_use]
+    pub fn with_max_height(mut self, max_height: impl Into<HtmlText>) -> Self {
+        self.panel = self.panel.with_max_height(max_height);
+        self
+    }
+
+    /// Control whether the Escape key dismisses this sheet.
+    #[must_use]
+    pub const fn with_escape_dismiss(mut self, enabled: bool) -> Self {
+        self.panel.escape_dismiss = enabled;
+        self
+    }
+
+    /// Control whether opening this sheet requests initial focus.
+    #[must_use]
+    pub const fn with_auto_focus(mut self, enabled: bool) -> Self {
+        self.panel.auto_focus = enabled;
+        self
+    }
+
+    /// Set entrance and exit motion utility classes on the sheet surface.
+    #[must_use]
+    pub fn with_motion_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.panel = self.panel.with_motion_classes(classes);
         self
     }
 
@@ -1931,6 +2370,12 @@ impl Sheet {
         self
     }
 
+    /// Borrow the composed [`Panel`] state and layout settings.
+    #[must_use]
+    pub const fn panel(&self) -> &Panel {
+        &self.panel
+    }
+
     /// Update the edge used by this sheet.
     pub const fn set_edge(&mut self, edge: SheetEdge) {
         self.edge = edge;
@@ -1943,13 +2388,13 @@ impl Sheet {
 
     /// Update whether backdrop presses dismiss this sheet.
     pub const fn set_overlay_closable(&mut self, enabled: bool) {
-        self.overlay_closable = enabled;
+        self.panel.set_overlay_closable(enabled);
     }
 
     /// Return whether the sheet is open.
     #[must_use]
     pub const fn is_open(&self) -> bool {
-        self.surface.open
+        self.panel.is_open()
     }
 
     /// Return the configured placement edge.
@@ -1967,28 +2412,22 @@ impl Sheet {
     /// Return whether backdrop presses dismiss the sheet.
     #[must_use]
     pub const fn is_overlay_closable(&self) -> bool {
-        self.overlay_closable
+        self.panel.is_overlay_closable()
     }
 
     /// Mark the sheet visible.
     pub fn open(&mut self) -> bool {
-        self.surface.update(true)
+        self.panel.open()
     }
 
     /// Mark the sheet hidden.
     pub fn dismiss(&mut self) -> bool {
-        self.surface.update(false)
+        self.panel.dismiss()
     }
 
     /// Request closure according to the user's close reason and backdrop policy.
     pub fn close(&mut self, reason: CloseReason) -> bool {
-        if !self.surface.open {
-            return false;
-        }
-        if matches!(reason, CloseReason::Backdrop) && !self.overlay_closable {
-            return false;
-        }
-        self.surface.update(false)
+        self.panel.close(reason)
     }
 
     /// Render the active sheet with caller-provided content.
@@ -1999,12 +2438,12 @@ impl Sheet {
         } else {
             "sheet-no-overlay"
         };
-        let closable_class = if self.overlay_closable {
+        let closable_class = if self.panel.is_overlay_closable() {
             "sheet-overlay-closable"
         } else {
             "sheet-overlay-locked"
         };
-        let mut view = self.surface.render("Modal", "sheet", content)?;
+        let mut view = self.panel.render_surface("Modal", "sheet", content)?;
         append_class(&mut view, self.edge.class());
         append_class(&mut view, overlay_class);
         append_class(&mut view, closable_class);
@@ -2022,14 +2461,14 @@ impl Sheet {
         body: Html,
         footer: Option<Html>,
     ) -> Option<Html> {
-        if !self.surface.open {
+        if !self.panel.is_open() {
             return None;
         }
         let prefix = self
-            .surface
+            .panel
             .name
             .strip_suffix("-panel")
-            .unwrap_or(&self.surface.name);
+            .unwrap_or(&self.panel.name);
         let mut container = Html::view_element(
             "Stack",
             vec![
@@ -2149,6 +2588,16 @@ pub enum ShimmerDirection {
     Reverse,
 }
 
+/// Visual highlight variant for a shimmer sweep.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ShimmerVariant {
+    /// Default `gpui-kit` highlight sweep.
+    #[default]
+    GpuiKit,
+    /// Classic linear gradient shimmer highlight (`shimmer-gradient` class).
+    ClassicGradient,
+}
+
 /// Reusable timing and appearance configuration for one or more shimmer labels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShimmerStyle {
@@ -2156,6 +2605,7 @@ pub struct ShimmerStyle {
     color: ShimmerColor,
     spread: ShimmerSpread,
     direction: ShimmerDirection,
+    variant: ShimmerVariant,
     once: bool,
 }
 
@@ -2166,6 +2616,7 @@ impl Default for ShimmerStyle {
             color: ShimmerColor::Automatic,
             spread: ShimmerSpread::default(),
             direction: ShimmerDirection::Forward,
+            variant: ShimmerVariant::GpuiKit,
             once: false,
         }
     }
@@ -2206,6 +2657,13 @@ impl ShimmerStyle {
         self
     }
 
+    /// Set the visual highlight variant.
+    #[must_use]
+    pub const fn with_variant(mut self, variant: ShimmerVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
     /// Control whether the sweep plays once and stops instead of repeating.
     #[must_use]
     pub const fn with_once(mut self, once: bool) -> Self {
@@ -2235,6 +2693,12 @@ impl ShimmerStyle {
     #[must_use]
     pub const fn direction(self) -> ShimmerDirection {
         self.direction
+    }
+
+    /// Return the configured highlight variant.
+    #[must_use]
+    pub const fn variant(self) -> ShimmerVariant {
+        self.variant
     }
 
     /// Return whether playback stops after one sweep.
@@ -2303,6 +2767,13 @@ impl Shimmer {
     #[must_use]
     pub const fn with_direction(mut self, direction: ShimmerDirection) -> Self {
         self.style.direction = direction;
+        self
+    }
+
+    /// Set the visual highlight variant (`GpuiKit` or `ClassicGradient`).
+    #[must_use]
+    pub const fn with_variant(mut self, variant: ShimmerVariant) -> Self {
+        self.style.variant = variant;
         self
     }
 
@@ -2438,6 +2909,9 @@ impl Shimmer {
         let mut classes = format!(
             "shimmer {state_class} {color_class} {spread_class} {direction_class} {duration_class}"
         );
+        if matches!(self.style.variant, ShimmerVariant::ClassicGradient) {
+            classes.push_str(" shimmer-gradient");
+        }
         if !once_class.is_empty() {
             classes.push(' ');
             classes.push_str(&once_class);

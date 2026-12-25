@@ -554,10 +554,18 @@ impl Gallery {
         .render_frame(self.align_block_end.clone(), true);
 
         column(vec![
-            aligned_field("Inline start", start, "A leading search icon."),
-            aligned_field("Inline end", end, "A trailing icon with a masked input."),
-            aligned_field("Block start", block_start, "The header is inside the shared frame."),
-            aligned_field("Block end", block_end, "The unit sits below the single-line input."),
+            FormField::new("input-group-align-start-field", "Inline start")
+                .with_helper("A leading search icon.")
+                .render(start),
+            FormField::new("input-group-align-end-field", "Inline end")
+                .with_helper("A trailing icon with a masked input.")
+                .render(end),
+            FormField::new("input-group-align-block-start-field", "Block start")
+                .with_helper("The header is inside the shared frame.")
+                .render(block_start),
+            FormField::new("input-group-align-block-end-field", "Block end")
+                .with_helper("The unit sits below the single-line input.")
+                .render(block_end),
         ])
     }
 
@@ -1002,23 +1010,21 @@ impl Gallery {
             "/explorer-media/info.svg",
             16,
         )));
-        let email_group = InputGroup::new(
+        let email_header = foundation_ui_runtime::html! {
+            <Stack id="input-group-labeled-email-header" axis="horizontal" align="center" class="kit-ig-between">
+                <Text id="input-group-labeled-email-label" class="form-field-label">{"Email"}</Text>
+                {email_help}
+            </Stack>
+        };
+        let email_field = InputGroup::new(
             "input-group-labeled-email-group",
             input::<SERVER>("input-group-labeled-email", "Email", action)
                 .with_placeholder("you@example.com"),
         )
         .with_size(TextInputSize::Medium)
-        .with_utility_classes("kit-ig-frame")
+        .with_utility_classes("kit-ig-frame kit-ig-block-frame")
+        .with_block_start(email_header)
         .render_frame(self.labeled_email.clone(), true);
-        let email_field = foundation_ui_runtime::html! {
-            <Stack spacing="4" class="kit-ig-field-wrap">
-                <Stack axis="horizontal" align="center" spacing="6">
-                    <Text id="input-group-labeled-email-label" class="form-field-label">{"Email"}</Text>
-                    {email_help}
-                </Stack>
-                {email_group}
-            </Stack>
-        };
 
         column(vec![user_field, email_field])
     }
@@ -1055,16 +1061,23 @@ impl Gallery {
         }
         let copy = copy.render_with_content(copy_icon, true);
 
+        let footer = foundation_ui_runtime::html! {
+            <Stack id="input-group-actions-footer" axis="horizontal" align="center" class="kit-ig-between">
+                <Stack axis="horizontal" align="center" spacing="8">
+                    {clear}{reset}
+                </Stack>
+                {copy}
+            </Stack>
+        };
+
         let group = InputGroup::new(
             "input-group-actions-group",
             input::<SERVER>("input-group-actions-project", "Project name", action)
                 .with_placeholder("Enter a project name"),
         )
         .with_size(TextInputSize::Medium)
-        .with_utility_classes("kit-ig-frame")
-        .with_inline_end(clear)
-        .with_inline_end(reset)
-        .with_inline_end(copy)
+        .with_utility_classes("kit-ig-frame kit-ig-block-frame")
+        .with_block_end(footer)
         .render_frame(self.project_name.clone(), true);
 
         column(vec![group])
@@ -1243,18 +1256,18 @@ impl Gallery {
     }
 
     fn render_ta_variants<const SERVER: bool>(&self, action: &str) -> Html {
-        let plain = InputGroup::textarea(
-            "input-group-ta-plain-group",
-            textarea::<SERVER>("input-group-ta-plain", "Plain textarea", action)
-                .with_placeholder("Enter your text here...")
-                .with_rows(3),
-        )
-        .with_utility_classes("kit-ig-frame kit-ig-ta-frame")
-        .with_block_end(InputGroup::addon_text(
-            "input-group-ta-plain-footer",
-            "The text viewport owns wrapping and scrolling.",
-        ))
-        .render_frame(self.ta_plain.clone(), true);
+        let plain = FormField::new("input-group-ta-plain-field", "Without addons")
+            .with_helper("The text viewport owns wrapping and scrolling.")
+            .render(
+                InputGroup::textarea(
+                    "input-group-ta-plain-group",
+                    textarea::<SERVER>("input-group-ta-plain", "Plain textarea", action)
+                        .with_placeholder("Enter your text here...")
+                        .with_rows(3),
+                )
+                .with_utility_classes("kit-ig-frame kit-ig-ta-frame")
+                .render_frame(self.ta_plain.clone(), true),
+            );
 
         let header = InputGroup::textarea(
             "input-group-ta-header-group",
@@ -1276,6 +1289,7 @@ impl Gallery {
                 .with_placeholder("Enter your message")
                 .with_rows(3),
         )
+        .with_invalid(remaining < 0)
         .with_utility_classes("kit-ig-frame kit-ig-ta-frame")
         .with_block_end(InputGroup::addon_text(
             "input-group-ta-counter-footer",
@@ -1283,19 +1297,19 @@ impl Gallery {
         ))
         .render_frame(self.ta_counter.clone(), true);
 
-        let invalid = InputGroup::textarea(
-            "input-group-ta-invalid-group",
-            textarea::<SERVER>("input-group-ta-invalid", "Summary", action)
-                .with_placeholder("Write a short summary...")
-                .with_rows(3),
-        )
-        .with_invalid(self.ta_invalid.trim().is_empty())
-        .with_utility_classes("kit-ig-frame kit-ig-ta-frame")
-        .with_block_end(InputGroup::addon_text(
-            "input-group-ta-invalid-footer",
-            "Enter a summary to clear the error.",
-        ))
-        .render_frame(self.ta_invalid.clone(), true);
+        let invalid = FormField::new("input-group-ta-invalid-field", "Invalid")
+            .with_helper("Enter a summary to clear the error.")
+            .render(
+                InputGroup::textarea(
+                    "input-group-ta-invalid-group",
+                    textarea::<SERVER>("input-group-ta-invalid", "Summary", action)
+                        .with_placeholder("Write a short summary...")
+                        .with_rows(3),
+                )
+                .with_invalid(self.ta_invalid.trim().is_empty())
+                .with_utility_classes("kit-ig-frame kit-ig-ta-frame")
+                .render_frame(self.ta_invalid.clone(), true),
+            );
 
         let post_disabled = text_button::<SERVER>(
             "input-group-ta-disabled-post",
@@ -1305,22 +1319,19 @@ impl Gallery {
             action,
         )
         .render(false);
-        let disabled = InputGroup::textarea(
-            "input-group-ta-disabled-group",
-            Textarea::new("input-group-ta-disabled", "Disabled textarea")
-                .with_placeholder("This textarea is disabled.")
-                .with_rows(3),
-        )
-        .with_utility_classes("kit-ig-frame kit-ig-ta-frame")
-        .with_block_end(foundation_ui_runtime::html! {
-            <Stack spacing="6" class="kit-ig-block-col">
-                <Stack axis="horizontal" align="center" class="kit-ig-between">
-                    <Text id="input-group-ta-disabled-footer" class="kit-ig-caption">{"Text and addon actions are unavailable."}</Text>
-                    {post_disabled}
-                </Stack>
-            </Stack>
-        })
-        .render_frame("", false);
+        let disabled = FormField::new("input-group-ta-disabled-field", "Disabled")
+            .with_helper("Text and addon actions are unavailable.")
+            .render(
+                InputGroup::textarea(
+                    "input-group-ta-disabled-group",
+                    Textarea::new("input-group-ta-disabled", "Disabled textarea")
+                        .with_placeholder("This textarea is disabled.")
+                        .with_rows(3),
+                )
+                .with_utility_classes("kit-ig-frame kit-ig-ta-frame")
+                .with_block_end(post_disabled)
+                .render_frame("", false),
+            );
 
         column(vec![plain, header, counter, invalid, disabled])
     }
@@ -1730,18 +1741,6 @@ fn caret_trigger<const SERVER: bool>(id: &str, label: &str, value: &str, action:
     };
     text_button::<SERVER>(id, label, value, "kit-ig-menu-trigger", action)
         .render_with_content(face, true)
-}
-
-fn aligned_field(label: &str, group: Html, caption: &str) -> Html {
-    let label = label.to_owned();
-    let caption = caption.to_owned();
-    foundation_ui_runtime::html! {
-        <Stack spacing="6" class="kit-ig-field-wrap">
-            <Text class="kit-ig-sublabel">{label}</Text>
-            {group}
-            <Text class="kit-ig-caption">{caption}</Text>
-        </Stack>
-    }
 }
 
 fn column(items: Vec<Html>) -> Html {

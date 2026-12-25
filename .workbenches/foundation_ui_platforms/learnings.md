@@ -1,5 +1,14 @@
 # Findings
 
+## Wave 0, Wave 1, Font Pipeline, Native Notifications, Sidebar, and Continuous Integration Fixes on 25 December 2026 (22:26 +01:00)
+
+- **Sidebar theme class merge (`#3040`)**: Separate theme patch files such as `w0-e-sidebar.json` do not load at runtime until merged into `native-theme.json`. Merge patch classes directly into `native-theme.json` and remove the temporary patch directory before verification.
+- **Dual hover listener panic**: Attaching two `on_hover` listeners to one GPUI `div` panics during render (`77-attachment`). Combine hover state in a single listener inside `backends/foundation_ui_native/src/desktop/host/interactive.rs`.
+- **Stage canvas tint in migrated stories**: Migrated Kit stories (`79-dialog`, `85-popover`, `31-number-input`, `38-date-picker`, `28-input`) keep high Pixel Difference Percentage (`DiffPct`) when the outer stage background stays tinted instead of pure white `#FFFFFF`.
+- **Optional `gpui::PlatformTextSystem` (`#3026`)**: Keep platform text system hooks optional behind clean traits so deterministic headless tests run without system font side effects.
+- **Native operating system (`OS`) notifications (`#3006`)**: Keep `SystemOnly` permission and delivery behind injectable traits so unit tests verify all states without OS dialogs.
+- **Continuous Integration (`CI`) crate separation**: Moving browser-specific acceptance tests from `foundation_inspect` into `foundation_browser` removes circular or heavy browser dependencies during `foundation_inspect` CI runs.
+
 ## Monthly lines and areas on 21 December 2026
 
 The old gallery drew three weekdays for seven different metrics. The input file already contained the twelve months.

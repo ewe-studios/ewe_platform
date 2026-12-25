@@ -70,7 +70,9 @@ fn attachment_tile_renders_failed_retry_tooltip_and_custom_overlay() {
         .contains("att-retry-image"));
     let tooltip = find_by_id(&failed, "att-fail-tooltip").expect("Tooltip exists");
     assert_eq!(text_content(tooltip), Some("Network error"));
-    assert_eq!(attr(tooltip, "class"), Some("hover-tooltip att-tooltip"));
+    let tooltip_class = attr(tooltip, "class").expect("Tooltip class");
+    assert!(tooltip_class.contains("tooltip"));
+    assert!(tooltip_class.contains("desktop-overlay-trigger"));
 
     let overlay = Icon::new("att-custom-overlay", "").render("/media/play.svg");
     let custom = Attachment::tile("att-custom", "/media/photo.png")

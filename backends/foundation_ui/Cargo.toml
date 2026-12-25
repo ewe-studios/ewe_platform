@@ -12,6 +12,14 @@ description = "Shared user interface component rules and platform adapters."
 [features]
 default = []
 components = ["dep:foundation_ui_traits"]
+font = [
+  "dep:foundation_ui_wire",
+  "dep:skrifa",
+  "dep:unicode-properties",
+  "dep:unicode-segmentation",
+]
+woff = ["font", "dep:wuff"]
+woff-gate = ["font"]
 stories = [
   "components",
   "dep:chrono",
@@ -78,6 +86,10 @@ foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.8", defaul
 foundation_wasm_ui = { path = "../foundation_wasm_ui", version = "0.1.14", default-features = false, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+skrifa = { workspace = true, optional = true }
+unicode-properties = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true, optional = true }
+wuff = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_browser = { workspace = true, optional = true }

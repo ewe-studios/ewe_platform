@@ -242,6 +242,7 @@ zeroize = "1.9.2"
 derive_more = { version = ">=2.0", features = ["full"] }
 
 # Async stream combinators (bounded concurrency in the migration fleet runner).
+futures-channel = "0.3"
 futures-util = "0.3"
 
 # Classless Inter-Domain Routing (CIDR) networks and address membership. The
@@ -283,6 +284,12 @@ proc-macro2 = "1.0.107"
 # prettyplease 0.2.37 requires syn 2. See issue #2695.
 syn = "2.0.119"
 unic-langid = "0.9.6"
+# Font parsing, WOFF/WOFF2 decompression, and Unicode emoji/grapheme inspection.
+# skrifa 0.44 matches the version already resolved in Cargo.lock.
+skrifa = { version = "0.44", default-features = false, features = ["libm"] }
+wuff = "0.2.10"
+unicode-properties = { version = "0.1.3", default-features = false, features = ["emoji"] }
+unicode-segmentation = "1.12.0"
 toml_edit = { version = "0.22" }
 # Uniform resource locator (URL) parsing. The bootstrap payload of agent-rpc
 # checks that its address is an HTTP or HTTPS URL (spec 83 feature 03).

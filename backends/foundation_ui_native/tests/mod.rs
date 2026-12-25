@@ -15,6 +15,16 @@ mod desktop_checkbox_tests;
     any(target_os = "macos", target_os = "linux", target_os = "windows")
 ))]
 mod desktop_settings_forms_tests;
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_system_notifications_tests;
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_text_system_tests;
 
 #[cfg(feature = "tasks")]
 mod tasks;

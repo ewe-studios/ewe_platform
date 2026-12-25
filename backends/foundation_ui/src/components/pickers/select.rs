@@ -11,9 +11,9 @@ use core::num::NonZeroU32;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::sized_icon;
+use super::{sized_icon, DropdownMode, PickerPresentation};
 use crate::components::{
-    button::button_content_layout, overlays::Popover, Button, CancelButton, Radio,
+    button::button_content_layout, overlays::Popover, Button, CancelButton, Radio, TextInput,
 };
 
 /// Height scale for a select trigger button.
@@ -396,6 +396,7 @@ pub struct Select {
     clear_button: Option<SelectClearButton>,
     dismiss_button: Option<SelectDismissButton>,
     attach_state: bool,
+    presentation: PickerPresentation,
 }
 
 impl Select {
@@ -434,7 +435,27 @@ impl Select {
             clear_button: None,
             dismiss_button: None,
             attach_state: false,
+            presentation: PickerPresentation::BuiltIn,
         }
+    }
+
+    /// Select built-in popup rendering or native operating system picker binding.
+    #[must_use]
+    pub const fn with_presentation(mut self, presentation: PickerPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
+
+    /// Alias for [`Self::with_presentation`] using [`DropdownMode`].
+    #[must_use]
+    pub const fn with_mode(self, mode: DropdownMode) -> Self {
+        self.with_presentation(mode)
+    }
+
+    /// Return the configured select presentation mode.
+    #[must_use]
+    pub const fn presentation(&self) -> PickerPresentation {
+        self.presentation
     }
 
     /// Add one named option group to the select popup.
@@ -676,6 +697,10 @@ impl Select {
         if let Some(option) = selected_option {
             props.push(("value".into(), option.value.clone().into()));
         }
+        if matches!(self.presentation, PickerPresentation::Native) {
+            props.push(("class".into(), "native-picker native-dropdown".into()));
+            props.push(("presentation".into(), "native".into()));
+        }
         let mut control = Html::view_element("Select", props, false);
         control
             .children
@@ -819,16 +844,11 @@ impl Select {
     fn render_popup(&self, selected: Option<&str>, query: &str) -> Html {
         let mut popup_items = Vec::new();
         if self.searchable {
-            popup_items.push(Html::view_element(
-                "SearchInput",
-                vec![
-                    ("id".into(), format!("{}-query", self.name).into()),
-                    ("a11y_label".into(), self.placeholder.clone()),
-                    ("value".into(), HtmlText::from(query.to_owned())),
-                    ("ewe:on:change".into(), self.actions.query.clone().into()),
-                ],
-                false,
-            ));
+            popup_items.push(
+                TextInput::search(format!("{}-query", self.name), self.placeholder.clone())
+                    .with_change(self.actions.query.clone())
+                    .render(query.to_owned()),
+            );
         }
 
         let matches = self.render_matches(selected, query);
@@ -870,7 +890,7 @@ impl Select {
 
         let mut popup = Popover::new(format!("{}-menu", self.name), self.popup_label.clone())
             .with_anchor(format!("{}-trigger", self.name))
-            .with_utility_classes("dismiss-on-trigger");
+            .with_utility_classes("popup-dropdown dismiss-on-trigger");
         popup.open();
         popup.render(content).expect("The select menu is open")
     }

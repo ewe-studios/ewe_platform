@@ -16,6 +16,7 @@ use crate::{
             ColorPickerPanelConfig, ColorPickerSize, ColorPickerTab, ColorSelect,
             ColorSelectOptions, RgbColor,
         },
+        navigation::{Separator, SeparatorAxis},
         overlays::Popover,
         pickers::{Select, SelectActions, SelectOption, SelectSize, SelectState},
         visuals::Icon,
@@ -269,21 +270,26 @@ impl Gallery {
 
         let form = Form::new("form-sample")
             .with_columns(if self.multiple_columns { 2 } else { 1 })
+            .with_size(self.size.input_size())
             .with_utility_classes("kit-form-grid")
             .with_field(name_node)
             .with_field(email_node)
-            .with_full_width_field(bio_node)
+            .with_field(bio_node)
             .with_full_width_field(full_width_line)
-            .with_full_width_field(birthday_node)
+            .with_field(birthday_node)
             .with_field(newsletter_node)
             .with_field(color_node)
             .with_field(future_node)
             .render();
 
+        let divider = Separator::new("form-divider", SeparatorAxis::Horizontal, false)
+            .with_utility_classes("kit-form-divider")
+            .render(None);
+
         foundation_ui_runtime::html! {
             <Stack class="kit-form-page" spacing="0">
                 {toolbar}
-                <Stack class="kit-form-divider"/>
+                {divider}
                 {form}
             </Stack>
         }
@@ -365,6 +371,7 @@ impl Gallery {
         let email_node = email_field.render(email_input.render(self.email.clone()));
 
         let mut bio_input = Textarea::new("form-bio", "Bio")
+            .with_placeholder("Enter text here...")
             .with_auto_grow(5, 20)
             .with_size(self.size.input_size())
             .with_utility_classes("kit-form-bio")
@@ -596,7 +603,7 @@ impl Gallery {
         let size_cls = self.size.height_class();
         let mut opener = Button::new("form-birthday-open", label, action.to_owned())
             .with_value("birthday:toggle")
-            .with_utility_classes(format!("kit-form-picker-trigger {size_cls}"));
+            .with_utility_classes(format!("kit-form-picker-trigger {size_cls} center-face"));
         if SERVER {
             opener = opener.with_action_state();
         }
@@ -685,7 +692,15 @@ impl Gallery {
         let mut trigger = self
             .color
             .render_trigger("form-theme-color", action.to_owned(), &options);
-        sample_actions::add_classes(&mut trigger, &format!("kit-form-color-trigger {size_cls}"));
+        sample_actions::add_classes(&mut trigger, "kit-form-color-wrap");
+        if let Some(button) = trigger.children.first_mut() {
+            sample_actions::add_classes(button, &format!("kit-form-color-trigger {size_cls}"));
+        }
+        if let Some(face) = trigger.children.get_mut(1) {
+            if let Some(value_node) = face.children.get_mut(1) {
+                sample_actions::add_classes(value_node, "kit-form-color-value");
+            }
+        }
 
         let popup = (self.open_popup == Some(OpenPopup::Color)).then(|| {
             let palette_btn = make_button::<SERVER>(

@@ -1452,20 +1452,13 @@ impl ChartReplayState {
         label_id: impl Into<Cow<'static, str>>,
         label: HtmlText,
     ) -> Html {
-        let icon = Html::view_element(
-            "Image",
-            vec![
-                ("id".into(), icon_id.into().into()),
-                (
-                    "class".into(),
-                    "decorative-icon icon-tint chart-action-ink".into(),
-                ),
-                ("source".into(), icon_source.into()),
-                ("width".into(), "14".into()),
-                ("height".into(), "14".into()),
-            ],
-            false,
-        );
+        let mut icon = crate::components::visuals::Icon::new(icon_id, "")
+            .with_utility_classes("decorative-icon icon-tint chart-action-ink")
+            .render(icon_source);
+        icon.attributes.extend([
+            ("width".into(), "14".into()),
+            ("height".into(), "14".into()),
+        ]);
         let mut label_node = Html::view_element(
             "Text",
             vec![

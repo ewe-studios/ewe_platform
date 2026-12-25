@@ -11,7 +11,14 @@ use alloc::{
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{collections::text, visuals::Icon, Button};
+use super::{
+    collections::text,
+    navigation::{Separator, SeparatorAxis},
+    overlays::{Popover, Tooltip},
+    pickers::{DropdownMode, PickerPresentation},
+    visuals::Icon,
+    Button,
+};
 
 /// Placement of check marks inside rich menu rows.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -169,6 +176,34 @@ impl MenuCommand {
             utility_classes: None,
             rich: None,
         }
+    }
+
+    /// Create a checkbox menu item with an initial checked state.
+    #[must_use]
+    pub fn checkbox(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+        value: impl Into<Cow<'static, str>>,
+        checked: bool,
+    ) -> Self {
+        Self::new(name, label, action, value)
+            .with_checked(checked)
+            .with_utility_classes("menu-checkbox")
+    }
+
+    /// Create a radio menu item with an initial selected state.
+    #[must_use]
+    pub fn radio(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+        value: impl Into<Cow<'static, str>>,
+        selected: bool,
+    ) -> Self {
+        Self::new(name, label, action, value)
+            .with_checked(selected)
+            .with_utility_classes("menu-radio")
     }
 
     fn rich_mut(&mut self) -> &mut MenuCommandRich {
@@ -534,6 +569,32 @@ pub enum MenuEntry {
     Submenu(Menu, bool),
 }
 
+impl MenuEntry {
+    /// Create a checkbox menu entry with an initial checked state.
+    #[must_use]
+    pub fn checkbox(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+        value: impl Into<Cow<'static, str>>,
+        checked: bool,
+    ) -> Self {
+        Self::Command(MenuCommand::checkbox(name, label, action, value, checked))
+    }
+
+    /// Create a radio menu entry with an initial selected state.
+    #[must_use]
+    pub fn radio(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+        value: impl Into<Cow<'static, str>>,
+        selected: bool,
+    ) -> Self {
+        Self::Command(MenuCommand::radio(name, label, action, value, selected))
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 struct MenuOptions {
     trigger_selected: Option<bool>,
@@ -776,24 +837,23 @@ impl Menu {
                     }
                 }
                 MenuEntry::Separator => {
-                    if let Some(prefix) = sep_prefix {
+                    let id = if let Some(prefix) = sep_prefix {
                         let id = format!("{prefix}-{ordinal}");
                         ordinal += 1;
-                        Html::view_element(
-                            "Stack",
-                            vec![
-                                ("id".into(), id.into()),
-                                ("class".into(), "kit-menu-rule".into()),
-                            ],
-                            false,
-                        )
+                        id
                     } else {
-                        Html::view_element(
-                            "Stack",
-                            vec![("class".into(), "menu-separator".into())],
-                            false,
-                        )
-                    }
+                        let id = format!("{}-separator-{ordinal}", self.name);
+                        ordinal += 1;
+                        id
+                    };
+                    let class = if sep_prefix.is_some() {
+                        "kit-menu-rule"
+                    } else {
+                        "menu-separator"
+                    };
+                    Separator::new(id, SeparatorAxis::Horizontal, false)
+                        .with_utility_classes(class)
+                        .render(None)
                 }
                 MenuEntry::Label { id, text: label } => {
                     let mut container = Html::view_element(
@@ -828,35 +888,26 @@ impl Menu {
                 classes.push_str(extra);
             }
         }
-        if let Some(anchor) = opts.and_then(|o| o.popup_anchor.as_deref()) {
-            if !anchor.is_empty() {
-                classes.push_str(" popup-anchor-");
-                classes.push_str(anchor);
-            }
-        }
         let placement = opts.map_or("", |o| o.popup_placement.classes());
         if !placement.is_empty() {
             classes.push(' ');
             classes.push_str(placement);
         }
 
-        let mut attributes = Vec::new();
-        if let Some(id) = opts.and_then(|o| o.popup_id.as_ref()) {
-            attributes.push(("id".into(), id.clone().into()));
+        let popup_id: Cow<'static, str> = opts
+            .and_then(|o| o.popup_id.clone())
+            .unwrap_or_else(|| format!("{}-entries", self.name).into());
+        let mut popover =
+            Popover::new(popup_id, self.label.clone()).with_utility_classes(classes);
+        if let Some(anchor) = opts
+            .and_then(|o| o.popup_anchor.as_deref())
+            .filter(|anchor| !anchor.is_empty())
+        {
+            popover = popover.with_anchor(String::from(anchor));
         }
-        attributes.push(("class".into(), classes.into()));
-        if include_hidden {
-            attributes.push((
-                "hidden".into(),
-                if open { "false" } else { "true" }.into(),
-            ));
-        }
-        if let Some(spacing) = opts.and_then(|o| o.popup_spacing.as_ref()) {
-            attributes.push(("spacing".into(), spacing.clone().into()));
-        }
+        popover.open();
 
-        let mut popup = Html::view_element("Stack", attributes, false);
-        if let Some(scroll_id) = opts.and_then(|o| o.scroll_id.as_ref()) {
+        let body = if let Some(scroll_id) = opts.and_then(|o| o.scroll_id.as_ref()) {
             let mut list = Html::view_element(
                 "Stack",
                 vec![
@@ -880,7 +931,7 @@ impl Menu {
                 false,
             );
             scroll.children.push(list);
-            popup.children.push(scroll);
+            scroll
         } else if opts.is_some_and(|o| o.rich_items) {
             let mut list = Html::view_element(
                 "Stack",
@@ -891,9 +942,29 @@ impl Menu {
                 false,
             );
             list.children = rendered_entries;
-            popup.children.push(list);
+            list
         } else {
-            popup.children = rendered_entries;
+            let mut list = Html::view_element("Stack", Vec::new(), false);
+            list.children = rendered_entries;
+            list
+        };
+
+        let mut popup = popover.render(body).expect("Open menu popover");
+        if opts.and_then(|o| o.scroll_id.as_ref()).is_none()
+            && !opts.is_some_and(|o| o.rich_items)
+        {
+            if let Some(inner) = popup.children.pop() {
+                popup.children = inner.children;
+            }
+        }
+        if include_hidden {
+            popup.attributes.push((
+                "hidden".into(),
+                if open { "false" } else { "true" }.into(),
+            ));
+        }
+        if let Some(spacing) = opts.and_then(|o| o.popup_spacing.as_ref()) {
+            popup.attributes.push(("spacing".into(), spacing.clone().into()));
         }
         popup
     }
@@ -924,32 +995,18 @@ impl Menu {
                 .render(available),
         );
         if available {
-            let entries_id = format!("{}-entries", self.name);
-            let anchor_class = format!(
-                "menu-entries app-menu-popup popup-anchor-{}",
-                self.trigger.name()
-            );
-            let mut entries = Html::view_element(
-                "Stack",
-                vec![
-                    ("id".into(), entries_id.into()),
-                    ("class".into(), anchor_class.into()),
-                    (
-                        "hidden".into(),
-                        if expanded { "false" } else { "true" }.into(),
-                    ),
-                ],
-                false,
-            );
-            entries
-                .children
+            let mut sep_index = 0usize;
+            let mut body = Html::view_element("Stack", Vec::new(), false);
+            body.children
                 .extend(self.entries.iter().map(|entry| match entry {
                     MenuEntry::Command(command) => command.render(),
-                    MenuEntry::Separator => Html::view_element(
-                        "Stack",
-                        vec![("class".into(), "menu-separator".into())],
-                        false,
-                    ),
+                    MenuEntry::Separator => {
+                        let id = format!("{}-separator-{sep_index}", self.name);
+                        sep_index += 1;
+                        Separator::new(id, SeparatorAxis::Horizontal, false)
+                            .with_utility_classes("menu-separator")
+                            .render(None)
+                    }
                     MenuEntry::Label { id, text: label } => {
                         let mut container = Html::view_element(
                             "Stack",
@@ -970,6 +1027,18 @@ impl Menu {
                         menu.render_app_bar_submenu(*sub_open, bar_enabled)
                     }
                 }));
+            let mut popover = Popover::new(format!("{}-entries", self.name), self.label.clone())
+                .with_anchor(String::from(self.trigger.name()))
+                .with_utility_classes("menu-entries app-menu-popup");
+            popover.open();
+            let mut entries = popover.render(body).expect("Open app bar menu popover");
+            if let Some(inner) = entries.children.pop() {
+                entries.children = inner.children;
+            }
+            entries.attributes.push((
+                "hidden".into(),
+                if expanded { "false" } else { "true" }.into(),
+            ));
             view.children.push(entries);
         }
         view
@@ -997,32 +1066,18 @@ impl Menu {
                 .render(available),
         );
         if available {
-            let entries_id = format!("{}-entries", self.name);
-            let anchor_class = format!(
-                "menu-entries app-menu-subpopup popup-anchor-{}",
-                self.trigger.name()
-            );
-            let mut entries = Html::view_element(
-                "Stack",
-                vec![
-                    ("id".into(), entries_id.into()),
-                    ("class".into(), anchor_class.into()),
-                    (
-                        "hidden".into(),
-                        if expanded { "false" } else { "true" }.into(),
-                    ),
-                ],
-                false,
-            );
-            entries
-                .children
+            let mut sep_index = 0usize;
+            let mut body = Html::view_element("Stack", Vec::new(), false);
+            body.children
                 .extend(self.entries.iter().map(|entry| match entry {
                     MenuEntry::Command(command) => command.render(),
-                    MenuEntry::Separator => Html::view_element(
-                        "Stack",
-                        vec![("class".into(), "menu-separator".into())],
-                        false,
-                    ),
+                    MenuEntry::Separator => {
+                        let id = format!("{}-separator-{sep_index}", self.name);
+                        sep_index += 1;
+                        Separator::new(id, SeparatorAxis::Horizontal, false)
+                            .with_utility_classes("menu-separator")
+                            .render(None)
+                    }
                     MenuEntry::Label { id, text: label } => {
                         let mut container = Html::view_element(
                             "Stack",
@@ -1043,6 +1098,18 @@ impl Menu {
                         menu.render_app_bar_submenu(*sub_open, bar_enabled)
                     }
                 }));
+            let mut popover = Popover::new(format!("{}-entries", self.name), self.label.clone())
+                .with_anchor(String::from(self.trigger.name()))
+                .with_utility_classes("menu-entries app-menu-subpopup");
+            popover.open();
+            let mut entries = popover.render(body).expect("Open app bar submenu popover");
+            if let Some(inner) = entries.children.pop() {
+                entries.children = inner.children;
+            }
+            entries.attributes.push((
+                "hidden".into(),
+                if expanded { "false" } else { "true" }.into(),
+            ));
             view.children.push(entries);
         }
         view
@@ -1179,7 +1246,14 @@ pub struct DropdownButton {
     enabled: bool,
     utility_classes: Option<Cow<'static, str>>,
     joined: bool,
+    presentation: PickerPresentation,
 }
+
+/// Alias for [`DropdownButton`] using the custom built-in popup surface.
+pub type InBuiltDropdown = DropdownButton;
+
+/// Alias for [`DropdownButton`] targeting native operating system menus.
+pub type NativeDropdown = DropdownButton;
 
 impl DropdownButton {
     /// Set the split control name and its separately bound actions.
@@ -1194,7 +1268,39 @@ impl DropdownButton {
             enabled: true,
             utility_classes: None,
             joined: false,
+            presentation: PickerPresentation::BuiltIn,
         }
+    }
+
+    /// Create a split dropdown button explicitly configured for the built-in popup surface.
+    #[must_use]
+    pub fn in_built(name: impl Into<Cow<'static, str>>, primary: Button, menu: Menu) -> Self {
+        Self::new(name, primary, menu).with_presentation(PickerPresentation::BuiltIn)
+    }
+
+    /// Create a split dropdown button configured for native operating system menu binding.
+    #[must_use]
+    pub fn native(name: impl Into<Cow<'static, str>>, primary: Button, menu: Menu) -> Self {
+        Self::new(name, primary, menu).with_presentation(PickerPresentation::Native)
+    }
+
+    /// Select built-in popup rendering or native operating system menu binding.
+    #[must_use]
+    pub const fn with_presentation(mut self, presentation: PickerPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
+
+    /// Alias for [`Self::with_presentation`] using [`DropdownMode`].
+    #[must_use]
+    pub const fn with_mode(self, mode: DropdownMode) -> Self {
+        self.with_presentation(mode)
+    }
+
+    /// Return the configured dropdown presentation mode.
+    #[must_use]
+    pub const fn presentation(&self) -> PickerPresentation {
+        self.presentation
     }
 
     /// Set whether either part of the split button can activate.
@@ -1239,15 +1345,22 @@ impl DropdownButton {
     /// Render the primary action and the separately controlled menu.
     #[must_use]
     pub fn render(&self, open: bool) -> Html {
-        let class: Cow<'static, str> = match &self.utility_classes {
-            Some(extra) if !extra.is_empty() => format!("dropdown-button {extra}").into(),
-            _ => Cow::Borrowed("dropdown-button"),
-        };
+        let mut class = String::from("dropdown-button");
+        if matches!(self.presentation, PickerPresentation::Native) {
+            class.push_str(" native-dropdown");
+        }
+        if let Some(extra) = self.utility_classes.as_deref().filter(|s| !s.is_empty()) {
+            class.push(' ');
+            class.push_str(extra);
+        }
         let mut attributes = vec![
             ("id".into(), self.name.clone().into()),
             ("axis".into(), "horizontal".into()),
             ("class".into(), class.into()),
         ];
+        if matches!(self.presentation, PickerPresentation::Native) {
+            attributes.push(("presentation".into(), "native".into()));
+        }
         if self.joined {
             attributes.push(("spacing".into(), "0".into()));
             attributes.push(("align".into(), "center".into()));
@@ -1260,23 +1373,9 @@ impl DropdownButton {
             None => self.primary.render(self.enabled),
         };
         let primary = match &self.primary_tooltip {
-            Some((tip_id, tip_text)) => {
-                let mut tip = text(tip_text.clone());
-                tip.attributes.extend([
-                    ("id".into(), tip_id.clone().into()),
-                    ("class".into(), "hover-tooltip att-tooltip".into()),
-                ]);
-                let mut group = Html::view_element(
-                    "Stack",
-                    vec![
-                        ("class".into(), "hover-group".into()),
-                        ("spacing".into(), "0".into()),
-                    ],
-                    false,
-                );
-                group.children.extend([primary_button, tip]);
-                group
-            }
+            Some((tip_id, tip_text)) => Tooltip::new(tip_id.clone(), tip_text.clone())
+                .with_desktop_trigger()
+                .render(Some(primary_button)),
             None => primary_button,
         };
         let menu = if self.enabled {

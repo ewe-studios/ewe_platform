@@ -14,6 +14,10 @@ mod responsive_tabs;
 mod stream;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod style;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub mod system_notifications;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+mod text_system;
 mod view;
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
@@ -41,6 +45,21 @@ pub use host::{VisualAppearance, VisualDesktop, VisualDesktopOptions};
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use stream::DesktopStreams;
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub use system_notifications::{
+    NotificationAuthorization, NotificationDeliveryOutcome, PlatformNotificationBackend,
+    RecordingNotificationBackend, SystemNotificationBackend, SystemNotificationConfig,
+    SystemNotificationController, SystemNotificationError, SystemNotificationRequest,
+    SYSTEM_NOTIFICATION_BODY_CLASS, SYSTEM_NOTIFICATION_REQUEST_CLASS,
+    SYSTEM_NOTIFICATION_TITLE_CLASS,
+};
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub use text_system::{
+    desktop_application, desktop_platform_with_text_system, FoundationTextSystem,
+    FoundationTextSystemConfig, TextSystemPlatform,
+};
 
 use derive_more::{Display, Error};
 use foundation_ui_wire::{OwnedFrame, Platform, WireLimits};

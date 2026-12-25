@@ -364,25 +364,31 @@ impl Gallery {
 
         foundation_ui_runtime::html! {
             <Stack id="status-bar-gallery" class="kit-status-page" spacing="24">
-                <Stack id="status-bar-editor-section" class="kit-section" spacing="0">
-                    <Text id="status-bar-editor-heading" class="kit-alert-section-title">{"Editor"}</Text>
-                    <Text id="status-bar-editor-description" class="kit-alert-caption">{"Places repository state on the left and document state on the right."}</Text>
+                <Stack id="status-bar-editor-section" class="kit-section" spacing="12">
+                    <Stack spacing="2">
+                        <Text id="status-bar-editor-heading" class="kit-alert-section-title">{"Editor"}</Text>
+                        <Text id="status-bar-editor-description" class="kit-alert-caption">{"Places repository state on the left and document state on the right."}</Text>
+                    </Stack>
                     <Stack id="status-bar-editor-frame" class="kit-alert-frame" align="center">
                         <Stack class="kit-status-wrap">{editor_bar}</Stack>
                     </Stack>
                 </Stack>
 
-                <Stack id="status-bar-app-section" class="kit-section" spacing="0">
-                    <Text id="status-bar-app-heading" class="kit-alert-section-title">{"Application"}</Text>
-                    <Text id="status-bar-app-description" class="kit-alert-caption">{"Combines connectivity, progress, save state, and notifications."}</Text>
+                <Stack id="status-bar-app-section" class="kit-section" spacing="12">
+                    <Stack spacing="2">
+                        <Text id="status-bar-app-heading" class="kit-alert-section-title">{"Application"}</Text>
+                        <Text id="status-bar-app-description" class="kit-alert-caption">{"Combines connectivity, progress, save state, and notifications."}</Text>
+                    </Stack>
                     <Stack id="status-bar-app-frame" class="kit-alert-frame" align="center">
                         <Stack class="kit-status-wrap">{app_bar}</Stack>
                     </Stack>
                 </Stack>
 
-                <Stack id="status-bar-align-section" class="kit-section" spacing="0">
-                    <Text id="status-bar-align-heading" class="kit-alert-section-title">{"Alignment"}</Text>
-                    <Text id="status-bar-align-description" class="kit-alert-caption">{"Center content adapts when either side is empty or populated."}</Text>
+                <Stack id="status-bar-align-section" class="kit-section" spacing="12">
+                    <Stack spacing="2">
+                        <Text id="status-bar-align-heading" class="kit-alert-section-title">{"Alignment"}</Text>
+                        <Text id="status-bar-align-description" class="kit-alert-caption">{"Center content adapts when either side is empty or populated."}</Text>
+                    </Stack>
                     <Stack id="status-bar-align-frame" class="kit-alert-frame" align="center">
                         <Stack class="kit-status-wrap kit-status-align-stack" spacing="24">
                             {align_bars}

@@ -4,8 +4,10 @@ use super::{control, sample_actions, Html, Site, Tooltip};
 use crate::stories::explorer::document::{input_error, with_state};
 use crate::{
     components::{
-        messages::Clipboard, overlays::TooltipPlacement, Checkbox, CheckboxSize, Radio, Switch,
-        SwitchSize, Toggle,
+        messages::Clipboard,
+        overlays::TooltipPlacement,
+        visuals::Icon,
+        Checkbox, CheckboxSize, Radio, RadioSize, Switch, SwitchColor, SwitchSize, Toggle,
     },
     shared::ui_base::{CheckState, SwitchState},
 };
@@ -82,9 +84,10 @@ fn tip(
     let style = match id {
         "check-hint" | "radio-hint" => "kit-hint-option",
         "switch-hint" => "kit-hint-switch",
-        "copy-hint" => "kit-hint-button kit-hint-copy",
-        "custom-hint" => "kit-hint-button kit-hint-custom",
-        _ => "kit-hint-button",
+        "copy-hint" => "kit-hint-copy",
+        "custom-hint" => "kit-hint-custom",
+        "search-hint" => "kit-hint-button kit-hint-primary",
+        _ => "kit-hint-button kit-hint-outline",
     };
     let mut trigger = sample_actions::with_class(trigger, style);
     if matches!(
@@ -178,8 +181,9 @@ fn delay<const SERVER: bool>() -> Html {
 
 fn selection(state: &Examples, action: &str) -> (Html, Html, Html) {
     let checkbox = Checkbox::new("tooltip-checkbox", "Remember me", action.to_owned())
-        .with_size(CheckboxSize::Small)
+        .with_size(CheckboxSize::Medium)
         .with_visible_label()
+        .with_utility_classes("kit-checkbox")
         .render(
             if state.unchecked {
                 CheckState::Unchecked
@@ -206,6 +210,7 @@ fn selection(state: &Examples, action: &str) -> (Html, Html, Html) {
         "radio",
         action.to_owned(),
     )
+    .with_size(RadioSize::Small)
     .render(true, true);
     let choice = section(
         "tooltip-radio",
@@ -221,6 +226,7 @@ fn selection(state: &Examples, action: &str) -> (Html, Html, Html) {
     );
     let switch = Switch::new("tooltip-switch", "Switch", action.to_owned())
         .with_size(SwitchSize::Medium)
+        .with_color(SwitchColor::Neutral)
         .without_label()
         .render(SwitchState {
             checked: !state.off,
@@ -251,7 +257,9 @@ pub(super) fn render<const SERVER: bool>(state: &Examples) -> Html {
     let delays = delay::<SERVER>();
     let (check, choice, switch) = selection(state, &action);
     let toggle = |id: &'static str, label| {
-        Toggle::new(id, label, action.clone()).render(state.selected.contains(id), true)
+        Toggle::new(id, label, action.clone())
+            .with_utility_classes("kit-tooltip-toggle center-face")
+            .render(state.selected.contains(id), true)
     };
     let bold = tip(
         "bold-hint",
@@ -273,7 +281,18 @@ pub(super) fn render<const SERVER: bool>(state: &Examples) -> Html {
         "Describe text and icon-only toggles.",
         foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="8">{bold}{heart}</Stack>},
     );
-    let copy = Clipboard::new("tooltip-copy", "Copy", action).render("Hello, World!");
+    let mut copy_icon = Icon::new("tooltip-copy-icon", "")
+        .with_utility_classes("decorative-icon icon-tint clip-ink")
+        .render("/explorer-media/copy.svg");
+    copy_icon.attributes.extend([
+        ("width".into(), "14".into()),
+        ("height".into(), "14".into()),
+    ]);
+    let copy = Clipboard::new("tooltip-copy", "Copy", action).render_with_content(
+        "Hello, World!",
+        copy_icon,
+        "clip-action center-face kit-hint-copy",
+    );
     let clipboard = section(
         "tooltip-clipboard",
         "Clipboard",

@@ -4,7 +4,10 @@ use std::borrow::Cow;
 
 use foundation_context::Ctx;
 use crate::components::{
-    overlays::Notification, Button, CancelButton, Dialog, SheetTitle, TextInput,
+    menus::{Menu, MenuCommand, MenuEntry},
+    overlays::Notification,
+    visuals::Avatar,
+    Button, CancelButton, Dialog, SheetTitle, TextInput,
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
@@ -92,6 +95,18 @@ fn cancel_button<const SERVER: bool>(
     }
 }
 
+fn access_menu_entry<const SERVER: bool>(
+    id: &'static str,
+    label: Cow<'static, str>,
+) -> MenuEntry {
+    let mut cmd = MenuCommand::new(id, label, action::<SERVER>(), id)
+        .with_utility_classes("explorer-share-option");
+    if SERVER {
+        cmd = cmd.with_action_state();
+    }
+    MenuEntry::Command(cmd)
+}
+
 fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
     let title = foundation_i18n::text!(ctx, "Share a file");
     let access = with_class(
@@ -99,17 +114,15 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
         "explorer-share-access",
     );
     let choices = form.menu.then(|| {
-        let view = with_class(
-            button::<SERVER>(VIEW, Access::View.label(ctx)),
-            "explorer-share-option",
-        );
-        let edit = with_class(
-            button::<SERVER>(EDIT, Access::Edit.label(ctx)),
-            "explorer-share-option",
-        );
-        foundation_ui_runtime::html! {
-            <Stack id="dialog-share-choices" class="explorer-share-choices">{view}{edit}</Stack>
-        }
+        Menu::popup(
+            "dialog-share-choices",
+            vec![
+                access_menu_entry::<SERVER>(VIEW, Access::View.label(ctx)),
+                access_menu_entry::<SERVER>(EDIT, Access::Edit.label(ctx)),
+            ],
+        )
+        .with_popup_classes("explorer-share-choices")
+        .render_popup()
     });
     let note_label = foundation_i18n::text!(ctx, "Optional note");
     let note = TextInput::new(NOTE, note_label.clone())
@@ -151,12 +164,16 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
             </Stack>
         </Stack>
     };
+    let avatar = Avatar::new("dialog-share-avatar", "Maya Chen")
+        .with_initials("MC")
+        .with_utility_classes("explorer-share-avatar")
+        .render(None);
     let access_group = foundation_ui_runtime::html! {
         <Stack class="explorer-share-note-group" spacing="6">
             <Text class="explorer-share-name">People with access</Text>
             <Stack class="explorer-share-recipient-row" axis="horizontal" spacing="12">
                 <Stack axis="horizontal" spacing="10" align="center">
-                    <Text class="explorer-share-avatar">{"MC"}</Text>
+                    {avatar}
                     <Text id="dialog-share-recipient" class="explorer-share-name">{"Maya Chen"}</Text>
                 </Stack>
                 {access}

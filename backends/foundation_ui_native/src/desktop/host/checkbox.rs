@@ -1,6 +1,6 @@
 //! Paint themed checkbox marks with the host's registered image paths.
 use super::{style, DesktopNode, Surface};
-use gpui::{div, px, rgb, AnimationExt, Div, ParentElement, Styled};
+use gpui::{div, px, rgb, Div, ParentElement, Styled};
 
 pub(super) fn row(
     node: &DesktopNode,
@@ -35,12 +35,24 @@ pub(super) fn row(
         } else {
             rgb(if dark { 0x0017_1717 } else { 0x00ff_ffff })
         });
+    let key_base = node
+        .name()
+        .map_or_else(|| node.id().to_string(), str::to_owned);
+    let spring_control = surface.motion.tokens().spring_control;
     for (class, kind) in [
         ("checkbox-icon", super::CheckState::Checked),
         ("checkbox-mixed-icon", super::CheckState::Indeterminate),
     ] {
-        let opacity = if state == kind { 1_f32 } else { 0_f32 };
-        if reduced && opacity == 0. {
+        let target = if state == kind { 1_f32 } else { 0_f32 };
+        let alpha = if reduced {
+            target
+        } else {
+            surface
+                .motion
+                .spring(format!("kit-checkbox:{key_base}:{class}"), target, spring_control)
+                .clamp(0., 1.)
+        };
+        if alpha <= 0.001 {
             continue;
         }
         let Some(path) = style::value(node, &surface.utilities, class, dark)
@@ -52,17 +64,13 @@ pub(super) fn row(
             .external_path(path.to_string_lossy().into_owned())
             .size(px(side - 4.))
             .text_color(foreground);
-        let mark = div().absolute().top(px(1.)).left(px(1.)).child(glyph);
-        // Keep the outgoing path mounted until the host spring reaches zero.
-        square = if reduced {
-            square.child(mark)
-        } else {
-            let spring =
-                gpui::SpringAnimation::new(gpui::SpringConfig::new(900., 60., 1.)).to(opacity);
-            square.child(mark.with_spring(class, spring, |mark, alpha| {
-                mark.opacity(alpha.clamp(0., 1.))
-            }))
-        };
+        let mark = div()
+            .absolute()
+            .top(px(1.))
+            .left(px(1.))
+            .opacity(alpha)
+            .child(glyph);
+        square = square.child(mark);
     }
     let mut row = div()
         .flex()

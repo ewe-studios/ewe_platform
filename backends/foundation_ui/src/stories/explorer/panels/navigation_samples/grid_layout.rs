@@ -222,7 +222,7 @@ impl Gallery {
                 });
         let report = self.dashboard.layout_report();
         let dashboard = foundation_ui_runtime::html! {
-            <Stack class="kit-grid-section" spacing="8">
+            <Stack class="kit-grid-section" spacing="12">
                 <Stack spacing="2">
                     <Text id="grid-dash-heading" class="kit-grid-section-title">Dashboard</Text>
                     <Text id="grid-dash-description" class="kit-grid-section-desc">{"Drag a tile to move it and drag its corner to resize it. Click a tile, then use the arrow keys to move it and Shift with the arrow keys to resize it."}</Text>
@@ -245,7 +245,7 @@ impl Gallery {
                     render_handle_card("grid-handle-tile-", copy)
                 });
         let drag_handle = foundation_ui_runtime::html! {
-            <Stack class="kit-grid-section" spacing="8">
+            <Stack class="kit-grid-section" spacing="12">
                 <Stack spacing="2">
                     <Text id="grid-handle-heading" class="kit-grid-section-title">Drag Handle</Text>
                     <Text id="grid-handle-description" class="kit-grid-section-desc">{"Tiles move only by their header, leaving the body free for its own pointer interaction."}</Text>
@@ -269,25 +269,25 @@ impl Gallery {
         let vertical = button::<SERVER>("GridLayout", "mode-vertical", "Vertical")
             .with_selected(mode == GridCompact::Vertical)
             .with_utility_classes(if mode == GridCompact::Vertical {
-                "kit-grid-seg kit-grid-seg-start kit-grid-seg-active"
+                "kit-grid-seg joined-left selected-face kit-grid-seg-active"
             } else {
-                "kit-grid-seg kit-grid-seg-start"
+                "kit-grid-seg joined-left selected-face"
             })
             .render(true);
         let horizontal = button::<SERVER>("GridLayout", "mode-horizontal", "Horizontal")
             .with_selected(mode == GridCompact::Horizontal)
             .with_utility_classes(if mode == GridCompact::Horizontal {
-                "kit-grid-seg kit-grid-seg-mid kit-grid-seg-active"
+                "kit-grid-seg joined-center selected-face kit-grid-seg-active"
             } else {
-                "kit-grid-seg kit-grid-seg-mid"
+                "kit-grid-seg joined-center selected-face"
             })
             .render(true);
         let free = button::<SERVER>("GridLayout", "mode-free", "Free")
             .with_selected(mode == GridCompact::Free)
             .with_utility_classes(if mode == GridCompact::Free {
-                "kit-grid-seg kit-grid-seg-end kit-grid-seg-active"
+                "kit-grid-seg joined-right selected-face kit-grid-seg-active"
             } else {
-                "kit-grid-seg kit-grid-seg-end"
+                "kit-grid-seg joined-right selected-face"
             })
             .render(true);
         let segmented = foundation_ui_runtime::html! {
@@ -326,9 +326,8 @@ fn render_dashboard_card(prefix: &str, copy: &CardCopy) -> Html {
     let value_id = format!("{prefix}{}-value", copy.id);
     let detail_id = format!("{prefix}{}-detail", copy.id);
     foundation_ui_runtime::html! {
-        <Stack class="kit-grid-card" spacing="0">
+        <Stack class="kit-grid-card" spacing="8">
             <Text id={title_id} class="kit-grid-card-title">{copy.title}</Text>
-            <Stack class="kit-grid-card-spacer"/>
             <Stack spacing="4">
                 <Text id={value_id} class="kit-grid-card-value">{copy.value}</Text>
                 <Text id={detail_id} class="kit-grid-card-detail">{copy.detail}</Text>
@@ -360,14 +359,24 @@ fn render_handle_card(prefix: &str, copy: &CardCopy) -> Html {
 fn switch<const SERVER: bool>(name: &'static str, label: &'static str, checked: bool) -> Html {
     let control = Switch::new(name, label, gesture_action::<SERVER>())
         .with_size(SwitchSize::Medium)
-        .with_color(SwitchColor::Neutral);
+        .with_color(SwitchColor::Neutral)
+        .without_label();
     let control = if SERVER {
         control.with_action_state()
     } else {
         control
     };
-    control.render(SwitchState {
-        checked,
-        enabled: true,
-    })
+    let toggle = super::sample_actions::with_class(
+        control.render(SwitchState {
+            checked,
+            enabled: true,
+        }),
+        "kit-grid-switch",
+    );
+    foundation_ui_runtime::html! {
+        <Stack axis="horizontal" align="center" spacing="8">
+            {toggle}
+            <Text class="kit-grid-switch-label">{label}</Text>
+        </Stack>
+    }
 }

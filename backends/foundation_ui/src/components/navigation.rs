@@ -31,7 +31,11 @@ use core::{
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{visuals::Icon, Button, Slider, Tab};
+use super::{
+    overlays::{Popover, Tooltip},
+    visuals::Icon,
+    Button, Slider, Tab,
+};
 use crate::shared::{
     layout::{
         GRID_CANVAS_CLASS, GRID_CELL_DROP_CLASS, GRID_TILE_CLASS, GRID_TILE_DRAG_CLASS,
@@ -212,19 +216,11 @@ impl Collapsible {
             .attributes
             .push(("expanded".into(), if open { "true" } else { "false" }.into()));
         if let Some(tooltip) = &self.trigger_tooltip {
-            let mut tip = Html::view_element(
-                "Text",
-                vec![("class".into(), "hover-tooltip att-tooltip".into())],
-                false,
-            );
-            tip.children.push(Html {
-                text: Some(tooltip.clone()),
-                ..Html::new()
-            });
-            let mut group =
-                Html::view_element("Stack", vec![("class".into(), "hover-group".into())], false);
-            group.children.extend([control, tip]);
-            group
+            let mut tip_id = String::from(self.trigger.name());
+            tip_id.push_str("-tooltip");
+            Tooltip::new(tip_id, tooltip.clone())
+                .with_desktop_trigger()
+                .render(Some(control))
         } else {
             control
         }
@@ -275,7 +271,11 @@ impl Collapsible {
             if open {
                 target.children.extend(content);
             } else if self.retain_closed {
-                let mut panel = node("Stack", self.panel.clone(), "collapsible-content");
+                let mut panel = node(
+                    "Stack",
+                    self.panel.clone(),
+                    "collapsible-content accordion-slide accordion-closed",
+                );
                 panel.attributes.push(("hidden".into(), "true".into()));
                 panel.children.extend(content);
                 target.children.push(panel);
@@ -344,7 +344,11 @@ impl Collapsible {
         if open {
             card.children.extend(content);
         } else if self.retain_closed {
-            let mut panel = node("Stack", self.panel.clone(), "collapsible-content");
+            let mut panel = node(
+                "Stack",
+                self.panel.clone(),
+                "collapsible-content accordion-slide accordion-closed",
+            );
             panel.attributes.push(("hidden".into(), "true".into()));
             panel.children.extend(content);
             card.children.push(panel);
@@ -390,7 +394,12 @@ impl Collapsible {
                 .render(enabled && !self.disabled),
         );
         if open || self.retain_closed {
-            let mut panel = node("Stack", self.panel.clone(), "collapsible-content");
+            let classes = if open {
+                "collapsible-content accordion-slide accordion-open"
+            } else {
+                "collapsible-content accordion-slide accordion-closed"
+            };
+            let mut panel = node("Stack", self.panel.clone(), classes);
             panel
                 .attributes
                 .push(("hidden".into(), if open { "false" } else { "true" }.into()));
@@ -768,13 +777,17 @@ impl Accordion {
         }
 
         let mut rows = Vec::new();
-        for item in items {
+        for (index, item) in items.iter().enumerate() {
             if !rows.is_empty() {
-                rows.push(Html::view_element(
-                    "Stack",
-                    vec![("class".into(), "accordion-divider".into())],
-                    false,
-                ));
+                rows.push(
+                    Separator::new(
+                        alloc::format!("{}-divider-{index}", self.name),
+                        SeparatorAxis::Horizontal,
+                        false,
+                    )
+                    .with_utility_classes("accordion-divider")
+                    .render(None),
+                );
             }
             let open = self.open.contains(&item.key);
             let enabled = item.enabled && !self.disabled;
@@ -2765,12 +2778,8 @@ impl Tabs {
         let mut view =
             self.render_responsive(tabs, narrow_limit.min(tabs.len().saturating_sub(1)), more);
         if !tabs.is_empty() {
-            let mut menu = Html::view_element(
-                "Stack",
-                vec![("class".into(), "menu-entries".into())],
-                false,
-            );
-            menu.children.extend(tabs.iter().map(|tab| {
+            let mut body = Html::view_element("Stack", Vec::new(), false);
+            body.children.extend(tabs.iter().map(|tab| {
                 tab.control.menu_choice(
                     alloc::format!("{prefix}{}", tab.key),
                     tab.key.clone(),
@@ -2778,7 +2787,16 @@ impl Tabs {
                     tab.enabled,
                 )
             }));
-            view.children.push(menu);
+            let mut popover =
+                Popover::new(alloc::format!("{}-menu", self.name), "Tabs")
+                    .with_utility_classes("menu-entries");
+            popover.open();
+            if let Some(mut menu) = popover.render(body) {
+                if let Some(inner) = menu.children.pop() {
+                    menu.children = inner.children;
+                }
+                view.children.push(menu);
+            }
         }
         view
     }
@@ -3118,6 +3136,51 @@ impl RememberedView {
         let mut view = node("Stack", self.0.clone(), REMEMBERED_VIEW_CLASS);
         view.children.push(content);
         view
+    }
+}
+
+/// A named title bar heading rendered as a `NavigationTitle` wire element.
+#[derive(Clone, Debug)]
+pub struct NavigationTitle {
+    name: Cow<'static, str>,
+    title: HtmlText,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl NavigationTitle {
+    /// Set the heading identifier and visible title text.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, title: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            title: title.into(),
+            utility_classes: None,
+        }
+    }
+
+    /// Add caller-owned utility classes to the heading.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Render the `NavigationTitle` element with its title text.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut attributes = vec![("id".into(), self.name.clone().into())];
+        if let Some(classes) = self
+            .utility_classes
+            .as_ref()
+            .filter(|classes| !classes.is_empty())
+        {
+            attributes.push(("class".into(), classes.clone().into()));
+        }
+        let mut node = Html::view_element("NavigationTitle", attributes, false);
+        let mut text = Html::new();
+        text.text = Some(self.title.clone());
+        node.children.push(text);
+        node
     }
 }
 

@@ -342,7 +342,7 @@ pub(super) fn marker<'a>(
         .into_any_element()
 }
 
-fn spinner_dots(view: Stateful<Div>, extent: f32, color: Rgba, phase: usize) -> Stateful<Div> {
+fn spinner_dots(view: Stateful<Div>, extent: f32, color: Rgba, phase: f32) -> Stateful<Div> {
     const DOTS: [(f32, f32); 8] = [
         (0.5, 0.125),
         (0.765, 0.235),
@@ -354,13 +354,14 @@ fn spinner_dots(view: Stateful<Div>, extent: f32, color: Rgba, phase: usize) -> 
         (0.235, 0.235),
     ];
     let radius = extent / 8.;
+    let count = 8.0_f32;
     view.children(DOTS.into_iter().enumerate().map(|(index, (x, y))| {
-        let fade = (phase + DOTS.len() - index) % DOTS.len();
         #[expect(
             clippy::cast_precision_loss,
-            reason = "The fade index is bounded by the fixed dot count"
+            reason = "The dot index is bounded by the fixed dot count"
         )]
-        let opacity = 1. - fade as f32 * 0.10;
+        let distance = (phase - index as f32).rem_euclid(count);
+        let opacity = (1.0 - distance * 0.10).clamp(0.2, 1.0);
         div()
             .absolute()
             .left(px(x * extent - radius))
@@ -390,22 +391,14 @@ pub(super) fn spinner(
         .size(px(extent))
         .flex_none();
     if reduced {
-        return spinner_dots(base, extent, color, 0).into_any_element();
+        return spinner_dots(base, extent, color, 0.0).into_any_element();
     }
     base.with_animation(
         ("foundation-spinner", node.id() as usize),
         Animation::new(Duration::from_millis(800))
             .repeat()
-            .with_steps(8),
-        move |view, progress| {
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "The animation progress is nonnegative and maps to a fixed set of dots"
-            )]
-            let phase = (progress * 8.0) as usize;
-            spinner_dots(view, extent, color, phase)
-        },
+            .with_easing(gpui::ease_in_out),
+        move |view, progress| spinner_dots(view, extent, color, progress * 8.0),
     )
     .into_any_element()
 }
@@ -427,6 +420,8 @@ pub(super) fn shimmer(
         return view.into_any_element();
     }
     let prop = |key| style::value(node, utilities, key, dark);
+    let gradient_variant = has_class(node, "shimmer-gradient");
+    let default_duration_ms = if gradient_variant { 950 } else { 2000 };
     let reverse = (direction == DesktopDirection::RightToLeft)
         != (has_class(node, "shimmer-reverse") || prop("shimmer-direction") == Some("reverse"));
     let duration_ms = node
@@ -435,7 +430,7 @@ pub(super) fn shimmer(
         .find_map(|token| token.strip_prefix("shimmer-duration-ms-")?.parse::<u64>().ok())
         .or_else(|| prop("shimmer-duration-ms").and_then(|s| s.parse::<u64>().ok()))
         .filter(|ms| *ms > 0)
-        .unwrap_or(950);
+        .unwrap_or(default_duration_ms);
     let spread_px = node
         .classes()
         .split_ascii_whitespace()
@@ -474,15 +469,11 @@ pub(super) fn shimmer(
     if !once {
         anim = anim.repeat();
     }
-    let band = div()
-        .absolute()
-        .top_0()
-        .h_full()
-        .bg(linear_gradient(
-            90.,
-            linear_color_stop(color.alpha(0.), 0.),
-            linear_color_stop(color.alpha(0.45), 1.),
-        ));
+    let band = div().absolute().top_0().h_full().bg(linear_gradient(
+        90.,
+        linear_color_stop(color.alpha(0.), 0.),
+        linear_color_stop(color.alpha(if gradient_variant { 0.45 } else { 0.35 }), 1.),
+    ));
     let band = if let Some(half_px) = spread_px {
         band.w(px(half_px * 2.0))
     } else {

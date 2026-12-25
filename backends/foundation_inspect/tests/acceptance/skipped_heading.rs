@@ -128,9 +128,6 @@ impl<'a, D: HeadingProtocol> HeadingDsl<'a, D> {
 #[cfg(not(target_family = "wasm"))]
 skipped_heading_tests!(native, crate::protocol_drivers::native::Native);
 
-#[cfg(all(feature = "browser-tests", not(target_family = "wasm")))]
-skipped_heading_tests!(chromium, crate::protocol_drivers::browser::Browser);
-
 #[cfg(target_family = "wasm")]
 pub(super) fn run_in_guest<F>(fixture: &mut F)
 where

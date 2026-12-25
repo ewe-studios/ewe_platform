@@ -144,9 +144,15 @@ impl Gallery {
                 format!("menu-{parent}"),
                 placement,
                 match kind {
-                    "kit-menu-edit-panel" => "kit-menu-popup menu-root kit-menu-edit-panel",
-                    "kit-menu-danger-panel" => "kit-menu-popup menu-root kit-menu-danger-panel",
-                    "kit-menu-list" => "kit-menu-popup menu-root kit-menu-list",
+                    "kit-menu-edit-panel" => {
+                        "kit-menu-popup menu-root kit-menu-edit-panel popup-dropdown popup-gap-4"
+                    }
+                    "kit-menu-danger-panel" => {
+                        "kit-menu-popup menu-root kit-menu-danger-panel popup-dropdown popup-gap-4"
+                    }
+                    "kit-menu-list" => {
+                        "kit-menu-popup menu-root kit-menu-list popup-dropdown popup-gap-4"
+                    }
                     _ => "kit-menu-popup menu-root kit-menu-context-panel",
                 },
             )
@@ -207,7 +213,9 @@ impl Row {
             command = command.with_action_state();
         }
         if matches!(self.key.as_str(), "check-side" | "custom-checked") {
-            command = command.with_checked(true);
+            command = command
+                .with_checked(true)
+                .with_utility_classes("menu-checkbox");
         }
         if let Some((asset, size)) = self.icon(parent) {
             command = command.with_icon(format!("/explorer-media/{asset}.svg"), size);

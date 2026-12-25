@@ -12,7 +12,7 @@ use alloc::{
 use core::num::NonZeroU32;
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::super::{overlays::Popover, visuals::Icon, Button, Slider, TextInput};
+use super::super::{overlays::Popover, visuals::Icon, Button, Slider, Tab, TextInput};
 
 const KIT_FEATURED_SWATCHES: [ColorSwatch; 12] = [
     ColorSwatch::themed(RgbColor::new(0x00dc_2626), RgbColor::new(0x00f8_7171)),
@@ -1144,23 +1144,21 @@ pub(super) fn render_color_panel(
     let palette_tab = config
         .palette_tab
         .clone()
+        .with_selected(tab == ColorPickerTab::Palette)
         .with_utility_classes(tab_classes(tab == ColorPickerTab::Palette))
         .render(true);
     let hsla_tab = config
         .hsla_tab
         .clone()
+        .with_selected(tab == ColorPickerTab::Hsla)
         .with_utility_classes(tab_classes(tab == ColorPickerTab::Hsla))
         .render(true);
-    let mut tabs = Html::view_element(
-        "Stack",
-        vec![
-            ("axis".into(), "horizontal".into()),
-            ("spacing".into(), "0".into()),
-            ("class".into(), "picker-tabs".into()),
-        ],
-        false,
+    let tabs = Tab::render_strip(
+        format!("{}-tabs", config.prefix),
+        "picker-tabs",
+        "0",
+        vec![palette_tab, hsla_tab],
     );
-    tabs.children.extend([palette_tab, hsla_tab]);
 
     let body = match tab {
         ColorPickerTab::Palette => {

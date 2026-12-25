@@ -8,7 +8,8 @@ use crate::components::{
     collections::{
         PaginationCommandResult, PaginationOptions, PaginationSize, PaginationWindow,
     },
-    Radio,
+    menus::{Menu as DropdownMenu, MenuCommand, MenuEntry, MenuPopupPlacement},
+    overlays::{Popover, PopoverPlacement},
 };
 
 const GROUPS: [(&str, &str, usize); 4] = [
@@ -119,25 +120,35 @@ impl Pages {
 
     pub(super) fn render<const SERVER: bool>(&self) -> Html {
         let active_size = SIZES[self.size].1;
-        let size = Button::new(
+        let size_trigger = Button::new(
             "pagination-size",
             format!("Size: {}", active_size.label()),
             row_action::<SERVER>(),
         )
         .with_value("pagination-size")
-        .with_utility_classes("input-gallery-size")
-        .render(true);
-        let choices = (self.menu == Some(Menu::Sizes)).then(|| {
-            let options = SIZES
-                .iter()
-                .enumerate()
-                .map(|(index, (id, size))| {
-                    Radio::new(*id, size.label(), *id, row_action::<SERVER>())
-                        .render(index == self.size, true)
-                })
-                .collect::<Vec<_>>();
-            foundation_ui_runtime::html! {<Stack>{options}</Stack>}
-        });
+        .with_utility_classes("kit-alert-trigger");
+        let size_entries = SIZES
+            .iter()
+            .enumerate()
+            .map(|(index, (id, size))| {
+                MenuEntry::Command(
+                    MenuCommand::new(*id, size.label(), row_action::<SERVER>(), *id)
+                        .with_checked(index == self.size)
+                        .with_utility_classes("kit-alert-choice"),
+                )
+            })
+            .collect();
+        let size_menu = DropdownMenu::new(
+            "pagination-size-menu",
+            "Size",
+            size_trigger,
+            size_entries,
+        )
+        .with_popup_id("pagination-size-choices")
+        .with_popup_anchor("pagination-size")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(self.menu == Some(Menu::Sizes));
         let groups = GROUPS
             .iter()
             .enumerate()
@@ -150,13 +161,27 @@ impl Pages {
                     enabled: prefix != "pagination-locked",
                     ..PaginationOptions::default()
                 };
-                let row = pager.render_controls(prefix, row_action::<SERVER>(), &options);
+                let mut row = pager.render_controls(prefix, row_action::<SERVER>(), &options);
+                mark_selected_page_faces(&mut row);
                 let summary = format!("Page {} of {total}", pager.current_page());
                 let id = format!("{prefix}-current");
                 let gap = match self.menu {
-                    Some(Menu::Gap(row_index, start, end)) if row_index == i => Some(
-                        Pagination::render_gap_menu(prefix, start..end, row_action::<SERVER>()),
-                    ),
+                    Some(Menu::Gap(row_index, start, end)) if row_index == i => {
+                        let gap_scroll = Pagination::render_gap_menu(
+                            prefix,
+                            start..end,
+                            row_action::<SERVER>(),
+                        );
+                        let mut popover = Popover::new(
+                            format!("{prefix}-gap-menu"),
+                            "More pages",
+                        )
+                        .with_anchor(format!("{prefix}-ellipsis-{start}-{end}"))
+                        .with_placement(PopoverPlacement::BottomLeft)
+                        .with_utility_classes("popup-dropdown popup-gap-4");
+                        let _ = popover.open();
+                        popover.render(gap_scroll)
+                    }
                     _ => None,
                 };
                 let body = foundation_ui_runtime::html! {
@@ -176,11 +201,29 @@ impl Pages {
             .collect::<Vec<_>>();
         let changes = format!("Page changes: {}", self.changes);
         foundation_ui_runtime::html! {
-            <Stack spacing="24">
-                <Stack class="input-gallery-toolbar" align="end">{size}{choices}</Stack>
-                <Stack spacing="48">{groups}</Stack>
+            <Stack spacing="16">
+                <Stack class="input-gallery-toolbar" align="end">{size_menu}</Stack>
+                <Stack spacing="24">{groups}</Stack>
                 <Text id="pagination-changes" class="input-gallery-status">{changes}</Text>
             </Stack>
         }
+    }
+}
+
+fn mark_selected_page_faces(node: &mut Html) {
+    if let Some((_, classes)) = node
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        if classes
+            .split_ascii_whitespace()
+            .any(|class| class == "input-gallery-current")
+        {
+            *classes = format!("{classes} selected-face").into();
+        }
+    }
+    for child in &mut node.children {
+        mark_selected_page_faces(child);
     }
 }

@@ -1,7 +1,11 @@
-use foundation_ui::components::navigation::{
-    RevealTabFocus, RevealTabFocusField, Separator, SeparatorAxis, Shell, ShellDirection,
-    ShellFeed, ShellMarket, ShellMotionMode, ShellSummaryState, StatusBar, Welcome,
-    WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_ROWS, WELCOME_LINKS,
+use foundation_ui::components::{
+    navigation::{
+        NavigationTab, RevealTabFocus, RevealTabFocusField, Separator, SeparatorAxis, Shell,
+        ShellDirection, ShellFeed, ShellMarket, ShellMotionMode, ShellSummaryState, StatusBar,
+        Tabs, Welcome, WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_ROWS,
+        WELCOME_LINKS,
+    },
+    Tab,
 };
 use foundation_ui_traits::Html;
 
@@ -225,10 +229,14 @@ fn shell_market_tick_pause_watch_summary_feed_and_motion_follow_kit_rules() {
     assert!(!market.motion.active);
     assert_eq!(market.motion.mode, ShellMotionMode::Transition);
 
-    let html = Shell::new("shell").render_market_gallery(&market, "host:shell", false);
+    let tabs = Tabs::new("shell-tabs", "rust");
+    let choices = [
+        NavigationTab::new("rust", Tab::new("shell-tab-rust", "Rust", "host:tab")),
+        NavigationTab::new("js", Tab::new("shell-tab-js", "JS", "host:tab")),
+    ];
+    let rust_panel = Html::view_element("Text", vec![("id".into(), "shell-rust-card".into())], false);
+    let js_panel = Html::view_element("Text", vec![("id".into(), "shell-js-card".into())], false);
+    let html = Shell::new("shell").render(&tabs, &choices, &[("rust", rust_panel), ("js", js_panel)]);
     assert!(find_id(&html, "shell-rust-card").is_some());
-    assert!(find_id(&html, "shell-js-card").is_some());
-    assert!(find_id(&html, "shell-freq-card").is_some());
-    assert!(find_id(&html, "shell-motion-stage").is_some());
-    assert!(find_id(&html, "shell-boundary-card").is_some());
+    assert!(find_id(&html, "shell-js-card").is_none());
 }

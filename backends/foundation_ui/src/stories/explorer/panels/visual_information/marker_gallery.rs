@@ -551,10 +551,10 @@ fn section(
     let description = description.to_owned();
     let spacing = spacing.to_owned();
     foundation_ui_runtime::html! {
-        <Stack id={id.to_owned()} class="kit-section" spacing="0">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame" align="center">
+        <Stack id={id.to_owned()} class="kit-marker-section" spacing="0">
+            <Text id={heading} class="kit-marker-heading">{title}</Text>
+            <Text id={caption} class="kit-marker-caption">{description}</Text>
+            <Stack id={frame} class="kit-marker-frame" align="center">
                 <Stack id={column} class="kit-marker-column" spacing={spacing}>
                     {rows}
                 </Stack>

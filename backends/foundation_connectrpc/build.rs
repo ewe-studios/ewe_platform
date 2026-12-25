@@ -17,7 +17,8 @@ const PROTO: &str = "ewe/durable/v1/durable.proto";
 
 fn main() {
     emit_cranelift_cfg();
-    let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
+    let manifest_raw = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
+    let manifest = strip_unc_prefix(&manifest_raw);
     let root = format!("{manifest}/proto");
     let file = format!("{root}/{PROTO}");
 
@@ -85,16 +86,35 @@ fn emit_cranelift_cfg() {
     }
 }
 
+/// Strip the Windows verbatim path prefix so `protoc` accepts the path.
+fn strip_unc_prefix(path: &str) -> std::borrow::Cow<'_, str> {
+    if cfg!(windows) {
+        if let Some(network) = path.strip_prefix(r"\\?\UNC\") {
+            return std::borrow::Cow::Owned(format!(r"\\{network}"));
+        }
+        if let Some(disk) = path
+            .strip_prefix(r"\\?\")
+            .filter(|disk| disk.as_bytes().get(1..3) == Some(br":\"))
+        {
+            return std::borrow::Cow::Borrowed(disk);
+        }
+    }
+    std::borrow::Cow::Borrowed(path)
+}
+
 fn generate_service(root: &str, file: &str) {
-    let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR");
+    let out_dir_raw = std::env::var("OUT_DIR").expect("OUT_DIR");
+    let out_dir = strip_unc_prefix(&out_dir_raw);
+    let root = strip_unc_prefix(root);
+    let file = strip_unc_prefix(file);
     let protoc = std::env::var("PROTOC").unwrap_or_else(|_| "protoc".to_string());
 
-    let desc_path = format!("{out_dir}/durable_descriptors.bin");
+    let desc_path = std::path::Path::new(out_dir.as_ref()).join("durable_descriptors.bin");
     let status = std::process::Command::new(&protoc)
         .arg("--include_imports")
-        .arg(format!("--descriptor_set_out={desc_path}"))
-        .arg(format!("-I{root}"))
-        .arg(file)
+        .arg(format!("--descriptor_set_out={}", desc_path.display()))
+        .arg(format!("-I{}", root.as_ref()))
+        .arg(file.as_ref())
         .status()
         .expect("run protoc for the descriptor set");
     assert!(status.success(), "protoc descriptor generation failed");
@@ -116,6 +136,9 @@ fn generate_service(root: &str, file: &str) {
         "service DurableStreamService not found"
     );
     let code = foundation_connectrpc_codegen::generate_services(&[one]);
-    std::fs::write(format!("{out_dir}/durable_stream_service.rs"), code)
-        .expect("write service code");
+    std::fs::write(
+        std::path::Path::new(out_dir.as_ref()).join("durable_stream_service.rs"),
+        code,
+    )
+    .expect("write service code");
 }

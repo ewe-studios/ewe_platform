@@ -548,11 +548,6 @@ fr = "Annuler la tâche"
 ja = "処理を取り消す"
 ar = "إلغاء المهمة"
 
-["Example text"]
-fr = "Exemple de texte"
-ja = "サンプルテキスト"
-ar = "نص تجريبي"
-
 ["Clear text"]
 fr = "Effacer le texte"
 ja = "テキストを消去"
@@ -562,81 +557,6 @@ ar = "مسح النص"
 fr = "Adresse électronique"
 ja = "メールアドレス"
 ar = "البريد الإلكتروني"
-
-["Centered text"]
-fr = "Texte centré"
-ja = "中央揃えのテキスト"
-ar = "نص متوسط"
-
-["Right-aligned text"]
-fr = "Texte aligné à droite"
-ja = "右揃えのテキスト"
-ar = "نص بمحاذاة اليمين"
-
-["Monospace text"]
-fr = "Texte à chasse fixe"
-ja = "等幅テキスト"
-ar = "نص ثابت العرض"
-
-["Accent text"]
-fr = "Texte en couleur"
-ja = "強調テキスト"
-ar = "نص مميز"
-
-["Focused value"]
-fr = "Valeur du champ actif"
-ja = "フォーカス中の値"
-ar = "قيمة الحقل النشط"
-
-["No public value"]
-fr = "Aucune valeur publique"
-ja = "公開値なし"
-ar = "لا توجد قيمة عامة"
-
-["Clear draft"]
-fr = "Effacer le brouillon"
-ja = "下書きを消去"
-ar = "مسح المسودة"
-
-["Currency"]
-fr = "Montant"
-ja = "金額"
-ar = "المبلغ"
-
-["Reference code"]
-fr = "Code de référence"
-ja = "参照コード"
-ar = "الرمز المرجعي"
-
-["Decimal number"]
-fr = "Nombre décimal"
-ja = "小数"
-ar = "عدد عشري"
-
-["Disabled field"]
-fr = "Champ désactivé"
-ja = "無効な項目"
-ar = "حقل معطّل"
-
-["Read-only field"]
-fr = "Champ en lecture seule"
-ja = "読み取り専用の項目"
-ar = "حقل للقراءة فقط"
-
-["Sample password"]
-fr = "Mot de passe fictif"
-ja = "パスワードの例"
-ar = "مثال لكلمة المرور"
-
-["Show password"]
-fr = "Afficher le mot de passe"
-ja = "パスワードを表示"
-ar = "إظهار كلمة المرور"
-
-["Hide password"]
-fr = "Masquer le mot de passe"
-ja = "パスワードを隠す"
-ar = "إخفاء كلمة المرور"
 
 ["Username"]
 fr = "Identifiant"
@@ -974,11 +894,6 @@ ar = "يسهل الوصول إلى القسم المحدد."
 fr = "Répondez à une demande et gardez votre brouillon."
 ja = "要求に対応して下書きを保持します。"
 ar = "استجب للطلب واحتفظ بمسودتك."
-
-["Type a message"]
-fr = "Saisissez un message"
-ja = "メッセージを入力"
-ar = "اكتب رسالة"
 
 ["Share this file?"]
 fr = "Partager ce fichier ?"

@@ -48,6 +48,12 @@ pub struct NumberInput<R = NumberInputRange> {
     decrease: Button,
     increase: Button,
     suffix: Option<Button>,
+    suffix_element: Option<Html>,
+    size: TextInputSize,
+    appearance: bool,
+    attach_state: bool,
+    utility_classes: Option<Cow<'static, str>>,
+    step_icons: Option<(Cow<'static, str>, Cow<'static, str>)>,
 }
 
 impl NumberInput {
@@ -74,20 +80,30 @@ impl NumberInput {
     #[must_use]
     pub fn render(&self, draft: impl Into<HtmlText>) -> Html {
         let draft = draft.into();
-        let current = self.parse(draft.as_ref()).ok();
+        let (decrease, increase) = self.bounded_steps(draft.as_ref());
+        self.render_values(draft, decrease, increase, true)
+    }
+
+    /// Render the numeric field and step buttons inside one shared frame.
+    #[must_use]
+    pub fn render_frame(&self, draft: impl Into<HtmlText>) -> Html {
+        let draft = draft.into();
+        let (decrease, increase) = self.bounded_steps(draft.as_ref());
+        self.render_framed_values(draft, decrease, increase, true)
+    }
+
+    fn bounded_steps(&self, draft: &str) -> (Option<HtmlText>, Option<HtmlText>) {
+        let current = self.parse(draft).ok();
         let step = self.range.step.get();
         let decrease = current
             .map(|value| value.saturating_sub(step).max(*self.range.allowed.start()))
-            .filter(|candidate| Some(*candidate) != current);
+            .filter(|candidate| Some(*candidate) != current)
+            .map(|n| n.to_string().into());
         let increase = current
             .map(|value| value.saturating_add(step).min(*self.range.allowed.end()))
-            .filter(|candidate| Some(*candidate) != current);
-        self.render_values(
-            draft,
-            decrease.map(|n| n.to_string().into()),
-            increase.map(|n| n.to_string().into()),
-            true,
-        )
+            .filter(|candidate| Some(*candidate) != current)
+            .map(|n| n.to_string().into());
+        (decrease, increase)
     }
 }
 
@@ -110,6 +126,18 @@ impl NumberInput<()> {
     ) -> Html {
         self.render_values(draft.into(), decrease, increase, enabled)
     }
+
+    /// Show a draft and step buttons inside one shared frame.
+    #[must_use]
+    pub fn render_steps_frame(
+        &self,
+        draft: impl Into<HtmlText>,
+        decrease: Option<HtmlText>,
+        increase: Option<HtmlText>,
+        enabled: bool,
+    ) -> Html {
+        self.render_framed_values(draft.into(), decrease, increase, enabled)
+    }
 }
 
 impl<R> NumberInput<R> {
@@ -126,6 +154,12 @@ impl<R> NumberInput<R> {
             decrease,
             increase,
             suffix: None,
+            suffix_element: None,
+            size: TextInputSize::Medium,
+            appearance: true,
+            attach_state: false,
+            utility_classes: None,
+            step_icons: None,
         }
     }
 
@@ -133,6 +167,52 @@ impl<R> NumberInput<R> {
     #[must_use]
     pub fn with_suffix(mut self, button: Button) -> Self {
         self.suffix = Some(button);
+        self
+    }
+
+    /// Add a rendered element inside the frame before the increase button.
+    #[must_use]
+    pub fn with_suffix_element(mut self, suffix: Html) -> Self {
+        self.suffix_element = Some(suffix);
+        self
+    }
+
+    /// Set the frame height scale using `TextInputSize`.
+    #[must_use]
+    pub const fn with_size(mut self, size: TextInputSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Control whether the framed control paints its default border and background.
+    #[must_use]
+    pub const fn with_appearance(mut self, appearance: bool) -> Self {
+        self.appearance = appearance;
+        self
+    }
+
+    /// Attach signed view state to the field and step button actions.
+    #[must_use]
+    pub const fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
+        self
+    }
+
+    /// Append caller-owned utility classes to the shared frame.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Supply decrease and increase icon assets for framed step buttons.
+    #[must_use]
+    pub fn with_step_icons(
+        mut self,
+        decrease_asset: impl Into<Cow<'static, str>>,
+        increase_asset: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.step_icons = Some((decrease_asset.into(), increase_asset.into()));
         self
     }
 
@@ -158,6 +238,132 @@ impl<R> NumberInput<R> {
             group.children.push(suffix.render(enabled));
         }
         group
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn render_framed_values(
+        &self,
+        draft: HtmlText,
+        decrease: Option<HtmlText>,
+        increase: Option<HtmlText>,
+        enabled: bool,
+    ) -> Html {
+        let size_class = match self.size {
+            TextInputSize::XSmall => "number-input-xsmall",
+            TextInputSize::Small => "number-input-small",
+            TextInputSize::Medium => "number-input-medium",
+            TextInputSize::Large => "number-input-large",
+        };
+        let mut classes = format!("number-input number-input-frame {size_class}");
+        if !self.appearance {
+            classes.push_str(" number-input-frameless");
+        }
+        if !enabled {
+            classes.push_str(" number-input-disabled");
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
+
+        let icon_px = match self.size {
+            TextInputSize::XSmall => "12",
+            TextInputSize::Small => "14",
+            TextInputSize::Medium | TextInputSize::Large => "16",
+        };
+        let btn_size_class = match self.size {
+            TextInputSize::XSmall | TextInputSize::Small => "number-input-btn-compact",
+            TextInputSize::Medium | TextInputSize::Large => "number-input-btn-regular",
+        };
+
+        let render_step_button = |button: &Button,
+                                  edge_class: &str,
+                                  glyph: &'static str,
+                                  asset: Option<Cow<'static, str>>,
+                                  value: Option<HtmlText>| {
+            let active = enabled && value.is_some();
+            let mut btn = button.clone();
+            if let Some(value) = value.filter(|_| enabled) {
+                btn = btn.with_value(value);
+            }
+            if self.attach_state {
+                btn = btn.with_action_state();
+            }
+            let mut btn_classes =
+                format!("number-input-btn {edge_class} {btn_size_class} center-face");
+            if enabled && !active {
+                btn_classes.push_str(" number-input-btn-disabled");
+            }
+            btn = btn.with_utility_classes(btn_classes);
+            if let Some(asset) = asset {
+                let icon_class = if enabled && !active {
+                    "icon-tint number-input-btn-icon number-input-btn-icon-disabled"
+                } else {
+                    "icon-tint number-input-btn-icon"
+                };
+                let mut icon = Icon::new(format!("{}-icon", button.name()), "")
+                    .with_utility_classes(icon_class)
+                    .render(asset);
+                icon.attributes.extend([
+                    ("width".into(), icon_px.into()),
+                    ("height".into(), icon_px.into()),
+                ]);
+                btn.render_with_content(icon, active)
+            } else {
+                btn.with_face(glyph).render(active)
+            }
+        };
+
+        let (dec_asset, inc_asset) = match &self.step_icons {
+            Some((dec, inc)) => (Some(dec.clone()), Some(inc.clone())),
+            None => (None, None),
+        };
+        let mut field = self
+            .field
+            .clone()
+            .with_appearance(false)
+            .with_center_aligned()
+            .with_size(self.size)
+            .with_utility_classes("number-input-control");
+        if self.attach_state {
+            field = field.with_action_state();
+        }
+
+        let mut frame = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-frame", self.field.name()).into()),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("class".into(), classes.into()),
+            ],
+            false,
+        );
+        frame.children.push(render_step_button(
+            &self.decrease,
+            "number-input-decrease",
+            "-",
+            dec_asset,
+            decrease,
+        ));
+        frame.children.push(field.render_enabled(draft, enabled));
+        if let Some(suffix) = &self.suffix_element {
+            frame.children.push(suffix.clone());
+        } else if let Some(suffix) = &self.suffix {
+            frame.children.push(suffix.render(enabled));
+        }
+        frame.children.push(render_step_button(
+            &self.increase,
+            "number-input-increase",
+            "+",
+            inc_asset,
+            increase,
+        ));
+        frame
     }
 }
 
@@ -364,6 +570,9 @@ impl InputGroup {
         if !enabled {
             classes.push_str(" input-group-disabled");
         }
+        if self.block_start.is_some() || self.block_end.is_some() {
+            classes.push_str(" input-group-has-blocks");
+        }
         let size_class = self.size.map(|size| match size {
             TextInputSize::XSmall => "input-group-xsmall",
             TextInputSize::Small => "input-group-small",
@@ -391,7 +600,9 @@ impl InputGroup {
             false,
         );
         if let Some(block_start) = &self.block_start {
-            frame.children.push(block_start.clone());
+            let mut block = block_start.clone();
+            append_class_attr(&mut block, "input-group-block-start");
+            frame.children.push(block);
         }
         let row_class = match (&self.control, size_class) {
             (InputGroupControl::SingleLine(_), Some(size_class)) => {
@@ -421,7 +632,9 @@ impl InputGroup {
         row.children.extend(self.inline_end.iter().cloned());
         frame.children.push(row);
         if let Some(block_end) = &self.block_end {
-            frame.children.push(block_end.clone());
+            let mut block = block_end.clone();
+            append_class_attr(&mut block, "input-group-block-end");
+            frame.children.push(block);
         }
         frame
     }
@@ -439,6 +652,9 @@ impl InputGroup {
                 } else {
                     field.clone()
                 };
+                if frameless {
+                    field = field.with_appearance(false);
+                }
                 if !extra.is_empty() {
                     field = field.with_utility_classes(extra);
                 }
@@ -450,6 +666,9 @@ impl InputGroup {
                 } else {
                     textarea.clone()
                 };
+                if frameless {
+                    textarea = textarea.with_appearance(false);
+                }
                 if !extra.is_empty() {
                     textarea = textarea.with_utility_classes(extra);
                 }
@@ -460,27 +679,12 @@ impl InputGroup {
 
     fn render_select_all(&self, enabled: bool) -> Option<Html> {
         let (name, label) = self.select_all.as_ref()?;
-        let mut addon = Html::view_element(
-            "Button",
-            vec![
-                ("id".into(), name.clone().into()),
-                ("a11y_label".into(), label.clone()),
-                (
-                    "class".into(),
-                    format!("{SELECT_ALL_INPUT_CLASS} input-group-button").into(),
-                ),
-                ("value".into(), self.control_name().to_string().into()),
-                (
-                    "enabled".into(),
-                    if enabled { "true" } else { "false" }.into(),
-                ),
-            ],
-            false,
-        );
-        let mut text = Html::new();
-        text.text = Some(label.clone());
-        addon.children.push(text);
-        Some(addon)
+        Some(
+            Button::passive(name.clone(), label.clone())
+                .with_value(self.control_name().to_string())
+                .with_utility_classes(format!("{SELECT_ALL_INPUT_CLASS} input-group-button"))
+                .render(enabled),
+        )
     }
 }
 
@@ -797,6 +1001,20 @@ impl Textarea {
     #[must_use]
     pub fn with_size(mut self, size: TextInputSize) -> Self {
         self.0 = self.0.with_size(size);
+        self
+    }
+
+    /// Control whether the textarea paints its default border and background.
+    #[must_use]
+    pub fn with_appearance(mut self, appearance: bool) -> Self {
+        self.0 = self.0.with_appearance(appearance);
+        self
+    }
+
+    /// Mark the textarea with invalid error styling.
+    #[must_use]
+    pub fn with_invalid(mut self, invalid: bool) -> Self {
+        self.0 = self.0.with_invalid(invalid);
         self
     }
 
@@ -1165,15 +1383,14 @@ impl FormField {
     }
 
     fn push_supporting_text(&self, children: &mut Vec<Html>, error_node: Option<Html>) {
-        if let Some(helper) = &self.helper {
+        if let Some(error) = error_node {
+            children.push(error);
+        } else if let Some(helper) = &self.helper {
             children.push(text_element(
                 format!("{}-helper", self.name),
                 "form-field-helper",
                 helper.clone(),
             ));
-        }
-        if let Some(error) = error_node {
-            children.push(error);
         }
     }
 
@@ -1229,7 +1446,9 @@ impl FormField {
 pub struct Form {
     name: Cow<'static, str>,
     columns: u16,
+    size: Option<TextInputSize>,
     fields: Vec<(u16, Html)>,
+    footer: Option<Html>,
     utility_classes: Option<Cow<'static, str>>,
 }
 
@@ -1240,7 +1459,9 @@ impl Form {
         Self {
             name: name.into(),
             columns: 1,
+            size: None,
             fields: Vec::new(),
+            footer: None,
             utility_classes: None,
         }
     }
@@ -1249,6 +1470,13 @@ impl Form {
     #[must_use]
     pub const fn with_columns(mut self, columns: u16) -> Self {
         self.columns = columns;
+        self
+    }
+
+    /// Set the field spacing scale using `TextInputSize`.
+    #[must_use]
+    pub const fn with_size(mut self, size: TextInputSize) -> Self {
+        self.size = Some(size);
         self
     }
 
@@ -1262,7 +1490,7 @@ impl Form {
     /// Append one rendered field that spans all columns of a multi-column form.
     #[must_use]
     pub fn with_full_width_field(mut self, field: Html) -> Self {
-        self.fields.push((2, field));
+        self.fields.push((self.columns.max(2), field));
         self
     }
 
@@ -1270,6 +1498,13 @@ impl Form {
     #[must_use]
     pub fn with_fields(mut self, fields: impl IntoIterator<Item = Html>) -> Self {
         self.fields.extend(fields.into_iter().map(|field| (1, field)));
+        self
+    }
+
+    /// Set a full-width footer row after all fields.
+    #[must_use]
+    pub fn with_footer(mut self, footer: Html) -> Self {
+        self.footer = Some(footer);
         self
     }
 
@@ -1284,8 +1519,18 @@ impl Form {
     #[must_use]
     pub fn render(&self) -> Html {
         let mut classes = String::from("form");
-        if self.columns >= 2 {
+        let cols = usize::from(self.columns.max(1));
+        if cols >= 2 {
             classes.push_str(" form-multi-column");
+        }
+        if let Some(size) = self.size {
+            classes.push(' ');
+            classes.push_str(match size {
+                TextInputSize::XSmall => "form-xsmall",
+                TextInputSize::Small => "form-small",
+                TextInputSize::Medium => "form-medium",
+                TextInputSize::Large => "form-large",
+            });
         }
         if let Some(extra) = self
             .utility_classes
@@ -1303,20 +1548,24 @@ impl Form {
             ],
             false,
         );
-        if self.columns <= 1 {
+        if cols <= 1 {
             container
                 .children
                 .extend(self.fields.iter().map(|(_, field)| field.clone()));
+            if let Some(footer) = &self.footer {
+                container.children.push(render_form_footer(&self.name, footer));
+            }
             return container;
         }
         let mut row_items: Vec<Html> = Vec::new();
         let mut row_index = 0usize;
         for (span, field) in &self.fields {
-            if *span >= 2 {
+            if usize::from(*span) >= cols {
                 if !row_items.is_empty() {
                     container.children.push(pack_form_row(
                         &self.name,
                         row_index,
+                        cols,
                         core::mem::take(&mut row_items),
                     ));
                     row_index += 1;
@@ -1337,10 +1586,11 @@ impl Form {
                 row_index += 1;
             } else {
                 row_items.push(field.clone());
-                if row_items.len() == 2 {
+                if row_items.len() == cols {
                     container.children.push(pack_form_row(
                         &self.name,
                         row_index,
+                        cols,
                         core::mem::take(&mut row_items),
                     ));
                     row_index += 1;
@@ -1350,13 +1600,31 @@ impl Form {
         if !row_items.is_empty() {
             container
                 .children
-                .push(pack_form_row(&self.name, row_index, row_items));
+                .push(pack_form_row(&self.name, row_index, cols, row_items));
+        }
+        if let Some(footer) = &self.footer {
+            container.children.push(render_form_footer(&self.name, footer));
         }
         container
     }
 }
 
-fn pack_form_row(form_name: &str, row_index: usize, items: Vec<Html>) -> Html {
+fn render_form_footer(form_name: &str, footer: &Html) -> Html {
+    let mut row = Html::view_element(
+        "Stack",
+        vec![
+            ("id".into(), format!("{form_name}-footer").into()),
+            ("axis".into(), "horizontal".into()),
+            ("align".into(), "center".into()),
+            ("class".into(), "form-footer".into()),
+        ],
+        false,
+    );
+    row.children.push(footer.clone());
+    row
+}
+
+fn pack_form_row(form_name: &str, row_index: usize, cols: usize, items: Vec<Html>) -> Html {
     let mut row = Html::view_element(
         "Stack",
         vec![
@@ -1373,7 +1641,7 @@ fn pack_form_row(form_name: &str, row_index: usize, items: Vec<Html>) -> Html {
         cell.children.push(item);
         row.children.push(cell);
     }
-    if row.children.len() == 1 {
+    while row.children.len() < cols {
         row.children.push(Html::view_element(
             "Stack",
             vec![("class".into(), "form-col".into())],
@@ -1381,6 +1649,26 @@ fn pack_form_row(form_name: &str, row_index: usize, items: Vec<Html>) -> Html {
         ));
     }
     row
+}
+
+fn append_class_attr(node: &mut Html, class: &str) {
+    if let Some((_, value)) = node
+        .attributes
+        .iter_mut()
+        .find(|(name, _)| name.name() == Some("class"))
+    {
+        let existing = value.as_ref();
+        if !existing.split_ascii_whitespace().any(|item| item == class) {
+            *value = if existing.is_empty() {
+                class.to_owned().into()
+            } else {
+                format!("{existing} {class}").into()
+            };
+        }
+    } else {
+        node.attributes
+            .push(("class".into(), class.to_owned().into()));
+    }
 }
 
 fn text_element(id: String, class: &'static str, content: HtmlText) -> Html {

@@ -880,7 +880,7 @@ fn command_task<'a>(
             args.name.as_ref(),
             TaskOperation::Kill,
         ),
-        SandboxCommand::Hosts(args) => (Some(HostName::local()), None, args.task_operation()),
+        SandboxCommand::Hosts(args) => (Some(HostName::local()), None, args.task_operation()?),
         SandboxCommand::Cloudflare(_) => (Some(HostName::local()), None, TaskOperation::Register),
         #[cfg(feature = "artifacts-remote")]
         SandboxCommand::Kernel(_) => (Some(HostName::local()), None, TaskOperation::Build),

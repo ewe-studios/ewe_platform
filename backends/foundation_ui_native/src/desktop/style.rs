@@ -2,7 +2,7 @@
 
 use super::{DesktopDirection, DesktopNode};
 use foundation_theme::NativeStyleValues;
-use foundation_ui_wire::{Alignment, LengthT, LengthUnit};
+use foundation_ui_wire::{first_platform_family, Alignment, FontPlatform, LengthT, LengthUnit};
 use gpui::{px, relative, DefiniteLength, FontWeight, Length, Pixels, Rgba, Styled, Toggled};
 
 const MEDIUM_WIDTH: f32 = 704.0;
@@ -303,11 +303,11 @@ pub(super) fn apply<E: Styled>(
                     Ok(grow) if grow.is_finite() && grow >= 0.0 => element.flex_grow(grow),
                     _ => element,
                 },
-                #[cfg(target_os = "macos")]
-                "font-family" if value == "monospace" => element.font_family("Menlo"),
-                #[cfg(target_os = "windows")]
-                "font-family" if value == "monospace" => element.font_family("Consolas"),
-                "font-family" => element.font_family(value.to_owned()),
+                "font-family" => {
+                    let family = first_platform_family(value, FontPlatform::current())
+                        .map_or_else(|| value.to_owned(), std::borrow::Cow::into_owned);
+                    element.font_family(family)
+                }
                 "font-weight" => match value.parse::<f32>() {
                     Ok(weight) if weight.is_finite() => element.font_weight(FontWeight(weight)),
                     _ => element,

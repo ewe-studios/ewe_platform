@@ -4,6 +4,8 @@ use core::num::NonZeroU32;
 
 use crate::{
     components::{
+        collections::Empty,
+        navigation::{Separator, SeparatorAxis},
         pickers::{Select, SelectActions, SelectDismissButton, SelectOption, SelectState},
         visuals::Icon,
         Button, Checkbox, NumberInput, Switch, SwitchColor, SwitchSize, TextInput,
@@ -460,7 +462,7 @@ impl Gallery {
     }
 
     fn nav_rail<const SERVER: bool>(&self, displayed: PageKind, needle: &str) -> Html {
-        let mut search = TextInput::new("settings-search", "Search settings")
+        let mut search = TextInput::search("settings-search", "Search settings")
             .with_search_icon()
             .with_placeholder("Search...")
             .with_change(change_action::<SERVER>())
@@ -519,6 +521,26 @@ impl Gallery {
             "chevron-right"
         };
         let general_selected = displayed == PageKind::General && self.active_group.is_none();
+        let general_icon = icon_el(
+            "settings-nav-general-icon",
+            "settings-2",
+            14,
+            "icon-tint kit-combo-icon",
+        );
+        let general_chevron = icon_el(
+            "settings-nav-general-chevron",
+            chevron,
+            14,
+            "icon-tint kit-combo-icon",
+        );
+        let general_face = foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="6" class="kit-combo-face">
+                {general_icon}
+                <Text id="settings-nav-general-label">{"General"}</Text>
+                <Stack class="kit-combo-fill"/>
+                {general_chevron}
+            </Stack>
+        };
         items.push(
             cmd_button::<SERVER>(
                 "settings-nav-general",
@@ -526,24 +548,7 @@ impl Gallery {
                 Self::rail_classes(general_selected, false),
             )
             .with_selected(general_selected)
-            .render_with_icons(
-                Some(icon_el(
-                    "settings-nav-general-icon",
-                    "settings-2",
-                    14,
-                    "icon-tint kit-combo-icon",
-                )),
-                None,
-                Some(icon_el(
-                    "settings-nav-general-chevron",
-                    chevron,
-                    14,
-                    "icon-tint kit-combo-icon",
-                )),
-                "6",
-                "co-line",
-                true,
-            ),
+            .render_with_content(general_face, true),
         );
         if self.has(FLAG_GENERAL_EXPANDED) || !needle.is_empty() {
             let children: [(&str, &str, &[ItemId]); 3] = [
@@ -624,31 +629,34 @@ impl Gallery {
             "chevron-right"
         };
         let about_selected = displayed == PageKind::About && self.active_group.is_none();
+        let about_icon = icon_el(
+            "settings-nav-about-icon",
+            "info",
+            14,
+            "icon-tint kit-combo-icon",
+        );
+        let about_chevron = icon_el(
+            "settings-nav-about-chevron",
+            chevron,
+            14,
+            "icon-tint kit-combo-icon",
+        );
+        let about_face = foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="6" class="kit-combo-face">
+                {about_icon}
+                <Text id="settings-nav-about-label">{"About"}</Text>
+                <Stack class="kit-combo-fill"/>
+                {about_chevron}
+            </Stack>
+        };
         let mut items = vec![
             cmd_button::<SERVER>(
                 "settings-nav-about",
                 "About",
                 Self::rail_classes(about_selected, false),
             )
-                .with_selected(about_selected)
-                .render_with_icons(
-                    Some(icon_el(
-                        "settings-nav-about-icon",
-                        "info",
-                        14,
-                        "icon-tint kit-combo-icon",
-                    )),
-                    None,
-                    Some(icon_el(
-                        "settings-nav-about-chevron",
-                        chevron,
-                        14,
-                        "icon-tint kit-combo-icon",
-                    )),
-                    "6",
-                    "co-line",
-                    true,
-                ),
+            .with_selected(about_selected)
+            .render_with_content(about_face, true),
         ];
         if self.has(FLAG_ABOUT_EXPANDED) || !needle.is_empty() {
             let links_selected =
@@ -1282,11 +1290,14 @@ impl Gallery {
                 )
         });
 
-        let groups = match displayed {
+        let mut groups = match displayed {
             PageKind::General => self.render_general_groups::<SERVER>(document, &needle),
             PageKind::SoftwareUpdate => self.render_updates_groups::<SERVER>(&needle),
             PageKind::About => self.render_about_groups::<SERVER>(&needle),
         };
+        if groups.is_empty() {
+            groups.push(Empty::new("settings-no-results", "No results found").render());
+        }
 
         let scroll_classes = if self.revealed.is_some() || self.active_group.is_some() {
             "explorer-results follow-selected-row reveal-tab-focus"
@@ -1302,12 +1313,16 @@ impl Gallery {
             }
         });
 
+        let divider = Separator::new("settings-divider", SeparatorAxis::Vertical, false)
+            .with_utility_classes("settings-divider")
+            .render(None);
+
         foundation_ui_runtime::html! {
             <Stack id="settings-gallery" class="settings-gallery-root kit-combo-section" spacing="0">
                 {toolbar}
                 <Stack id="settings-body" axis="horizontal" class="settings-body-row" spacing="0">
                     <Stack class="settings-nav-rail" spacing="0">{nav}</Stack>
-                    <Stack class="settings-divider" spacing="0"/>
+                    {divider}
                     <Stack id="settings-page" class="settings-page-pane" spacing="14">
                         <Stack id="settings-page-header" axis="horizontal" align="center" spacing="8" class="co-line">
                             {page_title}{help_btn}{legacy_slot}<Stack class="co-grow"/>{reset_btn}

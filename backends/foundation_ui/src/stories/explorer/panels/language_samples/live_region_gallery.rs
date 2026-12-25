@@ -29,9 +29,9 @@ impl Default for Gallery {
             save_count: 0,
             polite: LiveRegion::new("live-region-save-status", AnnouncementPriority::Polite)
                 .with_initial_message("Not saved")
-                .with_utility_classes("kit-live-status"),
+                .with_utility_classes("kit-live-status kit-live-status-gap"),
             urgent: LiveRegion::new("live-region-error-status", AnnouncementPriority::Assertive)
-                .with_utility_classes("kit-live-status kit-live-error"),
+                .with_utility_classes("kit-live-status kit-live-error kit-live-status-empty"),
         }
     }
 }
@@ -108,7 +108,13 @@ fn handle<const SERVER: bool, T>(
                     format!("Saved {} times", gallery.save_count)
                 };
                 gallery.polite.update(message);
+                gallery
+                    .polite
+                    .set_utility_classes("kit-live-status kit-live-status-gap");
                 gallery.urgent.clear_silently();
+                gallery
+                    .urgent
+                    .set_utility_classes("kit-live-status kit-live-error kit-live-status-empty");
                 site.refresh::<SERVER>(
                     ctx,
                     document,
@@ -120,6 +126,9 @@ fn handle<const SERVER: bool, T>(
                 if !gallery.urgent.update("Could not save: disk full") {
                     return Ok(());
                 }
+                gallery
+                    .urgent
+                    .set_utility_classes("kit-live-status kit-live-error kit-live-status-gap");
                 site.refresh::<SERVER>(ctx, document, "LiveRegion", &["live-region-error-status"])
             }
             _ => Err(input_error("Choose a LiveRegion command")),
@@ -141,13 +150,13 @@ impl Gallery {
             fail = fail.with_action_state();
         }
         let polite_row = foundation_ui_runtime::html! {
-            <Stack id="live-region-polite-row" axis="horizontal" align="center" spacing="12" class="kit-live-row">
+            <Stack id="live-region-polite-row" axis="horizontal" align="center" spacing="0" class="kit-live-row">
                 {save.render(true)}
                 {self.polite.render()}
             </Stack>
         };
         let assertive_row = foundation_ui_runtime::html! {
-            <Stack id="live-region-assertive-row" axis="horizontal" align="center" spacing="12" class="kit-live-row">
+            <Stack id="live-region-assertive-row" axis="horizontal" align="center" spacing="0" class="kit-live-row">
                 {fail.render(true)}
                 {self.urgent.render()}
             </Stack>
@@ -182,10 +191,10 @@ fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
     let title = title.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack id={id.to_owned()} class="kit-section" spacing="0">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame" align="center">
+        <Stack id={id.to_owned()} class="kit-live-section" spacing="0">
+            <Text id={heading} class="kit-live-heading">{title}</Text>
+            <Text id={caption} class="kit-live-caption">{description}</Text>
+            <Stack id={frame} class="kit-live-frame" align="center">
                 {body}
             </Stack>
         </Stack>

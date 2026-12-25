@@ -18,6 +18,7 @@ use crate::{
     },
     shared::rows::VirtualListViewport,
     stories::explorer::{
+        catalog::replace_sample_target,
         document::{input_error, with_state},
         panels::{sample_actions, Site},
     },
@@ -179,7 +180,13 @@ fn handle<const SERVER: bool, T>(
             if !list.update_range(total, range) {
                 return Ok(());
             }
-            return site.replace::<SERVER>(ctx, document, "Scrollbar");
+            return replace_sample_target::<SERVER>(
+                ctx,
+                document,
+                "Scrollbar",
+                site,
+                "scrollbar-frame",
+            );
         }
         if event.event_name != "tap" {
             return Err(input_error("Activate a Scrollbar control"));
@@ -211,7 +218,31 @@ fn handle<const SERVER: bool, T>(
             .collections
             .scrollbar_gallery
             .apply::<SERVER>(command)?;
-        site.replace::<SERVER>(ctx, document, "Scrollbar")
+        match command {
+            "options" | "sub-dataset" | "sub-placement" => replace_sample_target::<SERVER>(
+                ctx,
+                document,
+                "Scrollbar",
+                site,
+                "scrollbar-toolbar",
+            ),
+            _ => {
+                replace_sample_target::<SERVER>(
+                    ctx,
+                    document,
+                    "Scrollbar",
+                    site,
+                    "scrollbar-toolbar",
+                )?;
+                replace_sample_target::<SERVER>(
+                    ctx,
+                    document,
+                    "Scrollbar",
+                    site,
+                    "scrollbar-frame",
+                )
+            }
+        }
     })?
 }
 
@@ -286,8 +317,12 @@ impl Gallery {
         let act = action::<SERVER>();
         let toolbar = self.render_toolbar::<SERVER>(&act);
 
-        let initial = make_list::<SERVER>(self.placement);
-        let list = self.list.as_ref().unwrap_or(&initial);
+        let initial = self.list.is_none().then(|| make_list::<SERVER>(self.placement));
+        let list = self
+            .list
+            .as_ref()
+            .or(initial.as_ref())
+            .expect("Scrollbar virtual list initialized");
         let total = self.dataset.rows();
         let width_class = self.dataset.width_class();
         let rows = list.render_range(total, |index| {

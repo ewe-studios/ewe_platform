@@ -10,41 +10,36 @@ pub(super) struct Arguments {}
 pub(super) async fn task(_: TaskContext, _: Arguments) -> TaskResult { Ok(()) }
 ";
 
-/// The cargo that starts the child project on the workspace toolchain.
+/// Find the `rustc` binary inside the active toolchain when `CARGO` lives there.
 ///
-/// `env!("CARGO")` is the toolchain binary. When it runs outside rustup it
-/// resolves `rustc` from `PATH`, which can be a stable compiler: the workspace
-/// `CARGO_PROFILE_*_CODEGEN_BACKEND` then adds `-Z codegen-backend` and the
-/// stable compiler rejects it (issue #1399). The rustup proxy selects the same
-/// `rust-toolchain.toml` (the child runs in this crate's directory), so it uses
-/// the matching nightly and its own `rustc`.
-fn child_cargo() -> PathBuf {
-    for home in [
-        std::env::var_os("CARGO_HOME"),
-        std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cargo").into_os_string()),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        let proxy = PathBuf::from(home).join("bin/cargo");
-        if proxy.is_file() {
-            return proxy;
-        }
-    }
-    PathBuf::from(env!("CARGO"))
+/// Running `env!("CARGO")` directly with `RUSTUP_TOOLCHAIN` removed lets Cargo
+/// resolve `rustc` via the rustup proxy from `PATH`. Because the child build
+/// runs in a temporary directory outside the repository, a rustup `rustc` proxy
+/// can fall back to a default stable compiler while a nightly `cargo` passes
+/// `-Z` flags. Pairing `env!("CARGO")` with its sibling `rustc` keeps `cargo`
+/// and `rustc` on the same toolchain (stable or nightly) across all operating
+/// systems.
+fn sibling_rustc(cargo_bin: &Path) -> Option<PathBuf> {
+    let rustc_name = format!("rustc{}", std::env::consts::EXE_SUFFIX);
+    let candidate = cargo_bin.parent()?.join(rustc_name);
+    candidate.is_file().then_some(candidate)
 }
 
 fn cargo(manifest: &Path) -> std::process::Output {
-    Command::new(child_cargo())
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
-        // Let rustup read the repository toolchain for the child build.
-        .env_remove("RUSTUP_TOOLCHAIN")
+    let cargo_bin = PathBuf::from(env!("CARGO"));
+    let mut cmd = Command::new(&cargo_bin);
+    cmd.current_dir(env!("CARGO_MANIFEST_DIR"))
         // A child build is a normal user build. The workspace's dev-only
         // codegen backend knobs belong to this test's own build.
         .env_remove("CARGO_UNSTABLE_CODEGEN_BACKEND")
         .env_remove("CARGO_PROFILE_DEV_CODEGEN_BACKEND")
         .env_remove("CARGO_PROFILE_UAT_CODEGEN_BACKEND")
-        .args(["run", "--offline", "--quiet", "--manifest-path"])
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env_remove("RUSTFLAGS");
+    if let Some(rustc) = sibling_rustc(&cargo_bin) {
+        cmd.env("RUSTC", rustc);
+    }
+    cmd.args(["run", "--offline", "--quiet", "--manifest-path"])
         .arg(manifest)
         .args(["--", "task", "ls"])
         .output()

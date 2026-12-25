@@ -1,5 +1,17 @@
 # Progress
 
+## Wave 0, Wave 1, Font Pipeline, Native Notifications, Sidebar, and Continuous Integration Fixes on 25 December 2026 (22:26 +01:00)
+
+This consolidated batch adds Wave 0 primitives, Wave 1 visual parity updates, font pipeline support, native operating system (`OS`) notifications, sidebar navigation, and Continuous Integration (`CI`) fixes.
+
+- **Wave 0 primitives and motion runtime**: Add motion runtime support in `backends/foundation_ui_native/src/desktop/host/motion.rs` and unit coverage in `backends/foundation_ui/tests/units/wave0_primitives.rs` and `backends/foundation_ui_native/tests/desktop_visual_components/motion_runtime.rs`.
+- **Cross-platform font pipeline (`#3026`)**: Add `foundation_ui_wire::font_stack`, `foundation_ui::font`, and optional `gpui::PlatformTextSystem` integration in `backends/foundation_ui_native/src/desktop/text_system.rs`. All 15 unit tests pass with zero Clippy warnings.
+- **Native OS notifications (`#3006`)**: Add `SystemOnly` notification permission and delivery in `backends/foundation_ui_native/src/desktop/system_notifications.rs`. All 4 unit tests pass with zero Clippy warnings.
+- **Explorer stacked vertical sidebar tabs (`#3040`)**: Replace horizontal Explorer tabs with stacked vertical sidebar tabs, remove the `Welcome` tab, and merge `w0-e-sidebar.json` into `backends/foundation_ui/src/stories/explorer/native-theme.json`.
+- **Toolbar Dark mode parity (`#3035`)**: Update Toolbar Dark mode styling in `backends/foundation_ui/src/stories/explorer/panels/settings_samples/toolbar.rs` and `native-theme.json`.
+- **Wave 1 visual parity and audit**: Update component galleries and record the post-Wave-1 audit in `checks/visual-reference/golden-audit-wave1.md`. Strict Light passes increase from `7 / 84` to `8 / 84`.
+- **CI Fixer 1 and 2**: Fix workspace and crate CI checks across `foundation_browser`, `foundation_inspect`, `foundation_compact`, `foundation_connectrpc`, `foundation_ext4_view`, `foundation_sandbox`, `foundation_tasks`, `foundation_vectors`, and `foundation_ui_wire`.
+
 ## Desktop Waves C, D, and parity batch on 25 December 2026 (20:04 +01:00)
 
 This verified batch completes Waves C and D, Wave 0 host runtime updates, and targeted GPUI Kit (`gpui-kit`) parity fixes.

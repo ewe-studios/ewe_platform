@@ -23,6 +23,7 @@ use crate::components::{
         DatePickerPreset, DatePickerSize, DateRange, HourCycle, RgbColor, Time, TimeField,
         TimeFieldLabels,
     },
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
     Button, Dialog, NumberInput, Radio, Rating, Step, Stepper, TextInput,
 };
 use foundation_ui_runtime::{
@@ -256,8 +257,22 @@ impl Family for Commands {
     ) -> Result<Update, foundation_errstacks::ErrorTrace<ActionError>> {
         let state = &mut document.panel_state.forms_samples;
         match (key, command) {
-            ("Stepper", "axis") => state.stepper.vertical = !state.stepper.vertical,
-            ("Stepper", "disabled") => state.stepper.disabled = !state.stepper.disabled,
+            ("Stepper", "size") => {
+                state.stepper.size_menu = !state.stepper.size_menu;
+                state.stepper.options_menu = false;
+            }
+            ("Stepper", "options") => {
+                state.stepper.options_menu = !state.stepper.options_menu;
+                state.stepper.size_menu = false;
+            }
+            ("Stepper", "axis") => {
+                state.stepper.vertical = !state.stepper.vertical;
+                state.stepper.options_menu = false;
+            }
+            ("Stepper", "disabled") => {
+                state.stepper.disabled = !state.stepper.disabled;
+                state.stepper.options_menu = false;
+            }
             ("Calendar", command) => change_calendar_navigation(state, command)
                 .ok_or_else(|| input_error("Choose an available calendar command"))?,
             ("ColorPicker", "reset") => state.color = None,
@@ -278,6 +293,7 @@ impl Family for Commands {
                     .iter()
                     .find(|(name, _, _)| *name == command)
                     .ok_or_else(|| input_error("Choose a step size"))?;
+                state.stepper.size_menu = false;
             }
             ("Speech", "reset") => state.speech_gallery.reset(),
             ("Textarea", "reset") => state.textarea.reset(),
@@ -367,7 +383,7 @@ const STEP_SIZES: [StepSize; 4] = [
 struct StepGroup {
     name: &'static str,
     title: &'static str,
-    items: &'static [(&'static str, &'static str)],
+    items: &'static [(&'static str, &'static str, Option<&'static str>)],
     description: Option<&'static str>,
 }
 
@@ -376,9 +392,9 @@ const STEP_GROUPS: [StepGroup; 4] = [
         name: "stepper-steps",
         title: "Horizontal Stepper",
         items: &[
-            ("stepper-first", "Step 1"),
-            ("stepper-second", "Step 2"),
-            ("stepper-third", "Step 3"),
+            ("stepper-first", "Step 1", None),
+            ("stepper-second", "Step 2", None),
+            ("stepper-third", "Step 3", None),
         ],
         description: None,
     },
@@ -386,10 +402,14 @@ const STEP_GROUPS: [StepGroup; 4] = [
         name: "stepper-icons",
         title: "Icon Stepper",
         items: &[
-            ("stepper-order", "📅 Order Details"),
-            ("stepper-shipping", "📥 Shipping"),
-            ("stepper-preview", "▣ Preview"),
-            ("stepper-finish", "ⓘ Finish"),
+            (
+                "stepper-order",
+                "Order Details",
+                Some("/explorer-media/calendar.svg"),
+            ),
+            ("stepper-shipping", "Shipping", Some("/explorer-media/inbox.svg")),
+            ("stepper-preview", "Preview", Some("/explorer-media/frame.svg")),
+            ("stepper-finish", "Finish", Some("/explorer-media/info.svg")),
         ],
         description: None,
     },
@@ -397,10 +417,22 @@ const STEP_GROUPS: [StepGroup; 4] = [
         name: "stepper-vertical",
         title: "Vertical Stepper",
         items: &[
-            ("stepper-building", "🏢 Step 1"),
-            ("stepper-asterisk", "✳ Step 2"),
-            ("stepper-folder", "📁 Step 3"),
-            ("stepper-check", "✅ Step 4"),
+            (
+                "stepper-building",
+                "Step 1",
+                Some("/explorer-media/layout-dashboard.svg"),
+            ),
+            (
+                "stepper-asterisk",
+                "Step 2",
+                Some("/explorer-media/asterisk.svg"),
+            ),
+            ("stepper-folder", "Step 3", Some("/explorer-media/folder.svg")),
+            (
+                "stepper-check",
+                "Step 4",
+                Some("/explorer-media/circle-check.svg"),
+            ),
         ],
         description: Some("Description"),
     },
@@ -408,20 +440,23 @@ const STEP_GROUPS: [StepGroup; 4] = [
         name: "stepper-center",
         title: "Text Center",
         items: &[
-            ("stepper-center-1", "Step 1"),
-            ("stepper-center-2", "Step 2"),
-            ("stepper-center-3", "Step 3"),
+            ("stepper-center-1", "Step 1", None),
+            ("stepper-center-2", "Step 2", None),
+            ("stepper-center-3", "Step 3", None),
         ],
         description: Some("Desc"),
     },
 ];
 
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug)]
 struct StepperSample {
     current: [&'static str; 4],
     size: &'static StepSize,
     vertical: bool,
     disabled: bool,
+    size_menu: bool,
+    options_menu: bool,
 }
 
 impl Default for StepperSample {
@@ -436,10 +471,29 @@ impl Default for StepperSample {
             size: &STEP_SIZES[2],
             vertical: false,
             disabled: false,
+            size_menu: false,
+            options_menu: false,
         }
     }
 }
 
+fn stepper_section(id: &str, title: &str, body: Html) -> Html {
+    let heading = format!("{id}-heading");
+    let frame = format!("{id}-frame");
+    let title = title.to_owned();
+    foundation_ui_runtime::html! {
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading} class="kit-combo-heading">{title}</Text>
+            <Stack id={frame} class="kit-combo-frame" align="center">
+                <Stack class="kit-stepper-frame-inner" align="center">
+                    {body}
+                </Stack>
+            </Stack>
+        </Stack>
+    }
+}
+
+#[allow(clippy::too_many_lines)]
 fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action: &str) -> Html {
     let step_size = match state.size.0 {
         "size-xsmall" => crate::components::RadioSize::XSmall,
@@ -447,63 +501,134 @@ fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action:
         "size-medium" => crate::components::RadioSize::Medium,
         _ => crate::components::RadioSize::Large,
     };
-    let render_group = |index: usize, vertical: bool| {
+    let render_group = |index: usize, vertical: bool, centered: bool| {
         let group = &STEP_GROUPS[index];
         let steps = group
             .items
             .iter()
             .enumerate()
-            .map(|(offset, &(name, label))| {
-                let step = Step::new(name, label, !state.disabled);
+            .map(|(offset, &(name, label, icon))| {
+                let mut step = Step::new(name, label, !state.disabled);
                 if let Some(prefix) = group.description {
-                    step.with_description(format!("{prefix} for step {}.", offset + 1))
-                } else {
-                    step
+                    step = step.with_description(format!("{prefix} for step {}.", offset + 1));
                 }
+                if let Some(asset) = icon {
+                    step = step.with_icon(asset);
+                }
+                step
             })
             .collect();
         let mut stepper =
             Stepper::new(group.name, group.title, action.to_owned(), steps).with_size(step_size);
-        if !vertical {
-            stepper = stepper.with_utility_classes("explorer-wrapping-row");
+        if centered {
+            stepper = stepper.with_text_center(true);
         }
-        stepper.render(state.current[index], vertical)
+        if SERVER {
+            stepper = stepper.with_action_state();
+        }
+        stepper.render_steps(state.current[index], vertical)
     };
-    let primary = render_group(0, state.vertical);
+    let primary = render_group(0, state.vertical, false);
     if matches!(site, Site::Preview) {
         return primary;
     }
-    let command = |name, label, selected| {
-        sample_actions::button::<SERVER, Commands>("Stepper", name, label)
-            .with_selected(selected)
-            .render(true)
-    };
-    let sizes = STEP_SIZES
+
+    let size_trigger = sample_actions::button::<SERVER, Commands>(
+        "Stepper",
+        "size",
+        format!("Size: {}", state.size.1),
+    )
+    .with_utility_classes("kit-alert-trigger");
+    let size_entries = STEP_SIZES
         .iter()
-        .map(|size| command(size.0, size.1, size == state.size))
-        .collect::<Vec<_>>();
-    let disabled = command("disabled", "Disabled", state.disabled);
-    let axis = command("axis", "Change orientation", state.vertical);
+        .map(|size| {
+            let mut item = MenuCommand::new(
+                sample_actions::name("Stepper", size.0),
+                size.1,
+                sample_actions::action::<SERVER, Commands>(),
+                sample_actions::value("Stepper", size.0),
+            )
+            .with_checked(size == state.size)
+            .with_utility_classes("kit-alert-choice");
+            if SERVER {
+                item = item.with_action_state();
+            }
+            MenuEntry::Command(item)
+        })
+        .collect();
+    let size_menu = Menu::new("stepper-size-menu", "Size", size_trigger, size_entries)
+        .with_popup_id("stepper-size-choices")
+        .with_popup_anchor("stepper-size")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(state.size_menu);
+
+    let options_trigger =
+        sample_actions::button::<SERVER, Commands>("Stepper", "options", "Options")
+            .with_utility_classes("kit-alert-trigger");
+    let mut disabled_item = MenuCommand::checkbox(
+        sample_actions::name("Stepper", "disabled"),
+        "Disabled",
+        sample_actions::action::<SERVER, Commands>(),
+        sample_actions::value("Stepper", "disabled"),
+        state.disabled,
+    )
+    .with_utility_classes("kit-alert-choice");
+    let mut axis_item = MenuCommand::checkbox(
+        sample_actions::name("Stepper", "axis"),
+        "Vertical",
+        sample_actions::action::<SERVER, Commands>(),
+        sample_actions::value("Stepper", "axis"),
+        state.vertical,
+    )
+    .with_utility_classes("kit-alert-choice");
+    if SERVER {
+        disabled_item = disabled_item.with_action_state();
+        axis_item = axis_item.with_action_state();
+    }
+    let options_menu = Menu::new(
+        "stepper-options-menu",
+        "Options",
+        options_trigger,
+        vec![
+            MenuEntry::Command(disabled_item),
+            MenuEntry::Command(axis_item),
+        ],
+    )
+    .with_popup_id("stepper-options-choices")
+    .with_popup_anchor("stepper-options")
+    .with_popup_placement(MenuPopupPlacement::Dropdown)
+    .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+    .render(state.options_menu);
+
     let heading = if state.vertical {
         "Vertical Stepper"
     } else {
         "Horizontal Stepper"
     };
-    let icons = render_group(1, false);
-    let vertical = render_group(2, true);
-    let center = sample_actions::with_class(render_group(3, false), "explorer-input-center");
+    let primary_sec = stepper_section("stepper-sec-primary", heading, primary);
+    let icons_sec = stepper_section(
+        "stepper-sec-icons",
+        "Icon Stepper",
+        render_group(1, false, false),
+    );
+    let vertical_sec = stepper_section(
+        "stepper-sec-vertical",
+        "Vertical Stepper",
+        render_group(2, true, false),
+    );
+    let center_sec = stepper_section(
+        "stepper-sec-center",
+        "Text Center",
+        render_group(3, false, true),
+    );
     foundation_ui_runtime::html! {
-        <Stack align="start" spacing="8">
-            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="4">{sizes}{disabled}</Stack>
-            {axis}
-            <Text>{heading}</Text>
-            {primary}
-            <Text>{"Icon Stepper"}</Text>
-            {icons}
-            <Text>{"Vertical Stepper"}</Text>
-            {vertical}
-            <Text>{"Text Center"}</Text>
-            {center}
+        <Stack class="kit-stepper-page" spacing="12">
+            <Stack class="example-toolbar" axis="horizontal" spacing="8">{size_menu}{options_menu}</Stack>
+            {primary_sec}
+            {icons_sec}
+            {vertical_sec}
+            {center_sec}
         </Stack>
     }
 }
@@ -556,7 +681,17 @@ fn render<const SERVER: bool>(
     if matches!(
         site,
         Site::Preview
-    ) || matches!(key, "Calendar" | "DatePicker" | "Rating" | "Questionnaire" | "Speech" | "TimeField") {
+    ) || matches!(
+        key,
+        "Calendar"
+            | "DatePicker"
+            | "NumberInput"
+            | "Rating"
+            | "Questionnaire"
+            | "Speech"
+            | "Stepper"
+            | "TimeField"
+    ) {
         return content;
     }
     let reset = button("reset", "Reset example");
@@ -678,7 +813,7 @@ fn locate<T>(
                 "Stepper" => STEP_GROUPS
                     .iter()
                     .flat_map(|group| group.items)
-                    .map(|&(name, _)| name)
+                    .map(|&(name, _, _)| name)
                     .find(|name| site.owns(document, name, event)),
                 _ => None,
             };
@@ -1057,7 +1192,7 @@ fn change_form<const SERVER: bool, T>(
                 }
                 let group = STEP_GROUPS
                     .iter()
-                    .position(|group| group.items.iter().any(|&(name, _)| name == field))
+                    .position(|group| group.items.iter().any(|&(name, _, _)| name == field))
                     .ok_or_else(|| input_error("Choose a named step"))?;
                 state.stepper.current[group] = field;
             }
