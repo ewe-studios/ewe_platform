@@ -21,7 +21,7 @@ pub mod table_export;
 pub mod visuals;
 pub mod workspace;
 
-pub use panels::REFERENCE_PANELS;
+pub use panels::{ListSeed, REFERENCE_PANELS};
 
 /// Bundled native style manifest for the component explorer.
 pub const NATIVE_THEME_JSON: &str = include_str!("native-theme.json");

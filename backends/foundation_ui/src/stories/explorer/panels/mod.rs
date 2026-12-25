@@ -36,6 +36,7 @@ mod visual_information;
 pub(super) use visual_information::chart_toolbar;
 
 pub use reference::REFERENCE_PANELS;
+pub use collections::ListSeed;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Category {

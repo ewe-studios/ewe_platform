@@ -15,6 +15,8 @@ mod checkbox_tabs;
 #[cfg(feature = "components")]
 mod collapsible;
 #[cfg(feature = "components")]
+mod collections_d1;
+#[cfg(feature = "components")]
 mod color_picker;
 #[cfg(feature = "components")]
 mod diff;
@@ -23,6 +25,8 @@ mod forms_b2;
 mod input;
 #[cfg(feature = "components")]
 mod menus;
+#[cfg(feature = "components")]
+mod navigation_c2;
 #[cfg(feature = "components")]
 mod overlays;
 #[cfg(feature = "components")]

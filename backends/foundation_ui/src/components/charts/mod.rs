@@ -1579,17 +1579,19 @@ fn replay_drawing_classes(id: &str, generation: u64) -> String {
         }
         name if name.starts_with("chart-candles") => " shared-x-guide",
         "chart-bar-regions-plot" | "chart-bar-top-plot" | "chart-bar-bottom-plot" => {
-            " column-guide"
+            " column-guide series-guide"
         }
-        "chart-bar-left-plot" | "chart-bar-right-plot" => " row-guide",
-        "chart-bar-plot" => " revenue-bars column-guide",
-        "chart-bar-rounded-plot" => " signup-bars column-guide",
+        "chart-bar-left-plot" | "chart-bar-right-plot" => " row-guide series-guide",
+        "chart-bar-plot" => " revenue-bars column-guide series-guide",
+        "chart-bar-rounded-plot" => " signup-bars column-guide series-guide",
         "chart-bar-gradient-top-plot" | "chart-bar-gradient-bottom-plot" => {
-            " shade-across column-guide"
+            " shade-across column-guide series-guide"
         }
-        "chart-bar-gradient-left-plot" | "chart-bar-gradient-right-plot" => " shade-down row-guide",
-        "chart-bar-gradient-per-bar-plot" => " shade-round column-guide",
-        "chart-bar-gradient-diagonal-plot" => " shade-diagonal column-guide",
+        "chart-bar-gradient-left-plot" | "chart-bar-gradient-right-plot" => {
+            " shade-down row-guide series-guide"
+        }
+        "chart-bar-gradient-per-bar-plot" => " shade-round column-guide series-guide",
+        "chart-bar-gradient-diagonal-plot" => " shade-diagonal column-guide series-guide",
         _ if kind == "radial" => " spoke-guide",
         _ => "",
     };

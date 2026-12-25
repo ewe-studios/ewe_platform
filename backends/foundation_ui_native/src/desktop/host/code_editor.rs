@@ -247,7 +247,7 @@ fn line_body(
                     draft.point(&value, (start + at).min(end), event.modifiers.shift);
                 }
                 surface.focus_node(id, window, cx);
-                cx.notify();
+                surface.caret_blink.reset_for(id, window, cx);
             }),
         )
         .on_mouse_move(cx.listener(move |surface, event: &MouseMoveEvent, _, cx| {
@@ -358,8 +358,8 @@ impl EditorRows<'_> {
                             draft.find_action(label);
                         }
                         surface.focus_node(id, window, cx);
+                        surface.caret_blink.reset_for(id, window, cx);
                         cx.stop_propagation();
-                        cx.notify();
                     }),
                 );
             }
@@ -426,7 +426,10 @@ impl EditorRows<'_> {
             .or_default()
             .push((start, end, press.clone()));
         let (tint, overlay) = self.marks.row(start, end, dark, press.clone());
-        let has_cursor = active && selection.is_none();
+        let caret_visible = surface
+            .caret_blink
+            .is_visible(id, cx.reduce_motion(), cx.background_executor().now());
+        let has_cursor = active && selection.is_none() && caret_visible;
         let cursor = cursor_overlay(&press, has_cursor, rust, source, caret, start, dark);
         let body = line_body(styled, cursor, name, id, start..end, cx);
         let mut row = div()

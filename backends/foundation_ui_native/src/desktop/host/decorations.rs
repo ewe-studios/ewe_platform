@@ -1,34 +1,35 @@
 //! Lay out passive badges, markers and status slots on the desktop.
 
-use std::time::Duration;
-
-use foundation_theme::NativeStyleValues;
-use gpui::{
-    div, linear_color_stop, linear_gradient, px, relative, rgb, Animation, AnimationExt,
-    AnyElement, Context, Div, IntoElement, ParentElement, Role, Stateful,
-    StatefulInteractiveElement, Styled,
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
 };
 
-use super::{element, style, DesktopDirection, DesktopNode, Surface};
+use foundation_theme::NativeStyleValues;
+use foundation_ui_wire::Axis;
+use gpui::{
+    canvas, div, fill, linear_color_stop, linear_gradient, point, px, relative, rgb, size,
+    Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, IntoElement, ParentElement,
+    Rgba, Role, SpringConfig, SpringState, Stateful, StatefulInteractiveElement, Styled, Window,
+};
+
+use super::{element, render_context::RenderScope, style, DesktopDirection, DesktopNode, Surface};
 use crate::desktop::keyboard::has_class;
 
-pub(super) fn badge(
+pub(super) fn badge<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    direction: DesktopDirection,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> AnyElement {
+    let child_scope = scope.enter(node, scope.direction);
     let (contents, indicator) = node
         .children()
         .split_last()
         .filter(|(child, _)| is_badge_indicator(child))
         .map_or((node.children(), None), |(indicator, contents)| {
-            (
-                contents,
-                element(indicator, surface, viewport, direction, cx),
-            )
+            (contents, element(indicator, surface, child_scope, cx))
         });
     let marker = node
         .children()
@@ -46,14 +47,14 @@ pub(super) fn badge(
         .children(
             contents
                 .iter()
-                .filter_map(|child| element(child, surface, viewport, direction, cx)),
+                .filter_map(|child| element(child, surface, child_scope, cx)),
         );
     if node
         .children()
         .last()
         .is_some_and(|child| has_class(child, "badge-icon") && !has_class(child, "badge-overlay"))
     {
-        let row = match direction {
+        let row = match scope.direction {
             DesktopDirection::LeftToRight => view.flex_row(),
             DesktopDirection::RightToLeft => view.flex_row_reverse(),
         };
@@ -64,7 +65,7 @@ pub(super) fn badge(
             .into_any_element();
     }
     let (top, end) = marker.map_or((px(0.), px(0.)), count_offsets);
-    let top = nested_top_limit(contents, marker, &surface.utilities, viewport.dark)
+    let top = nested_top_limit(contents, marker, &surface.utilities, scope.viewport.dark)
         .map_or(top, |limit| top.min(limit));
     let layer = div().absolute();
     let layer = if marker.is_some_and(|child| has_class(child, "badge-overlay")) {
@@ -72,7 +73,7 @@ pub(super) fn badge(
     } else {
         layer.top(top)
     };
-    let layer = match direction {
+    let layer = match scope.direction {
         DesktopDirection::LeftToRight => layer.right(end),
         DesktopDirection::RightToLeft => layer.left(end),
     };
@@ -234,12 +235,11 @@ pub(super) fn badge_indicator(
     }
 }
 
-pub(super) fn status_bar(
+pub(super) fn status_bar<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    direction: DesktopDirection,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let both = has_class(node, "status-bar-both-ends");
@@ -256,44 +256,57 @@ pub(super) fn status_bar(
     } else {
         None
     };
-    let render = |child| element(child, surface, viewport, direction, cx);
+    let child_scope = scope.enter(node, scope.direction);
+    let render = |child| element(child, surface, child_scope, cx);
     let view = view.flex().items_center().min_w_0();
-    let view = match direction {
+    let view = match scope.direction {
         DesktopDirection::LeftToRight => view.flex_row(),
         DesktopDirection::RightToLeft => view.flex_row_reverse(),
     };
-    let center = div().flex().flex_1().min_w_0().overflow_hidden();
+    let center = div()
+        .flex()
+        .flex_1()
+        .items_center()
+        .min_w_0()
+        .overflow_hidden();
     let center = if both {
         center.justify_center()
-    } else if has_start == (direction == DesktopDirection::LeftToRight) {
+    } else if has_start == (scope.direction == DesktopDirection::LeftToRight) {
         center.justify_end()
     } else {
         center.justify_start()
     };
-    view.children(start.and_then(render))
+    let slot = |child| {
+        div()
+            .flex()
+            .items_center()
+            .min_w_0()
+            .overflow_hidden()
+            .children(render(child))
+    };
+    view.children(start.map(slot))
         .child(center.children(children.first().and_then(render)))
-        .children(end.and_then(render))
+        .children(end.map(slot))
         .into_any_element()
 }
 
-pub(super) fn marker(
+pub(super) fn marker<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    direction: DesktopDirection,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let center = has_class(node, "marker-center");
     let end = has_class(node, "marker-end");
     let separator = has_class(node, "marker-separator");
-    let color = rgb(if viewport.dark {
+    let color = rgb(if scope.viewport.dark {
         0x0057_6070
     } else {
         0x00ab_b6c7
     });
     let line = || div().flex_1().min_w_0().h(px(1.)).bg(color);
-    let rtl = direction == DesktopDirection::RightToLeft;
+    let rtl = scope.direction == DesktopDirection::RightToLeft;
     let view = view.flex().items_center().gap_2().min_w_0();
     let view = if rtl {
         view.flex_row_reverse()
@@ -309,11 +322,12 @@ pub(super) fn marker(
     };
     let border = has_class(node, "marker-border");
     let view = if border { view.relative().pb_2() } else { view };
+    let child_scope = scope.enter(node, scope.direction);
     view.children((separator && (center || end)).then(line))
         .children(
             node.children()
                 .iter()
-                .filter_map(|child| element(child, surface, viewport, direction, cx)),
+                .filter_map(|child| element(child, surface, child_scope, cx)),
         )
         .children((separator && !end).then(line))
         .children(border.then(|| {
@@ -328,14 +342,8 @@ pub(super) fn marker(
         .into_any_element()
 }
 
-pub(super) fn spinner(view: Stateful<Div>, node: &DesktopNode, dark: bool) -> AnyElement {
-    let extent = if has_class(node, "spinner-compact") {
-        12.
-    } else {
-        16.
-    };
-    let color = rgb(if dark { 0x00ad_bdff } else { 0x0028_4d9c });
-    let dots = [
+fn spinner_dots(view: Stateful<Div>, extent: f32, color: Rgba, phase: usize) -> Stateful<Div> {
+    const DOTS: [(f32, f32); 8] = [
         (0.5, 0.125),
         (0.765, 0.235),
         (0.875, 0.5),
@@ -345,43 +353,61 @@ pub(super) fn spinner(view: Stateful<Div>, node: &DesktopNode, dark: bool) -> An
         (0.125, 0.5),
         (0.235, 0.235),
     ];
-    view.role(Role::Status)
+    let radius = extent / 8.;
+    view.children(DOTS.into_iter().enumerate().map(|(index, (x, y))| {
+        let fade = (phase + DOTS.len() - index) % DOTS.len();
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "The fade index is bounded by the fixed dot count"
+        )]
+        let opacity = 1. - fade as f32 * 0.10;
+        div()
+            .absolute()
+            .left(px(x * extent - radius))
+            .top(px(y * extent - radius))
+            .size(px(radius * 2.))
+            .rounded_full()
+            .bg(color.alpha(opacity))
+    }))
+}
+
+pub(super) fn spinner(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    dark: bool,
+    reduced: bool,
+) -> AnyElement {
+    let extent = if has_class(node, "spinner-compact") {
+        12.
+    } else {
+        16.
+    };
+    let color = rgb(if dark { 0x00ad_bdff } else { 0x0028_4d9c });
+    let base = view
+        .role(Role::Status)
         .aria_label(node.label().unwrap_or_default().to_owned())
         .relative()
         .size(px(extent))
-        .flex_none()
-        .with_animation(
-            ("foundation-spinner", node.id() as usize),
-            Animation::new(Duration::from_millis(800))
-                .repeat()
-                .with_steps(dots.len()),
-            move |view, progress| {
-                #[expect(
-                    clippy::cast_precision_loss,
-                    clippy::cast_possible_truncation,
-                    clippy::cast_sign_loss,
-                    reason = "The animation progress is nonnegative and maps to a fixed set of dots"
-                )]
-                let phase = (progress * dots.len() as f32) as usize;
-                let radius = extent / 8.;
-                view.children(dots.into_iter().enumerate().map(|(index, (x, y))| {
-                    let fade = (phase + dots.len() - index) % dots.len();
-                    #[expect(
-                        clippy::cast_precision_loss,
-                        reason = "The fade index is bounded by the fixed dot count"
-                    )]
-                    let opacity = 1. - fade as f32 * 0.10;
-                    div()
-                        .absolute()
-                        .left(px(x * extent - radius))
-                        .top(px(y * extent - radius))
-                        .size(px(radius * 2.))
-                        .rounded_full()
-                        .bg(color.alpha(opacity))
-                }))
-            },
-        )
-        .into_any_element()
+        .flex_none();
+    if reduced {
+        return spinner_dots(base, extent, color, 0).into_any_element();
+    }
+    base.with_animation(
+        ("foundation-spinner", node.id() as usize),
+        Animation::new(Duration::from_millis(800))
+            .repeat()
+            .with_steps(8),
+        move |view, progress| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "The animation progress is nonnegative and maps to a fixed set of dots"
+            )]
+            let phase = (progress * 8.0) as usize;
+            spinner_dots(view, extent, color, phase)
+        },
+    )
+    .into_any_element()
 }
 
 pub(super) fn shimmer(
@@ -507,4 +533,295 @@ pub(super) fn skeleton(
         },
     )
     .into_any_element()
+}
+
+pub(super) fn separator<'a>(
+    mut view: Stateful<Div>,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: RenderScope<'a>,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let vertical = has_class(node, "separator-vertical") || node.axis() == Axis::Vertical;
+    let dashed = has_class(node, "separator-dashed");
+    let color = style::value(node, &surface.utilities, "border-color", scope.viewport.dark)
+        .and_then(|value| Rgba::try_from(value).ok())
+        .unwrap_or_else(|| {
+            rgb(if scope.viewport.dark {
+                0x0027_272a
+            } else {
+                0x00e2_e2e2
+            })
+        });
+    if vertical {
+        if node.height().is_none()
+            && style::value(node, &surface.utilities, "height", scope.viewport.dark).is_none()
+        {
+            view = view.self_stretch().min_h(px(12.));
+        }
+        view = view.flex().flex_col().items_center().min_h_0();
+    } else {
+        if node.width().is_none()
+            && style::value(node, &surface.utilities, "width", scope.viewport.dark).is_none()
+        {
+            view = view.w_full();
+        }
+        view = view.flex().flex_row().items_center().min_w_0();
+    }
+    let line = || {
+        if !dashed {
+            return if vertical {
+                div().flex_1().min_h_0().w(px(1.)).bg(color)
+            } else {
+                div().flex_1().min_w_0().h(px(1.)).bg(color)
+            };
+        }
+        let painter = canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| {
+                if vertical {
+                    let mut y = 0.0_f32;
+                    let height = f32::from(bounds.size.height);
+                    while y < height {
+                        let dash = (height - y).min(4.0);
+                        window.paint_quad(fill(
+                            Bounds::new(
+                                point(bounds.left(), bounds.top() + px(y)),
+                                size(px(1.), px(dash)),
+                            ),
+                            color,
+                        ));
+                        y += 6.0;
+                    }
+                } else {
+                    let mut x = 0.0_f32;
+                    let width = f32::from(bounds.size.width);
+                    while x < width {
+                        let dash = (width - x).min(4.0);
+                        window.paint_quad(fill(
+                            Bounds::new(
+                                point(bounds.left() + px(x), bounds.top()),
+                                size(px(dash), px(1.)),
+                            ),
+                            color,
+                        ));
+                        x += 6.0;
+                    }
+                }
+            },
+        )
+        .size_full();
+        if vertical {
+            div().flex_1().min_h_0().w(px(1.)).child(painter)
+        } else {
+            div().flex_1().min_w_0().h(px(1.)).child(painter)
+        }
+    };
+    if node.children().is_empty() {
+        return view.child(line()).into_any_element();
+    }
+    let child_scope = scope.enter(node, scope.direction);
+    view.child(line())
+        .children(node.children().iter().filter_map(|child| {
+            element(child, surface, child_scope, cx)
+                .map(|label| div().flex_none().px(px(8.)).py(px(4.)).child(label))
+        }))
+        .child(line())
+        .into_any_element()
+}
+
+#[derive(Default)]
+pub(super) struct ShellMotions(BTreeMap<String, ShellMotionTrack>);
+
+#[derive(Clone, Copy)]
+struct ScalarTrack {
+    position: f32,
+    start: f32,
+    target: f32,
+    velocity: f32,
+    started: Instant,
+}
+
+impl ScalarTrack {
+    fn at(value: f32, now: Instant) -> Self {
+        Self {
+            position: value,
+            start: value,
+            target: value,
+            velocity: 0.0,
+            started: now,
+        }
+    }
+
+    fn retarget(&mut self, target: f32, now: Instant) {
+        if (self.target - target).abs() > 0.0001 {
+            self.start = self.position;
+            self.target = target;
+            self.started = now;
+        }
+    }
+
+    fn step_transition(&mut self, duration_secs: f32, ease_in_out: bool, now: Instant) -> bool {
+        let elapsed = now.saturating_duration_since(self.started).as_secs_f32();
+        let t = (elapsed / duration_secs).clamp(0.0, 1.0);
+        let eased = if ease_in_out {
+            if t < 0.5 {
+                2.0 * t * t
+            } else {
+                1.0 - (-2.0 * t + 2.0).powi(2) / 2.0
+            }
+        } else {
+            1.0 - (1.0 - t).powi(3)
+        };
+        self.position = self.start + (self.target - self.start) * eased;
+        self.velocity = 0.0;
+        if t >= 1.0 {
+            self.position = self.target;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn step_spring(&mut self, response_secs: f32, damping: f32, dt: f32) -> bool {
+        let omega = std::f32::consts::TAU / response_secs;
+        let config = SpringConfig::new(omega * omega, 2.0 * damping * omega, 1.0);
+        let state = config.step(
+            SpringState {
+                position: self.position,
+                velocity: self.velocity,
+            },
+            self.target,
+            dt,
+        );
+        self.position = state.position;
+        self.velocity = state.velocity;
+        if config.is_settled(state, self.target, 0.001) {
+            self.position = self.target;
+            self.velocity = 0.0;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+struct ShellMotionTrack {
+    generation: Option<String>,
+    left: ScalarTrack,
+    width: ScalarTrack,
+    opacity: ScalarTrack,
+    updated: Instant,
+}
+
+impl ShellMotions {
+    pub(super) fn update(&mut self, root: &DesktopNode, window: &mut Window, cx: &App) {
+        let mut previous = std::mem::take(&mut self.0);
+        self.visit(root, &mut previous, window, cx);
+    }
+
+    fn visit(
+        &mut self,
+        node: &DesktopNode,
+        previous: &mut BTreeMap<String, ShellMotionTrack>,
+        window: &mut Window,
+        cx: &App,
+    ) {
+        if has_class(node, "shell-motion-card") {
+            if let Some(name) = node.name() {
+                let active = has_class(node, "shell-motion-active");
+                let spring = has_class(node, "shell-motion-spring");
+                let generation = node
+                    .classes()
+                    .split_ascii_whitespace()
+                    .find(|class| class.starts_with("shell-motion-gen-"))
+                    .map(str::to_owned);
+                let (target_left, target_width, target_opacity) = if active {
+                    (200.0_f32, 148.0_f32, 1.0_f32)
+                } else {
+                    (20.0_f32, 132.0_f32, 0.72_f32)
+                };
+                let now = cx.background_executor().now();
+                let mut track = previous
+                    .remove(name)
+                    .filter(|existing| existing.generation == generation)
+                    .unwrap_or_else(|| ShellMotionTrack {
+                        generation: generation.clone(),
+                        left: ScalarTrack::at(target_left, now),
+                        width: ScalarTrack::at(target_width, now),
+                        opacity: ScalarTrack::at(target_opacity, now),
+                        updated: now,
+                    });
+                track.left.retarget(target_left, now);
+                track.width.retarget(target_width, now);
+                track.opacity.retarget(target_opacity, now);
+                if cx.reduce_motion() {
+                    track.left = ScalarTrack::at(target_left, now);
+                    track.width = ScalarTrack::at(target_width, now);
+                    track.opacity = ScalarTrack::at(target_opacity, now);
+                } else {
+                    let dt = now.saturating_duration_since(track.updated).as_secs_f32();
+                    let settled = if spring {
+                        let s1 = track.left.step_spring(0.360, 0.72, dt);
+                        let s2 = track.width.step_spring(0.300, 0.80, dt);
+                        let s3 = track.opacity.step_spring(0.220, 1.00, dt);
+                        s1 && s2 && s3
+                    } else {
+                        let s1 = track.left.step_transition(0.340, true, now);
+                        let s2 = track.width.step_transition(0.260, false, now);
+                        let s3 = track.opacity.step_transition(0.180, false, now);
+                        s1 && s2 && s3
+                    };
+                    if !settled {
+                        window.request_animation_frame();
+                    }
+                }
+                track.updated = now;
+                self.0.insert(name.to_owned(), track);
+            }
+        }
+        for child in node.children() {
+            self.visit(child, previous, window, cx);
+        }
+    }
+
+    fn values(&self, name: &str) -> Option<(f32, f32, f32)> {
+        self.0
+            .get(name)
+            .map(|track| (track.left.position, track.width.position, track.opacity.position))
+    }
+}
+
+pub(super) fn shell_motion_card<'a>(
+    view: Stateful<Div>,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: RenderScope<'a>,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let active = has_class(node, "shell-motion-active");
+    let (default_left, default_width, default_opacity) = if active {
+        (200.0_f32, 148.0_f32, 1.0_f32)
+    } else {
+        (20.0_f32, 132.0_f32, 0.72_f32)
+    };
+    let (left, width, opacity) = node
+        .name()
+        .and_then(|name| surface.shell_motions.values(name))
+        .unwrap_or((default_left, default_width, default_opacity));
+    let child_scope = scope.enter(node, scope.direction);
+    view.absolute()
+        .left(px(left))
+        .top(px(48.))
+        .w(px(width))
+        .h(px(80.))
+        .opacity(opacity)
+        .flex()
+        .flex_col()
+        .children(
+            node.children()
+                .iter()
+                .filter_map(|child| element(child, surface, child_scope, cx)),
+        )
+        .into_any_element()
 }

@@ -158,6 +158,14 @@ impl Steps {
             self.settled = Some(self.gallery.popup_frame());
         }
     }
+    pub(super) fn when_i_click_the_background(&mut self) {
+        assert!(self.gallery.click_background());
+        self.capture();
+    }
+    pub(super) fn when_i_click_the_trigger(&mut self, p: Picker) {
+        assert!(self.gallery.show_choices(p));
+        self.capture();
+    }
     pub(super) fn then_the_search_precedes_the_choices(&self, p: Picker) {
         let section = &self.page.sections[&p];
         Self::read(&section.prompt, "Search…");

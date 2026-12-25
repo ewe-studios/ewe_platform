@@ -1016,7 +1016,10 @@ impl HeadlessDesktop {
             let region = visible(surface, name)?;
             surface
                 .scroll_handles
-                .get(&region.id())
+                .get(&super::viewport::ScrollKey::in_tree(
+                    surface.view.root(),
+                    region,
+                ))
                 .map(|handle| handle.offset().y)
         })
     }
@@ -1030,7 +1033,10 @@ impl HeadlessDesktop {
             let node = visible(surface, name).expect("Named viewport");
             let handle = surface
                 .scroll_handles
-                .get(&node.id())
+                .get(&super::viewport::ScrollKey::in_tree(
+                    surface.view.root(),
+                    node,
+                ))
                 .expect("Tracked viewport");
             handle.set_offset(point(px(0.), offset));
             cx.notify();
@@ -1071,20 +1077,31 @@ impl HeadlessDesktop {
     /// Check whether a named focus row fits in the current scroll viewport.
     pub fn focus_row_is_visible(&mut self, name: &str) -> bool {
         self.0.read(|surface, _| {
-            let Some((region, row)) =
-                visible(surface, name).and_then(|node| surface.view.focus_reveal_target(node.id()))
-            else {
+            let Some(node) = visible(surface, name) else {
                 return false;
             };
-            let Some(handle) = surface.scroll_handles.get(&region.id()) else {
+            let chain = surface.view.focus_reveal_chain(node.id());
+            if chain.is_empty() {
                 return false;
-            };
-            let Some(bounds) = handle.bounds_for_item(row) else {
-                return false;
-            };
-            let viewport = handle.bounds();
-            let offset = handle.offset().y;
-            bounds.top() + offset >= viewport.top() && bounds.bottom() + offset <= viewport.bottom()
+            }
+            chain.into_iter().all(|(region, row)| {
+                let Some(handle) = surface
+                    .scroll_handles
+                    .get(&super::viewport::ScrollKey::in_tree(
+                        surface.view.root(),
+                        region,
+                    ))
+                else {
+                    return false;
+                };
+                let Some(bounds) = handle.bounds_for_item(row) else {
+                    return false;
+                };
+                let viewport = handle.bounds();
+                let offset = handle.offset().y;
+                bounds.top() + offset >= viewport.top()
+                    && bounds.bottom() + offset <= viewport.bottom()
+            })
         })
     }
 }

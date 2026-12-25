@@ -7,15 +7,82 @@ use foundation_ui::shared::slider::{
 };
 use foundation_ui_wire::NodeKind;
 use gpui::{
-    canvas, div, px, relative, rgb, white, AccessibleAction, AnyElement, Bounds, Context, Div,
-    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ParentElement, Pixels, Point, Role, Stateful, StatefulInteractiveElement, Styled,
-    Window,
+    canvas, div, hsla, linear_color_stop, linear_gradient, px, relative, rgb, white,
+    AccessibleAction, AnyElement, Bounds, Context, Div, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    Point, Role, Stateful, StatefulInteractiveElement, Styled, Window,
 };
 
 use super::{render_error, style, ButtonFocusKey, DesktopNode, Surface};
 
 type TrackBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
+
+#[derive(Clone, Copy)]
+enum HslaTrack {
+    Hue,
+    Saturation,
+    Lightness,
+    Alpha,
+}
+
+fn hsla_channel(node: &DesktopNode, prefix: &str, max: f32) -> f32 {
+    node.classes()
+        .split_ascii_whitespace()
+        .find_map(|class| class.strip_prefix(prefix)?.parse::<f32>().ok())
+        .map_or(0.0, |value| (value / max).clamp(0.0, 1.0))
+}
+
+fn hsla_track_kind(node: &DesktopNode) -> Option<HslaTrack> {
+    node.classes()
+        .split_ascii_whitespace()
+        .find_map(|class| match class {
+            "picker-slider-hue" => Some(HslaTrack::Hue),
+            "picker-slider-saturation" => Some(HslaTrack::Saturation),
+            "picker-slider-lightness" => Some(HslaTrack::Lightness),
+            "picker-slider-alpha" => Some(HslaTrack::Alpha),
+            _ => None,
+        })
+}
+
+fn hsla_slider_track(view: Stateful<Div>, kind: HslaTrack, node: &DesktopNode) -> (Stateful<Div>, Div) {
+    let h = hsla_channel(node, "picker-hsla-h-", 360.0);
+    let s = hsla_channel(node, "picker-hsla-s-", 100.0);
+    let l = hsla_channel(node, "picker-hsla-l-", 100.0);
+    let steps = 96u8;
+    let bar = match kind {
+        HslaTrack::Hue => div().flex().flex_row().size_full().children((0..steps).map(|ix| {
+            let hue = f32::from(ix) / f32::from(steps - 1);
+            div().flex_1().h_full().bg(hsla(hue, 1.0, 0.5, 1.0))
+        })),
+        HslaTrack::Saturation => div().size_full().bg(linear_gradient(
+            90.0,
+            linear_color_stop(hsla(h, 0.0, l, 1.0), 0.0),
+            linear_color_stop(hsla(h, 1.0, l, 1.0), 1.0),
+        )),
+        HslaTrack::Lightness => {
+            div()
+                .flex()
+                .flex_row()
+                .size_full()
+                .children((0..steps).map(|ix| {
+                    let lightness = f32::from(ix) / f32::from(steps - 1);
+                    div().flex_1().h_full().bg(hsla(h, 1.0, lightness, 1.0))
+                }))
+        }
+        HslaTrack::Alpha => div().size_full().bg(linear_gradient(
+            90.0,
+            linear_color_stop(hsla(h, s, l, 0.0), 0.0),
+            linear_color_stop(hsla(h, s, l, 1.0), 1.0),
+        )),
+    };
+    let track = div()
+        .relative()
+        .w_full()
+        .h(px(10.))
+        .overflow_hidden()
+        .child(bar);
+    (view.relative().flex().items_center().flex_1().h_8(), track)
+}
 
 fn slider_track(view: Stateful<Div>, vertical: bool, start: f32, end: f32) -> (Stateful<Div>, Div) {
     let fill = div().absolute().rounded_full().bg(rgb(0x0024_57C5));
@@ -90,58 +157,119 @@ pub(super) fn render(
     )]
     let end = scale.position(range, last) as f32;
     let vertical = is_vertical(node);
-    let (frame, track) = slider_track(view, vertical, start, end);
+    let hsla_kind = (!vertical && !grouped).then(|| hsla_track_kind(node)).flatten();
+    let (frame, track) = match hsla_kind {
+        Some(kind) => hsla_slider_track(view, kind, node),
+        None => slider_track(view, vertical, start, end),
+    };
     let frame = style::apply(frame, node, &surface.utilities, viewport)
         .child(track)
         .child(measure);
-    let frame = if grouped {
-        frame
+    let mode = if grouped {
+        ThumbMode::Grouped
+    } else if hsla_kind.is_some() {
+        ThumbMode::Hsla {
+            dark: viewport.dark,
+        }
+    } else {
+        ThumbMode::Standard { vertical }
+    };
+    let frame = attach_thumbs(
+        frame,
+        node,
+        &thumbs,
+        &values,
+        range,
+        scale,
+        end,
+        mode,
+        surface,
+        cx,
+    );
+    let targets: Rc<[DesktopNode]> = thumbs.into_iter().cloned().collect();
+    bind_pointer(frame, targets, bounds, range, scale, cx).into_any_element()
+}
+
+#[derive(Clone, Copy)]
+enum ThumbMode {
+    Grouped,
+    Hsla { dark: bool },
+    Standard { vertical: bool },
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Thumb placement combines grouped range endpoints, HSLA styling, and slider axis"
+)]
+fn attach_thumbs(
+    frame: Stateful<Div>,
+    node: &DesktopNode,
+    thumbs: &[&DesktopNode],
+    values: &[u32],
+    range: SliderRange,
+    scale: SliderScale,
+    end: f32,
+    mode: ThumbMode,
+    surface: &Surface,
+    cx: &Context<Surface>,
+) -> Stateful<Div> {
+    if matches!(mode, ThumbMode::Grouped) {
+        return frame
             .role(Role::Group)
             .aria_label(node.label().unwrap_or_default().to_owned())
             .aria_disabled(!node.is_enabled())
-            .children(
-                thumbs
-                    .iter()
-                    .zip(values.iter().copied())
-                    .map(|(thumb, value)| {
-                        #[expect(clippy::cast_possible_truncation, reason = "The normalized thumb fraction is painted at GPUI pixel precision")]
-                        let fraction = scale.position(range, value) as f32;
-                        let dot = div()
-                            .size_4()
-                            .rounded_full()
-                            .border_1()
-                            .border_color(rgb(0x0024_57C5))
-                            .bg(white());
-                        let element = div()
-                            .id(thumb.id() as usize)
-                            .absolute()
-                            .left(relative(fraction))
-                            .ml(px(-8.0))
-                            .h_full()
-                            .flex()
-                            .items_center()
-                            .accessibility_id(thumb.name().unwrap_or_default().to_owned())
-                            .child(dot);
-                        bind_thumb(element, thumb, value, scale, surface, cx)
-                    }),
-            )
-    } else {
+            .children(thumbs.iter().zip(values.iter().copied()).map(|(thumb, value)| {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "The normalized thumb fraction is painted at GPUI pixel precision"
+                )]
+                let fraction = scale.position(range, value) as f32;
+                let dot = div()
+                    .size_4()
+                    .rounded_full()
+                    .border_1()
+                    .border_color(rgb(0x0024_57C5))
+                    .bg(white());
+                let element = div()
+                    .id(thumb.id() as usize)
+                    .absolute()
+                    .left(relative(fraction))
+                    .ml(px(-8.0))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .accessibility_id(thumb.name().unwrap_or_default().to_owned())
+                    .child(dot);
+                bind_thumb(element, thumb, value, scale, surface, cx)
+            }));
+    }
+    let last = *values.last().unwrap_or(&range.min());
+    if let ThumbMode::Hsla { dark } = mode {
+        let thumb_bg = rgb(if dark { 0x000A_0A0A } else { 0x00FF_FFFF });
         let handle = div()
             .absolute()
             .size_4()
             .rounded_full()
-            .border_1()
-            .border_color(rgb(0x0024_57C5))
-            .bg(white());
-        let handle = if vertical {
-            handle.bottom(relative(end)).mb(px(-8.))
-        } else {
-            handle.left(relative(end)).ml(px(-8.))
-        };
-        bind_thumb(frame.child(handle), node, last, scale, surface, cx)
+            .p(px(1.))
+            .left(relative(end))
+            .ml(px(-8.))
+            .child(div().size_full().rounded_full().bg(thumb_bg));
+        return bind_thumb(frame.child(handle), node, last, scale, surface, cx);
+    }
+    let vertical = matches!(mode, ThumbMode::Standard { vertical: true });
+    let handle = div()
+        .absolute()
+        .size_4()
+        .rounded_full()
+        .border_1()
+        .border_color(rgb(0x0024_57C5))
+        .bg(white());
+    let handle = if vertical {
+        handle.bottom(relative(end)).mb(px(-8.))
+    } else {
+        handle.left(relative(end)).ml(px(-8.))
     };
-    let targets: Rc<[DesktopNode]> = thumbs.into_iter().cloned().collect();
-    bind_pointer(frame, targets, bounds, range, scale, cx).into_any_element()
+    bind_thumb(frame.child(handle), node, last, scale, surface, cx)
 }
 
 fn current_value(surface: &Surface, node: &DesktopNode) -> Option<u32> {

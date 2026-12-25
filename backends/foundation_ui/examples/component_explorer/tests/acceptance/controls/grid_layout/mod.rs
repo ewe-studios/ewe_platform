@@ -1,4 +1,4 @@
-//! Arrange dashboard cards through the simulated `GridLayout` panel.
+//! Verify the `GridLayout` gallery examples across both desktop delivery modes.
 
 mod desktop;
 mod dsl;

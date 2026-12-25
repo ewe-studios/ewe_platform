@@ -12,7 +12,7 @@ use core::fmt::Write as _;
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{fill_spacer, horizontal_row, named_text, picker_button, sized_icon, with_class};
-use crate::components::Dialog;
+use crate::components::{Dialog, Kbd};
 
 /// Asset paths for command palette search, loading, check, and empty icons.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -691,9 +691,14 @@ impl CommandPalette {
             .clone()
             .or_else(|| self.dialog_title.clone())
             .unwrap_or_else(|| HtmlText::from("Commands"));
+        let classes = if self.behavior.dismissible {
+            "kit-confirm-modal kit-confirm-flush command-dialog sheet-overlay-closable"
+        } else {
+            "kit-confirm-modal kit-confirm-flush command-dialog"
+        };
         with_class(
             Dialog::new(format!("{base}-modal"), title).render(self.render_palette(state, true, active)),
-            "kit-confirm-modal kit-confirm-flush command-dialog",
+            classes,
         )
     }
 
@@ -708,7 +713,7 @@ impl CommandPalette {
             let count = named_text(
                 format!("{base}-count"),
                 format!("{} matches", matches.len()),
-                "command-muted",
+                "kit-combo-label",
             );
             let title_node = named_text(format!("{base}-title"), title.clone(), "kit-combo-label");
             items.push(horizontal_row(
@@ -716,22 +721,44 @@ impl CommandPalette {
                 "command-caption",
                 "0",
             ));
+            items.push(Html::view_element(
+                "Stack",
+                vec![("class".into(), "command-rule".into())],
+                false,
+            ));
         }
         if self.behavior.has_search {
-            items.push(self.render_search(state, active, &keys));
+            items.push(self.render_search(state, in_dialog, active, &keys));
         }
         items.push(self.render_results(state, &matches, active, &keys));
         if self.presentation.show_hints {
-            let hints = if cfg!(target_os = "macos") {
-                "↑ ↓ Navigate    ⏎ Select    ⎋ Close"
+            let (up, down, enter, escape) = if cfg!(target_os = "macos") {
+                ("↑", "↓", "⏎", "⎋")
             } else {
-                "Up Down Navigate    Enter Select    Esc Close"
+                ("Up", "Down", "Enter", "Esc")
             };
-            items.push(named_text(
-                format!("{base}-hints"),
-                hints,
-                "command-muted command-caption",
+            let mut hints = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{base}-hints").into()),
+                    ("axis".into(), "horizontal".into()),
+                    ("spacing".into(), "12".into()),
+                    ("align".into(), "center".into()),
+                    ("class".into(), "command-caption command-footer".into()),
+                ],
+                false,
+            );
+            hints.children.extend([
+                footer_hint(base, "navigate", &[("up", up), ("down", down)], "Navigate"),
+                footer_hint(base, "select", &[("enter", enter)], "Select"),
+                footer_hint(base, "close", &[("escape", escape)], "Close"),
+            ]);
+            items.push(Html::view_element(
+                "Stack",
+                vec![("class".into(), "command-rule".into())],
+                false,
             ));
+            items.push(hints);
         }
         items.push(self.render_bindings(state.pending));
 
@@ -748,7 +775,7 @@ impl CommandPalette {
         wrapper.children = items;
 
         let palette_class = if in_dialog {
-            "kit-combo-section"
+            "kit-combo-section command-dialog-body"
         } else {
             "command-palette"
         };
@@ -789,7 +816,13 @@ impl CommandPalette {
         classes
     }
 
-    fn render_search(&self, state: &CommandState, active: bool, keys: &str) -> Html {
+    fn render_search(
+        &self,
+        state: &CommandState,
+        in_dialog: bool,
+        active: bool,
+        keys: &str,
+    ) -> Html {
         let base = self.name.as_ref();
         let focus = if active { "focus-on-update" } else { "" };
         let class = format!(
@@ -825,7 +858,8 @@ impl CommandPalette {
                 16,
             )
         };
-        let row = horizontal_row(vec![search_icon, field], "command-field", "4");
+        let spacing = if in_dialog { "8" } else { "6" };
+        let row = horizontal_row(vec![search_icon, field], "command-field", spacing);
         let rule = Html::view_element(
             "Stack",
             vec![("class".into(), "command-rule".into())],
@@ -959,7 +993,7 @@ impl CommandPalette {
                 "command-standard",
             ),
             CommandItemLayout::Standard => (
-                self.render_standard_row(&id, item),
+                self.render_standard_row(&id, item, chosen),
                 "command-standard",
             ),
         };
@@ -978,7 +1012,7 @@ impl CommandPalette {
         .render_with_content(content, enabled)
     }
 
-    fn render_standard_row(&self, id: &str, item: &CommandItem) -> Html {
+    fn render_standard_row(&self, id: &str, item: &CommandItem, chosen: bool) -> Html {
         let label_class = if item.enabled {
             "kit-combo-label"
         } else {
@@ -987,9 +1021,14 @@ impl CommandPalette {
         let label = named_text(format!("{id}-label"), item.label.clone(), label_class);
         let mut parts = Vec::new();
         if let Some(asset) = &item.icon {
+            let icon_class = if chosen {
+                "icon-tint command-icon-active"
+            } else {
+                "icon-tint command-icon"
+            };
             parts.push(sized_icon(
                 format!("{id}-icon"),
-                "icon-tint command-icon",
+                icon_class,
                 asset.clone(),
                 16,
             ));
@@ -999,7 +1038,7 @@ impl CommandPalette {
         if item.checked {
             parts.push(sized_icon(
                 format!("{id}-check"),
-                "icon-tint command-icon",
+                "icon-tint command-icon-active",
                 self.icons.check.clone(),
                 14,
             ));
@@ -1010,11 +1049,12 @@ impl CommandPalette {
                 (true, key) => format!("⌘{}", key.to_uppercase()),
                 (false, key) => format!("Ctrl+{}", key.to_uppercase()),
             };
-            parts.push(named_text(
-                format!("{id}-hint"),
-                hint,
-                "command-muted command-key",
-            ));
+            parts.push(
+                Kbd::new(format!("{id}-hint"), hint)
+                    .plain()
+                    .with_utility_classes("command-key")
+                    .render(),
+            );
         }
         horizontal_row(parts, "kit-combo-face", "8")
     }
@@ -1024,14 +1064,25 @@ impl CommandPalette {
         let mut controls: Vec<Html> = ["up", "down", "confirm", "dismiss"]
             .into_iter()
             .map(|action| {
-                picker_button(
-                    format!("{base}-{action}"),
-                    action,
-                    self.action.clone(),
-                    "skip-tab",
-                    self.attach_state,
-                )
-                .render(true)
+                let button = if action == "dismiss" && self.behavior.dismissible {
+                    picker_button(
+                        format!("{base}-{action}"),
+                        action,
+                        self.action.clone(),
+                        "skip-tab modal-escape-only",
+                        self.attach_state,
+                    )
+                    .as_cancel()
+                } else {
+                    picker_button(
+                        format!("{base}-{action}"),
+                        action,
+                        self.action.clone(),
+                        "skip-tab",
+                        self.attach_state,
+                    )
+                };
+                button.render(true)
             })
             .collect();
         if pending {
@@ -1065,6 +1116,24 @@ impl CommandPalette {
         stack.children = controls;
         stack
     }
+}
+
+fn footer_hint(base: &str, name: &str, keys: &[(&str, &str)], label: &str) -> Html {
+    let mut children: Vec<Html> = keys
+        .iter()
+        .map(|(suffix, text)| {
+            Kbd::new(format!("{base}-hint-{suffix}"), (*text).to_owned())
+                .plain()
+                .with_utility_classes("command-key")
+                .render()
+        })
+        .collect();
+    children.push(named_text(
+        format!("{base}-hint-{name}"),
+        label.to_owned(),
+        "command-muted",
+    ));
+    horizontal_row(children, "command-hint-group", "4")
 }
 
 fn render_detail_row(id: &str, label: HtmlText, detail: Option<&HtmlText>) -> Html {

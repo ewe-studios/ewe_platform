@@ -113,18 +113,10 @@ impl TimeEntry {
     }
 }
 
-pub(super) fn time_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bool> {
-    if !has_class(node, TIME_SEGMENT_CLASS) {
-        return None;
-    }
-    let (group, _) = control_group(
-        root,
-        node.id(),
-        DesktopDirection::default(),
-        TIME_FIELD_CLASS,
-        TIME_SEGMENT_CLASS,
-    )?;
-    Some(controls(group, TIME_SEGMENT_CLASS).next()?.id() == node.id())
+pub(super) fn time_tab_stop_id(group: &DesktopNode) -> Option<u32> {
+    controls(group, TIME_SEGMENT_CLASS)
+        .next()
+        .map(DesktopNode::id)
 }
 
 pub(super) fn time_key(root: &DesktopNode, focused: u32, key: &str) -> Option<FormRoute> {
@@ -354,24 +346,13 @@ fn collect_descendants_with_class<'a>(
     out
 }
 
-pub(super) fn calendar_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bool> {
-    if !has_class(node, CALENDAR_DAY_CLASS) {
-        return None;
-    }
-    let (calendar, _) = control_group(
-        root,
-        node.id(),
-        DesktopDirection::default(),
-        CALENDAR_CLASS,
-        CALENDAR_DAY_CLASS,
-    )?;
+pub(super) fn calendar_tab_stop_id(calendar: &DesktopNode) -> Option<u32> {
     let days = calendar_days(calendar);
-    let first = days
-        .iter()
+    days.iter()
         .find(|day| day.tab_selected() == Some(true))
         .or_else(|| days.iter().find(|day| has_class(day, CALENDAR_TODAY_CLASS)))
-        .or_else(|| days.first())?;
-    Some(first.id() == node.id())
+        .or_else(|| days.first())
+        .map(|day| day.id())
 }
 
 pub(super) fn calendar_key(root: &DesktopNode, focused: u32, key: &str) -> Option<FormRoute> {

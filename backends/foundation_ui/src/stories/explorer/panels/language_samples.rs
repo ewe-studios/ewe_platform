@@ -1,5 +1,10 @@
 //! Demonstrate language, focus, announcements and palette state.
 
+mod label_gallery;
+mod layout_direction_gallery;
+mod live_region_gallery;
+mod theme_colors_gallery;
+
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use crate::components::{
@@ -37,6 +42,10 @@ pub(super) struct State {
     urgent: LiveRegion,
     colors: ThemeColors,
     preview_ink: bool,
+    label_gallery: label_gallery::Gallery,
+    live_region_gallery: live_region_gallery::Gallery,
+    layout_direction_gallery: layout_direction_gallery::Gallery,
+    theme_colors_gallery: theme_colors_gallery::Gallery,
 }
 
 impl Default for State {
@@ -51,6 +60,10 @@ impl Default for State {
             urgent: LiveRegion::new("live-region-error-status", AnnouncementPriority::Assertive),
             colors: ThemeColors::new(palette(false)),
             preview_ink: false,
+            label_gallery: label_gallery::Gallery::default(),
+            live_region_gallery: live_region_gallery::Gallery::default(),
+            layout_direction_gallery: layout_direction_gallery::Gallery::default(),
+            theme_colors_gallery: theme_colors_gallery::Gallery::default(),
         }
     }
 }
@@ -146,9 +159,13 @@ fn render<const SERVER: bool>(
     let state = &doc.panel_state.language;
     let detail = matches!(site, Site::Detail);
     let demo = match key {
+        "Label" if detail => return state.label_gallery.render::<SERVER>(),
         "Label" => label::<SERVER>(state, ctx, detail),
+        "LayoutDirection" if detail => return state.layout_direction_gallery.render::<SERVER>(),
         "LayoutDirection" => direction::<SERVER>(state, ctx),
+        "LiveRegion" if detail => return state.live_region_gallery.render::<SERVER>(),
         "LiveRegion" => live::<SERVER>(state, ctx),
+        "ThemeColors" if detail => return state.theme_colors_gallery.render::<SERVER>(),
         "ThemeColors" => theme::<SERVER>(state, ctx),
         _ => unreachable!("An active language panel has a registered renderer"),
     };
@@ -327,6 +344,10 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     sample_actions::register::<SERVER, Language>(actions)?;
+    label_gallery::register::<SERVER>(actions)?;
+    live_region_gallery::register::<SERVER>(actions)?;
+    layout_direction_gallery::register::<SERVER>(actions)?;
+    theme_colors_gallery::register::<SERVER>(actions)?;
     if SERVER {
         actions.register(ServerQuery)
     } else {
@@ -338,18 +359,23 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Label",
         |ctx| foundation_i18n::text!(ctx, "Label"),
-        |ctx| foundation_i18n::text!(ctx, "Highlight a text match or mask the value."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Display concise text with hierarchy, highlighting, and masking."
+            )
+        },
         "private-name",
         Category::Language,
         [render::<false>, render::<true>],
     ),
     Panel::new(
         "LayoutDirection",
-        |ctx| foundation_i18n::text!(ctx, "Layout direction"),
+        |ctx| foundation_i18n::text!(ctx, "Layout Direction"),
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Reverse the layout and keep selected commands available."
+                "Right-to-left layout follows one global direction for the whole app."
             )
         },
         "focused-command",
@@ -358,16 +384,26 @@ pub(super) const PANELS: &[Panel] = &[
     ),
     Panel::new(
         "LiveRegion",
-        |ctx| foundation_i18n::text!(ctx, "Live region"),
-        |ctx| foundation_i18n::text!(ctx, "Send distinct save and error announcements."),
+        |ctx| foundation_i18n::text!(ctx, "LiveRegion"),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Announce status changes to screen readers without moving focus."
+            )
+        },
         "concurrent-list",
         Category::Language,
         [render::<false>, render::<true>],
     ),
     Panel::new(
         "ThemeColors",
-        |ctx| foundation_i18n::text!(ctx, "Theme colors"),
-        |ctx| foundation_i18n::text!(ctx, "Preview a palette and apply it to the workspace."),
+        |ctx| foundation_i18n::text!(ctx, "Theme Colors"),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "A color theme viewer to explore colors organized by categories."
+            )
+        },
         "updated-list",
         Category::Language,
         [render::<false>, render::<true>],

@@ -61,6 +61,11 @@ pub mod overlays;
 pub use overlays::SheetTitle;
 
 pub mod fields;
+pub use fields::{
+    ColorCardLabels, ColorChannels, ColorPalette, ColorPicker, ColorPickerChannelLabels,
+    ColorPickerPanel, ColorPickerPanelConfig, ColorPickerPopup, ColorPickerSize, ColorPickerTab,
+    ColorSelect, ColorSelectOptions, ColorSwatch, ColorSwatchRow,
+};
 
 mod slider;
 pub use slider::{RangeSlider, Slider};

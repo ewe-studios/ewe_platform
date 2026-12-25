@@ -21,7 +21,7 @@ mod highlight;
 mod sector;
 mod stack;
 pub(super) use entrance::Clocks;
-pub(super) use guide::prune;
+pub(super) use guide::{collect_text, prune};
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 
 #[cfg(feature = "desktop-headless-tests")]
@@ -38,11 +38,12 @@ pub(super) struct PaintedMark {
 pub(super) type PaintedPlots =
     std::rc::Rc<std::cell::RefCell<std::collections::BTreeMap<(String, String), PaintedMark>>>;
 
-pub(super) fn render(
+pub(super) fn render<'a>(
     mut view: Stateful<Div>,
     node: &DesktopNode,
     drawing: &Arc<Drawing>,
-    surface: &Surface,
+    surface: &'a Surface,
+    cache: &'a super::render_context::RenderCache<'a>,
     cx: &Context<Surface>,
     dark: bool,
 ) -> gpui::AnyElement {
@@ -50,7 +51,7 @@ pub(super) fn render(
     view = icon_role(view, node, is_icon);
     let limit = stack::limit(node, surface, dark);
     let guides = (!is_icon)
-        .then(|| guide::Guides::new(node, drawing, surface, limit))
+        .then(|| guide::Guides::new(node, drawing, surface, cache.plot_labels(surface.view.root()), limit))
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let highlight = guides.as_ref().and_then(|g| g.highlight.clone());

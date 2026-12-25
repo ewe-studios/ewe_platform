@@ -4,17 +4,53 @@ use alloc::{
     borrow::{Cow, ToOwned},
     string::String,
     vec,
+    vec::Vec,
 };
+use core::ops::Range;
 
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::Button;
+
+pub mod theme_colors;
+pub use theme_colors::{
+    category_slug, checkerboard_surface, color_swatch_surface, format_truncated_hex,
+    rounded_channel_bytes, FilteredThemeGroup, RgbaColor, ThemeColorCatalog, ThemeColorEntry,
+    ThemeColorSpec, BUILTIN_THEMES, THEME_CATEGORIES,
+};
+
+/// Logical text alignment for a label inside its layout container.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum LabelAlignment {
+    /// Align text to the logical start edge.
+    #[default]
+    Start,
+    /// Center text horizontally.
+    Center,
+    /// Align text to the logical end edge.
+    End,
+}
+
+impl LabelAlignment {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Start => "",
+            Self::Center => "label-align-center",
+            Self::End => "label-align-end",
+        }
+    }
+}
 
 /// A named label. The caller can mask private text or highlight resolved text.
 #[derive(Clone, Debug)]
 pub struct Label {
     name: Cow<'static, str>,
     text: HtmlText,
+    alignment: LabelAlignment,
+    utility_classes: Cow<'static, str>,
+    secondary_classes: Cow<'static, str>,
+    match_classes: Cow<'static, str>,
+    secondary_name: Option<Cow<'static, str>>,
 }
 
 impl Label {
@@ -24,48 +60,145 @@ impl Label {
         Self {
             name: name.into(),
             text: text.into(),
+            alignment: LabelAlignment::Start,
+            utility_classes: Cow::Borrowed(""),
+            secondary_classes: Cow::Borrowed("label-secondary"),
+            match_classes: Cow::Borrowed("label-match"),
+            secondary_name: None,
         }
+    }
+
+    /// Set the logical alignment class for the rendered label.
+    #[must_use]
+    pub const fn with_alignment(mut self, alignment: LabelAlignment) -> Self {
+        self.alignment = alignment;
+        self
+    }
+
+    /// Append caller-owned utility classes to the rendered label.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = classes.into();
+        self
+    }
+
+    /// Append caller-owned utility classes to the secondary text span.
+    #[must_use]
+    pub fn with_secondary_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        let extra = classes.into();
+        if !extra.is_empty() {
+            self.secondary_classes = alloc::format!("label-secondary {extra}").into();
+        }
+        self
+    }
+
+    /// Append caller-owned utility classes to each highlighted match span.
+    #[must_use]
+    pub fn with_match_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        let extra = classes.into();
+        if !extra.is_empty() {
+            self.match_classes = alloc::format!("label-match {extra}").into();
+        }
+        self
+    }
+
+    /// Assign an explicit identifier to the secondary text node when paired.
+    #[must_use]
+    pub fn with_secondary_name(mut self, name: impl Into<Cow<'static, str>>) -> Self {
+        self.secondary_name = Some(name.into());
+        self
+    }
+
+    /// Compute UTF-8 byte ranges matching `query` inside `text`.
+    /// When `prefix_match` is true, only a match starting at byte 0 qualifies.
+    #[must_use]
+    pub fn match_ranges(text: &str, query: &str, prefix_match: bool) -> Vec<Range<usize>> {
+        if query.is_empty() {
+            return Vec::new();
+        }
+        if prefix_match {
+            return if text.starts_with(query) {
+                core::iter::once(0..query.len()).collect()
+            } else {
+                Vec::new()
+            };
+        }
+        text.match_indices(query)
+            .map(|(index, found)| index..index + found.len())
+            .collect()
+    }
+
+    fn merged_classes(&self, base: &str) -> String {
+        let mut classes = String::new();
+        for part in [base, self.alignment.class(), self.utility_classes.as_ref()] {
+            if !part.is_empty() {
+                if !classes.is_empty() {
+                    classes.push(' ');
+                }
+                classes.push_str(part);
+            }
+        }
+        classes
     }
 
     /// Render the original label with its translation information.
     #[must_use]
     pub fn render(&self) -> Html {
-        text(Some(&self.name), self.text.clone(), "")
+        let classes = self.merged_classes("");
+        text(Some(&self.name), self.text.clone(), &classes)
     }
 
     /// Mask each Unicode character before writing the view.
     #[must_use]
     pub fn render_masked(&self) -> Html {
         let masked: String = self.text.chars().map(|_| '•').collect();
-        text(Some(&self.name), masked.into(), "")
+        let classes = self.merged_classes("");
+        text(Some(&self.name), masked.into(), &classes)
     }
 
     /// Mark exact matches in text resolved for the active language.
     #[must_use]
     pub fn render_highlighted(&self, resolved: impl Into<Cow<'static, str>>, query: &str) -> Html {
+        self.render_highlighted_with_options(resolved, query, false)
+    }
+
+    /// Mark matches in `resolved`, optionally restricting highlights to prefix matches.
+    #[must_use]
+    pub fn render_highlighted_with_options(
+        &self,
+        resolved: impl Into<Cow<'static, str>>,
+        query: &str,
+        prefix_match: bool,
+    ) -> Html {
         let resolved = resolved.into();
-        if query.is_empty() || !resolved.contains(query) {
-            return text(Some(&self.name), resolved.into(), "");
+        let ranges = Self::match_ranges(&resolved, query, prefix_match);
+        if ranges.is_empty() {
+            let classes = self.merged_classes("");
+            return text(Some(&self.name), resolved.into(), &classes);
         }
+        let classes = self.merged_classes("label-highlighted");
         let mut root = Html::view_element(
             "Stack",
             vec![
                 ("id".into(), self.name.clone().into()),
-                ("class".into(), "label-highlighted".into()),
+                ("class".into(), classes.into()),
                 ("a11y_label".into(), resolved.clone().into()),
                 ("axis".into(), "horizontal".into()),
             ],
             false,
         );
         let mut start = 0;
-        for (index, found) in resolved.match_indices(query) {
-            if start < index {
+        for range in ranges {
+            if start < range.start {
                 root.children
-                    .push(text(None, resolved[start..index].to_owned().into(), ""));
+                    .push(text(None, resolved[start..range.start].to_owned().into(), ""));
             }
-            root.children
-                .push(text(None, found.to_owned().into(), "label-match"));
-            start = index + found.len();
+            root.children.push(text(
+                None,
+                resolved[range.clone()].to_owned().into(),
+                &self.match_classes,
+            ));
+            start = range.end;
         }
         if start < resolved.len() {
             root.children
@@ -77,23 +210,31 @@ impl Label {
     /// Pair the primary label with caller-supplied secondary text.
     #[must_use]
     pub fn render_with_secondary(&self, secondary: impl Into<HtmlText>) -> Html {
-        let mut group =
-            Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
-        group.children.extend([
-            self.render(),
-            text(None, secondary.into(), "label-secondary"),
-        ]);
+        let classes = self.merged_classes("");
+        let primary = text(Some(&self.name), self.text.clone(), &classes);
+        let secondary_node = text(
+            self.secondary_name.as_ref(),
+            secondary.into(),
+            &self.secondary_classes,
+        );
+        let mut group = Html::view_element(
+            "Stack",
+            vec![("axis".into(), "horizontal".into()), ("spacing".into(), "6".into())],
+            false,
+        );
+        group.children.extend([primary, secondary_node]);
         group
     }
 }
 
-fn text(name: Option<&Cow<'static, str>>, value: HtmlText, class: &'static str) -> Html {
+fn text(name: Option<&Cow<'static, str>>, value: HtmlText, class: &str) -> Html {
     let mut node = Html::view_element("Text", vec![], false);
     if let Some(name) = name {
         node.attributes.push(("id".into(), name.clone().into()));
     }
     if !class.is_empty() {
-        node.attributes.push(("class".into(), class.into()));
+        node.attributes
+            .push(("class".into(), class.to_owned().into()));
     }
     node.children.push(Html {
         text: Some(value),
@@ -112,13 +253,52 @@ pub enum LayoutDirection {
 }
 
 impl LayoutDirection {
+    /// Return true when the reading direction runs right to left.
+    #[must_use]
+    pub const fn is_rtl(self) -> bool {
+        matches!(self, Self::RightToLeft)
+    }
+
+    /// Return the HTML direction attribute string (`"ltr"` or `"rtl"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LeftToRight => "ltr",
+            Self::RightToLeft => "rtl",
+        }
+    }
+
+    /// Toggle between left-to-right and right-to-left.
+    #[must_use]
+    pub const fn toggle(self) -> Self {
+        match self {
+            Self::LeftToRight => Self::RightToLeft,
+            Self::RightToLeft => Self::LeftToRight,
+        }
+    }
+
+    /// Return the readable status label for the current direction.
+    #[must_use]
+    pub const fn status_label(self) -> &'static str {
+        match self {
+            Self::LeftToRight => "Left to right",
+            Self::RightToLeft => "Right to left",
+        }
+    }
+
+    /// Return the button label offering the opposite direction.
+    #[must_use]
+    pub const fn toggle_button_label(self) -> &'static str {
+        match self {
+            Self::LeftToRight => "Switch to Right to Left",
+            Self::RightToLeft => "Switch to Left to Right",
+        }
+    }
+
     /// Apply the reading direction and language to an existing view.
     #[must_use]
     pub fn apply(self, mut view: Html, language: impl Into<HtmlText>) -> Html {
-        let direction = match self {
-            Self::LeftToRight => "ltr",
-            Self::RightToLeft => "rtl",
-        };
+        let direction = self.as_str();
         view.attributes
             .retain(|(name, _)| !matches!(name.name(), Some("dir" | "lang")));
         view.attributes.extend([
@@ -144,6 +324,8 @@ pub struct LiveRegion {
     name: Cow<'static, str>,
     priority: AnnouncementPriority,
     message: HtmlText,
+    utility_classes: Cow<'static, str>,
+    announcements: Vec<HtmlText>,
 }
 
 impl LiveRegion {
@@ -154,27 +336,81 @@ impl LiveRegion {
             name: name.into(),
             priority,
             message: "".into(),
+            utility_classes: Cow::Borrowed(""),
+            announcements: Vec::new(),
         }
     }
 
+    /// Seed the initial displayed text without queuing a spoken announcement.
+    #[must_use]
+    pub fn with_initial_message(mut self, message: impl Into<HtmlText>) -> Self {
+        self.message = message.into();
+        self
+    }
+
+    /// Append caller-owned utility classes after the live region priority class.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = classes.into();
+        self
+    }
+
+    /// Return the current displayed message.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Return the announcement priority.
+    #[must_use]
+    pub const fn priority(&self) -> AnnouncementPriority {
+        self.priority
+    }
+
+    /// Return all emitted announcements in chronological order.
+    #[must_use]
+    pub fn announcements(&self) -> &[HtmlText] {
+        &self.announcements
+    }
+
+    /// Return the total count of emitted announcements.
+    #[must_use]
+    pub fn announcement_count(&self) -> usize {
+        self.announcements.len()
+    }
+
     /// Replace the message and report whether the region changed.
+    /// Clearing to an empty message updates silently without queuing an announcement.
     pub fn update(&mut self, message: impl Into<HtmlText>) -> bool {
         let message = message.into();
         if self.message == message {
             return false;
         }
+        if !message.is_empty() {
+            self.announcements.push(message.clone());
+        }
         self.message = message;
         true
+    }
+
+    /// Clear the status silently without queuing an announcement.
+    pub fn clear_silently(&mut self) -> bool {
+        self.update("")
     }
 
     /// Render the status with its name and priority unchanged.
     #[must_use]
     pub fn render(&self) -> Html {
-        let class = match self.priority {
+        let priority_class = match self.priority {
             AnnouncementPriority::Polite => "live-region-polite",
             AnnouncementPriority::Assertive => "live-region-assertive",
         };
-        text(Some(&self.name), self.message.clone(), class)
+        let classes = if self.utility_classes.is_empty() {
+            Cow::Borrowed(priority_class)
+        } else {
+            Cow::Owned(alloc::format!("{priority_class} {}", self.utility_classes))
+        };
+        text(Some(&self.name), self.message.clone(), &classes)
     }
 }
 

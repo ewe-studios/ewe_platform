@@ -29,10 +29,16 @@ use super::{
 };
 
 const ROW_LIMIT: NonZeroUsize = NonZeroUsize::new(8).unwrap();
+mod empty_gallery;
+mod list_gallery;
 mod pages;
+mod scrollbar_gallery;
 mod stock;
 mod table_gallery;
 mod tree;
+mod virtual_list_gallery;
+
+pub use list_gallery::ListSeed;
 
 const TABLE_VIEWPORT: &str = "data-table-viewport";
 const INITIAL_TABLE_ROWS: usize = 14;
@@ -46,6 +52,7 @@ const VIRTUAL_REGION: &str = "virtual-list-rows";
 )]
 pub(super) struct State {
     stocks: stock::Stocks,
+    stock_gallery: stock::Gallery,
     sorted: bool,
     loaded: bool,
     table_selection: Option<String>,
@@ -58,6 +65,10 @@ pub(super) struct State {
     opposite_edges: bool,
     wide: bool,
     bordered: bool,
+    empty_gallery: empty_gallery::Gallery,
+    list_gallery: Option<list_gallery::Gallery>,
+    scrollbar_gallery: scrollbar_gallery::Gallery,
+    virtual_list_gallery: virtual_list_gallery::Gallery,
     table_gallery: table_gallery::Gallery,
     tree: tree::State,
     virtual_list: Option<VirtualList>,
@@ -85,31 +96,48 @@ impl Family for Samples {
             ("DataTable", "load-more") => state.loaded = true,
             ("DataTable", "reset") => {
                 state.stocks = stock::Stocks::default();
+                state.stock_gallery = stock::Gallery::default();
                 state.sorted = false;
                 state.loaded = false;
                 state.table_selection = None;
                 state.table_view = None;
             }
-            ("Empty", "add-file") => state.empty_added = true,
-            ("Empty", "clear-search") => state.empty_query.clear(),
+            ("Empty", "add-file") => {
+                state.empty_added = true;
+                state.empty_gallery.apply_legacy("add-file");
+            }
+            ("Empty", "clear-search") => {
+                state.empty_query.clear();
+                state.empty_gallery.apply("clear-search")?;
+            }
             ("Empty", "reset") => {
                 state.empty_added = false;
                 state.empty_query.clear();
+                state.empty_gallery.apply_legacy("reset");
             }
             ("List", "go-to") => {
                 state.list_row = Some(50);
                 state.list_query.clear();
+                let gallery = state
+                    .list_gallery
+                    .get_or_insert_with(list_gallery::Gallery::default);
+                gallery.apply_legacy("go-to");
             }
             ("List", "reset") => {
                 state.list_row = None;
                 state.list_query.clear();
+                state.list_gallery = None;
             }
             ("Pagination", "reset") => state.pages = pages::Pages::default(),
-            ("Scrollbar", "change-side") => state.opposite_edges = !state.opposite_edges,
+            ("Scrollbar", "change-side") => {
+                state.opposite_edges = !state.opposite_edges;
+                state.scrollbar_gallery.apply::<false>("legacy-change-side")?;
+            }
             ("Scrollbar", "wide") => state.wide = !state.wide,
             ("Scrollbar", "reset") => {
                 state.opposite_edges = false;
                 state.wide = false;
+                state.scrollbar_gallery.apply::<false>("reset")?;
             }
             ("Table", "change-style") => {
                 state.bordered = !state.bordered;
@@ -131,6 +159,11 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     sample_actions::register::<SERVER, Samples>(actions)?;
+    empty_gallery::register::<SERVER>(actions)?;
+    list_gallery::register::<SERVER>(actions)?;
+    scrollbar_gallery::register::<SERVER>(actions)?;
+    virtual_list_gallery::register::<SERVER>(actions)?;
+    stock::register::<SERVER>(actions)?;
     if SERVER {
         actions.register(ServerRows)
     } else {
@@ -328,6 +361,21 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             .into_iter()
             .find(|name| owns(key, name))
             .unwrap_or(value);
+            if event.event_name == "tap" {
+                let state = &mut document.panel_state.collections;
+                match source {
+                    "virtual-list-restore" => {
+                        let _ = state.virtual_list_gallery.apply::<SERVER>("legacy-restore");
+                    }
+                    "virtual-list-next" => {
+                        let _ = state.virtual_list_gallery.apply::<SERVER>("legacy-next");
+                    }
+                    "virtual-list-reset" => {
+                        let _ = state.virtual_list_gallery.apply::<SERVER>("reset");
+                    }
+                    _ => {}
+                }
+            }
             if !update_virtual_rows::<SERVER>(
                 &mut document.panel_state.collections,
                 source,
@@ -673,14 +721,29 @@ fn render<const SERVER: bool>(
             .get::<foundation_ui_wire::Platform>()
             .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop);
     let content = match key {
+        "DataTable" if gallery => return state.stock_gallery.render::<SERVER>(ctx, state),
         "DataTable" => data_table::<SERVER>(state, ctx),
+        "Empty" if gallery => return state.empty_gallery.render::<SERVER>(ctx),
         "Empty" => empty::<SERVER>(state, ctx),
+        "List" if gallery => {
+            let default_list = state.list_gallery.is_none().then(|| {
+                list_gallery::Gallery::from_seed(ctx.get::<list_gallery::ListSeed>().as_deref())
+            });
+            let list = state
+                .list_gallery
+                .as_ref()
+                .or(default_list.as_ref())
+                .expect("List gallery is initialized");
+            return list.render::<SERVER>(ctx);
+        }
         "List" => list::<SERVER>(state, ctx),
         "Pagination" => state.pages.render::<SERVER>(),
+        "Scrollbar" if gallery => return state.scrollbar_gallery.render::<SERVER>(ctx),
         "Scrollbar" => scrollbar::<SERVER>(state, ctx),
         "Table" if gallery => return state.table_gallery.render::<SERVER>(ctx),
         "Table" => table::<SERVER>(state, ctx),
         "Tree" => return state.tree.render::<SERVER>(ctx),
+        "VirtualList" if gallery => return state.virtual_list_gallery.render::<SERVER>(ctx),
         "VirtualList" => return virtual_sample::<SERVER>(state, ctx),
         _ => unreachable!("Render a registered collection sample"),
     };
@@ -700,7 +763,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Empty",
         |ctx| foundation_i18n::text!(ctx, "Empty"),
-        |ctx| foundation_i18n::text!(ctx, "Read an empty collection and add a sample file."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Compose empty states with icons, avatars, actions, and custom content."
+            )
+        },
         "collection-empty",
         Category::Collections,
         [render::<false>, render::<true>],
@@ -708,7 +776,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "List",
         |ctx| foundation_i18n::text!(ctx, "List"),
-        |ctx| foundation_i18n::text!(ctx, "Go to a distant named list item."),
+        |ctx| foundation_i18n::text!(ctx, "A list displays a series of items."),
         "collection-long",
         Category::Collections,
         [render::<false>, render::<true>],
@@ -729,12 +797,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Scrollbar",
         |ctx| foundation_i18n::text!(ctx, "Scrollbar"),
-        |ctx| {
-            foundation_i18n::text!(
-                ctx,
-                "Move horizontal and vertical scrollbars to the opposite edges."
-            )
-        },
+        |ctx| foundation_i18n::text!(ctx, "Add scrollbar to a scrollable element."),
         "collection-long",
         Category::Collections,
         [render::<false>, render::<true>],
@@ -760,7 +823,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "VirtualList",
         |ctx| foundation_i18n::text!(ctx, "VirtualList"),
-        |ctx| foundation_i18n::text!(ctx, "Return to a selected row in a bounded viewport."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Add vertical or horizontal, or both scrollbars to a container, and use `virtual_list` to render a large number of items."
+            )
+        },
         "collection-long",
         Category::Collections,
         [render::<false>, render::<true>],

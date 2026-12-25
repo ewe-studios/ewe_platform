@@ -76,7 +76,7 @@ fn is_popup_control(node: &DesktopNode) -> bool {
     is_picker(node) || is_menu(node) || is_disclosure(node)
 }
 
-fn is_tabs_strip(node: &DesktopNode) -> bool {
+pub(super) fn is_tabs_strip(node: &DesktopNode) -> bool {
     has_class(node, "tabs-strip")
 }
 
@@ -89,12 +89,26 @@ pub(super) fn tab_choice(child: &DesktopNode) -> Option<&DesktopNode> {
     (button.kind() == NodeKind::BUTTON).then_some(button)
 }
 
-fn enabled_tabs(strip: &DesktopNode) -> impl Iterator<Item = &DesktopNode> + Clone {
+pub(super) fn enabled_tabs(strip: &DesktopNode) -> impl Iterator<Item = &DesktopNode> + Clone {
     strip
         .children()
         .iter()
         .filter_map(tab_choice)
         .filter(|tab| tab.is_enabled() && !tab.is_hidden())
+}
+
+pub(super) fn tabs_strip_tab_stop_id(strip: &DesktopNode) -> Option<u32> {
+    enabled_tabs(strip)
+        .find(|tab| tab.tab_selected() == Some(true))
+        .or_else(|| enabled_tabs(strip).next())
+        .map(DesktopNode::id)
+}
+
+pub(super) fn radio_group_tab_stop_id(group: &DesktopNode) -> Option<u32> {
+    radios(group)
+        .find(|node| node.is_checked())
+        .or_else(|| radios(group).next())
+        .map(DesktopNode::id)
 }
 
 fn is_picker(node: &DesktopNode) -> bool {
@@ -232,30 +246,6 @@ impl DesktopView {
         )?;
         let forward = key.forward(Axis::Horizontal, direction)?;
         adjacent(&enabled_tabs(strip).collect::<Vec<_>>(), focused, forward).map(DesktopNode::id)
-    }
-
-    pub(super) fn tab_group_tab_stop(&self, id: u32, narrow: bool) -> Option<bool> {
-        if let Some((tabs, _)) = self.responsive_tabs(id) {
-            use super::responsive_tabs::preferred;
-            if id == tabs.more.id() || tabs.menu_contains(id) {
-                return None;
-            }
-            let selected = if !narrow {
-                preferred(tabs.wide_choices())
-            } else if tabs.is_overflow(id) {
-                preferred(enabled_tabs(tabs.overflow))
-            } else {
-                preferred(enabled_tabs(tabs.strip))
-            };
-            return Some(selected.is_some_and(|tab| tab.id() == id));
-        }
-        let (strip, target, _) =
-            find_scope(self.root(), id, DesktopDirection::default(), is_tabs_strip)?;
-        tab_choice(target)?;
-        let selected = enabled_tabs(strip)
-            .find(|tab| tab.tab_selected() == Some(true))
-            .or_else(|| enabled_tabs(strip).next());
-        Some(selected.is_some_and(|tab| tab.id() == id))
     }
 
     pub(super) fn responsive_tab_focus(
@@ -493,18 +483,17 @@ impl DesktopPickerFocus {
         let mut current = Vec::new();
         collect_pickers(view.root(), &mut current);
         let focus = focused.and_then(|id| {
-            self.previous
-                .iter()
-                .rev()
-                .filter(|picker| picker.members.contains(&id))
-                .find_map(|before| {
-                    let after = current.iter().find(|picker| picker.name == before.name)?;
-                    match (before.open, after.open) {
-                        (false, true) => Some(after.focus_on_open),
-                        (true, false) => Some(after.trigger),
-                        _ => None,
-                    }
-                })
+            self.previous.iter().rev().find_map(|before| {
+                let after = current.iter().find(|picker| picker.name == before.name)?;
+                if !before.members.contains(&id) && !after.members.contains(&id) {
+                    return None;
+                }
+                match (before.open, after.open) {
+                    (false, true) => Some(after.focus_on_open),
+                    (true, false) => Some(after.trigger),
+                    _ => None,
+                }
+            })
         });
         self.previous = current;
         focus

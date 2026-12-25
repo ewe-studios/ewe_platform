@@ -2,9 +2,9 @@
 
 use foundation_ui::components::{
     fields::{
-        ColorCardLabels, ColorChannels, ColorPalette, ColorPicker, ColorPickerPanelConfig,
-        ColorPickerSize, ColorPickerTab, ColorSelect, ColorSelectOptions, ColorSwatch,
-        ColorSwatchRow, RgbColor,
+        ColorCardLabels, ColorChannels, ColorPalette, ColorPicker, ColorPickerPanel,
+        ColorPickerPanelConfig, ColorPickerPopup, ColorPickerSize, ColorPickerTab, ColorSelect,
+        ColorSelectOptions, ColorSwatch, ColorSwatchRow, RgbColor,
     },
     Button,
 };
@@ -227,7 +227,7 @@ fn color_panel_and_popover_render_palette_hsla_and_conditional_hex_footer() {
         .expect("Open popover renders");
     assert_eq!(
         attribute(&popup, "class"),
-        Some("popover popup-anchor-color-picker-first popup-bounded dismiss-on-trigger")
+        Some("popover popup-anchor-color-picker-first picker-popover popup-gap-4 popup-bounded dismiss-on-trigger")
     );
     assert_eq!(
         attribute(
@@ -251,6 +251,20 @@ fn color_panel_and_popover_render_palette_hsla_and_conditional_hex_footer() {
     assert!(find_by_id(&popup, "color-picker-saturation").is_some());
     assert!(find_by_id(&popup, "color-picker-lightness").is_some());
     assert!(find_by_id(&popup, "color-picker-alpha").is_some());
+    assert_eq!(
+        attribute(
+            find_by_id(&popup, "color-picker-hue").expect("Hue slider"),
+            "class"
+        ),
+        Some("picker-channel-slider picker-slider-hue")
+    );
+    assert_eq!(
+        attribute(
+            find_by_id(&popup, "color-picker-alpha").expect("Alpha slider"),
+            "class"
+        ),
+        Some("picker-channel-slider picker-slider-alpha picker-hsla-h-213 picker-hsla-s-94 picker-hsla-l-68")
+    );
 
     let hex_input = find_by_id(&popup, "color-picker-hex").expect("Hex input");
     assert_eq!(
@@ -290,4 +304,45 @@ fn custom_palette_renders_through_color_picker() {
         Some("picker-tile preview-on-hover themed-swatch color-fill-445566ff-778899ff")
     );
     assert!(find_by_id(&grid, "brand-shade-ddeeff").is_some());
+}
+
+#[test]
+fn standalone_color_picker_panel_and_popup_render_independently() {
+    let config = ColorPickerPanelConfig::new(
+        "standalone",
+        "pick_color",
+        Button::new("standalone-palette", "Palette", "pick_tab"),
+        Button::new("standalone-hsla", "HSLA", "pick_tab"),
+    );
+    let panel = ColorPickerPanel::new(config)
+        .with_displayed(Some(RgbColor::new(0x0063_66f1)))
+        .with_channels(ColorChannels {
+            hue: 239,
+            saturation: 84,
+            lightness: 67,
+            alpha: 100,
+        })
+        .with_draft("#6366F1")
+        .with_tab(ColorPickerTab::Hsla)
+        .with_utility_classes("custom-panel");
+
+    let panel_tree = panel.render();
+    assert_eq!(attribute(&panel_tree, "class"), Some("custom-panel"));
+    assert!(find_by_id(&panel_tree, "standalone-hue").is_some());
+    assert!(find_by_id(&panel_tree, "standalone-hex").is_some());
+
+    let popup_tree = ColorPickerPopup::new(
+        "standalone-popup",
+        "Choose a color",
+        "standalone-trigger",
+        panel,
+    )
+    .with_utility_classes("custom-popup")
+    .render()
+    .expect("Popup renders");
+    assert_eq!(
+        attribute(&popup_tree, "class"),
+        Some("popover popup-anchor-standalone-trigger picker-popover popup-gap-4 popup-bounded dismiss-on-trigger custom-popup")
+    );
+    assert!(find_by_id(&popup_tree, "standalone-alpha").is_some());
 }

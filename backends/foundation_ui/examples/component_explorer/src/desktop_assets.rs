@@ -17,19 +17,11 @@ pub fn launch_assets() -> LaunchAssets {
             (format!("/explorer-media/{name}"), Arc::from(path.as_path()))
         })
         .collect();
-    for symbol in [
-        "minus",
-        "plus",
-        "chevron-down",
-        "settings",
-        "eye",
-        "info",
-        "moon",
-        "inbox",
-        "chevron-up",
-    ] {
-        let path = directory.join(format!("{symbol}.svg"));
-        paths.insert(symbol.to_owned(), Arc::from(path.as_path()));
+    for name in ExplorerMedia::directory().list() {
+        if let Some(stem) = name.strip_suffix(".svg") {
+            let path = directory.join(name);
+            paths.insert(stem.to_owned(), Arc::from(path.as_path()));
+        }
     }
     let local_paths = paths.clone();
     LaunchAssets::new(
@@ -85,6 +77,11 @@ pub fn launch_assets() -> LaunchAssets {
         "notification-custom-link",
         "Notification/custom-link",
         "https://github.com/longbridge/gpui-kit",
+    )
+    .with_external_link(
+        "marker-documentation-link",
+        "Marker/documentation-link",
+        "https://gpui-kit.com/",
     )
 }
 

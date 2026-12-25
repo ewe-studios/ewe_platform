@@ -1,10 +1,10 @@
 //! Route desktop input for existing named overlay placements.
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{cell::Cell, collections::BTreeMap, rc::Rc, sync::Arc, time::Duration};
 
 use foundation_ui::components::overlays::DESKTOP_OVERLAY_TRIGGER_CLASS;
 use foundation_ui_wire::NodeKind;
-use gpui::{Context, Div, InteractiveElement, Stateful, StatefulInteractiveElement};
+use gpui::{Bounds, Context, Div, InteractiveElement, Pixels, Stateful, StatefulInteractiveElement};
 
 use crate::desktop::keyboard::has_class;
 use crate::EventInput;
@@ -89,9 +89,12 @@ impl State {
         self.restore = Some((anchor, popup));
     }
 
-    pub(super) fn take_restored_focus(&mut self, root: &DesktopNode) -> Option<u32> {
+    pub(super) fn take_restored_focus(&mut self, root: &DesktopNode, pending: bool) -> Option<u32> {
         let (_, pane) = self.restore.as_ref()?;
         if tabs_focus::find_control(root, pane).is_some() {
+            if !pending {
+                self.restore = None;
+            }
             return None;
         }
         let (anchor, _) = self.restore.take()?;
@@ -175,6 +178,7 @@ fn delay_token(pane: &DesktopNode, prefix: &str) -> Option<Duration> {
 pub(super) fn pane(
     view: Stateful<Div>,
     node: &DesktopNode,
+    trigger_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
     if super::menu_input::pane(node) {
@@ -186,28 +190,39 @@ pub(super) fn pane(
             .bg(gpui::transparent_black());
         return super::menu_input::keep_open(frame, cx);
     }
-    if has_class(node, "popover") && has_class(node, "dismiss-on-trigger") && !is_local(node) {
-        let id = node.id();
-        return view.on_mouse_down_out(cx.listener(move |surface, _, window, cx| {
-            if surface.pending || !surface.is_mounted() {
-                return;
+    if is_local(node) {
+        return match node.popup_anchor() {
+            Some(anchor) => {
+                let close_delay = delay_token(node, "hover-close-delay-");
+                watch_hover(view, anchor, true, None, close_delay, cx)
             }
-            if let Some((anchor, pane, action, event)) =
-                dismiss_action(surface.view.root(), &surface.popups, id)
-            {
-                surface.overlay_input.wait_for_close(anchor, pane);
-                surface.activate(action, event, window, cx);
-                cx.stop_propagation();
-            }
-        }));
+            None => view,
+        };
     }
-    match node.popup_anchor().filter(|_| is_local(node)) {
-        Some(anchor) => {
-            let close_delay = delay_token(node, "hover-close-delay-");
-            watch_hover(view, anchor, true, None, close_delay, cx)
+    if has_class(node, "popup-persistent") {
+        return view;
+    }
+    let id = node.id();
+    view.on_mouse_down_out(cx.listener(move |surface, event: &gpui::MouseDownEvent, window, cx| {
+        if surface.pending || !surface.is_mounted() {
+            return;
         }
-        None => view,
-    }
+        if trigger_bounds
+            .get()
+            .is_some_and(|bounds| bounds.contains(&event.position))
+        {
+            return;
+        }
+        if let Some((anchor, pane, action, ev)) =
+            dismiss_action(surface.view.root(), &surface.popups, id)
+        {
+            if !pane.is_empty() {
+                surface.overlay_input.wait_for_close(anchor, pane);
+            }
+            surface.activate(action, ev, window, cx);
+            cx.stop_propagation();
+        }
+    }))
 }
 
 fn watch_hover(
@@ -329,18 +344,15 @@ pub(super) fn dismiss_action(
             .filter_map(|id| find_node_id(root, *id))
             .find(|pane| {
                 !is_local(pane)
-                    && has_class(pane, "popover")
+                    && !super::menu_input::pane(pane)
+                    && !has_class(pane, "popup-persistent")
                     && (focus.name() == Some(anchor) || find_node_id(pane, focused).is_some())
             })?;
-        let (action, event) = cancel(pane).or_else(|| {
-            if !has_class(pane, "dismiss-on-trigger") {
-                return None;
-            }
-            tabs_focus::find_control(root, anchor)?.tap_action()
-        })?;
+        let (action, event) =
+            cancel(pane).or_else(|| tabs_focus::find_control(root, anchor)?.tap_action())?;
         Some((
             anchor.clone(),
-            pane.name()?.to_owned(),
+            pane.name().unwrap_or_default().to_owned(),
             action.to_owned(),
             event,
         ))

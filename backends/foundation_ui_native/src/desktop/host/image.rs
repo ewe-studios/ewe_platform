@@ -17,6 +17,7 @@ pub(super) fn render(
     node: &DesktopNode,
     surface: &Surface,
     viewport: style::Viewport,
+    in_picture_with_description: bool,
     reduced: bool,
 ) -> AnyElement {
     let mut image = style::apply(view.role(Role::Image), node, &surface.utilities, viewport);
@@ -35,7 +36,7 @@ pub(super) fn render(
             .justify_center()
             .overflow_hidden();
     }
-    let text = fallback_text(node, surface, avatar);
+    let text = fallback_text(node, in_picture_with_description, avatar);
     let fallback = ImageFallback {
         text,
         #[cfg(feature = "desktop-headless-tests")]
@@ -151,12 +152,14 @@ fn centered_fallback(text: Option<String>) -> AnyElement {
         .into_any_element()
 }
 
-fn fallback_text(node: &DesktopNode, surface: &Surface, avatar: bool) -> Option<String> {
+fn fallback_text(
+    node: &DesktopNode,
+    in_picture_with_description: bool,
+    avatar: bool,
+) -> Option<String> {
     if avatar {
         Some(avatar_initials(node.label().unwrap_or_default()))
-    } else if find_node_id(surface.view.root(), node.parent())
-        .is_some_and(|parent| has_class(parent, "picture-with-description"))
-    {
+    } else if in_picture_with_description {
         None
     } else {
         node.label()

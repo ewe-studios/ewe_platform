@@ -578,3 +578,15 @@ pub(super) fn unavailable_food(s: &mut Steps) {
     s.when_i_try_broccoli();
     s.then_the_field_has_no_selection();
 }
+
+pub(super) fn outside_click_dismisses(s: &mut Steps) {
+    s.given_combobox_is_open();
+    s.when_i_open(Default);
+    s.then_the_search_precedes_the_choices(Default);
+    s.when_i_click_the_background();
+    s.then_closed(Default);
+    s.when_i_open(Default);
+    s.then_the_search_precedes_the_choices(Default);
+    s.when_i_click_the_trigger(Default);
+    s.then_closed(Default);
+}

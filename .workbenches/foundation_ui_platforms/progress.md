@@ -1,5 +1,23 @@
 # Progress
 
+## Desktop Waves C, D, and parity batch on 25 December 2026 (20:04 +01:00)
+
+This verified batch completes Waves C and D, Wave 0 host runtime updates, and targeted GPUI Kit (`gpui-kit`) parity fixes.
+
+- **Wave C navigation controls**: Implement and wire `55-dock`, `56-grid-layout`, `57-group-box`, `61-resizable`, `62-reveal-tab-focus`, `64-separator`, `66-status-bar`, `98-welcome`, and `108-shell`.
+- **Wave D collection, language, and visual controls**: Implement and wire `59-list`, `60-virtual-list`, `63-scrollbar`, `92-empty`, `47-label`, `51-live-region`, `58-layout-direction`, `107-theme-colors`, `103-icon`, and `105-marker`.
+- **Signed server sessions**: All 19 `server_sessions` checks pass for Waves C and D.
+- **Wave 0 host runtime and refactor**: Add an `O(N)` ancestor pass (`RenderScope`, `RenderAncestors`, and `RenderCache`) in `backends/foundation_ui_native/src/desktop/host/render_context.rs`.
+- **Host module split**: Extract `button.rs` and `text_input.rs` from `backends/foundation_ui_native/src/desktop/host.rs`.
+- **Scroll restore (`#2983`)**: Replace `u32` handle keys with `ScrollKey`, restore scroll offsets before `prepaint`, and add swap deduplication coverage.
+- **Idle Central Processing Unit (`CPU`) and caret blink (`#2971`, `#2977`)**: Gate idle `spinner` animation and `CaretBlink` updates (`desktop_input_caret` 1/1 pass).
+- **Global vector icons**: Register all `ExplorerMedia` Scalable Vector Graphics (`SVG`) icon stems globally in `desktop_assets.rs`.
+- **Popup and picker parity**: Add shared `popover_style` and global outside-click dismissal across overlays (`#2975`).
+- **Component parity fixes**: Fix `Combobox` (`#2975`, 106/106 headless, Structural Similarity Index Measure (`SSIM`) `0.995`, Pixel Difference Percentage (`DiffPct`) `0.8%` PASS) and `Collapsible` (`#2974`, `SSIM 0.995`, `DiffPct < 1.00%` PASS).
+- **Tooltips, pickers, and data views**: Fix `Carousel` tooltip (`#2972`), `Chart` bar tooltip (`#2973`), standalone `ColorPickerPanel` and `ColorPickerPopup` (`#2976`), `Command` (`#2978`), `DataTable` (`#2970`, `#2979`, `desktop_in_process_server` 78/78 pass), and `DatePicker` (`#2980`).
+- **Visual audit and defect tracking**: Add the 84-story `golden-audit.md` and `live-review-defects.md` (`#2981` through `#3039`).
+- **Crate verification**: `foundation_ui` passes 181/181 tests, strict Clippy with zero warnings, and `no_std`; `foundation_ui_native` passes 236/236 tests and strict Clippy with zero warnings.
+
 ## Monthly lines and areas on 21 December 2026
 
 The [seven monthly examples](stories/102-chart/checks/04-acceptance/monthly-lines.md) use 96 original readings.

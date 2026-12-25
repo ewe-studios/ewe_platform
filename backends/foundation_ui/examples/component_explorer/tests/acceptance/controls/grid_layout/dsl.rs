@@ -1,82 +1,59 @@
-use super::protocol::{CardArrangement, Dashboard, DropCell, GridLayoutPanel};
+//! Provide domain steps for the `GridLayout` acceptance specification.
 
-pub(super) struct GridLayoutDsl<'a, D> {
-    panel: &'a mut D,
-    dashboard: Option<Dashboard>,
+use super::protocol::{GridLayoutPanel, Input, Rect};
+
+pub(super) struct GridLayoutSteps<'a, P> {
+    panel: &'a mut P,
 }
 
-impl<'a, D: GridLayoutPanel> GridLayoutDsl<'a, D> {
-    pub(super) fn new(panel: &'a mut D) -> Self {
-        Self {
-            panel,
-            dashboard: None,
-        }
+impl<'a, P: GridLayoutPanel> GridLayoutSteps<'a, P> {
+    pub(super) fn new(panel: &'a mut P) -> Self {
+        Self { panel }
     }
 
-    pub(super) async fn given_i_can_edit_the_narrow_dashboard(&mut self) {
-        self.panel.prepare_dashboard().await;
-        self.dashboard = Some(self.panel.dashboard().await);
-        self.then_the_cards_stay_in_separate_cells();
-    }
-
-    pub(super) async fn given_the_occupied_drop_was_rejected(&mut self) {
-        self.given_i_can_edit_the_narrow_dashboard().await;
-        self.drop_activity(DropCell::Occupied).await;
-        self.then_the_cards_stay_in_separate_cells();
-    }
-
-    pub(super) async fn given_activity_moved_and_i_focused_the_column_control(&mut self) {
-        self.given_the_occupied_drop_was_rejected().await;
-        self.drop_activity(DropCell::Available).await;
-        self.then_the_dashboard_reports_a_move();
+    pub(super) async fn open(&mut self) {
         assert!(
-            self.panel.focus_column_control().await,
-            "Focus Toggle one column"
+            self.panel.act(Input::OpenGridLayout).await,
+            "Open GridLayout"
         );
     }
 
-    pub(super) async fn when_i_drag_activity_to_the_occupied_cell(&mut self) {
-        self.drop_activity(DropCell::Occupied).await;
+    pub(super) async fn act(&mut self, input: Input) -> bool {
+        self.panel.act(input).await
     }
 
-    pub(super) async fn when_i_drag_activity_to_the_available_cell(&mut self) {
-        self.drop_activity(DropCell::Available).await;
-    }
-
-    pub(super) async fn when_i_press_enter(&mut self) {
-        self.dashboard = Some(self.panel.press_enter().await);
-    }
-
-    pub(super) fn then_the_cards_stay_in_separate_cells(&self) {
-        let dashboard = self.observed_dashboard();
-        assert_eq!(dashboard.result.as_deref(), Some("Ready"));
+    pub(super) async fn expect_text(&mut self, name: &str, expected: &str) {
         assert_eq!(
-            dashboard.cards,
-            CardArrangement::ActivityBeforeStatusInOneRow
+            self.panel.text(name).await.as_deref(),
+            Some(expected),
+            "Text on {name}"
         );
     }
 
-    pub(super) fn then_the_dashboard_reports_a_move(&self) {
-        let dashboard = self.observed_dashboard();
-        assert_eq!(dashboard.result.as_deref(), Some("Tile moved"));
-        assert_eq!(
-            dashboard.cards,
-            CardArrangement::StatusBeforeActivityInOneRow
+    pub(super) async fn expect_report_contains(&mut self, needle: &str) {
+        let actual = self
+            .panel
+            .text("grid-dash-report")
+            .await
+            .unwrap_or_else(|| panic!("Missing report"));
+        assert!(
+            actual.contains(needle),
+            "Report {actual:?} missing {needle:?}"
         );
     }
 
-    pub(super) fn then_the_cards_share_one_column_in_separate_rows(&self) {
-        assert_eq!(
-            self.observed_dashboard().cards,
-            CardArrangement::StatusAboveActivityInOneColumn
-        );
+    pub(super) async fn checked(&mut self, name: &str) -> Option<bool> {
+        self.panel.checked(name).await
     }
 
-    async fn drop_activity(&mut self, cell: DropCell) {
-        self.dashboard = Some(self.panel.drag_activity(cell).await);
+    pub(super) async fn has_node(&mut self, name: &str) -> bool {
+        self.panel.has_node(name).await
     }
 
-    fn observed_dashboard(&self) -> &Dashboard {
-        self.dashboard.as_ref().expect("Read the dashboard")
+    pub(super) async fn bounds(&mut self, name: &str) -> Rect {
+        self.panel
+            .bounds(name)
+            .await
+            .unwrap_or_else(|| panic!("Measure {name}"))
     }
 }

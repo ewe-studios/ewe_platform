@@ -8,7 +8,7 @@ use gpui::{
 
 use super::{find_node_id, DesktopDirection, DesktopNode, Surface};
 use crate::desktop::keyboard::has_class;
-use std::{sync::Arc, time::Duration};
+use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 pub(super) struct Placement {
     element: AnyElement,
@@ -16,6 +16,7 @@ pub(super) struct Placement {
     bounded: bool,
     offset: gpui::Point<Pixels>,
     menu: Option<MenuAnchor>,
+    trigger_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 enum MenuAnchor {
@@ -29,6 +30,7 @@ impl Placement {
         node: &DesktopNode,
         element: AnyElement,
         origin: Option<&super::menu_input::Origin>,
+        trigger_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     ) -> Self {
         let edge = edge(node);
         let gap = node
@@ -41,18 +43,16 @@ impl Placement {
             });
         let offset = if has_class(node, "popup-dropdown") {
             point(px(0.), gap.unwrap_or(px(6.)))
-        } else if has_class(node, "hover-card") {
+        } else {
             let gap = gap.unwrap_or(px(4.));
             match edge {
                 Some(Anchor::BottomLeft | Anchor::BottomCenter | Anchor::BottomRight) => {
                     point(px(0.), -gap)
                 }
-                Some(Anchor::LeftCenter) => point(-gap, px(0.)),
-                Some(Anchor::RightCenter) => point(gap, px(0.)),
+                Some(Anchor::LeftCenter) => point(gap, px(0.)),
+                Some(Anchor::RightCenter) => point(-gap, px(0.)),
                 _ => point(px(0.), gap),
             }
-        } else {
-            point(px(0.), px(0.))
         };
         Self {
             element,
@@ -70,8 +70,42 @@ impl Placement {
             } else {
                 None
             },
+            trigger_bounds,
         }
     }
+}
+
+/// Apply the shared popover surface, radius, and hairline ring shadow.
+pub(super) fn popover_style<E: Styled>(surface: E, dark: bool) -> E {
+    let (bg, fg) = if dark {
+        (gpui::rgb(0x000A_0A0A), gpui::rgb(0x00FA_FAFA))
+    } else {
+        (gpui::rgb(0x00FF_FFFF), gpui::rgb(0x000A_0A0A))
+    };
+    surface
+        .bg(bg)
+        .text_color(fg)
+        .rounded(px(6.))
+        .border_0()
+        .shadow(popover_shadow(dark, 1.))
+}
+
+/// Build the hairline ring and halved Gaussian shadow for a popup surface.
+pub(super) fn popover_shadow(dark: bool, strength: f32) -> Vec<gpui::BoxShadow> {
+    let strength = strength.clamp(0., 1.);
+    let ring = gpui::hsla(0., 0., if dark { 1. } else { 0. }, 0.1 * strength);
+    let ink = gpui::hsla(0., 0., 0., 0.1 * strength);
+    vec![
+        gpui::BoxShadow::new(px(0.), px(0.), ring)
+            .blur_radius(px(0.))
+            .spread_radius(px(1.)),
+        gpui::BoxShadow::new(px(0.), px(4.), ink)
+            .blur_radius(px(3.))
+            .spread_radius(px(-1.)),
+        gpui::BoxShadow::new(px(0.), px(2.), ink)
+            .blur_radius(px(2.))
+            .spread_radius(px(-2.)),
+    ]
 }
 
 /// Slide the menu into place. The shadow appears after the surface.
@@ -80,28 +114,15 @@ pub(super) fn dropdown(
     node: &DesktopNode,
     dark: bool,
 ) -> AnyElement {
-    use gpui::{hsla, Animation, AnimationExt, BoxShadow};
+    use gpui::{Animation, AnimationExt};
     let animation =
         Animation::new(Duration::from_millis(150)).with_easing(|time| 1. - (1. - time).powi(3));
     let id = ("foundation-dropdown", node.id() as usize);
-    surface
-        .bg(gpui::rgb(if dark { 0x0017_1717 } else { 0x00ff_ffff }))
-        .border_color(gpui::transparent_black())
+    popover_style(surface, dark)
         .with_animation(id, animation, move |pane, progress| {
-            let alpha = 0.1 * progress.powi(3);
-            let ring = hsla(0., 0., if dark { 1. } else { 0. }, alpha);
-            let ink = hsla(0., 0., 0., alpha);
             pane.top(px(-8. * (1. - progress)))
                 .opacity(progress)
-                .shadow(vec![
-                    BoxShadow::new(px(0.), px(0.), ring).spread_radius(px(1.)),
-                    BoxShadow::new(px(0.), px(4.), ink)
-                        .blur_radius(px(3.))
-                        .spread_radius(px(-1.)),
-                    BoxShadow::new(px(0.), px(2.), ink)
-                        .blur_radius(px(2.))
-                        .spread_radius(px(-2.)),
-                ])
+                .shadow(popover_shadow(dark, progress.powi(3)))
         })
         .into_any_element()
 }
@@ -263,6 +284,7 @@ impl Element for PopupTrigger {
             DesktopDirection::RightToLeft => (Anchor::TopRight, Anchor::BottomRight),
         };
         for mut popup in self.popups.drain(..) {
+            popup.trigger_bounds.set(Some(bounds));
             let popup_edge = popup.edge.unwrap_or(popup_edge);
             let trigger_edge = match popup.edge {
                 None => trigger_edge,
@@ -276,7 +298,8 @@ impl Element for PopupTrigger {
                     .layout_as_root(AvailableSpace::min_size(), window, cx);
                 let mut origin =
                     Bounds::from_anchor_and_size(popup_edge, bounds.corner(trigger_edge), size)
-                        .origin;
+                        .origin
+                        + popup.offset;
                 origin.x = origin.x.min(pane.right() - size.width).max(pane.left());
                 origin.y = origin.y.min(pane.bottom() - size.height).max(pane.top());
                 window.defer_draw(popup.element, origin, 1, None);

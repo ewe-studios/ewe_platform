@@ -37,10 +37,11 @@ enum Source {
     Keyboard,
 }
 
-#[derive(Eq, PartialEq)]
+#[derive(PartialEq)]
 pub(in crate::desktop::host) struct Selection {
     pub(in crate::desktop::host) name: String,
     source: Source,
+    pointer: Option<Point<Pixels>>,
 }
 
 pub(in crate::desktop::host) fn prune(node: &DesktopNode, guides: &mut super::PlotGuides) {
@@ -92,11 +93,10 @@ impl Guides {
         node: &DesktopNode,
         drawing: &Drawing,
         surface: &Surface,
+        labels: &BTreeMap<&str, &str>,
         limit: Option<f32>,
     ) -> Option<Self> {
         let name = node.name()?.to_owned();
-        let mut labels = BTreeMap::new();
-        collect_text(surface.view.root(), &mut labels);
         let radial = super::super::super::keyboard::has_class(node, "spoke-guide");
         let flow = super::super::super::keyboard::has_class(node, "flow-guide");
         let series = super::super::super::keyboard::has_class(node, "series-guide");
@@ -115,7 +115,7 @@ impl Guides {
                     .and_then(|_| Sector::read(&mark.commands));
                 Some(Datum {
                     node: if flow {
-                        super::flow::Node::read(mark, &labels)
+                        super::flow::Node::read(mark, labels)
                     } else {
                         None
                     },
@@ -239,6 +239,28 @@ impl Guides {
     }
 
     fn panel(&self, datum: Datum, surface: &Surface, dark: bool) -> gpui::AnyElement {
+        if datum.category || datum.band.is_some() {
+            let panel = bar_popover_panel(dark);
+            let content = if datum.band.is_some() {
+                super::stack::panel(panel, &datum.label, &datum.dots, dark)
+            } else if datum.series {
+                bar_series_panel(panel, &datum, dark, surface, &self.name)
+            } else {
+                panel.child(datum.label.clone())
+            };
+            let pointer = surface
+                .plot_guides
+                .get(&self.name)
+                .filter(|choice| choice.source == Source::Pointer)
+                .and_then(|choice| choice.pointer);
+            return deferred_tooltip(
+                content,
+                self.fit,
+                self.bounds.clone(),
+                datum.location,
+                pointer,
+            );
+        }
         let (background, foreground) = if dark {
             (0x001C_2030, 0x00FF_FFFF)
         } else {
@@ -263,8 +285,6 @@ impl Guides {
         } else {
             let panel = if datum.node.is_some() {
                 super::flow::panel(panel, &datum.label, datum.ink, datum.location)
-            } else if datum.band.is_some() {
-                super::stack::panel(panel, &datum.label, &datum.dots, datum.location[0])
             } else if datum.series {
                 series_panel(
                     series_position(panel, &datum),
@@ -300,6 +320,8 @@ impl Guides {
         let keyboard_candidates = self.candidates;
         let bounds = self.bounds;
         let fit = self.fit;
+        let cursor_tracking =
+            self.bars.is_some() || mouse_candidates.first().is_some_and(|d| d.band.is_some());
         let mut view = view
             .relative()
             .on_mouse_move(
@@ -311,7 +333,8 @@ impl Guides {
                     if let Some(nearest) =
                         nearest(&mouse_candidates, bounds, event.position, self.axis)
                     {
-                        if set_selection(surface, &mouse_name, nearest, Source::Pointer) {
+                        let pointer = cursor_tracking.then_some(event.position);
+                        if set_selection(surface, &mouse_name, nearest, Source::Pointer, pointer) {
                             cx.notify();
                         }
                     } else if clear_pointer(surface, &mouse_name) {
@@ -352,7 +375,13 @@ impl Guides {
                         "end" => last,
                         _ => return,
                     };
-                    if set_selection(surface, name, &keyboard_candidates[next], Source::Keyboard) {
+                    if set_selection(
+                        surface,
+                        name,
+                        &keyboard_candidates[next],
+                        Source::Keyboard,
+                        None,
+                    ) {
                         cx.notify();
                     }
                     cx.stop_propagation();
@@ -361,6 +390,179 @@ impl Guides {
         }
         view
     }
+}
+
+/// Build a tooltip container that matches gpui-kit popover styling.
+fn bar_popover_panel(dark: bool) -> Div {
+    let (background, foreground, ring) = if dark {
+        (0x000A_0A0A, 0x00FA_FAFA, 0xFAFA_FA1A)
+    } else {
+        (0x00FF_FFFF, 0x000A_0A0A, 0x0A0A_0A1A)
+    };
+    let ink = gpui::hsla(0., 0., 0., 0.1);
+    div()
+        .min_w(px(150.))
+        .p(px(8.))
+        .rounded(px(6.))
+        .bg(gpui::rgb(background))
+        .text_color(gpui::rgb(foreground))
+        .shadow(vec![
+            gpui::BoxShadow {
+                color: gpui::rgba(ring).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(1.),
+                inset: false,
+            },
+            gpui::BoxShadow {
+                color: ink,
+                offset: point(px(0.), px(4.)),
+                blur_radius: px(3.),
+                spread_radius: px(-1.),
+                inset: false,
+            },
+            gpui::BoxShadow {
+                color: ink,
+                offset: point(px(0.), px(2.)),
+                blur_radius: px(2.),
+                spread_radius: px(-2.),
+                inset: false,
+            },
+        ])
+}
+
+/// Start a vertical bar tooltip stack with a semibold title.
+pub(super) fn bar_tooltip_shell(panel: Div, heading: String) -> Div {
+    panel
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .text_size(px(12.))
+        .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(heading))
+}
+
+/// Build one tooltip row with an 8-pixel rounded-square swatch slot, muted label, and value.
+pub(super) fn bar_tooltip_row(
+    swatch_ink: Option<u32>,
+    label: String,
+    value: gpui::AnyElement,
+    dark: bool,
+) -> Div {
+    let muted = if dark { 0x00A3_A3A3 } else { 0x0073_7373 };
+    // Keep an empty 8-pixel swatch slot on plain rows so all labels align.
+    let mut swatch = div().size(px(8.)).rounded(px(3.));
+    if let Some(color) = swatch_ink {
+        swatch = swatch.bg(gpui::rgba(color));
+    }
+    let key = div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .child(swatch)
+        .child(div().text_color(gpui::rgb(muted)).child(label));
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(12.))
+        .child(key)
+        .child(value)
+}
+
+/// Format a bar series tooltip with an 8-pixel rounded-square swatch and right-aligned value.
+fn bar_series_panel(
+    panel: Div,
+    datum: &Datum,
+    dark: bool,
+    surface: &Surface,
+    plot: &str,
+) -> Div {
+    #[cfg(not(feature = "desktop-headless-tests"))]
+    let _ = (surface, plot);
+    let mut lines = datum.label.lines();
+    let heading = lines.next().unwrap_or_default().to_owned();
+    let swatch_ink = if datum.ink.trailing_zeros() >= 8 {
+        datum.ink | 0xff
+    } else {
+        datum.ink
+    };
+    let mut panel = bar_tooltip_shell(panel, heading);
+    for row in lines {
+        let Some((label, value)) = row.rsplit_once(' ') else {
+            panel = panel.child(row.to_owned());
+            continue;
+        };
+        let amount = if datum.color_value {
+            let amount = div()
+                .text_color(gpui::rgba(datum.ink))
+                .child(value.to_owned());
+            #[cfg(feature = "desktop-headless-tests")]
+            let amount = measure_ink(amount, surface, plot, "$guide-value");
+            amount.into_any_element()
+        } else {
+            div().child(value.to_owned()).into_any_element()
+        };
+        panel = panel.child(bar_tooltip_row(
+            Some(swatch_ink),
+            label.to_owned(),
+            amount,
+            dark,
+        ));
+    }
+    panel
+}
+
+/// Defer bar tooltip drawing above sibling layers and flip near plot midpoints.
+fn deferred_tooltip(
+    panel: Div,
+    fit: DrawingFit,
+    tracked_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    location: [f32; 2],
+    pointer: Option<Point<Pixels>>,
+) -> gpui::AnyElement {
+    use gpui::{AvailableSpace, IntoElement};
+    gpui::canvas(
+        move |bounds, window, cx| {
+            let plot = drawing_bounds(tracked_bounds.get().unwrap_or(bounds), fit);
+            let mut content = panel.into_any_element();
+            let extent = content.layout_as_root(
+                size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+                window,
+                cx,
+            );
+            let cursor = pointer.map_or_else(
+                || project(plot, location) - plot.origin,
+                |at| {
+                    point(
+                        (at.x - plot.left()).clamp(px(0.), plot.size.width),
+                        (at.y - plot.top()).clamp(px(0.), plot.size.height),
+                    )
+                },
+            );
+            let gap = px(8.);
+            let x = if cursor.x < plot.size.width * 0.5 {
+                plot.left() + cursor.x + gap
+            } else {
+                plot.left() + cursor.x - gap - extent.width
+            };
+            let y = if cursor.y < plot.size.height * 0.5 {
+                plot.top() + cursor.y + gap
+            } else {
+                plot.top() + cursor.y - gap - extent.height
+            };
+            let viewport = window.viewport_size();
+            let max_x = (viewport.width - extent.width).max(px(0.));
+            let max_y = (viewport.height - extent.height).max(px(0.));
+            let origin = point(x.clamp(px(0.), max_x), y.clamp(px(0.), max_y));
+            window.defer_draw(content, origin, 1, None);
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+    .into_any_element()
 }
 
 fn series_position(panel: Div, datum: &Datum) -> Div {
@@ -532,10 +734,17 @@ pub(super) fn paint(
         .collect()
 }
 
-fn set_selection(surface: &mut Surface, plot: &str, datum: &Datum, source: Source) -> bool {
+fn set_selection(
+    surface: &mut Surface,
+    plot: &str,
+    datum: &Datum,
+    source: Source,
+    pointer: Option<Point<Pixels>>,
+) -> bool {
     let selection = Selection {
         name: datum.name.clone(),
         source,
+        pointer,
     };
     if surface.plot_guides.get(plot) == Some(&selection) {
         return false;
@@ -554,7 +763,10 @@ fn distance(point: Point<Pixels>, target: Point<Pixels>, axis: Axis) -> f32 {
     }
 }
 
-fn collect_text<'a>(node: &'a DesktopNode, labels: &mut BTreeMap<&'a str, &'a str>) {
+pub(in crate::desktop::host) fn collect_text<'a>(
+    node: &'a DesktopNode,
+    labels: &mut BTreeMap<&'a str, &'a str>,
+) {
     if node.is_hidden() {
         return;
     }

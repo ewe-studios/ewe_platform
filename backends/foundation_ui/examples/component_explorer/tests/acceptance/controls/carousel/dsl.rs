@@ -249,11 +249,19 @@ impl<D: Gallery> Steps<D> {
         self.navigate(Custom, Navigation::InspectForward);
     }
     pub fn then_forward_keeps_its_label_and_tip(&self) {
-        let Effect::Hint(hint, label) = self.effect() else {
+        let Effect::Hint {
+            tip,
+            label,
+            shown_early,
+            above_and_centered,
+        } = self.effect()
+        else {
             panic!("Missing tooltip")
         };
-        assert_eq!(hint, "Next project");
+        assert_eq!(tip, "Next project");
         assert_eq!(label, "Forward");
+        assert!(!shown_early, "Tooltip appeared before the 500 ms show delay");
+        assert!(above_and_centered, "Tooltip must sit above and centered on Forward");
     }
     pub fn when_i_release_a_drag(&mut self, s: Section, drag: Navigation) {
         self.navigate(s, drag);

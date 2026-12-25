@@ -15,7 +15,7 @@ mod macos_compare {
     use foundation_core::valtron::block_on_future_scoped;
     use foundation_ui::components::fields::CalendarDate;
     use foundation_ui_native::{
-        desktop::{DesktopView, VisualAppearance, VisualDesktop, VisualDesktopOptions},
+        desktop::{px, size, DesktopView, VisualAppearance, VisualDesktop, VisualDesktopOptions},
         inspect::{
             compare_png_regions, save_comparison_triptych_png,
             save_motion_strip_with_reference_png, VisualComparison, VisualCropRect,
@@ -49,6 +49,8 @@ mod macos_compare {
     struct StateCaptureSpec {
         story_id: &'static str,
         name: &'static str,
+        viewport: Option<(f32, f32)>,
+        scroll_y: Option<f32>,
         steps: &'static [StateAction],
         cleanup: &'static [StateAction],
         reference_rel: Option<&'static str>,
@@ -61,8 +63,49 @@ mod macos_compare {
     /// Declarative state and motion capture registry per story.
     const STATE_REGISTRY: &[StateCaptureSpec] = &[
         StateCaptureSpec {
+            story_id: "16-combobox",
+            name: "open-default",
+            viewport: None,
+            scroll_y: None,
+            steps: &[StateAction::Invoke("combobox-default-trigger")],
+            cleanup: &[StateAction::Invoke("combobox-default-dismiss")],
+            reference_rel: None,
+            settle_ms: 200,
+            motion_frames_ms: &[0, 100, 200],
+            crop_stage: true,
+            leaves_locked: false,
+        },
+        StateCaptureSpec {
+            story_id: "16-combobox",
+            name: "open-groups",
+            viewport: None,
+            scroll_y: None,
+            steps: &[StateAction::Invoke("combobox-groups-trigger")],
+            cleanup: &[StateAction::Invoke("combobox-groups-dismiss")],
+            reference_rel: None,
+            settle_ms: 200,
+            motion_frames_ms: &[],
+            crop_stage: true,
+            leaves_locked: false,
+        },
+        StateCaptureSpec {
+            story_id: "16-combobox",
+            name: "open-footer",
+            viewport: None,
+            scroll_y: None,
+            steps: &[StateAction::Invoke("combobox-footer-trigger")],
+            cleanup: &[StateAction::Invoke("combobox-footer-dismiss")],
+            reference_rel: None,
+            settle_ms: 200,
+            motion_frames_ms: &[],
+            crop_stage: true,
+            leaves_locked: false,
+        },
+        StateCaptureSpec {
             story_id: "02-button",
             name: "pressed",
+            viewport: None,
+            scroll_y: None,
             steps: &[StateAction::PointerPress("custom-pressed-style")],
             cleanup: &[StateAction::PointerRelease("custom-pressed-style")],
             reference_rel: None,
@@ -74,6 +117,8 @@ mod macos_compare {
         StateCaptureSpec {
             story_id: "02-button",
             name: "loading",
+            viewport: None,
+            scroll_y: None,
             steps: &[StateAction::Invoke("loading-toggle-button")],
             cleanup: &[StateAction::Invoke("loading-toggle-button")],
             reference_rel: None,
@@ -85,6 +130,8 @@ mod macos_compare {
         StateCaptureSpec {
             story_id: "24-toolbar",
             name: "size-menu",
+            viewport: None,
+            scroll_y: None,
             steps: &[StateAction::Invoke("toolbar-size")],
             cleanup: &[StateAction::Invoke("toolbar-size")],
             reference_rel: None,
@@ -96,6 +143,8 @@ mod macos_compare {
         StateCaptureSpec {
             story_id: "24-toolbar",
             name: "font-open",
+            viewport: None,
+            scroll_y: None,
             steps: &[StateAction::Invoke("toolbar-font-trigger")],
             cleanup: &[StateAction::Invoke("toolbar-font-trigger")],
             reference_rel: None,
@@ -107,6 +156,8 @@ mod macos_compare {
         StateCaptureSpec {
             story_id: "70-tree",
             name: "expanded-selected",
+            viewport: None,
+            scroll_y: None,
             steps: &[
                 StateAction::Invoke("tree-select-src"),
                 StateAction::Invoke("tree-select-tree-rs"),
@@ -121,6 +172,8 @@ mod macos_compare {
         StateCaptureSpec {
             story_id: "76-alert-dialog",
             name: "default",
+            viewport: None,
+            scroll_y: None,
             steps: &[StateAction::Invoke("alert-dialog-draft")],
             cleanup: &[StateAction::Invoke("alert-dialog-cancel")],
             reference_rel: Some("stories/76-alert-dialog/checks/04-acceptance/kit/default.png"),
@@ -132,6 +185,8 @@ mod macos_compare {
         StateCaptureSpec {
             story_id: "76-alert-dialog",
             name: "sync",
+            viewport: Some((728.0, 881.0)),
+            scroll_y: Some(-940.0),
             steps: &[StateAction::Invoke("alert-dialog-sync")],
             cleanup: &[],
             reference_rel: Some("design/explorer-review/reference/states/04-alertdialog-sync.jpg"),
@@ -423,6 +478,12 @@ mod macos_compare {
         gate: &GateConfig,
         rows: &mut Vec<SummaryRow>,
     ) -> CompareResult {
+        if let Some((width, height)) = spec.viewport {
+            desktop.resize(size(px(width), px(height)))?;
+        }
+        if let Some(y) = spec.scroll_y {
+            desktop.scroll_to_offset("panel-detail-scroll", px(y))?;
+        }
         apply_actions(desktop, spec.steps)?;
         if let Some(error) = desktop.surface_error() {
             return Err(format!(
@@ -497,6 +558,12 @@ mod macos_compare {
         rows.push(row);
 
         apply_actions(desktop, spec.cleanup)?;
+        if spec.scroll_y.is_some() && !spec.leaves_locked {
+            desktop.scroll_to_offset("panel-detail-scroll", px(0.0))?;
+        }
+        if spec.viewport.is_some() {
+            desktop.resize(size(px(VIEWPORT_WIDTH), px(VIEWPORT_HEIGHT)))?;
+        }
         Ok(())
     }
 

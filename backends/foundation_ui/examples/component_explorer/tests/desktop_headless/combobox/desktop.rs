@@ -71,5 +71,6 @@ both!(
     match_coffee,
     child_match_wins,
     popup_reduced_motion,
-    popup_motion
+    popup_motion,
+    outside_click_dismisses
 );

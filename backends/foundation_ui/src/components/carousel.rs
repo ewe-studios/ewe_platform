@@ -9,7 +9,10 @@ use core::num::NonZeroUsize;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{Button, Tab};
+use super::{
+    overlays::{Tooltip, TooltipPlacement},
+    Button, Tab,
+};
 use crate::shared::carousel::{
     CarouselDirection, CarouselState, CAROUSEL_HORIZONTAL_CLASS, CAROUSEL_NAVIGATION_CLASS,
     CAROUSEL_NEXT_CLASS, CAROUSEL_PREVIOUS_CLASS, CAROUSEL_VERTICAL_CLASS,
@@ -459,21 +462,15 @@ impl Carousel {
         };
         let mut wrapper =
             Html::view_element("Stack", vec![("class".into(), wrapper_class.into())], false);
-        wrapper.children.push(control);
         if let Some(tip) = tooltip {
-            let mut hint = Html::view_element(
-                "Text",
-                vec![
-                    ("id".into(), format!("{}-tooltip", button.name()).into()),
-                    ("class".into(), "hover-tooltip".into()),
-                ],
-                false,
-            );
-            hint.children.push(Html {
-                text: Some(tip.clone()),
-                ..Html::new()
-            });
-            wrapper.children.push(hint);
+            let tipped = Tooltip::new(format!("{}-tooltip", button.name()), tip.clone())
+                .with_desktop_trigger()
+                .with_placement(TooltipPlacement::BottomCenter)
+                .with_delay_ms(500)
+                .render(Some(control));
+            wrapper.children.extend(tipped.children);
+        } else {
+            wrapper.children.push(control);
         }
         wrapper
     }

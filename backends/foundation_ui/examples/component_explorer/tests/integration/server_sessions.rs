@@ -39,6 +39,8 @@ mod diff_table_tree;
 mod editors;
 mod live;
 mod toolbar_and_menus;
+mod wave_d1_collections;
+mod wave_d2_language_visuals;
 
 struct Panel {
     server: SessionServer,
@@ -913,3 +915,5 @@ mod wave_a1_messages_overlays;
 mod wave_a2_feedback;
 mod wave_b1_forms;
 mod wave_b2_forms;
+mod wave_c1_navigation;
+mod wave_c2_navigation;

@@ -15,11 +15,6 @@ use core::{
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{visuals::Icon, Button};
-use crate::shared::rows::{
-    PRESERVE_VIEWPORT_CLASS, SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS,
-    SCROLLBAR_LEFT_CLASS, SCROLLBAR_TOP_CLASS, SCROLLBAR_VERTICAL_CLASS, VIRTUAL_JUMP_CLASS,
-    VIRTUAL_VIEWPORT_CLASS,
-};
 
 pub use crate::shared::rows::{InvalidVirtualListViewport, VirtualListViewport};
 
@@ -28,48 +23,20 @@ pub use data_table::{
     DataColumn, DataTableSelection, DataTableSortDirection, DataTableState, DataTableWindow,
 };
 
-/// An empty result with an optional recovery action.
-#[derive(Clone, Debug)]
-pub struct Empty {
-    name: Cow<'static, str>,
-    message: HtmlText,
-    action: Option<Button>,
-}
+mod empty;
+pub use empty::Empty;
 
-impl Empty {
-    /// Set the result name and the message to display.
-    #[must_use]
-    pub fn new(name: impl Into<Cow<'static, str>>, message: impl Into<HtmlText>) -> Self {
-        Self {
-            name: name.into(),
-            message: message.into(),
-            action: None,
-        }
-    }
+mod list;
+pub use list::{
+    List, ListCompany, ListEntry, ListOptions, ListSectionGroup, SectionedListClasses,
+    SectionedListState,
+};
 
-    /// Add the command that recovers from this empty state.
-    #[must_use]
-    pub fn with_action(
-        mut self,
-        name: impl Into<Cow<'static, str>>,
-        label: impl Into<HtmlText>,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        self.action = Some(Button::new(name, label, action));
-        self
-    }
+mod scrollbar;
+pub use scrollbar::{Scrollbar, ScrollbarAxis, ScrollbarPlacement};
 
-    /// Render the empty message and expose the optional recovery action.
-    #[must_use]
-    pub fn render(&self) -> Html {
-        let mut group = named("Stack", self.name.clone(), Some(self.message.clone()));
-        group.children.push(text(self.message.clone()));
-        if let Some(action) = &self.action {
-            group.children.push(action.render(true));
-        }
-        group
-    }
-}
+mod virtual_list;
+pub use virtual_list::VirtualList;
 
 /// Visible page window sizing strategy around the current page.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -539,7 +506,7 @@ fn render_pagination_button(
 }
 
 #[derive(Clone, Debug)]
-struct KeyedRows {
+pub(super) struct KeyedRows {
     name: Cow<'static, str>,
     action: Cow<'static, str>,
     rows: Vec<(String, String)>,
@@ -599,103 +566,6 @@ impl KeyedRows {
             )
         }));
         list
-    }
-}
-
-/// A collection with a stable row key, caller-defined action and searchable labels.
-#[derive(Clone, Debug)]
-pub struct List {
-    rows: KeyedRows,
-    query: String,
-    viewport: Option<VirtualList>,
-}
-
-impl List {
-    /// Create a list with named rows in input order.
-    #[must_use]
-    pub fn new(
-        name: impl Into<Cow<'static, str>>,
-        rows: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            rows: KeyedRows::new(name, rows, action),
-            query: String::new(),
-            viewport: None,
-        }
-    }
-
-    /// Keep this list in a named viewport and bind its range action.
-    #[must_use]
-    pub fn with_viewport(
-        mut self,
-        name: impl Into<Cow<'static, str>>,
-        length: NonZeroUsize,
-        height: NonZeroU32,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        self.viewport = Some(
-            VirtualList::new(name, length, self.rows.action.clone()).with_viewport(height, action),
-        );
-        self
-    }
-
-    /// Reveal the named visible row without changing selection.
-    pub fn reveal(&mut self, key: &str) -> bool {
-        let index = self.filtered().position(|(candidate, _)| candidate == key);
-        self.viewport
-            .as_mut()
-            .zip(index)
-            .is_some_and(|(viewport, index)| viewport.reveal_index(index))
-    }
-
-    /// Apply the measured viewport range to this list.
-    pub fn update_viewport(&mut self, request: VirtualListViewport) -> bool {
-        let count = self.filtered().count();
-        self.viewport
-            .as_mut()
-            .is_some_and(|viewport| viewport.update_range(count, request))
-    }
-
-    /// Show only rows whose label contains the query without regard to case.
-    pub fn filter(&mut self, query: &str) {
-        let query = query.to_lowercase();
-        if self.query != query {
-            self.query = query;
-            if let Some(viewport) = self.viewport.as_mut() {
-                viewport.first_page();
-            }
-        }
-    }
-
-    /// Select a different row if it is visible.
-    pub fn select(&mut self, key: &str) -> bool {
-        let visible = self.filtered().any(|(candidate, _)| candidate == key);
-        visible && self.rows.choose(key)
-    }
-
-    /// Render the visible rows in input order.
-    #[must_use]
-    pub fn render(&self) -> Html {
-        if let Some(viewport) = self.viewport.as_ref() {
-            let rows = self.filtered().collect::<Vec<_>>();
-            viewport.render_window(rows.len(), |index| {
-                let (key, label) = rows[index];
-                Button::new(key.clone(), label.clone(), self.rows.action.clone())
-                    .with_value(key.clone())
-                    .with_selected(self.rows.selected.as_ref() == Some(key))
-                    .render(true)
-            })
-        } else {
-            self.rows.render(self.filtered())
-        }
-    }
-
-    fn filtered(&self) -> impl Iterator<Item = &(String, String)> {
-        self.rows
-            .rows
-            .iter()
-            .filter(|(_, label)| label.to_lowercase().contains(&self.query))
     }
 }
 
@@ -1019,305 +889,11 @@ fn table_cell(
     cell
 }
 
-/// The axes that the viewport can scroll.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ScrollbarAxis {
-    /// Scroll from top to bottom.
-    Vertical,
-    /// Scroll from left to right.
-    Horizontal,
-    /// Scroll in both directions.
-    Both,
-}
-
-/// The edges that meet at the scrollbar corner.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum ScrollbarPlacement {
-    /// Put the horizontal bar at the top and the vertical bar at the left.
-    TopLeft,
-    /// Put the horizontal bar at the top and the vertical bar at the right.
-    TopRight,
-    /// Put the horizontal bar at the bottom and the vertical bar at the left.
-    BottomLeft,
-    /// Put the horizontal bar at the bottom and the vertical bar at the right.
-    #[default]
-    BottomRight,
-}
-
-/// The permitted positions of a named desktop scroll region.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Scrollbar<'a> {
-    name: &'a str,
-    total: usize,
-    length: usize,
-    start: usize,
-    axis: ScrollbarAxis,
-    placement: ScrollbarPlacement,
-}
-
-impl<'a> Scrollbar<'a> {
-    /// Set the scroll region name and the total and visible item counts.
-    #[must_use]
-    pub const fn new(name: &'a str, total: usize, length: usize) -> Self {
-        Self {
-            name,
-            total,
-            length,
-            start: 0,
-            axis: ScrollbarAxis::Vertical,
-            placement: ScrollbarPlacement::BottomRight,
-        }
-    }
-
-    /// Choose which scroll axes expose controls.
-    #[must_use]
-    pub const fn with_axis(mut self, axis: ScrollbarAxis) -> Self {
-        self.axis = axis;
-        self
-    }
-
-    /// Set the edges for the enabled bars. The default is bottom right.
-    #[must_use]
-    pub const fn with_placement(mut self, placement: ScrollbarPlacement) -> Self {
-        self.placement = placement;
-        self
-    }
-
-    /// Move to a valid offset. Return true if the visible range changes.
-    pub fn move_to(&mut self, offset: usize) -> bool {
-        let next = offset.min(self.total.saturating_sub(self.length));
-        let changed = next != self.start;
-        self.start = next;
-        changed
-    }
-
-    /// Return the current half-open visible range.
-    #[must_use]
-    pub fn visible(self) -> Range<usize> {
-        self.start..self.start.saturating_add(self.length).min(self.total)
-    }
-
-    /// Render content in the host's named scroll region.
-    #[must_use]
-    pub fn render(self, content: Html) -> Html {
-        self.render_rows([content])
-    }
-
-    /// Render named rows in the host viewport and keep their position across updates.
-    #[must_use]
-    pub fn render_rows(self, rows: impl IntoIterator<Item = Html>) -> Html {
-        let marker = match self.axis {
-            ScrollbarAxis::Vertical => SCROLLBAR_VERTICAL_CLASS,
-            ScrollbarAxis::Horizontal => SCROLLBAR_HORIZONTAL_CLASS,
-            ScrollbarAxis::Both => SCROLLBAR_BOTH_CLASS,
-        };
-        let mut region = named("Scroll", String::from(self.name), None);
-        let mut classes = format!("{PRESERVE_VIEWPORT_CLASS} {marker}");
-        if matches!(
-            self.placement,
-            ScrollbarPlacement::TopLeft | ScrollbarPlacement::TopRight
-        ) {
-            classes.push(' ');
-            classes.push_str(SCROLLBAR_TOP_CLASS);
-        }
-        if matches!(
-            self.placement,
-            ScrollbarPlacement::TopLeft | ScrollbarPlacement::BottomLeft
-        ) {
-            classes.push(' ');
-            classes.push_str(SCROLLBAR_LEFT_CLASS);
-        }
-        region.attributes.push(("class".into(), classes.into()));
-        region.children.extend(rows);
-        region
-    }
-}
-
 mod tree;
 pub use tree::{
     Tree, TreeCommandEvent, TreeContextCommand, TreeContextMenuConfig, TreeContextMenuLabels,
     TreeEntry, TreeIcons, TreeInputOutcome, TreeMenuState,
 };
-
-/// A bounded named collection. The caller supplies unique row keys in display order.
-#[derive(Clone, Debug)]
-pub struct VirtualList {
-    name: Cow<'static, str>,
-    action: Cow<'static, str>,
-    length: NonZeroUsize,
-    start: usize,
-    selected: Option<String>,
-    viewport: Option<VirtualViewport>,
-    viewport_length: Option<NonZeroUsize>,
-    jump: Option<usize>,
-    enabled: bool,
-}
-
-#[derive(Clone, Debug)]
-struct VirtualViewport {
-    row_height: NonZeroU32,
-    action: Cow<'static, str>,
-}
-
-impl VirtualList {
-    /// Set the maximum number of rendered items and their selection action.
-    #[must_use]
-    pub fn new(
-        name: impl Into<Cow<'static, str>>,
-        length: NonZeroUsize,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            name: name.into(),
-            action: action.into(),
-            length,
-            start: 0,
-            selected: None,
-            viewport: None,
-            viewport_length: None,
-            jump: None,
-            enabled: true,
-        }
-    }
-
-    /// Use fixed-height rows and a named action to load the desktop viewport range.
-    #[must_use]
-    pub fn with_viewport(
-        mut self,
-        row_height: NonZeroU32,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        self.viewport = Some(VirtualViewport {
-            row_height,
-            action: action.into(),
-        });
-        self
-    }
-
-    /// Allow or refuse row selection and viewport requests.
-    pub const fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-
-    /// Return the current row key even when its row is outside the visible range.
-    #[must_use]
-    pub fn selected(&self) -> Option<&str> {
-        self.selected.as_deref()
-    }
-
-    /// Accept the viewport range, clamped to the available rows and configured limit.
-    pub fn update_viewport(&mut self, keys: &[String], viewport: VirtualListViewport) -> bool {
-        self.update_range(keys.len(), viewport)
-    }
-
-    fn update_range(&mut self, count: usize, viewport: VirtualListViewport) -> bool {
-        if !self.enabled || viewport.first() >= count {
-            return false;
-        }
-        let first = viewport.first();
-        let end = viewport
-            .end()
-            .min(count)
-            .min(first.saturating_add(self.length.get()));
-        let length = end - first;
-        let changed = self.start != first || self.visible_range(count).len() != length;
-        self.start = first;
-        self.viewport_length = NonZeroUsize::new(length);
-        self.jump = None;
-        changed
-    }
-
-    /// Show the first group of rows without changing the selection.
-    pub const fn first_page(&mut self) {
-        if self.enabled {
-            self.start = 0;
-            self.viewport_length = None;
-            self.jump = Some(0);
-        }
-    }
-
-    /// Show the group that contains the requested row, if the key exists.
-    pub fn reveal(&mut self, keys: &[String], key: &str) -> bool {
-        let Some(index) = keys.iter().position(|candidate| candidate == key) else {
-            return false;
-        };
-        self.reveal_index(index)
-    }
-
-    fn reveal_index(&mut self, index: usize) -> bool {
-        if !self.enabled {
-            return false;
-        }
-        self.start = index - index % self.length;
-        self.viewport_length = None;
-        self.jump = Some(self.start);
-        true
-    }
-
-    /// Select a key only while it belongs to the current group.
-    pub fn select(&mut self, keys: &[String], key: &str) -> bool {
-        if !self.enabled
-            || self.selected.as_deref() == Some(key)
-            || !self.visible(keys).iter().any(|candidate| candidate == key)
-        {
-            return false;
-        }
-        self.selected = Some(String::from(key));
-        true
-    }
-
-    /// Render the bounded rows in a viewport that preserves their named position.
-    #[must_use]
-    pub fn render(&self, keys: &[String], label: impl Fn(&str) -> HtmlText) -> Html {
-        self.render_window(keys.len(), |index| {
-            let key = &keys[index];
-            Button::new(key.clone(), label(key), self.action.clone())
-                .with_selected(self.selected() == Some(key))
-                .render(self.enabled)
-        })
-    }
-
-    fn render_window(&self, count: usize, row: impl Fn(usize) -> Html) -> Html {
-        let range = self.visible_range(count);
-        let mut list = scroll_rows(self.name.clone(), range.clone().map(row));
-        if self.enabled {
-            if let Some(viewport) = &self.viewport {
-                let start = range.start;
-                let end = range.end;
-                let mut classes = format!(
-                    "{} {VIRTUAL_VIEWPORT_CLASS}{}-{}-{start}-{end}-{}",
-                    crate::shared::rows::PRESERVE_VIEWPORT_CLASS,
-                    viewport.row_height,
-                    count,
-                    self.length,
-                );
-                if let Some(row) = self.jump {
-                    use core::fmt::Write;
-                    write!(classes, " {VIRTUAL_JUMP_CLASS}{row}").expect("Write to a string");
-                }
-                list.attributes
-                    .retain(|(name, _)| name.name() != Some("class"));
-                list.attributes.push(("class".into(), classes.into()));
-                list.attributes
-                    .push(("ewe:on:viewport".into(), viewport.action.clone().into()));
-            }
-        } else {
-            list.attributes.push(("enabled".into(), "false".into()));
-        }
-        list
-    }
-
-    fn visible<'a>(&self, keys: &'a [String]) -> &'a [String] {
-        &keys[self.visible_range(keys.len())]
-    }
-
-    fn visible_range(&self, total: usize) -> Range<usize> {
-        let start = self.start.min(total);
-        let count = self.viewport_length.unwrap_or(self.length).get();
-        let end = start.saturating_add(count).min(total);
-        start..end
-    }
-}
 
 fn row(key: &str, label: HtmlText, action: Cow<'static, str>, selected: Option<&str>) -> Html {
     Button::new(String::from(key), label, action)

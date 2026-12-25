@@ -528,7 +528,13 @@ impl VisualDesktop {
                 surface.update(cx, |surface, cx| {
                     let node = visible(surface, name)
                         .ok_or_else(|| window_error(format!("Missing named viewport: {name}")))?;
-                    let handle = surface.scroll_handles.get(&node.id()).ok_or_else(|| {
+                    let handle = surface
+                        .scroll_handles
+                        .get(&super::viewport::ScrollKey::in_tree(
+                            surface.view.root(),
+                            node,
+                        ))
+                        .ok_or_else(|| {
                         window_error(format!("Viewport has no mounted scroll handle: {name}"))
                     })?;
                     handle.set_offset(point(px(0.0), offset));
@@ -568,7 +574,10 @@ impl VisualDesktop {
             let region = visible(surface, name)?;
             surface
                 .scroll_handles
-                .get(&region.id())
+                .get(&super::viewport::ScrollKey::in_tree(
+                    surface.view.root(),
+                    region,
+                ))
                 .map(|handle| handle.offset().y)
         })
     }

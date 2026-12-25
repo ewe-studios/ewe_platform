@@ -95,6 +95,13 @@ impl Calendar {
         self
     }
 
+    /// Apply a caller-provided predicate to exclude dates.
+    #[must_use]
+    pub const fn with_disabled_fn(mut self, predicate: fn(CalendarDate) -> bool) -> Self {
+        self.allowed.custom = Some(predicate);
+        self
+    }
+
     /// Exclude recurring weekdays. Use zero for Sunday through six for Saturday.
     #[must_use]
     pub fn with_disabled_weekdays(mut self, days: impl IntoIterator<Item = u8>) -> Self {
@@ -172,7 +179,8 @@ impl Calendar {
     }
 
     fn month_day(&self, date: CalendarDate) -> Html {
-        let selected = self.is_selected(date);
+        let active = self.is_endpoint(date);
+        let in_range = self.is_in_range(date);
         let enabled = self.allowed.accepts(date);
         let mut classes = format!(
             "{CALENDAR_DAY_CLASS} calendar-month-day keep-button-palette selected-face center-face"
@@ -190,8 +198,10 @@ impl Calendar {
             classes.push(' ');
             classes.push_str(super::FOCUS_ON_UPDATE_CLASS);
         }
-        if selected {
+        if active {
             classes.push_str(" calendar-selected");
+        } else if in_range {
+            classes.push_str(" calendar-in-range");
         }
         if !enabled {
             classes.push_str(" calendar-disabled");
@@ -203,8 +213,11 @@ impl Calendar {
         )
         .with_value(date.to_string())
         .with_utility_classes(classes)
-        .with_selected(selected)
-        .render(enabled);
+        .with_selected(active);
+        if self.attach_state {
+            button = button.with_action_state();
+        }
+        let mut button = button.render(enabled);
         button.children[0].text = Some(date.day.to_string().into());
         button
     }
@@ -355,6 +368,7 @@ pub struct CalendarNavigation {
     first_year: u16,
     visible_months: NonZeroUsize,
     picker_enabled: bool,
+    year_bounds: Option<(u16, u16)>,
 }
 
 impl CalendarNavigation {
@@ -370,7 +384,30 @@ impl CalendarNavigation {
             first_year: Self::page_start(today.year()),
             visible_months: NonZeroUsize::MIN,
             picker_enabled: true,
+            year_bounds: None,
         }
+    }
+
+    /// Limit the year picker to an inclusive year range.
+    #[must_use]
+    pub const fn with_year_bounds(mut self, min_year: u16, max_year: u16) -> Self {
+        let min = if min_year < 1 {
+            1
+        } else if min_year > 9999 {
+            9999
+        } else {
+            min_year
+        };
+        let clamped_max = if max_year < 1 {
+            1
+        } else if max_year > 9999 {
+            9999
+        } else {
+            max_year
+        };
+        let max = if clamped_max < min { min } else { clamped_max };
+        self.year_bounds = Some((min, max));
+        self
     }
 
     /// Set how many consecutive months stay visible at once.
@@ -427,7 +464,18 @@ impl CalendarNavigation {
     /// Return the inclusive year range on the current year-picker page.
     #[must_use]
     pub const fn year_range(self) -> RangeInclusive<u16> {
-        self.first_year..=self.last_year()
+        let (min_year, max_year) = match self.year_bounds {
+            Some((min, max)) => (min, max),
+            None => (1, 9999),
+        };
+        let start = if self.first_year < min_year {
+            min_year
+        } else {
+            self.first_year
+        };
+        let raw_end = start.saturating_add(Self::YEARS_PER_PAGE - 1);
+        let end = if raw_end > max_year { max_year } else { raw_end };
+        start..=end
     }
 
     /// Return the visible months in display order.
@@ -441,21 +489,23 @@ impl CalendarNavigation {
     /// Return whether stepping backward or forward stays inside years 1 through 9999.
     #[must_use]
     pub fn can_step(self, forward: bool) -> bool {
+        let (min_year, max_year) = self.year_bounds.unwrap_or((1, 9999));
         match self.view {
             CalendarView::Days => self
                 .target_after_step(if forward { 1 } else { -1 })
                 .is_some(),
             CalendarView::Months => false,
-            CalendarView::Years if forward => self.last_year() < 9999,
-            CalendarView::Years => self.first_year > 1,
+            CalendarView::Years if forward => self.last_year().min(max_year) < max_year,
+            CalendarView::Years => self.first_year > min_year,
         }
     }
 
     fn target_after_step(self, distance: i32) -> Option<CalendarMonth> {
+        let (min_year, max_year) = self.year_bounds.unwrap_or((1, 9999));
         let next = self.first.offset(distance)?;
         let span = i32::try_from(self.visible_months.get() - 1).ok()?;
         let end = next.offset(span)?;
-        (next.year() >= 1 && end.year() <= 9999).then_some(next)
+        (next.year() >= min_year && end.year() <= max_year).then_some(next)
     }
 
     /// Step the active days or years view by one page.
@@ -463,16 +513,17 @@ impl CalendarNavigation {
         if !self.can_step(forward) {
             return false;
         }
+        let (min_year, max_year) = self.year_bounds.unwrap_or((1, 9999));
         match self.view {
             CalendarView::Days => self.step_months(if forward { 1 } else { -1 }).is_some(),
             CalendarView::Months => false,
             CalendarView::Years if forward => {
-                self.first_year =
-                    (self.first_year + Self::YEARS_PER_PAGE).min(10_000 - Self::YEARS_PER_PAGE);
+                let cap = max_year.saturating_sub(Self::YEARS_PER_PAGE - 1).max(min_year);
+                self.first_year = (self.first_year + Self::YEARS_PER_PAGE).min(cap);
                 true
             }
             CalendarView::Years => {
-                self.first_year = self.first_year.saturating_sub(Self::YEARS_PER_PAGE).max(1);
+                self.first_year = self.first_year.saturating_sub(Self::YEARS_PER_PAGE).max(min_year);
                 true
             }
         }
@@ -500,7 +551,11 @@ impl CalendarNavigation {
             view
         };
         if matches!(self.view, CalendarView::Years) {
-            self.first_year = Self::page_start(self.first.year());
+            let page = Self::page_start(self.first.year());
+            self.first_year = match self.year_bounds {
+                Some((min, _)) if page < min => min,
+                _ => page,
+            };
         }
         true
     }
@@ -521,7 +576,7 @@ impl CalendarNavigation {
                 let year = value
                     .parse()
                     .ok()
-                    .filter(|year| (self.first_year..=self.last_year()).contains(year))?;
+                    .filter(|year| self.year_range().contains(year))?;
                 CalendarMonth::new(year, self.first.month())?
             }
             _ => return None,

@@ -851,14 +851,23 @@ impl ColorSelect {
         tab: ColorPickerTab,
         focus_hex: bool,
     ) -> Html {
-        render_color_panel(
-            self.displayed(),
-            self.channels(),
-            self.draft(),
-            config,
-            tab,
-            focus_hex,
-        )
+        self.panel(config, tab, focus_hex).render()
+    }
+
+    /// Build a standalone [`ColorPickerPanel`] initialized from this field's preview and channels.
+    #[must_use]
+    pub fn panel<'a>(
+        &'a self,
+        config: &ColorPickerPanelConfig<'a>,
+        tab: ColorPickerTab,
+        focus_hex: bool,
+    ) -> ColorPickerPanel<'a> {
+        ColorPickerPanel::new(config.clone())
+            .with_displayed(self.displayed())
+            .with_channels(self.channels())
+            .with_draft(self.draft())
+            .with_tab(tab)
+            .with_focus_hex(focus_hex)
     }
 
     /// Render the picker panel inside an open popover anchored to a named trigger.
@@ -872,12 +881,151 @@ impl ColorSelect {
         tab: ColorPickerTab,
         focus_hex: bool,
     ) -> Option<Html> {
-        render_color_popover(
+        ColorPickerPopup::new(
             popup_id,
             popup_label,
             anchor,
-            self.render_panel(config, tab, focus_hex),
+            self.panel(config, tab, focus_hex),
         )
+        .render()
+    }
+}
+
+/// Standalone color picker panel with Palette and HSLA tabs and an optional hexadecimal editor.
+#[derive(Clone, Debug)]
+pub struct ColorPickerPanel<'a> {
+    config: ColorPickerPanelConfig<'a>,
+    displayed: Option<RgbColor>,
+    channels: ColorChannels,
+    draft: Cow<'a, str>,
+    tab: ColorPickerTab,
+    focus_hex: bool,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl<'a> ColorPickerPanel<'a> {
+    /// Create a panel from the given configuration, defaulting to the Palette tab.
+    #[must_use]
+    pub fn new(config: ColorPickerPanelConfig<'a>) -> Self {
+        Self {
+            config,
+            displayed: None,
+            channels: ColorChannels::from_rgb(RgbColor::new(0)),
+            draft: Cow::Borrowed(""),
+            tab: ColorPickerTab::Palette,
+            focus_hex: false,
+            utility_classes: None,
+        }
+    }
+
+    /// Set the previewed color shown in the footer swatch.
+    #[must_use]
+    pub const fn with_displayed(mut self, color: Option<RgbColor>) -> Self {
+        self.displayed = color;
+        self
+    }
+
+    /// Set the HSLA channel values shown on the slider tab and preview swatch.
+    #[must_use]
+    pub const fn with_channels(mut self, channels: ColorChannels) -> Self {
+        self.channels = channels;
+        self
+    }
+
+    /// Set the hexadecimal text draft shown in the footer input.
+    #[must_use]
+    pub fn with_draft(mut self, draft: impl Into<Cow<'a, str>>) -> Self {
+        self.draft = draft.into();
+        self
+    }
+
+    /// Select the active panel tab (`Palette` or `HSLA`).
+    #[must_use]
+    pub const fn with_tab(mut self, tab: ColorPickerTab) -> Self {
+        self.tab = tab;
+        self
+    }
+
+    /// Request focus on the hexadecimal input when rendering the updated tree.
+    #[must_use]
+    pub const fn with_focus_hex(mut self, focus_hex: bool) -> Self {
+        self.focus_hex = focus_hex;
+        self
+    }
+
+    /// Append theme utility classes to the panel container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Render the standalone color picker panel.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut panel = render_color_panel(
+            self.displayed,
+            self.channels,
+            &self.draft,
+            &self.config,
+            self.tab,
+            self.focus_hex,
+        );
+        if let Some(classes) = self.utility_classes.as_deref() {
+            append_classes(&mut panel, classes);
+        }
+        panel
+    }
+}
+
+/// Standalone anchored popover composing a [`ColorPickerPanel`] inside [`Popover`].
+#[derive(Clone, Debug)]
+pub struct ColorPickerPopup<'a> {
+    popup_id: Cow<'static, str>,
+    popup_label: HtmlText,
+    anchor: Cow<'static, str>,
+    panel: ColorPickerPanel<'a>,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl<'a> ColorPickerPopup<'a> {
+    /// Create an anchored popup hosting a [`ColorPickerPanel`].
+    #[must_use]
+    pub fn new(
+        popup_id: impl Into<Cow<'static, str>>,
+        popup_label: impl Into<HtmlText>,
+        anchor: impl Into<Cow<'static, str>>,
+        panel: ColorPickerPanel<'a>,
+    ) -> Self {
+        Self {
+            popup_id: popup_id.into(),
+            popup_label: popup_label.into(),
+            anchor: anchor.into(),
+            panel,
+            utility_classes: None,
+        }
+    }
+
+    /// Append extra theme utility classes to the popover container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Render the open popover containing the color picker panel.
+    #[must_use]
+    pub fn render(&self) -> Option<Html> {
+        let mut view = render_color_popover(
+            self.popup_id.clone(),
+            self.popup_label.clone(),
+            self.anchor.clone(),
+            self.panel.render(),
+        )?;
+        if let Some(classes) = self.utility_classes.as_deref() {
+            append_classes(&mut view, classes);
+        }
+        Some(view)
     }
 }
 
@@ -1031,7 +1179,8 @@ pub(super) fn render_color_panel(
     let mut panel = Html::view_element(
         "Stack",
         vec![
-            ("width".into(), "270".into()),
+            ("width".into(), "264".into()),
+            ("padding".into(), "2".into()),
             ("spacing".into(), "12".into()),
             ("align".into(), "center".into()),
         ],
@@ -1092,7 +1241,10 @@ pub(super) fn render_color_popover(
     let mut popup = Popover::new(popup_id, popup_label).with_anchor(anchor);
     popup.open();
     let mut view = popup.render(body)?;
-    append_classes(&mut view, "popup-bounded dismiss-on-trigger");
+    append_classes(
+        &mut view,
+        "picker-popover popup-gap-4 popup-bounded dismiss-on-trigger",
+    );
     Some(view)
 }
 
@@ -1104,7 +1256,7 @@ fn render_channel_sliders(
 ) -> Html {
     let mut stack = Html::view_element(
         "Stack",
-        vec![("width".into(), "260".into()), ("spacing".into(), "12".into())],
+        vec![("width".into(), "260".into()), ("spacing".into(), "8".into())],
         false,
     );
     let rows = [
@@ -1114,36 +1266,53 @@ fn render_channel_sliders(
         ("alpha", &labels.alpha, 100, channels.alpha),
     ];
     for (key, title, max, value) in rows {
-        let label = labeled_text(format!("{prefix}-{key}-label"), title.clone(), "picker-help");
+        let label = labeled_text(
+            format!("{prefix}-{key}-label"),
+            title.clone(),
+            "picker-channel-label",
+        );
         let number = labeled_text(
             format!("{prefix}-{key}-value"),
             value.to_string(),
-            "picker-code",
+            "picker-channel-value",
         );
-        let mut header = Html::view_element(
-            "Stack",
-            vec![
-                ("axis".into(), "horizontal".into()),
-                ("class".into(), "picker-between".into()),
-            ],
-            false,
-        );
-        header.children.extend([label, number]);
-
+        let slider_classes = match key {
+            "hue" => String::from("picker-channel-slider picker-slider-hue"),
+            "saturation" => format!(
+                "picker-channel-slider picker-slider-saturation picker-hsla-h-{} picker-hsla-l-{}",
+                channels.hue, channels.lightness
+            ),
+            "lightness" => format!(
+                "picker-channel-slider picker-slider-lightness picker-hsla-h-{}",
+                channels.hue
+            ),
+            _ => format!(
+                "picker-channel-slider picker-slider-alpha picker-hsla-h-{} picker-hsla-s-{} picker-hsla-l-{}",
+                channels.hue, channels.saturation, channels.lightness
+            ),
+        };
         let range = SliderRange::new(0, max, NonZeroU32::MIN)
             .expect("Each color channel has a positive range");
-        let slider = Slider::new(format!("{prefix}-{key}"), title.clone(), range, String::from(action))
-            .render(value, true);
+        let slider = Slider::new(
+            format!("{prefix}-{key}"),
+            title.clone(),
+            range,
+            String::from(action),
+        )
+        .with_utility_classes(slider_classes)
+        .render(value, true);
 
         let mut row = Html::view_element(
             "Stack",
             vec![
-                ("class".into(), "kit-combo-section".into()),
-                ("spacing".into(), "4".into()),
+                ("class".into(), "picker-channel-row".into()),
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), "8".into()),
+                ("align".into(), "center".into()),
             ],
             false,
         );
-        row.children.extend([header, slider]);
+        row.children.extend([label, slider, number]);
         stack.children.push(row);
     }
     stack

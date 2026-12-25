@@ -37,6 +37,8 @@ mod carousel_gallery;
 mod description_gallery;
 mod chart_card;
 mod chart_replay;
+mod icon_gallery;
+mod marker_gallery;
 mod monthly_charts;
 mod price_charts;
 mod radar_charts;
@@ -103,6 +105,7 @@ pub(super) struct State {
     description_bordered: bool,
     icon_alternate: bool,
     searched: bool,
+    icon_gallery: icon_gallery::Gallery,
     loading: Loading,
     tag_size: tag_examples::Size,
     tag_menu: bool,
@@ -214,6 +217,8 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     carousel_gallery::register::<SERVER>(actions)?;
+    icon_gallery::register::<SERVER>(actions)?;
+    marker_gallery::register::<SERVER>(actions)?;
     sample_actions::register::<SERVER, Visuals>(actions)
 }
 
@@ -243,8 +248,10 @@ fn render<const SERVER: bool>(
         "Chart" => chart::<SERVER>(state, ctx, false),
         "DescriptionList" if detail => return state.description.render::<SERVER>(ctx),
         "DescriptionList" => descriptions::<SERVER>(state, ctx),
+        "Icon" if detail => return state.icon_gallery.render::<SERVER>(),
         "Icon" => icon::<SERVER>(state, ctx, detail),
         "Image" => picture::<SERVER>(state, ctx, detail),
+        "Marker" if detail => return marker_gallery::render::<SERVER>(),
         "Marker" => marker::<SERVER>(state, ctx, detail),
         "Tag" => tag_examples::render::<SERVER>(state.tag_size, state.tag_menu),
         _ => unreachable!("An active visual panel has a registered renderer"),
@@ -1401,7 +1408,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Icon",
         |ctx| foundation_i18n::text!(ctx, "Icon"),
-        |ctx| foundation_i18n::text!(ctx, "Use a named Search action while its glyph changes."),
+        |ctx| foundation_i18n::text!(ctx, "SVG Icons based on Lucide.dev"),
         "visual-next-image",
         Category::Visuals,
         [render::<false>, render::<true>],
@@ -1422,7 +1429,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Marker",
         |ctx| foundation_i18n::text!(ctx, "Marker"),
-        |ctx| foundation_i18n::text!(ctx, "Read the status in its idle and loading states."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "A compact row for conversation status, notifications, and separators."
+            )
+        },
         "visual-recovery",
         Category::Visuals,
         [render::<false>, render::<true>],

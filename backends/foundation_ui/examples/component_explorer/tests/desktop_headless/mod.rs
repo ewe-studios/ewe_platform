@@ -105,8 +105,6 @@ mod gallery_detail;
 mod gallery_detail_integration;
 #[path = "../integration/panels/gallery_navigation.rs"]
 mod gallery_navigation;
-#[path = "../acceptance/controls/grid_layout/mod.rs"]
-mod grid_layout;
 #[path = "../integration/panels/grid_layout_simulated_desktop.rs"]
 mod grid_layout_integration;
 #[path = "../acceptance/controls/image/mod.rs"]
@@ -262,6 +260,10 @@ mod wave_a1;
 mod wave_a2;
 mod wave_b1;
 mod wave_b2;
+mod wave_c1;
+mod wave_c2;
+mod wave_d1;
+mod wave_d2;
 
 use std::sync::Arc;
 

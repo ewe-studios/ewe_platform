@@ -10,8 +10,9 @@ use foundation_ui::{
         },
         fields::{
             Calendar, CalendarDate, CalendarMonth, CalendarMonthSection, CalendarMonthStyle,
-            CalendarNavigation, CalendarView, DatePicker, DatePickerLabels, DatePickerPreset,
-            DatePickerSize, DateRange,
+            CalendarNavigation, CalendarView, DatePicker, DatePickerDropdownLabels,
+            DatePickerLabels, DatePickerPreset, DatePickerSize, DateRange, HourCycle, Time,
+            TimeField, TimeFieldLabels,
         },
         visuals::{BarChart, BarValue},
         Button,
@@ -159,15 +160,49 @@ fn calendar_render_month_grid_supports_preview_slice_and_detail_selection() {
     );
 }
 
+fn dropdown_labels() -> DatePickerDropdownLabels {
+    DatePickerDropdownLabels {
+        weekdays: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(Into::into),
+        months: [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ]
+        .map(Into::into),
+        previous: "Previous month".into(),
+        next: "Next month".into(),
+        choose_month: "Choose a month".into(),
+        choose_year: "Choose a year".into(),
+        time_label: "Time".into(),
+        time_fields: TimeFieldLabels {
+            hour: "Hours".into(),
+            minute: "Minutes".into(),
+            second: "Seconds".into(),
+        },
+        clear: "Clear".into(),
+        year_first: false,
+        rtl: false,
+    }
+}
+
 #[test]
-fn date_picker_presets_clear_and_styled_modal_render() {
+fn date_picker_presets_clear_and_anchored_popover_render() {
     assert_eq!(DatePickerSize::from_key("large"), Some(DatePickerSize::Large));
     assert_eq!(DatePickerSize::from_key("huge"), None);
 
     let mut picker = DatePicker::range("range-field", "Choose a range", "host:date")
         .with_size(DatePickerSize::Large)
-        .with_modal_classes("explorer-calendar-modal")
-        .with_modal_width("94%")
+        .with_number_of_months(2)
+        .with_placeholder("Range mode picker")
         .with_presets([
             DatePickerPreset::last_days(7, "Last 7 Days"),
             DatePickerPreset::last_days(90, "Last 90 Days"),
@@ -180,44 +215,66 @@ fn date_picker_presets_clear_and_styled_modal_render() {
         picker.committed(),
         Some(DateRange::new(date(2027, 12, 9), date(2028, 3, 8)))
     );
-    assert_eq!(picker.draft(), "2027-12-09 – 2028-03-08");
+    assert_eq!(picker.formatted_value().as_deref(), Some("2027/12/09 - 2028/03/08"));
     assert!(!picker.apply_preset("last-missing", anchor));
 
-    let actions = picker.render_actions("Clear");
-    assert_eq!(attr(&actions, "class"), Some("explorer-date-picker-actions"));
-    let clear_btn = find_by_id(&actions, "range-field-clear").expect("Clear button exists");
-    assert_eq!(attr(clear_btn, "enabled"), Some("true"));
+    let closed = picker.render_dropdown(&dropdown_labels(), anchor);
+    let opener = find_by_id(&closed, "range-field-open").expect("Opener exists");
+    assert!(attr(opener, "class").is_some_and(|c| c.contains("kit-dp-trigger")));
+    assert!(attr(opener, "class").is_some_and(|c| c.contains("kit-dp-large")));
+    assert!(find_by_id(&closed, "range-field-clear").is_some());
+    assert!(find_by_id(&closed, "range-field-popup").is_none());
 
     assert!(picker.clear());
     assert_eq!(picker.committed(), None);
     assert_eq!(picker.draft(), "");
-    let actions_after_clear = picker.render_actions("Clear");
+
+    assert!(picker.toggle(anchor));
+    let popup_view = picker.render_dropdown(&dropdown_labels(), anchor);
+    assert!(find_by_tag(&popup_view, "Modal").is_none());
+    let popup = find_by_id(&popup_view, "range-field-popup").expect("Anchored popover exists");
+    assert!(attr(popup, "class").is_some_and(|c| c.contains("popup-dropdown")));
+    assert!(attr(popup, "class").is_some_and(|c| c.contains("popup-anchor-range-field-open")));
+    assert!(find_by_id(&popup_view, "range-field-last-7").is_some());
+    assert!(find_by_id(&popup_view, "range-field-last-90").is_some());
+    assert!(find_by_id(&popup_view, "range-field-calendar-2028-03-08").is_some());
+    assert!(find_by_id(&popup_view, "range-field-calendar-2028-04-01").is_some());
+
+    let mut time = TimeField::new(
+        "dt-time",
+        "Date and time",
+        Time::new(9, 0, 0).unwrap(),
+        "host:date",
+    );
+    time.set_hour_cycle(HourCycle::Twelve);
+    let mut dt_picker = DatePicker::date("dt", "Date and time", "host:date")
+        .with_appearance(false)
+        .with_time_field(time);
+    assert!(dt_picker.toggle(anchor));
+    let (accepted, changed) = dt_picker.select_in_dropdown(anchor);
+    assert!(accepted && changed);
+    assert!(dt_picker.is_open());
+    let dt_view = dt_picker.render_dropdown(&dropdown_labels(), anchor);
+    let dt_opener = find_by_id(&dt_view, "dt-open").expect("Plain opener exists");
+    assert!(attr(dt_opener, "class").is_some_and(|c| c.contains("kit-dp-trigger-plain")));
+    assert!(find_by_id(&dt_view, "dt-time-row").is_some());
     assert_eq!(
-        attr(find_by_id(&actions_after_clear, "range-field-clear").unwrap(), "enabled"),
-        Some("false")
+        dt_picker.formatted_value().as_deref(),
+        Some("2028/03/08 09:00 AM")
     );
 
-    assert!(picker.open());
-    let months = [
-        CalendarMonthSection::new(CalendarMonth::new(2028, 2).unwrap(), "February 2028"),
-        CalendarMonthSection::new(CalendarMonth::new(2028, 3).unwrap(), "March 2028"),
-    ];
-    let rendered = picker.render_picker_months(
+    let mut legacy = DatePicker::range("legacy", "Legacy", "host:date");
+    assert!(legacy.open());
+    let legacy_rendered = legacy.render_picker(
         DatePickerLabels {
             open: "Open".into(),
             confirm: "Confirm".into(),
             cancel: "Cancel".into(),
         },
-        &weekdays(),
-        &months,
-        &CalendarMonthStyle::detail(),
+        [(anchor, "8")],
     );
-    let opener = find_by_id(&rendered, "range-field-open").expect("Opener exists");
-    assert_eq!(attr(opener, "class"), Some("explorer-date-picker-large"));
-    let modal = find_by_tag(&rendered, "Modal").expect("Modal exists when open");
-    assert_eq!(attr(modal, "class"), Some("explorer-calendar-modal"));
-    assert_eq!(attr(modal, "width"), Some("94%"));
-    assert!(find_by_id(&rendered, "range-field-calendar-2028-02-29").is_some());
+    assert!(find_by_tag(&legacy_rendered, "Modal").is_none());
+    assert!(find_by_id(&legacy_rendered, "legacy-popup").is_some());
 }
 
 #[test]

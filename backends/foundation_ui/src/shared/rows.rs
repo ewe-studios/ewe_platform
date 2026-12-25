@@ -12,6 +12,8 @@ pub const SCROLLBAR_BOTH_CLASS: &str = "scrollbar-both";
 pub const SCROLLBAR_TOP_CLASS: &str = "scrollbar-top";
 /// Place the vertical scrollbar to the left of the content.
 pub const SCROLLBAR_LEFT_CLASS: &str = "scrollbar-left";
+/// Hide scrollbars at rest and show them during hover, scroll, or drag.
+pub const SCROLLBAR_AUTO_HIDE_CLASS: &str = "scrollbar-auto-hide";
 
 /// Keep the current named row at its viewport position across desktop frame updates.
 pub const PRESERVE_VIEWPORT_CLASS: &str = "preserve-viewport";
@@ -21,6 +23,21 @@ pub const VIRTUAL_VIEWPORT_CLASS: &str = "virtual-viewport-";
 
 /// Move a named desktop scroll region to an application-selected row.
 pub const VIRTUAL_JUMP_CLASS: &str = "virtual-jump-";
+
+/// Center a row vertically inside a virtual scroll region.
+pub const VIRTUAL_CENTER_CLASS: &str = "virtual-jump-center-";
+
+/// Scroll a virtual scroll region to its bottom edge.
+pub const VIRTUAL_BOTTOM_CLASS: &str = "virtual-jump-bottom-";
+
+/// Mark a list viewport that handles list keyboard shortcuts.
+pub const LIST_VIEWPORT_CLASS: &str = "list-viewport";
+
+/// Mark a list row that participates in keyboard navigation and context menus.
+pub const LIST_RECORD_CLASS: &str = "list-record";
+
+/// Mark a draggable list row and drop target.
+pub const LIST_DRAGGABLE_CLASS: &str = "list-row-draggable";
 
 /// A nonempty half-open range of rows requested by a list viewport.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

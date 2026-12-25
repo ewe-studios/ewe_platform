@@ -26,12 +26,12 @@ fn section(key: &str, title: &str, description: &str, content: Html) -> Html {
     let heading = text(
         &format!("{key}-heading"),
         title,
-        "kit-confirm-section-title",
+        "picker-section-title",
     );
     let note = text(
         &format!("{key}-description"),
         description,
-        "kit-confirm-section-description",
+        "picker-section-description",
     );
     let frame = format!("color-picker-{key}-frame");
     foundation_ui_runtime::html! {
@@ -130,7 +130,12 @@ impl Gallery {
                 popup.open();
                 popup
                     .render(body)
-                    .map(|view| with_class(view, "popup-bounded dismiss-on-trigger"))
+                    .map(|view| {
+                        with_class(
+                            view,
+                            "popup-top-right popup-dropdown popup-gap-4 dismiss-on-trigger",
+                        )
+                    })
             }
             Open::Picker(index) => {
                 let config = ColorPickerPanelConfig::new(

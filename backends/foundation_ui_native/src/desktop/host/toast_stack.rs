@@ -11,7 +11,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window,
 };
 
-use super::{element, find_node_id, style, DesktopDirection, DesktopNode, Surface};
+use super::{element, find_node_id, DesktopNode, Surface};
 use crate::desktop::keyboard::has_class;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -191,11 +191,10 @@ fn find_expire_action_in_card(card: &DesktopNode) -> Option<(&str, crate::EventI
         .and_then(DesktopNode::tap_action)
 }
 
-pub(super) fn render_stack(
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    direction: DesktopDirection,
+pub(super) fn render_stack<'a>(
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: super::render_context::RenderScope<'a>,
     focused: Option<u32>,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
@@ -203,10 +202,11 @@ pub(super) fn render_stack(
     let edge = Edge::from_node(node);
     let focused_in_stack = focused.is_some_and(|id| find_node_id(node, id).is_some());
     let expanded = surface.toast_state.is_active(&stack_id, focused_in_stack);
+    let child_scope = scope.enter(node, scope.direction);
     let cards: Vec<AnyElement> = node
         .children()
         .iter()
-        .filter_map(|child| element(child, surface, viewport, direction, cx))
+        .filter_map(|child| element(child, surface, child_scope, cx))
         .collect();
     if cards.is_empty() {
         return None;

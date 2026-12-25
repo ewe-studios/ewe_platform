@@ -6,7 +6,7 @@ use gpui::{
     ScrollHandle, Stateful, StatefulInteractiveElement, Styled,
 };
 
-use super::{element, popup, style, ButtonFocusKey, DesktopDirection, DesktopNode, Surface};
+use super::{element, popup, style, ButtonFocusKey, DesktopNode, Surface};
 use crate::desktop::keyboard::has_class;
 
 pub(super) fn pressable(
@@ -46,12 +46,11 @@ pub(super) fn shown(parent: &DesktopNode, child: &DesktopNode, hovered: Option<u
         || !(has_class(child, "hover-only") || has_class(child, "hover-tooltip"))
 }
 
-pub(super) fn group(
+pub(super) fn group<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    direction: DesktopDirection,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: super::render_context::RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let id = node.id();
@@ -60,7 +59,7 @@ pub(super) fn group(
         node,
         &surface.utilities,
         "group-hover-background",
-        viewport.dark,
+        scope.viewport.dark,
     )
     .filter(|_| active)
     .and_then(|value| Rgba::try_from(value).ok())
@@ -69,6 +68,7 @@ pub(super) fn group(
     } else {
         view
     };
+    let child_scope = scope.enter(node, scope.direction);
     let trigger = view
         .on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
             if *entered {
@@ -85,7 +85,7 @@ pub(super) fn group(
                     !has_class(child, "hover-tooltip")
                         && (active || !has_class(child, "hover-only"))
                 })
-                .filter_map(|child| element(child, surface, viewport, direction, cx)),
+                .filter_map(|child| element(child, surface, child_scope, cx)),
         )
         .into_any_element();
     if !active {
@@ -96,11 +96,12 @@ pub(super) fn group(
         .iter()
         .filter(|child| has_class(child, "hover-tooltip"))
         .filter_map(|child| {
-            element(child, surface, viewport, direction, cx)
-                .map(|tip| popup::Placement::new(child, tip, None))
+            element(child, surface, child_scope, cx).map(|tip| {
+                popup::Placement::new(child, tip, None, std::rc::Rc::new(std::cell::Cell::new(None)))
+            })
         })
         .collect();
-    popup::attach(trigger, tips, direction)
+    popup::attach(trigger, tips, scope.direction)
 }
 
 pub(super) fn ring(

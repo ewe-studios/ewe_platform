@@ -109,3 +109,48 @@ fn collapsible_switches_trigger_classes_and_honors_disabled_state() {
         Some("chevron-down")
     );
 }
+
+#[test]
+fn collapsible_bottom_card_places_trigger_outside_bordered_surface() {
+    let disclosure = Collapsible::new(
+        "",
+        "usage-panel",
+        Button::new("usage-toggle", "Toggle details", "act"),
+    )
+    .with_container_class("co-wide")
+    .with_spacing("12")
+    .with_trigger_wrapper_class("co-bottom")
+    .with_trigger_class("co-action center-face co-circle")
+    .with_trigger_tooltip("Toggle details");
+
+    let summary = Html::view_element("Stack", vec![("id".into(), "usage-summary".into())], false);
+    let detail = Html::view_element("Text", vec![("id".into(), "usage-detail".into())], false);
+
+    let closed = disclosure.render_bottom_card(
+        false,
+        true,
+        "usage-card",
+        "co-wide co-border co-inset",
+        Collapsible::vertical_chevron("usage-icon", false),
+        summary.clone(),
+        vec![detail.clone()],
+    );
+    assert_eq!(closed.children.len(), 2);
+    assert_eq!(attribute(&closed.children[0], "id"), Some("usage-card"));
+    assert_eq!(attribute(&closed.children[1], "class"), Some("co-bottom"));
+    assert!(find_by_id(&closed, "usage-detail").is_none());
+
+    let open = disclosure.render_bottom_card(
+        true,
+        true,
+        "usage-card",
+        "co-wide co-border co-inset",
+        Collapsible::vertical_chevron("usage-icon", true),
+        summary,
+        vec![detail],
+    );
+    assert_eq!(open.children.len(), 2);
+    assert_eq!(open.children[0].children.len(), 2);
+    assert!(find_by_id(&open.children[0], "usage-detail").is_some());
+    assert_eq!(attribute(&open.children[1], "class"), Some("co-bottom"));
+}

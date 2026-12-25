@@ -1,11 +1,16 @@
 //! Named controls for dates, time, colors, verification codes, and questions.
 
 mod color_select;
+mod date_picker;
 mod month;
 mod questionnaire;
 pub use color_select::{
-    ColorCardLabels, ColorChannels, ColorPalette, ColorPickerChannelLabels, ColorPickerPanelConfig,
-    ColorPickerSize, ColorPickerTab, ColorSelect, ColorSelectOptions, ColorSwatch, ColorSwatchRow,
+    ColorCardLabels, ColorChannels, ColorPalette, ColorPickerChannelLabels, ColorPickerPanel,
+    ColorPickerPanelConfig, ColorPickerPopup, ColorPickerSize, ColorPickerTab, ColorSelect,
+    ColorSelectOptions, ColorSwatch, ColorSwatchRow,
+};
+pub use date_picker::{
+    DatePicker, DatePickerDropdownLabels, DatePickerLabels, DatePickerPreset, DatePickerSize,
 };
 pub use month::{
     CalendarMonth, CalendarMonthSection, CalendarMonthStyle, CalendarNavigation, CalendarView,
@@ -37,7 +42,7 @@ use crate::shared::slider::SliderRange;
 use super::{
     collections::{named, text},
     visuals::Icon,
-    Button, Dialog, Slider, TextInput,
+    Button, Slider, TextInput,
 };
 
 /// A validated date in the Gregorian calendar.
@@ -172,6 +177,7 @@ struct AllowedDates {
     bounds: Option<DateRange>,
     disabled: BTreeSet<CalendarDate>,
     weekdays: BTreeSet<u8>,
+    custom: Option<fn(CalendarDate) -> bool>,
 }
 
 impl AllowedDates {
@@ -179,6 +185,7 @@ impl AllowedDates {
         self.bounds.is_none_or(|bounds| bounds.contains(date))
             && !self.disabled.contains(&date)
             && !self.weekdays.contains(&date.sunday_index())
+            && !self.custom.is_some_and(|predicate| predicate(date))
     }
 }
 
@@ -203,6 +210,7 @@ pub struct Calendar {
     today: Option<CalendarDate>,
     focus_date: Option<CalendarDate>,
     scoped_adjacent: bool,
+    attach_state: bool,
 }
 
 impl Calendar {
@@ -223,6 +231,7 @@ impl Calendar {
             today: None,
             focus_date: None,
             scoped_adjacent: false,
+            attach_state: false,
         }
     }
 
@@ -279,12 +288,25 @@ impl Calendar {
         self.selected
     }
 
-    fn is_selected(&self, date: CalendarDate) -> bool {
+    fn is_endpoint(&self, date: CalendarDate) -> bool {
         self.allowed.accepts(date)
-            && (self.selected == Some(date)
-                || self
-                    .selected_range()
-                    .is_some_and(|range| range.contains(date)))
+            && match self.range {
+                Some(PendingDate::Complete(range)) => date == range.start || date == range.end,
+                Some(PendingDate::First(first)) => date == first,
+                Some(PendingDate::Empty) => false,
+                None => self.selected == Some(date),
+            }
+    }
+
+    fn is_in_range(&self, date: CalendarDate) -> bool {
+        self.allowed.accepts(date)
+            && self
+                .selected_range()
+                .is_some_and(|range| date > range.start && date < range.end)
+    }
+
+    fn is_selected(&self, date: CalendarDate) -> bool {
+        self.is_endpoint(date) || self.is_in_range(date)
     }
 
     /// Render the supplied dates in reading order and use the supplied display labels.
@@ -316,568 +338,6 @@ enum PendingDate {
     Empty,
     First(CalendarDate),
     Complete(DateRange),
-}
-
-/// Visual size presets for a `DatePicker` opener control.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum DatePickerSize {
-    /// Extra-small opener control.
-    XSmall,
-    /// Small opener control.
-    Small,
-    /// Default medium opener control.
-    #[default]
-    Medium,
-    /// Large opener control.
-    Large,
-}
-
-impl DatePickerSize {
-    /// All picker sizes in ascending order.
-    pub const ALL: [Self; 4] = [Self::XSmall, Self::Small, Self::Medium, Self::Large];
-
-    /// Return the stable string key for this size.
-    #[must_use]
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::XSmall => "xsmall",
-            Self::Small => "small",
-            Self::Medium => "medium",
-            Self::Large => "large",
-        }
-    }
-
-    /// Return the English display label for this size.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::XSmall => "XSmall",
-            Self::Small => "Small",
-            Self::Medium => "Medium",
-            Self::Large => "Large",
-        }
-    }
-
-    /// Return the utility class for this picker size.
-    #[must_use]
-    pub const fn class(self) -> &'static str {
-        match self {
-            Self::XSmall => "explorer-date-picker-xsmall",
-            Self::Small => "explorer-date-picker-small",
-            Self::Medium => "explorer-date-picker-medium",
-            Self::Large => "explorer-date-picker-large",
-        }
-    }
-
-    /// Parse a picker size from its string key.
-    #[must_use]
-    pub fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "xsmall" => Some(Self::XSmall),
-            "small" => Some(Self::Small),
-            "medium" => Some(Self::Medium),
-            "large" => Some(Self::Large),
-            _ => None,
-        }
-    }
-}
-
-/// A named relative-day preset for quick `DatePicker` selection.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct DatePickerPreset {
-    /// Action value sent when the user activates this preset.
-    pub value: Cow<'static, str>,
-    /// Visible and accessible label for the preset button.
-    pub label: HtmlText,
-    /// Number of days before the reference date.
-    pub days: u16,
-}
-
-impl DatePickerPreset {
-    /// Create a preset with an explicit action value, label, and lookback day count.
-    #[must_use]
-    pub fn new(
-        value: impl Into<Cow<'static, str>>,
-        label: impl Into<HtmlText>,
-        days: u16,
-    ) -> Self {
-        Self {
-            value: value.into(),
-            label: label.into(),
-            days,
-        }
-    }
-
-    /// Create a `"last-<days>"` preset for the supplied day offset.
-    #[must_use]
-    pub fn last_days(days: u16, label: impl Into<HtmlText>) -> Self {
-        Self::new(format!("last-{days}"), label, days)
-    }
-}
-
-/// Visible and accessible labels for the date picker commands.
-#[derive(Clone, Debug)]
-pub struct DatePickerLabels {
-    /// Label for the action that opens the editor.
-    pub open: HtmlText,
-    /// Label for the action that commits and closes the editor.
-    pub confirm: HtmlText,
-    /// Label for the action that closes the editor and keeps the prior value.
-    pub cancel: HtmlText,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum DatePickerMode {
-    Single,
-    Range,
-}
-
-/// A named date or date-range field with explicit confirmation.
-#[derive(Clone, Debug)]
-pub struct DatePicker {
-    name: Cow<'static, str>,
-    label: HtmlText,
-    action: Cow<'static, str>,
-    allowed: AllowedDates,
-    mode: DatePickerMode,
-    open: bool,
-    current: Option<DateRange>,
-    pending: PendingDate,
-    invalid_draft: bool,
-    draft: String,
-    opener_classes: Option<Cow<'static, str>>,
-    modal_classes: Option<Cow<'static, str>>,
-    modal_width: Option<Cow<'static, str>>,
-    presets: Vec<DatePickerPreset>,
-    clearable: bool,
-}
-
-impl DatePicker {
-    /// Activation value that opens the editor.
-    pub const OPEN: &'static str = "open";
-    /// Activation value that commits the complete draft.
-    pub const CONFIRM: &'static str = "confirm";
-    /// Activation value that discards the current draft.
-    pub const CANCEL: &'static str = "cancel";
-    /// Activation value that clears the committed selection.
-    pub const CLEAR: &'static str = "clear";
-
-    /// Create a field for one date.
-    #[must_use]
-    pub fn date(
-        name: impl Into<Cow<'static, str>>,
-        label: impl Into<HtmlText>,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            name: name.into(),
-            label: label.into(),
-            action: action.into(),
-            allowed: AllowedDates::default(),
-            mode: DatePickerMode::Single,
-            open: false,
-            current: None,
-            pending: PendingDate::Empty,
-            invalid_draft: false,
-            draft: String::new(),
-            opener_classes: None,
-            modal_classes: None,
-            modal_width: None,
-            presets: Vec::new(),
-            clearable: false,
-        }
-    }
-
-    /// Create a field that commits only after both endpoints exist.
-    #[must_use]
-    pub fn range(
-        name: impl Into<Cow<'static, str>>,
-        label: impl Into<HtmlText>,
-        action: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self {
-            mode: DatePickerMode::Range,
-            ..Self::date(name, label, action)
-        }
-    }
-
-    /// Limit selection to an inclusive range.
-    #[must_use]
-    pub fn with_bounds(mut self, bounds: DateRange) -> Self {
-        self.allowed.bounds = Some(bounds);
-        self
-    }
-
-    /// Exclude specific dates from selection.
-    #[must_use]
-    pub fn with_disabled(mut self, dates: impl IntoIterator<Item = CalendarDate>) -> Self {
-        self.allowed.disabled.extend(dates);
-        self
-    }
-
-    /// Set utility classes applied to the picker opener button.
-    #[must_use]
-    pub fn with_opener_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
-        self.opener_classes = Some(classes.into());
-        self
-    }
-
-    /// Apply a preset size class to the picker opener button.
-    #[must_use]
-    pub fn with_size(self, size: DatePickerSize) -> Self {
-        let class = size.class();
-        let classes = match &self.opener_classes {
-            Some(existing) if !existing.is_empty() => Cow::Owned(format!("{existing} {class}")),
-            _ => Cow::Borrowed(class),
-        };
-        self.with_opener_classes(classes)
-    }
-
-    /// Set utility classes applied to the picker modal element.
-    #[must_use]
-    pub fn with_modal_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
-        self.modal_classes = Some(classes.into());
-        self
-    }
-
-    /// Set an explicit width attribute on the picker modal element.
-    #[must_use]
-    pub fn with_modal_width(mut self, width: impl Into<Cow<'static, str>>) -> Self {
-        self.modal_width = Some(width.into());
-        self
-    }
-
-    /// Configure quick-selection presets for this picker.
-    #[must_use]
-    pub fn with_presets(mut self, presets: impl IntoIterator<Item = DatePickerPreset>) -> Self {
-        self.presets = presets.into_iter().collect();
-        self
-    }
-
-    /// Enable or disable the clear action for committed selections.
-    #[must_use]
-    pub const fn with_clearable(mut self, clearable: bool) -> Self {
-        self.clearable = clearable;
-        self
-    }
-
-    /// Return the configured quick-selection presets.
-    #[must_use]
-    pub fn presets(&self) -> &[DatePickerPreset] {
-        &self.presets
-    }
-
-    /// Return whether clearing committed selections is enabled.
-    #[must_use]
-    pub const fn is_clearable(&self) -> bool {
-        self.clearable
-    }
-
-    /// Clear any committed selection and draft, returning `true` if state changed.
-    pub fn clear(&mut self) -> bool {
-        let changed = self.current.is_some()
-            || self.open
-            || self.pending != PendingDate::Empty
-            || self.invalid_draft
-            || !self.draft.is_empty();
-        self.current = None;
-        self.open = false;
-        self.pending = PendingDate::Empty;
-        self.invalid_draft = false;
-        self.draft.clear();
-        changed
-    }
-
-    /// Commit the named preset relative to `anchor` when its dates are allowed.
-    pub fn apply_preset(&mut self, value: &str, anchor: CalendarDate) -> bool {
-        let Some(preset) = self.presets.iter().find(|preset| preset.value == value) else {
-            return false;
-        };
-        let Some(start) = anchor.shift_days_by(-i32::from(preset.days)) else {
-            return false;
-        };
-        let is_range = self.mode == DatePickerMode::Range;
-        if !self.allowed.accepts(start) || (is_range && !self.allowed.accepts(anchor)) {
-            return false;
-        }
-        let selection = if is_range {
-            DateRange::new(start, anchor)
-        } else {
-            DateRange::new(start, start)
-        };
-        self.current = Some(selection);
-        self.open = false;
-        self.pending = PendingDate::Empty;
-        self.invalid_draft = false;
-        self.draft = selection.to_string();
-        true
-    }
-
-    /// Open the editor for this date field.
-    pub fn open(&mut self) -> bool {
-        if self.open {
-            return false;
-        }
-        self.open = true;
-        self.pending = PendingDate::Empty;
-        self.invalid_draft = false;
-        true
-    }
-
-    /// Keep the current typed text and accept it only when it is an allowed date.
-    pub fn edit_date(&mut self, value: &str) -> bool {
-        if !self.open {
-            return false;
-        }
-        self.draft.clear();
-        self.draft.push_str(value);
-        if let Ok(date) = value.parse() {
-            if self.select(date) {
-                return true;
-            }
-        }
-        self.invalid_draft = true;
-        false
-    }
-
-    /// Update the draft with an allowed date from the calendar.
-    pub fn select(&mut self, date: CalendarDate) -> bool {
-        if !self.open || !self.allowed.accepts(date) {
-            return false;
-        }
-        self.invalid_draft = false;
-        self.pending = match (self.mode, self.pending) {
-            (DatePickerMode::Single, _) => PendingDate::Complete(DateRange::new(date, date)),
-            (DatePickerMode::Range, PendingDate::First(first)) => {
-                PendingDate::Complete(DateRange::new(first, date))
-            }
-            (DatePickerMode::Range, _) => PendingDate::First(date),
-        };
-        self.draft = match self.pending {
-            PendingDate::First(first) => first.to_string(),
-            PendingDate::Complete(range) => range.to_string(),
-            PendingDate::Empty => String::new(),
-        };
-        true
-    }
-
-    /// Commit a complete selection and close the editor.
-    pub fn confirm(&mut self) -> bool {
-        let PendingDate::Complete(selection) = self.pending else {
-            return false;
-        };
-        if !self.open || self.invalid_draft {
-            return false;
-        }
-        self.current = Some(selection);
-        self.open = false;
-        self.pending = PendingDate::Empty;
-        true
-    }
-
-    /// Close the editor and restore the display of the last committed value.
-    pub fn cancel(&mut self) -> bool {
-        if !self.open {
-            return false;
-        }
-        self.open = false;
-        self.pending = PendingDate::Empty;
-        self.invalid_draft = false;
-        self.draft = self
-            .current
-            .map_or_else(String::new, |date| date.to_string());
-        true
-    }
-
-    /// Return the last confirmed date or range.
-    #[must_use]
-    pub const fn committed(&self) -> Option<DateRange> {
-        self.current
-    }
-
-    /// Return the currently displayed draft, including invalid text.
-    #[must_use]
-    pub fn draft(&self) -> &str {
-        &self.draft
-    }
-
-    /// Render the named editable date value.
-    #[must_use]
-    pub fn render(&self) -> Html {
-        TextInput::new(self.name.clone(), self.label.clone())
-            .with_submit(self.action.clone())
-            .render(self.draft.clone())
-    }
-
-    /// Render preset and clear buttons for this date picker.
-    #[must_use]
-    pub fn render_actions(&self, clear_label: impl Into<HtmlText>) -> Html {
-        let mut actions = Html::view_element(
-            "Stack",
-            vec![("class".into(), "explorer-date-picker-actions".into())],
-            false,
-        );
-        actions.children.extend(self.presets.iter().map(|preset| {
-            Button::new(
-                format!("{}-{}", self.name, preset.value),
-                preset.label.clone(),
-                self.action.clone(),
-            )
-            .with_value(preset.value.clone())
-            .render(true)
-        }));
-        if self.clearable {
-            actions.children.push(
-                Button::new(
-                    format!("{}-clear", self.name),
-                    clear_label,
-                    self.action.clone(),
-                )
-                .with_value(Self::CLEAR)
-                .render(self.current.is_some()),
-            );
-        }
-        actions
-    }
-
-    /// Render a named editor with the supplied calendar days and translated labels.
-    ///
-    /// The action receives a command value, a selected date, or the submitted field text.
-    #[must_use]
-    pub fn render_picker(
-        &self,
-        labels: DatePickerLabels,
-        days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
-    ) -> Html {
-        self.render_picker_with(labels, || self.render_days(days))
-    }
-
-    /// Render a named editor with styled month grids and configured modal styling.
-    #[must_use]
-    pub fn render_picker_months(
-        &self,
-        labels: DatePickerLabels,
-        weekdays: &[HtmlText; 7],
-        sections: &[CalendarMonthSection],
-        style: &CalendarMonthStyle,
-    ) -> Html {
-        self.render_picker_months_with(labels, weekdays, sections, style, |title, day| {
-            format!("{title}, day {day}").into()
-        })
-    }
-
-    /// Render a named editor with styled month grids and a custom day accessibility-label formatter.
-    #[must_use]
-    pub fn render_picker_months_with(
-        &self,
-        labels: DatePickerLabels,
-        weekdays: &[HtmlText; 7],
-        sections: &[CalendarMonthSection],
-        style: &CalendarMonthStyle,
-        format_day: impl Fn(&str, u8) -> HtmlText,
-    ) -> Html {
-        self.render_picker_with(labels, || {
-            self.open.then(|| {
-                self.calendar_for_picker()
-                    .render_month_grid_with(weekdays, sections, style, &format_day)
-            })
-        })
-    }
-
-    fn render_picker_with(
-        &self,
-        labels: DatePickerLabels,
-        calendar: impl FnOnce() -> Option<Html>,
-    ) -> Html {
-        let mut picker = named("Stack", format!("{}-picker", self.name), None);
-        let mut opener = Button::new(
-            format!("{}-open", self.name),
-            labels.open,
-            self.action.clone(),
-        )
-        .with_value(Self::OPEN);
-        if let Some(classes) = &self.opener_classes {
-            opener = opener.with_utility_classes(classes.clone());
-        }
-        let mut opener = opener.render(true);
-        opener.attributes.push((
-            "expanded".into(),
-            if self.open { "true" } else { "false" }.into(),
-        ));
-        picker.children.push(opener);
-        if !self.open {
-            if !self.draft.is_empty() {
-                picker.children.push(text(self.draft.clone().into()));
-            }
-            return picker;
-        }
-
-        let mut content = Html::view_element("Stack", Vec::new(), false);
-        content.children.push(self.render());
-        content.children.extend(calendar());
-        let confirmation = matches!(self.pending, PendingDate::Complete(_)) && !self.invalid_draft;
-        content.children.push(
-            Button::new(
-                format!("{}-confirm", self.name),
-                labels.confirm,
-                self.action.clone(),
-            )
-            .with_value(Self::CONFIRM)
-            .render(confirmation),
-        );
-        let mut cancel = named(
-            "CancelButton",
-            format!("{}-cancel", self.name),
-            Some(labels.cancel.clone()),
-        );
-        cancel
-            .attributes
-            .push(("value".into(), Self::CANCEL.into()));
-        cancel
-            .attributes
-            .push(("ewe:on:tap".into(), self.action.clone().into()));
-        let mut label = Html::new();
-        label.text = Some(labels.cancel);
-        cancel.children.push(label);
-        content.children.push(cancel);
-
-        let mut modal = Dialog::new(format!("{}-dialog", self.name), self.label.clone()).render(content);
-        if let Some(classes) = &self.modal_classes {
-            modal.attributes.push(("class".into(), classes.clone().into()));
-        }
-        if let Some(width) = &self.modal_width {
-            modal.attributes.push(("width".into(), width.clone().into()));
-        }
-        picker.children.push(modal);
-        picker
-    }
-
-    /// Render the available days while the date field is open.
-    #[must_use]
-    pub fn render_days(
-        &self,
-        days: impl IntoIterator<Item = (CalendarDate, impl Into<HtmlText>)>,
-    ) -> Option<Html> {
-        self.open.then(|| self.calendar_for_picker().render(days))
-    }
-
-    fn calendar_for_picker(&self) -> Calendar {
-        Calendar {
-            name: format!("{}-calendar", self.name).into(),
-            label: self.label.clone(),
-            action: self.action.clone(),
-            allowed: self.allowed.clone(),
-            range: (self.mode == DatePickerMode::Range).then_some(self.pending),
-            today: None,
-            focus_date: None,
-            scoped_adjacent: false,
-            selected: match self.pending {
-                PendingDate::Empty => None,
-                PendingDate::First(date) => Some(date),
-                PendingDate::Complete(range) => Some(range.end),
-            },
-        }
-    }
 }
 
 /// A valid time of day in 24-hour storage.
@@ -1727,6 +1187,24 @@ impl ColorPicker {
         palette.render(prefix, action, attach_state)
     }
 
+    /// Build a standalone [`ColorPickerPanel`] initialized from this picker's displayed color and alpha.
+    #[must_use]
+    pub fn panel<'a>(
+        &'a self,
+        config: &ColorPickerPanelConfig<'a>,
+        tab: ColorPickerTab,
+        focus_hex: bool,
+    ) -> ColorPickerPanel<'a> {
+        let mut channels = ColorChannels::from_rgb(self.displayed());
+        channels.alpha = self.alpha;
+        ColorPickerPanel::new(config.clone())
+            .with_displayed(Some(self.displayed()))
+            .with_channels(channels)
+            .with_draft(&self.draft)
+            .with_tab(tab)
+            .with_focus_hex(focus_hex)
+    }
+
     /// Render the picker panel with Palette and HSLA tabs and the hexadecimal editor.
     #[must_use]
     pub fn render_panel(
@@ -1735,16 +1213,7 @@ impl ColorPicker {
         tab: ColorPickerTab,
         focus_hex: bool,
     ) -> Html {
-        let mut channels = ColorChannels::from_rgb(self.displayed());
-        channels.alpha = self.alpha;
-        color_select::render_color_panel(
-            Some(self.displayed()),
-            channels,
-            &self.draft,
-            config,
-            tab,
-            focus_hex,
-        )
+        self.panel(config, tab, focus_hex).render()
     }
 
     /// Render the picker panel inside an open popover anchored to a named trigger.
@@ -1758,12 +1227,13 @@ impl ColorPicker {
         tab: ColorPickerTab,
         focus_hex: bool,
     ) -> Option<Html> {
-        color_select::render_color_popover(
+        ColorPickerPopup::new(
             popup_id,
             popup_label,
             anchor,
-            self.render_panel(config, tab, focus_hex),
+            self.panel(config, tab, focus_hex),
         )
+        .render()
     }
 }
 

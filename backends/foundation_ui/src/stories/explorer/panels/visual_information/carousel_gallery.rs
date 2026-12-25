@@ -311,7 +311,7 @@ impl Gallery {
             .with_frame("kit-carousel-frame carousel-clip", spacing)
             .with_viewport_classes(group.extent())
             .with_controls_classes(group.extent())
-            .with_arrow_wrapper_classes("kit-carousel-offset hover-group")
+            .with_arrow_wrapper_classes("kit-carousel-offset")
             .with_disabled_control_class("kit-carousel-dim")
             .with_previous_tooltip(prev_tip, prev_a11y.map(Into::into))
             .with_next_tooltip(next_tip, next_a11y.map(Into::into));

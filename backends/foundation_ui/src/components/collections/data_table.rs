@@ -1,13 +1,16 @@
 //! Render only the visible portion of a table with named rows and cells.
 
 use super::{
-    named, Button, Html, NonZeroU32, NonZeroUsize, Range, ToString, VirtualList,
-    VirtualListViewport,
+    named, text, Button, Html, HtmlText, Icon, NonZeroU32, NonZeroUsize, Range, ToString,
+    VirtualList, VirtualListViewport,
 };
+use crate::components::collections::ScrollbarAxis;
 use alloc::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet},
+    format,
     string::String,
+    vec,
     vec::Vec,
 };
 
@@ -605,5 +608,1136 @@ impl DataTableWindow {
     #[must_use]
     pub fn render(&self, row: impl Fn(usize) -> Html) -> Html {
         self.list.render_window(self.count, row)
+    }
+}
+
+/// Row density preset for `DataTableGrid`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DataTableSize {
+    /// Extra-small 26px rows.
+    XSmall,
+    /// Small 30px rows.
+    Small,
+    /// Default 32px rows.
+    #[default]
+    Medium,
+    /// Large 40px rows.
+    Large,
+    /// Explicit pixel row height.
+    Custom(NonZeroU32),
+}
+
+const ROW_HEIGHT_XS: NonZeroU32 = NonZeroU32::new(26).unwrap();
+const ROW_HEIGHT_SM: NonZeroU32 = NonZeroU32::new(30).unwrap();
+const ROW_HEIGHT_MD: NonZeroU32 = NonZeroU32::new(32).unwrap();
+const ROW_HEIGHT_LG: NonZeroU32 = NonZeroU32::new(40).unwrap();
+const DEFAULT_COL_WIDTH: NonZeroU32 = NonZeroU32::new(100).unwrap();
+const DEFAULT_VISIBLE_LIMIT: NonZeroUsize = NonZeroUsize::new(40).unwrap();
+
+impl DataTableSize {
+    /// Return the row height in logical pixels.
+    #[must_use]
+    pub const fn row_height(self) -> NonZeroU32 {
+        match self {
+            Self::XSmall => ROW_HEIGHT_XS,
+            Self::Small => ROW_HEIGHT_SM,
+            Self::Medium => ROW_HEIGHT_MD,
+            Self::Large => ROW_HEIGHT_LG,
+            Self::Custom(height) => height,
+        }
+    }
+
+    /// Return the cell padding and font-size utility class for this preset.
+    #[must_use]
+    pub const fn cell_class(self) -> &'static str {
+        match self {
+            Self::XSmall => "kit-dt-cell-xs",
+            Self::Small => "kit-dt-cell-sm",
+            Self::Medium | Self::Custom(_) => "kit-dt-cell-md",
+            Self::Large => "kit-dt-cell-lg",
+        }
+    }
+
+    /// Return the text size utility class for this preset.
+    #[must_use]
+    pub const fn text_class(self) -> &'static str {
+        match self {
+            Self::XSmall => "kit-dt-text-xs",
+            Self::Small | Self::Medium | Self::Custom(_) => "kit-dt-text-sm",
+            Self::Large => "kit-dt-text-base",
+        }
+    }
+
+    /// Return the human-readable size label.
+    #[must_use]
+    pub fn label(self) -> String {
+        match self {
+            Self::XSmall => String::from("XSmall"),
+            Self::Small => String::from("Small"),
+            Self::Medium => String::from("Medium"),
+            Self::Large => String::from("Large"),
+            Self::Custom(height) => format!("{}px", height.get()),
+        }
+    }
+}
+
+/// Horizontal text alignment inside a `DataTableGrid` column.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DataTableAlign {
+    /// Align cell text to the leading edge.
+    #[default]
+    Left,
+    /// Center cell text inside the cell width.
+    Center,
+    /// Align cell text to the trailing edge.
+    Right,
+}
+
+/// Sort state shown in a column header.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DataTableColumnSort {
+    /// Column cannot be sorted.
+    #[default]
+    None,
+    /// Column can be sorted and shows the neutral indicator.
+    Default,
+    /// Column sorts in ascending order.
+    Ascending,
+    /// Column sorts in descending order.
+    Descending,
+}
+
+/// Edge where a pinned column stays fixed during horizontal scroll.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DataTableColumnFixed {
+    /// Pin the column to the leading edge.
+    Left,
+    /// Pin the column to the trailing edge.
+    Right,
+}
+
+/// Column specification for `DataTableGrid`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DataTableColumnSpec {
+    /// Stable column identifier.
+    pub key: Cow<'static, str>,
+    /// Header label text.
+    pub title: Cow<'static, str>,
+    /// Column width in logical pixels.
+    pub width: NonZeroU32,
+    /// Horizontal alignment for header and body cells.
+    pub align: DataTableAlign,
+    /// Sort indicator state.
+    pub sort: DataTableColumnSort,
+    /// Optional fixed-edge pinning.
+    pub fixed: Option<DataTableColumnFixed>,
+    /// Whether the resize hairline renders on the trailing edge.
+    pub resizable: bool,
+    /// Whether clicking selects the column or its cells.
+    pub selectable: bool,
+    /// Whether the outer cell drops default table padding.
+    pub zero_padding: bool,
+}
+
+impl DataTableColumnSpec {
+    /// Build a left-aligned scrollable 100px column.
+    #[must_use]
+    pub fn new(key: impl Into<Cow<'static, str>>, title: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            key: key.into(),
+            title: title.into(),
+            width: DEFAULT_COL_WIDTH,
+            align: DataTableAlign::Left,
+            sort: DataTableColumnSort::None,
+            fixed: None,
+            resizable: true,
+            selectable: true,
+            zero_padding: false,
+        }
+    }
+
+    /// Set the column width in logical pixels.
+    #[must_use]
+    pub const fn with_width(mut self, width: NonZeroU32) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Align text to the trailing edge.
+    #[must_use]
+    pub const fn text_right(mut self) -> Self {
+        self.align = DataTableAlign::Right;
+        self
+    }
+
+    /// Align text to the center.
+    #[must_use]
+    pub const fn text_center(mut self) -> Self {
+        self.align = DataTableAlign::Center;
+        self
+    }
+
+    /// Enable sorting with the neutral indicator.
+    #[must_use]
+    pub const fn sortable(mut self) -> Self {
+        self.sort = DataTableColumnSort::Default;
+        self
+    }
+
+    /// Set an explicit sort indicator state.
+    #[must_use]
+    pub const fn with_sort(mut self, sort: DataTableColumnSort) -> Self {
+        self.sort = sort;
+        self
+    }
+
+    /// Pin the column to the left or right edge.
+    #[must_use]
+    pub const fn fixed(mut self, side: DataTableColumnFixed) -> Self {
+        self.fixed = Some(side);
+        self
+    }
+
+    /// Control whether the column shows a resize hairline.
+    #[must_use]
+    pub const fn resizable(mut self, resizable: bool) -> Self {
+        self.resizable = resizable;
+        self
+    }
+
+    /// Remove outer cell padding so the cell content fills the cell box.
+    #[must_use]
+    pub const fn zero_padding(mut self) -> Self {
+        self.zero_padding = true;
+        self
+    }
+}
+
+/// Spanning label for one group-header row.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DataTableGroupCell {
+    /// Group label text.
+    pub label: Cow<'static, str>,
+    /// Number of leaf columns covered by this group.
+    pub span: usize,
+}
+
+impl DataTableGroupCell {
+    /// Create a group header entry.
+    #[must_use]
+    pub fn new(label: impl Into<Cow<'static, str>>, span: usize) -> Self {
+        Self {
+            label: label.into(),
+            span,
+        }
+    }
+}
+
+/// Asset paths used by `DataTableGrid` headers and empty state.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DataTableIcons {
+    /// Unsorted dual-chevron icon.
+    pub sort_default: Cow<'static, str>,
+    /// Ascending sort icon.
+    pub sort_asc: Cow<'static, str>,
+    /// Descending sort icon.
+    pub sort_desc: Cow<'static, str>,
+    /// Empty-state icon.
+    pub empty: Cow<'static, str>,
+}
+
+impl Default for DataTableIcons {
+    fn default() -> Self {
+        Self {
+            sort_default: Cow::Borrowed("/explorer-media/chevrons-up-down.svg"),
+            sort_asc: Cow::Borrowed("/explorer-media/chevron-up.svg"),
+            sort_desc: Cow::Borrowed("/explorer-media/chevron-down.svg"),
+            empty: Cow::Borrowed("/explorer-media/inbox.svg"),
+        }
+    }
+}
+
+/// Rendered cell payload for one `(row, column)` coordinate.
+#[derive(Clone, Debug)]
+pub struct DataTableCellContent {
+    /// Inner cell element.
+    pub content: Html,
+    /// Extra utility classes applied to the cell box.
+    pub cell_class: Cow<'static, str>,
+}
+
+impl DataTableCellContent {
+    /// Wrap a cell element without extra background classes.
+    #[must_use]
+    pub const fn new(content: Html) -> Self {
+        Self {
+            content,
+            cell_class: Cow::Borrowed(""),
+        }
+    }
+
+    /// Attach extra utility classes to the cell box.
+    #[must_use]
+    pub fn with_cell_class(mut self, class: impl Into<Cow<'static, str>>) -> Self {
+        self.cell_class = class.into();
+        self
+    }
+}
+
+struct HeaderBandSpec {
+    band: Range<usize>,
+    leaf_cols: Range<usize>,
+    skip_leading: usize,
+    class: &'static str,
+    width: Option<u32>,
+    height: u32,
+    draw_trailing_border: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct GridFlags(u16);
+
+impl GridFlags {
+    const STRIPED: u16 = 1 << 0;
+    const BORDERED: u16 = 1 << 1;
+    const ROW_HEADER: u16 = 1 << 2;
+    const LOADING: u16 = 1 << 3;
+    const FIXED_COLUMNS: u16 = 1 << 4;
+    const SORTABLE: u16 = 1 << 5;
+    const CELL_SELECTABLE: u16 = 1 << 6;
+    const ROW_SELECTABLE: u16 = 1 << 7;
+    const COL_SELECTABLE: u16 = 1 << 8;
+    const ATTACH_STATE: u16 = 1 << 9;
+
+    const DEFAULT: Self = Self(
+        Self::BORDERED
+            | Self::FIXED_COLUMNS
+            | Self::SORTABLE
+            | Self::ROW_SELECTABLE
+            | Self::COL_SELECTABLE,
+    );
+
+    const fn has(self, mask: u16) -> bool {
+        (self.0 & mask) != 0
+    }
+
+    const fn set(&mut self, mask: u16, enabled: bool) {
+        if enabled {
+            self.0 |= mask;
+        } else {
+            self.0 &= !mask;
+        }
+    }
+}
+
+/// Render a virtualized `DataTableGrid` with fixed columns, group headers, and sorting.
+#[derive(Clone, Debug)]
+pub struct DataTableGrid<'a> {
+    id: Cow<'static, str>,
+    viewport_id: Cow<'static, str>,
+    action: Cow<'static, str>,
+    viewport_action: Cow<'static, str>,
+    columns: &'a [DataTableColumnSpec],
+    group_headers: &'a [Vec<DataTableGroupCell>],
+    rows_count: usize,
+    size: DataTableSize,
+    header_row_height: Option<NonZeroU32>,
+    flags: GridFlags,
+    first_scrollable_col: usize,
+    scroll_start: usize,
+    viewport_length: Option<NonZeroUsize>,
+    visible_limit: NonZeroUsize,
+    selection: DataTableSelection,
+    icons: DataTableIcons,
+}
+
+impl<'a> DataTableGrid<'a> {
+    /// Create a grid bound to `id`, columns, row count, and interaction action.
+    #[must_use]
+    pub fn new(
+        id: impl Into<Cow<'static, str>>,
+        columns: &'a [DataTableColumnSpec],
+        rows_count: usize,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        let id = id.into();
+        let viewport_id = Cow::Owned(format!("{id}-viewport"));
+        let action = action.into();
+        Self {
+            id,
+            viewport_id,
+            viewport_action: action.clone(),
+            action,
+            columns,
+            group_headers: &[],
+            rows_count,
+            size: DataTableSize::Medium,
+            header_row_height: None,
+            flags: GridFlags::DEFAULT,
+            first_scrollable_col: 0,
+            scroll_start: 0,
+            viewport_length: None,
+            visible_limit: DEFAULT_VISIBLE_LIMIT,
+            selection: DataTableSelection::None,
+            icons: DataTableIcons::default(),
+        }
+    }
+
+    /// Set the viewport element id and action reference.
+    #[must_use]
+    pub fn with_viewport(
+        mut self,
+        viewport_id: impl Into<Cow<'static, str>>,
+        viewport_action: impl Into<Cow<'static, str>>,
+        scroll_start: usize,
+        viewport_length: Option<NonZeroUsize>,
+    ) -> Self {
+        self.viewport_id = viewport_id.into();
+        self.viewport_action = viewport_action.into();
+        self.scroll_start = scroll_start;
+        self.viewport_length = viewport_length;
+        self
+    }
+
+    /// Attach group header rows above the leaf headers.
+    #[must_use]
+    pub const fn with_group_headers(mut self, groups: &'a [Vec<DataTableGroupCell>]) -> Self {
+        self.group_headers = groups;
+        self
+    }
+
+    /// Set row density preset.
+    #[must_use]
+    pub const fn with_size(mut self, size: DataTableSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Override header row height in logical pixels.
+    #[must_use]
+    pub const fn with_header_row_height(mut self, height: Option<NonZeroU32>) -> Self {
+        self.header_row_height = height;
+        self
+    }
+
+    /// Enable alternating row background shading.
+    #[must_use]
+    pub const fn with_striped(mut self, striped: bool) -> Self {
+        self.flags.set(GridFlags::STRIPED, striped);
+        self
+    }
+
+    /// Toggle outer border framing.
+    #[must_use]
+    pub const fn with_bordered(mut self, bordered: bool) -> Self {
+        self.flags.set(GridFlags::BORDERED, bordered);
+        self
+    }
+
+    /// Toggle leading row-header selector column.
+    #[must_use]
+    pub const fn with_row_header(mut self, row_header: bool) -> Self {
+        self.flags.set(GridFlags::ROW_HEADER, row_header);
+        self
+    }
+
+    /// Toggle loading skeleton view.
+    #[must_use]
+    pub const fn with_loading(mut self, loading: bool) -> Self {
+        self.flags.set(GridFlags::LOADING, loading);
+        self
+    }
+
+    /// Enable or disable fixed column pinning.
+    #[must_use]
+    pub const fn with_fixed_columns(mut self, fixed: bool) -> Self {
+        self.flags.set(GridFlags::FIXED_COLUMNS, fixed);
+        self
+    }
+
+    /// Enable or disable column sorting controls.
+    #[must_use]
+    pub const fn with_sortable(mut self, sortable: bool) -> Self {
+        self.flags.set(GridFlags::SORTABLE, sortable);
+        self
+    }
+
+    /// Configure row, column, and cell selection flags.
+    #[must_use]
+    pub const fn with_selection_modes(
+        mut self,
+        row_selectable: bool,
+        col_selectable: bool,
+        cell_selectable: bool,
+    ) -> Self {
+        self.flags.set(GridFlags::ROW_SELECTABLE, row_selectable);
+        self.flags.set(GridFlags::COL_SELECTABLE, col_selectable);
+        self.flags.set(GridFlags::CELL_SELECTABLE, cell_selectable);
+        self
+    }
+
+    /// Set the active selection state.
+    #[must_use]
+    pub const fn with_selection(mut self, selection: DataTableSelection) -> Self {
+        self.selection = selection;
+        self
+    }
+
+    /// Set the first visible column index inside the scrollable middle band.
+    #[must_use]
+    pub const fn with_first_scrollable_col(mut self, offset: usize) -> Self {
+        self.first_scrollable_col = offset;
+        self
+    }
+
+    /// Attach signed state markers for stateless server sessions.
+    #[must_use]
+    pub const fn with_action_state(mut self) -> Self {
+        self.flags.set(GridFlags::ATTACH_STATE, true);
+        self
+    }
+
+    /// Set custom icon asset paths.
+    #[must_use]
+    pub fn with_icons(mut self, icons: DataTableIcons) -> Self {
+        self.icons = icons;
+        self
+    }
+
+    fn split_bands(&self) -> (Range<usize>, Range<usize>, Range<usize>) {
+        let total = self.columns.len();
+        if !self.flags.has(GridFlags::FIXED_COLUMNS) {
+            return (0..0, 0..total, total..total);
+        }
+        let left_end = self
+            .columns
+            .iter()
+            .take_while(|col| col.fixed == Some(DataTableColumnFixed::Left))
+            .count();
+        let right_start = total
+            - self.columns[left_end..]
+                .iter()
+                .rev()
+                .take_while(|col| col.fixed == Some(DataTableColumnFixed::Right))
+                .count();
+        (0..left_end, left_end..right_start, right_start..total)
+    }
+
+    fn header_height(&self) -> NonZeroU32 {
+        self.header_row_height.unwrap_or_else(|| self.size.row_height())
+    }
+
+    fn cols_width(&self, cols: Range<usize>) -> u32 {
+        self.columns[cols].iter().map(|col| col.width.get()).sum()
+    }
+
+    fn render_group_band(
+        &self,
+        group_row: &[DataTableGroupCell],
+        band: Range<usize>,
+        skip_leading: usize,
+        height: u32,
+        draw_trailing_border: bool,
+    ) -> Vec<Html> {
+        let mut items = Vec::new();
+        let visible_start = band.start.saturating_add(skip_leading).min(band.end);
+        let mut cursor = 0usize;
+        for cell in group_row {
+            let group_end = cursor.saturating_add(cell.span);
+            let start = cursor.max(visible_start);
+            let end = group_end.min(band.end);
+            cursor = group_end;
+            if start >= end {
+                continue;
+            }
+            let width = self.cols_width(start..end);
+            let is_last_in_band = end == band.end;
+            let border_class = if !draw_trailing_border && is_last_in_band {
+                ""
+            } else {
+                "kit-dt-group-divider"
+            };
+            let mut label_el = text(HtmlText::from(cell.label.clone()));
+            label_el
+                .attributes
+                .push(("class".into(), "kit-dt-header-text".into()));
+            let mut box_el = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("width".into(), width.to_string().into()),
+                    ("height".into(), height.to_string().into()),
+                    (
+                        "class".into(),
+                        format!(
+                            "kit-dt-group-cell kit-dt-justify-center {} {border_class}",
+                            self.size.text_class()
+                        )
+                        .into(),
+                    ),
+                ],
+                false,
+            );
+            box_el.children.push(label_el);
+            items.push(box_el);
+        }
+        items
+    }
+
+    fn render_leaf_th_label(&self, col: &DataTableColumnSpec, col_ix: usize) -> Html {
+        let justify_class = match col.align {
+            DataTableAlign::Left => "kit-dt-justify-start",
+            DataTableAlign::Center => "kit-dt-justify-center",
+            DataTableAlign::Right => "kit-dt-justify-end",
+        };
+        let mut label = text(HtmlText::from(col.title.clone()));
+        let label_class = match col.align {
+            DataTableAlign::Right => "kit-dt-header-text kit-dt-align-right",
+            DataTableAlign::Center => "kit-dt-header-text kit-dt-align-center",
+            DataTableAlign::Left => "kit-dt-header-text",
+        };
+        label.attributes.push(("class".into(), label_class.into()));
+
+        let inner_pad = if col.zero_padding {
+            self.size.cell_class()
+        } else {
+            ""
+        };
+        let mut label_wrap = Html::view_element(
+            "Stack",
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                (
+                    "class".into(),
+                    format!("kit-dt-th-label {justify_class} {inner_pad}").into(),
+                ),
+            ],
+            false,
+        );
+        label_wrap.children.push(label);
+
+        if !(self.flags.has(GridFlags::COL_SELECTABLE) && col.selectable) {
+            return label_wrap;
+        }
+        let mut trigger = Button::new(
+            format!("{}-th-btn-{col_ix}", self.id),
+            "",
+            self.action.clone(),
+        )
+        .with_value(format!("col:{col_ix}"))
+        .with_utility_classes("kit-dt-cell-btn kit-dt-th-label-wrap");
+        if self.flags.has(GridFlags::ATTACH_STATE) {
+            trigger = trigger.with_action_state();
+        }
+        let mut btn = trigger.render_with_content(label_wrap, true);
+        if let Some((_, classes)) = btn
+            .attributes
+            .iter_mut()
+            .find(|(attr, _)| attr.name() == Some("class"))
+        {
+            *classes = Cow::<'static, str>::Owned(format!(
+                "{} kit-dt-th-label-wrap",
+                classes.as_ref()
+            ))
+            .into();
+        }
+        btn
+    }
+
+    fn render_leaf_th_sort_button(&self, col: &DataTableColumnSpec, col_ix: usize) -> Html {
+        let (icon_src, active) = match col.sort {
+            DataTableColumnSort::Ascending => (self.icons.sort_asc.clone(), true),
+            DataTableColumnSort::Descending => (self.icons.sort_desc.clone(), true),
+            DataTableColumnSort::Default | DataTableColumnSort::None => {
+                (self.icons.sort_default.clone(), false)
+            }
+        };
+        let icon_class = if active {
+            "icon-tint kit-dt-sort-icon-active"
+        } else {
+            "icon-tint kit-dt-sort-icon-idle"
+        };
+        let sort_glyph = Icon::new(format!("{}-sort-glyph-{col_ix}", self.id), "")
+            .with_size(12)
+            .with_utility_classes(icon_class)
+            .render(icon_src);
+        let mut sort_face = Html::view_element(
+            "Stack",
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("class".into(), "kit-dt-sort-face kit-dt-justify-center".into()),
+            ],
+            false,
+        );
+        sort_face.children.push(sort_glyph);
+        let mut sort_btn = Button::new(
+            format!("{}-sort-{col_ix}", self.id),
+            "",
+            self.action.clone(),
+        )
+        .with_value(format!("sort:{col_ix}"))
+        .with_utility_classes("kit-dt-sort-btn");
+        if self.flags.has(GridFlags::ATTACH_STATE) {
+            sort_btn = sort_btn.with_action_state();
+        }
+        sort_btn.render_with_content(sort_face, true)
+    }
+
+    fn render_leaf_th(&self, col_ix: usize, height: u32) -> Html {
+        let col = &self.columns[col_ix];
+        let is_selected = self.flags.has(GridFlags::COL_SELECTABLE)
+            && col.selectable
+            && self.selection == DataTableSelection::Column(col_ix);
+        let mut cell_classes = format!(
+            "kit-dt-th {} {}",
+            self.size.text_class(),
+            if col.zero_padding {
+                "kit-dt-cell-zero"
+            } else {
+                self.size.cell_class()
+            }
+        );
+        if is_selected {
+            cell_classes.push_str(" kit-dt-selected");
+        }
+        let mut row = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-th-{col_ix}", self.id).into()),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("width".into(), col.width.to_string().into()),
+                ("height".into(), height.to_string().into()),
+                ("class".into(), cell_classes.into()),
+            ],
+            false,
+        );
+        row.children.push(self.render_leaf_th_label(col, col_ix));
+        if self.flags.has(GridFlags::SORTABLE) && col.sort != DataTableColumnSort::None {
+            row.children
+                .push(self.render_leaf_th_sort_button(col, col_ix));
+        }
+        if col.resizable {
+            let hairline = Html::view_element(
+                "Stack",
+                vec![("class".into(), "kit-dt-resize-hairline".into())],
+                false,
+            );
+            row.children.push(hairline);
+        }
+        row
+    }
+
+    fn render_header_band(&self, spec: HeaderBandSpec) -> Html {
+        let mut attrs = Vec::new();
+        if let Some(w) = spec.width {
+            attrs.push(("width".into(), w.to_string().into()));
+        }
+        attrs.push(("class".into(), spec.class.into()));
+        let mut col_stack = Html::view_element("Stack", attrs, false);
+
+        for group_row in self.group_headers {
+            let mut grow = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("height".into(), spec.height.to_string().into()),
+                    ("class".into(), "kit-dt-header-row".into()),
+                ],
+                false,
+            );
+            grow.children.extend(self.render_group_band(
+                group_row,
+                spec.band.clone(),
+                spec.skip_leading,
+                spec.height,
+                spec.draw_trailing_border,
+            ));
+            col_stack.children.push(grow);
+        }
+
+        let mut leaf = Html::view_element(
+            "Stack",
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("height".into(), spec.height.to_string().into()),
+                ("class".into(), "kit-dt-header-row".into()),
+            ],
+            false,
+        );
+        leaf.children
+            .extend(spec.leaf_cols.map(|ix| self.render_leaf_th(ix, spec.height)));
+        col_stack.children.push(leaf);
+        col_stack
+    }
+
+    fn render_header(&self) -> Html {
+        let (left_band, scroll_band, right_band) = self.split_bands();
+        let h = self.header_height().get();
+        let scroll_start = scroll_band
+            .start
+            .saturating_add(self.first_scrollable_col)
+            .min(scroll_band.end);
+        // Render a bounded window of scrollable columns so wide rows overflow cleanly.
+        let max_scroll_cols = scroll_start.saturating_add(10).min(scroll_band.end);
+        let has_row_header =
+            self.flags.has(GridFlags::CELL_SELECTABLE) && self.flags.has(GridFlags::ROW_HEADER);
+
+        let mut header = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-header", self.id).into()),
+                ("axis".into(), "horizontal".into()),
+                ("class".into(), "kit-dt-header".into()),
+            ],
+            false,
+        );
+
+        if has_row_header {
+            let row_count = 1 + self.group_headers.len();
+            let total_h = h * u32::try_from(row_count).unwrap_or(1);
+            let rh = Html::view_element(
+                "Stack",
+                vec![
+                    ("height".into(), total_h.to_string().into()),
+                    ("class".into(), "kit-dt-row-header kit-dt-header-row".into()),
+                ],
+                false,
+            );
+            header.children.push(rh);
+        }
+
+        if !left_band.is_empty() {
+            let left_w = self.cols_width(left_band.clone());
+            header.children.push(self.render_header_band(HeaderBandSpec {
+                band: left_band.clone(),
+                leaf_cols: left_band,
+                skip_leading: 0,
+                class: "kit-dt-fixed-left",
+                width: Some(left_w),
+                height: h,
+                draw_trailing_border: false,
+            }));
+        }
+
+        header.children.push(self.render_header_band(HeaderBandSpec {
+            band: scroll_band,
+            leaf_cols: scroll_start..max_scroll_cols,
+            skip_leading: self.first_scrollable_col,
+            class: "kit-dt-scroll-band",
+            width: None,
+            height: h,
+            draw_trailing_border: true,
+        }));
+
+        if !right_band.is_empty() {
+            let right_w = self.cols_width(right_band.clone());
+            header.children.push(self.render_header_band(HeaderBandSpec {
+                band: right_band.clone(),
+                leaf_cols: right_band,
+                skip_leading: 0,
+                class: "kit-dt-fixed-right",
+                width: Some(right_w),
+                height: h,
+                draw_trailing_border: false,
+            }));
+        }
+
+        header
+    }
+
+    fn render_body_cell(
+        &self,
+        row_ix: usize,
+        col_ix: usize,
+        row_h: u32,
+        cell_fn: &impl Fn(usize, usize) -> DataTableCellContent,
+    ) -> Html {
+        let col = &self.columns[col_ix];
+        let payload = cell_fn(row_ix, col_ix);
+        let is_col_selected = self.flags.has(GridFlags::COL_SELECTABLE)
+            && col.selectable
+            && self.selection == DataTableSelection::Column(col_ix);
+        let is_cell_selected = self.flags.has(GridFlags::CELL_SELECTABLE)
+            && col.selectable
+            && self.selection == DataTableSelection::Cell(row_ix, col_ix);
+
+        let pad_class = if col.zero_padding {
+            "kit-dt-cell-zero"
+        } else {
+            self.size.cell_class()
+        };
+        let mut classes = format!(
+            "kit-dt-td {} {pad_class} {}",
+            self.size.text_class(),
+            payload.cell_class
+        );
+        if is_col_selected {
+            classes.push_str(" kit-dt-selected");
+        }
+        if is_cell_selected {
+            classes.push_str(" kit-dt-cell-selected");
+        }
+
+        let justify_class = match col.align {
+            DataTableAlign::Left => "kit-dt-justify-start",
+            DataTableAlign::Center => "kit-dt-justify-center",
+            DataTableAlign::Right => "kit-dt-justify-end",
+        };
+        let mut content_wrap = Html::view_element(
+            "Stack",
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("width".into(), col.width.to_string().into()),
+                ("height".into(), row_h.to_string().into()),
+                ("class".into(), format!("{classes} {justify_class}").into()),
+            ],
+            false,
+        );
+        content_wrap.children.push(payload.content);
+
+        if self.flags.has(GridFlags::CELL_SELECTABLE) && col.selectable {
+            let mut btn = Button::new(
+                format!("{}-cell-{row_ix}-{col_ix}", self.id),
+                "",
+                self.action.clone(),
+            )
+            .with_value(format!("cell:{row_ix}:{col_ix}"))
+            .with_utility_classes("kit-dt-cell-btn");
+            if self.flags.has(GridFlags::ATTACH_STATE) {
+                btn = btn.with_action_state();
+            }
+            let mut el = btn.render_with_content(content_wrap, true);
+            el.attributes.push(("width".into(), col.width.to_string().into()));
+            el.attributes.push(("height".into(), row_h.to_string().into()));
+            return el;
+        }
+
+        content_wrap
+    }
+
+    fn render_body_row(
+        &self,
+        row_ix: usize,
+        row_h: u32,
+        cell_fn: &impl Fn(usize, usize) -> DataTableCellContent,
+    ) -> Html {
+        let (left_band, scroll_band, right_band) = self.split_bands();
+        let scroll_start = scroll_band
+            .start
+            .saturating_add(self.first_scrollable_col)
+            .min(scroll_band.end);
+        let max_scroll_cols = scroll_start.saturating_add(10).min(scroll_band.end);
+        let has_row_header =
+            self.flags.has(GridFlags::CELL_SELECTABLE) && self.flags.has(GridFlags::ROW_HEADER);
+        let is_row_selected = self.flags.has(GridFlags::ROW_SELECTABLE)
+            && self.selection == DataTableSelection::Row(row_ix);
+        let is_striped = self.flags.has(GridFlags::STRIPED) && row_ix % 2 == 1;
+
+        let mut row_classes = String::from("kit-dt-row");
+        if is_striped {
+            row_classes.push_str(" kit-dt-row-striped");
+        }
+        if is_row_selected {
+            row_classes.push_str(" kit-dt-selected");
+        }
+
+        let mut row = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-row-{row_ix}", self.id).into()),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("height".into(), row_h.to_string().into()),
+                ("class".into(), row_classes.into()),
+            ],
+            false,
+        );
+
+        if has_row_header {
+            let mut rh_btn = Button::new(
+                format!("{}-rh-{row_ix}", self.id),
+                "",
+                self.action.clone(),
+            )
+            .with_value(format!("row:{row_ix}"))
+            .with_utility_classes("kit-dt-row-header kit-dt-cell-btn");
+            if self.flags.has(GridFlags::ATTACH_STATE) {
+                rh_btn = rh_btn.with_action_state();
+            }
+            let mut rh = rh_btn.render(self.flags.has(GridFlags::ROW_SELECTABLE));
+            rh.attributes.push(("height".into(), row_h.to_string().into()));
+            row.children.push(rh);
+        }
+
+        if !left_band.is_empty() {
+            let left_w = self.cols_width(left_band.clone());
+            let mut left = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("width".into(), left_w.to_string().into()),
+                    ("height".into(), row_h.to_string().into()),
+                    ("class".into(), "kit-dt-fixed-left".into()),
+                ],
+                false,
+            );
+            left.children
+                .extend(left_band.map(|col_ix| self.render_body_cell(row_ix, col_ix, row_h, cell_fn)));
+            row.children.push(left);
+        }
+
+        let mut mid = Html::view_element(
+            "Stack",
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("height".into(), row_h.to_string().into()),
+                ("class".into(), "kit-dt-scroll-band".into()),
+            ],
+            false,
+        );
+        mid.children.extend(
+            (scroll_start..max_scroll_cols)
+                .map(|col_ix| self.render_body_cell(row_ix, col_ix, row_h, cell_fn)),
+        );
+        row.children.push(mid);
+
+        if !right_band.is_empty() {
+            let right_w = self.cols_width(right_band.clone());
+            let mut right = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("width".into(), right_w.to_string().into()),
+                    ("height".into(), row_h.to_string().into()),
+                    ("class".into(), "kit-dt-fixed-right".into()),
+                ],
+                false,
+            );
+            right.children.extend(
+                right_band.map(|col_ix| self.render_body_cell(row_ix, col_ix, row_h, cell_fn)),
+            );
+            row.children.push(right);
+        }
+
+        row
+    }
+
+    fn render_loading_view(&self, row_h: u32) -> Html {
+        let mut container = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-loading", self.id).into()),
+                ("class".into(), "kit-dt-loading".into()),
+            ],
+            false,
+        );
+        for ix in 0..8 {
+            let mut row = Html::view_element(
+                "Stack",
+                vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("height".into(), row_h.to_string().into()),
+                    ("class".into(), "kit-dt-loading-row".into()),
+                ],
+                false,
+            );
+            for col_ix in 0..6 {
+                let mut bar = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("id".into(), format!("{}-skeleton-{ix}-{col_ix}", self.id).into()),
+                        ("class".into(), "kit-dt-skeleton-bar".into()),
+                    ],
+                    false,
+                );
+                bar.attributes.push(("height".into(), "14".into()));
+                row.children.push(bar);
+            }
+            container.children.push(row);
+        }
+        container
+    }
+
+    fn render_empty_view(&self) -> Html {
+        let icon = Icon::new(format!("{}-empty-icon", self.id), "")
+            .with_size(48)
+            .with_utility_classes("icon-tint kit-dt-empty-icon")
+            .render(self.icons.empty.clone());
+        let mut box_el = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("{}-empty", self.id).into()),
+                ("align".into(), "center".into()),
+                ("class".into(), "kit-dt-empty kit-dt-justify-center".into()),
+            ],
+            false,
+        );
+        box_el.children.push(icon);
+        box_el
+    }
+
+    /// Render the complete `DataTableGrid` frame, header, and body.
+    #[must_use]
+    pub fn render(&self, cell_fn: impl Fn(usize, usize) -> DataTableCellContent) -> Html {
+        let row_h = self.size.row_height();
+        let frame_class = if self.flags.has(GridFlags::BORDERED) {
+            "kit-dt-frame kit-dt-frame-bordered"
+        } else {
+            "kit-dt-frame"
+        };
+        let mut frame = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.id.clone().into()),
+                ("class".into(), frame_class.into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+
+        frame.children.push(self.render_header());
+
+        if self.flags.has(GridFlags::LOADING) {
+            frame.children.push(self.render_loading_view(row_h.get()));
+        } else if self.rows_count == 0 {
+            frame.children.push(self.render_empty_view());
+        } else {
+            let mut list = VirtualList::new(
+                self.viewport_id.clone(),
+                self.visible_limit,
+                self.action.clone(),
+            )
+            .with_viewport(row_h, self.viewport_action.clone())
+            .with_axis(ScrollbarAxis::Vertical)
+            .with_auto_hide_scrollbars(true)
+            .with_utility_classes("kit-dt-vscroll");
+            if self.flags.has(GridFlags::ATTACH_STATE) {
+                list = list.with_action_state();
+            }
+            if let Some(len) = self.viewport_length {
+                let end = self.scroll_start.saturating_add(len.get()).min(self.rows_count);
+                if let Some(range) = VirtualListViewport::new(self.scroll_start, end) {
+                    list.update_range(self.rows_count, range);
+                }
+            } else if self.scroll_start > 0 {
+                list.jump_to_row(self.rows_count, self.scroll_start);
+            }
+            frame.children.push(
+                list.render_range(self.rows_count, |row_ix| {
+                    self.render_body_row(row_ix, row_h.get(), &cell_fn)
+                }),
+            );
+        }
+
+        frame
     }
 }

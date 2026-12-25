@@ -195,6 +195,11 @@ path = "tests/desktop_visual_screenshot.rs"
 harness = false
 required-features = ["desktop-headless-tests"]
 
+[[test]]
+name = "desktop_input_caret"
+path = "tests/desktop_input_caret.rs"
+required-features = ["desktop-headless-tests"]
+
 [lints]
 workspace = true
 

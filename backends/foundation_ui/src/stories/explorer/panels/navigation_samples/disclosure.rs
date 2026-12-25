@@ -128,23 +128,27 @@ impl Gallery {
         .with_trigger_class("co-action center-face co-square")
         .with_trigger_tooltip("Toggle details");
         let status = foundation_ui_runtime::html! {
-            <Stack axis="horizontal" id="collapsible-status-row" class="co-line co-border co-status">
+            <Stack axis="horizontal" id="collapsible-status-row" class="co-line co-border co-radius-lg co-status">
                 <Text id="collapsible-status" class="co-muted">{"Status"}</Text>
                 <Stack class="co-grow"/><Text id="collapsible-shipped" class="co-ok">{"Shipped"}</Text>
             </Stack>
         };
         let details = foundation_ui_runtime::html! {
             <Stack class="co-wide" spacing="8">
-                <Text id="collapsible-shipping" class="co-muted">{"Shipping address"}</Text>
-                <Text id="collapsible-address">{"100 Market St, San Francisco"}</Text>
-                <Text id="collapsible-items" class="co-muted">{"Items"}</Text>
-                <Text id="collapsible-quantity">{"2x Studio Headphones"}</Text>
+                <Stack class="co-wide co-border co-radius-lg co-detail-row" spacing="0">
+                    <Text id="collapsible-shipping" class="co-medium">{"Shipping address"}</Text>
+                    <Text id="collapsible-address" class="co-muted">{"100 Market St, San Francisco"}</Text>
+                </Stack>
+                <Stack class="co-wide co-border co-radius-lg co-detail-row" spacing="0">
+                    <Text id="collapsible-items" class="co-medium">{"Items"}</Text>
+                    <Text id="collapsible-quantity" class="co-muted">{"2x Studio Headphones"}</Text>
+                </Stack>
             </Stack>
         };
         disclosure.render_custom(
             self.open.contains("order"),
             true,
-            icon("order-icon", "chevrons-up-down"),
+            icon_ink("order-icon", "chevrons-up-down"),
             |trigger| {
                 foundation_ui_runtime::html! {
                     <Stack axis="horizontal" class="co-line co-order">
@@ -186,11 +190,11 @@ impl Gallery {
     fn usage<const SERVER: bool>(&self) -> Html {
         let open = self.open.contains("toggle-usage");
         let disclosure = Collapsible::new(
-            "collapsible-usage-card",
+            "",
             "",
             button::<SERVER>("Collapsible", "toggle-usage", "Toggle details"),
         )
-        .with_container_class("co-wide co-border co-inset")
+        .with_container_class("co-wide")
         .with_spacing("12")
         .with_trigger_placement(CollapsibleTriggerPlacement::Bottom)
         .with_trigger_wrapper_class("co-bottom")
@@ -200,11 +204,11 @@ impl Gallery {
             .with_utility_classes("co-action co-billing")
             .render(true);
         let summary = foundation_ui_runtime::html! {
-            <Stack class="co-wide co-border co-cost" spacing="8">
+            <Stack class="co-wide co-border co-radius-lg co-cost" spacing="8">
                 <Stack class="co-line co-question" axis="horizontal">
-                    <Text id="collapsible-spent">{"$18.08 / $20"}</Text>
+                    <Text id="collapsible-spent" class="co-medium">{"$18.08 / $20"}</Text>
                     <Stack class="co-grow"/>
-                    <Text id="collapsible-amount">{"$200"}</Text>
+                    <Text id="collapsible-amount" class="co-medium">{"$200"}</Text>
                 </Stack>
                 <Stack id="collapsible-track" class="co-wide co-track"><Stack id="collapsible-fill" class="co-fill"/></Stack>
             </Stack>
@@ -220,26 +224,31 @@ impl Gallery {
             let cost = format!("{name}-cost");
             foundation_ui_runtime::html! {
                 <Stack axis="horizontal" class="co-line">
-                    <Text id={name}>{label}</Text>
+                    <Text id={name} class="co-small co-medium co-muted">{label}</Text>
                     <Stack class="co-grow"/>
-                    <Text id={cost}>{price}</Text>
+                    <Text id={cost} class="co-small co-medium">{price}</Text>
                 </Stack>
             }
         })
         .to_vec();
         let details = foundation_ui_runtime::html! {<Stack class="co-wide" spacing="8">{rows}</Stack>};
-        let card = disclosure.render_custom(
+        let trigger_icon = sample_actions::with_class(
+            Collapsible::vertical_chevron("collapsible-usage-icon", open),
+            "co-ink",
+        );
+        let card = disclosure.render_bottom_card(
             open,
             true,
-            Collapsible::vertical_chevron("collapsible-usage-icon", open),
-            |trigger| trigger,
-            Some(summary),
+            "collapsible-usage-card",
+            "co-wide co-border co-inset",
+            trigger_icon,
+            summary,
             vec![details],
         );
         foundation_ui_runtime::html! {
             <Stack class="co-wide" spacing="12">
                 <Stack class="co-line co-cycle" axis="horizontal">
-                    <Text id="collapsible-cycle" class="co-muted">{"3 days remaining in cycle"}</Text>
+                    <Text id="collapsible-cycle" class="co-muted co-cycle-text">{"3 days remaining in cycle"}</Text>
                     <Stack class="co-grow"/>
                     {billing}
                 </Stack>
@@ -285,7 +294,7 @@ impl Gallery {
             rows.push(foundation_ui_runtime::html! {<Stack class="co-option">{option}</Stack>});
         }
         let group = foundation_ui_runtime::html! {
-            <Stack id="collapsible-settings-group" class="co-border co-wide" spacing="0">{rows}</Stack>
+            <Stack id="collapsible-settings-group" class="co-border co-radius-lg co-wide" spacing="0">{rows}</Stack>
         };
         disclosure.render_with_face(open, true, face, vec![group])
     }
@@ -303,7 +312,7 @@ impl Gallery {
         let arrow = Collapsible::chevron("collapsible-api-keys-icon", open);
         let face = foundation_ui_runtime::html! {
             <Stack axis="horizontal" class="co-line" spacing="8">
-                {arrow}<Text id="collapsible-api-label">{"API Keys"}</Text>
+                {arrow}<Text id="collapsible-api-label" class="co-medium">{"API Keys"}</Text>
             </Stack>
         };
         let add = passive("add-key", "Add key", "plus");
@@ -336,7 +345,7 @@ impl Gallery {
             face,
             |header| {
                 foundation_ui_runtime::html! {
-                    <Stack class="co-line co-question" axis="horizontal">{header}{add}</Stack>
+                    <Stack class="co-line co-question" axis="horizontal" spacing="8">{header}{add}</Stack>
                 }
             },
             None,
@@ -399,13 +408,13 @@ impl Gallery {
             button::<SERVER>("Collapsible", "profile", "Jason Lee"),
         )
         .with_container_class("co-wide co-border co-inset")
-        .with_spacing("8")
+        .with_spacing("12")
         .with_trigger_class("co-action center-face co-wide co-question");
         let arrow = Collapsible::chevron("collapsible-profile-icon", open);
         let face = foundation_ui_runtime::html! {
             <Stack class="co-line" axis="horizontal" spacing="8">
                 <Text id="collapsible-avatar" class="co-avatar">{"JL"}</Text>
-                <Text id="collapsible-handle">{"@huacnlee"}</Text>
+                <Text id="collapsible-handle" class="co-medium">{"@huacnlee"}</Text>
                 <Stack class="co-grow"/>
                 {arrow}
             </Stack>
@@ -422,12 +431,13 @@ impl Gallery {
             foundation_ui_runtime::html! {
                 <Stack class="co-line" axis="horizontal" spacing="8">
                     {glyph}<Text id={name} class="co-muted co-small">{label}</Text>
-                    <Text id={detail} class="co-small">{value}</Text>
+                    <Text id={detail} class="co-small co-medium">{value}</Text>
                 </Stack>
             }
         })
         .to_vec();
-        disclosure.render_with_face(open, true, face, fields)
+        let list = foundation_ui_runtime::html! {<Stack class="co-wide" spacing="8">{fields}</Stack>};
+        disclosure.render_with_face(open, true, face, vec![list])
     }
 }
 
@@ -460,8 +470,16 @@ fn tree_file(key: &str, label: &'static str, row_class: &'static str) -> Html {
 }
 
 fn icon(name: &str, asset: &'static str) -> Html {
+    icon_with_class(name, asset, "icon-tint co-muted")
+}
+
+fn icon_ink(name: &str, asset: &'static str) -> Html {
+    icon_with_class(name, asset, "icon-tint co-ink")
+}
+
+fn icon_with_class(name: &str, asset: &'static str, classes: &'static str) -> Html {
     let mut node = Icon::new(format!("collapsible-{name}"), "")
-        .with_utility_classes("icon-tint co-muted")
+        .with_utility_classes(classes)
         .render(asset);
     for key in ["width", "height"] {
         node.attributes.push((key.into(), "12".into()));
@@ -470,7 +488,7 @@ fn icon(name: &str, asset: &'static str) -> Html {
 }
 
 fn passive(name: &str, label: &'static str, key: &'static str) -> Html {
-    let face = icon(&format!("{name}-icon"), key);
+    let face = icon_ink(&format!("{name}-icon"), key);
     let action = Button::passive(format!("collapsible-{name}"), label)
         .with_utility_classes("co-action center-face co-square")
         .render_with_content(face, true);
@@ -486,9 +504,9 @@ fn section(id: &str, title: &'static str, caption: &'static str, body: Html) -> 
     let example = format!("collapsible-{id}-example");
     foundation_ui_runtime::html! {
         <Stack class="co-wide" spacing="12">
-            <Stack class="co-wide" spacing="3">
-                <Text id={heading} class="co-heading co-muted">{title}</Text>
-                <Text id={description} class="co-small co-muted">{caption}</Text>
+            <Stack class="co-wide" spacing="4">
+                <Text id={heading} class="co-heading">{title}</Text>
+                <Text id={description} class="co-desc">{caption}</Text>
             </Stack>
             <Stack id={frame} class="co-wide co-border co-frame">
                 <Stack id={example} class="co-example">{body}</Stack>

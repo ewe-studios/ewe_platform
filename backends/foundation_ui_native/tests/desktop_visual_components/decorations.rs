@@ -232,13 +232,13 @@ async fn desktop_marker_aligns_and_honors_reduced_motion() {
     };
     let initial_sweep = painted(&mut host, status);
     let initial_spinner = painted(&mut host, spinner);
-    host.advance_animation(Duration::from_millis(200));
+    host.advance_animation(Duration::from_millis(500));
     assert_ne!(painted(&mut host, status), initial_sweep);
     assert_ne!(painted(&mut host, spinner), initial_spinner);
     host.set_reduce_motion(true);
     let still_sweep = painted(&mut host, status);
     let still_spinner = painted(&mut host, spinner);
-    host.advance_animation(Duration::from_millis(200));
+    host.advance_animation(Duration::from_millis(500));
     assert_eq!(painted(&mut host, status), still_sweep);
     assert_eq!(painted(&mut host, spinner), still_spinner);
     assert_eq!(

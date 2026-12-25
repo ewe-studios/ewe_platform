@@ -174,7 +174,12 @@ pub(super) fn pane(node: &DesktopNode) -> bool {
 
 // Build leaf panes first. Each menu then consumes its prepared children without
 // adding a full desktop element frame to the stack for each submenu level.
-pub(super) fn prepare(surface: &Surface, viewport: super::style::Viewport, cx: &Context<Surface>) {
+pub(super) fn prepare<'a>(
+    surface: &'a Surface,
+    viewport: super::style::Viewport,
+    cache: &'a super::render_context::RenderCache<'a>,
+    cx: &Context<Surface>,
+) {
     surface.menu_panes.borrow_mut().clear();
     let root = surface.view.root();
     let mut pending = surface
@@ -203,7 +208,8 @@ pub(super) fn prepare(surface: &Surface, viewport: super::style::Viewport, cx: &
             .all(|(_, trigger, _)| find_node_id(node, *trigger).is_none())
     }) {
         let (node, _, direction) = pending.swap_remove(index);
-        if let Some(view) = super::element_content(node, surface, viewport, direction, cx) {
+        let scope = super::render_context::RenderScope::root(viewport, direction, cache);
+        if let Some(view) = super::element_content(node, surface, scope, cx) {
             surface.menu_panes.borrow_mut().insert(node.id(), view);
         }
     }

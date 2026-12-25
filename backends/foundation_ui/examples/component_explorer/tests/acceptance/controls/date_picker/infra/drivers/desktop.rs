@@ -44,10 +44,15 @@ fn day_name(picker: Picker, date: &str) -> String {
 fn target_name(target: Target) -> String {
     match target {
         Target::Open(picker) => format!("{}-open", picker_name(picker)),
-        Target::Confirm(picker) => format!("{}-confirm", picker_name(picker)),
+        Target::Popup(picker) => format!("{}-popup", picker_name(picker)),
         Target::Day(picker, date) => day_name(picker, date),
         Target::Preset(picker, days) => format!("{}-last-{days}", picker_name(picker)),
         Target::Clear(picker) => format!("{}-clear", picker_name(picker)),
+        Target::Prev(picker) => format!("{}-prev", picker_name(picker)),
+        Target::Next(picker) => format!("{}-next", picker_name(picker)),
+        Target::MonthView(picker) => format!("{}-month", picker_name(picker)),
+        Target::YearView(picker) => format!("{}-year", picker_name(picker)),
+        Target::PickYear(picker, year) => format!("{}-pick-year-{year}", picker_name(picker)),
         Target::Time(picker, part) => {
             let part = match part {
                 TimePart::Hour => "hour",
@@ -56,6 +61,7 @@ fn target_name(target: Target) -> String {
             };
             format!("{}-time-{part}", picker_name(picker))
         }
+        Target::SizeMenu => "date-picker-size".to_owned(),
         Target::ChooseSize(size) => {
             let size = match size {
                 Size::ExtraSmall => "xsmall",
@@ -77,14 +83,9 @@ impl DatePickerPanel for DesktopDatePicker {
             }
             Action::Focus(target) => return ready(Some(self.0.focus_named(&target_name(target)))),
             Action::ClickDay(picker, date) => click(&mut self.0, &day_name(picker, date)),
-            Action::TypeBirthday(date) => {
-                crate::type_into(&mut self.0, picker_name(Picker::Birthday), date);
-                self.0.redraw();
-            }
-            Action::Increment | Action::ConfirmFocused | Action::Escape => {
+            Action::Increment | Action::Escape => {
                 let key = match action {
                     Action::Increment => "up",
-                    Action::ConfirmFocused => "enter",
                     _ => "escape",
                 };
                 self.0.press_key(key);
@@ -97,20 +98,18 @@ impl DatePickerPanel for DesktopDatePicker {
     fn display(&mut self, display: Display) -> impl Future<Output = Option<String>> {
         let name = match display {
             Display::Value(picker) => format!("{}-value", picker_name(picker)),
-            Display::Result => "date-picker-result".to_owned(),
-            Display::PreviewResult => "gallery-date-picker-result".to_owned(),
-            Display::TimeResult => "date-picker-time-result".to_owned(),
-            Display::Changes => "date-picker-changes".to_owned(),
+            Display::DateValue => "date-picker-value".to_owned(),
+            Display::TimeValue => "date-picker-time-value".to_owned(),
         };
         ready(self.0.named_text(&name))
     }
 
-    fn draft(&mut self, picker: Picker) -> impl Future<Output = Option<String>> {
-        ready(self.0.named_value(picker_name(picker)))
-    }
-
     fn expanded(&mut self, picker: Picker) -> impl Future<Output = Option<bool>> {
         ready(self.0.named_expanded(&target_name(Target::Open(picker))))
+    }
+
+    fn present(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.0.named_bounds(&target_name(target)).is_some())
     }
 
     fn focused(&mut self, target: Target) -> impl Future<Output = bool> {

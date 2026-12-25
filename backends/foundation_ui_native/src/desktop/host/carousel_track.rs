@@ -199,28 +199,28 @@ impl Track {
     }
 }
 
-pub(super) fn viewport(
+pub(super) fn viewport<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    direction: DesktopDirection,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: super::render_context::RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
     let name = node.name()?;
     let track = surface.carousel_tracks.tracks.get(name)?;
     let focus = surface.button_focus.get(&ButtonFocusKey::from(node))?;
+    let child_scope = scope.enter(node, scope.direction);
     let cards = node
         .children()
         .iter()
         .enumerate()
         .filter_map(|(index, item)| {
-            let content = element(item, surface, viewport, direction, cx)?;
+            let content = element(item, surface, child_scope, cx)?;
             let d = track.offset(index);
             let card = div().absolute().flex_none().child(content);
             let card = if track.vertical {
                 card.left_0().top(relative(d)).mt(px(d * track.gap))
-            } else if direction == DesktopDirection::RightToLeft {
+            } else if scope.direction == DesktopDirection::RightToLeft {
                 card.top_0().right(relative(d)).mr(px(d * track.gap))
             } else {
                 card.top_0().left(relative(d)).ml(px(d * track.gap))
@@ -232,7 +232,7 @@ pub(super) fn viewport(
         .overflow_hidden()
         .track_focus(focus)
         .children(cards);
-    Some(input::attach(view, node, track, direction, cx).into_any_element())
+    Some(input::attach(view, node, track, scope.direction, cx).into_any_element())
 }
 
 pub(super) fn place(

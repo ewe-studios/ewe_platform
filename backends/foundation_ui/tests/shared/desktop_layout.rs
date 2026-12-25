@@ -53,3 +53,116 @@ fn dock_restore_checks_duplicate_panels_and_split_anchors() {
     invalid.splits[0].anchor = "missing".into();
     assert!(DockLayout::restore(invalid).is_none());
 }
+
+#[test]
+fn group_box_variants_omit_title_when_none_and_render_footer() {
+    use foundation_ui::components::navigation::{GroupBox, GroupBoxVariant};
+    use foundation_ui_traits::Html;
+
+    let untitled = GroupBox::new("untitled", None)
+        .with_variant(GroupBoxVariant::Outlined)
+        .with_content_id("untitled-content")
+        .render(vec![Html::new()], None);
+    assert_eq!(untitled.children.len(), 1);
+
+    let filled = GroupBox::new("filled", Some("Activity".into()))
+        .with_variant(GroupBoxVariant::Filled)
+        .with_title_id("filled-title")
+        .with_content_id("filled-content")
+        .render(vec![Html::new()], Some(Html::new()));
+    assert_eq!(filled.children.len(), 3);
+}
+
+#[test]
+fn grid_board_enforces_pinned_collision_and_min_max_bounds() {
+    use foundation_ui::components::navigation::{GridBoard, GridCompact, GridItem};
+
+    let mut board = GridBoard::new(
+        "dash",
+        NonZeroUsize::new(12).unwrap(),
+        vec![
+            GridItem::new("revenue", 0, 0, 6, 4).with_min_size(3, 2),
+            GridItem::new("orders", 6, 0, 3, 2),
+            GridItem::new("visitors", 9, 0, 3, 2),
+            GridItem::new("conversion", 6, 2, 6, 2).with_max_size(8, 4),
+            GridItem::new("notes", 8, 4, 4, 3).with_pinned(true),
+        ],
+    );
+    assert_eq!(
+        board.layout_report(),
+        "Rearrange a tile to see the saved layout."
+    );
+    assert!(!board.move_item("notes", 0, 10));
+    assert_eq!(board.layout_report(), "Selected: notes");
+
+    board.set_compact(GridCompact::Free);
+    board.set_prevent_collision(true);
+    assert!(!board.move_item("orders", 9, 0));
+    assert_eq!(board.item("orders").unwrap().x, 6);
+
+    board.set_prevent_collision(false);
+    assert!(board.move_item("orders", 6, 7));
+    assert!(board.layout_report().contains("orders (6, 7) 3×2"));
+
+    assert!(board.resize_item("revenue", 1, 1));
+    assert_eq!(board.item("revenue").unwrap().w, 3);
+    assert_eq!(board.item("revenue").unwrap().h, 2);
+
+    assert!(board.move_item("conversion", 0, 7));
+    assert!(board.resize_item("conversion", 10, 6));
+    assert_eq!(board.item("conversion").unwrap().w, 8);
+    assert_eq!(board.item("conversion").unwrap().h, 4);
+
+    board.reset();
+    assert_eq!(board.item("orders").unwrap().y, 0);
+    assert_eq!(board.item("revenue").unwrap().w, 6);
+}
+
+#[test]
+fn dock_workspace_supports_join_split_lock_close_and_restore() {
+    use foundation_ui::components::dock::{
+        DockEdge, DockPanelStyle, DockTabGroup, DockWorkspace, DockWorkspaceSnapshot,
+    };
+
+    let mut ws = DockWorkspace::new(DockWorkspaceSnapshot {
+        left: DockTabGroup::new("left", ["explorer", "search"], "explorer"),
+        left_open: true,
+        left_width: 220,
+        center: vec![
+            DockTabGroup::new("editor", ["editor"], "editor"),
+            DockTabGroup::new("preview", ["preview"], "preview").with_width(320),
+        ],
+        center_split_width: None,
+        bottom: DockTabGroup::new("bottom", ["terminal", "problems"], "terminal"),
+        bottom_open: true,
+        bottom_height: 160,
+        right: DockTabGroup::new("right", ["outline"], "outline"),
+        right_open: true,
+        right_width: 200,
+    });
+    assert!(!ws.has_saved_layout());
+    assert!(!ws.close_panel("editor"));
+
+    assert!(ws.select_tab("search"));
+    assert!(ws.select_tab("problems"));
+    assert!(ws.resize_center_primary(260));
+    ws.save_layout();
+    assert!(ws.has_saved_layout());
+
+    ws.options.lock_layout = true;
+    assert!(!ws.drop_panel("explorer", "editor", None));
+    ws.options.lock_layout = false;
+
+    assert!(ws.drop_panel("explorer", "editor", None));
+    assert_eq!(ws.state().center[0].tabs, vec!["editor", "explorer"]);
+    assert!(ws.drop_panel("explorer", "editor", Some(DockEdge::Right)));
+    assert_eq!(ws.state().center.len(), 3);
+
+    ws.options.panel_style = DockPanelStyle::TabBar;
+    assert!(ws.close_panel("preview"));
+    assert!(ws.restore_layout());
+    assert_eq!(ws.state().center.len(), 2);
+    assert_eq!(ws.state().left.active, "search");
+    assert_eq!(ws.state().bottom.active, "problems");
+    assert_eq!(ws.state().center_split_width, Some(260));
+}

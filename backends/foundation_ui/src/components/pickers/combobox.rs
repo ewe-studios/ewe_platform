@@ -11,7 +11,7 @@ use alloc::{
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{fill_spacer, horizontal_row, named_text, picker_button, sized_icon, with_class};
-use crate::components::overlays::Popover;
+use crate::components::{overlays::Popover, CancelButton};
 
 /// Asset paths for combobox trigger, search, and row icons.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -390,7 +390,7 @@ pub struct Combobox {
 
 impl Combobox {
     /// Default popup width in pixels matching standard desktop dropdown panels.
-    const DEFAULT_POPUP_WIDTH: &'static str = "262";
+    const DEFAULT_POPUP_WIDTH: &'static str = "280";
 
     /// Create a searchable combobox with a named root, accessibility label, prompt, action, and options.
     #[must_use]
@@ -711,10 +711,14 @@ impl Combobox {
                 16,
             ));
         }
-        let trigger_class = if state.focus_trigger {
-            "kit-combo-trigger focus-on-update center-face"
-        } else {
-            "kit-combo-trigger center-face"
+        let open = state.open && self.enabled;
+        let trigger_class = match (open, state.focus_trigger) {
+            (true, true) => {
+                "kit-combo-trigger kit-combo-trigger-open focus-on-update center-face"
+            }
+            (true, false) => "kit-combo-trigger kit-combo-trigger-open center-face",
+            (false, true) => "kit-combo-trigger focus-on-update center-face",
+            (false, false) => "kit-combo-trigger center-face",
         };
         picker_button(
             format!("{base}-trigger"),
@@ -864,6 +868,7 @@ impl Combobox {
     fn render_popup(&self, state: &ComboboxState) -> Html {
         let base = self.name.as_ref();
         let mut items = vec![self.render_search(state)];
+        let mut list_items = Vec::new();
         let matches = self.matching_indices(&state.query);
         if matches.is_empty() {
             let empty_icon = sized_icon(
@@ -881,7 +886,7 @@ impl Combobox {
                 false,
             );
             empty_stack.children.push(empty_icon);
-            items.push(empty_stack);
+            list_items.push(empty_stack);
         }
         let check_asset = self.check_icon.as_ref().unwrap_or(&self.icons.check);
         let mut current_group = None;
@@ -891,7 +896,7 @@ impl Combobox {
                 if current_group != Some(group_index) {
                     current_group = Some(group_index);
                     if let Some(group) = self.groups.get(group_index) {
-                        items.push(named_text(
+                        list_items.push(named_text(
                             format!("{base}-heading-{group_index}"),
                             group.label.clone(),
                             "kit-combo-group",
@@ -899,15 +904,34 @@ impl Combobox {
                     }
                 }
             }
-            items.push(self.render_option_row(
+            list_items.push(self.render_option_row(
                 state,
                 row_index,
                 option_index,
                 check_asset.as_ref(),
             ));
         }
+        let mut list_stack = Html::view_element(
+            "Stack",
+            vec![
+                ("class".into(), "kit-combo-list".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        list_stack.children = list_items;
+        items.push(list_stack);
         if let Some(footer) = &self.footer {
-            items.push(self.render_footer_row(footer));
+            let mut footer_wrap = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), "kit-combo-footer".into()),
+                    ("spacing".into(), "0".into()),
+                ],
+                false,
+            );
+            footer_wrap.children.push(self.render_footer_row(footer));
+            items.push(footer_wrap);
         }
         items.push(self.render_bindings());
 
@@ -925,7 +949,7 @@ impl Combobox {
         popup.open();
         with_class(
             popup.render(content).expect("Open combobox popup"),
-            "kit-combo-popup popup-dropdown",
+            "kit-combo-popup popup-dropdown dismiss-on-trigger",
         )
     }
 
@@ -952,10 +976,15 @@ impl Combobox {
                 ));
             }
         }
+        let label_class = if enabled {
+            "kit-combo-label"
+        } else {
+            "kit-combo-label kit-combo-muted"
+        };
         parts.push(named_text(
             format!("{id}-label"),
             option.label.clone(),
-            "kit-combo-label",
+            label_class,
         ));
         parts.push(fill_spacer());
         if checked {
@@ -970,13 +999,16 @@ impl Combobox {
             parts.push(named_text(
                 format!("{id}-badge"),
                 badge.clone(),
-                "kit-combo-chip",
+                "kit-combo-featured",
             ));
         }
-        let row_class = if row_index == state.cursor {
-            "kit-combo-row kit-combo-highlight center-face"
-        } else {
-            "kit-combo-row center-face"
+        let row_class = match (enabled, row_index == state.cursor) {
+            (true, true) => "kit-combo-row kit-combo-highlight selected-face center-face",
+            (true, false) => "kit-combo-row selected-face center-face",
+            (false, true) => {
+                "kit-combo-row kit-combo-row-disabled kit-combo-highlight selected-face center-face"
+            }
+            (false, false) => "kit-combo-row kit-combo-row-disabled selected-face center-face",
         };
         picker_button(
             id,
@@ -1019,7 +1051,7 @@ impl Combobox {
 
     fn render_bindings(&self) -> Html {
         let base = self.name.as_ref();
-        let bindings = ["up", "down", "confirm", "dismiss"]
+        let mut bindings: Vec<Html> = ["up", "down", "confirm"]
             .into_iter()
             .map(|action| {
                 picker_button(
@@ -1032,6 +1064,14 @@ impl Combobox {
                 .render(true)
             })
             .collect();
+        let dismiss_id = format!("{base}-dismiss");
+        let mut dismiss = CancelButton::new(dismiss_id.clone(), "dismiss", self.action.clone())
+            .with_value(dismiss_id)
+            .with_utility_classes("skip-tab center-face popup-escape-dismiss");
+        if self.attach_state {
+            dismiss = dismiss.with_action_state();
+        }
+        bindings.push(dismiss.render(true));
         let mut commands = Html::view_element(
             "Stack",
             vec![("class".into(), "kit-combo-commands".into())],
@@ -1086,6 +1126,6 @@ impl Combobox {
                 .render_with_content(clear_icon, true),
             );
         }
-        horizontal_row(items, "kit-combo-face", "8")
+        horizontal_row(items, "kit-combo-search-bar", "8")
     }
 }

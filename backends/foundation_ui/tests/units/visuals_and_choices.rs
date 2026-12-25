@@ -199,9 +199,13 @@ fn carousel_render_viewport_builds_controls_tooltips_and_pagination_dots() {
     let next_btn = find_by_id(&frame, "demo-next").expect("Next button");
     assert_eq!(attribute(next_btn, "enabled"), Some("true"));
     assert_eq!(attribute(next_btn, "a11y_label"), Some("Next project"));
+    let next_tip = find_by_id(&frame, "demo-next-tooltip").expect("Next tooltip");
+    assert_eq!(text_of(next_tip), Some("Next project"));
     assert_eq!(
-        text_of(find_by_id(&frame, "demo-next-tooltip").expect("Next tooltip")),
-        Some("Next project")
+        attribute(next_tip, "class"),
+        Some(
+            "tooltip desktop-overlay-trigger popup-anchor-demo-next popup-bottom-center tooltip-delay-500"
+        )
     );
 
     let dot_1 = find_by_id(&frame, "demo-page-1").expect("First dot");

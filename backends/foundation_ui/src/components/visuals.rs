@@ -2,6 +2,7 @@
 
 use alloc::{
     borrow::{Cow, ToOwned},
+    boxed::Box,
     format,
     string::{String, ToString},
     vec,
@@ -622,35 +623,166 @@ impl AvatarGroup {
     }
 }
 
-/// A named glyph loaded from a caller-registered asset.
+/// A named glyph loaded from a caller-registered asset or inline vector marks.
 #[derive(Clone, Debug)]
-pub struct Icon(Picture);
+pub struct Icon {
+    picture: Picture,
+    size: Option<u16>,
+    rotation_deg: f32,
+}
 
 impl Icon {
     /// Set the glyph name and its alternative text.
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
-        Self(Picture::new(name, label).with_utility_classes("icon"))
+        Self {
+            picture: Picture::new(name, label).with_utility_classes("icon"),
+            size: None,
+            rotation_deg: 0.0,
+        }
     }
 
     /// Set size, color, or transform classes defined by the caller's theme.
     #[must_use]
-    pub fn with_utility_classes(self, classes: impl Into<Cow<'static, str>>) -> Self {
-        Self(
-            self.0
-                .with_utility_classes(format!("icon {}", classes.into())),
-        )
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.picture = self
+            .picture
+            .with_utility_classes(format!("icon {}", classes.into()));
+        self
+    }
+
+    /// Set an explicit square pixel size for both asset and inline drawings.
+    #[must_use]
+    pub const fn with_size(mut self, size: u16) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Rotate inline vector marks clockwise by `degrees` around the icon center.
+    #[must_use]
+    pub const fn with_rotation_deg(mut self, degrees: f32) -> Self {
+        self.rotation_deg = degrees;
+        self
+    }
+
+    /// Rotate `marks` clockwise by `degrees` around the center `[0.5, 0.5]`.
+    #[must_use]
+    pub fn rotate_marks(marks: &[DrawingMark], degrees: f32) -> Vec<DrawingMark> {
+        if degrees == 0.0 || !degrees.is_finite() {
+            return marks.to_vec();
+        }
+        let radians = degrees.to_radians();
+        let cos = libm::cosf(radians);
+        let sin = libm::sinf(radians);
+        let rotate_point = |[x, y]: [f32; 2]| -> [f32; 2] {
+            let dx = x - 0.5;
+            let dy = y - 0.5;
+            [0.5 + dx * cos - dy * sin, 0.5 + dx * sin + dy * cos]
+        };
+        marks
+            .iter()
+            .map(|mark| DrawingMark {
+                name: mark.name.clone(),
+                color: mark.color,
+                stroke_width: mark.stroke_width,
+                commands: mark
+                    .commands
+                    .iter()
+                    .map(|cmd| match *cmd {
+                        DrawingCommand::Move(p) => DrawingCommand::Move(rotate_point(p)),
+                        DrawingCommand::Line(p) => DrawingCommand::Line(rotate_point(p)),
+                        DrawingCommand::Cubic(a, b, p) => DrawingCommand::Cubic(
+                            rotate_point(a),
+                            rotate_point(b),
+                            rotate_point(p),
+                        ),
+                        DrawingCommand::Close => DrawingCommand::Close,
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+
+    /// Return the Lucide `Search` vector geometry in a 24 by 24 coordinate space.
+    #[must_use]
+    pub fn search_marks(color: u32) -> Vec<DrawingMark> {
+        let p = |x: f32, y: f32| [x / 24.0, y / 24.0];
+        let k = 8.0 * 0.552_284_8;
+        let stroke_width = 2.0 / 24.0;
+        vec![
+            DrawingMark {
+                name: "search-lens".to_owned(),
+                color,
+                stroke_width,
+                commands: vec![
+                    DrawingCommand::Move(p(19.0, 11.0)),
+                    DrawingCommand::Cubic(p(19.0, 11.0 + k), p(11.0 + k, 19.0), p(11.0, 19.0)),
+                    DrawingCommand::Cubic(p(11.0 - k, 19.0), p(3.0, 11.0 + k), p(3.0, 11.0)),
+                    DrawingCommand::Cubic(p(3.0, 11.0 - k), p(11.0 - k, 3.0), p(11.0, 3.0)),
+                    DrawingCommand::Cubic(p(11.0 + k, 3.0), p(19.0, 11.0 - k), p(19.0, 11.0)),
+                    DrawingCommand::Close,
+                ],
+            },
+            DrawingMark {
+                name: "search-handle".to_owned(),
+                color,
+                stroke_width,
+                commands: vec![
+                    DrawingCommand::Move(p(16.66, 16.66)),
+                    DrawingCommand::Line(p(21.0, 21.0)),
+                ],
+            },
+        ]
+    }
+
+    /// Return the Lucide `ArrowUp` vector geometry in a 24 by 24 coordinate space.
+    #[must_use]
+    pub fn arrow_up_marks(color: u32) -> Vec<DrawingMark> {
+        let p = |x: f32, y: f32| [x / 24.0, y / 24.0];
+        let stroke_width = 2.0 / 24.0;
+        vec![
+            DrawingMark {
+                name: "arrow-head".to_owned(),
+                color,
+                stroke_width,
+                commands: vec![
+                    DrawingCommand::Move(p(5.0, 12.0)),
+                    DrawingCommand::Line(p(12.0, 5.0)),
+                    DrawingCommand::Line(p(19.0, 12.0)),
+                ],
+            },
+            DrawingMark {
+                name: "arrow-shaft".to_owned(),
+                color,
+                stroke_width,
+                commands: vec![
+                    DrawingCommand::Move(p(12.0, 19.0)),
+                    DrawingCommand::Line(p(12.0, 5.0)),
+                ],
+            },
+        ]
     }
 
     /// Render the glyph from its asset key.
     #[must_use]
     pub fn render(&self, asset: impl Into<HtmlText>) -> Html {
-        self.0.render(asset)
+        let mut node = self.picture.render(asset);
+        if let Some(size) = self.size {
+            let side: HtmlText = size.to_string().into();
+            node.attributes
+                .extend([("width".into(), side.clone()), ("height".into(), side)]);
+        }
+        node
     }
 
     /// Render validated inline vector geometry. An empty label marks a decorative glyph.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep public Icon::render_inline signature compatible with existing callers"
+    )]
     pub fn render_inline(&self, marks: Vec<DrawingMark>) -> Option<Html> {
+        let marks = Self::rotate_marks(&marks, self.rotation_deg);
         let drawing = Drawing {
             fit: DrawingFit::Contain,
             marks,
@@ -658,11 +790,12 @@ impl Icon {
         if drawing.marks.is_empty() || !drawing.is_valid() {
             return None;
         }
-        Some(self.0.render_node(
+        let side: HtmlText = self.size.unwrap_or(24).to_string().into();
+        Some(self.picture.render_node(
             "DrawingSurface",
             vec![
-                ("width".into(), "24".into()),
-                ("height".into(), "24".into()),
+                ("width".into(), side.clone()),
+                ("height".into(), side),
                 ("drawing".into(), drawing.to_attribute().into()),
             ],
         ))
@@ -829,6 +962,10 @@ pub struct Marker {
     status_name: Cow<'static, str>,
     alignment: MarkerAlignment,
     variant: MarkerVariant,
+    utility_classes: Cow<'static, str>,
+    status_classes: Cow<'static, str>,
+    separator_classes: Cow<'static, str>,
+    trailing: Option<Box<Html>>,
 }
 
 impl Marker {
@@ -843,6 +980,10 @@ impl Marker {
             status_name: status_name.into(),
             alignment: MarkerAlignment::Start,
             variant: MarkerVariant::Plain,
+            utility_classes: Cow::Borrowed(""),
+            status_classes: Cow::Borrowed("marker-status"),
+            separator_classes: Cow::Borrowed(""),
+            trailing: None,
         }
     }
 
@@ -858,6 +999,37 @@ impl Marker {
         self
     }
 
+    /// Append caller-owned utility classes to the marker row container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = classes.into();
+        self
+    }
+
+    /// Append caller-owned utility classes to the status text node.
+    #[must_use]
+    pub fn with_status_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        let extra = classes.into();
+        if !extra.is_empty() {
+            self.status_classes = format!("marker-status {extra}").into();
+        }
+        self
+    }
+
+    /// Append caller-owned utility classes to separator lines.
+    #[must_use]
+    pub fn with_separator_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.separator_classes = classes.into();
+        self
+    }
+
+    /// Attach a trailing action element such as a Retry or Open draft button.
+    #[must_use]
+    pub fn with_trailing(mut self, trailing: Html) -> Self {
+        self.trailing = Some(Box::new(trailing));
+        self
+    }
+
     /// Render the status and the available icon. A custom icon replaces the loading indicator.
     #[must_use]
     pub fn render(
@@ -870,7 +1042,7 @@ impl Marker {
             "Text",
             vec![
                 ("id".into(), self.status_name.clone().into()),
-                ("class".into(), "marker-status".into()),
+                ("class".into(), self.status_classes.clone().into()),
             ],
             false,
         );
@@ -897,20 +1069,50 @@ impl Marker {
             MarkerVariant::Separator => "marker-separator",
             MarkerVariant::Border => "marker-border",
         };
+        let classes = if self.utility_classes.is_empty() {
+            format!("marker {alignment} {variant}")
+        } else {
+            format!("marker {alignment} {variant} {}", self.utility_classes)
+        };
         let mut view = Html::view_element(
             "Stack",
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("axis".into(), "horizontal".into()),
-                (
-                    "class".into(),
-                    format!("marker {alignment} {variant}").into(),
-                ),
+                ("class".into(), classes.into()),
             ],
             false,
         );
+        let line = |side: &str| {
+            let line_class = if self.separator_classes.is_empty() {
+                Cow::Borrowed("marker-line")
+            } else {
+                Cow::Owned(format!("marker-line {}", self.separator_classes))
+            };
+            Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{}-line-{side}", self.name).into()),
+                    ("class".into(), line_class.into()),
+                ],
+                false,
+            )
+        };
+        if self.variant == MarkerVariant::Separator
+            && matches!(self.alignment, MarkerAlignment::Center | MarkerAlignment::End)
+        {
+            view.children.push(line("before"));
+        }
         view.children.extend(icon.or(loading_indicator));
         view.children.push(content);
+        if let Some(trailing) = &self.trailing {
+            view.children.push((**trailing).clone());
+        }
+        if self.variant == MarkerVariant::Separator
+            && matches!(self.alignment, MarkerAlignment::Start | MarkerAlignment::Center)
+        {
+            view.children.push(line("after"));
+        }
         view
     }
 }

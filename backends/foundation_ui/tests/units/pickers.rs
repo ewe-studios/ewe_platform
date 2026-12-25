@@ -250,7 +250,8 @@ fn command_palette_filtering_groups_shortcuts_and_cursor_navigation() {
     assert!(query_classes.contains("shortcut-mod-s-cmd-main-row-3"));
     assert!(query_classes.contains("shortcut-backspace-cmd-main-row-4"));
     assert!(find_by_id(&idle, "cmd-main-row-1-check").is_some());
-    assert!(find_by_id(&idle, "cmd-main-row-3-hint").is_some());
+    let shortcut = find_by_id(&idle, "cmd-main-row-3-hint").unwrap();
+    assert_eq!(attr(shortcut, "class"), Some("kbd kbd-plain command-key"));
 
     assert_eq!(
         palette.apply(&mut state, "query", "smile"),
@@ -313,12 +314,29 @@ fn command_palette_dialog_quotes_and_async_pending_state() {
 
     let mut state = CommandState::new();
     let initial = palette.render_modal(&state, true);
-    assert!(find_by_id(&initial, "cmd-stock-modal").is_some());
+    let modal = find_by_id(&initial, "cmd-stock-modal").unwrap();
+    assert!(
+        attr(modal, "class")
+            .unwrap()
+            .contains("sheet-overlay-closable")
+    );
+    assert_eq!(
+        find_by_id(&initial, "cmd-stock-dismiss")
+            .unwrap()
+            .tag
+            .as_ref()
+            .and_then(|tag| tag.name()),
+        Some("CancelButton")
+    );
     assert_eq!(
         text_content(find_by_id(&initial, "cmd-stock-count").unwrap()),
         Some("2 matches")
     );
     assert!(find_by_id(&initial, "cmd-stock-hints").is_some());
+    assert_eq!(
+        attr(find_by_id(&initial, "cmd-stock-hint-up").unwrap(), "class"),
+        Some("kbd kbd-plain command-key")
+    );
     assert!(find_by_id(&initial, "cmd-stock-group-0").is_some());
     assert!(find_by_id(&initial, "cmd-stock-row-2").is_none());
 

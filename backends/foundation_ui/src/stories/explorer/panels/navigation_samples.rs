@@ -2,19 +2,25 @@
 
 mod accordion;
 mod disclosure;
-
-use std::num::NonZeroUsize;
+mod dock;
+mod grid_layout;
+mod group_box;
+mod resizable;
+mod reveal_tab_focus_gallery;
+mod separator_gallery;
+mod shell_gallery;
+mod status_bar_gallery;
+mod welcome_gallery;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{
-        dock::{DockEdge, DockGroup, DockLayout},
         menus::{Menu, MenuCommand, MenuEntry},
         navigation::{
-            Breadcrumb, BreadcrumbItem, Collapsible, DockRegion, GridCell, GridLayout, GridTile,
-            GroupBox, NavigationTab, Resizable, RevealTabFocus, Separator, SeparatorAxis, Shell,
-            Sidebar, SidebarEntry, SidebarGroup, SidebarMode, StatusBar, Tabs, Welcome,
+            Breadcrumb, BreadcrumbItem, Collapsible, NavigationTab, RevealTabFocus, Separator,
+            SeparatorAxis, Shell, Sidebar, SidebarEntry, SidebarGroup, SidebarMode, StatusBar,
+            Tabs, Welcome,
         },
         Button, Switch, Tab, TextInput,
     },
@@ -49,15 +55,10 @@ pub(super) struct State {
     breadcrumb_selection: Option<Selection>,
     outer_open: bool,
     inner_open: bool,
-    dock: DockLayout,
-    dock_bottom: &'static str,
-    grid: GridLayout,
-    grid_single: bool,
-    grid_editing: bool,
-    grid_last: &'static str,
-    email_notices: bool,
-    summaries: bool,
-    pane_width: u32,
+    dock: dock::Gallery,
+    grid_layout: grid_layout::Gallery,
+    group_box: group_box::Gallery,
+    resizable: resizable::Gallery,
     separator_result: &'static str,
     shell_feed: &'static str,
     shell_changes: usize,
@@ -66,6 +67,9 @@ pub(super) struct State {
     status_end: bool,
     welcome_open: bool,
     fields: [String; 14],
+    status_gallery: status_bar_gallery::Gallery,
+    welcome_gallery: welcome_gallery::Gallery,
+    shell_gallery: shell_gallery::Gallery,
 }
 
 impl Default for State {
@@ -77,15 +81,10 @@ impl Default for State {
             breadcrumb_selection: None,
             outer_open: false,
             inner_open: false,
-            dock: dock_layout(),
-            dock_bottom: "terminal",
-            grid: grid_layout(),
-            grid_single: false,
-            grid_editing: false,
-            grid_last: "Ready",
-            email_notices: false,
-            summaries: true,
-            pane_width: 220,
+            dock: dock::Gallery::default(),
+            grid_layout: grid_layout::Gallery::default(),
+            group_box: group_box::Gallery::default(),
+            resizable: resizable::Gallery::default(),
             separator_result: "Choose an action",
             shell_feed: "activity",
             shell_changes: 0,
@@ -94,28 +93,11 @@ impl Default for State {
             status_end: true,
             welcome_open: false,
             fields: Default::default(),
+            status_gallery: status_bar_gallery::Gallery::default(),
+            welcome_gallery: welcome_gallery::Gallery::default(),
+            shell_gallery: shell_gallery::Gallery::default(),
         }
     }
-}
-
-fn dock_layout() -> DockLayout {
-    DockLayout::new([
-        DockGroup::new("side", ["explorer", "search"], "explorer")
-            .expect("Available Explorer group"),
-        DockGroup::new("editor", ["document"], "document").expect("Available editor group"),
-        DockGroup::new("bottom", ["terminal", "problems"], "terminal")
-            .expect("Available bottom group"),
-    ])
-    .expect("Distinct dock groups")
-}
-
-fn grid_layout() -> GridLayout {
-    GridLayout::new("grid-layout-content", NonZeroUsize::new(2).unwrap())
-        .with_placements([
-            GridTile::new("activity", GridCell::new(0, 0)),
-            GridTile::new("status", GridCell::new(1, 0)),
-        ])
-        .expect("Distinct dashboard tiles")
 }
 
 struct Navigation;
@@ -162,35 +144,10 @@ impl Family for Navigation {
                 state.inner_open = false;
             }
             ("Collapsible", command) => state.disclosures.toggle(command)?,
-            ("Dock", "bottom") => {
-                let open = state.dock.group("bottom").is_some_and(DockGroup::is_open);
-                state.dock.set_open("bottom", !open);
-            }
-            ("Dock", "terminal") => state.dock_bottom = "terminal",
-            ("Dock", "problems") => state.dock_bottom = "problems",
-            ("Dock", "reset") => {
-                state.dock = dock_layout();
-                state.dock_bottom = "terminal";
-            }
-            ("GridLayout", "columns") => state.grid_single = !state.grid_single,
-            ("GridLayout", "edit") => {
-                state.grid_editing = !state.grid_editing;
-                state.grid.set_editing(state.grid_editing);
-            }
-            ("GridLayout", "reset") => {
-                state.grid = grid_layout();
-                state.grid_single = false;
-                state.grid_editing = false;
-                state.grid_last = "Ready";
-            }
-            ("GridLayout", "activity") => state.grid_last = "Selected activity",
-            ("GridLayout", "status") => state.grid_last = "Selected status",
-            ("GroupBox", "reset") => {
-                state.email_notices = false;
-                state.summaries = true;
-            }
-            ("Resizable", "compact") => state.pane_width = 140,
-            ("Resizable", "reset") => state.pane_width = 220,
+            ("Dock", command) => state.dock.change(command)?,
+            ("GridLayout", command) => state.grid_layout.change(command)?,
+            ("GroupBox", command) => state.group_box.change(command)?,
+            ("Resizable", command) => state.resizable.change(command)?,
             ("Separator", "overview") => state.separator_result = "Selected Overview",
             ("Separator", "docs") => state.separator_result = "Selected Documentation",
             ("Separator", "reset") => state.separator_result = "Choose an action",
@@ -263,15 +220,30 @@ fn render<const SERVER: bool>(
             return state.disclosures.render::<SERVER>()
         }
         "Collapsible" => collapsible::<SERVER>(state, ctx),
-        "Dock" => dock::<SERVER>(state, ctx, detail),
-        "GridLayout" => grid::<SERVER>(state, ctx, detail),
-        "GroupBox" => group_box::<SERVER>(state, ctx, detail),
-        "Resizable" => resizable::<SERVER>(state, ctx),
+        "Dock" if detail => return state.dock.render::<SERVER>(true),
+        "Dock" => state.dock.render::<SERVER>(false),
+        "GridLayout" if detail => return state.grid_layout.render::<SERVER>(true),
+        "GridLayout" => state.grid_layout.render::<SERVER>(false),
+        "GroupBox" if detail => return state.group_box.render::<SERVER>(true),
+        "GroupBox" => state.group_box.render::<SERVER>(false),
+        "Resizable" if detail => return state.resizable.render::<SERVER>(true),
+        "Resizable" => state.resizable.render::<SERVER>(false),
+        "Separator" if detail => return separator_gallery::render_detail(),
         "Separator" => separator::<SERVER>(state, ctx, detail),
+        "Shell" if detail => return state.shell_gallery.render::<SERVER>(),
         "Shell" => shell::<SERVER>(state),
         "Sidebar" => sidebar::<SERVER>(state, ctx, detail),
+        "StatusBar" if detail => return state.status_gallery.render::<SERVER>(),
         "StatusBar" => status_bar::<SERVER>(state, ctx, detail),
+        "Welcome" if detail => return state.welcome_gallery.render::<SERVER>(),
         "Welcome" => welcome::<SERVER>(state, ctx, detail),
+        "RevealTabFocus" if detail => {
+            return reveal_tab_focus_gallery::render_detail(
+                &state.fields,
+                &gesture_action::<SERVER>(),
+                SERVER,
+            );
+        }
         "RevealTabFocus" => reveal::<SERVER>(state, detail),
         _ => unreachable!("An active navigation panel has a registered renderer"),
     };
@@ -400,156 +372,16 @@ fn collapsible<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     .render(state.outer_open, true, nested)
 }
 
-fn gesture_button<const SERVER: bool>(name: &'static str, label: &'static str) -> Button {
+fn gesture_button<const SERVER: bool>(
+    name: impl Into<std::borrow::Cow<'static, str>>,
+    label: impl Into<HtmlText>,
+) -> Button {
     let button = Button::new(name, label, gesture_action::<SERVER>());
     if SERVER {
         button.with_action_state()
     } else {
         button
     }
-}
-
-fn dock<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let moved = state.dock.split_at("split").is_some();
-    let section = if moved {
-        "Explorer moved to Editor"
-    } else {
-        "Explorer and Search"
-    };
-    let explorer = (!moved).then(|| {
-        state.dock.panel_handle(
-            "explorer",
-            gesture_button::<SERVER>("dock-explorer", "Explorer"),
-        )
-    });
-    let target = (!moved).then(|| {
-        state.dock.split_target(
-            "editor",
-            "explorer",
-            gesture_button::<SERVER>("dock-split-target", "Move Explorer to editor edge"),
-        )
-    });
-    let split = moved.then(
-        || foundation_ui_runtime::html! { <Stack id="dock-split"><Text>Explorer</Text></Stack> },
-    );
-    let bottom = detail.then(|| {
-        let mut region = DockRegion::new(
-            "dock-bottom-region", Tabs::new("dock-bottom-tabs", sample_actions::value("Dock", state.dock_bottom)),
-            button::<SERVER>("Dock", "bottom", foundation_i18n::text!(ctx, "Bottom dock")),
-        );
-        region.set_open(state.dock.group("bottom").is_some_and(DockGroup::is_open));
-        region.render(&[tab::<SERVER>("Dock", "terminal", "Terminal"), tab::<SERVER>("Dock", "problems", "Problems")], &[
-            (sample_actions::value("Dock", "terminal").as_str(), foundation_ui_runtime::html! { <Text id="dock-terminal-pane">Terminal ready</Text> }),
-            (sample_actions::value("Dock", "problems").as_str(), foundation_ui_runtime::html! { <Text id="dock-problems-pane">No problems</Text> }),
-        ])
-    });
-    foundation_ui_runtime::html! {
-        <Stack spacing="8"><Text id="dock-result">{section}</Text><Stack axis="horizontal" spacing="12">{explorer}{target}{split}</Stack>{bottom}</Stack>
-    }
-}
-
-fn grid<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let columns = if state.grid_single { 1 } else { 2 };
-    let activity = state.grid.tile_handle(
-        "activity",
-        gesture_button::<SERVER>("grid-layout-activity", "Activity"),
-    );
-    let status = state.grid.tile_handle(
-        "status",
-        gesture_button::<SERVER>("grid-layout-status", "Status"),
-    );
-    let moved = state.grid.placement("activity") == Some(GridCell::new(1, 1));
-    let tiles = if moved {
-        vec![status, activity]
-    } else {
-        vec![activity, status]
-    };
-    let grid =
-        GridLayout::new("grid-layout-grid", NonZeroUsize::new(columns).unwrap()).render(tiles);
-    let edit = b::<SERVER>(
-        "GridLayout",
-        "edit",
-        foundation_i18n::text!(ctx, "Toggle editing"),
-    );
-    let reflow = b::<SERVER>(
-        "GridLayout",
-        "columns",
-        foundation_i18n::text!(ctx, "Toggle one column"),
-    );
-    let target = detail.then(|| {
-        state.grid.cell_target(
-            GridCell::new(1, 1),
-            gesture_button::<SERVER>("grid-layout-target", "Move activity tile")
-                .with_value("activity"),
-        )
-    });
-    let occupied = detail.then(|| {
-        state.grid.cell_target(
-            GridCell::new(1, 0),
-            gesture_button::<SERVER>("grid-layout-occupied", "Occupied cell"),
-        )
-    });
-    let result = state.grid_last;
-    foundation_ui_runtime::html! {
-        <Stack spacing="8">{grid}<Text id="grid-layout-result">{result}</Text>
-            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="8">{edit}{reflow}{target}{occupied}</Stack>
-        </Stack>
-    }
-}
-
-fn group_box<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let title = foundation_i18n::text!(ctx, "Email notifications");
-    let filled = GroupBox::new("group-box-email", Some(title.into()))
-        .with_style("group-box explorer-group-filled")
-        .render(
-            vec![toggle::<SERVER>(
-                "group-box-notices",
-                "New messages",
-                state.email_notices,
-            )],
-            None,
-        );
-    let outlined = detail.then(|| {
-        GroupBox::new("group-box-untitled", None)
-            .with_style("group-box explorer-group-outlined")
-            .render(
-                vec![toggle::<SERVER>(
-                    "group-box-summaries",
-                    "Weekly summaries",
-                    state.summaries,
-                )],
-                None,
-            )
-    });
-    foundation_ui_runtime::html! { <Stack spacing="8">{filled}{outlined}</Stack> }
-}
-
-fn resizable<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let panes = Resizable::new(
-        "resizable-sample",
-        "resizable-left",
-        120..=320,
-        state.pane_width,
-    )
-    .expect("A bounded sample pane")
-    .with_fixed_pane()
-    .with_divider(
-        "resizable-divider",
-        "Resize left pane",
-        gesture_action::<SERVER>(),
-    )
-    .render(
-        foundation_ui_runtime::html! { <Text>Files</Text> },
-        foundation_ui_runtime::html! { <Text>Editor</Text> },
-        false,
-    );
-    let compact = b::<SERVER>(
-        "Resizable",
-        "compact",
-        foundation_i18n::text!(ctx, "Compact left"),
-    );
-    let width = state.pane_width.to_string();
-    foundation_ui_runtime::html! { <Stack spacing="8">{panes}<Text id="resizable-width">{width}</Text>{compact}</Stack> }
 }
 
 fn separator<const SERVER: bool>(state: &State, _ctx: &Ctx, detail: bool) -> Html {
@@ -1272,6 +1104,9 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     sample_actions::register::<SERVER, Navigation>(actions)?;
+    status_bar_gallery::register::<SERVER>(actions)?;
+    welcome_gallery::register::<SERVER>(actions)?;
+    shell_gallery::register::<SERVER>(actions)?;
     if SERVER {
         actions.register(ServerGesture)
     } else {
@@ -1317,7 +1152,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Dock",
         |ctx| foundation_i18n::text!(ctx, "Dock"),
-        |ctx| foundation_i18n::text!(ctx, "Move Explorer to a split and reopen the bottom dock."),
+        |ctx| foundation_i18n::text!(ctx, "Drag tabs between groups or towards an edge to split the workspace."),
         "workspace-return",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1328,7 +1163,7 @@ pub(super) const PANELS: &[Panel] = &[
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Move tiles and keep their names through a column change."
+                "A grid whose items can be dragged and resized into place."
             )
         },
         "workspace-narrow",
@@ -1341,7 +1176,7 @@ pub(super) const PANELS: &[Panel] = &[
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Read named settings inside titled and untitled groups."
+                "A styled container element that with an optional title to groups related content together."
             )
         },
         "workspace-return",
@@ -1351,7 +1186,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Resizable",
         |ctx| foundation_i18n::text!(ctx, "Resizable"),
-        |ctx| foundation_i18n::text!(ctx, "Resize the left pane within its bounds."),
+        |ctx| foundation_i18n::text!(ctx, "The resizable panels."),
         "workspace-narrow",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1359,7 +1194,9 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Separator",
         |ctx| foundation_i18n::text!(ctx, "Separator"),
-        |ctx| foundation_i18n::text!(ctx, "Separate two named commands with a readable label."),
+        |ctx| {
+            foundation_i18n::text!(ctx, "A separator that can be either vertical or horizontal.")
+        },
         "workspace-return",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1367,7 +1204,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Shell",
         |ctx| foundation_i18n::text!(ctx, "Shell"),
-        |ctx| foundation_i18n::text!(ctx, "Select one feed and keep one active workspace panel."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Run a ticking JavaScript quote board beside a Rust one, sharing state through a native module."
+            )
+        },
         "workspace-return",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1388,7 +1230,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "StatusBar",
         |ctx| foundation_i18n::text!(ctx, "StatusBar"),
-        |ctx| foundation_i18n::text!(ctx, "Align workspace status as its end regions change."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "A horizontal bar with left/center/right regions, usually placed at the bottom."
+            )
+        },
         "workspace-narrow",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1396,18 +1243,23 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Welcome",
         |ctx| foundation_i18n::text!(ctx, "Welcome"),
-        |ctx| foundation_i18n::text!(ctx, "Open the introduction and select its scrollable text."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "UI components for building fantastic desktop application by using GPUI."
+            )
+        },
         "workspace-return",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
     Panel::new(
         "RevealTabFocus",
-        |ctx| foundation_i18n::text!(ctx, "RevealTabFocus"),
+        |ctx| foundation_i18n::text!(ctx, "Reveal Tab Focus"),
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Keep each named field visible during keyboard traversal."
+                "Scroll areas keep the focused control in view during keyboard navigation."
             )
         },
         "workspace-narrow",
@@ -1416,11 +1268,97 @@ pub(super) const PANELS: &[Panel] = &[
     ),
 ];
 
+fn apply_c1_navigation_field<const SERVER: bool, S>(
+    ctx: &Context,
+    doc: &mut Document,
+    event: &Interaction<S>,
+) -> Option<ActionResult> {
+    let mut owned = None;
+    for key in ["GridLayout", "GroupBox", "Resizable", "Dock"] {
+        let Ok(site) = Site::for_panel(doc, key) else {
+            continue;
+        };
+        let found: Option<String> = match key {
+            "GridLayout" => grid_layout::Gallery::owned_controls()
+                .iter()
+                .find(|&&source| site.owns(doc, source, event))
+                .map(|&s| s.to_owned()),
+            "GroupBox" => group_box::Gallery::owned_controls()
+                .iter()
+                .find(|&&source| site.owns(doc, source, event))
+                .map(|&s| s.to_owned()),
+            "Resizable" => resizable::Gallery::owned_dividers()
+                .iter()
+                .find(|&&source| site.owns(doc, source, event))
+                .map(|&s| s.to_owned()),
+            "Dock" => [
+                "dock-divider-left",
+                "dock-divider-right",
+                "dock-divider-bottom",
+                "dock-divider-center",
+                "dock-tab-explorer",
+                "dock-tab-search",
+                "dock-tab-editor",
+                "dock-tab-preview",
+                "dock-tab-outline",
+                "dock-tab-terminal",
+                "dock-tab-problems",
+                "dock-group-left",
+                "dock-group-right",
+                "dock-group-bottom",
+                "dock-group-editor",
+                "dock-group-preview",
+                "dock-group-split-1",
+                "dock-group-split-2",
+                "dock-group-split-3",
+                "dock-group-split-4",
+            ]
+            .into_iter()
+            .find(|&source| dock::Gallery::owns_source(source) && site.owns(doc, source, event))
+            .map(str::to_owned),
+            _ => None,
+        };
+        if let Some(source) = found {
+            owned = Some((site, key, source));
+            break;
+        }
+    }
+    let (site, key, source) = owned?;
+    let state = &mut doc.panel_state.navigation;
+    let res = match key {
+        "Dock" => state
+            .dock
+            .apply_gesture(&source, &event.event_name, &event.input_value),
+        "GridLayout" => {
+            if source == "grid-dash-canvas" || source == "grid-handle-canvas" {
+                state.grid_layout.apply_canvas(&source, &event.input_value)
+            } else {
+                checked_input(&event.input_value)
+                    .and_then(|v| state.grid_layout.set_switch(&source, v))
+            }
+        }
+        "GroupBox" => {
+            checked_input(&event.input_value).and_then(|v| state.group_box.set_toggle(&source, v))
+        }
+        "Resizable" => event
+            .input_value
+            .parse::<u32>()
+            .map_err(|_| input_error("Use an integer pane width"))
+            .and_then(|w| state.resizable.resize_divider(&source, w)),
+        _ => Err(input_error("Use the navigation control's named action")),
+    };
+    Some(res.and_then(|()| site.replace::<SERVER>(ctx, doc, key)))
+}
+
 fn apply_navigation_field<const SERVER: bool, S>(
     ctx: &Context,
     doc: &mut Document,
     event: &Interaction<S>,
 ) -> ActionResult {
+    if let Some(result) = apply_c1_navigation_field::<SERVER, S>(ctx, doc, event) {
+        return result;
+    }
+
     let candidates = [
         ("Sidebar", "sidebar-notifications"),
         ("Sidebar", "sidebar-models-notifications"),
@@ -1431,14 +1369,6 @@ fn apply_navigation_field<const SERVER: bool, S>(
         ("Collapsible", "collapsible-push"),
         ("Collapsible", "collapsible-email"),
         ("Collapsible", "collapsible-sms"),
-        ("Dock", "dock-split-target"),
-        ("Dock", "dock-explorer"),
-        ("GridLayout", "grid-layout-target"),
-        ("GridLayout", "grid-layout-activity"),
-        ("GridLayout", "grid-layout-status"),
-        ("GroupBox", "group-box-notices"),
-        ("GroupBox", "group-box-summaries"),
-        ("Resizable", "resizable-divider"),
     ];
     let owned = candidates.iter().find_map(|&(key, source)| {
         let site = Site::for_panel(doc, key).ok()?;
@@ -1462,35 +1392,6 @@ fn apply_navigation_field<const SERVER: bool, S>(
             ("collapsible-push" | "collapsible-email" | "collapsible-sms", "change") => state
                 .disclosures
                 .set(source, checked_input(&event.input_value)?)?,
-            ("dock-split-target", "tap") => {
-                state
-                    .dock
-                    .move_to_split(&event.input_value, "editor", "split", DockEdge::Right);
-            }
-            ("dock-explorer", "tap") => return Ok(()),
-            ("grid-layout-target", "tap") => {
-                if state
-                    .grid
-                    .move_tile(&event.input_value, GridCell::new(1, 1))
-                {
-                    state.grid_last = "Tile moved";
-                }
-            }
-            ("grid-layout-activity", "tap") => state.grid_last = "Selected activity",
-            ("grid-layout-status", "tap") => state.grid_last = "Selected status",
-            ("group-box-notices", "change") => {
-                state.email_notices = checked_input(&event.input_value)?;
-            }
-            ("group-box-summaries", "change") => {
-                state.summaries = checked_input(&event.input_value)?;
-            }
-            ("resizable-divider", "change") => {
-                let width = event
-                    .input_value
-                    .parse::<u32>()
-                    .map_err(|_| input_error("Use an integer pane width"))?;
-                state.pane_width = width.clamp(120, 320);
-            }
             _ => return Err(input_error("Use the navigation control's named action")),
         }
         return site.replace::<SERVER>(ctx, doc, key);
@@ -1501,7 +1402,7 @@ fn apply_navigation_field<const SERVER: bool, S>(
             (0..14).find(|i| site.owns(doc, &format!("reveal-tab-focus-field-{}", i + 1), event))
         {
             doc.panel_state.navigation.fields[index].clone_from(&event.input_value);
-            return Ok(());
+            return site.replace::<SERVER>(ctx, doc, "RevealTabFocus");
         }
     }
     Err(input_error("Use a mounted navigation gesture"))

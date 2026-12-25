@@ -18,7 +18,7 @@ use gpui::{
     Styled, StyledText, TextLayout,
 };
 
-use super::{editor_input::Draft, ButtonFocusKey, DesktopNode, Surface};
+use super::{editor_input::Draft, viewport::ScrollKey, ButtonFocusKey, DesktopNode, Surface};
 use crate::desktop::keyboard::has_class;
 
 #[derive(Default)]
@@ -52,7 +52,14 @@ struct Pane {
     folds: Vec<Fold>,
     hidden: BTreeSet<usize>,
     find: Option<Search>,
-    viewport: u32,
+    viewport: Option<ScrollKey>,
+}
+
+fn pane_scroll(pane: &Pane, surface: &Surface) -> Option<ScrollHandle> {
+    pane.viewport
+        .as_ref()
+        .and_then(|key| surface.scroll_handles.get(key))
+        .cloned()
 }
 
 impl Documents {
@@ -118,7 +125,7 @@ impl Documents {
                         ..Pane::default()
                     };
                 }
-                pane.borrow_mut().viewport = rows.id();
+                pane.borrow_mut().viewport = Some(ScrollKey::in_tree(root, rows));
                 self.panes.insert(key, pane);
             }
         }
@@ -389,7 +396,7 @@ impl Slot {
                     ("×", "Close Find", false),
                 ] {
                     let target = self.pane.clone();
-                    let scroll = surface.scroll_handles.get(&pane.viewport).cloned();
+                    let scroll = pane_scroll(&pane, surface);
                     let mut button = div()
                         .id(label)
                         .role(Role::Button)
@@ -468,7 +475,7 @@ impl Slot {
         };
         let width = pane.width.clone();
         let offset = pane.offset;
-        let scroll = surface.scroll_handles.get(&pane.viewport).cloned();
+        let scroll = pane_scroll(&pane, surface);
         let target = self.pane.clone();
         let start = self.pane.clone();
         let movement = self.pane.clone();

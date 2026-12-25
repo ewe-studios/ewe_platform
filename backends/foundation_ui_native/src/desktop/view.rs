@@ -63,6 +63,14 @@ pub enum DesktopDirection {
     RightToLeft,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum VirtualJump {
+    Legacy(usize),
+    Row(usize, u64),
+    Center(usize, u64),
+    Bottom(u64),
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct VirtualViewport {
     pub height: f32,
@@ -70,7 +78,7 @@ pub(super) struct VirtualViewport {
     pub start: usize,
     pub end: usize,
     pub limit: usize,
-    pub jump: Option<usize>,
+    pub jump: Option<VirtualJump>,
 }
 
 /// A renderable node from a verified Foundation desktop view.
@@ -134,27 +142,29 @@ pub(super) fn set_live_region_accessibility(node: &mut accesskit::Node, priority
     node.set_live_atomic();
 }
 
-fn focus_reveal_target<'a>(
+fn focus_reveal_chain<'a>(
     node: &'a DesktopNode,
     focused_id: u32,
-    scope: Option<(&'a DesktopNode, usize)>,
-) -> Option<(&'a DesktopNode, usize)> {
+    chain: &mut Vec<(&'a DesktopNode, usize)>,
+) -> bool {
     if node.id() == focused_id {
-        return scope;
+        return true;
     }
     let tracks_reveal = node.tracks_focus_reveal();
-    node.children()
+    for (index, child) in node
+        .children()
         .iter()
         .filter(|child| !child.is_hidden())
         .enumerate()
-        .find_map(|(index, child)| {
-            let scope = if tracks_reveal {
-                Some((node, index))
-            } else {
-                scope
-            };
-            focus_reveal_target(child, focused_id, scope)
-        })
+    {
+        if focus_reveal_chain(child, focused_id, chain) {
+            if tracks_reveal {
+                chain.push((node, index));
+            }
+            return true;
+        }
+    }
+    false
 }
 
 impl DesktopView {
@@ -224,11 +234,22 @@ impl DesktopView {
         self.apply(DesktopUpdate::from_frame(frame, limits)?, None)
     }
 
+    /// Find all enclosing marked scroll regions and visible rows that contain a focused node,
+    /// ordered from innermost to outermost.
+    #[must_use]
+    pub fn focus_reveal_chain(&self, focused_id: u32) -> Vec<(&DesktopNode, usize)> {
+        if self.0.is_hidden() {
+            return Vec::new();
+        }
+        let mut chain = Vec::new();
+        focus_reveal_chain(&self.0, focused_id, &mut chain);
+        chain
+    }
+
     /// Find the marked scroll region and visible row that contain a focused node.
     #[must_use]
     pub fn focus_reveal_target(&self, focused_id: u32) -> Option<(&DesktopNode, usize)> {
-        (!self.0.is_hidden()).then_some(())?;
-        focus_reveal_target(&self.0, focused_id, None)
+        self.focus_reveal_chain(focused_id).into_iter().next()
     }
 
     /// Resolve a system menu action through its matching enabled command in the current frame.
@@ -769,7 +790,8 @@ fn apply(
                     node.tap = Some(reference);
                 }
                 (
-                    NodeKind::TEXT_INPUT
+                    NodeKind::STACK
+                    | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::TOGGLE
                     | NodeKind::CHECKBOX
@@ -966,6 +988,7 @@ fn set_property(
                 node.kind,
                 NodeKind::BUTTON
                     | NodeKind::STACK
+                    | NodeKind::DRAWING_SURFACE
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::TEXTAREA
@@ -1206,7 +1229,9 @@ impl DesktopNode {
     }
 
     pub(super) fn virtual_viewport(&self) -> Option<VirtualViewport> {
-        use foundation_ui::shared::rows::{VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS};
+        use foundation_ui::shared::rows::{
+            VIRTUAL_BOTTOM_CLASS, VIRTUAL_CENTER_CLASS, VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS,
+        };
 
         self.viewport_action()?;
         let classes = self.classes();
@@ -1223,10 +1248,20 @@ impl DesktopNode {
             return None;
         }
         let jump = classes.split_ascii_whitespace().find_map(|class| {
-            class
-                .strip_prefix(VIRTUAL_JUMP_CLASS)?
-                .parse::<usize>()
-                .ok()
+            if let Some(rest) = class.strip_prefix(VIRTUAL_CENTER_CLASS) {
+                let (row, generation) = rest.split_once('-')?;
+                return Some(VirtualJump::Center(row.parse().ok()?, generation.parse().ok()?));
+            }
+            if let Some(rest) = class.strip_prefix(VIRTUAL_BOTTOM_CLASS) {
+                return Some(VirtualJump::Bottom(rest.parse().ok()?));
+            }
+            if let Some(rest) = class.strip_prefix(VIRTUAL_JUMP_CLASS) {
+                if let Some((row, generation)) = rest.split_once('-') {
+                    return Some(VirtualJump::Row(row.parse().ok()?, generation.parse().ok()?));
+                }
+                return Some(VirtualJump::Legacy(rest.parse().ok()?));
+            }
+            None
         });
         #[expect(
             clippy::cast_precision_loss,
