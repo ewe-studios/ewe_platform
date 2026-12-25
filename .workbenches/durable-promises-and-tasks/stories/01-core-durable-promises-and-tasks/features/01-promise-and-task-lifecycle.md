@@ -69,11 +69,17 @@ Feature: Promise and task lifecycle
       Then the task enters state locked with incremented fence, locked_by set to the worker, and lock_expires_at capped at deadline
       And the worker renews lock_expires_at while status is locked, locked_by matches, fence matches, and server time is before lock_expires_at
 
-    Scenario: Locking or renewing a task with a zero lease duration fails
-      Given a pending promise with a pending or locked task and a future deadline
-      When a worker attempts to lock or renew the task with a zero (or negative wire) lease duration
-      Then the store treats the lease duration as expired and rejects the request as invalid
-      And the task state and fence stay unchanged
+    Scenario: Locking a task with a zero lease duration fails without locking it
+      Given a pending promise with a pending or unlocked task and a future deadline
+      When a worker attempts to lock the task with a zero (or negative wire) lease duration
+      Then the store treats the lease duration as expired and rejects the lock as invalid
+      And the task stays pending or unlocked with its fence unchanged
+
+    Scenario: Renewing a locked task with a zero lease duration immediately unlocks it
+      Given Worker A holds a locked task with matching locked_by and fence before deadline
+      When Worker A renews the lease with a zero (or negative wire) lease duration
+      Then the server treats the lease as immediately expired, moves the task to unlocked, clears locked_by and lock_expires_at, and increments fence
+      And the server returns a lease-expired error so another worker can lock the task
 
     Scenario: Concurrent lock attempts allow only one worker to win
       Given a pending promise with a pending task and a future deadline
@@ -293,7 +299,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 | L1 | Idempotence | Lookup by `unique_name` runs first: if a promise exists (pending or settled) and `action_name`, `version`, task shape, and `data_hash` match, `Create promise` returns the existing record unchanged; if any of those differ, `Create promise` rejects the call as a conflict. |
 | L2 | Bound | Creating a new task-backed promise with `deadline <= server_now` fails; creating a new taskless promise with `deadline <= server_now` immediately resolves it with a null `result`. |
 | L3 | Monotone | A task `fence` strictly increases on every `Lock task`, `Expire lease`, `Await promise` (when blocking), `Unblock task`, `Cancel promise`, and `Expire deadline`. |
-| L4 | Ordering | Worker task writes (`Renew lease`, `Await promise`, `Settle task`, and worker `Cancel promise`) succeed only when `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`; a lease duration must be positive (zero or any negative wire value means expired and returns an error). |
+| L4 | Ordering | Worker task writes (`Renew lease`, `Await promise`, `Settle task`, and worker `Cancel promise`) succeed only when `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`; a positive lease duration is required (zero or negative wire duration on `Lock task` fails unchanged, and on `Renew lease` immediately moves `locked -> unlocked` with incremented `fence` and returns a lease-expired error). |
 | L5 | Freeze | Once a promise reaches any terminal state, its state and `result` never change; any later settle or cancel writes nothing and returns `AlreadySettled` with the existing record. |
 | L6 | Linkage | A task-backed promise rejects direct taskless settlement and is settled if and only if its task is in the matching terminal state (`fulfilled`/`resolved`, `failed`/`rejected_failed`, `expired`/`rejected_timeout`, `cancelled`/`rejected_cancelled`). |
 | L7 | Authority | Only the server can transition a promise to `rejected_timeout` and a task to `expired`; once `server_now >= deadline`, every mutating operation triggers expiry and rejects the mutation. |

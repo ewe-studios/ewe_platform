@@ -71,3 +71,7 @@ Updated L1 and Create promise scenarios in Story 1 and Feature 01 to store data_
 ## 16 · active
 
 Recorded direct server byte hashing for data_hash in Feature 01 and canonical serialization guidance in learnings.md. Awaiting explicit owner confirmation of Feature 01 to begin technical exploration.
+
+## 17 · active
+
+Updated Feature 01 L4 and scenarios: zero or negative wire lease duration on Renew lease immediately moves locked -> unlocked with fence incremented so another worker can pick it up.
