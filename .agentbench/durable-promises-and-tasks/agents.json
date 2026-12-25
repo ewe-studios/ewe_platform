@@ -1,9 +1,68 @@
 {
   "version": 1,
-  "revision": 8,
+  "revision": 17,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
-  "agents": {},
+  "agents": {
+    "spec-adversary": {
+      "name": "spec-adversary",
+      "record": "workers/spec-adversary.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run a fresh adversarial review of Story 1 STORY.md and Feature 01 (01-promise-and-task-lifecycle.md) for blindspots, missing logic, loopholes, race conditions, and law contradictions.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "2473bd00-6d94-4b86-8a80-0f81c47d6f2b",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "ewe-skills-updater": {
+      "name": "ewe-skills-updater",
+      "record": "workers/ewe-skills-updater.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Pull origin/master in .agents (ewe-skills), create a branch, add the mandatory fresh adversarial feature review step to letsbegin skills, commit with no AI attribution, and push.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "09526463-615b-4626-a8e5-05eecd557849",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    }
+  },
   "coordination": {
     "schedule": {
       "strategy": "repeating_backoff",
@@ -16,9 +75,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 0,
-    "last_event": 0,
-    "reviewed_through": 0,
+    "sequence": 4,
+    "last_event": 2,
+    "reviewed_through": 2,
     "remaining_work": "none",
     "events": []
   },
@@ -29,7 +88,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 7,
+    "revision": 10,
     "resume_required": true,
     "pending": false,
     "history": [

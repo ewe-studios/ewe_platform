@@ -7,6 +7,7 @@
 | L1 | Scope of durable promises and tasks | Goal discussion | 2026-12-21 |
 | L2 | Core promise, task, fence, and naming rules | Goal discussion | 2026-12-25 |
 | L3 | Attached documents and decoupled content-addressable storage | Goal discussion | 2026-12-25 |
+| L4 | Adversarial review fixes for Story 1 Feature 01 | Story 1 | 2026-12-25 |
 
 ## L1
 
@@ -32,3 +33,17 @@ A promise or task can carry optional `document_blob` and `document_metadata` fie
 - `document_blob` absent with `document_metadata` present points to an external document.
 - Both present stores an inline blob with metadata describing that blob.
 - Content-addressable storage (CAS) stays decoupled in a separate future crate and plugs in through `document_metadata`.
+- The document lives on the promise only, and its linked task can read or update it.
+
+## L4
+
+Fresh adversarial review (`spec-adversary`) and owner review settled these Story 1 Feature 01 rules:
+
+- Promise ID is deterministic and seeded from `unique_name`.
+- Promise carries `action_name` (same as task name) and immutable `version` (default `"0.0.1"` for local taskless promises); no separate `revision` field exists.
+- Task carries `locked_by`, `lock_expires_at` (capped at `deadline`), and `fence`; no separate `max_execution_expiration_timestamp` exists.
+- Worker writes verify `status == locked`, `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`.
+- Once `server_now >= deadline`, every mutating operation triggers `rejected_timeout` / `expired` and fails.
+- `Await promise` checks settlement and blocks atomically; `Unblock task` moves `blocked` to `pending` on any terminal state; wait cycles of any depth are rejected.
+- Duplicate `Create promise` always returns the existing promise as is; settling or cancelling any already-settled promise returns `AlreadySettled`.
+- Cancellation targets only that promise (no cascade); `Promise.result` holds either success value (`resolved`) or failure details (`rejected_failed`).

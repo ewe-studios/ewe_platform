@@ -35,3 +35,15 @@ Record six candidate stories in RELEASE.md and document attachment rules in lear
 ## 7 · active
 
 Draft Story 1 STORY.md and Feature 01 (01-promise-and-task-lifecycle.md) from settled domain laws. Awaiting explicit owner confirmation before technical discussion.
+
+## 8 · active
+
+Reviewed spec-adversary report. Presenting Critical and High findings to the owner one decision at a time.
+
+## 9 · active
+
+ewe-skills-updater completed. Waiting for owner response on C1.
+
+## 10 · active
+
+Revised Story 1 STORY.md and Feature 01 (01-promise-and-task-lifecycle.md) with all settled adversarial review fixes (C1-C5, H1-H6, M1-M4, L1-L3) and owner review updates. Awaiting explicit owner confirmation of Feature 01 before technical exploration.
