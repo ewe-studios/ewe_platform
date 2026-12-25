@@ -3,7 +3,7 @@
 ## Context
 
 A promise is a durable record of an asynchronous operation that finishes now or later.
-Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), a unique name, a root scope, an optional `parent` reference within the same root, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque `data`, a server-computed `data_hash`, `metadata`, a `requester_identity`, a nullable `result`, and a `deadline` (default 24 hours).
+Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), a unique name, a root scope, an optional `parent` reference within the same root, a `detached` flag (default `false`), an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque `data`, a server-computed `data_hash`, `metadata`, a `requester_identity`, a nullable `result`, and a `deadline` (default 24 hours).
 A promise exists in one of five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, or `rejected_cancelled`.
 `result` holds the nullable outcome payload for any terminal state: success value on `resolved`, or details on `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`.
 Only the server sets `rejected_timeout` because the server owns the clock.
@@ -15,7 +15,8 @@ A promise with a task stays `pending` until its task reaches `fulfilled`, `faile
 Settling the task settles the linked promise in the same step.
 
 The parent-child tree itself drives blocking and downward cancellation:
-Creating a pending child promise under a `locked` or `blocked` parent task immediately puts the parent task in state `blocked` while preserving the owning worker's active lock (`locked_by`, `lock_expires_at`, `fence`).
+Creating a non-detached (`detached = false`) pending child promise under a `locked` or `blocked` parent task immediately puts the parent task in state `blocked` while preserving the owning worker's active lock (`locked_by`, `lock_expires_at`, `fence`).
+A detached (`detached = true`) child never blocks its parent and is ignored by parent blocking and unblocking checks.
 If the owning worker's lease expires while `blocked`, the server clears `locked_by` and `lock_expires_at` and increments `fence`, while the parent stays `blocked` until all of its children settle.
 When the last pending child of a `blocked` parent settles into any terminal state, the parent returns to `locked` if an unexpired lock remains, or to `pending` (with incremented `fence`) if `locked_by` is null.
 Promises stay durable by default and are not deleted on settlement.
@@ -168,6 +169,12 @@ Feature: Promise and task lifecycle
       When Worker A creates a taskless child with a past deadline (born resolved) or replays an already-settled child
       Then the parent task stays locked with Worker A and does not enter state blocked
 
+    Scenario: Creating a detached child does not block the parent
+      Given Worker A holds a locked parent task before deadline
+      When Worker A creates a pending child promise with detached set to true under the parent
+      Then the detached child is stored in state pending
+      And the parent task stays locked with Worker A and can settle while the detached child remains pending
+
     Scenario: Stale worker cannot create a child under a parent task
       Given Worker A lost its lock on Parent P
       When Worker A attempts to create a child promise under Parent P with its old fence
@@ -297,7 +304,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Model | Data and rules | Who controls it |
 | --- | --- | --- |
-| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, optional `parent` reference (same root, acyclic), `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `data_hash` (computed by the server directly from received opaque `data` bytes without parsing), `metadata`, `requester_identity`, nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
+| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, optional `parent` reference (same root, acyclic), `detached` flag (default `false`; detached children never block their parent), `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `data_hash` (computed by the server directly from received opaque `data` bytes without parsing), `metadata`, `requester_identity`, nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
 | Task | Optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone, `status` (`pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, `cancelled`), incremental `fence`, optional `locked_by`, and optional `lock_expires_at` (capped at `deadline`). Shares `action_name`, `version`, `requester_identity`, `deadline`, and `result` with its linked Promise. | Durable store |
 
 ## Laws
@@ -312,7 +319,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 | L6 | Linkage | A task-backed promise rejects direct taskless settlement and is settled if and only if its task is in the matching terminal state (`fulfilled`/`resolved`, `failed`/`rejected_failed`, `expired`/`rejected_timeout`, `cancelled`/`rejected_cancelled`). |
 | L7 | Authority | Only the server can transition a promise to `rejected_timeout` and a task to `expired`; once `server_now >= deadline`, every mutating operation triggers expiry and rejects the mutation. |
 | L8 | Authority | Only the recorded `requester_identity` or the owning worker with an active lock can cancel a promise; cancellation cascades downward to all still-pending descendants without cancelling its parent or siblings. |
-| L9 | Linkage | A non-terminal task is in state `blocked` if and only if at least one direct child promise under it is `pending`; creating a pending child under a parent requires an active lock on the parent and same-root acyclic lineage, and settling the last pending child returns the parent to `locked` (if an unexpired lock remains) or `pending` (with incremented `fence`). |
+| L9 | Linkage | A non-terminal task is in state `blocked` if and only if at least one non-detached (`detached = false`) direct child promise under it is `pending`; creating a non-detached pending child under a parent requires an active lock on the parent and same-root acyclic lineage, detached children (`detached = true`) never block their parent, and settling the last non-detached pending child returns the parent to `locked` (if an unexpired lock remains) or `pending` (with incremented `fence`). |
 | L10 | Atomicity | A failed create, lock, renew, cancel, or settle leaves no partial state change. |
 
 ## Invariants
@@ -324,6 +331,6 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 | I3 | A task without a linked promise never exists. |
 | I4 | A promise with a task is `pending` if and only if its task is `pending`, `locked`, `unlocked`, or `blocked`. |
 | I5 | `locked_by` and `lock_expires_at` are non-null only when `task.status` is `locked` (always non-null) or `blocked` (optional), and always null in `pending`, `unlocked`, and terminal states; when non-null, `lock_expires_at <= deadline`. |
-| I6 | A `blocked` task is never lockable by another worker while any direct child promise under it remains `pending`. |
+| I6 | A `blocked` task is never lockable by another worker while any non-detached direct child promise under it remains `pending`. |
 | I7 | Every parent-child link connects two distinct promises within the same root and forms an acyclic tree. |
 | I8 | Promises are never deleted on settlement and remain readable in the durable store. |

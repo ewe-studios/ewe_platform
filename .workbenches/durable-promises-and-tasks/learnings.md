@@ -59,3 +59,4 @@ The owner simplifies blocking and cancellation around the parent-child tree (sup
 - Lease expiry while `blocked` clears `locked_by` and `lock_expires_at` and increments `fence`, while keeping the parent `blocked` until all direct children settle.
 - When the last pending child settles into any terminal state, the parent returns to `locked` (if an unexpired lock remains) or `pending` with incremented `fence` (if `locked_by` is null).
 - Cancellation cascades downward to all still-pending descendants of the cancelled promise without cancelling its parent or siblings.
+- A promise carries `detached: bool` (default `false`); detached children (`detached = true`) never block their parent and are excluded from parent blocking/unblocking checks.

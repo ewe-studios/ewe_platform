@@ -7,7 +7,7 @@
 ## Context
 
 A promise is a durable record of an asynchronous operation that finishes now or later.
-Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, a server-computed `data_hash`, metadata, a requester identity, a nullable `result`, an optional `parent` reference, and a `deadline` (default 24 hours).
+Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, a server-computed `data_hash`, metadata, a requester identity, a nullable `result`, an optional `parent` reference, a `detached` flag (default `false`), and a `deadline` (default 24 hours).
 A promise has five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, and `rejected_cancelled`.
 `result` holds the nullable outcome payload for any terminal state: success value on `resolved`, or details on `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`.
 Only the server sets `rejected_timeout` because the server owns the clock.
@@ -20,7 +20,8 @@ A promise with a task stays `pending` until its task settles into `fulfilled`, `
 Task settlement settles the linked promise in the same step.
 
 The parent-child tree itself drives blocking and downward cancellation:
-Creating a pending child promise under a locked or blocked parent task marks the parent task `blocked` while keeping the owning worker's active lock (`locked_by`, `lock_expires_at`, `fence`).
+Creating a non-detached (`detached = false`) pending child promise under a locked or blocked parent task marks the parent task `blocked` while keeping the owning worker's active lock (`locked_by`, `lock_expires_at`, `fence`).
+A detached (`detached = true`) child never blocks its parent and does not count toward parent unblocking checks.
 If the owning worker's lease expires while `blocked`, the server clears `locked_by` and `lock_expires_at` and increments `fence`, while the parent stays `blocked` until all of its children settle.
 When the last pending child settles, the parent returns to `locked` if the owning worker still holds an unexpired lock, or to `pending` (with incremented `fence`) if `locked_by` is null.
 

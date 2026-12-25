@@ -87,3 +87,7 @@ Reviewed core-researcher report. Sharing key evidence with the owner and awaitin
 ## 20 · active
 
 Revised Story 1 STORY.md, Feature 01 (01-promise-and-task-lifecycle.md), learnings.md, and progress.md to adopt the owner's parent-child automatic blocking model (keeping active lock while blocked) and downward-only cancel cascade. Awaiting fresh explicit confirmation of revised Feature 01 before resuming technical exploration.
+
+## 21 · active
+
+Added detached: bool (default false) to Promise in STORY.md, Feature 01, and learnings.md so detached children never block their parent. Awaiting explicit owner confirmation of Feature 01 to resume technical exploration.
