@@ -517,11 +517,9 @@ fn section(
     let desc_id = format!("resizable-{key}-description");
     let frame_id = format!("resizable-{key}-frame");
     foundation_ui_runtime::html! {
-        <Stack class="kit-res-section" spacing="8">
-            <Stack spacing="2">
-                <Text id={heading_id} class="kit-res-section-title">{title}</Text>
-                <Text id={desc_id} class="kit-res-section-desc">{description}</Text>
-            </Stack>
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading_id} class="kit-combo-heading">{title}</Text>
+            <Text id={desc_id} class="kit-combo-description">{description}</Text>
             <Stack id={frame_id} class="kit-res-frame" spacing="8">
                 {toolbar}
                 {content}

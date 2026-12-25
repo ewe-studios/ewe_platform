@@ -9,12 +9,15 @@ use std::{borrow::Cow, num::NonZeroUsize};
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use crate::shared::rows::Rows;
+use crate::{
+    components::{Button, NavigationTitle, SheetTitle},
+    shared::rows::Rows,
+};
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{full_view_with_mount, template_types::Html, RenderPlatform},
+    view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use crate::stories::explorer::{
@@ -119,14 +122,21 @@ fn selection(collection: &Collection, ctx: &Ctx) -> Html {
 }
 
 fn page<const SERVER: bool>(state: &Document, collection: &Collection, ctx: &Ctx) -> Html {
-    let rows = collection.page.visible(&collection.rows).iter().map(|row| {
-        let title = row.title(ctx);
-        let name = row.name();
-        let checked = collection.page.selected() == Some(*row);
-        foundation_ui_runtime::html! {
-            <Button id={name} checked={checked} value={state.action_value(row.key())} on:tap={Select::<SERVER>}>{title}</Button>
-        }
-    }).collect::<Vec<_>>();
+    let select_action = typed_action_reference::<Select<SERVER>, String>();
+    let rows = collection
+        .page
+        .visible(&collection.rows)
+        .iter()
+        .map(|row| {
+            let title = row.title(ctx);
+            let name = row.name();
+            let checked = collection.page.selected() == Some(*row);
+            Button::new(name, title, select_action.clone())
+                .with_selected(checked)
+                .with_value(state.action_value(row.key()))
+                .render(true)
+        })
+        .collect::<Vec<_>>();
     let empty = rows.is_empty().then(
         || foundation_ui_runtime::html! { <Text id="collection-empty-message">No rows</Text> },
     );
@@ -139,29 +149,76 @@ fn screen<const SERVER: bool>(state: &Document, collection: &Collection, ctx: &C
     let title = collection.case.title(ctx);
     let page = page::<SERVER>(state, collection, ctx);
     let selection = selection(collection, ctx);
+    let navigate_action = typed_action_reference::<Navigate<SERVER>, String>();
+    let nav_button = |id: &'static str, command: &'static str, label: Cow<'static, str>| {
+        Button::new(id, label, navigate_action.clone())
+            .with_value(state.action_value(command))
+            .render(true)
+    };
     let buttons = (!collection.case.empty).then(|| {
-        let insertion = collection.case.insertion.then(|| foundation_ui_runtime::html! {
-            <Button id="collection-insert-row" value={state.action_value("insert-row")} on:tap={Navigate::<SERVER>}>Insert an earlier row</Button>
+        let insertion = collection.case.insertion.then(|| {
+            nav_button(
+                "collection-insert-row",
+                "insert-row",
+                foundation_i18n::text!(ctx, "Insert an earlier row"),
+            )
         });
+        let first = nav_button(
+            "collection-first",
+            "first",
+            foundation_i18n::text!(ctx, "First page"),
+        );
+        let back = nav_button(
+            "collection-back",
+            "back",
+            foundation_i18n::text!(ctx, "Previous page"),
+        );
+        let next = nav_button(
+            "collection-next",
+            "next",
+            foundation_i18n::text!(ctx, "Next page"),
+        );
+        let reveal = nav_button(
+            "collection-reveal",
+            "reveal",
+            foundation_i18n::text!(ctx, "Show selected row"),
+        );
+        let move_next = nav_button(
+            "collection-move",
+            "move",
+            foundation_i18n::text!(ctx, "Select next row"),
+        );
         foundation_ui_runtime::html! {
             <Stack spacing="8">
-                <Button id="collection-first" value={state.action_value("first")} on:tap={Navigate::<SERVER>}>First page</Button>
-                <Button id="collection-back" value={state.action_value("back")} on:tap={Navigate::<SERVER>}>Previous page</Button>
-                <Button id="collection-next" value={state.action_value("next")} on:tap={Navigate::<SERVER>}>Next page</Button>
-                <Button id="collection-reveal" value={state.action_value("reveal")} on:tap={Navigate::<SERVER>}>Show selected row</Button>
-                <Button id="collection-move" value={state.action_value("move")} on:tap={Navigate::<SERVER>}>Select next row</Button>
-                {insertion}
+                {first}{back}{next}{reveal}{move_next}{insertion}
             </Stack>
         }
     });
+    let navigation_title = NavigationTitle::new(
+        "collection-navigation",
+        foundation_i18n::text!(ctx, "Collection"),
+    )
+    .with_utility_classes("explorer-story-screen-title")
+    .render();
+    let show_catalog = Button::new(
+        "show-catalog",
+        foundation_i18n::text!(ctx, "Back to stories"),
+        typed_action_reference::<Catalog<SERVER>, String>(),
+    )
+    .with_utility_classes("explorer-detail-back")
+    .with_value(state.action_value(""))
+    .render(true);
+    let sheet_title = SheetTitle::new("collection-heading", title)
+        .with_utility_classes("explorer-detail-title")
+        .render();
     foundation_ui_runtime::html! {
         <Stack id="collection-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle class="explorer-story-screen-title">Collection</NavigationTitle>
+            {navigation_title}
             {crate::stories::explorer::catalog::live::story_control(state, collection.case.name)}
             <Scroll>
                 <Stack class="explorer-detail-flow" align="start" spacing="12">
-                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
-                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
+                    {show_catalog}
+                    {sheet_title}
                     {buttons}
                     {selection}
                     {page}

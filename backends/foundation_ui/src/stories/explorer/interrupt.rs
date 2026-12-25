@@ -9,14 +9,16 @@ use std::borrow::Cow;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use crate::components::{Dialog, TextInput};
+use crate::components::{
+    language::{AnnouncementPriority, LiveRegion},
+    Button, CancelButton, Dialog, NavigationTitle, SheetTitle, TextInput,
+};
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{full_view_with_mount, template_types::Html, RenderPlatform},
+    view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
 };
-use foundation_ui_wire::MountSurface;
 
 use crate::stories::explorer::{
     catalog::Catalog,
@@ -109,12 +111,9 @@ fn status(render: &Context, interruption: Interruption) -> Html {
     let ctx = render.inner();
     let label = interruption.task.label(ctx);
     let count = foundation_i18n::text!(ctx, "Task reports: {count}", count = interruption.reports);
-    let status = foundation_ui_runtime::html! { <Text id={STATUS}>{label}</Text> };
-    let status = if render.surface() == MountSurface::Web {
-        foundation_ui_runtime::html! { <div role="status" aria-live="polite">{status}</div> }
-    } else {
-        status
-    };
+    let status = LiveRegion::new(STATUS, AnnouncementPriority::Polite)
+        .with_initial_message(label)
+        .render();
     foundation_ui_runtime::html! {
         <Stack spacing="8">
             {status}
@@ -129,24 +128,44 @@ fn dialog<const SERVER: bool>(
     render: &Context,
 ) -> Html {
     let modal = interruption.open.then(|| {
-        let title = foundation_i18n::text!(render.inner(), "Task options");
-        let finish = interruption.case.allow_finish.then(|| foundation_ui_runtime::html! {
-            <Button id="interrupt-finish" enabled={interruption.task == Task::Running} value={state.action_value("finish")} on:tap={Change::<SERVER>}>Finish task</Button>
+        let ctx = render.inner();
+        let title = foundation_i18n::text!(ctx, "Task options");
+        let change_action = typed_action_reference::<Change<SERVER>, String>();
+        let finish = interruption.case.allow_finish.then(|| {
+            Button::new(
+                "interrupt-finish",
+                foundation_i18n::text!(ctx, "Finish task"),
+                change_action.clone(),
+            )
+            .with_value(state.action_value("finish"))
+            .render(interruption.task == Task::Running)
         });
-        let status = interruption.task.label(render.inner());
-        let status = foundation_ui_runtime::html! { <Text id={DIALOG_STATUS}>{status}</Text> };
-        let status = if render.surface() == MountSurface::Web {
-            foundation_ui_runtime::html! { <div role="status" aria-live="polite">{status}</div> }
-        } else {
-            status
-        };
+        let status_text = interruption.task.label(ctx);
+        let status = LiveRegion::new(DIALOG_STATUS, AnnouncementPriority::Polite)
+            .with_initial_message(status_text)
+            .render();
+        let dialog_title = SheetTitle::new("interrupt-dialog-title", title.clone()).render();
+        let dismiss = CancelButton::new(
+            "interrupt-dismiss",
+            foundation_i18n::text!(ctx, "Keep editing"),
+            change_action.clone(),
+        )
+        .with_value(state.action_value("dismiss"))
+        .render(true);
+        let cancel_task = Button::new(
+            "interrupt-cancel-task",
+            foundation_i18n::text!(ctx, "Cancel task"),
+            change_action,
+        )
+        .with_value(state.action_value("cancel-task"))
+        .render(interruption.task == Task::Running);
         let body = foundation_ui_runtime::html! {
             <Stack padding="20" spacing="12">
-                <SheetTitle>{title.clone()}</SheetTitle>
+                {dialog_title}
                 {status}
                 {finish}
-                <CancelButton id="interrupt-dismiss" value={state.action_value("dismiss")} on:tap={Change::<SERVER>}>Keep editing</CancelButton>
-                <Button id="interrupt-cancel-task" enabled={interruption.task == Task::Running} value={state.action_value("cancel-task")} on:tap={Change::<SERVER>}>Cancel task</Button>
+                {dismiss}
+                {cancel_task}
             </Stack>
         };
         Dialog::new("interrupt-dialog", title).render(body)
@@ -155,25 +174,50 @@ fn dialog<const SERVER: bool>(
 }
 
 fn screen<const SERVER: bool>(state: &Document, interruption: Interruption, ctx: &Context) -> Html {
-    let title = interruption.case.title(ctx.inner());
-    let label = foundation_i18n::text!(ctx.inner(), "Message draft");
+    let inner = ctx.inner();
+    let title = interruption.case.title(inner);
+    let label = foundation_i18n::text!(inner, "Message draft");
     let mut draft = TextInput::new("interrupt-draft-input", label).render("");
     draft
         .attributes
         .push(("class".into(), "explorer-detail-field".into()));
     let slot = dialog::<SERVER>(state, interruption, ctx);
     let status = status(ctx, interruption);
+    let navigation_title = NavigationTitle::new(
+        "interrupt-navigation",
+        foundation_i18n::text!(inner, "Dialog"),
+    )
+    .with_utility_classes("explorer-story-screen-title")
+    .render();
+    let show_catalog = Button::new(
+        "show-catalog",
+        foundation_i18n::text!(inner, "Back to stories"),
+        typed_action_reference::<Catalog<SERVER>, String>(),
+    )
+    .with_utility_classes("explorer-detail-back")
+    .with_value(state.action_value(""))
+    .render(true);
+    let sheet_title = SheetTitle::new("interrupt-heading", title)
+        .with_utility_classes("explorer-detail-title")
+        .render();
+    let open_options = Button::new(
+        "interrupt-open",
+        foundation_i18n::text!(inner, "Open task options"),
+        typed_action_reference::<Change<SERVER>, String>(),
+    )
+    .with_value(state.action_value("open"))
+    .render(true);
     foundation_ui_runtime::html! {
         <Stack id="interrupt-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle class="explorer-story-screen-title">Dialog</NavigationTitle>
+            {navigation_title}
             {crate::stories::explorer::catalog::live::story_control(state, interruption.case.name)}
             <Scroll>
                 <Stack class="explorer-detail-flow" align="start" spacing="16">
-                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
-                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
+                    {show_catalog}
+                    {sheet_title}
                     <Text>Message draft</Text>
                     {draft}
-                    <Button id="interrupt-open" value={state.action_value("open")} on:tap={Change::<SERVER>}>Open task options</Button>
+                    {open_options}
                     {status}
                     {slot}
                 </Stack>

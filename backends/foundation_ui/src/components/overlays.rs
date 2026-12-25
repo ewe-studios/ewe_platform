@@ -81,12 +81,12 @@ impl Severity {
         }
     }
 
-    const fn icon_spec(self) -> (&'static str, u32) {
+    const fn icon_spec(self) -> (&'static str, &'static str) {
         match self {
-            Self::Information => ("Info", 0x1684_B5FF),
-            Self::Success => ("CircleCheck", 0x16A3_4AFF),
-            Self::Warning => ("TriangleAlert", 0xCC87_14FF),
-            Self::Error => ("CircleX", 0xDC26_26FF),
+            Self::Information => ("Info", "alert-icon-information"),
+            Self::Success => ("CircleCheck", "alert-icon-success"),
+            Self::Warning => ("TriangleAlert", "alert-icon-warning"),
+            Self::Error => ("CircleX", "alert-icon-error"),
         }
     }
 }
@@ -361,8 +361,14 @@ impl Alert {
     }
 
     fn render_severity_icon(&self) -> Option<Html> {
-        let (label, default_color) = self.severity.icon_spec();
-        let color = self.icon_color.unwrap_or(default_color);
+        let (label, icon_class) = self.severity.icon_spec();
+        let (icon, color) = match self.icon_color {
+            Some(explicit) => (Icon::new(format!("{}-icon", self.name), label), explicit),
+            None => (
+                Icon::new(format!("{}-icon", self.name), label).with_utility_classes(icon_class),
+                0xFF,
+            ),
+        };
         let mut commands = match self.severity {
             Severity::Information => vec![
                 DrawingCommand::Move([0.5, 0.45]),
@@ -402,7 +408,7 @@ impl Alert {
                 DrawingCommand::Close,
             ]);
         }
-        Icon::new(format!("{}-icon", self.name), label).render_inline(vec![DrawingMark {
+        icon.render_inline(vec![DrawingMark {
             name: String::from(label),
             color,
             stroke_width: 0.075,
@@ -1988,13 +1994,13 @@ pub struct Progress {
     label: HtmlText,
     percent: Option<u8>,
     cancelled: bool,
-    track_color: u32,
-    fill_color: u32,
+    track_color: Option<u32>,
+    fill_color: Option<u32>,
 }
 
 impl Progress {
-    const DEFAULT_TRACK_COLOR: u32 = 0xA5B3_C4FF;
-    const DEFAULT_FILL_COLOR: u32 = 0x426E_CEFF;
+    const DEFAULT_TRACK_ALPHA: u32 = 0x33;
+    const DEFAULT_FILL_ALPHA: u32 = 0xFF;
 
     /// Start with an unknown total and no reported progress.
     #[must_use]
@@ -2004,8 +2010,8 @@ impl Progress {
             label: label.into(),
             percent: None,
             cancelled: false,
-            track_color: Self::DEFAULT_TRACK_COLOR,
-            fill_color: Self::DEFAULT_FILL_COLOR,
+            track_color: None,
+            fill_color: None,
         }
     }
 
@@ -2019,8 +2025,8 @@ impl Progress {
     /// Override the track and fill RGBA colors for surface rendering.
     #[must_use]
     pub const fn with_track_colors(mut self, track_color: u32, fill_color: u32) -> Self {
-        self.track_color = track_color;
-        self.fill_color = fill_color;
+        self.track_color = Some(track_color);
+        self.fill_color = Some(fill_color);
         self
     }
 
@@ -2103,9 +2109,12 @@ impl Progress {
                 commands,
             }
         };
-        let mut marks = vec![mark("track", self.track_color, 100)];
+        let themed = self.track_color.is_none() && self.fill_color.is_none();
+        let track_color = self.track_color.unwrap_or(Self::DEFAULT_TRACK_ALPHA);
+        let fill_color = self.fill_color.unwrap_or(Self::DEFAULT_FILL_ALPHA);
+        let mut marks = vec![mark("track", track_color, 100)];
         if percent > 0 {
-            marks.push(mark("fill", self.fill_color, percent));
+            marks.push(mark("fill", fill_color, percent));
         }
         let drawing = Drawing {
             fit: DrawingFit::Stretch,
@@ -2116,11 +2125,18 @@ impl Progress {
         } else {
             ("100%", "8")
         };
+        let classes = if !themed {
+            "icon"
+        } else if circular {
+            "icon progress-track progress-radial"
+        } else {
+            "icon progress-track progress-linear"
+        };
         Html::view_element(
             "DrawingSurface",
             vec![
                 ("id".into(), name.into().into()),
-                ("class".into(), "icon".into()),
+                ("class".into(), classes.into()),
                 ("width".into(), width.into()),
                 ("height".into(), height.into()),
                 ("drawing".into(), drawing.to_attribute().into()),
@@ -2136,8 +2152,8 @@ pub struct ProgressRing {
     name: Cow<'static, str>,
     label: Option<HtmlText>,
     percent: u8,
-    track_color: u32,
-    fill_color: u32,
+    track_color: Option<u32>,
+    fill_color: Option<u32>,
     utility_classes: Option<Cow<'static, str>>,
 }
 
@@ -2149,8 +2165,8 @@ impl ProgressRing {
             name: name.into(),
             label: None,
             percent: percent.min(100),
-            track_color: Progress::DEFAULT_TRACK_COLOR,
-            fill_color: Progress::DEFAULT_FILL_COLOR,
+            track_color: None,
+            fill_color: None,
             utility_classes: None,
         }
     }
@@ -2165,8 +2181,8 @@ impl ProgressRing {
     /// Override the track and fill RGBA colors for vector drawing.
     #[must_use]
     pub const fn with_colors(mut self, track_color: u32, fill_color: u32) -> Self {
-        self.track_color = track_color;
-        self.fill_color = fill_color;
+        self.track_color = Some(track_color);
+        self.fill_color = Some(fill_color);
         self
     }
 
@@ -2201,9 +2217,14 @@ impl ProgressRing {
     /// Render the progress ring as a radial `DrawingSurface`.
     #[must_use]
     pub fn render_drawing(&self) -> Html {
-        let progress = Progress::new(self.name.clone(), self.label.clone().unwrap_or_else(|| "".into()))
-            .with_value(u64::from(self.percent), 100)
-            .with_track_colors(self.track_color, self.fill_color);
+        let mut progress = Progress::new(
+            self.name.clone(),
+            self.label.clone().unwrap_or_else(|| "".into()),
+        )
+        .with_value(u64::from(self.percent), 100);
+        if let (Some(track), Some(fill)) = (self.track_color, self.fill_color) {
+            progress = progress.with_track_colors(track, fill);
+        }
         let mut surface = progress.render_track(self.name.clone(), ProgressFormat::Radial);
         if let Some(extra) = self.utility_classes.as_deref() {
             append_class(&mut surface, extra);

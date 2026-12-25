@@ -3,6 +3,7 @@
 #[cfg(feature = "embedded-js")]
 pub mod embedded;
 pub mod images;
+pub mod perf;
 pub mod shared;
 pub mod source;
 pub mod window;

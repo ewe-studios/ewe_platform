@@ -9,7 +9,10 @@ use std::borrow::Cow;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use crate::{components::Switch, shared::ui_base::SwitchState};
+use crate::{
+    components::{language::Label, Button, NavigationTitle, SheetTitle, Switch},
+    shared::ui_base::SwitchState,
+};
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -114,12 +117,12 @@ fn screen<const SERVER: bool>(state: &Document, settings: &Settings, render: &Co
     let product = switch::<SERVER>(settings, ctx);
     let label = (render.surface() == MountSurface::Web).then(|| {
         let name = foundation_i18n::text!(ctx, "Product updates");
-        foundation_ui_runtime::html! { <label for={PRODUCT_UPDATES}>{name}</label> }
+        Label::new("product-updates-label", name).render()
     });
     let locked = settings.case.locked.is_none().then(|| {
         let label = foundation_i18n::text!(ctx, "Locked preference");
         let text = (render.surface() == MountSurface::Web)
-            .then(|| foundation_ui_runtime::html! { <label for="locked-preference">{label.clone()}</label> });
+            .then(|| Label::new("locked-preference-label", label.clone()).render());
         let control =
             Switch::new("locked-preference", label, "host:product_updates").render(SwitchState {
                 checked: true,
@@ -127,19 +130,44 @@ fn screen<const SERVER: bool>(state: &Document, settings: &Settings, render: &Co
             });
         foundation_ui_runtime::html! { <Stack axis="horizontal" align="center" spacing="10">{text}{control}</Stack> }
     });
+    let navigation_title = NavigationTitle::new(
+        "settings-navigation",
+        foundation_i18n::text!(ctx, "Settings"),
+    )
+    .with_utility_classes("explorer-case-heading")
+    .render();
+    let show_catalog = Button::new(
+        "show-catalog",
+        foundation_i18n::text!(ctx, "Back to stories"),
+        typed_action_reference::<Catalog<SERVER>, String>(),
+    )
+    .with_utility_classes("explorer-detail-back")
+    .with_value(state.action_value(""))
+    .render(true);
+    let sheet_title = SheetTitle::new("settings-heading", title)
+        .with_utility_classes("explorer-detail-title")
+        .render();
+    let reset = Button::new(
+        RESET,
+        foundation_i18n::text!(ctx, "Reset example"),
+        typed_action_reference::<Reset<SERVER>, String>(),
+    )
+    .with_utility_classes("explorer-detail-action")
+    .with_value(state.action_value(settings.case.name))
+    .render(true);
     foundation_ui_runtime::html! {
         <Stack id="settings-case" class={shell} lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle class="explorer-case-heading">Settings</NavigationTitle>
+            {navigation_title}
             {crate::stories::explorer::catalog::live::story_control(state, settings.case.name)}
             <Scroll class="explorer-results">
                 <Stack class="explorer-detail" align="start">
-                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
-                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
+                    {show_catalog}
+                    {sheet_title}
                     <Stack class="explorer-detail-sample explorer-case-fields" align="start">
                         <Stack axis="horizontal" align="center" spacing="10">{label}{product}</Stack>
                         {locked}
                         {count(settings, ctx)}
-                        <Button id={RESET} class="explorer-detail-action" value={state.action_value(settings.case.name)} on:tap={Reset::<SERVER>}>Reset example</Button>
+                        {reset}
                     </Stack>
                 </Stack>
             </Scroll>

@@ -73,5 +73,9 @@ path = "tests/image_engine/mod.rs"
 name = "catalog_rules_spec"
 path = "tests/catalog_rules_spec/mod.rs"
 
+[[test]]
+name = "perf_rules"
+path = "tests/perf_rules.rs"
+
 [lints]
 workspace = true

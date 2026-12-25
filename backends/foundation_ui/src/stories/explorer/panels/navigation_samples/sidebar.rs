@@ -114,7 +114,7 @@ pub(super) struct SidebarState {
 impl Default for SidebarState {
     fn default() -> Self {
         Self {
-            route: "home".into(),
+            route: "playground".into(),
             mode: SidebarMode::Compact,
             collapsed: false,
             right: false,
@@ -126,7 +126,7 @@ impl Default for SidebarState {
             options_open: false,
             projects: Vec::new(),
             draft: None,
-            open: ["playground", "research"].into(),
+            open: ["playground"].into(),
             context: None,
         }
     }
@@ -383,17 +383,6 @@ fn build_entries<const SERVER: bool>(state: &SidebarState, detail: bool) -> Vec<
             Some("/explorer-media/map.svg"),
             state.route == "travel",
         ),
-        sidebar_route::<SERVER>("home", "Home", None, state.route == "home"),
-        SidebarEntry::Group(SidebarGroup::new(
-            "sidebar-project",
-            "Research project",
-            vec![sidebar_route::<SERVER>(
-                "notes",
-                "Research notes",
-                None,
-                state.route == "notes",
-            )],
-        )),
     ];
     for (index, label) in state.projects.iter().enumerate() {
         let key = format!("created-{index}");

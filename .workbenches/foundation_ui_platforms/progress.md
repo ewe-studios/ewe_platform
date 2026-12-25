@@ -1,5 +1,16 @@
 # Progress
 
+## Wave 2 Parity, Telemetry, and Continuous Integration Fixes on 25 December 2026 (23:22 +01:00)
+
+This verified batch completes Wave 2 visual parity updates, raw element cleanup, telemetry instrumentation, and Continuous Integration (`CI`) fixes on pull request `#3041`.
+
+- **W2-A high-difference visual parity (`#3014`)**: Update seven high-difference stories across Explorer panels and assets. `63-scrollbar` passes the strict visual gate with Structural Similarity Index Measure (`SSIM`) `0.995` and Pixel Difference Percentage (`DiffPct`) `0.4%`. `60-virtual-list` drops to `23.8%`, `68-data-table` drops to `7.9%`, `107-theme-colors` drops to `7.1%`, `65-sidebar` drops to `8.7%`, and `106-tag` drops to `8.9%`.
+- **W2-B near-miss visual parity**: Update 15 near-miss component stories and regenerate desktop captures under `.workbenches/foundation_ui_platforms/stories/`.
+- **W2-C Explorer raw element migration**: Replace 60 raw elements with shared components across 8 Explorer screens and add `Severity` and `Progress` theme tokens in `backends/foundation_ui/src/stories/explorer/native-theme.json`.
+- **W2-D cross-platform telemetry and rules (`#3003`, `#3039`)**: Add deterministic performance rules in `backends/foundation_inspect/src/perf.rs` and `tests/perf_rules.rs`. Add `tracing` instrumentation, process Central Processing Unit (`CPU`) and memory snapshots, frame timing, and stack-sample capture in `backends/foundation_ui_native/src/desktop/telemetry.rs` and `tests/desktop_telemetry_tests.rs`. Use `MonotonicClock` so `test_check_time_sources.py` passes `10/10`.
+- **W2-E network and WebAssembly (`WASM`) CI fixes**: Separate native feature runs from `js-wasmbindgen` and `js-foundation-wasm` in `ci/packages.toml` for `foundation_http` and `foundation_netio` to prevent `CondVar` spin loops. Omit `ssl-openssl` on Windows runs for `foundation_http` and update `backends/foundation_netio/tests/tcp_and_tls/tls_integration.rs` for multi-feature TLS priority resolution.
+- **W2-F database and browser CI fixes**: Add `separate-features = ["rusqlite"]` under `[packages.foundation_db]` in `ci/packages.toml` and pass `foundation_ci plan`. Add Chromium anti-throttling flags in `backends/foundation_db/integration/browser_turso/tests/host/mod.rs`. Fix synchronization races in `backends/foundation_ui_native/examples/ui_todo/tests/todo_browser_tests.rs` and set Windows `read_timeout` to `5ms` in `backends/foundation_browser/src/jsonrpc/engine.rs`.
+
 ## Wave 0, Wave 1, Font Pipeline, Native Notifications, Sidebar, and Continuous Integration Fixes on 25 December 2026 (22:26 +01:00)
 
 This consolidated batch adds Wave 0 primitives, Wave 1 visual parity updates, font pipeline support, native operating system (`OS`) notifications, sidebar navigation, and Continuous Integration (`CI`) fixes.

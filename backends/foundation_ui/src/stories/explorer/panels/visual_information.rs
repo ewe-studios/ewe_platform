@@ -245,7 +245,7 @@ fn render<const SERVER: bool>(
         "Tag" => tag_examples::render::<SERVER>(state.tag_size, state.tag_menu),
         _ => unreachable!("An active visual panel has a registered renderer"),
     };
-    let reset = (detail && !matches!(key, "Avatar" | "Badge" | "Chart"))
+    let reset = (detail && !matches!(key, "Avatar" | "Badge" | "Chart" | "Tag"))
         .then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
     let id = sample_actions::name(key, "demo");
     foundation_ui_runtime::html! { <Stack id={id} align="start" spacing="8">{sample}{reset}</Stack> }

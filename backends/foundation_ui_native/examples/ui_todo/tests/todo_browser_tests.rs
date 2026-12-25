@@ -216,6 +216,15 @@ fn check_peer_draft(page: &Page<'_>, other: &Page<'_>, add: &foundation_browser:
         .click()
         .unwrap();
     peer_toggle.expect().to_have_count(0).unwrap();
+    // Wait until the primary page confirms the second row and renders its delete button.
+    page.locator("#open-count")
+        .expect()
+        .to_have_text("2 open todos")
+        .unwrap();
+    page.locator(&action_button("host:open_delete_dialog"))
+        .expect()
+        .to_have_count(2)
+        .unwrap();
     let second_id = page.eval(r"Array.from(document.querySelectorAll('.ewe-checklist-row')).find(row => row.querySelector('.ewe-text')?.textContent === 'second todo').querySelector('button[value]').value").unwrap();
     let second_id: ui_todo::TodoId = second_id.as_str().unwrap().parse().unwrap();
     let second_delete = page.locator(&format!(
@@ -661,11 +670,18 @@ fn play_both_games(page: &foundation_browser::Page<'_>) {
             LevelState::Gumball(level) => ("Gumball", level.correct),
             LevelState::Empty => panic!("A playing level has a game"),
         };
-        page.eval(&format!("window.gameTestTime={time}; new Promise(done=>window.gameTestFrame(()=>window.gameTestFrame(done)))")).unwrap();
+        // Wait until the frame loop processes the updated test clock.
+        page.eval(&format!("window.gameTestTime={time};new Promise(done=>{{function wait(){{if(window.lastGameTick==={time})done(true);else window.gameTestFrame(wait);}}wait();}})")).unwrap();
         page.locator(&format!(r#"canvas[aria-label="Mathalley {name}"]"#))
             .expect()
+            .timeout(std::time::Duration::from_secs(15))
             .to_be_visible()
-            .unwrap();
+            .unwrap_or_else(|e| {
+                panic!(
+                    "{e:?}: {:?}",
+                    page.eval("[document.querySelector('#mathalley canvas')?.getAttribute('aria-label'), document.querySelector('#mathalley canvas')?.hidden, document.querySelector('#mathalley [role=status]')?.textContent, window.lastGameTick]")
+                )
+            });
         if name == "Gumball" {
             capture_page(page, "gumball");
         }

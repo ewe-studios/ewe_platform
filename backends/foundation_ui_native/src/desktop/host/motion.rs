@@ -6,6 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use foundation_context::{Clock, MonotonicClock};
 use gpui::{SpringConfig, SpringState};
 
 use super::{DesktopDirection, DesktopNode};
@@ -369,7 +370,7 @@ struct MotionState {
 impl Default for MotionState {
     fn default() -> Self {
         Self {
-            now: Instant::now(),
+            now: MonotonicClock::new().now(),
             reduce_motion: false,
             needs_frame: false,
             has_rendered_frame: false,

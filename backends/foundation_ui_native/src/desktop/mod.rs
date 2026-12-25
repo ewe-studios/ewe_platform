@@ -17,6 +17,8 @@ mod style;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub mod system_notifications;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub mod telemetry;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod text_system;
 mod view;
 

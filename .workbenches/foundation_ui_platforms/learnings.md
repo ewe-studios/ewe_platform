@@ -1,5 +1,14 @@
 # Findings
 
+## Wave 2 Parity, Telemetry, and Continuous Integration Fixes on 25 December 2026 (23:22 +01:00)
+
+- **Separate `rusqlite` feature in `foundation_db`**: Running `--all-features` on `foundation_db` mixes `rusqlite` and `turso` SQLite symbols. Add `separate-features = ["rusqlite"]` under `[packages.foundation_db]` in `ci/packages.toml` so CI tests each backend cleanly.
+- **Avoid `js-wasmbindgen` on native CI profiles**: Enabling `wasm-fetch`, `wasm-bindgen-http`, or `js-foundation-wasm` together with native tests turns `foundation_nostd::CondVar` into a native spin loop. Keep native `runs` and `clippy-runs` separate from WebAssembly (`WASM`) event loop features in `ci/packages.toml`.
+- **Windows OpenSSL and browser JSON-RPC timing**: GitHub Windows runners lack `OPENSSL_DIR` and `vcpkg`, so `foundation_http` `windows-runs` must omit `ssl-openssl`. On Windows, `foundation_browser` `RpcEngineConfig` needs a `5ms` `read_timeout` because the transport drains queued commands between socket reads.
+- **Chromium background timer throttling in `browser_turso`**: Background browser tabs throttle idle cursor timers under default headless flags. Pass `--disable-background-timer-throttling`, `--disable-renderer-backgrounding`, and `--disable-backgrounding-occluded-windows` in `chromium_config`.
+- **UI Todo browser test synchronization (`ui_todo`)**: Wait for both `#open-count` and the updated delete button count before querying the second row, and wait for `window.lastGameTick` to match `window.gameTestTime` before asserting canvas visibility.
+- **Monotonic clock injection in telemetry (`#3003`, `#3039`)**: Use `foundation_context::MonotonicClock` behind an injectable `MetricsClock` trait in `backends/foundation_ui_native/src/desktop/telemetry.rs` so `test_check_time_sources.py` passes `10/10`.
+
 ## Wave 0, Wave 1, Font Pipeline, Native Notifications, Sidebar, and Continuous Integration Fixes on 25 December 2026 (22:26 +01:00)
 
 - **Sidebar theme class merge (`#3040`)**: Separate theme patch files such as `w0-e-sidebar.json` do not load at runtime until merged into `native-theme.json`. Merge patch classes directly into `native-theme.json` and remove the temporary patch directory before verification.

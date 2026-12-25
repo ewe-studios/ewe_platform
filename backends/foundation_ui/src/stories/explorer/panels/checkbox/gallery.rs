@@ -93,7 +93,12 @@ fn section(
 }
 
 fn item<const SERVER: bool>(state: &Selection, id: &'static str, label: Cow<'static, str>) -> Html {
-    let mut checkbox = control::<SERVER>(id, label, state.size).with_utility_classes("kit-checkbox");
+    let classes = if matches!(id, DISABLED_ON | DISABLED_OFF) {
+        "kit-checkbox kit-checkbox-disabled"
+    } else {
+        "kit-checkbox"
+    };
+    let mut checkbox = control::<SERVER>(id, label, state.size).with_utility_classes(classes);
     if id != BARE {
         checkbox = checkbox.with_visible_label();
     }

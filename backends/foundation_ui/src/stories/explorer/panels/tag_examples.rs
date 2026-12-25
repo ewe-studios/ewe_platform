@@ -175,9 +175,9 @@ pub(super) fn render<const SERVER: bool>(size: Size, menu: bool) -> Html {
     let square = section("tag-square", "Square", "", row("square", size));
     let palette = section("tag-colors", "Colors", "", colors(size));
     foundation_ui_runtime::html! {
-        <Stack spacing="12" class="example-block">
+        <Stack spacing="16" class="example-block">
             <Stack class="example-toolbar" axis="horizontal">{size_menu}</Stack>
-            <Stack class="kit-tag-rows" spacing="12">{filled}{outline}{rounded}{square}{palette}</Stack>
+            <Stack class="kit-tag-rows">{filled}{outline}{rounded}{square}{palette}</Stack>
         </Stack>
     }
 }

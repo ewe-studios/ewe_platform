@@ -66,10 +66,12 @@ impl Stars {
 
     fn row<const SERVER: bool>(&self, id: &'static str, label: &'static str, value: usize) -> Html {
         let editable = id != "rating-disabled";
-        let tone = if id == "rating-stars" {
-            "rating-gold"
+        let (tone, outline) = if !editable {
+            ("rating-green-disabled", "rating-outline-disabled")
+        } else if id == "rating-stars" {
+            ("rating-gold", "rating-outline")
         } else {
-            "rating-green"
+            ("rating-green", "rating-outline")
         };
         let side = SIZES[self.size].2;
         let labels = [
@@ -88,7 +90,7 @@ impl Stars {
                 "/explorer-media/star-fill.svg",
                 "/explorer-media/star.svg",
                 tone,
-                "rating-outline",
+                outline,
                 u16::try_from(side).expect("Star side fits u16"),
             );
         if SERVER {
@@ -143,7 +145,7 @@ impl Stars {
         let changes = format!("Rating changes: {}", self.changes);
         foundation_ui_runtime::html! {
             <Stack spacing="12">
-                <Stack class="input-gallery-toolbar" align="end">{size}{choices}</Stack>
+                <Stack class="input-gallery-toolbar rating-toolbar" align="end">{size}{choices}</Stack>
                 <Stack spacing="36">{editable}{disabled}{color}</Stack>
                 <Text id="rating-changes" class="input-gallery-status">{changes}</Text>
             </Stack>

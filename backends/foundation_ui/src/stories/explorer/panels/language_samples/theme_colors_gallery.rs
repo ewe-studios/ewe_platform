@@ -620,7 +620,7 @@ impl Gallery {
             <Stack id="theme-colors-sidebar" class="kit-theme-sidebar" spacing="12">
                 {search_field}
                 <Scroll id="theme-colors-tree-scroll" class="kit-theme-tree-scroll preserve-viewport">
-                    <Stack id="theme-colors-tree" class="kit-theme-tree" spacing="4">
+                    <Stack id="theme-colors-tree" class="kit-theme-tree" spacing="2">
                         {category_rows}
                     </Stack>
                 </Scroll>
@@ -676,14 +676,14 @@ impl Gallery {
                 .map(|entry| render_sidebar_leaf::<SERVER>(act, entry))
                 .collect::<Vec<_>>();
             foundation_ui_runtime::html! {
-                <Stack id={format!("theme-colors-leaves-{}", group.slug)} class="kit-theme-leaves" spacing="4">
+                <Stack id={format!("theme-colors-leaves-{}", group.slug)} class="kit-theme-leaves" spacing="2">
                     {items}
                 </Stack>
             }
         });
 
         foundation_ui_runtime::html! {
-            <Stack id={format!("theme-colors-tree-group-{}", group.slug)} class="kit-theme-tree-group" spacing="4">
+            <Stack id={format!("theme-colors-tree-group-{}", group.slug)} class="kit-theme-tree-group" spacing="2">
                 {cat_btn.render_with_content(cat_face, true)}
                 {ctx_trigger.render(true)}
                 {leaves}

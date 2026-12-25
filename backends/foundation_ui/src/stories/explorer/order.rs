@@ -10,7 +10,7 @@ use std::{borrow::Cow, ops::RangeInclusive};
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_i18n::{NumberError, NumberFormat};
-use crate::components::TextInput;
+use crate::components::{Button, NavigationTitle, SheetTitle, TextInput};
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -162,21 +162,45 @@ fn screen<const SERVER: bool>(document: &Document, order: &Order, view: &Context
     crate::stories::explorer::catalog::sample_class(&mut quantity, "explorer-detail-field");
     let title = order.case.title(ctx);
     let feedback = feedback(order, ctx);
+    let navigation_title = NavigationTitle::new(
+        "order-navigation",
+        foundation_i18n::text!(ctx, "Order form"),
+    )
+    .with_utility_classes("explorer-case-heading")
+    .render();
+    let show_catalog = Button::new(
+        "show-catalog",
+        foundation_i18n::text!(ctx, "Back to stories"),
+        typed_action_reference::<Catalog<SERVER>, String>(),
+    )
+    .with_utility_classes("explorer-detail-back")
+    .with_value(document.action_value(""))
+    .render(true);
+    let sheet_title = SheetTitle::new("order-heading", title)
+        .with_utility_classes("explorer-detail-title")
+        .render();
+    let submit_order = Button::passive(
+        "submit-order",
+        foundation_i18n::text!(ctx, "Submit order"),
+    )
+    .as_submit()
+    .with_utility_classes("explorer-detail-primary")
+    .render(true);
     foundation_ui_runtime::html! {
         <Stack id="order-case" class={shell} lang={document.locale().tag()} dir={document.locale().direction()}>
-            <NavigationTitle class="explorer-case-heading">Order form</NavigationTitle>
+            {navigation_title}
             {crate::stories::explorer::catalog::live::story_control(document, order.case.name)}
             <Scroll class="explorer-results">
                 <Stack id="quantity-form" class="explorer-detail" align="start">
-                    <Button id="show-catalog" class="explorer-detail-back" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
-                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
+                    {show_catalog}
+                    {sheet_title}
                     <Stack class="explorer-detail-sample explorer-case-fields" align="start">
                         <Text class="explorer-detail-label">{customer_label}</Text>
                         {customer}
                         <Text class="explorer-detail-label">{quantity_label}</Text>
                         {quantity}
                         {feedback}
-                        <SubmitButton id="submit-order" class="explorer-detail-primary">Submit order</SubmitButton>
+                        {submit_order}
                     </Stack>
                 </Stack>
             </Scroll>

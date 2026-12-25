@@ -564,7 +564,20 @@ wasm-runs = [
 
 [packages.foundation_http]
 # Run the portable HTTP client fixtures on Windows. Server fixtures require Unix.
-# All features include the server, encrypted transport and HTTP/3 fixtures.
+# Keep native runs separate from `wasm-fetch` and `wasm-bindgen-http`: those
+# features enable `foundation_core/js-wasmbindgen`, which turns
+# `foundation_nostd::CondVar` into a spin loop on native targets.
+# Windows omits `ssl-openssl` because Windows runners have no `OPENSSL_DIR` or `vcpkg`.
+runs = [
+  "--no-default-features --features multi,netio-defaults,ssl,ssl-rustls,ssl-rustls-ring,ssl-rustls-awsrc,ssl-openssl,ssl-native-tls,quic,wasm,wasm-test",
+]
+clippy-runs = [
+  "--no-default-features --features multi,netio-defaults,ssl,ssl-rustls,ssl-rustls-ring,ssl-rustls-awsrc,ssl-openssl,ssl-native-tls,quic,wasm,wasm-test",
+  "--no-default-features --features wasm-bindgen-http,wasm-test",
+]
+windows-runs = [
+  "--no-default-features --features multi,netio-defaults,ssl,ssl-rustls,ssl-rustls-ring,ssl-rustls-awsrc,ssl-native-tls,quic,wasm,wasm-test",
+]
 clippy-deny-warnings = true
 wasm = "enforce"
 wasm-runs = ["--no-default-features --features wasm"]
@@ -575,6 +588,8 @@ wasm = "enforce"
 
 [packages.foundation_db]
 # Test the storage providers and fault injection helpers together.
+# Keep `rusqlite` separate because its native SQLite symbol set conflicts with `turso`/`libsql`.
+separate-features = ["rusqlite"]
 clippy-deny-warnings = true
 wasm = "enforce"
 # Plain wasm (no JS host), with the Cloudflare bindings
@@ -603,8 +618,17 @@ wasm = "enforce"
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #521: socket timeouts and DNS block a worker (os error 10060 and 10053). Remove this opt-out when the issue is fixed."
-# The two JavaScript event loops cannot run together.
-separate-features = ["js-foundation-wasm"]
+# Keep native runs separate from `wasm-fetch`, `cloudflare`, and
+# `js-foundation-wasm`: `wasm-fetch` enables `foundation_core/js-wasmbindgen`,
+# which turns `foundation_nostd::CondVar` into a spin loop on native targets.
+runs = [
+  "--no-default-features --features alloc,brotli,compression,debug_block,debug_trace,default,deflate,gzip,log_debug,log_errors,log_info,log_warnings,multi,nightly,quic,socks5,ssl,ssl-native-tls,ssl-openssl,ssl-provider-awsrc,ssl-provider-ring,ssl-rustls,ssl-rustls-awsrc,ssl-rustls-ring,standard,std,trace_block,wire-native",
+]
+clippy-runs = [
+  "--no-default-features --features alloc,brotli,compression,debug_block,debug_trace,default,deflate,gzip,log_debug,log_errors,log_info,log_warnings,multi,nightly,quic,socks5,ssl,ssl-native-tls,ssl-openssl,ssl-provider-awsrc,ssl-provider-ring,ssl-rustls,ssl-rustls-awsrc,ssl-rustls-ring,standard,std,trace_block,wire-native",
+  "--no-default-features --features wasm-fetch",
+  "--no-default-features --features js-foundation-wasm",
+]
 wasm = "enforce"
 clippy-deny-warnings = true
 # The default feature set (which includes `multi`) plus the wasm-only minimal
