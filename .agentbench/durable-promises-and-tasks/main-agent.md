@@ -123,3 +123,7 @@ Reviewed auth-researcher report. Sharing findings with owner to confirm placing 
 ## 29 · active
 
 Recorded approved research note 01-architecture-and-dependencies.md with owner approval metadata and content-sha256, updated STORY.md Rust runtime to Valtron, and updated progress.md. Presenting full recorded research note for owner review before drafting data model plan.
+
+## 30 · active
+
+Fixed Evidence items 2 and 3 and Decision 2 in 01-architecture-and-dependencies.md (single-crate blake3 directly in foundation_compact/Cargo.toml, aligned crypto layering evidence with the 4-layer stack) and updated content-sha256.

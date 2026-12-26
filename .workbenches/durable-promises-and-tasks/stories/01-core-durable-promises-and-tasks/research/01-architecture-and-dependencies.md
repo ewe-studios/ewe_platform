@@ -3,7 +3,7 @@ approved: true
 approved-by: user
 approval-quote: "I approve, represent the research again for my review"
 session-id: fb931ef1-57b6-416f-8100-af0336c25f31
-content-sha256: 913c098bbb08cc4fbd8a174df0a3f37486fbdca88e3dbe167c7069755a6b9254
+content-sha256: 78068dd4b4ed30e55a15c77beca900a2434957f40412959bff4fdfd5bdfeda78
 ---
 
 # Research: Architecture, dependencies, and boundaries for Story 1 Feature 01
@@ -29,19 +29,18 @@ How should `foundation_core` structure the durable promise and task lifecycle (`
 2. **`foundation_compact` UUID and hashing (`backends/foundation_compact/`)**:
    - `src/uuid.rs` wraps `uuid 1.20.0` (`default-features = false`, no `getrandom`), exposing `uuid::Builder::from_custom_bytes` for deterministic universally unique identifier (UUID) v8 without new `uuid` features.
    - `src/hash.rs` holds non-cryptographic `foldhash` only; `Cargo.toml` already uses optional `crypto-*` features (`crypto-chacha`).
-   - Root `Cargo.toml:238` declares `sha2 = "0.11.1"`, and `Cargo.lock:1704` already resolves `blake3 1.8.5`.
+   - `Cargo.lock:1704` already resolves `blake3 1.8.5` and root `Cargo.toml:238` declares `sha2 = "0.11.1"`; single-crate dependencies stay directly in `foundation_compact/Cargo.toml` (moving shared ones after the `foundation_crypto` refactor if only one crate uses them).
    - `ci/packages.toml:458-464` enforces `--all-features` tests on Linux, macOS, and Windows, plus two WebAssembly builds (`std,wasm-bindgen` and `std,host-abi`).
-3. **Auth and dependency graph (`backends/foundation_auth/`, `foundation_ai_agentrpc/`, `foundation_sandbox/`)**:
-   - `foundation_auth` defines concrete `SigningKey`, `VerifyingKey`, `ClientPublicKey`, and server `ClientAuth`, with no generic byte-signing or signature-verifier trait.
-   - `foundation_auth/Cargo.toml:14` depends on `foundation_core`, so `foundation_core` cannot depend on `foundation_auth` without creating a Cargo cycle.
-   - `foundation_compact` sits at the bottom of the dependency graph with zero dependency on `foundation_context`, `foundation_core`, or `foundation_auth`.
+3. **Crypto and auth layering (`backends/foundation_compact/`, `foundation_core/`, `foundation_auth/`)**:
+   - Currently, `foundation_auth` holds concrete keys (`SigningKey`, `VerifyingKey`, `ClientPublicKey`) and depends on `foundation_core`, with no shared byte-signing or verifier trait yet.
+   - `foundation_compact` sits below `foundation_core`, so placing crypto and hasher traits in `foundation_compact` lets `foundation_core` use them now and lets a future `foundation_crypto` crate (above `foundation_compact` and `foundation_core`) absorb all concrete crypto implementations (including keys and JWT) for `foundation_auth` and other crates.
 4. **Testing crates**:
    - Root `Cargo.toml:108` declares `ewe_specs = "0.5.0"`; `foundation_core` already uses `derive_more = "2.0"` and `proptest = "1.12"`.
 
 ## Settled decisions
 
 1. **Runtime and module layout**: Use **Valtron** (`#[valtron_test]`). Place runtime-neutral core types and traits in `backends/foundation_core/src/durable/promises/shared/` (under `std`, guarded by an architecture test), and build the Valtron layer outside `shared` under `#[cfg(feature = "valtron")]`.
-2. **Deterministic identifiers and hashing**: Add optional `crypto-blake3` (`blake3 1.8.5`, `default-features = false`), `crypto-sha2` (`sha2 0.11.1`, `default-features = false`), and deterministic BLAKE3-seeded `UuidV8` to `foundation_compact` as a prerequisite task. `foundation_core` uses BLAKE3 for `data_hash` and BLAKE3-seeded `UuidV8` for promise and task identifiers (IDs).
+2. **Deterministic identifiers and hashing**: Add optional `crypto-blake3` (`blake3 = "1.8.5"`, `default-features = false`, declared directly in `foundation_compact/Cargo.toml`), `crypto-sha2` (`sha2`, `default-features = false`), and deterministic BLAKE3-seeded `UuidV8` to `foundation_compact` as a prerequisite task. `foundation_core` uses BLAKE3 for `data_hash` and BLAKE3-seeded `UuidV8` for promise and task identifiers (IDs).
 3. **Crypto and signer 4-layer stack**:
    - `foundation_compact` holds the lightweight crypto and hasher traits (`ActorSigner`, `SignatureVerifier`, hasher trait, seeded `UuidV8`) plus optional `crypto-blake3` and `crypto-sha2` for `foundation_core`.
    - `foundation_core` consumes those `foundation_compact` traits and defines only what is specific to `foundation_core`.
