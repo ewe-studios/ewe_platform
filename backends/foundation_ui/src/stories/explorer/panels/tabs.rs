@@ -377,6 +377,14 @@ impl Row {
                 if !enabled {
                     super::sample_actions::add_classes(&mut rendered, "kit-tab-disabled");
                 }
+                if state.size == TabSize::Medium {
+                    let extra = match self.name {
+                        "underline" => "kit-tabs-gallery-tab kit-tabs-gallery-underline",
+                        "standard" => "kit-tabs-gallery-tab kit-tabs-gallery-standard",
+                        _ => "kit-tabs-gallery-tab",
+                    };
+                    super::sample_actions::add_classes(&mut rendered, extra);
+                }
                 rendered
             })
             .collect::<Vec<_>>();
@@ -386,6 +394,7 @@ impl Row {
             TAB_SCROLL_CLASS
         };
         let spacing = match self.name {
+            "underline" => "16",
             "pill" | "outline" => "12",
             "segmented" | "dynamic" | "fill" => "2",
             _ => "0",

@@ -1,9 +1,26 @@
 //! Keep the menu, current choice and reports in one gallery state.
-use super::super::inputs::section;
 use super::{
     change_action, countries::COUNTRIES, input_error, replace_sample_target, ActionResult, Context,
     Document, Html, Interaction, Site,
 };
+
+fn select_section(prefix: &str, title: &str, description: &str, body: Html) -> Html {
+    let heading = format!("{prefix}-heading");
+    let frame = format!("{prefix}-frame");
+    let title = title.to_owned();
+    let caption = (!description.is_empty()).then(|| {
+        let id = format!("{prefix}-description");
+        let text = description.to_owned();
+        foundation_ui_runtime::html! {<Text id={id} class="select-description">{text}</Text>}
+    });
+    foundation_ui_runtime::html! {
+       <Stack spacing="0">
+          <Text id={heading} class="select-title">{title}</Text>
+          {caption}
+          <Stack id={frame} class="select-frame" align="center">{body}</Stack>
+       </Stack>
+    }
+}
 use crate::components::menus::{
     Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement,
 };
@@ -165,10 +182,10 @@ fn command<const SERVER: bool>(
     enabled: bool,
 ) -> Html {
     let class = match name {
-        "select-size" => "input-gallery-size",
-        "select-options" => "input-gallery-size input-gallery-options",
+        "select-size" => "select-size-btn",
+        "select-options" => "select-size-btn select-options-btn",
         "select-send" => "input-gallery-send",
-        _ => "input-gallery-choice",
+        _ => "select-choice",
     };
     trigger_button::<SERVER>(name, label, class).render(enabled)
 }
@@ -296,8 +313,8 @@ impl Gallery {
         let mut select = build_select::<SERVER>(index, self.size, self.native_mode);
         if index != 7 && self.states[index].selected().is_none() {
             select = select.with_trigger_classes(
-                "input-gallery-choice input-gallery-placeholder",
-                "input-gallery-choice input-gallery-muted",
+                "select-choice select-choice-placeholder",
+                "select-choice select-choice-muted",
             );
         }
         let control = select.render(&self.states[index], self.enabled(index));
@@ -324,7 +341,7 @@ impl Gallery {
             }
             _ => control,
         };
-        section(prefix, title, caption, body)
+        select_section(prefix, title, caption, body)
     }
 
     fn reports(&self) -> Html {
@@ -341,7 +358,7 @@ impl Gallery {
                 <Text id="select-other-text">{"This is other text."}</Text>
             </Stack>
         };
-        section(
+        select_section(
             "select-values",
             "Values",
             "Read selected values from state.",
@@ -353,7 +370,7 @@ impl Gallery {
         let size_trigger = trigger_button::<SERVER>(
             "select-size",
             format!("Size: {}", self.size.label()),
-            "input-gallery-size",
+            "select-size-btn",
         );
         let size_entries = SIZES
             .map(|(id, option)| {
@@ -383,7 +400,7 @@ impl Gallery {
         let options_trigger = trigger_button::<SERVER>(
             "select-options",
             "Options",
-            "input-gallery-size input-gallery-options",
+            "select-size-btn select-options-btn",
         );
         let mut disabled_cmd = MenuCommand::checkbox(
             "select-disabled",

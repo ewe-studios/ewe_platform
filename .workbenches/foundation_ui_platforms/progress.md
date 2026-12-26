@@ -1,5 +1,15 @@
 # Progress
 
+## Wave 7 Visual Parity and Golden Audit on 26 December 2026 (04:38 +01:00)
+
+This verified batch completes Wave 7 visual parity updates across the native host, Component Explorer (`Explorer`) panels, and `golden-audit-wave7.md` on pull request `#3041`.
+
+- **Style shorthand specificity (`backends/foundation_ui_native/src/desktop/style.rs`)**: `property_specificity` orders style properties from shorthand (`padding`, `margin`, `border-width`, `border-radius`) through responsive and axis rules to directional overrides.
+- **Unfiltered capture run (`golden-audit-wave7.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **Strict Light and Dark visual passes (`22 / 83`, `1 / 12`)**: Strict Light passes increase by `3` to `22 / 83` with zero strict-pass regressions. `12-rating` passes at `0.6%` Pixel Difference Percentage (`DiffPct`) and `0.997` Structural Similarity Index Measure (`SSIM`). `62-reveal-tab-focus` passes at `0.6%` `DiffPct` and `0.996` `SSIM`. `87-sheet` passes below `1.00%` `DiffPct` and at `0.992` `SSIM`. `79-dialog` Dark stays passing at `0.9%` `DiffPct` and `0.993` `SSIM` (`1 / 12`).
+- **Major difference reductions**: Dark `82-message` drops from `6.6%` to `1.4%` `DiffPct` at `0.993` `SSIM`. Light `52-accordion` drops from `7.3%` to `2.3%` and `15-select` drops from `4.8%` to `1.2%`. Light `86-progress` drops from `4.4%` to `1.9%` and `05-toggle` drops from `3.5%` to `1.2%`.
+- **Crate verification**: `foundation_ui` and `foundation_ui_native` pass `100%` of tests, strict Clippy with zero warnings, and `#![no_std]` checks.
+
 ## Wave 6 Visual Parity and Golden Audit on 26 December 2026 (04:00 +01:00)
 
 This verified batch completes Wave 6 visual parity updates across Component Explorer (`Explorer`) panels, the native host, and `golden-audit-wave6.md` on pull request `#3041`.

@@ -257,7 +257,7 @@ impl Gallery {
         };
 
         foundation_ui_runtime::html! {
-            <Stack id="grid-layout-demo" class="kit-grid-page" spacing="24">
+            <Stack id="grid-layout-demo" class="kit-grid-page" spacing="48">
                 {dashboard}
                 {drag_handle}
             </Stack>
@@ -326,9 +326,9 @@ fn render_dashboard_card(prefix: &str, copy: &CardCopy) -> Html {
     let value_id = format!("{prefix}{}-value", copy.id);
     let detail_id = format!("{prefix}{}-detail", copy.id);
     foundation_ui_runtime::html! {
-        <Stack class="kit-grid-card" spacing="8">
+        <Stack class="kit-grid-card" spacing="16">
             <Text id={title_id} class="kit-grid-card-title">{copy.title}</Text>
-            <Stack spacing="4">
+            <Stack spacing="8">
                 <Text id={value_id} class="kit-grid-card-value">{copy.value}</Text>
                 <Text id={detail_id} class="kit-grid-card-detail">{copy.detail}</Text>
             </Stack>

@@ -1,7 +1,24 @@
 //! Share the default score with the color sample. The disabled score stays fixed.
-use super::super::inputs::section;
 use super::{action, Button, Html, Rating};
 use crate::components::Radio;
+
+fn rating_section(prefix: &str, title: &str, description: &str, body: Html) -> Html {
+    let heading = format!("{prefix}-title");
+    let frame = format!("{prefix}-frame");
+    let title = title.to_owned();
+    let caption = (!description.is_empty()).then(|| {
+        let id = format!("{prefix}-description");
+        let text = description.to_owned();
+        foundation_ui_runtime::html! {<Text id={id} class="rating-description">{text}</Text>}
+    });
+    foundation_ui_runtime::html! {
+       <Stack spacing="0">
+          <Text id={heading} class="rating-title">{title}</Text>
+          {caption}
+          <Stack id={frame} class="rating-frame" align="center">{body}</Stack>
+       </Stack>
+    }
+}
 
 const SIZES: [(&str, &str, usize); 4] = [
     ("rating-size-extra-small", "XSmall", 12),
@@ -122,21 +139,21 @@ impl Stars {
             action::<SERVER>(),
         )
         .with_value("rating-size")
-        .with_utility_classes("input-gallery-size")
+        .with_utility_classes("rating-size-btn")
         .render(true);
-        let editable = section(
+        let editable = rating_section(
             "rating-stars",
             "Default",
             "Select a value directly from the rating.",
             self.row::<SERVER>("rating-stars", "Default", self.default),
         );
-        let disabled = section(
+        let disabled = rating_section(
             "rating-disabled",
             "Disabled",
             "",
             self.row::<SERVER>("rating-disabled", "Disabled", 2),
         );
-        let color = section(
+        let color = rating_section(
             "rating-green",
             "Color",
             "",

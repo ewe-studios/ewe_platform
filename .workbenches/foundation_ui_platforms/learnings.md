@@ -1,5 +1,11 @@
 # Findings
 
+## Wave 7 Visual Parity and Golden Audit on 26 December 2026 (04:38 +01:00)
+
+- **Shorthand specificity ordering in `desktop/style.rs`**: Unsorted map iteration in `apply` lets shorthand `padding`, `margin`, `border-width`, and `border-radius` overwrite axis and directional overrides. Sorting properties by `property_specificity` (`0` base, `1` responsive, `2` axis, `3` directional) keeps specific overrides active.
+- **Panel-specific theme classes isolate fixes**: Using dedicated classes such as `sheet-options-trigger` and `popover-default-body` instead of shared classes prevents regressions on `12-rating`. `12-rating` recovers from `2.5%` to `0.6%` Pixel Difference Percentage (`DiffPct`) and `0.997` Structural Similarity Index Measure (`SSIM`).
+- **Remaining theme regressions after Wave 7 (`golden-audit-wave7.md`)**: Shared class edits in `native-theme.json` raise `DiffPct` on `107-theme-colors` (`+12.0` Percentage Points (`pp`)), `106-tag` (`+2.4 pp`), `60-virtual-list` (`+1.1 pp`), and `85-popover` (`+0.7 pp`). Isolate those classes in the next wave.
+
 ## Wave 6 Visual Parity and Golden Audit on 26 December 2026 (04:00 +01:00)
 
 - **Shared class regressions**: Edits to shared classes (`kit-alert-trigger`, `input-gallery-*`, and `accordion-*`) cause regressions across unrelated stories. `12-rating` increases from `0.6%` to `2.5%` Pixel Difference Percentage (`DiffPct`). `15-select`, `52-accordion`, `57-group-box`, and `102-chart` also regress. Wave 7 isolates those changes with panel-specific classes in `native-theme.json`.

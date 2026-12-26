@@ -236,6 +236,35 @@ fn selected_fill(node: &DesktopNode, dark: bool) -> Option<Rgba> {
     })
 }
 
+/// Order shorthand properties before axis and directional overrides.
+fn property_specificity(property: &str) -> u8 {
+    match property {
+        "padding-narrow" | "font-size-narrow" | "width-wide" | "min-width-wide" => 1,
+        "padding-horizontal"
+        | "padding-vertical"
+        | "margin-horizontal"
+        | "margin-vertical"
+        | "border-radius-top"
+        | "border-radius-bottom"
+        | "border-radius-left"
+        | "border-radius-right" => 2,
+        "padding-top"
+        | "padding-right"
+        | "padding-bottom"
+        | "padding-left"
+        | "margin-top"
+        | "margin-right"
+        | "margin-bottom"
+        | "margin-left"
+        | "border-top-width"
+        | "border-right-width"
+        | "border-bottom-width"
+        | "border-left-width"
+        | "top-rule-width" => 3,
+        _ => 0,
+    }
+}
+
 pub(super) fn apply<E: Styled>(
     element: E,
     node: &DesktopNode,
@@ -245,7 +274,12 @@ pub(super) fn apply<E: Styled>(
     let mut element = apply_dimensions(element, node);
 
     for class in node.classes().split_whitespace() {
-        for (property, values) in utilities.get(class).into_iter().flatten() {
+        let Some(properties) = utilities.get(class) else {
+            continue;
+        };
+        let mut ordered: Vec<_> = properties.iter().collect();
+        ordered.sort_by_key(|(property, _)| property_specificity(property.as_str()));
+        for (property, values) in ordered {
             let value = values[usize::from(viewport.dark)].as_str();
             let property = property.as_str();
             element = match property {

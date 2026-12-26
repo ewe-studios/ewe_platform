@@ -376,7 +376,7 @@ impl Gallery {
             action::<SERVER>(),
         )
         .with_value("date-picker-size")
-        .with_utility_classes("kit-alert-trigger");
+        .with_utility_classes("dp-size-trigger");
         if SERVER {
             size_trigger = size_trigger.with_action_state();
         }

@@ -261,8 +261,13 @@ fn days(
         .into_iter()
         .map(|month| month_grid(ctx, example, month, &control))
         .collect::<Vec<_>>();
+    let grid_spacing = if matches!(example, CalendarExample::Multiple) {
+        "15"
+    } else {
+        "16"
+    };
     foundation_ui_runtime::html! {
-        <Stack class="kit-calendar-grids" axis="horizontal" spacing="16" align="center">{grids}</Stack>
+        <Stack class="kit-calendar-grids" axis="horizontal" spacing={grid_spacing} align="center">{grids}</Stack>
     }
 }
 

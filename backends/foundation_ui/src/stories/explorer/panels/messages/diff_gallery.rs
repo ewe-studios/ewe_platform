@@ -484,9 +484,9 @@ impl Gallery {
         )
         .with_selected(!self.doc.split)
         .with_utility_classes(if self.doc.split {
-            "toolbar-picker-trigger toolbar-item-small joined-left selected-face"
+            "toolbar-picker-trigger toolbar-item-small kit-diff-mode-btn joined-left selected-face"
         } else {
-            "toolbar-picker-trigger toolbar-item-small joined-left selected-face color-fill-f5f5f5FF-262626FF"
+            "toolbar-picker-trigger toolbar-item-small kit-diff-mode-btn joined-left selected-face color-fill-f5f5f5FF-262626FF"
         })
         .render(true);
 
@@ -497,9 +497,9 @@ impl Gallery {
         )
         .with_selected(self.doc.split)
         .with_utility_classes(if self.doc.split {
-            "toolbar-picker-trigger toolbar-item-small joined-right selected-face color-fill-f5f5f5FF-262626FF"
+            "toolbar-picker-trigger toolbar-item-small kit-diff-mode-btn joined-right selected-face color-fill-f5f5f5FF-262626FF"
         } else {
-            "toolbar-picker-trigger toolbar-item-small joined-right selected-face"
+            "toolbar-picker-trigger toolbar-item-small kit-diff-mode-btn joined-right selected-face"
         })
         .render(true);
 
@@ -1652,7 +1652,7 @@ impl Gallery {
                     }
                 });
                 let mut card = foundation_ui_runtime::html! {
-                    <Stack id={format!("diff-review-{idx}")} class="diff-review-card" padding="10" spacing="6" width="100%">
+                    <Stack id={format!("diff-review-{idx}")} class="diff-review-card" padding="12" spacing="14" width="100%">
                         <Stack axis="horizontal" align="center" spacing="8" width="100%">
                             <Text id={format!("diff-review-{idx}-author")} class="co-heading">{ "Alex" }</Text>
                             <Text id={format!("diff-review-{idx}-status")} class="kit-menu-muted kit-menu-small">{status_label}</Text>
@@ -1664,7 +1664,7 @@ impl Gallery {
                     </Stack>
                 };
                 if !note.resolved {
-                    card.attributes.push(("height".into(), "78".into()));
+                    card.attributes.push(("height".into(), "80".into()));
                 }
                 card
             })

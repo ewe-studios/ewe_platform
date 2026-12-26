@@ -298,7 +298,7 @@ impl Examples {
             "sheet-options",
             "options",
             "Options",
-            "kit-alert-trigger",
+            "sheet-options-trigger",
         );
         let menu = self.options.open.then(|| {
             let entries = vec![

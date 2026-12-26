@@ -667,12 +667,12 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
         "Variants",
         "Ghost and outline treatments for different surfaces.",
         foundation_ui_runtime::html! {
-            <Stack align="center" spacing="16">
-                <Stack align="center" spacing="8">
+            <Stack align="center" spacing="18">
+                <Stack align="center" spacing="10">
                     <Text class="kit-toggle-subheading">{"Ghost"}</Text>
                     <Stack axis="horizontal" spacing="4" a11y_label="Ghost">{ghost}</Stack>
                 </Stack>
-                <Stack align="center" spacing="8">
+                <Stack align="center" spacing="10">
                     <Text class="kit-toggle-subheading">{"Outline"}</Text>
                     <Stack axis="horizontal" spacing="4" a11y_label="Outline">{outline}</Stack>
                 </Stack>

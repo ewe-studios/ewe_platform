@@ -572,7 +572,7 @@ impl Gallery {
 fn render_sections<const SERVER: bool>() -> Vec<Html> {
     let type_buttons = |prefix: &'static str| {
         foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" spacing="14">
+            <Stack axis="horizontal" align="center" spacing="16">
                 {cmd_btn::<SERVER>(&format!("{prefix}-info"), "Info", "notif-type-info")}
                 {cmd_btn::<SERVER>(&format!("{prefix}-success"), "Success", "notif-type-success")}
                 {cmd_btn::<SERVER>(&format!("{prefix}-warning"), "Warning", "notif-type-warning")}

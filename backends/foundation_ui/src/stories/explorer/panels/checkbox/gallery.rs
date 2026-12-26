@@ -54,7 +54,7 @@ fn toolbar<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> Html {
         })
         .collect();
     let button = Button::new(MENU, caption, action::<SERVER>())
-        .with_utility_classes("kit-alert-trigger avatar-size-trigger");
+        .with_utility_classes("checkbox-size-trigger");
     let button = if SERVER {
         button.with_action_state()
     } else {
@@ -94,9 +94,9 @@ fn section(
 
 fn item<const SERVER: bool>(state: &Selection, id: &'static str, label: Cow<'static, str>) -> Html {
     let classes = if matches!(id, DISABLED_ON | DISABLED_OFF) {
-        "kit-checkbox kit-checkbox-disabled"
+        "kit-checkbox checkbox-gallery-item kit-checkbox-disabled"
     } else {
-        "kit-checkbox"
+        "kit-checkbox checkbox-gallery-item"
     };
     let mut checkbox = control::<SERVER>(id, label, state.size).with_utility_classes(classes);
     if id != BARE {

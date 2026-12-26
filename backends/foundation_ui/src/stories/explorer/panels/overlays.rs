@@ -634,6 +634,9 @@ mod popover_examples {
             ("id".into(), "popover-content".into()),
             ("spacing".into(), "6".into()),
         ];
+        if trigger == "popover-default" {
+            content_attrs.push(("class".into(), "popover-default-body".into()));
+        }
         if let Some(width) = width {
             content_attrs.push(("width".into(), width.into()));
         }
@@ -1209,7 +1212,7 @@ fn progress_gallery<const SERVER: bool>(state: &State) -> Html {
         "About 1 min left"
     };
     let upload_card = foundation_ui_runtime::html! {
-        <Stack id="progress-upload-card" class="kit-progress-upload-card" spacing="12">
+        <Stack id="progress-upload-card" class="kit-progress-upload-card" spacing="16">
             <Stack axis="horizontal" align="center" class="kit-progress-between">
                 <Text id="progress-upload" class="kit-progress-card-title">{"Uploading design-assets.zip"}</Text>
                 <Text id="progress-upload-value" class="kit-progress-value">{percent_label.clone()}</Text>
