@@ -8238,6 +8238,7 @@ dependencies = [
 name = "foundation_theme"
 version = "0.0.6"
 dependencies = [
+ "criterion 0.5.1",
  "phf 0.14.0",
  "serde_json",
 ]
@@ -8288,6 +8289,7 @@ dependencies = [
  "atspi",
  "blocking",
  "chrono",
+ "criterion 0.5.1",
  "ewe_mobile_ios",
  "foundation_browser",
  "foundation_compact",
@@ -8404,6 +8406,7 @@ dependencies = [
  "base64 0.22.1",
  "blocking",
  "clap",
+ "criterion 0.5.1",
  "derive_more",
  "ewe_specs",
  "foundation_browser",

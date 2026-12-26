@@ -109,6 +109,7 @@ foundation_resources = { workspace = true, optional = true }
 
 [dev-dependencies]
 base64.workspace = true
+criterion = { workspace = true }
 foundation_testing.workspace = true
 ewe_specs = { workspace = true }
 foundation_browser.workspace = true
@@ -226,3 +227,8 @@ required-features = ["inspection-driver"]
 [[test]]
 name = "validation_binary"
 path = "tests/validation_binary.rs"
+
+[[bench]]
+name = "desktop_render"
+harness = false
+required-features = ["desktop-headless-tests"]

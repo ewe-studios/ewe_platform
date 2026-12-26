@@ -1,7 +1,7 @@
 //! Capture text, final paint and layout from the same frame.
 use super::{Desktop, HeadlessDesktop};
 use crate::color_picker::protocol::{BoxReading, Field, Page, Popup, Section, Swatch};
-use gpui::{px, Quad};
+use gpui::{Quad, px};
 use num_traits::ToPrimitive;
 struct Paint<'a> {
     host: &'a mut HeadlessDesktop,
@@ -18,6 +18,12 @@ fn id(part: &str) -> String {
 fn radii(q: &Quad, scale: f32) -> [f32; 4] {
     let r = &q.corner_radii;
     [r.top_left, r.top_right, r.bottom_left, r.bottom_right].map(|v| v.0 / scale)
+}
+fn is_border_strip(q: &Quad, bounds: gpui::Bounds<gpui::ScaledPixels>, scale: f32) -> bool {
+    let mask = q.content_mask.bounds;
+    let edge = gpui::ScaledPixels(scale * 2.0);
+    (mask.size.width <= edge && mask.size.width < bounds.size.width)
+        || (mask.size.height <= edge && mask.size.height < bounds.size.height)
 }
 impl Paint<'_> {
     fn shown(&self, part: &str) -> bool {
@@ -48,16 +54,19 @@ impl Paint<'_> {
             ..BoxReading::default()
         };
         for q in self.quads.iter().filter(|q| q.bounds == bounds) {
-            if let Some(color) = q.background.as_solid().filter(|c| c.a > 0.) {
-                let color: gpui::Rgba = color.into();
-                let [r, g, b, a] = [color.r, color.g, color.b, color.a]
-                    .map(|v| (v * 255.).round().to_u8().expect("Read channel"));
-                item.color = Some(if a == 255 {
-                    format!("#{r:02X}{g:02X}{b:02X}")
-                } else {
-                    format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
-                });
-                item.radii = radii(q, self.scale);
+            // Skip border strip quads clipped to a thin edge smaller than the box interior.
+            if !is_border_strip(q, bounds, self.scale) {
+                if let Some(color) = q.background.as_solid().filter(|c| c.a > 0.) {
+                    let color: gpui::Rgba = color.into();
+                    let [r, g, b, a] = [color.r, color.g, color.b, color.a]
+                        .map(|v| (v * 255.).round().to_u8().expect("Read channel"));
+                    item.color = Some(if a == 255 {
+                        format!("#{r:02X}{g:02X}{b:02X}")
+                    } else {
+                        format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
+                    });
+                    item.radii = radii(q, self.scale);
+                }
             }
             let w = &q.border_widths;
             if q.border_color.a > 0.

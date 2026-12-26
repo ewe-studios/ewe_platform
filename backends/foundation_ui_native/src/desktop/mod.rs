@@ -13,7 +13,7 @@ mod responsive_tabs;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod stream;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-mod style;
+pub mod style;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub mod system_notifications;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
@@ -24,10 +24,10 @@ mod view;
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use host::{
-    point, px, run_action, run_combined_action, run_frame, run_index, run_live_remote_action,
-    run_remote_action, run_remote_action_with_streams, run_remote_view, size, Bounds,
-    GeneratedTheme, LaunchAssets, LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute,
-    RemoteRegion, TitlebarOptions, WindowBounds, WindowOptions,
+    Bounds, GeneratedTheme, LaunchAssets, LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute,
+    RemoteRegion, TitlebarOptions, WindowBounds, WindowOptions, point, px, run_action,
+    run_combined_action, run_frame, run_index, run_live_remote_action, run_remote_action,
+    run_remote_action_with_streams, run_remote_view, size,
 };
 
 #[cfg(all(
@@ -51,16 +51,16 @@ pub use stream::DesktopStreams;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use system_notifications::{
     NotificationAuthorization, NotificationDeliveryOutcome, PlatformNotificationBackend,
-    RecordingNotificationBackend, SystemNotificationBackend, SystemNotificationConfig,
-    SystemNotificationController, SystemNotificationError, SystemNotificationRequest,
-    SYSTEM_NOTIFICATION_BODY_CLASS, SYSTEM_NOTIFICATION_REQUEST_CLASS,
-    SYSTEM_NOTIFICATION_TITLE_CLASS,
+    RecordingNotificationBackend, SYSTEM_NOTIFICATION_BODY_CLASS,
+    SYSTEM_NOTIFICATION_REQUEST_CLASS, SYSTEM_NOTIFICATION_TITLE_CLASS, SystemNotificationBackend,
+    SystemNotificationConfig, SystemNotificationController, SystemNotificationError,
+    SystemNotificationRequest,
 };
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use text_system::{
-    desktop_application, desktop_platform_with_text_system, FoundationTextSystem,
-    FoundationTextSystemConfig, TextSystemPlatform,
+    FoundationTextSystem, FoundationTextSystemConfig, TextSystemPlatform, desktop_application,
+    desktop_platform_with_text_system,
 };
 
 use derive_more::{Display, Error};

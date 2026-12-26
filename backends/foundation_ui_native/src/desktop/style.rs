@@ -14,14 +14,25 @@ const MEDIUM_WIDTH: f32 = 704.0;
 const WIDE_WIDTH: f32 = 1120.0;
 const LARGE_WIDTH: f32 = 1568.0;
 
+/// Viewport dimensions and appearance mode for style resolution.
 #[derive(Clone, Copy)]
-pub(super) struct Viewport {
+pub struct Viewport {
     pub(super) width: f32,
     pub(super) height: f32,
     pub(super) dark: bool,
 }
 
 impl Viewport {
+    /// Create a viewport with width, height, and dark appearance flag.
+    #[must_use]
+    pub const fn new(width: f32, height: f32, dark: bool) -> Self {
+        Self {
+            width,
+            height,
+            dark,
+        }
+    }
+
     pub(super) const fn eval_context(self) -> ThemeEvalContext {
         ThemeEvalContext {
             dark: self.dark,
@@ -101,7 +112,8 @@ pub(super) fn format_color(value: &StyleValue) -> Option<String> {
 }
 
 /// Look up a typed color property on `node`.
-pub(super) fn color(
+#[must_use]
+pub fn color(
     node: &DesktopNode,
     theme: &CompiledNativeTheme,
     key: KnownProp,
@@ -111,7 +123,8 @@ pub(super) fn color(
 }
 
 /// Look up a non-negative point length property on `node`.
-pub(super) fn points(
+#[must_use]
+pub fn points(
     node: &DesktopNode,
     theme: &CompiledNativeTheme,
     key: KnownProp,
@@ -480,7 +493,9 @@ fn selected_fill(node: &DesktopNode, dark: bool) -> Option<Rgba> {
     })
 }
 
-pub(super) fn apply<E: Styled>(
+/// Apply portable dimensions and compiled theme properties to a GPUI element.
+#[must_use]
+pub fn apply<E: Styled>(
     element: E,
     node: &DesktopNode,
     theme: &CompiledNativeTheme,

@@ -615,55 +615,7 @@ pub(super) fn separator<'a>(
         }
         view = view.flex().flex_row().items_center().min_w_0();
     }
-    let line = || {
-        if !dashed {
-            return if vertical {
-                div().flex_1().min_h_0().w(px(1.)).bg(color)
-            } else {
-                div().flex_1().min_w_0().h(px(1.)).bg(color)
-            };
-        }
-        let painter = canvas(
-            |_, _, _| (),
-            move |bounds, (), window, _| {
-                if vertical {
-                    let mut y = 0.0_f32;
-                    let height = f32::from(bounds.size.height);
-                    while y < height {
-                        let dash = (height - y).min(4.0);
-                        window.paint_quad(fill(
-                            Bounds::new(
-                                point(bounds.left(), bounds.top() + px(y)),
-                                size(px(1.), px(dash)),
-                            ),
-                            color,
-                        ));
-                        y += 6.0;
-                    }
-                } else {
-                    let mut x = 0.0_f32;
-                    let width = f32::from(bounds.size.width);
-                    while x < width {
-                        let dash = (width - x).min(4.0);
-                        window.paint_quad(fill(
-                            Bounds::new(
-                                point(bounds.left() + px(x), bounds.top()),
-                                size(px(dash), px(1.)),
-                            ),
-                            color,
-                        ));
-                        x += 6.0;
-                    }
-                }
-            },
-        )
-        .size_full();
-        if vertical {
-            div().flex_1().min_h_0().w(px(1.)).child(painter)
-        } else {
-            div().flex_1().min_w_0().h(px(1.)).child(painter)
-        }
-    };
+    let line = || separator_line(vertical, dashed, color);
     if node.children().is_empty() {
         return view.child(line()).into_any_element();
     }
@@ -675,6 +627,56 @@ pub(super) fn separator<'a>(
         }))
         .child(line())
         .into_any_element()
+}
+
+fn separator_line(vertical: bool, dashed: bool, color: Rgba) -> Div {
+    if !dashed {
+        return if vertical {
+            div().flex_1().min_h_0().w(px(1.)).bg(color)
+        } else {
+            div().flex_1().min_w_0().h(px(1.)).bg(color)
+        };
+    }
+    let painter = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            if vertical {
+                let mut y = 0.0_f32;
+                let height = f32::from(bounds.size.height);
+                while y < height {
+                    let dash = (height - y).min(4.0);
+                    window.paint_quad(fill(
+                        Bounds::new(
+                            point(bounds.left(), bounds.top() + px(y)),
+                            size(px(1.), px(dash)),
+                        ),
+                        color,
+                    ));
+                    y += 6.0;
+                }
+            } else {
+                let mut x = 0.0_f32;
+                let width = f32::from(bounds.size.width);
+                while x < width {
+                    let dash = (width - x).min(4.0);
+                    window.paint_quad(fill(
+                        Bounds::new(
+                            point(bounds.left() + px(x), bounds.top()),
+                            size(px(dash), px(1.)),
+                        ),
+                        color,
+                    ));
+                    x += 6.0;
+                }
+            }
+        },
+    )
+    .size_full();
+    if vertical {
+        div().flex_1().min_h_0().w(px(1.)).child(painter)
+    } else {
+        div().flex_1().min_w_0().h(px(1.)).child(painter)
+    }
 }
 
 #[derive(Default)]

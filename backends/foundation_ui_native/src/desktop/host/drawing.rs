@@ -51,17 +51,7 @@ pub(super) fn render<'a>(
     let is_icon = super::super::keyboard::has_class(node, "icon");
     view = icon_role(view, node, is_icon);
     let limit = stack::limit(node, surface, dark);
-    let guides = (!is_icon)
-        .then(|| {
-            guide::Guides::new(
-                node,
-                drawing,
-                surface,
-                cache.plot_labels(surface.view.root()),
-                limit,
-            )
-        })
-        .flatten();
+    let guides = resolve_guides(is_icon, node, drawing, surface, cache, limit);
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let highlight = guides.as_ref().and_then(|g| g.highlight.clone());
     let bars = guides.as_ref().and_then(|g| g.bars.clone());
@@ -154,6 +144,27 @@ pub(super) fn render<'a>(
         .size_full(),
     );
     attach_guides(guides, view, node, surface, cx, dark)
+}
+
+fn resolve_guides<'a>(
+    is_icon: bool,
+    node: &DesktopNode,
+    drawing: &Drawing,
+    surface: &'a Surface,
+    cache: &super::render_context::RenderCache<'a>,
+    limit: Option<f32>,
+) -> Option<guide::Guides> {
+    (!is_icon)
+        .then(|| {
+            guide::Guides::new(
+                node,
+                drawing,
+                surface,
+                cache.plot_labels(surface.view.root()),
+                limit,
+            )
+        })
+        .flatten()
 }
 
 fn paint_mark(

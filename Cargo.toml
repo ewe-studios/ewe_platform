@@ -427,6 +427,25 @@ inherits = "dev"
 [profile.uat.package.argon2]
 opt-level = 3
 
+# Optimize hot third-party layout, rasterization, image, and JSON crates in uat tests.
+[profile.uat.package.taffy]
+opt-level = 2
+
+[profile.uat.package.tiny-skia]
+opt-level = 2
+
+[profile.uat.package.resvg]
+opt-level = 2
+
+[profile.uat.package.usvg]
+opt-level = 2
+
+[profile.uat.package.image]
+opt-level = 2
+
+[profile.uat.package.serde_json]
+opt-level = 2
+
 # Strip debug symbols from third-party dependencies while keeping workspace debug info.
 [profile.uat.package."*"]
 debug = 0

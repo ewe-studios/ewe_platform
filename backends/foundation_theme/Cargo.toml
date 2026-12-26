@@ -17,3 +17,11 @@ serde_json = { workspace = true, optional = true }
 
 [features]
 native-manifest = ["dep:serde_json"]
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "compiled_theme"
+harness = false
+required-features = ["native-manifest"]

@@ -3872,26 +3872,14 @@ fn render_stack_node<'a>(
     view = apply_time_field_ring(view, node, surface);
     let child_scope = scope.enter(node, direction);
     if super::keyboard::has_class(node, "speech-indicator") {
-        let active = scope
-            .ancestors
-            .content_button_parent()
-            .is_some_and(|(btn, _)| {
-                surface.focused_draft == Some(btn.id()) || surface.hovered_group == Some(btn.id())
-            });
-        let desired = if active {
-            "speech-stop-square"
-        } else {
-            "speech-stop-bars"
-        };
-        return Some(
-            view.children(
-                node.children()
-                    .iter()
-                    .filter(|child| super::keyboard::has_class(child, desired))
-                    .filter_map(|child| element(child, surface, child_scope, cx)),
-            )
-            .into_any_element(),
-        );
+        return Some(render_speech_indicator(
+            view,
+            node,
+            surface,
+            scope,
+            child_scope,
+            cx,
+        ));
     }
     if layout_input::is_grid_resize(node) {
         return Some(layout_input::grid_resize_handle(
@@ -3934,6 +3922,34 @@ fn render_stack_node<'a>(
             )
             .into_any_element(),
     )
+}
+
+fn render_speech_indicator<'a>(
+    view: Stateful<Div>,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: render_context::RenderScope<'a>,
+    child_scope: render_context::RenderScope<'a>,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let active = scope
+        .ancestors
+        .content_button_parent()
+        .is_some_and(|(btn, _)| {
+            surface.focused_draft == Some(btn.id()) || surface.hovered_group == Some(btn.id())
+        });
+    let desired = if active {
+        "speech-stop-square"
+    } else {
+        "speech-stop-bars"
+    };
+    view.children(
+        node.children()
+            .iter()
+            .filter(|child| super::keyboard::has_class(child, desired))
+            .filter_map(|child| element(child, surface, child_scope, cx)),
+    )
+    .into_any_element()
 }
 
 fn apply_stack_layout(
