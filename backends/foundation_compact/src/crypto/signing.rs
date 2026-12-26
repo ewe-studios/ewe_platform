@@ -1,0 +1,158 @@
+//! Actor signing traits, signature types, and 32-byte cryptographic hashers.
+//!
+//! The signing types and traits carry no cryptographic backend dependency.
+//! Feature-gated hashers provide BLAKE3 and Secure Hash Algorithm 256-bit (SHA-256) digests.
+
+use core::error::Error;
+use core::fmt;
+
+/// Public key bytes for an actor identity.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ActorPublicKey(Vec<u8>);
+
+impl ActorPublicKey {
+    /// Creates an actor public key from raw bytes.
+    #[must_use]
+    pub fn new(bytes: impl Into<Vec<u8>>) -> Self {
+        Self(bytes.into())
+    }
+
+    /// Returns the raw public key bytes as a slice.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    /// Consumes this key and returns the owned byte vector.
+    #[must_use]
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.0
+    }
+}
+
+/// Cryptographic signature bytes attached to a request.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct RequestSignature(Vec<u8>);
+
+impl RequestSignature {
+    /// Creates a request signature from raw bytes.
+    #[must_use]
+    pub fn new(bytes: impl Into<Vec<u8>>) -> Self {
+        Self(bytes.into())
+    }
+
+    /// Returns the raw signature bytes as a slice.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    /// Consumes this signature and returns the owned byte vector.
+    #[must_use]
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.0
+    }
+}
+
+/// Errors returned by signing and signature verification operations.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SigningError {
+    /// The signature does not match the public key and message.
+    InvalidSignature,
+    /// The public key or signing key is invalid.
+    InvalidKey,
+    /// The signing backend fails with a reason message.
+    SigningFailed(String),
+}
+
+impl fmt::Display for SigningError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidSignature => f.write_str("invalid signature"),
+            Self::InvalidKey => f.write_str("invalid key"),
+            Self::SigningFailed(reason) => write!(f, "signing failed: {reason}"),
+        }
+    }
+}
+
+impl Error for SigningError {}
+
+/// Signs request payloads on behalf of an actor.
+pub trait ActorSigner: Send + Sync {
+    /// Returns the public key for this signer.
+    fn public_key(&self) -> &ActorPublicKey;
+
+    /// Signs a message and returns the request signature.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SigningError`] when signing fails.
+    fn sign(&self, message: &[u8]) -> Result<RequestSignature, SigningError>;
+}
+
+/// Verifies request signatures against an actor public key.
+pub trait SignatureVerifier: Send + Sync {
+    /// Verifies that a signature matches a public key and message.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SigningError::InvalidKey`] for a malformed key.
+    /// Returns [`SigningError::InvalidSignature`] when verification fails.
+    fn verify(
+        &self,
+        public_key: &ActorPublicKey,
+        message: &[u8],
+        signature: &RequestSignature,
+    ) -> Result<(), SigningError>;
+}
+
+/// Computes a 32-byte digest for an input byte slice.
+pub trait ByteHasher: Send + Sync {
+    /// Returns the 32-byte digest of `input`.
+    fn hash(&self, input: &[u8]) -> [u8; 32];
+}
+
+/// BLAKE3 32-byte cryptographic hasher.
+#[cfg(feature = "crypto-blake3")]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Blake3Hasher;
+
+#[cfg(feature = "crypto-blake3")]
+impl Blake3Hasher {
+    /// Computes the 32-byte BLAKE3 digest of `input`.
+    #[must_use]
+    pub fn hash_bytes(input: &[u8]) -> [u8; 32] {
+        *blake3::hash(input).as_bytes()
+    }
+}
+
+#[cfg(feature = "crypto-blake3")]
+impl ByteHasher for Blake3Hasher {
+    fn hash(&self, input: &[u8]) -> [u8; 32] {
+        Self::hash_bytes(input)
+    }
+}
+
+/// Secure Hash Algorithm 256-bit (SHA-256) 32-byte cryptographic hasher.
+#[cfg(feature = "crypto-sha2")]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sha256Hasher;
+
+#[cfg(feature = "crypto-sha2")]
+impl Sha256Hasher {
+    /// Computes the 32-byte SHA-256 digest of `input`.
+    #[must_use]
+    pub fn hash_bytes(input: &[u8]) -> [u8; 32] {
+        use sha2::Digest;
+        sha2::Sha256::digest(input).into()
+    }
+}
+
+#[cfg(feature = "crypto-sha2")]
+impl ByteHasher for Sha256Hasher {
+    fn hash(&self, input: &[u8]) -> [u8; 32] {
+        Self::hash_bytes(input)
+    }
+}

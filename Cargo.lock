@@ -6786,6 +6786,7 @@ dependencies = [
 name = "foundation_compact"
 version = "0.2.7"
 dependencies = [
+ "blake3",
  "cfg-if",
  "chacha20poly1305 0.10.1",
  "foldhash 0.2.0",
@@ -6797,6 +6798,7 @@ dependencies = [
  "rand_core 0.10.1",
  "serde",
  "serde_test",
+ "sha2 0.11.1",
  "tracing",
  "tracing-subscriber",
  "uuid",

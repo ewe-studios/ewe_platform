@@ -14,6 +14,10 @@ use crate::ids::{generator::RandSource, Generator};
 /// This function is thread-safe; multiple threads in a process can call it concurrently without
 /// breaking the monotonic order of generated IDs. On Unix, this function resets the generator
 /// state when a process fork is detected to avoid collisions across processes.
+///
+/// # Panics
+///
+/// Panics if the global generator mutex is poisoned.
 pub fn new() -> Id {
     static G: sync::LazyLock<sync::Mutex<GlobalGenInner>> = sync::LazyLock::new(Default::default);
     G.lock()
@@ -26,6 +30,7 @@ pub fn new() -> Id {
 /// global generator.
 ///
 /// This function is thread-safe.
+#[must_use]
 pub fn new_string() -> String {
     new().into()
 }
@@ -52,7 +57,7 @@ impl GlobalGenInner {
     }
 }
 
-/// A CSPRNG backed by our vendored StdRng + SysRng for reseeding.
+/// A CSPRNG backed by our vendored `StdRng` + `SysRng` for reseeding.
 #[derive(Debug)]
 struct GlobalGenRng {
     inner: crate::rng::StdRng,

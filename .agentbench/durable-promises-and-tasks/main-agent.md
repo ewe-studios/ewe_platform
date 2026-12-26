@@ -147,3 +147,7 @@ Recorded owner approval of data model plan (eff47b22) and drafted main technical
 ## 35 · active
 
 Owner approved core.md (Option A, quote: Ok A). Launched worker compact-impl for Step 1 (foundation_compact prerequisite).
+
+## 36 · active
+
+Reviewed compact-impl results. Committing Step 1 and starting Step 2 (executable specification for all 43 scenarios).

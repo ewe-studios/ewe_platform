@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 53,
+  "revision": 55,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -155,9 +155,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement Step 1 prerequisite in backends/foundation_compact: crypto-blake3, crypto-sha2, ByteHasher, ActorSigner, SignatureVerifier, UuidV8, and tests/crypto_hashing_uuid_tests.rs; verify with cargo test and clippy on Mac.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -191,10 +191,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 11,
-    "last_event": 5,
-    "reviewed_through": 5,
-    "remaining_work": "none",
+    "sequence": 12,
+    "last_event": 6,
+    "reviewed_through": 6,
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -204,7 +204,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 35,
+    "revision": 36,
     "resume_required": true,
     "pending": false,
     "history": [

@@ -5,8 +5,16 @@
 //! Sensitive buffers use [`zeroize`] to clear memory on drop.
 
 mod key;
+pub mod signing;
 
 #[cfg(feature = "crypto-chacha")]
 pub mod chacha;
 
 pub use key::{EncryptionKey, SecureBytes, SecureString};
+pub use signing::{
+    ActorPublicKey, ActorSigner, ByteHasher, RequestSignature, SignatureVerifier, SigningError,
+};
+#[cfg(feature = "crypto-blake3")]
+pub use signing::Blake3Hasher;
+#[cfg(feature = "crypto-sha2")]
+pub use signing::Sha256Hasher;
