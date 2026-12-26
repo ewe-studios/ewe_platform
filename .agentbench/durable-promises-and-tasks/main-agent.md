@@ -107,3 +107,7 @@ Recorded pluggable signer/verifier trait note in learnings.md so foundation_core
 ## 25 · active
 
 Separated Create promise (taskless) and Create task (atomic promise + linked task) in Feature 01 verbs, scenarios, and laws to preserve single responsibility. Awaiting explicit owner confirmation of Feature 01.
+
+## 26 · active
+
+Owner explicitly confirmed Feature 01 at commit a09efde3. Resuming technical exploration with Decision 1 (Rust asynchronous runtime).

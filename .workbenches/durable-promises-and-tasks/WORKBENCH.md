@@ -50,4 +50,4 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Run technical exploration for Story 1 Feature 01 (`01-promise-and-task-lifecycle.md`, confirmed at `48e11431`). See [progress](progress.md).
+Run technical exploration for Story 1 Feature 01 (`01-promise-and-task-lifecycle.md`, confirmed at `a09efde3`). See [progress](progress.md).
