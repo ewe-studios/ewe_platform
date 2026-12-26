@@ -674,7 +674,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
                 </Stack>
                 <Stack align="center" spacing="10">
                     <Text class="kit-toggle-subheading">{"Outline"}</Text>
-                    <Stack axis="horizontal" spacing="4" a11y_label="Outline">{outline}</Stack>
+                    <Stack axis="horizontal" spacing="5" a11y_label="Outline">{outline}</Stack>
                 </Stack>
             </Stack>
         },

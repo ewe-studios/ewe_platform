@@ -122,7 +122,7 @@ fn buttons<const SERVER: bool>() -> Html {
         Some(TooltipPlacement::LeftCenter),
         Some(500),
     );
-    let row = foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="16">{search}{info}{hover}</Stack>};
+    let row = foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="12">{search}{info}{hover}</Stack>};
     section(
         "tooltip-button",
         "Button",
@@ -158,7 +158,7 @@ fn delay<const SERVER: bool>() -> Html {
     })
     .to_vec();
     let row =
-        foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="16">{choices}</Stack>};
+        foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="12">{choices}</Stack>};
     section(
         "tooltip-show-delay",
         "Show delay",
