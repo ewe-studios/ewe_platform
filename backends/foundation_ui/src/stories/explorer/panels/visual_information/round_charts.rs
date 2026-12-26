@@ -57,11 +57,11 @@ pub(super) fn cards() -> Vec<Html> {
 
 fn chart(key: &str, id: &str, title: &'static str) -> PieChart {
     let pie = PieChart::new(id.to_owned(), title).with_sector_colors(vec![
-        0x2563_ebff,
-        0x2563_ebdb,
-        0x2563_ebb8,
-        0x2563_eb94,
-        0x2563_eb70,
+        0x304f_e5ff,
+        0x304f_e5db,
+        0x304f_e5b8,
+        0x304f_e594,
+        0x304f_e570,
     ]);
     match key {
         "pie-donut" => pie.with_inner_radius(58. / 90.),

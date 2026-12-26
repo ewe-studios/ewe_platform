@@ -396,7 +396,7 @@ impl Row {
             TAB_SCROLL_CLASS
         };
         let spacing = match self.name {
-            "underline" | "pill" | "outline" => "12",
+            "pill" | "outline" => "12",
             "segmented" | "dynamic" | "fill" => "2",
             _ => "0",
         };

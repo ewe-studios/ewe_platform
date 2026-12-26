@@ -337,7 +337,7 @@ impl Gallery {
         )
         .render(true);
         let col_stack = foundation_ui_runtime::html! {
-            <Stack width="560" spacing="8" class="kit-textarea-col">
+            <Stack width="560" spacing="12" class="kit-textarea-col">
                 {editor}
                 <Stack id="textarea-notes-actions" axis="horizontal" align="center" class="kit-textarea-actions-row">
                     <Stack axis="horizontal" spacing="8" class="kit-textarea-btn-pair">

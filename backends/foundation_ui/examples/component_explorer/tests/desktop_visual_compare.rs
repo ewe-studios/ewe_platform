@@ -54,9 +54,11 @@ mod macos_compare {
         steps: &'static [StateAction],
         cleanup: &'static [StateAction],
         reference_rel: Option<&'static str>,
+        reference_crop: Option<VisualCropRect>,
         settle_ms: u64,
         motion_frames_ms: &'static [u64],
         crop_stage: bool,
+        crop_element: Option<&'static str>,
         leaves_locked: bool,
     }
 
@@ -70,9 +72,11 @@ mod macos_compare {
             steps: &[StateAction::Invoke("combobox-default-trigger")],
             cleanup: &[StateAction::Invoke("combobox-default-dismiss")],
             reference_rel: None,
+            reference_crop: None,
             settle_ms: 200,
             motion_frames_ms: &[0, 100, 200],
             crop_stage: true,
+            crop_element: None,
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -83,9 +87,11 @@ mod macos_compare {
             steps: &[StateAction::Invoke("combobox-groups-trigger")],
             cleanup: &[StateAction::Invoke("combobox-groups-dismiss")],
             reference_rel: None,
+            reference_crop: None,
             settle_ms: 200,
             motion_frames_ms: &[],
             crop_stage: true,
+            crop_element: None,
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -96,9 +102,11 @@ mod macos_compare {
             steps: &[StateAction::Invoke("combobox-footer-trigger")],
             cleanup: &[StateAction::Invoke("combobox-footer-dismiss")],
             reference_rel: None,
+            reference_crop: None,
             settle_ms: 200,
             motion_frames_ms: &[],
             crop_stage: true,
+            crop_element: None,
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -109,9 +117,11 @@ mod macos_compare {
             steps: &[StateAction::PointerPress("custom-pressed-style")],
             cleanup: &[StateAction::PointerRelease("custom-pressed-style")],
             reference_rel: None,
+            reference_crop: None,
             settle_ms: 0,
             motion_frames_ms: &[],
             crop_stage: true,
+            crop_element: None,
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -122,9 +132,11 @@ mod macos_compare {
             steps: &[StateAction::Invoke("loading-toggle-button")],
             cleanup: &[StateAction::Invoke("loading-toggle-button")],
             reference_rel: None,
+            reference_crop: None,
             settle_ms: 0,
             motion_frames_ms: &[0, 150, 300],
             crop_stage: true,
+            crop_element: None,
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -135,9 +147,11 @@ mod macos_compare {
             steps: &[StateAction::Invoke("toolbar-size")],
             cleanup: &[StateAction::Invoke("toolbar-size")],
             reference_rel: None,
+            reference_crop: None,
             settle_ms: 200,
             motion_frames_ms: &[0, 100, 200],
             crop_stage: true,
+            crop_element: None,
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -148,9 +162,11 @@ mod macos_compare {
             steps: &[StateAction::Invoke("toolbar-font-trigger")],
             cleanup: &[StateAction::Invoke("toolbar-font-trigger")],
             reference_rel: None,
+            reference_crop: None,
             settle_ms: 200,
             motion_frames_ms: &[0, 100, 200],
             crop_stage: true,
+            crop_element: None,
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -164,9 +180,11 @@ mod macos_compare {
             ],
             cleanup: &[],
             reference_rel: None,
+            reference_crop: None,
             settle_ms: 0,
             motion_frames_ms: &[],
             crop_stage: true,
+            crop_element: None,
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -177,9 +195,11 @@ mod macos_compare {
             steps: &[StateAction::Invoke("alert-dialog-draft")],
             cleanup: &[StateAction::Invoke("alert-dialog-cancel")],
             reference_rel: Some("stories/76-alert-dialog/checks/04-acceptance/kit/default.png"),
-            settle_ms: 0,
+            reference_crop: Some(VisualCropRect::new(552, 350, 896, 299)),
+            settle_ms: 300,
             motion_frames_ms: &[],
             crop_stage: true,
+            crop_element: Some("alert-dialog-modal"),
             leaves_locked: false,
         },
         StateCaptureSpec {
@@ -190,9 +210,11 @@ mod macos_compare {
             steps: &[StateAction::Invoke("alert-dialog-sync")],
             cleanup: &[],
             reference_rel: Some("design/explorer-review/reference/states/04-alertdialog-sync.jpg"),
-            settle_ms: 0,
+            reference_crop: Some(VisualCropRect::new(280, 176, 896, 302)),
+            settle_ms: 300,
             motion_frames_ms: &[0, 150, 300],
             crop_stage: true,
+            crop_element: Some("alert-dialog-modal"),
             leaves_locked: true,
         },
     ];
@@ -414,6 +436,7 @@ mod macos_compare {
             &panel_label,
             "light",
             target.light_ref.as_deref(),
+            None,
             &actual_light,
             stage_crop,
             &out_dir.join("side_by_side_light.png"),
@@ -439,6 +462,7 @@ mod macos_compare {
                 &panel_label,
                 "dark",
                 Some(dark_ref),
+                None,
                 &actual_dark,
                 stage_crop,
                 &out_dir.join("side_by_side_dark.png"),
@@ -493,9 +517,9 @@ mod macos_compare {
             .into());
         }
 
-        let actual_crop = actual_stage_crop(desktop, spec.crop_stage)?;
+        let stage_crop = actual_stage_crop(desktop, spec.crop_stage)?;
         let ref_path = spec.reference_rel.map(|rel| workbench.join(rel));
-        let ref_crop = match ref_path.as_deref() {
+        let strip_ref_crop = match ref_path.as_deref() {
             Some(path) => {
                 let probe = compare_png_regions(path, None, path, None)?;
                 reference_stage_crop(path, probe.reference_width, probe.reference_height)
@@ -521,9 +545,9 @@ mod macos_compare {
             let strip = out_dir.join(format!("motion-{}-strip.png", spec.name));
             save_motion_strip_with_reference_png(
                 ref_path.as_deref(),
-                ref_crop,
+                strip_ref_crop,
                 &refs,
-                actual_crop,
+                stage_crop,
                 &strip,
             )?;
             Some(strip)
@@ -533,6 +557,15 @@ mod macos_compare {
         if spec.settle_ms > elapsed_ms {
             desktop.advance_animation(Duration::from_millis(spec.settle_ms - elapsed_ms))?;
         }
+        let actual_crop = match spec.crop_element {
+            Some(element_id) => Some(desktop.named_crop_rect(element_id)?.ok_or_else(|| {
+                format!(
+                    "Missing crop element {element_id} in {} state {}",
+                    spec.story_id, spec.name
+                )
+            })?),
+            None => stage_crop,
+        };
         let actual_path = out_dir.join(format!("state-{}-actual.png", spec.name));
         desktop.save_png(&actual_path)?;
 
@@ -542,6 +575,7 @@ mod macos_compare {
             spec.name,
             "state",
             ref_path.as_deref(),
+            spec.reference_crop,
             &actual_path,
             actual_crop,
             &side_path,
@@ -631,6 +665,7 @@ mod macos_compare {
         capture: &str,
         mode: &'static str,
         reference: Option<&Path>,
+        reference_crop_override: Option<VisualCropRect>,
         actual_path: &Path,
         actual_crop: Option<VisualCropRect>,
         comparison_output: &Path,
@@ -638,9 +673,17 @@ mod macos_compare {
         gate: &GateConfig,
     ) -> CompareResult<SummaryRow> {
         if let Some(ref_path) = reference {
-            let full_probe = compare_png_regions(ref_path, None, actual_path, None)?;
-            let ref_crop =
-                reference_stage_crop(ref_path, full_probe.reference_width, full_probe.reference_height);
+            let ref_crop = match reference_crop_override {
+                Some(crop) => Some(crop),
+                None => {
+                    let full_probe = compare_png_regions(ref_path, None, actual_path, None)?;
+                    reference_stage_crop(
+                        ref_path,
+                        full_probe.reference_width,
+                        full_probe.reference_height,
+                    )
+                }
+            };
             let report = save_comparison_triptych_png(
                 ref_path,
                 ref_crop,

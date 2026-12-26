@@ -107,7 +107,7 @@ fn control<const SERVER: bool>(
             "kit-switch-inline-label"
         };
         foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" spacing="10">
+            <Stack axis="horizontal" align="center" spacing="8">
                 {control}
                 <Text class={label_class}>{label}</Text>
             </Stack>

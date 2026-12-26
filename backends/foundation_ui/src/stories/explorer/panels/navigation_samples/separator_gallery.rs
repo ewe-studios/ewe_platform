@@ -51,7 +51,7 @@ pub(super) fn render_detail() -> Html {
                 <Text id="separator-horizontal-heading" class="kit-alert-section-title">{"Horizontal"}</Text>
                 <Text id="separator-horizontal-description" class="kit-alert-caption">{"Separates stacked content, with optional labels and dashed rules."}</Text>
                 <Stack id="separator-horizontal-frame" class="kit-alert-frame" align="center">
-                    <Stack id="separator-horizontal-group" class="kit-separator-h-group" spacing="18">
+                    <Stack id="separator-horizontal-group" class="kit-separator-h-group" spacing="17">
                         {h_solid}
                         {h_label}
                         {h_dashed}

@@ -283,7 +283,7 @@ impl Gallery {
                         .with_cell_style(total_amount_style),
                 ],
             )
-            .with_utility_classes(format!("color-fill-fafafaFF-202020FF description-bottom{row_scale}")),
+            .with_utility_classes(format!("color-fill-fafafaFF-202020FF{row_scale}")),
         );
 
         let caption = foundation_i18n::text!(ctx, "A list of your recent invoices.");
@@ -401,7 +401,7 @@ impl Gallery {
             <Stack id="table-bordered-section" class="kit-section" spacing="6">
                 <Text id="table-bordered-heading" class="kit-alert-section-title">{heading}</Text>
                 <Stack id="table-bordered-frame" class="kit-alert-frame color-fill-ffffffFF-171717FF" spacing="0">
-                    <Stack id="table-bordered-inner" class="kit-menu-popup" padding="0" spacing="0">
+                    <Stack id="table-bordered-inner" class="kit-table-bordered-inner" padding="0" spacing="0">
                         {grid}
                     </Stack>
                 </Stack>
