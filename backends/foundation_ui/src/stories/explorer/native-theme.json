@@ -32624,12 +32624,20 @@
       "1",
       "1"
     ],
+    "flex-basis": [
+      "0",
+      "0"
+    ],
     "min-width": [
       "0",
       "0"
     ]
   },
   "kit-shell-seg-strip": {
+    "flex-shrink": [
+      "0",
+      "0"
+    ],
     "background": [
       "#f4f4f5",
       "#18181b"

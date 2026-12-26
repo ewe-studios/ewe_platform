@@ -36,6 +36,7 @@ mod visual_information;
 pub(super) use visual_information::chart_toolbar;
 
 pub use collections::ListSeed;
+pub use navigation_samples::shell_gallery;
 pub use reference::REFERENCE_PANELS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,6 +1,6 @@
 //! Render the ten Shimmer gallery sections matching the Kit reference.
 
-use super::{sample_actions, Html, Samples, Site};
+use super::{Html, Samples, Site, sample_actions};
 use crate::components::{
     overlays::{Shimmer, ShimmerColor, ShimmerDirection, ShimmerSpread, ShimmerStyle},
     visuals::{Marker, MarkerAlignment, MarkerVariant},
@@ -49,12 +49,12 @@ impl Examples {
             .with_spread(ShimmerSpread::Relative(0.42));
 
         if matches!(site, Site::Preview) {
-            let thinking = self.running_label(
-                "shimmer-default-0",
-                "Thinking…",
-                ShimmerStyle::new(),
-                "kit-shimmer-row",
-            );
+            // Keep preview cards static so offscreen cards do not drive redraws.
+            let thinking = Shimmer::new("shimmer-default-0", "Thinking…")
+                .with_style(ShimmerStyle::new())
+                .with_running(false)
+                .with_utility_classes("kit-shimmer-row static-preview")
+                .render();
             return foundation_ui_runtime::html! { <Stack spacing="8">{thinking}</Stack> };
         }
 

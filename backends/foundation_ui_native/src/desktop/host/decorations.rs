@@ -419,7 +419,7 @@ pub(super) fn spinner(
         .relative()
         .size(px(extent))
         .flex_none();
-    if reduced {
+    if reduced || has_class(node, "static-preview") {
         return spinner_dots(base, extent, color, 0.0).into_any_element();
     }
     base.with_animation(
@@ -445,7 +445,7 @@ pub(super) fn shimmer(
         .min_w_0()
         .overflow_hidden()
         .child(node.text().unwrap_or_default().to_owned());
-    if reduced || !has_class(node, "shimmer-running") {
+    if reduced || has_class(node, "static-preview") || !has_class(node, "shimmer-running") {
         return view.into_any_element();
     }
     let gradient_variant = has_class(node, "shimmer-gradient");
@@ -550,7 +550,7 @@ pub(super) fn skeleton(
     } else {
         view.rounded(px(6.0))
     };
-    if reduced || !has_class(node, "skeleton-pulse") {
+    if reduced || has_class(node, "static-preview") || !has_class(node, "skeleton-pulse") {
         return view.bg(base).into_any_element();
     }
     view.with_animation(

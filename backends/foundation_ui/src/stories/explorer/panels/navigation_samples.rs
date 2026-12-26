@@ -8,7 +8,7 @@ mod group_box;
 mod resizable;
 mod reveal_tab_focus_gallery;
 mod separator_gallery;
-mod shell_gallery;
+pub mod shell_gallery;
 mod sidebar;
 mod status_bar_gallery;
 mod welcome_gallery;

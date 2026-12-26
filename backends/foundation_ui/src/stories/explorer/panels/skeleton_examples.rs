@@ -12,7 +12,8 @@ impl Examples {
     }
 
     pub(super) fn render(site: Site) -> Html {
-        let text_group = text_example();
+        let pulse = matches!(site, Site::Detail);
+        let text_group = text_example(pulse);
         if matches!(site, Site::Preview) {
             return text_group;
         }
@@ -37,21 +38,36 @@ impl Examples {
     }
 }
 
-fn text_example() -> Html {
+fn text_example(pulse: bool) -> Html {
     let avatar = Skeleton::new("skeleton-avatar", "")
         .with_variant(SkeletonVariant::Circle)
         .with_size("48", "48")
-        .with_utility_classes("kit-skeleton-circle")
+        .with_pulse(pulse)
+        .with_utility_classes(if pulse {
+            "kit-skeleton-circle"
+        } else {
+            "kit-skeleton-circle static-preview"
+        })
         .render(None);
     let first = Skeleton::new("skeleton-text-first", "")
         .with_variant(SkeletonVariant::Text)
         .with_height("16")
-        .with_utility_classes("kit-skeleton-bar-full")
+        .with_pulse(pulse)
+        .with_utility_classes(if pulse {
+            "kit-skeleton-bar-full"
+        } else {
+            "kit-skeleton-bar-full static-preview"
+        })
         .render(None);
     let second = Skeleton::new("skeleton-text-second", "")
         .with_variant(SkeletonVariant::Text)
         .with_height("16")
-        .with_utility_classes("kit-skeleton-bar-two-thirds")
+        .with_pulse(pulse)
+        .with_utility_classes(if pulse {
+            "kit-skeleton-bar-two-thirds"
+        } else {
+            "kit-skeleton-bar-two-thirds static-preview"
+        })
         .render(None);
     foundation_ui_runtime::html! {
         <Stack id="skeleton-text-row" axis="horizontal" align="center" spacing="12" class="kit-skeleton-text-row">

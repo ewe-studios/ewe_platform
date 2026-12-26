@@ -226,7 +226,7 @@ fn ring_indeterminate(
         )
         .size_full()
     };
-    if reduced {
+    if reduced || has_class(node, "static-preview") {
         return view.child(paint_arc(0.0)).into_any_element();
     }
     view.with_animation(

@@ -282,6 +282,8 @@ async fn perform_step(
                 bounds.x + bounds.width / 2.0,
                 bounds.y + bounds.height / 2.0,
             );
+            let in_window = (0.0..window.bounds.width).contains(&point.0)
+                && (0.0..window.bounds.height).contains(&point.1);
             let origin = window.origin();
             let send =
                 |button| display.pointer(window.id, origin, point, button, timing.display_command);
@@ -299,19 +301,21 @@ async fn perform_step(
                             .map_err(|error| LinuxInspectionError::Setup(error.into()))?;
                     }
                 }
-                (Display::X11, _) => send("1")
+                (Display::X11, _) if in_window => send("1")
                     .await
                     .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
-                (Display::Sway, _) => match accessibility.activate_element(target, id).await {
-                    Ok(Activation::Activated) => {}
-                    // Fall back to a pointer click when a disabled control has no action.
-                    Ok(Activation::NoAction) => send("1")
-                        .await
-                        .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
-                    Ok(Activation::NotFound) => return Ok(false),
-                    Err(error) if accessibility::is_stale_error(&error) => return Ok(false),
-                    Err(error) => return Err(LinuxInspectionError::Setup(error)),
-                },
+                (Display::X11 | Display::Sway, _) => {
+                    match accessibility.activate_element(target, id).await {
+                        Ok(Activation::Activated) => {}
+                        // Fall back to a pointer click when a disabled control has no action.
+                        Ok(Activation::NoAction) => send("1")
+                            .await
+                            .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
+                        Ok(Activation::NotFound) => return Ok(false),
+                        Err(error) if accessibility::is_stale_error(&error) => return Ok(false),
+                        Err(error) => return Err(LinuxInspectionError::Setup(error)),
+                    }
+                }
             }
         }
         WindowStep::TypeText { text } => display
@@ -503,7 +507,7 @@ fn sample_borders(
                 continue;
             }
             let color = pixels.get_pixel(x, y).0;
-            actual = Some(color);
+            actual.get_or_insert(color);
             if sample.colors.iter().any(|rgb| {
                 color
                     .iter()

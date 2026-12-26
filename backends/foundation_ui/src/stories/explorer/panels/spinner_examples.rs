@@ -1,6 +1,6 @@
 //! Render the five Spinner gallery sections and size selector matching the Kit reference.
 
-use super::{sample_actions, Html, Samples, Site};
+use super::{Html, Samples, Site, sample_actions};
 use crate::components::{
     menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
     overlays::{Spinner, SpinnerEasing, SpinnerIcon, SpinnerSize},
@@ -72,14 +72,20 @@ impl Examples {
 
     pub(super) fn render<const SERVER: bool>(&self, site: Site) -> Html {
         let spinner_size = self.size.spinner_size();
+        if matches!(site, Site::Preview) {
+            // Keep preview cards static so offscreen cards do not drive redraws.
+            let preview_spinner = Spinner::new("spinner-default-0", "Loading")
+                .with_size(spinner_size)
+                .with_color_class("kit-spinner-fg")
+                .with_utility_classes("static-preview")
+                .render();
+            return foundation_ui_runtime::html! { <Stack align="center">{preview_spinner}</Stack> };
+        }
+
         let default_spinner = Spinner::new("spinner-default-0", "Loading")
             .with_size(spinner_size)
             .with_color_class("kit-spinner-fg")
             .render();
-
-        if matches!(site, Site::Preview) {
-            return foundation_ui_runtime::html! { <Stack align="center">{default_spinner}</Stack> };
-        }
 
         let trigger = sample_actions::button::<SERVER, Samples>(
             "Spinner",
@@ -152,10 +158,12 @@ fn render_sections(spinner_size: SpinnerSize, default_spinner: Html) -> Html {
         "spinner-custom-size",
         "Custom size",
         "A fixed pixel size is also supported.",
-        vec![Spinner::new("spinner-custom-0", "Loading")
-            .with_size(SpinnerSize::Custom(64))
-            .with_color_class("kit-spinner-fg")
-            .render()],
+        vec![
+            Spinner::new("spinner-custom-0", "Loading")
+                .with_size(SpinnerSize::Custom(64))
+                .with_color_class("kit-spinner-fg")
+                .render(),
+        ],
     );
 
     let icon_sec = section(

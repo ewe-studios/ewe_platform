@@ -959,8 +959,9 @@ fn progress_controls<const SERVER: bool>(
     (presets, sizes, loading, play, step)
 }
 
-fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+fn progress<const SERVER: bool>(state: &State, ctx: &Ctx, site: Site) -> Html {
     let upload = &state.progress;
+    let static_preview = matches!(site, Site::Preview);
     let (presets, sizes, loading, play, step) = progress_controls::<SERVER>(upload, ctx);
     let (start, cancel) = upload_controls::<SERVER>(ctx);
     let label = foundation_i18n::text!(ctx, "Sample upload");
@@ -999,7 +1000,13 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     });
     let bar = if upload.loading {
         let mut sweep = Shimmer::new("progress-sweep", "");
-        sweep.replay();
+        if static_preview {
+            sweep = sweep
+                .with_running(false)
+                .with_utility_classes("static-preview");
+        } else {
+            sweep.replay();
+        }
         sweep.render()
     } else {
         upload
@@ -1007,11 +1014,21 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
             .render_track("progress-bar", ProgressFormat::Linear)
     };
     let ring = if upload.loading {
-        Spinner::new("progress-spinner", "Analyzing project").render()
+        let spinner = Spinner::new("progress-spinner", "Analyzing project").render();
+        if static_preview {
+            sample_actions::with_class(spinner, "static-preview")
+        } else {
+            spinner
+        }
     } else {
-        upload
+        let track = upload
             .progress("progress-ring", "".into())
-            .render_track("progress-ring", ProgressFormat::Radial)
+            .render_track("progress-ring", ProgressFormat::Radial);
+        if static_preview {
+            sample_actions::with_class(track, "static-preview")
+        } else {
+            track
+        }
     };
     foundation_ui_runtime::html! {
         <Stack spacing="8">
@@ -1324,7 +1341,7 @@ fn render<const SERVER: bool>(
         }
         "Popover" => popover_examples::render::<SERVER>(&state.popover, site, ctx),
         "Progress" if gallery => return progress_gallery::<SERVER>(state),
-        "Progress" => progress::<SERVER>(state, ctx),
+        "Progress" => progress::<SERVER>(state, ctx, site),
         "Sheet" if gallery => return state.sheet.render::<SERVER>(site, ctx),
         "Sheet" => state.sheet.render::<SERVER>(site, ctx),
         "Shimmer" if gallery => return state.shimmer.render::<SERVER>(site),

@@ -207,7 +207,7 @@ fn tinted_icon(
             } else {
                 glyph
             };
-            if !reduced && has_class(node, "spinner-ring") {
+            if !reduced && !has_class(node, "static-preview") && has_class(node, "spinner-ring") {
                 use gpui::AnimationExt as _;
                 let mut spin = gpui::Animation::new(std::time::Duration::from_millis(800)).repeat();
                 if has_class(node, "spinner-bounce") {
