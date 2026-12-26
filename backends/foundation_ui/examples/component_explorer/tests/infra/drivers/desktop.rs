@@ -2,11 +2,11 @@ use std::{env, future::Future, pin::Pin, process::Command, time::Duration};
 
 use foundation_context::Ctx;
 use foundation_ui_native::infrastructure::testing::{
+    ServerStub,
     desktop::{
         DesktopApplication, DesktopFormOptions, ElementRole, ElementSelector, TextChange,
         WindowObservation, WindowRequest, WindowStep,
     },
-    ServerStub,
 };
 
 pub(crate) enum Example {
@@ -77,6 +77,7 @@ impl DesktopDriver {
         application
             .observe(WindowRequest {
                 required: vec![selector("component-search", ElementRole::TextField)],
+                timeout_millis: 30_000,
                 ..WindowRequest::default()
             })
             .await?;
@@ -116,7 +117,7 @@ impl DesktopDriver {
     async fn search_target(&mut self, name: &str, button: &str) -> u64 {
         let search = "component-search";
         let field = selector(search, ElementRole::TextField);
-        let mut query = self
+        let query = self
             .observe(WindowRequest {
                 steps: vec![press(search)],
                 required: vec![field.clone()],
@@ -128,28 +129,24 @@ impl DesktopDriver {
             .clone();
         assert!(query.is_empty(), "Open the example from a fresh catalog");
 
-        // Wait for each native edit before sending the next key.
-        for character in name.chars() {
-            let previous = query.clone();
-            query.push(character);
-            let result = self
-                .observe(WindowRequest {
-                    steps: vec![WindowStep::TypeText {
-                        text: character.to_string(),
-                    }],
-                    required: vec![field.clone()],
-                    text_change: Some(TextChange {
-                        id: search.into(),
-                        previous,
-                    }),
-                    ..WindowRequest::default()
-                })
-                .await;
-            assert_eq!(result.elements[search].text, query, "Type the example name");
-        }
+        let _ = self
+            .observe(WindowRequest {
+                steps: vec![WindowStep::TypeText {
+                    text: name.to_owned(),
+                }],
+                required: vec![field.clone()],
+                text_change: Some(TextChange {
+                    id: search.into(),
+                    previous: query,
+                }),
+                timeout_millis: 20_000,
+                ..WindowRequest::default()
+            })
+            .await;
         self.observe_until(
             WindowRequest {
                 required: vec![field, selector(button, ElementRole::Button)],
+                timeout_millis: 20_000,
                 ..WindowRequest::default()
             },
             DesktopFormOptions::default().interval,

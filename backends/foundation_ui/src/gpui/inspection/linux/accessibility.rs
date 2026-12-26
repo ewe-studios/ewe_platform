@@ -4,15 +4,15 @@ use std::{
 };
 
 use atspi::{
+    CoordType, Interface, Role, State,
     object_ref::ObjectRefOwned,
     proxy::{
         accessible::AccessibleProxy, action::ActionProxy, bus::BusProxy, cache::CacheProxy,
         component::ComponentProxy, text::TextProxy,
     },
     zbus::{
-        connection::Builder, fdo::DBusProxy, names::BusName, proxy::CacheProperties, Connection,
+        Connection, connection::Builder, fdo::DBusProxy, names::BusName, proxy::CacheProperties,
     },
-    CoordType, Interface, Role, State,
 };
 
 use super::super::CheckboxState;
@@ -112,7 +112,11 @@ impl Accessibility {
                 Role::Label | Role::Heading => ElementRole::Text,
                 Role::Image => ElementRole::Image,
                 Role::Entry => ElementRole::TextField,
-                Role::Button => ElementRole::Button,
+                Role::Button
+                | Role::ToggleButton
+                | Role::MenuItem
+                | Role::RadioMenuItem
+                | Role::CheckMenuItem => ElementRole::Button,
                 Role::CheckBox => ElementRole::Checkbox,
                 Role::RadioButton => ElementRole::RadioButton,
                 _ => continue,

@@ -18,6 +18,7 @@ async fn snapshot(
     driver: &mut DesktopDriver,
     target: Option<&str>,
     steps: Vec<WindowStep>,
+    extra_required: Vec<ElementSelector>,
 ) -> Page {
     use ElementRole::{Button, Checkbox, Image, RadioButton, Text};
     let mut request = WindowRequest {
@@ -40,6 +41,7 @@ async fn snapshot(
             .collect(),
         ..WindowRequest::default()
     };
+    request.required.extend(extra_required);
     if let Some(id) = target {
         request.steps.push(WindowStep::Press {
             id: format!("alert-{id}"),
@@ -100,14 +102,14 @@ async fn snapshot(
 
 #[cfg(not(target_os = "linux"))]
 async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
-    snapshot(driver, target, vec![]).await
+    snapshot(driver, target, vec![], vec![]).await
 }
 
 #[cfg(target_os = "linux")]
 fn scroll_to_banners() -> Vec<WindowStep> {
     vec![WindowStep::Scroll {
         id: "alert-recovery-icon".into(),
-        notches: 10,
+        notches: 20,
     }]
 }
 
@@ -115,7 +117,7 @@ fn scroll_to_banners() -> Vec<WindowStep> {
 fn scroll_to_variants() -> Vec<WindowStep> {
     vec![WindowStep::Scroll {
         id: "alert-update-icon".into(),
-        notches: -10,
+        notches: -20,
     }]
 }
 
@@ -123,17 +125,18 @@ fn scroll_to_variants() -> Vec<WindowStep> {
 // The Size control moves with the examples. Use its measured displacement to join both views.
 #[cfg(target_os = "linux")]
 async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
+    let bottom_required = || vec![selector("alert-overlap-message", ElementRole::Text)];
     let (mut top, bottom) = if target == Some("reporting-dismiss") {
-        let bottom = snapshot(driver, target, scroll_to_banners()).await;
-        let top = snapshot(driver, None, scroll_to_variants()).await;
+        let bottom = snapshot(driver, target, scroll_to_banners(), bottom_required()).await;
+        let top = snapshot(driver, None, scroll_to_variants(), vec![]).await;
         (top, bottom)
     } else {
-        let top = snapshot(driver, target, vec![]).await;
+        let top = snapshot(driver, target, vec![], vec![]).await;
         if target == Some("size") || top.contains_key("overlap-message") {
             return top;
         }
-        let bottom = snapshot(driver, None, scroll_to_banners()).await;
-        let restored = snapshot(driver, None, scroll_to_variants()).await;
+        let bottom = snapshot(driver, None, scroll_to_banners(), bottom_required()).await;
+        let restored = snapshot(driver, None, scroll_to_variants(), vec![]).await;
         assert!(
             (restored["size"].y - top["size"].y).abs() <= 1.,
             "Restore the initial Alert viewport"

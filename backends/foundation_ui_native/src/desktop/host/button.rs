@@ -142,6 +142,13 @@ fn apply_button_tab_style(
     surface: &Surface,
     dark: bool,
 ) -> Stateful<Div> {
+    // Menu and disclosure triggers use tab_selected for aria-expanded, not toggle state.
+    if has_class(node, "menu-trigger")
+        || has_class(node, "disclosure-trigger")
+        || has_class(node, "app-menu-trigger")
+    {
+        return button;
+    }
     let Some(selected) = node.tab_selected().filter(|_| check.is_none()) else {
         return button;
     };
