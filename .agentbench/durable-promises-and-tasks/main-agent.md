@@ -155,3 +155,7 @@ Reviewed compact-impl results. Committing Step 1 and starting Step 2 (executable
 ## 37 · active
 
 Reviewed spec-writer results. Running scenario parity, committing Step 2, locking spec, and starting Step 3.
+
+## 38 · active
+
+Reviewed core-impl 44/44 pass. Committing Step 3 to PR #3042 and launching Step 4 (unit, proptest oracle, DST, architecture guard).

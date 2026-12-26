@@ -4,44 +4,58 @@ use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
-    PromiseConfig, PromiseId, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest,
+    PromiseConfig, PromiseId, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
 };
-use foundation_compact::crypto::SignatureVerifier;
+use foundation_compact::crypto::{ActorPublicKey, Blake3Hasher, SignatureVerifier};
+use foundation_compact::time::unix_millis;
 use foundation_context::sync::Mutex;
 use foundation_context::Ctx;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
+use tracing::{debug, info, warn};
 
 #[derive(Default)]
 struct MemoryState {
-    _promises_by_id: BTreeMap<PromiseId, Promise>,
-    _ids_by_name: BTreeMap<String, PromiseId>,
+    promises_by_id: BTreeMap<PromiseId, Promise>,
+    ids_by_name: BTreeMap<String, PromiseId>,
+    children_by_parent: BTreeMap<PromiseId, Vec<PromiseId>>,
+}
+
+struct CreateSpec {
+    actor: ActorPublicKey,
+    unique_name: String,
+    root_scope: String,
+    parent: Option<PromiseId>,
+    parent_fence: Option<u64>,
+    detached: bool,
+    action_name: String,
+    version: String,
+    data: Vec<u8>,
+    metadata: BTreeMap<String, String>,
+    deadline: Option<u64>,
+    is_task: bool,
 }
 
 /// In-memory durable promise and task store.
 ///
 /// Uses the clock from [`Ctx`] for all deadline and lease calculations.
 pub struct MemoryPromiseStore {
-    _ctx: Ctx,
-    _verifier: Arc<dyn SignatureVerifier>,
+    ctx: Ctx,
+    verifier: Arc<dyn SignatureVerifier>,
     config: PromiseConfig,
-    _state: Mutex<MemoryState>,
+    state: Mutex<MemoryState>,
 }
 
 impl MemoryPromiseStore {
     /// Builds a new empty in-memory promise store.
     #[must_use]
-    pub fn new(
-        ctx: &Ctx,
-        verifier: Arc<dyn SignatureVerifier>,
-        config: PromiseConfig,
-    ) -> Self {
+    pub fn new(ctx: &Ctx, verifier: Arc<dyn SignatureVerifier>, config: PromiseConfig) -> Self {
         Self {
-            _ctx: ctx.fork(),
-            _verifier: verifier,
+            ctx: ctx.fork(),
+            verifier,
             config,
-            _state: Mutex::new(MemoryState::default()),
+            state: Mutex::new(MemoryState::default()),
         }
     }
 
@@ -50,64 +64,1044 @@ impl MemoryPromiseStore {
     pub const fn config(&self) -> &PromiseConfig {
         &self.config
     }
+
+    fn now_ms(&self) -> u64 {
+        u64::try_from(unix_millis(self.ctx.clock().wall_now())).unwrap_or(0)
+    }
+
+    fn default_deadline_ms(&self) -> u64 {
+        u64::try_from(self.config.default_deadline.as_millis()).unwrap_or(u64::MAX)
+    }
+
+    fn max_lease_ms(&self) -> u64 {
+        u64::try_from(self.config.max_lease_duration.as_millis()).unwrap_or(u64::MAX)
+    }
+
+    fn lock_state(
+        &self,
+    ) -> Result<impl core::ops::DerefMut<Target = MemoryState> + '_, PromiseStoreError> {
+        self.state
+            .lock()
+            .map_err(|_| PromiseStoreError::Storage(String::from("promise store mutex poisoned")))
+    }
+
+    fn validate_create_limits(&self, spec: &CreateSpec) -> Result<(), PromiseStoreError> {
+        let max_name = self.config.max_name_bytes;
+        if spec.unique_name.is_empty()
+            || spec.unique_name.len() > max_name
+            || spec.root_scope.is_empty()
+            || spec.root_scope.len() > max_name
+            || spec.action_name.is_empty()
+            || spec.action_name.len() > max_name
+            || spec.version.is_empty()
+            || spec.version.len() > max_name
+        {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        if spec.root_scope.contains('.') {
+            return Err(PromiseStoreError::InvalidLineage);
+        }
+        if spec.data.len() > self.config.max_data_bytes {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        let metadata_bytes: usize = spec
+            .metadata
+            .iter()
+            .map(|(k, v)| k.len().saturating_add(v.len()))
+            .sum();
+        if metadata_bytes > self.config.max_metadata_bytes {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        Ok(())
+    }
+
+    fn validate_result_limit(&self, result: Option<&[u8]>) -> Result<(), PromiseStoreError> {
+        if let Some(bytes) = result {
+            if bytes.len() > self.config.max_result_bytes {
+                return Err(PromiseStoreError::LimitExceeded);
+            }
+        }
+        Ok(())
+    }
+
+    fn compute_lock_expiry(&self, now: u64, lease_duration_ms: i64, deadline: u64) -> Result<u64, PromiseStoreError> {
+        if lease_duration_ms <= 0 {
+            return Err(PromiseStoreError::InvalidLeaseDuration);
+        }
+        let requested_ms = u64::try_from(lease_duration_ms)
+            .map_err(|_| PromiseStoreError::InvalidLeaseDuration)?;
+        let effective_ms = requested_ms.min(self.max_lease_ms());
+        Ok(now.saturating_add(effective_ms).min(deadline))
+    }
+
+    fn create_inner(&self, spec: CreateSpec) -> Result<Promise, PromiseStoreError> {
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let data_hash = Blake3Hasher::hash_bytes(&spec.data);
+
+        if let Some(existing) = lookup_idempotent(&state, &spec, data_hash)? {
+            return Ok(existing);
+        }
+
+        self.validate_create_limits(&spec)?;
+
+        let promise_id = PromiseId::from_unique_name(&spec.unique_name);
+        let deadline = spec
+            .deadline
+            .unwrap_or_else(|| now.saturating_add(self.default_deadline_ms()));
+
+        let root_id = validate_parent_for_create(&mut state, &spec, promise_id, now)?;
+
+        let (status, task) = build_initial_state(&spec, deadline, now)?;
+
+        let promise = Promise {
+            id: promise_id,
+            unique_name: spec.unique_name.clone(),
+            root_scope: spec.root_scope,
+            root: root_id,
+            parent: spec.parent,
+            detached: spec.detached,
+            action_name: spec.action_name,
+            version: spec.version,
+            data: spec.data,
+            data_hash,
+            metadata: spec.metadata,
+            requester_identity: spec.actor,
+            result: None,
+            deadline,
+            status,
+            task,
+        };
+
+        state.ids_by_name.insert(spec.unique_name, promise_id);
+        state.promises_by_id.insert(promise_id, promise.clone());
+
+        if let Some(parent_id) = spec.parent {
+            link_child_and_maybe_block_parent(&mut state, parent_id, promise_id, status, spec.detached);
+        }
+
+        info!(
+            promise_id = %promise.id,
+            unique_name = %promise.unique_name,
+            is_task = spec.is_task,
+            status = ?promise.status,
+            "created durable promise"
+        );
+        Ok(promise)
+    }
+
+    fn lock_task_inner(
+        &self,
+        req: SignedRequest<LockTaskRequest>,
+    ) -> Result<Promise, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        if req.payload.lease_duration_ms <= 0 {
+            return Err(PromiseStoreError::InvalidLeaseDuration);
+        }
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.promise_id;
+
+        let (promise_status, deadline, has_task, task_status, lock_expired) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            let task = promise.task.as_ref().ok_or(PromiseStoreError::NotFound)?;
+            let lock_expired =
+                task.locked_by.is_some() && task.lock_expires_at.is_some_and(|exp| now >= exp);
+            (
+                promise.status,
+                promise.deadline,
+                true,
+                task.status,
+                lock_expired,
+            )
+        };
+        let _ = has_task;
+
+        // L7: deadline expiry takes precedence over all mutations.
+        if promise_status == PromiseStatus::Pending && now >= deadline {
+            expire_deadline_inner(&mut state, id, now);
+            return Err(PromiseStoreError::DeadlineExpired);
+        }
+        if promise_status == PromiseStatus::RejectedTimeout {
+            return Err(PromiseStoreError::DeadlineExpired);
+        }
+        if promise_status.is_terminal() {
+            let existing = state
+                .promises_by_id
+                .get(&id)
+                .cloned()
+                .ok_or(PromiseStoreError::NotFound)?;
+            return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
+        }
+
+        // Lazily expire an overdue lease on a Locked task before checking lockability.
+        let effective_status = if task_status == TaskStatus::Locked && lock_expired {
+            expire_lease_inner(&mut state, id);
+            TaskStatus::Unlocked
+        } else {
+            task_status
+        };
+
+        match effective_status {
+            TaskStatus::Pending | TaskStatus::Unlocked => {
+                let lock_expires_at =
+                    self.compute_lock_expiry(now, req.payload.lease_duration_ms, deadline)?;
+                let promise = state
+                    .promises_by_id
+                    .get_mut(&id)
+                    .ok_or(PromiseStoreError::NotFound)?;
+                let task = promise.task.as_mut().ok_or(PromiseStoreError::NotFound)?;
+                task.status = TaskStatus::Locked;
+                task.locked_by = Some(req.actor);
+                task.lock_expires_at = Some(lock_expires_at);
+                task.fence = task.fence.saturating_add(1);
+                debug!(
+                    promise_id = %id,
+                    fence = task.fence,
+                    lock_expires_at,
+                    "worker locked task"
+                );
+                Ok(promise.clone())
+            }
+            TaskStatus::Blocked => Err(PromiseStoreError::BlockedByPendingChildren),
+            TaskStatus::Locked => Err(PromiseStoreError::NotOwner),
+            TaskStatus::Fulfilled
+            | TaskStatus::Failed
+            | TaskStatus::Expired
+            | TaskStatus::Cancelled => {
+                let existing = state
+                    .promises_by_id
+                    .get(&id)
+                    .cloned()
+                    .ok_or(PromiseStoreError::NotFound)?;
+                Err(PromiseStoreError::AlreadySettled(Box::new(existing)))
+            }
+        }
+    }
+
+    fn renew_lease_inner(
+        &self,
+        req: &SignedRequest<RenewLeaseRequest>,
+    ) -> Result<Promise, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        if req.payload.lease_duration_ms <= 0 {
+            return Err(PromiseStoreError::InvalidLeaseDuration);
+        }
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.promise_id;
+
+        validate_active_worker_lock(
+            &mut state,
+            id,
+            &req.actor,
+            Some(req.payload.fence),
+            true,
+            now,
+        )?;
+
+        let deadline = state
+            .promises_by_id
+            .get(&id)
+            .ok_or(PromiseStoreError::NotFound)?
+            .deadline;
+        let new_exp = self.compute_lock_expiry(now, req.payload.lease_duration_ms, deadline)?;
+
+        let promise = state
+            .promises_by_id
+            .get_mut(&id)
+            .ok_or(PromiseStoreError::NotFound)?;
+        let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
+        task.lock_expires_at = Some(new_exp);
+        debug!(
+            promise_id = %id,
+            fence = task.fence,
+            lock_expires_at = new_exp,
+            "worker renewed task lease"
+        );
+        Ok(promise.clone())
+    }
+
+    fn release_lock_inner(
+        &self,
+        req: &SignedRequest<ReleaseLockRequest>,
+    ) -> Result<Promise, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.promise_id;
+
+        validate_active_worker_lock(
+            &mut state,
+            id,
+            &req.actor,
+            Some(req.payload.fence),
+            true,
+            now,
+        )?;
+
+        let promise = state
+            .promises_by_id
+            .get_mut(&id)
+            .ok_or(PromiseStoreError::NotFound)?;
+        let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
+        task.locked_by = None;
+        task.lock_expires_at = None;
+        task.fence = task.fence.saturating_add(1);
+        if task.status == TaskStatus::Locked {
+            task.status = TaskStatus::Unlocked;
+        }
+        debug!(
+            promise_id = %id,
+            status = ?task.status,
+            fence = task.fence,
+            "worker released task lock"
+        );
+        Ok(promise.clone())
+    }
+
+    fn expire_lease_op(&self, id: PromiseId) -> Result<Promise, PromiseStoreError> {
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+
+        let (promise_status, deadline, should_expire_lease) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            let should_expire = promise.task.as_ref().is_some_and(|task| {
+                task.locked_by.is_some() && task.lock_expires_at.is_some_and(|exp| now >= exp)
+            });
+            (promise.status, promise.deadline, should_expire)
+        };
+
+        if promise_status == PromiseStatus::Pending && now >= deadline {
+            expire_deadline_inner(&mut state, id, now);
+            return Err(PromiseStoreError::DeadlineExpired);
+        }
+        if promise_status.is_terminal() {
+            let existing = state
+                .promises_by_id
+                .get(&id)
+                .cloned()
+                .ok_or(PromiseStoreError::NotFound)?;
+            return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
+        }
+
+        if should_expire_lease {
+            expire_lease_inner(&mut state, id);
+        }
+
+        state
+            .promises_by_id
+            .get(&id)
+            .cloned()
+            .ok_or(PromiseStoreError::NotFound)
+    }
+
+    fn settle_promise_inner(
+        &self,
+        req: SignedRequest<SettlePromiseRequest>,
+    ) -> Result<Promise, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        self.validate_result_limit(req.payload.result.as_deref())?;
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.promise_id;
+
+        let (promise_status, deadline, has_task, stored_version) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            (
+                promise.status,
+                promise.deadline,
+                promise.task.is_some(),
+                promise.version.clone(),
+            )
+        };
+
+        // L5: terminal promises never change.
+        if promise_status.is_terminal() {
+            let existing = state
+                .promises_by_id
+                .get(&id)
+                .cloned()
+                .ok_or(PromiseStoreError::NotFound)?;
+            return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
+        }
+
+        // L7: overdue promises time out on any mutation.
+        if now >= deadline {
+            expire_deadline_inner(&mut state, id, now);
+            return Err(PromiseStoreError::DeadlineExpired);
+        }
+
+        // L6: task-backed promises reject direct taskless settlement.
+        if has_task {
+            return Err(PromiseStoreError::DirectTasklessSettleForbidden);
+        }
+
+        // L7: client can only set Resolved or RejectedFailed.
+        if !matches!(
+            req.payload.status,
+            PromiseStatus::Resolved | PromiseStatus::RejectedFailed
+        ) {
+            return Err(PromiseStoreError::InvalidSettlementStatus);
+        }
+
+        if stored_version != req.payload.version {
+            return Err(PromiseStoreError::VersionMismatch);
+        }
+
+        let (updated, parent_id, detached) = {
+            let promise = state
+                .promises_by_id
+                .get_mut(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            promise.status = req.payload.status;
+            promise.result = req.payload.result;
+            (promise.clone(), promise.parent, promise.detached)
+        };
+
+        if !detached {
+            if let Some(pid) = parent_id {
+                unblock_parent_if_ready(&mut state, pid, now);
+            }
+        }
+
+        info!(
+            promise_id = %id,
+            status = ?updated.status,
+            "settled taskless promise"
+        );
+        Ok(updated)
+    }
+
+    fn settle_task_inner(
+        &self,
+        req: SignedRequest<SettleTaskRequest>,
+    ) -> Result<Promise, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        self.validate_result_limit(req.payload.result.as_deref())?;
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.promise_id;
+
+        validate_active_worker_lock(
+            &mut state,
+            id,
+            &req.actor,
+            Some(req.payload.fence),
+            false,
+            now,
+        )?;
+
+        let (task_status, promise_status) = match req.payload.status {
+            TaskStatus::Fulfilled => (TaskStatus::Fulfilled, PromiseStatus::Resolved),
+            TaskStatus::Failed => (TaskStatus::Failed, PromiseStatus::RejectedFailed),
+            _ => return Err(PromiseStoreError::InvalidSettlementStatus),
+        };
+
+        let stored_version = state
+            .promises_by_id
+            .get(&id)
+            .ok_or(PromiseStoreError::NotFound)?
+            .version
+            .clone();
+        if stored_version != req.payload.version {
+            return Err(PromiseStoreError::VersionMismatch);
+        }
+
+        let (updated, parent_id, detached) = {
+            let promise = state
+                .promises_by_id
+                .get_mut(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
+            task.status = task_status;
+            task.locked_by = None;
+            task.lock_expires_at = None;
+            promise.status = promise_status;
+            promise.result = req.payload.result;
+            (promise.clone(), promise.parent, promise.detached)
+        };
+
+        if !detached {
+            if let Some(pid) = parent_id {
+                unblock_parent_if_ready(&mut state, pid, now);
+            }
+        }
+
+        info!(
+            promise_id = %id,
+            promise_status = ?updated.status,
+            task_status = ?task_status,
+            "settled task and linked promise"
+        );
+        Ok(updated)
+    }
+
+    fn cancel_inner(
+        &self,
+        req: &SignedRequest<CancelPromiseRequest>,
+    ) -> Result<Promise, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        self.validate_result_limit(req.payload.result.as_deref())?;
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.promise_id;
+
+        let (promise_status, deadline, is_requester, root_id) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            (
+                promise.status,
+                promise.deadline,
+                promise.requester_identity == req.actor,
+                promise.root,
+            )
+        };
+
+        // L5: already settled promises return AlreadySettled unchanged.
+        if promise_status.is_terminal() {
+            let existing = state
+                .promises_by_id
+                .get(&id)
+                .cloned()
+                .ok_or(PromiseStoreError::NotFound)?;
+            return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
+        }
+
+        // L7: overdue promises time out on any mutation.
+        if now >= deadline {
+            expire_deadline_inner(&mut state, id, now);
+            return Err(PromiseStoreError::DeadlineExpired);
+        }
+
+        let is_root_requester = root_id.is_some_and(|rid| {
+            state
+                .promises_by_id
+                .get(&rid)
+                .is_some_and(|root| root.requester_identity == req.actor)
+        });
+
+        // L8: only requester (direct or root) or owning active worker can cancel.
+        if !is_requester && !is_root_requester {
+            let worker_check = state.promises_by_id.get(&id).and_then(|p| p.task.as_ref()).map(
+                |task| {
+                    let is_owner = task.locked_by.as_ref() == Some(&req.actor);
+                    let expired = task.lock_expires_at.is_some_and(|exp| now >= exp);
+                    let active_state = matches!(task.status, TaskStatus::Locked | TaskStatus::Blocked);
+                    (is_owner, expired, active_state, task.fence)
+                },
+            );
+            match worker_check {
+                Some((true, true, _, _)) => {
+                    expire_lease_inner(&mut state, id);
+                    return Err(PromiseStoreError::LeaseExpired);
+                }
+                Some((true, false, true, current_fence)) => {
+                    if req.payload.fence != Some(current_fence) {
+                        return Err(PromiseStoreError::FenceMismatch);
+                    }
+                }
+                _ => return Err(PromiseStoreError::UnauthorizedCancel),
+            }
+        }
+
+        // Cascade cancellation downward to the target and all still-pending descendants.
+        let mut queue = VecDeque::new();
+        queue.push_back(id);
+        while let Some(current_id) = queue.pop_front() {
+            if let Some(children) = state.children_by_parent.get(&current_id).cloned() {
+                for child_id in children {
+                    queue.push_back(child_id);
+                }
+            }
+            if let Some(current) = state.promises_by_id.get_mut(&current_id) {
+                if current.status == PromiseStatus::Pending {
+                    current.status = PromiseStatus::RejectedCancelled;
+                    current.result.clone_from(&req.payload.result);
+                    if let Some(ref mut task) = current.task {
+                        task.status = TaskStatus::Cancelled;
+                        task.locked_by = None;
+                        task.lock_expires_at = None;
+                        task.fence = task.fence.saturating_add(1);
+                    }
+                }
+            }
+        }
+
+        let (cancelled, parent_id, detached) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            (promise.clone(), promise.parent, promise.detached)
+        };
+
+        if !detached {
+            if let Some(pid) = parent_id {
+                unblock_parent_if_ready(&mut state, pid, now);
+            }
+        }
+
+        info!(
+            promise_id = %id,
+            "cancelled promise and pending descendants"
+        );
+        Ok(cancelled)
+    }
+
+    fn expire_deadline_op(&self, id: PromiseId) -> Result<Promise, PromiseStoreError> {
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+
+        let (promise_status, deadline) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            (promise.status, promise.deadline)
+        };
+
+        if promise_status.is_terminal() {
+            let existing = state
+                .promises_by_id
+                .get(&id)
+                .cloned()
+                .ok_or(PromiseStoreError::NotFound)?;
+            return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
+        }
+
+        if now >= deadline {
+            expire_deadline_inner(&mut state, id, now);
+        }
+
+        state
+            .promises_by_id
+            .get(&id)
+            .cloned()
+            .ok_or(PromiseStoreError::NotFound)
+    }
 }
 
-fn not_implemented<T>() -> PromiseFuture<'static, T> {
-    Box::pin(async { Err(PromiseStoreError::Storage(String::from("not yet implemented"))) })
+fn lookup_idempotent(
+    state: &MemoryState,
+    spec: &CreateSpec,
+    data_hash: [u8; 32],
+) -> Result<Option<Promise>, PromiseStoreError> {
+    // L1: lookup by unique_name runs first.
+    if let Some(&existing_id) = state.ids_by_name.get(&spec.unique_name) {
+        if let Some(existing) = state.promises_by_id.get(&existing_id) {
+            let matches = existing.action_name == spec.action_name
+                && existing.version == spec.version
+                && existing.task.is_some() == spec.is_task
+                && existing.data_hash == data_hash;
+            if matches {
+                debug!(
+                    promise_id = %existing.id,
+                    unique_name = %existing.unique_name,
+                    "idempotent replay returns existing promise"
+                );
+                return Ok(Some(existing.clone()));
+            }
+            warn!(
+                promise_id = %existing.id,
+                unique_name = %existing.unique_name,
+                "duplicate unique_name conflicts with existing parameters"
+            );
+            return Err(PromiseStoreError::ParameterConflict);
+        }
+    }
+    Ok(None)
+}
+
+fn validate_parent_for_create(
+    state: &mut MemoryState,
+    spec: &CreateSpec,
+    promise_id: PromiseId,
+    now: u64,
+) -> Result<Option<PromiseId>, PromiseStoreError> {
+    let Some(parent_id) = spec.parent else {
+        return Ok(None);
+    };
+    if parent_id == promise_id {
+        return Err(PromiseStoreError::InvalidLineage);
+    }
+    let (parent_root_scope, derived_root) = {
+        let parent = state
+            .promises_by_id
+            .get(&parent_id)
+            .ok_or(PromiseStoreError::InvalidLineage)?;
+        (
+            parent.root_scope.clone(),
+            parent.root.unwrap_or(parent.id),
+        )
+    };
+    if parent_root_scope != spec.root_scope {
+        return Err(PromiseStoreError::InvalidLineage);
+    }
+    let mut cursor = state.promises_by_id.get(&parent_id).and_then(|p| p.parent);
+    while let Some(anc_id) = cursor {
+        if anc_id == promise_id {
+            return Err(PromiseStoreError::InvalidLineage);
+        }
+        cursor = state.promises_by_id.get(&anc_id).and_then(|p| p.parent);
+    }
+
+    // Require an active lock on the parent task (L4, L9).
+    validate_active_worker_lock(
+        state,
+        parent_id,
+        &spec.actor,
+        spec.parent_fence,
+        true,
+        now,
+    )?;
+
+    Ok(Some(derived_root))
+}
+
+fn build_initial_state(
+    spec: &CreateSpec,
+    deadline: u64,
+    now: u64,
+) -> Result<(PromiseStatus, Option<Task>), PromiseStoreError> {
+    // L2: check past deadline for new records.
+    if spec.is_task {
+        if deadline <= now {
+            warn!(
+                unique_name = %spec.unique_name,
+                deadline,
+                now,
+                "rejecting new task with past deadline"
+            );
+            return Err(PromiseStoreError::PastDeadline);
+        }
+        let task = Task {
+            id: TaskId::from_promise_name(&spec.unique_name),
+            task_name: TaskId::task_name_for(&spec.unique_name),
+            status: TaskStatus::Pending,
+            fence: 0,
+            locked_by: None,
+            lock_expires_at: None,
+        };
+        Ok((PromiseStatus::Pending, Some(task)))
+    } else if deadline <= now {
+        Ok((PromiseStatus::Resolved, None))
+    } else {
+        Ok((PromiseStatus::Pending, None))
+    }
+}
+
+fn link_child_and_maybe_block_parent(
+    state: &mut MemoryState,
+    parent_id: PromiseId,
+    child_id: PromiseId,
+    child_status: PromiseStatus,
+    detached: bool,
+) {
+    state
+        .children_by_parent
+        .entry(parent_id)
+        .or_default()
+        .push(child_id);
+
+    // L9: a pending non-detached child blocks its parent while keeping the parent's lock.
+    if child_status == PromiseStatus::Pending && !detached {
+        if let Some(parent) = state.promises_by_id.get_mut(&parent_id) {
+            if let Some(ref mut parent_task) = parent.task {
+                if parent_task.status == TaskStatus::Locked {
+                    parent_task.status = TaskStatus::Blocked;
+                    debug!(
+                        parent_id = %parent_id,
+                        child_id = %child_id,
+                        "parent task entered blocked state"
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn validate_active_worker_lock(
+    state: &mut MemoryState,
+    id: PromiseId,
+    actor: &ActorPublicKey,
+    expected_fence: Option<u64>,
+    allow_blocked: bool,
+    now: u64,
+) -> Result<(), PromiseStoreError> {
+    let (promise_status, deadline, task_snapshot) = {
+        let promise = state
+            .promises_by_id
+            .get(&id)
+            .ok_or(PromiseStoreError::NotFound)?;
+        let snapshot = promise.task.as_ref().map(|task| {
+            (
+                task.status,
+                task.fence,
+                task.locked_by.clone(),
+                task.lock_expires_at,
+            )
+        });
+        (promise.status, promise.deadline, snapshot)
+    };
+
+    // L7: deadline expiry precedes all worker writes.
+    if promise_status == PromiseStatus::Pending && now >= deadline {
+        expire_deadline_inner(state, id, now);
+        return Err(PromiseStoreError::DeadlineExpired);
+    }
+    if promise_status == PromiseStatus::RejectedTimeout {
+        return Err(PromiseStoreError::DeadlineExpired);
+    }
+    if promise_status.is_terminal() {
+        let existing = state
+            .promises_by_id
+            .get(&id)
+            .cloned()
+            .ok_or(PromiseStoreError::NotFound)?;
+        return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
+    }
+
+    let (task_status, current_fence, locked_by, lock_expires_at) =
+        task_snapshot.ok_or(PromiseStoreError::NotLocked)?;
+
+    // L4: lazily expire lease once lock_expires_at passes.
+    if locked_by.is_some() && lock_expires_at.is_some_and(|exp| now >= exp) {
+        expire_lease_inner(state, id);
+        return Err(PromiseStoreError::LeaseExpired);
+    }
+
+    if task_status == TaskStatus::Blocked && !allow_blocked {
+        return Err(PromiseStoreError::BlockedByPendingChildren);
+    }
+    if !matches!(task_status, TaskStatus::Locked | TaskStatus::Blocked) {
+        return Err(PromiseStoreError::NotLocked);
+    }
+
+    match locked_by.as_ref() {
+        None => return Err(PromiseStoreError::NotLocked),
+        Some(owner) if owner != actor => return Err(PromiseStoreError::NotOwner),
+        Some(_) => {}
+    }
+
+    if expected_fence != Some(current_fence) {
+        return Err(PromiseStoreError::FenceMismatch);
+    }
+
+    Ok(())
+}
+
+fn expire_lease_inner(state: &mut MemoryState, id: PromiseId) {
+    if let Some(promise) = state.promises_by_id.get_mut(&id) {
+        if let Some(ref mut task) = promise.task {
+            task.locked_by = None;
+            task.lock_expires_at = None;
+            task.fence = task.fence.saturating_add(1);
+            if task.status == TaskStatus::Locked {
+                task.status = TaskStatus::Unlocked;
+            }
+            debug!(
+                promise_id = %id,
+                status = ?task.status,
+                fence = task.fence,
+                "expired task lease"
+            );
+        }
+    }
+}
+
+fn expire_deadline_inner(state: &mut MemoryState, id: PromiseId, now: u64) {
+    let (parent_id, detached) = {
+        let Some(promise) = state.promises_by_id.get_mut(&id) else {
+            return;
+        };
+        if promise.status.is_terminal() {
+            return;
+        }
+        promise.status = PromiseStatus::RejectedTimeout;
+        promise.result = None;
+        if let Some(ref mut task) = promise.task {
+            task.status = TaskStatus::Expired;
+            task.locked_by = None;
+            task.lock_expires_at = None;
+            task.fence = task.fence.saturating_add(1);
+        }
+        info!(
+            promise_id = %id,
+            "expired overdue promise and task"
+        );
+        (promise.parent, promise.detached)
+    };
+
+    if !detached {
+        if let Some(pid) = parent_id {
+            unblock_parent_if_ready(state, pid, now);
+        }
+    }
+}
+
+fn unblock_parent_if_ready(state: &mut MemoryState, parent_id: PromiseId, now: u64) {
+    let parent_is_blocked = state.promises_by_id.get(&parent_id).is_some_and(|parent| {
+        !parent.status.is_terminal()
+            && parent
+                .task
+                .as_ref()
+                .is_some_and(|task| task.status == TaskStatus::Blocked)
+    });
+    if !parent_is_blocked {
+        return;
+    }
+
+    let has_pending_non_detached_child = state
+        .children_by_parent
+        .get(&parent_id)
+        .is_some_and(|children| {
+            children.iter().any(|child_id| {
+                state.promises_by_id.get(child_id).is_some_and(|child| {
+                    !child.detached && child.status == PromiseStatus::Pending
+                })
+            })
+        });
+
+    if has_pending_non_detached_child {
+        return;
+    }
+
+    if let Some(parent) = state.promises_by_id.get_mut(&parent_id) {
+        if let Some(ref mut task) = parent.task {
+            let has_live_lock =
+                task.locked_by.is_some() && task.lock_expires_at.is_some_and(|exp| now < exp);
+            if has_live_lock {
+                task.status = TaskStatus::Locked;
+            } else {
+                task.locked_by = None;
+                task.lock_expires_at = None;
+                task.status = TaskStatus::Pending;
+                task.fence = task.fence.saturating_add(1);
+            }
+            debug!(
+                parent_id = %parent_id,
+                status = ?task.status,
+                fence = task.fence,
+                "unblocked parent task after last child settled"
+            );
+        }
+    }
 }
 
 impl PromiseStore for MemoryPromiseStore {
-    fn create_promise(
-        &self,
-        _req: SignedRequest<CreatePromiseRequest>,
-    ) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn create_promise(&self, req: SignedRequest<CreatePromiseRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move {
+            req.verify(self.verifier.as_ref())?;
+            let version = req
+                .payload
+                .version
+                .unwrap_or_else(|| self.config.default_taskless_version.clone());
+            self.create_inner(CreateSpec {
+                actor: req.actor,
+                unique_name: req.payload.unique_name,
+                root_scope: req.payload.root_scope,
+                parent: req.payload.parent,
+                parent_fence: req.payload.parent_fence,
+                detached: req.payload.detached,
+                action_name: req.payload.action_name,
+                version,
+                data: req.payload.data,
+                metadata: req.payload.metadata,
+                deadline: req.payload.deadline,
+                is_task: false,
+            })
+        })
     }
 
-    fn create_task(&self, _req: SignedRequest<CreateTaskRequest>) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn create_task(&self, req: SignedRequest<CreateTaskRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move {
+            req.verify(self.verifier.as_ref())?;
+            self.create_inner(CreateSpec {
+                actor: req.actor,
+                unique_name: req.payload.unique_name,
+                root_scope: req.payload.root_scope,
+                parent: req.payload.parent,
+                parent_fence: req.payload.parent_fence,
+                detached: req.payload.detached,
+                action_name: req.payload.action_name,
+                version: req.payload.version,
+                data: req.payload.data,
+                metadata: req.payload.metadata,
+                deadline: req.payload.deadline,
+                is_task: true,
+            })
+        })
     }
 
-    fn get_by_name<'a>(&'a self, _unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>> {
-        not_implemented()
+    fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>> {
+        Box::pin(async move {
+            let state = self.lock_state()?;
+            let found = state
+                .ids_by_name
+                .get(unique_name)
+                .and_then(|id| state.promises_by_id.get(id))
+                .cloned();
+            Ok(found)
+        })
     }
 
-    fn get_by_id(&self, _id: PromiseId) -> PromiseFuture<'_, Option<Promise>> {
-        not_implemented()
+    fn get_by_id(&self, id: PromiseId) -> PromiseFuture<'_, Option<Promise>> {
+        Box::pin(async move {
+            let state = self.lock_state()?;
+            Ok(state.promises_by_id.get(&id).cloned())
+        })
     }
 
-    fn lock_task(&self, _req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn lock_task(&self, req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.lock_task_inner(req) })
     }
 
-    fn renew_lease(&self, _req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn renew_lease(&self, req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.renew_lease_inner(&req) })
     }
 
-    fn release_lock(&self, _req: SignedRequest<ReleaseLockRequest>) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn release_lock(&self, req: SignedRequest<ReleaseLockRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.release_lock_inner(&req) })
     }
 
-    fn expire_lease(&self, _id: PromiseId) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn expire_lease(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.expire_lease_op(id) })
     }
 
     fn settle_promise(
         &self,
-        _req: SignedRequest<SettlePromiseRequest>,
+        req: SignedRequest<SettlePromiseRequest>,
     ) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+        Box::pin(async move { self.settle_promise_inner(req) })
     }
 
-    fn settle_task(&self, _req: SignedRequest<SettleTaskRequest>) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn settle_task(&self, req: SignedRequest<SettleTaskRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.settle_task_inner(req) })
     }
 
-    fn cancel(&self, _req: SignedRequest<CancelPromiseRequest>) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn cancel(&self, req: SignedRequest<CancelPromiseRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.cancel_inner(&req) })
     }
 
-    fn expire_deadline(&self, _id: PromiseId) -> PromiseFuture<'_, Promise> {
-        not_implemented()
+    fn expire_deadline(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.expire_deadline_op(id) })
     }
 }

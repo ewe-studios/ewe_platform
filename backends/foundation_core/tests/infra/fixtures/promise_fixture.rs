@@ -71,7 +71,9 @@ impl PromiseFixture {
 
     /// Advances the simulated server clock by `millis` milliseconds.
     pub fn advance_ms(&self, millis: u64) {
-        self.clock.advance(Duration::from_millis(millis));
+        let delta = Duration::from_millis(millis);
+        self.clock.advance(delta);
+        self.clock.advance_wall(delta);
     }
 }
 
