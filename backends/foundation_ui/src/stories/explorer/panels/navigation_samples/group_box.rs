@@ -262,7 +262,7 @@ fn section(key: &str, title: &str, content: Html) -> Html {
     let heading_id = format!("group-box-{key}-heading");
     let frame_id = format!("group-box-{key}-frame");
     foundation_ui_runtime::html! {
-        <Stack class="kit-gb-section" spacing="12">
+        <Stack class="kit-gb-section" spacing="10">
             <Text id={heading_id} class="kit-gb-section-title">{title}</Text>
             <Stack id={frame_id} class="kit-gb-frame" align="center">{content}</Stack>
         </Stack>

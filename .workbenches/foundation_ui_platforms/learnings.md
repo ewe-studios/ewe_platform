@@ -1,5 +1,11 @@
 # Findings
 
+## Wave 6 Visual Parity and Golden Audit on 26 December 2026 (04:00 +01:00)
+
+- **Shared class regressions**: Edits to shared classes (`kit-alert-trigger`, `input-gallery-*`, and `accordion-*`) cause regressions across unrelated stories. `12-rating` increases from `0.6%` to `2.5%` Pixel Difference Percentage (`DiffPct`). `15-select`, `52-accordion`, `57-group-box`, and `102-chart` also regress. Wave 7 isolates those changes with panel-specific classes in `native-theme.json`.
+- **Unchecked desktop `Switch` and `Toggle` `SVG` icons**: Updating `switch_visuals` in `backends/foundation_ui_native/src/desktop/host.rs` aligns inactive tracks to `#e5e5e5` and `#262626`. Allowing `IMAGE` and `DRAWING_SURFACE` children under `NodeKind::TOGGLE_BUTTON` in `backends/foundation_ui_native/src/desktop/view.rs` enables `render_toggle` to paint Scalable Vector Graphics (`SVG`) icons in `05-toggle`.
+- **Dialog strict pass in Light and Dark (`#2986`)**: Theme and overlay spacing updates bring `79-dialog` to `0.992` Structural Similarity Index Measure (`SSIM`) (`< 1.00%` `DiffPct`) in Light and `0.993` `SSIM` (`0.9%` `DiffPct`) in Dark.
+
 ## Wave 5 Visual Parity and Golden Audit on 26 December 2026 (03:35 +01:00)
 
 - **Toggle icon slot (`Toggle::with_icon`)**: `Toggle` in `backends/foundation_ui/src/components/choices.rs` needs an optional Scalable Vector Graphics (`SVG`) icon child so icon-only toggles match GPUI Kit (`gpui-kit`) without text fallbacks.

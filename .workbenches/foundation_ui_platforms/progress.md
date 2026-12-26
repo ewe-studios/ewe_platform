@@ -1,5 +1,14 @@
 # Progress
 
+## Wave 6 Visual Parity and Golden Audit on 26 December 2026 (04:00 +01:00)
+
+This verified batch completes Wave 6 visual parity updates across Component Explorer (`Explorer`) panels, the native host, and `golden-audit-wave6.md` on pull request `#3041`.
+
+- **Unfiltered capture run (`golden-audit-wave6.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **First Dark strict pass (`1 / 12`)**: `79-dialog` Dark passes at `0.9%` Pixel Difference Percentage (`DiffPct`) and `0.993` Structural Similarity Index Measure (`SSIM`). `79-dialog` Light passes below `1.00%` `DiffPct` and at `0.992` `SSIM`. `61-resizable` Light passes at `0.6%` `DiffPct` and `0.994` `SSIM`. Total strict passes reach `19 / 83` in Light and `1 / 12` in Dark.
+- **Major difference drops**: `67-table` drops from `9.5%` to `6.1%`. `29-textarea` drops from `8.6%` to `6.3%`. `75-alert` drops from `9.5%` to `5.6%` in Light and from `9.4%` to `5.3%` in Dark. `50-description-list` drops from `8.7%` to `2.5%`. `65-sidebar` drops from `8.5%` to `5.6%`. `75-alert`, `50-description-list`, and `65-sidebar` leave the top `15` highest-difference list below `6.1%`.
+- **Native host fixes**: `backends/foundation_ui_native/src/desktop/host.rs` updates the unchecked desktop `Switch` track to `#e5e5e5` in Light and `#262626` in Dark. `host.rs` and `backends/foundation_ui_native/src/desktop/view.rs` add Scalable Vector Graphics (`SVG`) icon child support for `render_toggle` and `TOGGLE_BUTTON`. `backends/foundation_ui/src/stories/explorer/panels/settings_samples.rs` replaces text symbols in `05-toggle` with `SVG` icon assets.
+
 ## Wave 5 Visual Parity and Golden Audit on 26 December 2026 (03:35 +01:00)
 
 This verified batch completes Wave 5 visual parity updates across Component Explorer (`Explorer`) panels, the native host, and `golden-audit-wave5.md` on pull request `#3041`.

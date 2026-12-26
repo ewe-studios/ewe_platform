@@ -386,7 +386,7 @@ impl Row {
             TAB_SCROLL_CLASS
         };
         let spacing = match self.name {
-            "pill" | "outline" => "4",
+            "pill" | "outline" => "12",
             "segmented" | "dynamic" | "fill" => "2",
             _ => "0",
         };
@@ -457,7 +457,7 @@ impl Row {
                 }
             }
             "pill" | "outline" => foundation_ui_runtime::html! {
-                <Stack class="kit-tabs-row-wrap" axis="horizontal" align="center" spacing="4">
+                <Stack class="kit-tabs-row-wrap" axis="horizontal" align="center" spacing="12">
                     {strip}
                 </Stack>
             },

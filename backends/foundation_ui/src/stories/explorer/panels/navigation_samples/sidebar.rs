@@ -319,7 +319,7 @@ pub(super) fn render<const SERVER: bool>(
         foundation_ui_runtime::html! { <Stack width="0">{rail}</Stack> }
     } else {
         let width = if state.collapsed { "48" } else { "220" };
-        foundation_ui_runtime::html! { <Stack width={width}>{rail}</Stack> }
+        foundation_ui_runtime::html! { <Stack class="kit-sidebar-rail-wrap" width={width}>{rail}</Stack> }
     };
 
     let main = render_main::<SERVER>(state, ctx);
@@ -937,7 +937,7 @@ fn sidebar_branch<const SERVER: bool>(state: &SidebarState, branch: &Branch) -> 
                     child,
                     title,
                     None,
-                    key == "playground",
+                    false,
                     true,
                 );
                 let (name, label) = match key {

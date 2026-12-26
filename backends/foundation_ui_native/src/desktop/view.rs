@@ -826,6 +826,12 @@ fn apply(
                         "A radio accepts only one text description or one icon",
                     ));
                 }
+            } else if parent.node.kind == NodeKind::TOGGLE_BUTTON {
+                if !matches!(kind, NodeKind::IMAGE | NodeKind::DRAWING_SURFACE) {
+                    return Err(malformed(
+                        "A toggle button accepts only image or drawing surface icons",
+                    ));
+                }
             } else if !is_container(parent.node.kind) {
                 return Err(malformed("Only a container can contain child controls"));
             }

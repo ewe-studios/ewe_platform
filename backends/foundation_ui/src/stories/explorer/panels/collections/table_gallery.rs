@@ -232,7 +232,7 @@ impl Gallery {
         };
         let invoice_style = format!("static-table-cell table-col-invoice-default {pad} kit-carousel-report");
         let status_style = format!("static-table-cell table-col-1 {pad}");
-        let method_style = format!("static-table-cell table-col-1 {pad} kit-carousel-report");
+        let method_style = format!("static-table-cell table-col-1 {pad} kit-carousel-report table-cell-text");
         let amount_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
         let date_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
 
@@ -345,7 +345,7 @@ impl Gallery {
             ""
         };
         let invoice_style = format!("static-table-cell table-col-invoice-bordered {pad} kit-carousel-report");
-        let method_style = format!("static-table-cell table-col-1 {pad} kit-carousel-report");
+        let method_style = format!("static-table-cell table-col-1 {pad} kit-carousel-report table-cell-text");
         let amount_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
         let date_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
 

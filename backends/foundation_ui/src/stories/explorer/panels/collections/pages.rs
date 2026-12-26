@@ -187,7 +187,7 @@ impl Pages {
                     _ => None,
                 };
                 let body = foundation_ui_runtime::html! {
-                    <Stack align="center">
+                    <Stack align="center" spacing="0">
                         {row}
                         {gap}
                         <Text id={id} class="input-gallery-status">{summary}</Text>

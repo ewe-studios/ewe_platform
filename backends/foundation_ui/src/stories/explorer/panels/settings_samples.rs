@@ -528,7 +528,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
     };
     let make_toggle = |name: &'static str,
                        label: &'static str,
-                       face: Option<&'static str>,
+                       icon: Option<&'static str>,
                        variant: ToggleVariant,
                        extra: &str| {
         let pressed = state.pressed.contains(name);
@@ -542,17 +542,24 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
             .with_size(scale)
             .with_variant(variant)
             .with_utility_classes(classes);
-        if let Some(text) = face {
-            toggle = toggle.with_text(text);
+        if let Some(asset) = icon {
+            toggle = toggle
+                .with_icon(asset)
+                .with_icon_classes("kit-icon-primary");
         }
         toggle.render(pressed, true)
+    };
+    let favorite_icon = if state.pressed.contains("toggle-favorite") {
+        "/explorer-media/star-fill.svg"
+    } else {
+        "/explorer-media/star.svg"
     };
     let defaults = vec![
         make_toggle("toggle-preview", "Preview", None, ToggleVariant::Ghost, ""),
         make_toggle(
             "toggle-favorite",
             "Favorite",
-            Some("☆"),
+            Some(favorite_icon),
             ToggleVariant::Ghost,
             "kit-toggle-icon",
         ),
@@ -600,12 +607,12 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
 
     let icon_toggles = |prefix: &'static str, variant: ToggleVariant| {
         [
-            ("bell", "Bell", "🔔"),
-            ("inbox", "Inbox", "📥"),
-            ("check", "Check", "✓"),
+            ("bell", "Bell", "/explorer-media/bell.svg"),
+            ("inbox", "Inbox", "/explorer-media/inbox.svg"),
+            ("check", "Check", "/explorer-media/check.svg"),
         ]
         .into_iter()
-        .map(|(suffix, label, glyph)| {
+        .map(|(suffix, label, asset)| {
             let id: &'static str = match (prefix, suffix) {
                 ("ghost", "bell") => "toggle-ghost-bell",
                 ("ghost", "inbox") => "toggle-ghost-inbox",
@@ -614,7 +621,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
                 (_, "inbox") => "toggle-outline-inbox",
                 _ => "toggle-outline-check",
             };
-            make_toggle(id, label, Some(glyph), variant, "kit-toggle-icon")
+            make_toggle(id, label, Some(asset), variant, "kit-toggle-icon")
         })
         .collect::<Vec<_>>()
     };

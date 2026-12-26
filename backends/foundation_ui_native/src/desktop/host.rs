@@ -4152,8 +4152,8 @@ fn switch_visuals(classes: &str, checked: bool, dark: bool) -> (f32, f32, u32, g
         (false, true) if neutral => 0x0027_272A,
         (false, false) if neutral => 0x00E4_E4E7,
         (true, _) => 0x0024_5CCC,
-        (false, true) => 0x0059_5D67,
-        (false, false) => 0x0062_6570,
+        (false, true) => 0x0026_2626,
+        (false, false) => 0x00E5_E5E5,
     };
     let thumb_color = match (checked, dark) {
         (true, true) if neutral => gpui::rgb(0x0018_181B).into(),
@@ -4421,33 +4421,67 @@ fn render_checkbox(
     bind_checked_control(control, node, action, surface, scope, cx)
 }
 
-fn render_toggle(
+fn render_toggle<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    scope: render_context::RenderScope<'_>,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: render_context::RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let viewport = scope.viewport;
     let pressed = node.is_checked();
     let action = node.toggle_action();
     let label = node.label().unwrap_or_default().to_owned();
-    let display = node.text().map_or_else(|| label.clone(), str::to_owned);
-    let mut button = style::apply(
-        view.px_3().py_2().rounded_md().border_1(),
-        node,
-        &surface.utilities,
-        viewport,
-    )
-    .role(Role::Button)
-    .aria_label(label)
-    .aria_toggled(if pressed {
-        Toggled::True
+    let child_scope = scope.enter(node, scope.direction);
+    let icon_children: Vec<AnyElement> = node
+        .children()
+        .iter()
+        .filter(|child| matches!(child.kind(), NodeKind::IMAGE | NodeKind::DRAWING_SURFACE))
+        .filter_map(|child| element(child, surface, child_scope, cx))
+        .collect();
+    let has_icons = !icon_children.is_empty();
+    let explicit_text = node
+        .text()
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned);
+    let icon_only = has_icons && explicit_text.is_none();
+    let base = if icon_only {
+        view.flex()
+            .items_center()
+            .justify_center()
+            .p(px(2.0))
+            .rounded_md()
+            .border_1()
+    } else if has_icons {
+        view.flex()
+            .items_center()
+            .justify_center()
+            .gap_1()
+            .px_3()
+            .py_2()
+            .rounded_md()
+            .border_1()
     } else {
-        Toggled::False
-    })
-    .aria_disabled(!node.is_enabled())
-    .child(display);
+        view.px_3().py_2().rounded_md().border_1()
+    };
+    let mut button = style::apply(base, node, &surface.utilities, viewport)
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .aria_toggled(if pressed {
+            Toggled::True
+        } else {
+            Toggled::False
+        })
+        .aria_disabled(!node.is_enabled());
+    if has_icons {
+        button = button.children(icon_children);
+        if let Some(text) = explicit_text {
+            button = button.child(text);
+        }
+    } else {
+        let display = node.text().map_or(label, str::to_owned);
+        button = button.child(display);
+    }
     if super::keyboard::has_class(node, "center-face") {
         button = button.flex().justify_center().items_center();
     }

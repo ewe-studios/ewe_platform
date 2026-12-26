@@ -293,7 +293,13 @@ impl Gallery {
 
     fn example<const SERVER: bool>(&self, index: usize) -> Html {
         let (prefix, title, caption, _) = FIELDS[index];
-        let select = build_select::<SERVER>(index, self.size, self.native_mode);
+        let mut select = build_select::<SERVER>(index, self.size, self.native_mode);
+        if index != 7 && self.states[index].selected().is_none() {
+            select = select.with_trigger_classes(
+                "input-gallery-choice input-gallery-placeholder",
+                "input-gallery-choice input-gallery-muted",
+            );
+        }
         let control = select.render(&self.states[index], self.enabled(index));
         let body = match index {
             7 => {

@@ -258,7 +258,7 @@ impl Gallery {
         }
         let custom = custom_group.render(&custom_items);
         foundation_ui_runtime::html! {
-            <Stack id="accordion-demo" class="accordion-wide" spacing="24">
+            <Stack id="accordion-demo" class="accordion-wide" spacing="20">
                 {toolbar}
                 <Stack class="accordion-wide" spacing="53">
                     <Stack class="kit-section">

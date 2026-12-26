@@ -701,7 +701,7 @@ fn render_frequency_section(market: &ShellMarket, action: &str, attach_state: bo
     let strip = Tab::render_strip("shell-feed-strip", "kit-shell-seg-strip", "0", strip_items);
     let header = stack(
         "shell-freq-header",
-        "kit-shell-section-header",
+        "kit-shell-section-header kit-shell-freq-header",
         Some("horizontal"),
         vec![
             stack(

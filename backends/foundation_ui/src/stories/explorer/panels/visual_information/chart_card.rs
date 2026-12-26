@@ -107,7 +107,7 @@ pub(super) fn daily(
     trend: String,
     note: String,
 ) -> Html {
-    let drawing = take_plot(&mut sample, "234");
+    let drawing = super::sample_actions::with_class(take_plot(&mut sample, "234"), "visitor-plot");
     let ticks = dates
         .enumerate()
         .flat_map(|(index, date)| {
