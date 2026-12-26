@@ -99,3 +99,7 @@ Updated Feature 01 and STORY.md: all lease durations must be strictly > 0 (zero/
 ## 23 · active
 
 Added cryptographic public-key identity and request signature verification to STORY.md, Feature 01 (L8 + invalid-signature scenario), and learnings.md. Awaiting explicit owner confirmation of Feature 01.
+
+## 24 · active
+
+Recorded pluggable signer/verifier trait note in learnings.md so foundation_core stays free of heavy crypto crates. Awaiting explicit owner confirmation of Feature 01 (commit f7e5b46a).
