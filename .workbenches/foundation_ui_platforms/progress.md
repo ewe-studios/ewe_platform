@@ -1,5 +1,15 @@
 # Progress
 
+## Wave 5 Visual Parity and Golden Audit on 26 December 2026 (03:35 +01:00)
+
+This verified batch completes Wave 5 visual parity updates across Component Explorer (`Explorer`) panels, the native host, and `golden-audit-wave5.md` on pull request `#3041`.
+
+- **Unfiltered capture run (`golden-audit-wave5.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **Strict Light visual passes (`18 / 83`)**: Strict Light passes increase by `3` to `18 / 83` with zero regressions. `32-otp-input` passes at `0.7%` Pixel Difference Percentage (`DiffPct`) and `0.993` Structural Similarity Index Measure (`SSIM`). `31-number-input` passes at `0.8%` `DiffPct` and `0.992` `SSIM`. `39-time-field` passes at `0.9%` `DiffPct` and `0.993` `SSIM`.
+- **High-difference story reduction (`5` to `2`)**: Stories above `10.0%` `DiffPct` drop from `5` to `2`. `102-chart` drops from `28.4%` to `9.4%` in Light and from `27.4%` to `12.2%` in Dark. `60-virtual-list` drops from `20.9%` to `7.3%`. `80-diff` drops from `14.5%` to `7.4%`. `79-dialog` Dark drops from `1.4%` to `1.1%` at `0.990` `SSIM`.
+- **Native host and component fixes**: `backends/foundation_ui/src/gpui/switch.rs` updates `Switch` track colors. `backends/foundation_ui/src/components/choices.rs` adds a Scalable Vector Graphics (`SVG`) icon slot to `Toggle::with_icon`. `backends/foundation_ui/src/stories/explorer/panels/messages/attachment_gallery.rs` wires the `Attachment` spinner `SVG`. `backends/foundation_ui_native/src/desktop/host/slider.rs` adds neutral theme `Slider` track colors. `backends/foundation_ui_native/src/desktop/host/decorations.rs` updates `Marker` separator colors. `code_editor.rs` and `comparison.rs` add vector `fold_chevron` painters for `Editor` and `EditorDiff`.
+- **Native test verification**: `foundation_ui_native` passes `253/253` tests and strict Clippy with zero warnings.
+
 ## Wave 4 Visual Parity and Golden Audit on 26 December 2026 (03:05 +01:00)
 
 This verified batch completes Wave 4 visual parity updates across Component Explorer (`Explorer`) panels and the `golden-audit-wave4.md` audit on pull request `#3041`.

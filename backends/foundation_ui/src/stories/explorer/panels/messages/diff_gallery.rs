@@ -465,9 +465,9 @@ impl Gallery {
         foundation_ui_runtime::html! {
             <Stack id="diff-gallery" class="example-block" spacing="0">
                 {toolbar}
-                <Stack height="12"/>
+                <Stack height="15"/>
                 {example_title}
-                <Stack height="8"/>
+                <Stack height="12"/>
                 {patch}
                 {actions_bar}
                 {warning_toast}
@@ -1294,12 +1294,12 @@ impl Gallery {
         let row_class = format!("{sel_bg} {hover}");
         let mut row = foundation_ui_runtime::html! {
             <Stack id={row_id} class={row_class} axis="horizontal" align="center" spacing="4" width="100%">
-                <Stack width="8"/>
+                <Stack width="12"/>
                 {old_node}
+                <Stack width="4"/>
                 {new_node}
                 {warning_slot}
                 {ind}
-                <Stack width="14"/>
                 {current_mark}
                 {code}
                 {add_comment}
@@ -1521,10 +1521,10 @@ impl Gallery {
     fn render_indicator(&self, side: Option<Side>) -> Html {
         match (self.indicator, side) {
             (ChangeIndicator::Signs, Some(Side::Old)) => foundation_ui_runtime::html! {
-                <Text class="editor-diff-gutter kit-alert-error">{"−"}</Text>
+                <Text class="diff-sign kit-alert-error">{"−"}</Text>
             },
             (ChangeIndicator::Signs, Some(Side::New)) => foundation_ui_runtime::html! {
-                <Text class="editor-diff-gutter kit-alert-success">{"+"}</Text>
+                <Text class="diff-sign kit-alert-success">{"+"}</Text>
             },
             (ChangeIndicator::Bars, Some(Side::Old)) => foundation_ui_runtime::html! {
                 <Stack class="color-fill-ef4444FF-ef4444FF" width="3" height="20"/>

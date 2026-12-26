@@ -193,12 +193,20 @@ impl ToggleVariant {
     }
 }
 
+#[derive(Clone, Debug)]
+struct ToggleIcon {
+    asset: HtmlText,
+    utility_classes: Option<Cow<'static, str>>,
+    size: Option<u16>,
+}
+
 /// A command with a persistent pressed state.
 #[derive(Clone, Debug)]
 pub struct Toggle {
     name: Cow<'static, str>,
     label: HtmlText,
     text: Option<HtmlText>,
+    icon: Option<ToggleIcon>,
     action: Cow<'static, str>,
     size: Option<ToggleSize>,
     variant: Option<ToggleVariant>,
@@ -218,6 +226,7 @@ impl Toggle {
             name: name.into(),
             label: label.into(),
             text: None,
+            icon: None,
             action: action.into(),
             size: None,
             variant: None,
@@ -230,6 +239,36 @@ impl Toggle {
     #[must_use]
     pub fn with_text(mut self, text: impl Into<HtmlText>) -> Self {
         self.text = Some(text.into());
+        self
+    }
+
+    /// Show a Scalable Vector Graphics (SVG) icon inside the toggle button.
+    #[must_use]
+    pub fn with_icon(mut self, asset: impl Into<HtmlText>) -> Self {
+        let icon = self.icon.get_or_insert_with(|| ToggleIcon {
+            asset: "".into(),
+            utility_classes: None,
+            size: None,
+        });
+        icon.asset = asset.into();
+        self
+    }
+
+    /// Append utility classes to the toggle icon.
+    #[must_use]
+    pub fn with_icon_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        if let Some(icon) = &mut self.icon {
+            icon.utility_classes = Some(classes.into());
+        }
+        self
+    }
+
+    /// Set the icon width and height in pixels.
+    #[must_use]
+    pub const fn with_icon_size(mut self, size: u16) -> Self {
+        if let Some(icon) = &mut self.icon {
+            icon.size = Some(size);
+        }
         self
     }
 
@@ -297,6 +336,29 @@ impl Toggle {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
         let mut control = Html::view_element("ToggleButton", props, self.attach_state && enabled);
+        if let Some(icon) = &self.icon {
+            let icon_classes = match icon.utility_classes.as_deref() {
+                Some(extra) if !extra.is_empty() => {
+                    format!("icon-tint decorative-icon toggle-icon {extra}")
+                }
+                _ => "icon-tint decorative-icon toggle-icon".to_string(),
+            };
+            let side = icon.size.unwrap_or(match self.size {
+                Some(ToggleSize::XSmall) => 12,
+                Some(ToggleSize::Small) => 14,
+                Some(ToggleSize::Medium) | None => 16,
+                Some(ToggleSize::Large) => 18,
+            });
+            let side_text = side.to_string();
+            let mut glyph = Icon::new(format!("{}-icon", self.name), "")
+                .with_utility_classes(icon_classes)
+                .render(icon.asset.clone());
+            glyph
+                .attributes
+                .push(("width".into(), side_text.clone().into()));
+            glyph.attributes.push(("height".into(), side_text.into()));
+            control.children.push(glyph);
+        }
         if let Some(text) = &self.text {
             let mut child = Html::new();
             child.text = Some(text.clone());

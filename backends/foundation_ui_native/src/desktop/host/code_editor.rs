@@ -267,19 +267,49 @@ fn line_body(
         }))
 }
 
+/// Paint a vector chevron that points right when folded and down when open.
+pub(super) fn fold_chevron(folded: bool, color: gpui::Rgba) -> AnyElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let cx = bounds.origin.x + bounds.size.width / 2.;
+            let cy = bounds.origin.y + bounds.size.height / 2.;
+            let mut path = gpui::PathBuilder::stroke(px(1.25));
+            if folded {
+                path.move_to(gpui::point(cx - px(1.5), cy - px(3.)));
+                path.line_to(gpui::point(cx + px(1.5), cy));
+                path.line_to(gpui::point(cx - px(1.5), cy + px(3.)));
+            } else {
+                path.move_to(gpui::point(cx - px(3.), cy - px(1.5)));
+                path.line_to(gpui::point(cx, cy + px(1.5)));
+                path.line_to(gpui::point(cx + px(3.), cy - px(1.5)));
+            }
+            match path.build() {
+                Ok(built) => window.paint_path(built, color),
+                Err(error) => tracing::warn!(%error, "Cannot draw fold chevron"),
+            }
+        },
+    )
+    .size(px(12.))
+    .into_any_element()
+}
+
 fn fold_gutter(
     line: usize,
-    mark: &'static str,
+    fold: Option<bool>,
     decorated: bool,
     gutter_color: gpui::Rgba,
     surface: &Surface,
     cx: &Context<Surface>,
 ) -> gpui::Div {
     let mut gutter = div()
+        .flex()
         .flex_none()
+        .items_center()
+        .justify_center()
         .w(px(if decorated { 17. } else { 15. }))
-        .text_color(gutter_color)
-        .child(mark);
+        .h(px(20.))
+        .children(fold.map(|folded| fold_chevron(folded, gutter_color)));
     if let Some((action, event)) =
         super::tabs_focus::find_control(surface.view.root(), &format!("editor-fold-{line}"))
             .and_then(DesktopNode::tap_action)
@@ -409,12 +439,12 @@ impl EditorRows<'_> {
                 gutter_color
             })
             .child((line + 1).to_string());
-        let mark = if folded {
-            "▸"
+        let fold = if folded {
+            Some(true)
         } else if foldable {
-            "▾"
+            Some(false)
         } else {
-            ""
+            None
         };
         let styled = StyledText::new(shown).with_highlights(row_highlights);
         let press = styled.layout().clone();
@@ -443,7 +473,7 @@ impl EditorRows<'_> {
         } else if active {
             row = row.bg(gpui::rgb(if dark { 0x0030_3036 } else { 0x00f7_f7f7 }));
         }
-        let gutter = fold_gutter(line, mark, decorated, gutter_color, surface, cx);
+        let gutter = fold_gutter(line, fold, decorated, gutter_color, surface, cx);
         if decorated {
             // Extend the tinted rows through the left padding of the source field.
             row = row

@@ -300,11 +300,26 @@ pub(super) fn marker<'a>(
     let center = has_class(node, "marker-center");
     let end = has_class(node, "marker-end");
     let separator = has_class(node, "marker-separator");
-    let color = rgb(if scope.viewport.dark {
-        0x0057_6070
-    } else {
-        0x00ab_b6c7
-    });
+    let line_child_color = node
+        .children()
+        .iter()
+        .find(|child| has_class(child, "marker-line"))
+        .and_then(|line| {
+            style::value(line, &surface.utilities, "background", scope.viewport.dark).or_else(
+                || style::value(line, &surface.utilities, "border-color", scope.viewport.dark),
+            )
+        });
+    let has_styled_line_children = line_child_color.is_some();
+    let color = style::value(node, &surface.utilities, "border-color", scope.viewport.dark)
+        .or(line_child_color)
+        .and_then(|value| Rgba::try_from(value).ok())
+        .unwrap_or_else(|| {
+            rgb(if scope.viewport.dark {
+                0x0027_272a
+            } else {
+                0x00e5_e5e5
+            })
+        });
     let line = || div().flex_1().min_w_0().h(px(1.)).bg(color);
     let rtl = scope.direction == DesktopDirection::RightToLeft;
     let view = view.flex().items_center().gap_2().min_w_0();
@@ -323,13 +338,13 @@ pub(super) fn marker<'a>(
     let border = has_class(node, "marker-border");
     let view = if border { view.relative().pb_2() } else { view };
     let child_scope = scope.enter(node, scope.direction);
-    view.children((separator && (center || end)).then(line))
+    view.children((separator && !has_styled_line_children && (center || end)).then(line))
         .children(
             node.children()
                 .iter()
                 .filter_map(|child| element(child, surface, child_scope, cx)),
         )
-        .children((separator && !end).then(line))
+        .children((separator && !has_styled_line_children && !end).then(line))
         .children(border.then(|| {
             div()
                 .absolute()

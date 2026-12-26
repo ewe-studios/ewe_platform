@@ -353,9 +353,20 @@ fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
         }
         delivery = delivery.with_option(radio, value != "pickup");
     }
-    let delivery = delivery.render(state.delivery, true);
+    let mut delivery = delivery.render(state.delivery, true);
     if preview {
         return delivery;
+    }
+    if let Some((_, classes)) = delivery
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        *classes = format!("{classes} kit-radio-delivery-col").into();
+    } else {
+        delivery
+            .attributes
+            .push(("class".into(), "kit-radio-delivery-col".into()));
     }
     let mut billing = RadioGroup::new("radio-billing", "Billing cycle")
         .with_option(option("radio-monthly", "Monthly", "monthly"), true)

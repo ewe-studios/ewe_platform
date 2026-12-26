@@ -26,7 +26,7 @@ impl Default for Gallery {
             nested_left: 149,
             nested_right: 300,
             nested_top: 259,
-            nested_bottom: 80,
+            nested_bottom: 79,
             growing_left: 200,
             flex_left: 200,
             flex_right: 280,
@@ -186,7 +186,7 @@ impl Gallery {
                     (
                         ResizablePanel::bounded(
                             "resizable-nested-bottom",
-                            80,
+                            79,
                             480,
                             self.nested_bottom,
                         ),

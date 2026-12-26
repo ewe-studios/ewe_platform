@@ -385,10 +385,10 @@ fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
     let title = title.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack class="kit-section kit-otp-section" spacing="0">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame kit-otp-frame" align="center" spacing="0">
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading} class="kit-combo-heading">{title}</Text>
+            <Text id={caption} class="kit-combo-description">{description}</Text>
+            <Stack id={frame} class="kit-combo-frame kit-otp-frame" align="center" spacing="0">
                 {body}
             </Stack>
         </Stack>

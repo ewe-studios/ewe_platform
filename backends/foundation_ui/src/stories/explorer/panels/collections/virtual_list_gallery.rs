@@ -449,7 +449,7 @@ impl Gallery {
         let legacy = self.render_legacy_controls::<SERVER>(ctx);
 
         foundation_ui_runtime::html! {
-            <Stack id="virtual-list-gallery" class="example-block kit-vlist-page" spacing="16">
+            <Stack id="virtual-list-gallery" class="example-block kit-vlist-page" spacing="20">
                 <Stack spacing="8">
                     {toolbar}
                     <Text id="virtual-list-visible-range" class="kit-vlist-range">{range_label}</Text>

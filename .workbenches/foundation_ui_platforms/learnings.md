@@ -1,5 +1,13 @@
 # Findings
 
+## Wave 5 Visual Parity and Golden Audit on 26 December 2026 (03:35 +01:00)
+
+- **Toggle icon slot (`Toggle::with_icon`)**: `Toggle` in `backends/foundation_ui/src/components/choices.rs` needs an optional Scalable Vector Graphics (`SVG`) icon child so icon-only toggles match GPUI Kit (`gpui-kit`) without text fallbacks.
+- **Explicit spinner `SVG` in `Attachment`**: `AttachmentIcons::from_root` requires an explicit `/explorer-media/loader.svg` spinner path in `attachment_gallery.rs` so loading attachments render the animated vector glyph.
+- **Neutral `Slider` and `Marker` theme colors**: Hard-coded blue slider tracks and blue marker separators inflate Pixel Difference Percentage (`DiffPct`). Read `accent-color`, `kit-slider-neutral`, `border-color`, and `marker-line` styles in `slider.rs` and `decorations.rs` to match neutral `gpui-kit` palettes.
+- **Vector fold chevrons in `Editor` and `EditorDiff`**: Text arrow glyphs shift metrics across fonts. Paint vector `fold_chevron` paths in `code_editor.rs` and `comparison.rs` for stable fold gutter alignment.
+- **Matched `Switch` off-state tracks**: Align `SwitchView` inactive track fills in `backends/foundation_ui/src/gpui/switch.rs` with neutral light (`#E5E5E5`) and dark (`#262626`) token values.
+
 ## Wave 4 Visual Parity and Golden Audit on 26 December 2026 (03:05 +01:00)
 
 - **Skip removed `Welcome` story in `load_targets`**: Pull request `#3040` removes `Welcome` from the Component Explorer (`Explorer`) sidebar. Skip `98-welcome` inside `load_targets` in `desktop_visual_compare.rs` so unfiltered visual runs complete all `83` stories without rejecting `gallery-side-Welcome`.

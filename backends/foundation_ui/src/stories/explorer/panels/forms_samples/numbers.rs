@@ -228,7 +228,9 @@ impl Numbers {
             field = field.with_format(format);
         }
         if example == Example::Disabled {
-            field = field.with_utility_classes("kit-number-disabled");
+            field = field.with_utility_classes("kit-number-disabled kit-number-field-medium");
+        } else if size == TextInputSize::Medium {
+            field = field.with_utility_classes("kit-number-field-medium");
         }
         let mut input = NumberInput::managed(field, action.to_owned())
             .with_size(size)
@@ -287,10 +289,10 @@ impl Numbers {
                 let desc_id = format!("{}-description", example.name());
                 let frame_id = format!("{}-card", example.name());
                 foundation_ui_runtime::html! {
-                    <Stack id={section_id} class="kit-section" spacing="0">
-                        <Text id={heading_id} class="kit-alert-section-title">{title}</Text>
-                        <Text id={desc_id} class="kit-alert-caption">{description}</Text>
-                        <Stack id={frame_id} class="kit-alert-frame" align="center" spacing="0">
+                    <Stack id={section_id} class="kit-combo-section" spacing="0">
+                        <Text id={heading_id} class="kit-combo-heading">{title}</Text>
+                        <Text id={desc_id} class="kit-combo-description">{description}</Text>
+                        <Stack id={frame_id} class="kit-combo-frame" align="center" spacing="0">
                             <Stack width="512" align="center" spacing="6" class="kit-number-wrap">
                                 {control}
                                 {help}

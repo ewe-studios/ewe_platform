@@ -655,8 +655,14 @@ mod popover_examples {
 
     #[allow(clippy::too_many_lines)]
     pub(super) fn render<const SERVER: bool>(state: &Examples, site: Site, ctx: &Ctx) -> Html {
+        let active = state.active(site);
         let trigger = |name: &str, label: HtmlText| {
             let button = with_class(button::<SERVER>(name, label), "kit-popover-outline-btn");
+            let button = if active == Some(name) {
+                with_class(button, "kit-popover-open-btn")
+            } else {
+                button
+            };
             if state.dismissed.as_deref() == Some(name) {
                 with_class(button, FOCUS_ON_UPDATE_CLASS)
             } else {
@@ -770,7 +776,7 @@ mod popover_examples {
         foundation_ui_runtime::html! {
             <Stack id="popover-gallery" class="kit-popover-page" spacing="48">
                 {section("default", "Default", "Display lightweight contextual content.", foundation_ui_runtime::html! {
-                    <Stack axis="horizontal" align="center" spacing="8">{opener}{default}</Stack>
+                    <Stack axis="horizontal" align="center" spacing="16">{opener}{default}</Stack>
                 })}
                 {section("form", "Form", "Keep focus and controlled open state around a form.", edit)}
                 {section("list", "List", "Place a scrollable selection list in the popover.", list)}

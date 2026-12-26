@@ -154,15 +154,17 @@ impl Pages {
             .enumerate()
             .map(|(i, &(prefix, title, total))| {
                 let pager = self.pagers[i];
+                let compact = prefix == "pagination-compact";
+                let enabled = prefix != "pagination-locked";
                 let options = PaginationOptions {
                     size: active_size,
                     window: window_for(total),
-                    compact: prefix == "pagination-compact",
-                    enabled: prefix != "pagination-locked",
+                    compact,
+                    enabled,
                     ..PaginationOptions::default()
                 };
                 let mut row = pager.render_controls(prefix, row_action::<SERVER>(), &options);
-                mark_selected_page_faces(&mut row);
+                style_pagination_row(&mut row, compact, !enabled);
                 let summary = format!("Page {} of {total}", pager.current_page());
                 let id = format!("{prefix}-current");
                 let gap = match self.menu {
@@ -210,20 +212,43 @@ impl Pages {
     }
 }
 
-fn mark_selected_page_faces(node: &mut Html) {
+fn style_pagination_row(node: &mut Html, compact: bool, row_disabled: bool) {
+    let is_nav = !compact
+        && node
+            .attributes
+            .iter()
+            .any(|(key, val)| {
+                key.name() == Some("id")
+                    && (val.ends_with("-previous") || val.ends_with("-next"))
+            });
+    let is_disabled = node
+        .attributes
+        .iter()
+        .any(|(key, val)| key.name() == Some("enabled") && val.as_ref() == "false");
     if let Some((_, classes)) = node
         .attributes
         .iter_mut()
         .find(|(key, _)| key.name() == Some("class"))
     {
-        if classes
+        let is_page = classes
             .split_ascii_whitespace()
-            .any(|class| class == "input-gallery-current")
-        {
-            *classes = format!("{classes} selected-face").into();
+            .any(|class| class == "pagination-page");
+        let is_current = classes
+            .split_ascii_whitespace()
+            .any(|class| class == "input-gallery-current");
+        let mut updated = classes.to_string();
+        if is_current {
+            updated.push_str(" selected-face");
         }
+        if is_nav {
+            updated.push_str(" kit-pagination-nav");
+        }
+        if is_page && (row_disabled || (is_disabled && !is_current)) {
+            updated.push_str(" kit-pagination-disabled");
+        }
+        *classes = updated.into();
     }
     for child in &mut node.children {
-        mark_selected_page_faces(child);
+        style_pagination_row(child, compact, row_disabled);
     }
 }

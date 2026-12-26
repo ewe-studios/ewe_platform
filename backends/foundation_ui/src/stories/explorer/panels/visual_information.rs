@@ -273,7 +273,7 @@ fn picture(ctx: &Ctx, detail: bool) -> Html {
         .render("/explorer-media/sdk.svg");
     foundation_ui_runtime::html! {
         <Stack id="image-gallery" class="kit-image-page" align="center" spacing="24">
-            <Stack id="image-svg-section" class="kit-section" spacing="0">
+            <Stack id="image-svg-section" class="example-block" spacing="0">
                 <Text id="image-svg-title" class="kit-image-section-title">{heading}</Text>
                 <Text id="image-svg-help" class="kit-image-section-description">{help}</Text>
                 <Stack id="image-svg-outer" class="kit-image-outer-frame" align="center">
