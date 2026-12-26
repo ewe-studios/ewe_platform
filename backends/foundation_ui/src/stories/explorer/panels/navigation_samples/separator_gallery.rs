@@ -15,10 +15,11 @@ pub(super) fn render_detail() -> Html {
     let h_dashed = Separator::new("separator-h-dashed", SeparatorAxis::Horizontal, true)
         .with_utility_classes("kit-separator-rule")
         .render(None);
-    let h_dashed_label = Separator::new("separator-h-dashed-label", SeparatorAxis::Horizontal, true)
-        .with_utility_classes("kit-separator-rule")
-        .with_label_classes("kit-separator-label")
-        .render(Some("Dashed With Label".into()));
+    let h_dashed_label =
+        Separator::new("separator-h-dashed-label", SeparatorAxis::Horizontal, true)
+            .with_utility_classes("kit-separator-rule")
+            .with_label_classes("kit-separator-label")
+            .render(Some("Dashed With Label".into()));
 
     let v_solid = Separator::new("separator-v-solid", SeparatorAxis::Vertical, false)
         .with_utility_classes("kit-separator-vertical")
@@ -47,9 +48,9 @@ pub(super) fn render_detail() -> Html {
 
     foundation_ui_runtime::html! {
         <Stack id="separator-gallery" class="kit-separator-page" spacing="48">
-            <Stack id="separator-horizontal-section" class="kit-section" spacing="0">
+            <Stack id="separator-horizontal-section" class="kit-separator-section" spacing="2">
                 <Text id="separator-horizontal-heading" class="kit-alert-section-title">{"Horizontal"}</Text>
-                <Text id="separator-horizontal-description" class="kit-alert-caption">{"Separates stacked content, with optional labels and dashed rules."}</Text>
+                <Text id="separator-horizontal-description" class="kit-separator-caption">{"Separates stacked content, with optional labels and dashed rules."}</Text>
                 <Stack id="separator-horizontal-frame" class="kit-alert-frame" align="center">
                     <Stack id="separator-horizontal-group" class="kit-separator-h-group" spacing="17">
                         {h_solid}
@@ -60,9 +61,9 @@ pub(super) fn render_detail() -> Html {
                 </Stack>
             </Stack>
 
-            <Stack id="separator-vertical-section" class="kit-section" spacing="0">
+            <Stack id="separator-vertical-section" class="kit-separator-section" spacing="2">
                 <Text id="separator-vertical-heading" class="kit-alert-section-title">{"Vertical"}</Text>
-                <Text id="separator-vertical-description" class="kit-alert-caption">{"Separates actions or values arranged in a row."}</Text>
+                <Text id="separator-vertical-description" class="kit-separator-caption">{"Separates actions or values arranged in a row."}</Text>
                 <Stack id="separator-vertical-frame" class="kit-alert-frame" align="center">
                     <Stack id="separator-vertical-group" axis="horizontal" align="center" class="kit-separator-v-group" spacing="16">
                         {v_solid}
@@ -73,9 +74,9 @@ pub(super) fn render_detail() -> Html {
                 </Stack>
             </Stack>
 
-            <Stack id="separator-context-section" class="kit-section" spacing="0">
+            <Stack id="separator-context-section" class="kit-separator-section" spacing="2">
                 <Text id="separator-context-heading" class="kit-alert-section-title">{"In Context"}</Text>
-                <Text id="separator-context-description" class="kit-alert-caption">{"Horizontal and vertical rules can structure compact content."}</Text>
+                <Text id="separator-context-description" class="kit-separator-caption">{"Horizontal and vertical rules can structure compact content."}</Text>
                 <Stack id="separator-context-frame" class="kit-alert-frame" align="center">
                     <Stack id="separator-context-group" class="kit-separator-context-group" spacing="0">
                         <Stack id="separator-context-copy" class="kit-separator-context-copy" spacing="8">
