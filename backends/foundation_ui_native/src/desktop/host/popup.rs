@@ -1,12 +1,12 @@
 //! Place deferred desktop overlays against the actual bounds of their named trigger.
 
 use gpui::{
-    anchored, point, px, Anchor, AnyElement, App, AvailableSpace, Bounds, Edges, Element,
-    ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, ParentElement, Pixels,
-    Styled, Window,
+    Anchor, AnyElement, App, AvailableSpace, Bounds, Edges, Element, ElementId, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, ParentElement, Pixels, Styled, Window, anchored,
+    point, px,
 };
 
-use super::{find_node_id, DesktopDirection, DesktopNode, Surface};
+use super::{DesktopDirection, DesktopNode, Surface, find_node_id};
 use crate::desktop::keyboard::has_class;
 use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
@@ -33,14 +33,11 @@ impl Placement {
         trigger_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     ) -> Self {
         let edge = edge(node);
-        let gap = node
-            .classes()
-            .split_whitespace()
-            .find_map(|class| {
-                class
-                    .strip_prefix("popup-gap-")
-                    .and_then(super::style::points)
-            });
+        let gap = node.classes().split_whitespace().find_map(|class| {
+            class
+                .strip_prefix("popup-gap-")
+                .and_then(super::style::parse_points)
+        });
         let offset = if has_class(node, "popup-dropdown") {
             point(px(0.), gap.unwrap_or(px(6.)))
         } else {

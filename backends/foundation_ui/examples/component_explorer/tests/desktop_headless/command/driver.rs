@@ -1,7 +1,7 @@
 //! Drive a fresh desktop and read its current gallery.
 use super::protocol::{Commands, Palette, Reading};
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
-use gpui::{point, ScrollDelta, ScrollEvent, TouchPhase};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use gpui::{ScrollDelta, ScrollEvent, TouchPhase, point};
 use std::time::Duration;
 mod readings;
 
@@ -59,8 +59,7 @@ impl Desktop {
             .named_bounds(id)
             .unwrap_or_else(|| panic!("Cannot locate {id} for input"))
             .center();
-        self.host.pointer_press(center);
-        self.host.pointer_release(center);
+        self.host.pointer_click(center);
         self.host.redraw();
     }
     fn key(&mut self, key: &str) {
@@ -119,13 +118,7 @@ impl Commands for Desktop {
         }
     }
     fn search(&mut self, text: &str) {
-        for ch in text.chars() {
-            if ch == ' ' {
-                self.host.press_key("space");
-            } else {
-                self.host.press_key(&ch.to_string());
-            }
-        }
+        self.host.type_text(text);
         self.host.redraw();
     }
     fn confirm(&mut self) {

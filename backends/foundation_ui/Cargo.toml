@@ -29,6 +29,7 @@ stories = [
   "dep:foundation_i18n",
   "dep:foundation_macros",
   "dep:foundation_nostd",
+  "dep:foundation_theme",
   "dep:foundation_ui_runtime",
   "dep:foundation_ui_wire",
   "foundation_ui_wire/std",
@@ -78,6 +79,7 @@ foundation_errstacks = { workspace = true, optional = true }
 foundation_i18n = { workspace = true, features = ["context"], optional = true }
 foundation_macros = { workspace = true, optional = true }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10", optional = true }
+foundation_theme = { workspace = true, optional = true }
 # The browser adapter uses the single-threaded signal runtime without the standard library.
 foundation_signals = { path = "../foundation_signals", version = "0.0.8", default-features = false, features = ["single_threaded"], optional = true }
 foundation_ui_runtime = { workspace = true, optional = true }
@@ -113,6 +115,7 @@ ewe_mobile_ios = { workspace = true, optional = true }
 
 [build-dependencies]
 foundation_i18n_build.workspace = true
+foundation_theme_build.workspace = true
 
 [lints]
 workspace = true

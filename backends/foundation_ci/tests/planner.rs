@@ -112,9 +112,11 @@ fn desktop_phase_runs_explicit_cargo_target_only() {
     let plan = command(root, binary, &["plan", "--packages", "tiny-core,tiny-app"]);
     assert!(plan.status.success(), "{plan:?}");
     let outputs = fs::read_to_string(root.join("output")).unwrap();
-    assert!(outputs
-        .lines()
-        .any(|line| line == "desktop-packages=tiny-core"));
+    assert!(
+        outputs
+            .lines()
+            .any(|line| line == "desktop-packages=tiny-core")
+    );
 
     let run = command(
         root,
@@ -130,6 +132,59 @@ fn desktop_phase_runs_explicit_cargo_target_only() {
     );
     assert!(run.status.success(), "{run:?}");
     assert!(String::from_utf8_lossy(&run.stdout).contains("required_display_feature ... ok"));
+}
+
+#[test]
+fn desktop_headless_phase_runs_explicit_cargo_target_in_parallel() {
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "core/Cargo.toml",
+        "[package]\nname='tiny-core'\nversion='0.1.0'\nedition='2021'\n\
+         [features]\nheadless=[]\n\
+         [[test]]\nname='simulated'\npath='tests/simulated.rs'\ntest=false\n",
+    );
+    write(
+        root,
+        "core/tests/simulated.rs",
+        "#[test]\nfn required_headless_feature() { assert!(cfg!(feature = \"headless\")); }",
+    );
+    write(
+        root,
+        "core/tests/ordinary.rs",
+        "#[test]\nfn ordinary_case() { panic!(\"ordinary test ran in desktop headless phase\"); }",
+    );
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\ndesktop-headless-tests=[{target='simulated',features=['headless']}]\n",
+    );
+    let binary = env!("CARGO_BIN_EXE_foundation-ci");
+    let plan = command(root, binary, &["plan", "--packages", "tiny-core,tiny-app"]);
+    assert!(plan.status.success(), "{plan:?}");
+    let outputs = fs::read_to_string(root.join("output")).unwrap();
+    assert!(
+        outputs
+            .lines()
+            .any(|line| line == "desktop-headless-packages=tiny-core")
+    );
+    assert!(outputs.lines().any(|line| line == "desktop-packages="));
+
+    let run = command(
+        root,
+        binary,
+        &[
+            "run",
+            "tiny-core",
+            "--profile",
+            "dev",
+            "--step",
+            "desktop-headless-test",
+        ],
+    );
+    assert!(run.status.success(), "{run:?}");
+    assert!(String::from_utf8_lossy(&run.stdout).contains("required_headless_feature ... ok"));
 }
 
 #[cfg(target_os = "linux")]
@@ -231,9 +286,11 @@ fn plan_selects_a_wasm_group_with_test_off_for_the_build() {
 fn affected_selects_the_consumer_and_excludes_prose() {
     let f = fixture();
     let root = f.path();
-    assert!(command(root, "cargo", &["generate-lockfile"])
-        .status
-        .success());
+    assert!(
+        command(root, "cargo", &["generate-lockfile"])
+            .status
+            .success()
+    );
     for args in [
         &["init", "-q"][..],
         &["add", "."],
@@ -271,9 +328,11 @@ fn affected_selects_the_consumer_and_excludes_prose() {
 fn shared_runner_change_selects_all_packages() {
     let f = fixture();
     let root = f.path();
-    assert!(command(root, "cargo", &["generate-lockfile"])
-        .status
-        .success());
+    assert!(
+        command(root, "cargo", &["generate-lockfile"])
+            .status
+            .success()
+    );
     assert!(command(root, "git", &["init", "-q"]).status.success());
     assert!(command(root, "git", &["add", "."]).status.success());
     fixture_commit(root);
@@ -332,9 +391,11 @@ fn a_gate_is_selected_from_its_packages_and_paths_but_stays_out_of_the_matrix() 
     assert_eq!(names, ["tiny-app", "tiny-core"]);
     assert!(String::from_utf8_lossy(&plan.stderr).contains("gates: conformance"));
 
-    assert!(command(root, "cargo", &["generate-lockfile"])
-        .status
-        .success());
+    assert!(
+        command(root, "cargo", &["generate-lockfile"])
+            .status
+            .success()
+    );
     assert!(command(root, "git", &["init", "-q"]).status.success());
     assert!(command(root, "git", &["add", "."]).status.success());
     fixture_commit(root);
@@ -402,8 +463,10 @@ fn plan_checks_separate_feature_names() {
 
     let output = plan("typo");
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr)
-        .contains("tiny-core: separate-features names undefined feature \"typo\""));
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("tiny-core: separate-features names undefined feature \"typo\"")
+    );
 }
 
 #[test]
@@ -485,9 +548,11 @@ fn build_groups_follow_configured_paths_and_member_references() {
 fn manifest_consumer_change_selects_the_configured_contract_group() {
     let dir = fixture();
     let root = dir.path();
-    assert!(command(root, "cargo", &["generate-lockfile"])
-        .status
-        .success());
+    assert!(
+        command(root, "cargo", &["generate-lockfile"])
+            .status
+            .success()
+    );
     write(root, "contract/schema.json", "{}");
     let copy = "backends/foundation_installer/tests/fixtures/manifest/sample.json";
     write(root, copy, "{}");
@@ -760,7 +825,11 @@ fn native_commands_share_the_selected_feature_sets() {
         "[package]\nname='tiny-core'\nversion='0.1.0'\nedition='2021'\n\
            [features]\nlinux=[]\ndefault=['linux']\nshared=[]\nisolated=[]\n",
     );
-    write(root, "cargo", "#!/bin/sh\ncase \"$1\" in\n  test|build|clippy|hack) echo \"capture $*\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n");
+    write(
+        root,
+        "cargo",
+        "#!/bin/sh\ncase \"$1\" in\n  test|build|clippy|hack) echo \"capture $*\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n",
+    );
     fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
     let path = std::env::join_paths(
         std::iter::once(root.to_owned())
@@ -837,8 +906,10 @@ fn chromium_uses_the_configured_browser_or_a_complete_cache() {
             "{}",
             String::from_utf8_lossy(&result.stderr)
         );
-        assert!(String::from_utf8_lossy(&result.stdout)
-            .contains(selected.unwrap_or(&binary).to_str().unwrap()));
+        assert!(
+            String::from_utf8_lossy(&result.stdout)
+                .contains(selected.unwrap_or(&binary).to_str().unwrap())
+        );
     }
 }
 
@@ -874,9 +945,11 @@ fn lockfile_check_handles_spaces_and_reports_drift() {
         "[workspace]\n[package]\nname='nested'\nversion='0.1.0'\nedition='2021'\n",
     );
     write(&nested, "src/lib.rs", "");
-    assert!(command(&nested, "cargo", &["generate-lockfile"])
-        .status
-        .success());
+    assert!(
+        command(&nested, "cargo", &["generate-lockfile"])
+            .status
+            .success()
+    );
     assert!(command(root, "git", &["init", "-q"]).status.success());
     assert!(command(root, "git", &["add", "."]).status.success());
     let check = || {
@@ -967,9 +1040,21 @@ fn release_cycle_reports_the_complete_indirect_path() {
         "Cargo.toml",
         "[workspace]\nresolver='2'\nmembers=['core','app','middle']\n",
     );
-    write(root, "core/Cargo.toml", "[package]\nname='tiny-core'\nversion='0.1.0'\nedition='2021'\n[dev-dependencies]\ntiny-app={path='../app',version='0.1'}\n");
-    write(root, "app/Cargo.toml", "[package]\nname='tiny-app'\nversion='0.1.0'\nedition='2021'\n[build-dependencies]\nmiddle={path='../middle'}\n");
-    write(root, "middle/Cargo.toml", "[package]\nname='middle'\nversion='0.1.0'\nedition='2021'\n[dependencies]\ntiny-core={path='../core'}\n");
+    write(
+        root,
+        "core/Cargo.toml",
+        "[package]\nname='tiny-core'\nversion='0.1.0'\nedition='2021'\n[dev-dependencies]\ntiny-app={path='../app',version='0.1'}\n",
+    );
+    write(
+        root,
+        "app/Cargo.toml",
+        "[package]\nname='tiny-app'\nversion='0.1.0'\nedition='2021'\n[build-dependencies]\nmiddle={path='../middle'}\n",
+    );
+    write(
+        root,
+        "middle/Cargo.toml",
+        "[package]\nname='middle'\nversion='0.1.0'\nedition='2021'\n[dependencies]\ntiny-core={path='../core'}\n",
+    );
     write(root, "middle/src/lib.rs", "");
     let result = command(
         root,
@@ -977,8 +1062,10 @@ fn release_cycle_reports_the_complete_indirect_path() {
         &["package-workspace", "--check-cycles"],
     );
     assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr)
-        .contains("tiny-core -(dev)-> tiny-app -> middle -> tiny-core"));
+    assert!(
+        String::from_utf8_lossy(&result.stderr)
+            .contains("tiny-core -(dev)-> tiny-app -> middle -> tiny-core")
+    );
 }
 
 #[test]
@@ -1015,9 +1102,11 @@ fn release_archive_builds_outside_the_checkout_and_skips_private_members() {
         String::from_utf8_lossy(&result.stderr)
     );
     assert!(String::from_utf8_lossy(&result.stdout).contains("packaged 1 publishable crates"));
-    assert!(target
-        .join("package/infrastructure_llama_bindings-0.0.0-ci-fixture.crate")
-        .is_file());
+    assert!(
+        target
+            .join("package/infrastructure_llama_bindings-0.0.0-ci-fixture.crate")
+            .is_file()
+    );
 }
 
 fn fixture_commit(dir: &Path) {
@@ -1064,21 +1153,25 @@ fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
             "[submodule \"source\"]\npath = {name}\nurl = https://example.invalid/source.git\n"
         ),
     );
-    assert!(command(&root, "git", &["add", ".gitmodules"])
+    assert!(
+        command(&root, "git", &["add", ".gitmodules"])
+            .status
+            .success()
+    );
+    assert!(
+        command(
+            &root,
+            "git",
+            &[
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                &format!("160000,{sha},{name}")
+            ]
+        )
         .status
-        .success());
-    assert!(command(
-        &root,
-        "git",
-        &[
-            "update-index",
-            "--add",
-            "--cacheinfo",
-            &format!("160000,{sha},{name}")
-        ]
-    )
-    .status
-    .success());
+        .success()
+    );
     fixture_commit(&root);
     let lock = baked.join("submodules.lock.json");
     fs::write(
@@ -1188,11 +1281,13 @@ fi
         .output()
         .unwrap();
     assert_eq!(fs::read_to_string(&runner).unwrap(), "replaced\n");
-    assert!(fs::read_dir(scratch).unwrap().all(|entry| !entry
-        .unwrap()
-        .file_name()
-        .to_string_lossy()
-        .starts_with("foundation-ci-rustdoc-")));
+    assert!(fs::read_dir(scratch).unwrap().all(|entry| {
+        !entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with("foundation-ci-rustdoc-")
+    }));
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success() && stdout.contains("src/lib.rs - answer"),

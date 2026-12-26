@@ -117,6 +117,7 @@ gpui_platform_apple = { version = "=0.3.0", git = "https://github.com/zed-indust
 foundation_inspect = { path = "backends/foundation_inspect", version = "0.1.0", default-features = false }
 foundation_mobile = { path = "backends/foundation_mobile", version = "0.0.1", default-features = false }
 foundation_theme = { path = "backends/foundation_theme", version = "0.0.6" }
+foundation_theme_build = { path = "backends/foundation_theme_build", version = "0.0.1" }
 # deno_fs pins this Windows junction API to the same version.
 junction = "=1.2.0"
 ssh-key = { version = "0.7", default-features = false }
@@ -425,6 +426,10 @@ inherits = "dev"
 # Optimize only Argon2 so the tests can use the production hash settings.
 [profile.uat.package.argon2]
 opt-level = 3
+
+# Strip debug symbols from third-party dependencies while keeping workspace debug info.
+[profile.uat.package."*"]
+debug = 0
 
 [profile.dev.package."*"]
 opt-level = 0

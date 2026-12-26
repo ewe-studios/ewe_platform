@@ -1,7 +1,7 @@
 //! Start one unfiltered desktop and send input through visible targets.
 use super::protocol::{Action, Driver, Page, Scroll};
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
-use gpui::{point, Bounds, Pixels, ScrollDelta, ScrollEvent, TouchPhase};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use gpui::{Bounds, Pixels, ScrollDelta, ScrollEvent, TouchPhase, point};
 mod readings;
 type Area = Bounds<Pixels>;
 pub(super) struct Desktop {
@@ -38,8 +38,7 @@ impl Desktop {
     }
     fn click(&mut self, id: &str) {
         let point = self.bounds(id).center();
-        self.host.pointer_press(point);
-        self.host.pointer_release(point);
+        self.host.pointer_click(point);
     }
     fn wheel(&mut self, id: &str, target: &str) {
         let viewport = self.bounds(id);

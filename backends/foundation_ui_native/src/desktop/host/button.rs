@@ -1,19 +1,20 @@
 //! Render desktop buttons with small, composable element builders.
 
+use foundation_theme::compiled::{KnownProp, StyleKeyword};
 use foundation_ui::{
     gpui::tab_button,
     shared::{input_format::CLEAR_FIELD, phone_mask::SELECT_ALL_INPUT_CLASS},
 };
 use foundation_ui_wire::NodeKind;
 use gpui::{
-    div, px, AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Role,
-    Stateful, StatefulInteractiveElement, Styled, Toggled,
+    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Role, Stateful,
+    StatefulInteractiveElement, Styled, Toggled, div, px,
 };
 
 use super::{
-    app_menu_bar, code_editor, collection_input, color_input, element, layout_input, named_keys,
-    render_context::RenderScope, style, ButtonFocusKey, DesktopDirection, DesktopNode, InputEdit,
-    Surface,
+    ButtonFocusKey, DesktopDirection, DesktopNode, InputEdit, Surface, app_menu_bar, code_editor,
+    collection_input, color_input, element, layout_input, named_keys, render_context::RenderScope,
+    style,
 };
 use crate::desktop::keyboard::{has_class, menu_expanded};
 
@@ -26,11 +27,11 @@ pub(super) fn render<'a>(
     cx: &Context<Surface>,
 ) -> AnyElement {
     let dark = scope.viewport.dark;
-    let text = style::value(node, &surface.utilities, "button-symbol", dark)
+    let text = style::text(node, &surface.utilities, KnownProp::ButtonSymbol, dark)
         .or_else(|| node.text())
         .unwrap_or_default();
     let face = button_face(node, text, surface, scope, cx);
-    let check = style::value(node, &surface.utilities, "menu-checked-symbol", dark)
+    let check = style::text(node, &surface.utilities, KnownProp::MenuCheckedSymbol, dark)
         .filter(|_| has_class(node, "menu-item"));
 
     let button = apply_menu_check(view, node, check, surface);
@@ -72,7 +73,8 @@ fn apply_menu_check(
     view: Stateful<Div>,
     node: &DesktopNode,
     check: Option<&str>,
-    #[cfg_attr(not(feature = "desktop-headless-tests"), expect(unused_variables))] surface: &Surface,
+    #[cfg_attr(not(feature = "desktop-headless-tests"), expect(unused_variables))]
+    surface: &Surface,
 ) -> Stateful<Div> {
     let Some(symbol) = check else {
         return view;
@@ -145,22 +147,22 @@ fn apply_button_tab_style(
     };
     if let Some(style) = foundation_ui::shared::tabs::TabStyle::from_classes(node.classes()) {
         style.apply(button, node.classes(), selected, dark)
-    } else if style::value(node, &surface.utilities, "keep-button-palette", dark) == Some("true") {
+    } else if style::flag(node, &surface.utilities, KnownProp::KeepButtonPalette, dark) {
         let button = button.aria_toggled(if selected {
             Toggled::True
         } else {
             Toggled::False
         });
         if selected && !has_class(node, "selected-face") {
-            button.border_2().border_color(gpui::rgb(if dark {
-                0x009a_b6ff
-            } else {
-                0x0024_57c5
-            }))
+            button
+                .border_2()
+                .border_color(gpui::rgb(if dark { 0x009a_b6ff } else { 0x0024_57c5 }))
         } else {
             button
         }
-    } else if style::value(node, &surface.utilities, "section-style", dark) == Some("underline") {
+    } else if style::keyword(node, &surface.utilities, KnownProp::SectionStyle, dark)
+        == Some(StyleKeyword::Underline)
+    {
         style::underline_tab(button, node, &surface.utilities, dark, selected)
     } else {
         tab_button(button, selected)
@@ -177,16 +179,10 @@ fn apply_button_role(
 ) -> Stateful<Div> {
     if has_class(node, "external-link") {
         button = button.role(Role::Link).p_0().border(px(0.)).underline();
-        let keep =
-            style::value(node, &surface.utilities, "keep-button-palette", dark) == Some("true");
-        let explicit = style::value(node, &surface.utilities, "color", dark)
-            .and_then(|value| gpui::Rgba::try_from(value).ok());
+        let keep = style::flag(node, &surface.utilities, KnownProp::KeepButtonPalette, dark);
+        let explicit = style::color(node, &surface.utilities, KnownProp::Color, dark);
         if !keep || explicit.is_none() {
-            button = button.text_color(gpui::rgb(if dark {
-                0x009A_B6FF
-            } else {
-                0x0024_57C5
-            }));
+            button = button.text_color(gpui::rgb(if dark { 0x009A_B6FF } else { 0x0024_57C5 }));
         }
     } else if has_class(node, "breadcrumb-route") {
         button = button.role(Role::Link);
@@ -251,7 +247,7 @@ fn apply_disabled_palette(
     dark: bool,
 ) -> Stateful<Div> {
     if node.is_enabled()
-        || style::value(node, &surface.utilities, "keep-button-palette", dark) == Some("true")
+        || style::flag(node, &surface.utilities, KnownProp::KeepButtonPalette, dark)
     {
         return button;
     }
@@ -277,10 +273,8 @@ fn apply_interaction_styles(
         button = button.flex().justify_center().items_center();
     }
     if node.is_enabled() {
-        let active = style::value(node, &surface.utilities, "active-background", dark)
-            .and_then(|color| gpui::Rgba::try_from(color).ok());
-        let shadow =
-            style::value(node, &surface.utilities, "press-shadow", dark) == Some("true");
+        let active = style::color(node, &surface.utilities, KnownProp::ActiveBackground, dark);
+        let shadow = style::flag(node, &surface.utilities, KnownProp::PressShadow, dark);
         if shadow {
             button = button.shadow_sm();
         }
@@ -295,17 +289,17 @@ fn apply_interaction_styles(
                 }
             });
         }
-        if let Some(color) = style::value(node, &surface.utilities, "hover-background", dark)
-            .filter(|_| !loading)
-            .and_then(|color| gpui::Rgba::try_from(color).ok())
+        if let Some(color) = (!loading)
+            .then(|| style::color(node, &surface.utilities, KnownProp::HoverBackground, dark))
+            .flatten()
         {
             button = button.hover(|style| style.bg(color));
         }
     }
-    if style::value(node, &surface.utilities, "underline", dark) == Some("true") {
+    if style::flag(node, &surface.utilities, KnownProp::Underline, dark) {
         button = button.underline();
     }
-    if let Some(icon) = style::value(node, &surface.utilities, "button-icon", dark) {
+    if let Some(icon) = style::text(node, &surface.utilities, KnownProp::ButtonIcon, dark) {
         if icon == "chevron.down" {
             button = button.flex().items_center().justify_between().child("⌄");
         } else if icon == "arrow.right" {

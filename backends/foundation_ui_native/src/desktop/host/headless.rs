@@ -1,17 +1,31 @@
 //! Exercise the desktop surface on GPUI's simulated platform.
 
-use std::{cell::RefCell, collections::BTreeMap, num::NonZeroUsize, rc::Rc, sync::Arc};
+use std::{
+    cell::RefCell,
+    collections::BTreeMap,
+    num::NonZeroUsize,
+    rc::Rc,
+    sync::{Arc, OnceLock},
+};
 
 use gpui::{
-    point, px, AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
-    IntoElement, LayoutId, Pixels, ScrollEvent, Size, TestApp, TestAppWindow, Window, WindowBounds,
-    WindowOptions,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
+    LayoutId, Pixels, ScrollEvent, Size, TestApp, TestAppWindow, Window, WindowBounds,
+    WindowOptions, point, px,
 };
 
+use foundation_theme::compiled::{CompiledNativeTheme, KnownProp};
+
 use super::{
-    bind_focus_keys, find_node_id, DesktopNode, DesktopView, GeneratedTheme, ImagePathLookup,
-    LaunchAssets, NativeCore, NativeStyleValues, Surface,
+    DesktopNode, DesktopView, GeneratedTheme, ImagePathLookup, LaunchAssets, NativeCore, Surface,
+    bind_focus_keys, find_node_id,
 };
+
+static DEFAULT_PLATFORM_TEXT_SYSTEM: OnceLock<Arc<dyn gpui::PlatformTextSystem>> = OnceLock::new();
+
+fn default_platform_text_system() -> Arc<dyn gpui::PlatformTextSystem> {
+    Arc::clone(DEFAULT_PLATFORM_TEXT_SYSTEM.get_or_init(gpui_platform::current_text_system))
+}
 
 /// The desktop renderer with a simulated window and a fixed viewport.
 pub struct HeadlessDesktop(TestAppWindow<Surface>, Rc<RefCell<Vec<String>>>);
@@ -236,7 +250,7 @@ impl HeadlessDesktop {
             viewport,
             None,
             super::route_history::DEFAULT_CAPACITY,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
         )
     }
 
@@ -255,7 +269,7 @@ impl HeadlessDesktop {
             viewport,
             Some(Rc::new(lookup)),
             super::route_history::DEFAULT_CAPACITY,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
         )
     }
 
@@ -274,7 +288,7 @@ impl HeadlessDesktop {
             viewport,
             launch.image_paths_for(false),
             launch.route_history_capacity,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
         )
     }
 
@@ -286,7 +300,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         theme: GeneratedTheme,
     ) -> Self {
-        let utilities = Rc::new(theme.native_style_values());
+        let utilities = theme.compiled_native_theme();
         drop(theme);
         Self::open_fixture(
             TestApp::new(),
@@ -323,7 +337,23 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
         local: bool,
     ) -> Self {
-        let app = TestApp::with_text_system(gpui_platform::current_text_system());
+        let app = TestApp::with_text_system(default_platform_text_system());
+        Self::open_launch_in(app, view, core, viewport, theme, launch, local)
+    }
+
+    /// Mount a simulated window with a caller-supplied text system.
+    /// Use this when a test installs a custom text system such as `FoundationTextSystem`.
+    #[must_use]
+    pub fn open_with_launch_and_text_system(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+        text_system: Arc<dyn gpui::PlatformTextSystem>,
+    ) -> Self {
+        let app = TestApp::with_text_system(text_system);
         Self::open_launch_in(app, view, core, viewport, theme, launch, local)
     }
 
@@ -336,7 +366,7 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
         local: bool,
     ) -> Self {
-        let utilities = Rc::new(theme.native_style_values());
+        let utilities = theme.compiled_native_theme();
         drop(theme);
         let mut host = Self::open_fixture(
             app,
@@ -373,7 +403,7 @@ impl HeadlessDesktop {
             viewport,
             None,
             capacity,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
         )
     }
 
@@ -384,7 +414,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         image_paths: Option<ImagePathLookup>,
         route_history_capacity: NonZeroUsize,
-        utilities: Rc<NativeStyleValues>,
+        utilities: CompiledNativeTheme,
     ) -> Self {
         let requests = Rc::new(RefCell::new(Vec::new()));
         let recorded = Rc::clone(&requests);
@@ -562,6 +592,29 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Send each keystroke in `keys` and draw one frame at the end.
+    pub fn press_keys(&mut self, keys: &[&str]) {
+        for key in keys {
+            self.0.simulate_keystroke(key);
+        }
+        self.0.draw();
+    }
+
+    /// Send each character in `text` as a keystroke and draw one frame at the end.
+    pub fn type_text(&mut self, text: &str) {
+        let mut key = String::with_capacity(4);
+        for ch in text.chars() {
+            if ch == ' ' {
+                self.0.simulate_keystroke("space");
+            } else {
+                key.clear();
+                key.push(ch);
+                self.0.simulate_keystroke(&key);
+            }
+        }
+        self.0.draw();
+    }
+
     /// Send a scroll input through the native event dispatcher.
     pub fn scroll_event(&mut self, event: ScrollEvent) {
         self.0.simulate_event(event);
@@ -573,14 +626,13 @@ impl HeadlessDesktop {
     pub fn named_font_weight(&mut self, name: &str) -> Option<u16> {
         self.0.update(|surface, window, _| {
             let node = visible(surface, name)?;
-            super::super::style::value(
+            super::super::style::int(
                 node,
                 &surface.utilities,
-                "font-weight",
+                KnownProp::FontWeight,
                 surface.is_dark(window),
-            )?
-            .parse()
-            .ok()
+            )
+            .and_then(|weight| u16::try_from(weight).ok())
         })
     }
 
@@ -590,13 +642,12 @@ impl HeadlessDesktop {
         use super::super::style;
         self.0.update(|surface, window, _| {
             let node = visible(surface, name)?;
-            style::value(
+            style::points(
                 node,
                 &surface.utilities,
-                "padding-horizontal",
+                KnownProp::PaddingHorizontal,
                 surface.is_dark(window),
             )
-            .and_then(style::points)
         })
     }
 
@@ -605,7 +656,8 @@ impl HeadlessDesktop {
     pub fn named_text_color(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, window, _| {
             let node = visible(surface, name)?;
-            super::image::color(node, surface, surface.is_dark(window)).map(str::to_owned)
+            super::image::color_value(node, surface, surface.is_dark(window))
+                .and_then(super::super::style::format_color)
         })
     }
 
@@ -847,6 +899,14 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Press and release the primary pointer button at one location and draw one frame.
+    pub fn pointer_click(&mut self, position: gpui::Point<Pixels>) {
+        self.0
+            .simulate_mouse_down(position, gpui::MouseButton::Left);
+        self.0.simulate_mouse_up(position, gpui::MouseButton::Left);
+        self.0.draw();
+    }
+
     /// Press and release the secondary pointer button at the same location.
     pub fn pointer_secondary_click(&mut self, position: gpui::Point<Pixels>) {
         self.0
@@ -894,7 +954,7 @@ impl HeadlessDesktop {
             core,
             BTreeMap::new(),
             None,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
             BTreeMap::new(),
         )
     }
@@ -904,7 +964,7 @@ impl HeadlessDesktop {
         core: Option<Arc<NativeCore>>,
         drafts: BTreeMap<u32, String>,
         focus: Option<u32>,
-        utilities: Rc<NativeStyleValues>,
+        utilities: CompiledNativeTheme,
         notices: BTreeMap<String, std::time::Duration>,
     ) -> Option<String> {
         let mut cx = gpui::TestAppContext::single();
@@ -1085,12 +1145,13 @@ impl HeadlessDesktop {
                 return false;
             }
             chain.into_iter().all(|(region, row)| {
-                let Some(handle) = surface
-                    .scroll_handles
-                    .get(&super::viewport::ScrollKey::in_tree(
-                        surface.view.root(),
-                        region,
-                    ))
+                let Some(handle) =
+                    surface
+                        .scroll_handles
+                        .get(&super::viewport::ScrollKey::in_tree(
+                            surface.view.root(),
+                            region,
+                        ))
                 else {
                     return false;
                 };

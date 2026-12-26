@@ -101,6 +101,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
       desktop-packages: ${{ steps.plan.outputs.desktop-packages }}
+      desktop-headless-packages: ${{ steps.plan.outputs.desktop-headless-packages }}
       # Every selected package that is not opted out of macOS in ci/packages.toml.
       macos-matrix: ${{ steps.plan.outputs.macos-matrix }}
       macos-count: ${{ steps.plan.outputs.macos-count }}
@@ -871,7 +872,7 @@ jobs:
 
       - name: test
         # Run the package's macOS tests and its registered desktop suites.
-        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-headless-test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
 
       - name: Install the wasm group tools
         # The `examples` and `sandbox_worker` shards run their recipe build and
@@ -1015,14 +1016,77 @@ jobs:
 
       - name: test
         # Run the package's Windows tests and its registered desktop suites.
-        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-headless-test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+
+  desktop-headless-linux:
+    name: Desktop headless tests (Linux)
+    needs: plan
+    if: needs.plan.outputs.desktop-headless-packages != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Fetch the pull request base
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
+
+      - name: Install the pinned toolchain
+        run: |
+          toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
+          if ! rustup toolchain list | grep -q "^${toolchain}"; then
+            rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          fi
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+
+      - name: Install the pinned protoc
+        shell: bash
+        run: bash ci/install-pinned-protoc.sh
+
+      - name: Install the headless desktop build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake fonts-dejavu-core libasound2-dev libclang-dev libfontconfig-dev \
+            libglib2.0-dev libssl-dev libudev-dev libva-dev libvulkan-dev libwayland-dev \
+            libx11-xcb-dev libxcb1-dev libxcb-cursor-dev libxcb-randr0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxkbcommon-x11-dev lld pkg-config
+
+      - name: Cache cargo registry and target dir
+        uses: Swatinem/rust-cache@v2.9.2
+        with:
+          key: desktop-headless-linux
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      - name: Run in-memory headless desktop tests
+        shell: bash
+        env:
+          DESKTOP_HEADLESS_PACKAGES: ${{ needs.plan.outputs.desktop-headless-packages }}
+        run: |
+          read -r -a packages <<< "$DESKTOP_HEADLESS_PACKAGES"
+          options=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            options+=(--if-affected)
+          fi
+          cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- \
+            run-many --step desktop-headless-test "${options[@]}" "${packages[@]}"
 
   desktop-linux:
-    name: Desktop tests (Linux X11 and Wayland)
+    name: Desktop tests (Linux ${{ matrix.display }})
     needs: plan
     if: needs.plan.outputs.desktop-packages != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        display: [x11, wayland]
     steps:
       - name: Checkout
         uses: actions/checkout@v4.4.0
@@ -1059,29 +1123,24 @@ jobs:
       - name: Cache cargo registry and target dir
         uses: Swatinem/rust-cache@v2.9.2
         with:
-          key: desktop-linux
+          key: desktop-linux-${{ matrix.display }}
           cache-bin: "false"
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
-      - name: Run desktop tests in both display sessions
+      - name: Run desktop tests in the ${{ matrix.display }} display session
         shell: bash
         env:
           DESKTOP_PACKAGES: ${{ needs.plan.outputs.desktop-packages }}
+          DISPLAY_SESSION: ${{ matrix.display }}
         run: |
           read -r -a packages <<< "$DESKTOP_PACKAGES"
           options=()
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             options+=(--if-affected)
           fi
-          result=0
-          for display in x11 wayland; do
-            echo "::group::$display desktop tests"
-            bash ci/run-desktop-linux.sh "$display" \
-              cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- \
-              run-many --step desktop-test "${options[@]}" "${packages[@]}" || result=1
-            echo "::endgroup::"
-          done
-          exit "$result"
+          bash ci/run-desktop-linux.sh "$DISPLAY_SESSION" \
+            cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- \
+            run-many --step desktop-test "${options[@]}" "${packages[@]}"
 
   durable-conformance:
     name: Durable conformance
@@ -1286,7 +1345,7 @@ jobs:
   # every selected package passed, or when no package needed testing.
   checks-passed:
     name: Checks passed
-    needs: [image, plan, image-cuda, foundation-ai-cuda, package, package-artifact, windows, macos-test, windows-test, desktop-linux, durable-conformance, durable-valtron]
+    needs: [image, plan, image-cuda, foundation-ai-cuda, package, package-artifact, windows, macos-test, windows-test, desktop-headless-linux, desktop-linux, durable-conformance, durable-valtron]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -1301,14 +1360,15 @@ jobs:
           WINDOWS: ${{ needs.windows.result }}
           MACOS_TESTS: ${{ needs.macos-test.result }}
           WINDOWS_TESTS: ${{ needs.windows-test.result }}
+          DESKTOP_HEADLESS_LINUX: ${{ needs.desktop-headless-linux.result }}
           DESKTOP_LINUX: ${{ needs.desktop-linux.result }}
           DURABLE: ${{ needs.durable-conformance.result }}
           DURABLE_VALTRON: ${{ needs.durable-valtron.result }}
         run: |
-          echo "image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, Linux desktop tests: $DESKTOP_LINUX, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
+          echo "image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, Linux desktop headless tests: $DESKTOP_HEADLESS_LINUX, Linux desktop tests: $DESKTOP_LINUX, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
           echo "CUDA image: $IMAGE_CUDA, foundation_ai CUDA checks: $FOUNDATION_AI_CUDA"
           if [ "$IMAGE" != "success" ] || [ "$PLAN" != "success" ]; then exit 1; fi
-          for result in "$IMAGE_CUDA" "$FOUNDATION_AI_CUDA" "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DESKTOP_LINUX" "$DURABLE" "$DURABLE_VALTRON"; do
+          for result in "$IMAGE_CUDA" "$FOUNDATION_AI_CUDA" "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DESKTOP_HEADLESS_LINUX" "$DESKTOP_LINUX" "$DURABLE" "$DURABLE_VALTRON"; do
             case "$result" in
               success|skipped) ;;
               *) exit 1 ;;

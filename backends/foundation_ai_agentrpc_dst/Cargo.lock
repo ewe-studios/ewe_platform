@@ -2014,6 +2014,9 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+dependencies = [
+ "phf 0.14.0",
+]
 
 [[package]]
 name = "foundation_ui_template"

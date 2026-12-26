@@ -1,6 +1,7 @@
 //! Paint themed checkbox marks with the host's registered image paths.
-use super::{style, DesktopNode, Surface};
-use gpui::{div, px, rgb, Div, ParentElement, Styled};
+use super::{DesktopNode, Surface, style};
+use foundation_theme::compiled::KnownProp;
+use gpui::{Div, ParentElement, Styled, div, px, rgb};
 
 pub(super) fn row(
     node: &DesktopNode,
@@ -39,9 +40,17 @@ pub(super) fn row(
         .name()
         .map_or_else(|| node.id().to_string(), str::to_owned);
     let spring_control = surface.motion.tokens().spring_control;
-    for (class, kind) in [
-        ("checkbox-icon", super::CheckState::Checked),
-        ("checkbox-mixed-icon", super::CheckState::Indeterminate),
+    for (prop, key, kind) in [
+        (
+            KnownProp::CheckboxIcon,
+            "checkbox-icon",
+            super::CheckState::Checked,
+        ),
+        (
+            KnownProp::CheckboxMixedIcon,
+            "checkbox-mixed-icon",
+            super::CheckState::Indeterminate,
+        ),
     ] {
         let target = if state == kind { 1_f32 } else { 0_f32 };
         let alpha = if reduced {
@@ -49,13 +58,17 @@ pub(super) fn row(
         } else {
             surface
                 .motion
-                .spring(format!("kit-checkbox:{key_base}:{class}"), target, spring_control)
+                .spring(
+                    format!("kit-checkbox:{key_base}:{key}"),
+                    target,
+                    spring_control,
+                )
                 .clamp(0., 1.)
         };
         if alpha <= 0.001 {
             continue;
         }
-        let Some(path) = style::value(node, &surface.utilities, class, dark)
+        let Some(path) = style::text(node, &surface.utilities, prop, dark)
             .and_then(|name| surface.image_paths.as_ref()?(name))
         else {
             continue;

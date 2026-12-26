@@ -35,9 +35,14 @@
 #                             empty.
 #   linux-only-features (in [defaults]) = [...]  Other hosts omit these names and their aliases.
 #   desktop-tests   = [{ target = "integration", features = ["desktop"] }]
-#                             Additional Cargo test targets that need a desktop
-#                             session. Set test = false on the Cargo targets
-#                             to keep them out of the ordinary test runs.
+#                             Additional Cargo test targets that need a live
+#                             desktop display session. Set test = false on the
+#                             Cargo targets to keep them out of the ordinary
+#                             test runs.
+#   desktop-headless-tests = [{ target = "desktop_headless", features = ["desktop"] }]
+#                             Additional Cargo test targets that run on GPUI's
+#                             in-memory TestApp without a display server. They
+#                             run once in parallel without --test-threads=1.
 #   macos-runs      = [...]   one `cargo test` per entry on the macOS runner (job
 #                             `macos-test` in check.yaml), same feature-flag
 #                             syntax as `runs`. Optional: it replaces the
@@ -304,11 +309,13 @@ wasm-runs = ["browser-bindings"]
 runs = ["app,android-device-host,tasks,test-infrastructure"]
 # Compile every display profile during linting. Execute them only in the desktop job.
 clippy-runs = ["--all-features"]
-desktop-tests = [
-  # These frame and action tests do not open a window.
+desktop-headless-tests = [
+  # These frame and action tests use GPUI's in-memory TestApp and do not open a window.
   { target = "desktop_language", features = ["desktop-headless-tests"] },
   { target = "desktop_visual_components", features = ["desktop-headless-tests"] },
   { target = "integration", features = ["desktop-headless-tests"] },
+]
+desktop-tests = [
   { target = "hello_spec", features = ["hello-desktop-only"] },
   { target = "greeting_spec", features = ["greeting-desktop-only"] },
   { target = "inspection_spec", features = ["window-inspection-tests", "hello-desktop-only"] },
@@ -339,6 +346,11 @@ fmt = "enforce"
 [packages.foundation_i18n_build]
 wasm = "off"
 reason = "This library reads package sources on the Cargo build host."
+fmt = "enforce"
+
+[packages.foundation_theme_build]
+wasm = "off"
+reason = "This library generates theme assets on the Cargo build host."
 fmt = "enforce"
 
 [packages.foundation_i18n_consumer]
@@ -464,10 +476,12 @@ test-args = ["--test-threads=1"]
 clippy-runs = ["--all-features"]
 # Issue #2426 tracks the isolated desktop suite.
 timeout-minutes = 105
+desktop-headless-tests = [
+  { target = "desktop_headless", features = ["desktop-headless-acceptance"] },
+]
 desktop-tests = [
   { target = "desktop_acceptance", features = ["desktop-acceptance"] },
   { target = "controls_spec", features = ["desktop-acceptance"] },
-  { target = "desktop_headless", features = ["desktop-headless-acceptance"] },
 ]
 
 [packages.ui_todo]

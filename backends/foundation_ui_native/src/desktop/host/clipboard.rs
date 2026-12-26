@@ -1,5 +1,6 @@
 //! Change the icon on the accepted copy action and suppress repeats until it returns.
-use super::{find_node_id, style, DesktopNode, EventInput, Surface};
+use super::{DesktopNode, EventInput, Surface, find_node_id, style};
+use foundation_theme::compiled::KnownProp;
 use gpui::{App, Context, Window};
 use std::{
     collections::BTreeMap,
@@ -34,17 +35,16 @@ pub(super) struct CopyAction {
 }
 
 fn delay(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Delay> {
-    let value = |key| style::value(node, &surface.utilities, key, dark);
+    let text = |key| style::text(node, &surface.utilities, key, dark);
+    let ms = |key| style::int(node, &surface.utilities, key, dark).map(u64::from);
     Some(Delay {
         name: node.name()?.to_owned(),
-        icon: value("clipboard-icon-name")?.to_owned(),
-        source: value("clipboard-confirmation-icon")?.to_owned(),
-        duration: Duration::from_millis(value("clipboard-confirmation-ms")?.parse().ok()?),
-        notification: value("clipboard-notification-name")
-            .zip(value("clipboard-notification-ms"))
-            .and_then(|(name, ms)| {
-                Some((name.to_owned(), Duration::from_millis(ms.parse().ok()?)))
-            }),
+        icon: text(KnownProp::ClipboardIconName)?.to_owned(),
+        source: text(KnownProp::ClipboardConfirmationIcon)?.to_owned(),
+        duration: Duration::from_millis(ms(KnownProp::ClipboardConfirmationMs)?),
+        notification: text(KnownProp::ClipboardNotificationName)
+            .zip(ms(KnownProp::ClipboardNotificationMs))
+            .map(|(name, duration)| (name.to_owned(), Duration::from_millis(duration))),
     })
 }
 impl Feedback {

@@ -1,18 +1,18 @@
 //! Render desktop text fields and their blinking caret with composable helpers.
 
 use foundation_ui::shared::{
-    input_format::{InputFormat, InputPurpose, CLEAR_ON_ESCAPE, READ_ONLY},
-    phone_mask::{PhoneMask, PHONE_MASK_CLASS, SELECTABLE_INPUT_CLASS},
+    input_format::{CLEAR_ON_ESCAPE, InputFormat, InputPurpose, READ_ONLY},
+    phone_mask::{PHONE_MASK_CLASS, PhoneMask, SELECTABLE_INPUT_CLASS},
 };
 use foundation_ui_wire::NodeKind;
 use gpui::{
-    div, point, px, size, AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement,
-    Rgba, Role, Stateful, StatefulInteractiveElement, Styled,
+    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Rgba, Role, Stateful,
+    StatefulInteractiveElement, Styled, div, point, px, size,
 };
 
 use super::{
-    code_editor, editor_input, find_node_id, form_input, named_keys,
-    render_context::RenderScope, style, tabs_focus, DesktopNode, Surface,
+    DesktopNode, Surface, code_editor, editor_input, find_node_id, form_input, named_keys,
+    render_context::RenderScope, style, tabs_focus,
 };
 use crate::desktop::keyboard::has_class;
 
@@ -57,12 +57,20 @@ pub(super) fn render(
     );
     let has_search_icon = node.kind() == NodeKind::SEARCH_INPUT
         && (has_class(node, "input-search-icon")
-            || style::value(node, &surface.utilities, "search-icon", viewport.dark)
-                == Some("true"));
+            || style::flag(
+                node,
+                &surface.utilities,
+                foundation_theme::compiled::KnownProp::SearchIcon,
+                viewport.dark,
+            ));
     let search_icon = has_search_icon.then(|| {
-        let color = style::value(node, &surface.utilities, "placeholder-color", viewport.dark)
-            .and_then(|color| Rgba::try_from(color).ok())
-            .unwrap_or_else(|| gpui::rgb(0x006e_7c94));
+        let color = style::color(
+            node,
+            &surface.utilities,
+            foundation_theme::compiled::KnownProp::PlaceholderColor,
+            viewport.dark,
+        )
+        .unwrap_or_else(|| gpui::rgb(0x006e_7c94));
         render_search_icon(color)
     });
     let text_content = if source_buffer {
@@ -101,8 +109,7 @@ pub(super) fn render(
     if !node.is_enabled() {
         return field.opacity(0.6).into_any_element();
     }
-    bind_field_interactions(field, node, surface, editor_name, source_buffer, cx)
-        .into_any_element()
+    bind_field_interactions(field, node, surface, editor_name, source_buffer, cx).into_any_element()
 }
 
 fn formatted_value(node: &DesktopNode, surface: &Surface) -> String {
@@ -226,10 +233,12 @@ fn apply_field_chrome(
         field = field.flex().items_center().gap_3();
     }
     if accessible_value.is_empty() {
-        if let Some(color) =
-            style::value(node, &surface.utilities, "placeholder-color", viewport.dark)
-                .and_then(|color| Rgba::try_from(color).ok())
-        {
+        if let Some(color) = style::color(
+            node,
+            &surface.utilities,
+            foundation_theme::compiled::KnownProp::PlaceholderColor,
+            viewport.dark,
+        ) {
             field = field.text_color(color);
         }
     }
@@ -555,9 +564,7 @@ fn input_caret(
     layout: Option<&gpui::TextLayout>,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
-    if !node.is_enabled()
-        || node.otp_length().is_some()
-        || has_class(node, "kit-otp-hidden-input")
+    if !node.is_enabled() || node.otp_length().is_some() || has_class(node, "kit-otp-hidden-input")
     {
         return None;
     }
@@ -627,16 +634,27 @@ fn input_caret(
 }
 
 fn caret_color(node: &DesktopNode, surface: &Surface, dark: bool) -> Rgba {
-    style::value(node, &surface.utilities, "caret-color", dark)
-        .or_else(|| style::value(node, &surface.utilities, "color", dark))
-        .and_then(|ink| Rgba::try_from(ink).ok())
-        .unwrap_or_else(|| {
-            if dark {
-                gpui::rgb(0x00fa_fafa)
-            } else {
-                gpui::rgb(0x000a_0a0a)
-            }
-        })
+    style::color(
+        node,
+        &surface.utilities,
+        foundation_theme::compiled::KnownProp::CaretColor,
+        dark,
+    )
+    .or_else(|| {
+        style::color(
+            node,
+            &surface.utilities,
+            foundation_theme::compiled::KnownProp::Color,
+            dark,
+        )
+    })
+    .unwrap_or_else(|| {
+        if dark {
+            gpui::rgb(0x00fa_fafa)
+        } else {
+            gpui::rgb(0x000a_0a0a)
+        }
+    })
 }
 
 fn caret_offset(node: &DesktopNode, surface: &Surface, text: &str) -> Option<usize> {
@@ -648,7 +666,10 @@ fn caret_offset(node: &DesktopNode, surface: &Surface, text: &str) -> Option<usi
             .map(String::as_str)
             .or_else(|| node.value())
             .unwrap_or_default();
-        if draft.and_then(|draft| draft.visible_selection(raw)).is_some() {
+        if draft
+            .and_then(|draft| draft.visible_selection(raw))
+            .is_some()
+        {
             return None;
         }
         let raw_caret = draft

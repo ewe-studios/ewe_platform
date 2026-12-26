@@ -5,15 +5,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use foundation_theme::NativeStyleValues;
+use foundation_theme::compiled::{CompiledNativeTheme, KnownProp, StyleKeyword};
 use foundation_ui_wire::Axis;
 use gpui::{
-    canvas, div, fill, linear_color_stop, linear_gradient, point, px, relative, rgb, size,
     Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, IntoElement, ParentElement,
     Rgba, Role, SpringConfig, SpringState, Stateful, StatefulInteractiveElement, Styled, Window,
+    canvas, div, fill, linear_color_stop, linear_gradient, point, px, relative, rgb, size,
 };
 
-use super::{element, render_context::RenderScope, style, DesktopDirection, DesktopNode, Surface};
+use super::{DesktopDirection, DesktopNode, Surface, element, render_context::RenderScope, style};
 use crate::desktop::keyboard::has_class;
 
 pub(super) fn badge<'a>(
@@ -85,7 +85,7 @@ pub(super) fn badge<'a>(
 fn nested_top_limit(
     contents: &[DesktopNode],
     marker: Option<&DesktopNode>,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     dark: bool,
 ) -> Option<gpui::Pixels> {
     let [inner] = contents else { return None };
@@ -103,8 +103,8 @@ fn nested_top_limit(
     } else {
         return None;
     };
-    let height = match style::value(host, utilities, "height", dark) {
-        Some(value) => style::points(value)?,
+    let height = match style::prop(host, utilities, KnownProp::Height, dark) {
+        Some(_) => style::points(host, utilities, KnownProp::Height, dark)?,
         None => px(host
             .height()
             .filter(|h| h.unit == foundation_ui_wire::LengthUnit::Point)?
@@ -152,11 +152,10 @@ fn is_badge_indicator(node: &DesktopNode) -> bool {
 pub(super) fn description_border(
     view: Stateful<Div>,
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     viewport: style::Viewport,
 ) -> Stateful<Div> {
-    let color = style::value(node, utilities, "border-color", viewport.dark)
-        .and_then(|value| gpui::Rgba::try_from(value).ok())
+    let color = style::color(node, utilities, KnownProp::BorderColor, viewport.dark)
         .unwrap_or_else(|| {
             rgb(if viewport.dark {
                 0x0057_6070
@@ -305,21 +304,36 @@ pub(super) fn marker<'a>(
         .iter()
         .find(|child| has_class(child, "marker-line"))
         .and_then(|line| {
-            style::value(line, &surface.utilities, "background", scope.viewport.dark).or_else(
-                || style::value(line, &surface.utilities, "border-color", scope.viewport.dark),
+            style::color(
+                line,
+                &surface.utilities,
+                KnownProp::Background,
+                scope.viewport.dark,
             )
-        });
-    let has_styled_line_children = line_child_color.is_some();
-    let color = style::value(node, &surface.utilities, "border-color", scope.viewport.dark)
-        .or(line_child_color)
-        .and_then(|value| Rgba::try_from(value).ok())
-        .unwrap_or_else(|| {
-            rgb(if scope.viewport.dark {
-                0x0027_272a
-            } else {
-                0x00e5_e5e5
+            .or_else(|| {
+                style::color(
+                    line,
+                    &surface.utilities,
+                    KnownProp::BorderColor,
+                    scope.viewport.dark,
+                )
             })
         });
+    let has_styled_line_children = line_child_color.is_some();
+    let color = style::color(
+        node,
+        &surface.utilities,
+        KnownProp::BorderColor,
+        scope.viewport.dark,
+    )
+    .or(line_child_color)
+    .unwrap_or_else(|| {
+        rgb(if scope.viewport.dark {
+            0x0027_272a
+        } else {
+            0x00e5_e5e5
+        })
+    });
     let line = || div().flex_1().min_w_0().h(px(1.)).bg(color);
     let rtl = scope.direction == DesktopDirection::RightToLeft;
     let view = view.flex().items_center().gap_2().min_w_0();
@@ -423,7 +437,7 @@ pub(super) fn shimmer(
     node: &DesktopNode,
     direction: DesktopDirection,
     dark: bool,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     reduced: bool,
 ) -> AnyElement {
     let view = view
@@ -434,23 +448,34 @@ pub(super) fn shimmer(
     if reduced || !has_class(node, "shimmer-running") {
         return view.into_any_element();
     }
-    let prop = |key| style::value(node, utilities, key, dark);
     let gradient_variant = has_class(node, "shimmer-gradient");
     let default_duration_ms = if gradient_variant { 950 } else { 2000 };
     let reverse = (direction == DesktopDirection::RightToLeft)
-        != (has_class(node, "shimmer-reverse") || prop("shimmer-direction") == Some("reverse"));
+        != (has_class(node, "shimmer-reverse")
+            || style::keyword(node, utilities, KnownProp::ShimmerDirection, dark)
+                == Some(StyleKeyword::Reverse));
     let duration_ms = node
         .classes()
         .split_ascii_whitespace()
-        .find_map(|token| token.strip_prefix("shimmer-duration-ms-")?.parse::<u64>().ok())
-        .or_else(|| prop("shimmer-duration-ms").and_then(|s| s.parse::<u64>().ok()))
+        .find_map(|token| {
+            token
+                .strip_prefix("shimmer-duration-ms-")?
+                .parse::<u64>()
+                .ok()
+        })
+        .or_else(|| style::custom_int(node, utilities, "shimmer-duration-ms", dark))
         .filter(|ms| *ms > 0)
         .unwrap_or(default_duration_ms);
     let spread_px = node
         .classes()
         .split_ascii_whitespace()
-        .find_map(|token| token.strip_prefix("shimmer-spread-px-")?.parse::<f32>().ok())
-        .or_else(|| prop("shimmer-spread-px").and_then(|s| s.parse::<f32>().ok()))
+        .find_map(|token| {
+            token
+                .strip_prefix("shimmer-spread-px-")?
+                .parse::<f32>()
+                .ok()
+        })
+        .or_else(|| style::custom_number(node, utilities, "shimmer-spread-px", dark))
         .filter(|px| *px > 0.0);
     let spread = node
         .classes()
@@ -462,7 +487,7 @@ pub(super) fn shimmer(
                 .ok()
                 .map(|v| v / 1000.0)
         })
-        .or_else(|| prop("shimmer-spread").and_then(|s| s.parse::<f32>().ok()))
+        .or_else(|| style::number(node, utilities, KnownProp::ShimmerSpread, dark))
         .filter(|v| (0.0..=1.0).contains(v))
         .unwrap_or(0.3);
     let color = if has_class(node, "shimmer-color-primary") {
@@ -470,8 +495,7 @@ pub(super) fn shimmer(
     } else if has_class(node, "shimmer-color-success") {
         rgb(0x0022_c55e)
     } else {
-        prop("shimmer-color")
-            .and_then(|s| gpui::Rgba::try_from(s).ok())
+        style::color(node, utilities, KnownProp::ShimmerColor, dark)
             .unwrap_or_else(|| rgb(if dark { 0x0081_95d5 } else { 0x0077_99ea }))
     };
     let once = has_class(node, "shimmer-once");
@@ -494,22 +518,23 @@ pub(super) fn shimmer(
     } else {
         band.w(relative(spread))
     };
-    view.child(
-        band.with_animation(
-            ("foundation-shimmer", (node.id() as usize) ^ (generation << 20)),
-            anim,
-            move |sweep, progress| {
-                let progress = if reverse { 1. - progress } else { progress };
-                // Keep a sliver inside the clipped box at t = 0 so the sweep paints immediately.
-                let progress = 0.01 + 0.98 * progress;
-                if let Some(half_px) = spread_px {
-                    sweep.left(relative(progress)).ml(px(-half_px))
-                } else {
-                    sweep.left(relative(progress * (1. + spread) - spread))
-                }
-            },
+    view.child(band.with_animation(
+        (
+            "foundation-shimmer",
+            (node.id() as usize) ^ (generation << 20),
         ),
-    )
+        anim,
+        move |sweep, progress| {
+            let progress = if reverse { 1. - progress } else { progress };
+            // Keep a sliver inside the clipped box at t = 0 so the sweep paints immediately.
+            let progress = 0.01 + 0.98 * progress;
+            if let Some(half_px) = spread_px {
+                sweep.left(relative(progress)).ml(px(-half_px))
+            } else {
+                sweep.left(relative(progress * (1. + spread) - spread))
+            }
+        },
+    ))
     .into_any_element()
 }
 
@@ -550,25 +575,41 @@ pub(super) fn separator<'a>(
 ) -> AnyElement {
     let vertical = has_class(node, "separator-vertical") || node.axis() == Axis::Vertical;
     let dashed = has_class(node, "separator-dashed");
-    let color = style::value(node, &surface.utilities, "border-color", scope.viewport.dark)
-        .and_then(|value| Rgba::try_from(value).ok())
-        .unwrap_or_else(|| {
-            rgb(if scope.viewport.dark {
-                0x0027_272a
-            } else {
-                0x00e2_e2e2
-            })
-        });
+    let color = style::color(
+        node,
+        &surface.utilities,
+        KnownProp::BorderColor,
+        scope.viewport.dark,
+    )
+    .unwrap_or_else(|| {
+        rgb(if scope.viewport.dark {
+            0x0027_272a
+        } else {
+            0x00e2_e2e2
+        })
+    });
     if vertical {
         if node.height().is_none()
-            && style::value(node, &surface.utilities, "height", scope.viewport.dark).is_none()
+            && style::prop(
+                node,
+                &surface.utilities,
+                KnownProp::Height,
+                scope.viewport.dark,
+            )
+            .is_none()
         {
             view = view.self_stretch().min_h(px(12.));
         }
         view = view.flex().flex_col().items_center().min_h_0();
     } else {
         if node.width().is_none()
-            && style::value(node, &surface.utilities, "width", scope.viewport.dark).is_none()
+            && style::prop(
+                node,
+                &surface.utilities,
+                KnownProp::Width,
+                scope.viewport.dark,
+            )
+            .is_none()
         {
             view = view.w_full();
         }
@@ -792,9 +833,13 @@ impl ShellMotions {
     }
 
     fn values(&self, name: &str) -> Option<(f32, f32, f32)> {
-        self.0
-            .get(name)
-            .map(|track| (track.left.position, track.width.position, track.opacity.position))
+        self.0.get(name).map(|track| {
+            (
+                track.left.position,
+                track.width.position,
+                track.opacity.position,
+            )
+        })
     }
 }
 

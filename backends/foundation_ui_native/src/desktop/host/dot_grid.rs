@@ -1,10 +1,9 @@
 //! Paint a theme-defined dot grid behind the children of a stack.
 
-use gpui::{
-    canvas, fill, point, px, size, Bounds, Div, ParentElement, Pixels, Rgba, Stateful, Styled,
-};
+use foundation_theme::compiled::KnownProp;
+use gpui::{Bounds, Div, ParentElement, Pixels, Stateful, Styled, canvas, fill, point, px, size};
 
-use super::{style, DesktopNode, Surface};
+use super::{DesktopNode, Surface, style};
 
 pub(super) fn background(
     view: Stateful<Div>,
@@ -12,19 +11,17 @@ pub(super) fn background(
     surface: &Surface,
     dark: bool,
 ) -> Stateful<Div> {
-    let property = |name| style::value(node, &surface.utilities, name, dark);
-    let Some(color) = property("dot-color").and_then(|value| Rgba::try_from(value).ok()) else {
+    let Some(color) = style::color(node, &surface.utilities, KnownProp::DotColor, dark) else {
         return view;
     };
-    let Some(step) = property("dot-spacing")
-        .and_then(|value| value.parse::<u16>().ok())
+    let Some(step) = style::int(node, &surface.utilities, KnownProp::DotSpacing, dark)
+        .and_then(|step| u16::try_from(step).ok())
         .filter(|step| *step > 0)
     else {
         return view;
     };
     let step = px(f32::from(step));
-    let Some(radius) = property("dot-radius")
-        .and_then(style::points)
+    let Some(radius) = style::points(node, &surface.utilities, KnownProp::DotRadius, dark)
         .filter(|radius| *radius > px(0.) && *radius * 2. < step)
     else {
         return view;

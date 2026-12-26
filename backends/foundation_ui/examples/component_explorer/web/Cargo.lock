@@ -1022,6 +1022,19 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+dependencies = [
+ "phf 0.14.0",
+ "serde_json",
+]
+
+[[package]]
+name = "foundation_theme_build"
+version = "0.0.1"
+dependencies = [
+ "foundation_theme",
+ "phf_codegen",
+ "serde_json",
+]
 
 [[package]]
 name = "foundation_ui"
@@ -1035,6 +1048,8 @@ dependencies = [
  "foundation_i18n_build",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_theme",
+ "foundation_theme_build",
  "foundation_ui_runtime",
  "foundation_ui_traits",
  "foundation_ui_wire",

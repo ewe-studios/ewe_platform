@@ -1,8 +1,8 @@
 //! Use the installed gallery and send pointer and keyboard events to its visible controls.
 mod reading;
 use super::protocol::{Group, OptionName, Page, SplitButtons};
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
-use gpui::{point, ScrollDelta, ScrollEvent, TouchPhase};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use gpui::{ScrollDelta, ScrollEvent, TouchPhase, point};
 use std::time::Duration;
 
 pub(super) struct Desktop {
@@ -41,8 +41,7 @@ impl Desktop {
             .map(|b| b.center())
             .filter(|p| p.x > px(0.) && p.x < px(1141.) && p.y > px(0.) && p.y < px(1399.))
             .unwrap_or_else(|| panic!("Cannot locate {id} in the viewport"));
-        self.host.pointer_press(center);
-        self.host.pointer_release(center);
+        self.host.pointer_click(center);
         self.host.advance_animation(Duration::from_millis(200));
         self.host.redraw();
         if let Some(error) = self.host.surface_error() {
@@ -155,9 +154,7 @@ impl SplitButtons for Desktop {
     }
     fn search_buttons(&mut self) {
         self.click("panel-side-search");
-        for letter in "button".chars() {
-            self.host.press_key(&letter.to_string());
-        }
+        self.host.type_text("button");
         self.host.press_key("enter");
         self.host.redraw();
     }

@@ -2,16 +2,18 @@
 
 use std::{rc::Rc, time::Duration};
 
+use foundation_theme::compiled::KnownProp;
 use gpui::{
-    canvas, div, fill, linear_color_stop, linear_gradient, point, px, Animation, AnimationExt,
-    AnyElement, Bounds, Context, Div, InteractiveElement, IntoElement, ParentElement, PathBuilder,
-    Pixels, Rgba, Role, ScrollHandle, Stateful, StatefulInteractiveElement, Styled,
+    Animation, AnimationExt, AnyElement, Bounds, Context, Div, InteractiveElement, IntoElement,
+    ParentElement, PathBuilder, Pixels, Rgba, Role, ScrollHandle, Stateful,
+    StatefulInteractiveElement, Styled, canvas, div, fill, linear_color_stop, linear_gradient,
+    point, px,
 };
 
 use super::{
-    element,
+    ButtonFocusKey, DesktopNode, Surface, element,
     motion::{Easing, MotionRuntime},
-    popup, style, ButtonFocusKey, DesktopNode, Surface,
+    popup, style,
 };
 use crate::desktop::keyboard::has_class;
 
@@ -82,14 +84,16 @@ pub(super) fn group<'a>(
 ) -> AnyElement {
     let id = node.id();
     let active = surface.hovered_group == Some(id);
-    let view = if let Some(background) = style::value(
-        node,
-        &surface.utilities,
-        "group-hover-background",
-        scope.viewport.dark,
-    )
-    .filter(|_| active)
-    .and_then(|value| Rgba::try_from(value).ok())
+    let view = if let Some(background) = active
+        .then(|| {
+            style::color(
+                node,
+                &surface.utilities,
+                KnownProp::GroupHoverBackground,
+                scope.viewport.dark,
+            )
+        })
+        .flatten()
     {
         view.bg(background)
     } else {
@@ -124,7 +128,10 @@ pub(super) fn group<'a>(
             .left_0()
             .size_full()
             .on_hover(hover_handler);
-        container.children(children).child(sensor).into_any_element()
+        container
+            .children(children)
+            .child(sensor)
+            .into_any_element()
     } else {
         view.on_hover(hover_handler)
             .children(children)
@@ -240,13 +247,10 @@ pub(super) fn ring(
         .value()
         .and_then(|s| s.parse::<f32>().ok())
         .filter(|v| (0.0..=100.0).contains(v));
-    let indeterminate =
-        has_class(node, "progress-indeterminate") || target_percent.is_none();
-    let color = style::value(node, &surface.utilities, "color", dark)
-        .and_then(|s| Rgba::try_from(s).ok())
+    let indeterminate = has_class(node, "progress-indeterminate") || target_percent.is_none();
+    let color = style::color(node, &surface.utilities, KnownProp::Color, dark)
         .unwrap_or_else(|| gpui::rgb(0));
-    let thickness = style::value(node, &surface.utilities, "stroke-width", dark)
-        .and_then(style::points)
+    let thickness = style::custom_points(node, &surface.utilities, "stroke-width", dark)
         .filter(|value| *value > px(0.));
     let mut view = view.role(Role::ProgressIndicator);
     if let Some(percent) = target_percent {

@@ -2,19 +2,19 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use foundation_theme::NativeStyleValues;
+use foundation_theme::compiled::{CompiledNativeTheme, KnownProp};
 use foundation_ui::shared::slider::{
     SliderDrag, SliderKey, SliderRange, SliderScale, SliderSelection, SliderThumb,
 };
 use foundation_ui_wire::NodeKind;
 use gpui::{
-    canvas, div, hsla, linear_color_stop, linear_gradient, px, relative, rgb, white,
     AccessibleAction, AnyElement, Bounds, Context, Div, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Point, Rgba, Role, Stateful, StatefulInteractiveElement, Styled, Window,
+    Point, Rgba, Role, Stateful, StatefulInteractiveElement, Styled, Window, canvas, div, hsla,
+    linear_color_stop, linear_gradient, px, relative, rgb, white,
 };
 
-use super::{render_error, style, ButtonFocusKey, DesktopNode, Surface};
+use super::{ButtonFocusKey, DesktopNode, Surface, render_error, style};
 
 type TrackBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
 
@@ -45,16 +45,24 @@ fn hsla_track_kind(node: &DesktopNode) -> Option<HslaTrack> {
         })
 }
 
-fn hsla_slider_track(view: Stateful<Div>, kind: HslaTrack, node: &DesktopNode) -> (Stateful<Div>, Div) {
+fn hsla_slider_track(
+    view: Stateful<Div>,
+    kind: HslaTrack,
+    node: &DesktopNode,
+) -> (Stateful<Div>, Div) {
     let h = hsla_channel(node, "picker-hsla-h-", 360.0);
     let s = hsla_channel(node, "picker-hsla-s-", 100.0);
     let l = hsla_channel(node, "picker-hsla-l-", 100.0);
     let steps = 96u8;
     let bar = match kind {
-        HslaTrack::Hue => div().flex().flex_row().size_full().children((0..steps).map(|ix| {
-            let hue = f32::from(ix) / f32::from(steps - 1);
-            div().flex_1().h_full().bg(hsla(hue, 1.0, 0.5, 1.0))
-        })),
+        HslaTrack::Hue => div()
+            .flex()
+            .flex_row()
+            .size_full()
+            .children((0..steps).map(|ix| {
+                let hue = f32::from(ix) / f32::from(steps - 1);
+                div().flex_1().h_full().bg(hsla(hue, 1.0, 0.5, 1.0))
+            })),
         HslaTrack::Saturation => div().size_full().bg(linear_gradient(
             90.0,
             linear_color_stop(hsla(h, 0.0, l, 1.0), 0.0),
@@ -95,15 +103,14 @@ struct SliderPalette {
 
 fn slider_palette(
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     dark: bool,
 ) -> SliderPalette {
     let neutral = node
         .classes()
         .split_ascii_whitespace()
         .any(|class| class == "kit-slider-neutral");
-    let accent = style::value(node, utilities, "accent-color", dark)
-        .and_then(|value| Rgba::try_from(value).ok());
+    let accent = style::color(node, utilities, KnownProp::AccentColor, dark);
     if neutral || accent.is_some() {
         let fill = accent.unwrap_or_else(|| rgb(if dark { 0x00FA_FAFA } else { 0x0017_1717 }));
         SliderPalette {
@@ -202,7 +209,9 @@ pub(super) fn render(
     )]
     let end = scale.position(range, last) as f32;
     let vertical = is_vertical(node);
-    let hsla_kind = (!vertical && !grouped).then(|| hsla_track_kind(node)).flatten();
+    let hsla_kind = (!vertical && !grouped)
+        .then(|| hsla_track_kind(node))
+        .flatten();
     let palette = slider_palette(node, &surface.utilities, viewport.dark);
     let (frame, track) = match hsla_kind {
         Some(kind) => hsla_slider_track(view, kind, node),
@@ -221,16 +230,7 @@ pub(super) fn render(
         ThumbMode::Standard { vertical, palette }
     };
     let frame = attach_thumbs(
-        frame,
-        node,
-        &thumbs,
-        &values,
-        range,
-        scale,
-        end,
-        mode,
-        surface,
-        cx,
+        frame, node, &thumbs, &values, range, scale, end, mode, surface, cx,
     );
     let targets: Rc<[DesktopNode]> = thumbs.into_iter().cloned().collect();
     bind_pointer(frame, targets, bounds, range, scale, cx).into_any_element()
@@ -238,9 +238,16 @@ pub(super) fn render(
 
 #[derive(Clone, Copy)]
 enum ThumbMode {
-    Grouped { palette: SliderPalette },
-    Hsla { dark: bool },
-    Standard { vertical: bool, palette: SliderPalette },
+    Grouped {
+        palette: SliderPalette,
+    },
+    Hsla {
+        dark: bool,
+    },
+    Standard {
+        vertical: bool,
+        palette: SliderPalette,
+    },
 }
 
 #[expect(

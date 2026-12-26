@@ -1,6 +1,6 @@
 //! Paint optional plot rules and two-color fills inside the plot.
-use super::{entrance::Frame, Bounds, DesktopNode, Pixels, Surface};
-use gpui::{fill, linear_color_stop, linear_gradient, point, px, rgba, size, Background, Window};
+use super::{Bounds, DesktopNode, Pixels, Surface, entrance::Frame};
+use gpui::{Background, Window, fill, linear_color_stop, linear_gradient, point, px, rgba, size};
 
 #[derive(Clone, Copy)]
 pub(super) struct Brush {
@@ -50,31 +50,42 @@ pub(super) struct Grid {
 }
 impl Grid {
     pub(super) fn new(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Self> {
-        let read = |name| super::super::style::value(node, &surface.utilities, name, dark);
-        let padding = |name| {
-            px(read(name)
-                .and_then(|s| s.parse::<f32>().ok())
-                .unwrap_or_default()
-                .max(0.))
+        use foundation_theme::compiled::{KnownProp, StyleKeyword};
+        let padding = |key| {
+            px(
+                super::super::style::number(node, &surface.utilities, key, dark)
+                    .unwrap_or_default()
+                    .max(0.),
+            )
         };
-        let intervals = read("plot-grid-intervals")?
-            .parse::<u16>()
-            .ok()
-            .filter(|n| *n > 0)?;
-        let color = super::drawing_tint(node, surface, dark, "plot-grid-color")?;
+        let intervals =
+            super::super::style::int(node, &surface.utilities, KnownProp::PlotGridIntervals, dark)
+                .and_then(|n| u16::try_from(n).ok())
+                .filter(|n| *n > 0)?;
+        let color = super::drawing_tint(node, surface, dark, KnownProp::PlotGridColor)?;
         Some(Self {
             intervals,
-            top: padding("plot-grid-top"),
-            bottom: padding("plot-grid-bottom"),
+            top: padding(KnownProp::PlotGridTop),
+            bottom: padding(KnownProp::PlotGridBottom),
             color,
-            vertical: read("plot-grid-direction") == Some("vertical"),
-            axis: read("plot-grid-axis")
-                .and_then(|n| n.parse().ok())
+            vertical: super::super::style::keyword(
+                node,
+                &surface.utilities,
+                KnownProp::PlotGridDirection,
+                dark,
+            ) == Some(StyleKeyword::Vertical),
+            axis: super::super::style::int(node, &surface.utilities, KnownProp::PlotGridAxis, dark)
+                .and_then(|n| u16::try_from(n).ok())
                 .unwrap_or(intervals)
                 .min(intervals),
-            axis_color: super::drawing_tint(node, surface, dark, "plot-grid-axis-color")
+            axis_color: super::drawing_tint(node, surface, dark, KnownProp::PlotGridAxisColor)
                 .unwrap_or(color),
-            dashed: read("plot-grid-dashed") == Some("true"),
+            dashed: super::super::style::flag(
+                node,
+                &surface.utilities,
+                KnownProp::PlotGridDashed,
+                dark,
+            ),
         })
     }
     pub(super) fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window) {
@@ -142,10 +153,13 @@ pub(super) fn rule(
 }
 
 pub(super) fn dot_radius(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<f32> {
-    super::super::style::value(node, &surface.utilities, "plot-dot-radius", dark)?
-        .parse::<f32>()
-        .ok()
-        .filter(|v| v.is_finite() && *v > 0.)
+    super::super::style::number(
+        node,
+        &surface.utilities,
+        foundation_theme::compiled::KnownProp::PlotDotRadius,
+        dark,
+    )
+    .filter(|v| v.is_finite() && *v > 0.)
 }
 
 /// Project the twelve-point sample polygon in screen units so it stays round at every aspect ratio.
@@ -159,8 +173,21 @@ pub(super) fn size_dot(
     if bounds.is_empty() || mark.stroke_width > 0. {
         return;
     }
-    let [Move(right), _, _, Line(bottom), _, _, Line(left), _, _, Line(top), _, _, Close] =
-        mark.commands.as_slice()
+    let [
+        Move(right),
+        _,
+        _,
+        Line(bottom),
+        _,
+        _,
+        Line(left),
+        _,
+        _,
+        Line(top),
+        _,
+        _,
+        Close,
+    ] = mark.commands.as_slice()
     else {
         return;
     };

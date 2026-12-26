@@ -12,6 +12,7 @@ description = "Design-token theme model + the single CSS generator shared by the
 workspace = true
 
 [dependencies]
+phf = { workspace = true }
 serde_json = { workspace = true, optional = true }
 
 [features]

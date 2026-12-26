@@ -2,7 +2,7 @@
 use crate::description_list::protocol::{
     Choice, Navigation, Panel, Reading, Setting, Size, SizeChange, Summary,
 };
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 
 #[derive(Debug, Clone, Copy)]
 struct Rect {
@@ -55,17 +55,14 @@ impl Desktop {
             .named_bounds(name)
             .ok_or_else(|| format!("Cannot locate {name}"))?
             .center();
-        self.0.pointer_press(point);
-        self.0.pointer_release(point);
+        self.0.pointer_click(point);
         self.settle()
     }
     fn type_query(&mut self, name: &str, query: &str) -> Result<(), String> {
         if !self.0.focus_named(name) {
             return Err(format!("Cannot focus {name}"));
         }
-        for key in query.chars() {
-            self.0.press_key(&key.to_string());
-        }
+        self.0.type_text(query);
         self.0.press_key("enter");
         self.settle()
     }

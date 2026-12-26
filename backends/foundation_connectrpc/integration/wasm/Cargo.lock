@@ -992,6 +992,9 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+dependencies = [
+ "phf",
+]
 
 [[package]]
 name = "foundation_ui_template"
