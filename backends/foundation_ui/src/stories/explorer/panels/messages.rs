@@ -1,30 +1,31 @@
 //! Demonstrate local document actions and named conversation updates.
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{
-        messages::{Attachment, Bubble, Clipboard, Diff, DiffLine, Message, MessageScroller},
         TextInput,
+        messages::{Attachment, Bubble, Clipboard, Diff, DiffLine, Message, MessageScroller},
     },
     shared::attachment::AttachmentAttempt,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
     view::{
+        RenderPlatform,
         template_types::{Html, HtmlText},
-        typed_action_reference, RenderPlatform,
+        typed_action_reference,
     },
 };
 use foundation_ui_wire::MountSurface;
 
-use crate::stories::explorer::document::{input_error, with_state, Document};
+use crate::stories::explorer::document::{Document, input_error, with_state};
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 mod attachment_gallery;
@@ -524,7 +525,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A styleable chat surface for text, rich content, and reactions."
             )
         },
-        "message-retry",
+        "",
         Category::Messages,
         [render::<false>, render::<true>],
     ),
@@ -532,7 +533,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Clipboard",
         |ctx| foundation_i18n::text!(ctx, "Clipboard"),
         |ctx| foundation_i18n::text!(ctx, "Copy text or generated values to the clipboard."),
-        "message-retry",
+        "",
         Category::Messages,
         [render::<false>, render::<true>],
     ),
@@ -545,7 +546,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Readonly unified and Git patches, merge conflicts and source files, with review comments."
             )
         },
-        "message-remove",
+        "",
         Category::Messages,
         [render::<false>, render::<true>],
     ),
@@ -558,7 +559,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Compare two source versions with ordinary or center-facing gutters."
             )
         },
-        "message-remove",
+        "",
         Category::Messages,
         [render::<false>, render::<true>],
     ),
@@ -571,7 +572,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Code editor with theme-aware syntax highlighting and folding."
             )
         },
-        "message-retry",
+        "",
         Category::Messages,
         [render::<false>, render::<true>],
     ),
@@ -597,7 +598,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A virtualized message list with tail following, unread navigation, and anchor preservation."
             )
         },
-        "message-held-retry",
+        "",
         Category::Messages,
         [render::<false>, render::<true>],
     ),

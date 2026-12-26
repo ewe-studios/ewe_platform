@@ -13,31 +13,29 @@ mod toolbar;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
 
-use foundation_context::Ctx;
 use crate::{
     components::{
-        menus::{
-            DropdownButton, Menu, MenuCommand, MenuEntry, MenuPopupPlacement, NativeMenu,
-        },
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
         Switch, Toggle, ToggleSize, ToggleVariant,
+        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, MenuPopupPlacement, NativeMenu},
     },
     shared::ui_base::SwitchState,
 };
+use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 use foundation_ui_wire::MountSurface;
 
 use crate::stories::explorer::{
     catalog::replace_sample_target,
-    document::{input_error, with_state, Document},
+    document::{Document, input_error, with_state},
 };
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 #[derive(Debug, Default)]
@@ -169,7 +167,7 @@ impl Family for Commands {
                     "open" | "more" | "search" | "report" | "reset" | "locked"
                 ) =>
             {
-                return state.gallery_menu.change(command)
+                return state.gallery_menu.change(command);
             }
             ("Menu" | "NativeMenu" | "DropdownButton", action) => {
                 let menu = state.menu.entry(menu_key(key)?).or_default();
@@ -716,11 +714,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
     }
 }
 
-fn render_legacy_settings<const SERVER: bool>(
-    state: &State,
-    action: String,
-    reset: Html,
-) -> Html {
+fn render_legacy_settings<const SERVER: bool>(state: &State, action: String, reset: Html) -> Html {
     let switch = Switch::new("settings-auto-update", "Auto Update", action).render(SwitchState {
         checked: state.auto_update,
         enabled: true,
@@ -1208,7 +1202,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Combobox",
         title_settings,
         description_settings,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1216,7 +1210,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Command",
         title_command,
         description_command,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1224,7 +1218,7 @@ pub(super) const PANELS: &[Panel] = &[
         "DropdownButton",
         title_dropdown,
         description_dropdown,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1232,7 +1226,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Kbd",
         title_kbd,
         description_kbd,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1240,7 +1234,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Menu",
         title_menu,
         description_menu,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1248,7 +1242,7 @@ pub(super) const PANELS: &[Panel] = &[
         "NativeMenu",
         title_native_menu,
         description_native_menu,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1256,7 +1250,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Radio",
         title_radio,
         description_radio,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1264,7 +1258,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Select",
         title_select,
         description_select,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1280,7 +1274,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Slider",
         title_slider,
         description_slider,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1288,7 +1282,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Toggle",
         title_toggle,
         description_toggle,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1296,7 +1290,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Toolbar",
         title_toolbar,
         description_toolbar,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),

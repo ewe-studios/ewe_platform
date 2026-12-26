@@ -13,34 +13,35 @@ mod sidebar;
 mod status_bar_gallery;
 mod welcome_gallery;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{
+        Button, Switch, Tab, TextInput,
         navigation::{
             Breadcrumb, BreadcrumbItem, Collapsible, NavigationTab, RevealTabFocus, Separator,
             SeparatorAxis, Shell, StatusBar, Tabs, Welcome,
         },
-        Button, Switch, Tab, TextInput,
     },
     shared::ui_base::SwitchState,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
     view::{
+        RenderPlatform,
         template_types::{Html, HtmlText},
-        typed_action_reference, RenderPlatform,
+        typed_action_reference,
     },
 };
 use foundation_ui_wire::MountSurface;
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
-use crate::stories::explorer::document::{input_error, with_state, Document};
+use crate::stories::explorer::document::{Document, input_error, with_state};
 
 #[derive(Debug)]
 #[expect(
@@ -212,11 +213,11 @@ fn render<const SERVER: bool>(
     let demo = match key {
         "Accordion" => return state.accordion.render::<SERVER>(detail, surface),
         "Breadcrumb" if detail => {
-            return breadcrumb_gallery::<SERVER>(state, ctx, doc.locale().direction() == "rtl")
+            return breadcrumb_gallery::<SERVER>(state, ctx, doc.locale().direction() == "rtl");
         }
         "Breadcrumb" => breadcrumb_preview::<SERVER>(state, ctx, doc.locale().direction() == "rtl"),
         "Collapsible" if detail && surface == MountSurface::Native => {
-            return state.disclosures.render::<SERVER>()
+            return state.disclosures.render::<SERVER>();
         }
         "Collapsible" => collapsible::<SERVER>(state, ctx),
         "Dock" if detail => return state.dock.render::<SERVER>(true),
@@ -617,7 +618,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "The accordion uses collapse internally to make it collapsible."
             )
         },
-        "workspace-return",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -630,7 +631,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A breadcrumb navigation element that shows the current location in a hierarchy."
             )
         },
-        "workspace-return",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -638,15 +639,20 @@ pub(super) const PANELS: &[Panel] = &[
         "Collapsible",
         |ctx| foundation_i18n::text!(ctx, "Collapsible"),
         |ctx| foundation_i18n::text!(ctx, "An interactive element that expands/collapses."),
-        "workspace-return",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
     Panel::new(
         "Dock",
         |ctx| foundation_i18n::text!(ctx, "Dock"),
-        |ctx| foundation_i18n::text!(ctx, "Drag tabs between groups or towards an edge to split the workspace."),
-        "workspace-return",
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Drag tabs between groups or towards an edge to split the workspace."
+            )
+        },
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -659,7 +665,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A grid whose items can be dragged and resized into place."
             )
         },
-        "workspace-narrow",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -672,7 +678,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A styled container element that with an optional title to groups related content together."
             )
         },
-        "workspace-return",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -680,7 +686,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Resizable",
         |ctx| foundation_i18n::text!(ctx, "Resizable"),
         |ctx| foundation_i18n::text!(ctx, "The resizable panels."),
-        "workspace-narrow",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -688,9 +694,12 @@ pub(super) const PANELS: &[Panel] = &[
         "Separator",
         |ctx| foundation_i18n::text!(ctx, "Separator"),
         |ctx| {
-            foundation_i18n::text!(ctx, "A separator that can be either vertical or horizontal.")
+            foundation_i18n::text!(
+                ctx,
+                "A separator that can be either vertical or horizontal."
+            )
         },
-        "workspace-return",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -703,7 +712,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Run a ticking JavaScript quote board beside a Rust one, sharing state through a native module."
             )
         },
-        "workspace-return",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -716,7 +725,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Find a nested route and keep it selected when the sidebar closes."
             )
         },
-        "workspace-return",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -729,7 +738,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A horizontal bar with left/center/right regions, usually placed at the bottom."
             )
         },
-        "workspace-narrow",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -742,7 +751,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "UI components for building fantastic desktop application by using GPUI."
             )
         },
-        "workspace-return",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),
@@ -755,7 +764,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Scroll areas keep the focused control in view during keyboard navigation."
             )
         },
-        "workspace-narrow",
+        "",
         Category::Navigation,
         [render::<false>, render::<true>],
     ),

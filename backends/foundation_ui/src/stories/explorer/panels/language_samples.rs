@@ -5,28 +5,28 @@ mod layout_direction_gallery;
 mod live_region_gallery;
 mod theme_colors_gallery;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::{
+    Tab, TextInput,
     language::{
         AnnouncementPriority, Label, LayoutDirection, LiveRegion, ThemeColors, ThemePalette,
     },
     navigation::{NavigationTab, Tabs},
-    Tab, TextInput,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 use foundation_ui_wire::MountSurface;
 
-use crate::stories::explorer::document::{input_error, with_state, Document};
+use crate::stories::explorer::document::{Document, input_error, with_state};
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 const PRIVATE_SAMPLE: &str = "AAA中文BB";
@@ -365,7 +365,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Display concise text with hierarchy, highlighting, and masking."
             )
         },
-        "private-name",
+        "",
         Category::Language,
         [render::<false>, render::<true>],
     ),
@@ -391,7 +391,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Announce status changes to screen readers without moving focus."
             )
         },
-        "concurrent-list",
+        "",
         Category::Language,
         [render::<false>, render::<true>],
     ),
@@ -404,7 +404,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A color theme viewer to explore colors organized by categories."
             )
         },
-        "updated-list",
+        "",
         Category::Language,
         [render::<false>, render::<true>],
     ),

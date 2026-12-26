@@ -22,6 +22,59 @@ pub(super) struct Accessibility {
     connection: Connection,
 }
 
+/// Result of attempting to trigger an accessibility action on one element.
+pub(super) enum Activation {
+    /// The element performed its primary accessibility action.
+    Activated,
+    /// The element is present but exposes no usable accessibility action.
+    NoAction,
+    /// The element disappeared before activation completed.
+    NotFound,
+}
+
+fn is_stale_fdo(error: &atspi::zbus::fdo::Error) -> bool {
+    match error {
+        atspi::zbus::fdo::Error::UnknownObject(_)
+        | atspi::zbus::fdo::Error::UnknownInterface(_)
+        | atspi::zbus::fdo::Error::ServiceUnknown(_)
+        | atspi::zbus::fdo::Error::NameHasNoOwner(_) => true,
+        atspi::zbus::fdo::Error::ZBus(inner) => is_stale_zbus(inner),
+        _ => false,
+    }
+}
+
+fn is_stale_zbus(error: &atspi::zbus::Error) -> bool {
+    match error {
+        atspi::zbus::Error::MethodError(name, ..) => matches!(
+            name.as_str(),
+            "org.freedesktop.DBus.Error.UnknownObject"
+                | "org.freedesktop.DBus.Error.UnknownInterface"
+                | "org.freedesktop.DBus.Error.ServiceUnknown"
+                | "org.freedesktop.DBus.Error.NameHasNoOwner"
+        ),
+        atspi::zbus::Error::FDO(fdo) => is_stale_fdo(fdo),
+        _ => false,
+    }
+}
+
+/// Report whether an accessibility error came from a removed node or exited peer.
+pub(super) fn is_stale_error(error: &BoxError) -> bool {
+    error
+        .downcast_ref::<atspi::zbus::Error>()
+        .is_some_and(is_stale_zbus)
+        || error
+            .downcast_ref::<atspi::zbus::fdo::Error>()
+            .is_some_and(is_stale_fdo)
+}
+
+fn ignore_stale<T>(result: atspi::zbus::Result<T>) -> Result<Option<T>, BoxError> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if is_stale_zbus(&error) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
 impl Accessibility {
     pub async fn connect(timeout: Duration) -> Result<Self, BoxError> {
         let session = Builder::session()?.method_timeout(timeout).build().await?;
@@ -51,19 +104,30 @@ impl Accessibility {
             let Some(name) = application.name() else {
                 continue;
             };
-            if dbus
+            let owner = match dbus
                 .get_connection_unix_process_id(BusName::Unique(name.clone()))
-                .await?
-                != pid
+                .await
             {
+                Ok(owner) => owner,
+                Err(error) if is_stale_fdo(&error) => continue,
+                Err(error) => return Err(error.into()),
+            };
+            if owner != pid {
                 continue;
             }
             let application = self.proxy(&application).await?;
-            for window in application.get_children().await? {
+            let Some(windows) = ignore_stale(application.get_children().await)? else {
+                continue;
+            };
+            for window in windows {
                 let window = self.proxy(&window).await?;
-                if !matches!(window.get_role().await?, Role::Frame | Role::Window)
-                    || window.name().await? != title
-                {
+                let Some(role) = ignore_stale(window.get_role().await)? else {
+                    continue;
+                };
+                let Some(window_name) = ignore_stale(window.name().await)? else {
+                    continue;
+                };
+                if !matches!(role, Role::Frame | Role::Window) || window_name != title {
                     continue;
                 }
                 if selected.replace(window).is_some() {
@@ -128,15 +192,23 @@ impl Accessibility {
             }
             // The cache has roles and names. Only the live node has the author identifier.
             let node = self.proxy(&item.object).await?;
-            let id = node.accessible_id().await?;
+            let Some(id) = ignore_stale(node.accessible_id().await)? else {
+                continue;
+            };
             let exact = selectors
                 .clone()
                 .any(|selector| selector.id == id && selector.role == role);
             let collected = request.collect.iter().any(|group| group.matches(&id, role));
             if exact || collected {
-                let observed = element(self, &node, role).await?;
+                let observed = match element(self, &node, role).await {
+                    Ok(observed) => observed,
+                    Err(error) if is_stale_error(&error) => continue,
+                    Err(error) => return Err(error),
+                };
                 if !exact {
-                    let states = node.get_state().await?;
+                    let Some(states) = ignore_stale(node.get_state().await)? else {
+                        continue;
+                    };
                     if !states.contains(State::Showing)
                         || !states.contains(State::Visible)
                         || !observed.bounds.is_some_and(|rect| {
@@ -163,35 +235,59 @@ impl Accessibility {
         window: &AccessibleProxy<'_>,
         id: &str,
     ) -> Result<Option<ElementBounds>, BoxError> {
-        let mut pending = VecDeque::from(window.get_children().await?);
+        let Some(children) = ignore_stale(window.get_children().await)? else {
+            return Ok(None);
+        };
+        let mut pending = VecDeque::from(children);
         while let Some(object) = pending.pop_front() {
             let node = self.proxy(&object).await?;
-            pending.extend(node.get_children().await?);
-            if node.accessible_id().await? != id {
+            let Some(children) = ignore_stale(node.get_children().await)? else {
+                continue;
+            };
+            pending.extend(children);
+            let Some(node_id) = ignore_stale(node.accessible_id().await)? else {
+                continue;
+            };
+            if node_id != id {
                 continue;
             }
-            return component_bounds(&node).await;
+            return match component_bounds(&node).await {
+                Ok(bounds) => Ok(bounds),
+                Err(error) if is_stale_error(&error) => Ok(None),
+                Err(error) => Err(error),
+            };
         }
         Ok(None)
     }
 
-    /// Invoke the primary accessibility action of one named element.
+    /// Invoke the primary accessibility action of one named element when available.
     pub async fn activate_element(
         &self,
         window: &AccessibleProxy<'_>,
         id: &str,
-    ) -> Result<(), BoxError> {
-        let mut pending = VecDeque::from(window.get_children().await?);
+    ) -> Result<Activation, BoxError> {
+        let Some(children) = ignore_stale(window.get_children().await)? else {
+            return Ok(Activation::NotFound);
+        };
+        let mut pending = VecDeque::from(children);
         while let Some(object) = pending.pop_front() {
             let node = self.proxy(&object).await?;
-            pending.extend(node.get_children().await?);
-            if node.accessible_id().await? != id {
+            let Some(children) = ignore_stale(node.get_children().await)? else {
+                continue;
+            };
+            pending.extend(children);
+            let Some(node_id) = ignore_stale(node.accessible_id().await)? else {
+                continue;
+            };
+            if node_id != id {
                 continue;
             }
             let proxy = node.inner();
-            let interfaces = node.get_interfaces().await?;
+            let Some(interfaces) = ignore_stale(node.get_interfaces().await)? else {
+                return Ok(Activation::NotFound);
+            };
             if !interfaces.contains(Interface::Action) {
-                return Err(format!("The element {id:?} has no accessibility action").into());
+                return Ok(Activation::NoAction);
             }
             let source = ActionProxy::builder(proxy.connection())
                 .destination(proxy.destination())?
@@ -199,12 +295,15 @@ impl Accessibility {
                 .cache_properties(CacheProperties::No)
                 .build()
                 .await?;
-            if !source.do_action(0).await? {
-                return Err(format!("The element {id:?} did not perform its action").into());
+            let Some(performed) = ignore_stale(source.do_action(0).await)? else {
+                return Ok(Activation::NotFound);
+            };
+            if !performed {
+                return Ok(Activation::NoAction);
             }
-            return Ok(());
+            return Ok(Activation::Activated);
         }
-        Err(format!("The element {id:?} is not present").into())
+        Ok(Activation::NotFound)
     }
 }
 

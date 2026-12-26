@@ -20,12 +20,13 @@ impl<D: Renderer> AvatarDsl<'_, D> {
     }
     pub(in super::super) fn then_jason_uses_the_original_file(&self) {
         self.then_jason_has_a_portrait();
-        assert!(self
-            .read
-            .evidence
-            .original
-            .as_ref()
-            .is_some_and(|file| file.ends_with("avatar-jason.png")));
+        assert!(
+            self.read
+                .evidence
+                .original
+                .as_ref()
+                .is_some_and(|file| file.ends_with("avatar-jason.png"))
+        );
     }
     pub(in super::super) fn when_i_return_to_the_preview(&mut self) {
         self.read.portrait = Some(self.driver.visit_preview());
@@ -79,11 +80,11 @@ impl<D: Renderer> AvatarDsl<'_, D> {
     pub(in super::super) fn then_the_column_matches_the_reference(&self) {
         let measured = self.read.evidence.column.as_ref().expect("Measure column");
         let reference = [
-            (239., 83.),
-            (408., 83.),
-            (577., 150.),
-            (814., 134.),
-            (1035., 134.),
+            (271., 83.),
+            (440., 83.),
+            (609., 150.),
+            (846., 134.),
+            (1067., 134.),
         ];
         for (row, (y, height)) in measured.rows.iter().zip(reference) {
             assert!((row.left - 271.).abs() <= 2.);
@@ -158,15 +159,15 @@ impl<D: Renderer> AvatarDsl<'_, D> {
         self.then_the_menu_identifies(size);
         self.then_size_matches(size);
         self.then_only_the_round_custom_portrait_has_a_shadow();
-        let diameter = match size {
-            Size::ExtraSmall => 16.,
-            Size::Small => 24.,
-            Size::Medium => 48.,
-            Size::Large => 80.,
+        let (diameter, overlap) = match size {
+            Size::ExtraSmall => (16., 4.8),
+            Size::Small => (24., 7.2),
+            Size::Medium => (48., 14.),
+            Size::Large => (80., 24.),
         };
         let paint = self.paint();
-        assert!((paint.spans[0] - diameter * 2.4).abs() <= 1.);
-        assert!((paint.spans[1] - (4.8 * diameter + 4.)).abs() <= 1.);
+        assert!((paint.spans[0] - (3. * diameter - 2. * overlap)).abs() <= 1.);
+        assert!((paint.spans[1] - (6. * diameter - 4. * overlap + 4.)).abs() <= 1.);
         assert!((paint.row_gap - 20.).abs() <= 1.);
         let groups = self.groups();
         assert!((groups.row_centers[0] - groups.row_centers[1]).abs() <= 1.);

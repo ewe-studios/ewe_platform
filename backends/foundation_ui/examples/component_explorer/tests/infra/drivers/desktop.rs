@@ -1,12 +1,13 @@
-use std::{env, future::Future, pin::Pin, process::Command, time::Duration};
+use std::{
+    env, future::Future, net::TcpListener, pin::Pin, process::Command, sync::Arc, thread,
+    time::Duration,
+};
 
 use foundation_context::Ctx;
-use foundation_ui_native::infrastructure::testing::{
-    ServerStub,
-    desktop::{
-        DesktopApplication, DesktopFormOptions, ElementRole, ElementSelector, TextChange,
-        WindowObservation, WindowRequest, WindowStep,
-    },
+use foundation_ui_http::http::ShutdownSignal;
+use foundation_ui_native::infrastructure::testing::desktop::{
+    DesktopApplication, DesktopFormOptions, ElementRole, ElementSelector, TextChange,
+    WindowObservation, WindowRequest, WindowStep,
 };
 
 pub(crate) enum Example {
@@ -37,10 +38,49 @@ impl Example {
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
+struct LoopbackServer {
+    stop: Arc<ShutdownSignal>,
+    worker: Option<thread::JoinHandle<()>>,
+}
+
+impl LoopbackServer {
+    fn start(ctx: Ctx) -> Result<(Self, String), Error> {
+        let app = component_explorer::server::app(ctx)?;
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let address = listener.local_addr()?;
+        let stop = Arc::new(ShutdownSignal::new());
+        let signal = Arc::clone(&stop);
+        let worker = thread::spawn(move || {
+            app.server(&address.to_string())
+                .serve_with_listener(&listener, &signal);
+        });
+        Ok((
+            Self {
+                stop,
+                worker: Some(worker),
+            },
+            format!("http://{address}"),
+        ))
+    }
+
+    fn shutdown(&mut self) {
+        self.stop.turn_on();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+impl Drop for LoopbackServer {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
 pub(crate) struct DesktopDriver {
     ctx: Ctx,
     application: Option<DesktopApplication>,
-    server: Option<ServerStub>,
+    server: Option<LoopbackServer>,
 }
 
 impl DesktopDriver {
@@ -56,17 +96,10 @@ impl DesktopDriver {
         check_display()?;
         let command = || Command::new(env!("CARGO_BIN_EXE_component_explorer_desktop"));
         let application = if SIGNED {
-            component_explorer::server::app(self.ctx.clone())?;
-            let (app, server) = DesktopApplication::launch_with_actions(
-                &self.ctx,
-                component_explorer::registry::<true>()?,
-                |endpoint| {
-                    let mut command = command();
-                    command.args(["--server", endpoint]);
-                    command
-                },
-            )
-            .await?;
+            let (server, endpoint) = LoopbackServer::start(self.ctx.clone())?;
+            let mut command = command();
+            command.args(["--server", &endpoint]);
+            let app = DesktopApplication::launch(command).await?;
             self.server = Some(server);
             app
         } else {
@@ -104,6 +137,7 @@ impl DesktopDriver {
                     selector("panel-description", ElementRole::Text),
                     selector("panel-back", ElementRole::Button),
                 ],
+                timeout_millis: 20_000,
                 ..WindowRequest::default()
             })
             .await
@@ -185,13 +219,10 @@ impl DesktopDriver {
         } else {
             Ok(())
         };
-        let server = if let Some(mut server) = self.server.take() {
-            server.shutdown().await
-        } else {
-            Ok(())
-        };
+        if let Some(mut server) = self.server.take() {
+            server.shutdown();
+        }
         application?;
-        server?;
         Ok(())
     }
 }

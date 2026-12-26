@@ -2,9 +2,8 @@
 
 use std::num::NonZeroUsize;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::{
+    Carousel, CarouselAxis, Picture, Tab,
     charts::{
         BarFill, BarOrigin, Candle, CandlestickChart, CartesianChart, ChartCategory, ChartSeries,
         LineShape, PieChart, PieSlice, RadarStyle, SankeyChart, SankeyLink, SankeyNode,
@@ -17,26 +16,27 @@ use crate::components::{
         MarkerAlignment, MarkerVariant, RadarAxis, RadarChart, RadarSeries, Tag, TagShape,
         TagStyle, TagVariant,
     },
-    Carousel, CarouselAxis, Picture, Tab,
 };
 use crate::shared::carousel::{CarouselDirection, CarouselState};
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{ActionError, ActionRegistry, RegistrationError},
     view::template_types::Html,
 };
 use foundation_ui_wire::MountSurface;
 
-use crate::stories::explorer::document::{input_error, Document};
+use crate::stories::explorer::document::{Document, input_error};
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 mod carousel_gallery;
-mod description_gallery;
 mod chart_card;
 mod chart_replay;
+mod description_gallery;
 mod icon_gallery;
 mod marker_gallery;
 mod monthly_charts;
@@ -296,11 +296,7 @@ enum Portrait {
 
 impl Portrait {
     fn toggle(self, next: Self) -> Self {
-        if self == next {
-            Self::Loaded
-        } else {
-            next
-        }
+        if self == next { Self::Loaded } else { next }
     }
 }
 
@@ -353,7 +349,10 @@ fn size_toolbar<const SERVER: bool>(
     .render(open);
     if let Some(entries) = menu.children.get_mut(1) {
         for choice in &mut entries.children {
-            crate::stories::explorer::catalog::sample_class(choice, "accordion-option avatar-choice");
+            crate::stories::explorer::catalog::sample_class(
+                choice,
+                "accordion-option avatar-choice",
+            );
         }
         crate::stories::explorer::catalog::sample_class(
             entries,
@@ -1302,7 +1301,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Represent a person or organization with an image or fallback."
             )
         },
-        "visual-description",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1315,7 +1314,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A red dot that indicates the number of unread messages."
             )
         },
-        "visual-next-image",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1328,7 +1327,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A carousel for browsing a set of related items with keyboard and pointer navigation."
             )
         },
-        "visual-next-image",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1336,7 +1335,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Chart",
         |ctx| foundation_i18n::text!(ctx, "Chart"),
         |ctx| foundation_i18n::text!(ctx, "Update a series and read the new chart summary."),
-        "visual-next-image",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1344,7 +1343,7 @@ pub(super) const PANELS: &[Panel] = &[
         "DescriptionList",
         |ctx| foundation_i18n::text!(ctx, "DescriptionList"),
         |ctx| foundation_i18n::text!(ctx, "Present labels and values in a structured summary."),
-        "visual-description",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1352,7 +1351,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Icon",
         |ctx| foundation_i18n::text!(ctx, "Icon"),
         |ctx| foundation_i18n::text!(ctx, "SVG Icons based on Lucide.dev"),
-        "visual-next-image",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1373,7 +1372,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A compact row for conversation status, notifications, and separators."
             )
         },
-        "visual-recovery",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1386,7 +1385,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A short item that can be used to categorize or label content."
             )
         },
-        "visual-description",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),

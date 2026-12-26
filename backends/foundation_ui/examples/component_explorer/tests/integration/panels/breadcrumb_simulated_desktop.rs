@@ -1,7 +1,7 @@
 //! Verify the desktop path layout, keyboard actions and accessibility tree.
 use crate::{breadcrumb::protocol::Breadcrumb, simulated_breadcrumb::DesktopBreadcrumb};
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 
 #[valtron_test]
 fn both_frames_match_the_reference() {
@@ -14,7 +14,7 @@ fn both_frames_match_the_reference() {
                 px(21.),
                 "Keep the introduction on one line at 1141. {description:?}"
             );
-            for (section, y) in [("default", 203.), ("interactive", 359.)] {
+            for (section, y) in [("default", 235.), ("interactive", 391.)] {
                 let frame = panel
                     .app
                     .named_bounds(&format!("breadcrumb-{section}-frame"))

@@ -11,8 +11,8 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::{MountSurface, NodeKind};
 
 use crate::stories::explorer::{
-    catalog::{refresh_panel, refresh_preview, replace_sample, Section},
-    document::{input_error, Document},
+    catalog::{Section, refresh_panel, refresh_preview, replace_sample},
+    document::{Document, input_error},
 };
 
 mod button;
@@ -35,8 +35,8 @@ mod tabs;
 mod visual_information;
 pub(super) use visual_information::chart_toolbar;
 
-pub use reference::REFERENCE_PANELS;
 pub use collections::ListSeed;
+pub use reference::REFERENCE_PANELS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Category {
@@ -171,7 +171,7 @@ const ORIGINAL_PANELS: &[Panel] = &[
     Panel {
         key: "Checkbox",
         title: checkbox::title,
-        related_story: "product-updates",
+        related_story: "",
         category: Category::Settings,
         minimum_node_kind: NodeKind::UNKNOWN,
         sample: Sample::Checkbox,
@@ -187,7 +187,7 @@ const ORIGINAL_PANELS: &[Panel] = &[
     Panel {
         key: "Button",
         title: button::title,
-        related_story: "product-updates",
+        related_story: "",
         category: Category::Actions,
         minimum_node_kind: NodeKind::UNKNOWN,
         sample: Sample::Button,

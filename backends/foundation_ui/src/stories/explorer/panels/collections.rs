@@ -2,30 +2,31 @@
 
 use std::num::{NonZeroU32, NonZeroUsize};
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::collections::{
     DataTable, Empty, List, Pagination, Scrollbar, ScrollbarAxis, ScrollbarPlacement, Table,
     TableHeader, VirtualList,
 };
-use crate::components::{menus::MenuCommand, Button, TextInput};
+use crate::components::{Button, TextInput, menus::MenuCommand};
 use crate::shared::rows::VirtualListViewport;
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
     view::{
+        RenderPlatform,
         template_types::{Html, HtmlText},
-        typed_action_reference, RenderPlatform,
+        typed_action_reference,
     },
 };
 use foundation_ui_wire::MountSurface;
 
-use crate::stories::explorer::document::{input_error, with_state, Document};
+use crate::stories::explorer::document::{Document, input_error, with_state};
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 const ROW_LIMIT: NonZeroUsize = NonZeroUsize::new(8).unwrap();
@@ -131,7 +132,9 @@ impl Family for Samples {
             ("Pagination", "reset") => state.pages = pages::Pages::default(),
             ("Scrollbar", "change-side") => {
                 state.opposite_edges = !state.opposite_edges;
-                state.scrollbar_gallery.apply::<false>("legacy-change-side")?;
+                state
+                    .scrollbar_gallery
+                    .apply::<false>("legacy-change-side")?;
             }
             ("Scrollbar", "wide") => state.wide = !state.wide,
             ("Scrollbar", "reset") => {
@@ -245,7 +248,9 @@ fn update_collection_search<const SERVER: bool>(
         state.list_row = None;
         "list-results"
     };
-    crate::stories::explorer::catalog::replace_sample_target::<SERVER>(ctx, document, key, site, results)
+    crate::stories::explorer::catalog::replace_sample_target::<SERVER>(
+        ctx, document, key, site, results,
+    )
 }
 
 fn update_virtual_rows<const SERVER: bool>(
@@ -757,7 +762,7 @@ pub(super) const PANELS: &[Panel] = &[
         "DataTable",
         |ctx| foundation_i18n::text!(ctx, "DataTable"),
         |ctx| foundation_i18n::text!(ctx, "Sort and load rows while keeping the selected file."),
-        "collection-insert",
+        "",
         Category::Collections,
         [render::<false>, render::<true>],
     ),
@@ -791,7 +796,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Pagination with page navigation, next and previous links."
             )
         },
-        "collection-long",
+        "",
         Category::Collections,
         [render::<false>, render::<true>],
     ),
@@ -799,7 +804,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Scrollbar",
         |ctx| foundation_i18n::text!(ctx, "Scrollbar"),
         |ctx| foundation_i18n::text!(ctx, "Add scrollbar to a scrollable element."),
-        "collection-long",
+        "",
         Category::Collections,
         [render::<false>, render::<true>],
     ),
@@ -807,9 +812,12 @@ pub(super) const PANELS: &[Panel] = &[
         "Table",
         |ctx| foundation_i18n::text!(ctx, "Table"),
         |ctx| {
-            foundation_i18n::text!(ctx, "A basic table component for directly rendering tabular data.")
+            foundation_i18n::text!(
+                ctx,
+                "A basic table component for directly rendering tabular data."
+            )
         },
-        "collection-insert",
+        "",
         Category::Collections,
         [render::<false>, render::<true>],
     ),
@@ -817,7 +825,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Tree",
         |ctx| foundation_i18n::text!(ctx, "Tree"),
         |ctx| foundation_i18n::text!(ctx, "Open a folder and select a named file."),
-        "collection-insert",
+        "",
         Category::Collections,
         [render::<false>, render::<true>],
     ),
@@ -830,7 +838,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Add vertical or horizontal, or both scrollbars to a container, and use `virtual_list` to render a large number of items."
             )
         },
-        "collection-long",
+        "",
         Category::Collections,
         [render::<false>, render::<true>],
     ),

@@ -15,8 +15,8 @@ mod time_field_gallery;
 
 use std::{borrow::Cow, num::NonZeroUsize};
 
-use foundation_context::Ctx;
 use crate::components::{
+    Button, Dialog, NumberInput, Radio, Rating, Step, Stepper, TextInput,
     fields::{
         Calendar, CalendarDate, CalendarMonth, CalendarMonthSection, CalendarMonthStyle,
         CalendarNavigation, CalendarView, ColorPicker, DatePicker, DatePickerDropdownLabels,
@@ -24,24 +24,25 @@ use crate::components::{
         TimeFieldLabels,
     },
     menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
-    Button, Dialog, NumberInput, Radio, Rating, Step, Stepper, TextInput,
 };
+use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
     view::{
+        RenderPlatform,
         template_types::{Html, HtmlText},
-        typed_action_reference, RenderPlatform,
+        typed_action_reference,
     },
 };
 use foundation_ui_wire::{MountSurface, NodeKind};
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
-use crate::stories::explorer::document::{input_error, with_state, Document};
+use crate::stories::explorer::document::{Document, input_error, with_state};
 
 #[derive(Debug, Default)]
 pub(super) struct State {
@@ -315,12 +316,8 @@ fn change_calendar_navigation(state: &mut State, command: &str) -> Option<()> {
     match command {
         "previous" => navigation.step(false).then_some(()),
         "next" => navigation.step(true).then_some(()),
-        "month" => navigation
-            .toggle_picker(CalendarView::Months)
-            .then_some(()),
-        "year" => navigation
-            .toggle_picker(CalendarView::Years)
-            .then_some(()),
+        "month" => navigation.toggle_picker(CalendarView::Months).then_some(()),
+        "year" => navigation.toggle_picker(CalendarView::Years).then_some(()),
         command => {
             let view = navigation.choose(command.strip_prefix("pick-")?)?;
             state.calendar_focus = Some((example, view));
@@ -407,8 +404,16 @@ const STEP_GROUPS: [StepGroup; 4] = [
                 "Order Details",
                 Some("/explorer-media/calendar.svg"),
             ),
-            ("stepper-shipping", "Shipping", Some("/explorer-media/inbox.svg")),
-            ("stepper-preview", "Preview", Some("/explorer-media/frame.svg")),
+            (
+                "stepper-shipping",
+                "Shipping",
+                Some("/explorer-media/inbox.svg"),
+            ),
+            (
+                "stepper-preview",
+                "Preview",
+                Some("/explorer-media/frame.svg"),
+            ),
             ("stepper-finish", "Finish", Some("/explorer-media/info.svg")),
         ],
         description: None,
@@ -427,7 +432,11 @@ const STEP_GROUPS: [StepGroup; 4] = [
                 "Step 2",
                 Some("/explorer-media/asterisk.svg"),
             ),
-            ("stepper-folder", "Step 3", Some("/explorer-media/folder.svg")),
+            (
+                "stepper-folder",
+                "Step 3",
+                Some("/explorer-media/folder.svg"),
+            ),
             (
                 "stepper-check",
                 "Step 4",
@@ -659,7 +668,9 @@ fn render<const SERVER: bool>(
             .clone()
             .unwrap_or_else(|| color_picker(action))
             .render_hover_palette(colors(), "Preview color"),
-        "DatePicker" => return date_picker_gallery::render::<SERVER>(state.date_gallery.as_ref(), ctx, site),
+        "DatePicker" => {
+            return date_picker_gallery::render::<SERVER>(state.date_gallery.as_ref(), ctx, site);
+        }
         "Form" => return state.form.render::<SERVER>(site, ctx),
         "InputGroup" => return state.input_group.render::<SERVER>(site),
         "NumberInput" => entry_control::<SERVER>(state, ctx, site, key, &action),
@@ -684,20 +695,19 @@ fn render<const SERVER: bool>(
         }
         _ => unreachable!("Render a registered forms panel"),
     };
-    if matches!(
-        site,
-        Site::Preview
-    ) || matches!(
-        key,
-        "Calendar"
-            | "DatePicker"
-            | "NumberInput"
-            | "Rating"
-            | "Questionnaire"
-            | "Speech"
-            | "Stepper"
-            | "TimeField"
-    ) {
+    if matches!(site, Site::Preview)
+        || matches!(
+            key,
+            "Calendar"
+                | "DatePicker"
+                | "NumberInput"
+                | "Rating"
+                | "Questionnaire"
+                | "Speech"
+                | "Stepper"
+                | "TimeField"
+        )
+    {
         return content;
     }
     let reset = button("reset", "Reset example");
@@ -806,14 +816,8 @@ fn locate<T>(
                 {
                     Some("questionnaire")
                 }
-                "Speech"
-                    if speech_gallery::Gallery::owns(site, document, event) =>
-                {
-                    Some("speech")
-                }
-                "TimeField"
-                    if time_field_gallery::Gallery::owns(site, document, event) =>
-                {
+                "Speech" if speech_gallery::Gallery::owns(site, document, event) => Some("speech"),
+                "TimeField" if time_field_gallery::Gallery::owns(site, document, event) => {
                     Some("time-field")
                 }
                 "Stepper" => STEP_GROUPS
@@ -1039,7 +1043,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Calendar",
         title_calendar,
         description_calendar,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1047,7 +1051,7 @@ pub(super) const PANELS: &[Panel] = &[
         "ColorPicker",
         title_color,
         description_color,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1055,7 +1059,7 @@ pub(super) const PANELS: &[Panel] = &[
         "DatePicker",
         title_date,
         description_date,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     )
@@ -1072,7 +1076,7 @@ pub(super) const PANELS: &[Panel] = &[
         "InputGroup",
         title_input_group,
         description_input_group,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1080,7 +1084,7 @@ pub(super) const PANELS: &[Panel] = &[
         "NumberInput",
         title_number,
         description_number,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1088,7 +1092,7 @@ pub(super) const PANELS: &[Panel] = &[
         "OtpInput",
         title_otp,
         description_otp,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1096,7 +1100,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Questionnaire",
         title_questionnaire,
         description_questionnaire,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1104,7 +1108,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Rating",
         title_rating,
         description_rating,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1112,7 +1116,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Speech",
         title_speech,
         description_speech,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1120,7 +1124,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Stepper",
         title_stepper,
         description_stepper,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1128,7 +1132,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Textarea",
         title_textarea,
         description_textarea,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1136,7 +1140,7 @@ pub(super) const PANELS: &[Panel] = &[
         "TimeField",
         title_time,
         description_time,
-        "quantity-range",
+        "",
         Category::Forms,
         [render::<false>, render::<true>],
     ),
@@ -1165,11 +1169,8 @@ fn change_form<const SERVER: bool, T>(
                 change_date::<SERVER>(state, key, field, value, &event.event_name)?;
             }
             "DatePicker" => {
-                date_picker_gallery::ensure_gallery::<SERVER>(
-                    &mut state.date_gallery,
-                    ctx.inner(),
-                )
-                .interact::<SERVER>(field, value, &event.event_name)?;
+                date_picker_gallery::ensure_gallery::<SERVER>(&mut state.date_gallery, ctx.inner())
+                    .interact::<SERVER>(field, value, &event.event_name)?;
             }
             "NumberInput" => {
                 return numbers::change::<SERVER>(

@@ -1,8 +1,7 @@
 //! Show dismissal, local feedback, and optional loading motion.
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::{
+    CancelButton,
     menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
     navigation::{Separator, SeparatorAxis},
     overlays::{
@@ -10,19 +9,20 @@ use crate::components::{
         Spinner, Tooltip,
     },
     visuals::Icon,
-    CancelButton,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{ActionError, ActionRegistry, RegistrationError},
     view::template_types::{Html, HtmlText},
 };
 use foundation_ui_wire::MountSurface;
 
-use crate::stories::explorer::document::{input_error, Document};
+use crate::stories::explorer::document::{Document, input_error};
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 #[derive(Debug, Default)]
@@ -77,10 +77,10 @@ impl Family for Samples {
             ("HoverCard", "toggle") => state.hover_open = !state.hover_open,
             ("HoverCard", "reset") => state.hover_open = false,
             ("Notification", "first") if state.notice_one => {
-                return Ok(Update::Refresh(&["notification-task-one"]))
+                return Ok(Update::Refresh(&["notification-task-one"]));
             }
             ("Notification", "second") if state.notice_two => {
-                return Ok(Update::Refresh(&["notification-task-two"]))
+                return Ok(Update::Refresh(&["notification-task-two"]));
             }
             ("Notification", "first") => state.notice_one = true,
             ("Notification", "second") => state.notice_two = true,
@@ -179,21 +179,21 @@ fn notifications<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 }
 
 mod popover_examples {
-    use super::{input_error, sample_actions::with_class, Ctx, Html, HtmlText, Popover, Site};
+    use super::{Ctx, Html, HtmlText, Popover, Site, input_error, sample_actions::with_class};
     use crate::stories::explorer::document::with_state;
     use crate::{
         components::{
+            Button, Checkbox, TextInput,
             collections::Scrollbar,
             fields::FOCUS_ON_UPDATE_CLASS,
             menus::{Menu as PopupMenu, MenuCommand, MenuEntry},
             navigation::{Separator, SeparatorAxis},
-            Button, Checkbox, TextInput,
         },
         shared::ui_base::CheckState,
     };
     use foundation_ui_runtime::{
         action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-        view::{typed_action_reference, RenderPlatform},
+        view::{RenderPlatform, typed_action_reference},
     };
 
     #[derive(Debug, Default, PartialEq)]
@@ -248,9 +248,17 @@ mod popover_examples {
         use crate::components::overlays::PopoverPlacement;
         [
             ("popover-TopLeft", "TopLeft", PopoverPlacement::TopLeft),
-            ("popover-TopCenter", "TopCenter", PopoverPlacement::TopCenter),
+            (
+                "popover-TopCenter",
+                "TopCenter",
+                PopoverPlacement::TopCenter,
+            ),
             ("popover-TopRight", "TopRight", PopoverPlacement::TopRight),
-            ("popover-LeftCenter", "LeftCenter", PopoverPlacement::LeftCenter),
+            (
+                "popover-LeftCenter",
+                "LeftCenter",
+                PopoverPlacement::LeftCenter,
+            ),
             (
                 "popover-RightCenter",
                 "RightCenter",
@@ -482,8 +490,8 @@ mod popover_examples {
         label: impl Into<HtmlText>,
         utility: &'static str,
     ) -> MenuEntry {
-        let mut cmd =
-            MenuCommand::new(id, label.into(), action::<SERVER>(), id).with_utility_classes(utility);
+        let mut cmd = MenuCommand::new(id, label.into(), action::<SERVER>(), id)
+            .with_utility_classes(utility);
         if SERVER {
             cmd = cmd.with_action_state();
         }
@@ -568,9 +576,10 @@ mod popover_examples {
                 );
                 let greeting =
                     foundation_i18n::text!(ctx, "Hello, this is a Popover on the Bottom Right.");
-                let divider = Separator::new("popover-right-divider", SeparatorAxis::Horizontal, false)
-                    .with_utility_classes("kit-popover-divider")
-                    .render(None);
+                let divider =
+                    Separator::new("popover-right-divider", SeparatorAxis::Horizontal, false)
+                        .with_utility_classes("kit-popover-divider")
+                        .render(None);
                 foundation_ui_runtime::html! {
                     <Stack spacing="6"><Text id="popover-greeting">{greeting}</Text>{divider}{dismiss}</Stack>
                 }
@@ -604,7 +613,9 @@ mod popover_examples {
             popup = popup.with_placement(*placement).with_arrow(state.arrow);
         }
         popup = match trigger {
-            "popover-bounded" => popup.with_utility_classes("popup-top-right popup-bounded picker-popover"),
+            "popover-bounded" => {
+                popup.with_utility_classes("popup-top-right popup-bounded picker-popover")
+            }
             "popover-free" => popup.with_utility_classes("popup-top-right picker-popover"),
             "popover-style" => popup.with_utility_classes("popup-primary"),
             "popover-async" if state.menu == Menu::Loading => {
@@ -909,7 +920,10 @@ impl Upload {
     }
 }
 
-fn progress_controls<const SERVER: bool>(upload: &Upload, ctx: &Ctx) -> (Vec<Html>, Vec<Html>, Html, Html, Option<Html>) {
+fn progress_controls<const SERVER: bool>(
+    upload: &Upload,
+    ctx: &Ctx,
+) -> (Vec<Html>, Vec<Html>, Html, Html, Option<Html>) {
     let option = |command: &str, label: &str, selected| {
         sample_actions::button::<SERVER, Samples>("Progress", command, label.to_owned())
             .with_selected(selected)
@@ -1131,9 +1145,10 @@ fn progress_toolbar<const SERVER: bool>(upload: &Upload) -> Html {
     )
     .with_utility_classes("notif-toolbar-btn")
     .render(true);
-    let options_btn = sample_actions::button::<SERVER, Samples>("Progress", "options-menu", "Options")
-        .with_utility_classes("notif-toolbar-btn")
-        .render(true);
+    let options_btn =
+        sample_actions::button::<SERVER, Samples>("Progress", "options-menu", "Options")
+            .with_utility_classes("notif-toolbar-btn")
+            .render(true);
     let mut play_icon = Icon::new("progress-play-icon", "")
         .with_utility_classes("icon-tint kit-progress-play-icon")
         .render("/explorer-media/play.svg");
@@ -1304,7 +1319,9 @@ fn render<const SERVER: bool>(
         "HoverCard" => hover_card::<SERVER>(state, ctx),
         "Notification" if gallery => return state.notification_gallery.render::<SERVER>(),
         "Notification" => notifications::<SERVER>(state, ctx),
-        "Popover" if gallery => return popover_examples::render::<SERVER>(&state.popover, site, ctx),
+        "Popover" if gallery => {
+            return popover_examples::render::<SERVER>(&state.popover, site, ctx);
+        }
         "Popover" => popover_examples::render::<SERVER>(&state.popover, site, ctx),
         "Progress" if gallery => return progress_gallery::<SERVER>(state),
         "Progress" => progress::<SERVER>(state, ctx),
@@ -1334,7 +1351,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Communicate important status changes without interrupting the user's workflow."
             )
         },
-        "interrupt-draft",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
@@ -1342,7 +1359,7 @@ pub(super) const PANELS: &[Panel] = &[
         "AlertDialog",
         |ctx| foundation_i18n::text!(ctx, "AlertDialog"),
         |ctx| foundation_i18n::text!(ctx, "Require a response before the user can continue."),
-        "interrupt-draft",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
@@ -1355,7 +1372,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A hover card displays content when hovering over a trigger element, with configurable delays."
             )
         },
-        "interrupt-draft",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
@@ -1368,7 +1385,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Show transient feedback without interrupting the current task."
             )
         },
-        "interrupt-announcement",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
@@ -1376,7 +1393,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Popover",
         |ctx| foundation_i18n::text!(ctx, "Popover"),
         |ctx| foundation_i18n::text!(ctx, "Show focused content beside a trigger."),
-        "interrupt-draft",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
@@ -1384,20 +1401,15 @@ pub(super) const PANELS: &[Panel] = &[
         "Progress",
         |ctx| foundation_i18n::text!(ctx, "Progress"),
         |ctx| foundation_i18n::text!(ctx, "Compare linear and radial upload status."),
-        "interrupt-cancel-task",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
     Panel::new(
         "Sheet",
         |ctx| foundation_i18n::text!(ctx, "Sheet"),
-        |ctx| {
-            foundation_i18n::text!(
-                ctx,
-                "Sheet for open a popup in the edge of the window"
-            )
-        },
-        "interrupt-draft",
+        |ctx| foundation_i18n::text!(ctx, "Sheet for open a popup in the edge of the window"),
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
@@ -1410,20 +1422,15 @@ pub(super) const PANELS: &[Panel] = &[
                 "Reusable, theme-aware text loading effects with composable timing and appearance."
             )
         },
-        "interrupt-announcement",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
     Panel::new(
         "Skeleton",
         |ctx| foundation_i18n::text!(ctx, "Skeleton"),
-        |ctx| {
-            foundation_i18n::text!(
-                ctx,
-                "Use to show a placeholder while content is loading."
-            )
-        },
-        "interrupt-announcement",
+        |ctx| foundation_i18n::text!(ctx, "Use to show a placeholder while content is loading."),
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
@@ -1436,7 +1443,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Displays an spinner showing the completion progress of a task."
             )
         },
-        "interrupt-announcement",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),
@@ -1444,7 +1451,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Tooltip",
         |ctx| foundation_i18n::text!(ctx, "Tooltip"),
         |ctx| foundation_i18n::text!(ctx, "Describe a control on hover."),
-        "interrupt-draft",
+        "",
         Category::Dialogs,
         [render::<false>, render::<true>],
     ),

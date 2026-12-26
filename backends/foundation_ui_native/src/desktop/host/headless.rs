@@ -1171,6 +1171,10 @@ pub(super) fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a Deskto
     fn visit<'a>(node: &'a DesktopNode, name: &str, surface: &Surface) -> Option<&'a DesktopNode> {
         if surface.app_menu_bar.is_hidden(surface.view.root(), node)
             || !surface.clipboard.shown(node)
+            || (super::overlay_input::is_local(node)
+                && node
+                    .popup_anchor()
+                    .is_none_or(|anchor| !surface.overlay_input.shows(anchor)))
         {
             return None;
         }
