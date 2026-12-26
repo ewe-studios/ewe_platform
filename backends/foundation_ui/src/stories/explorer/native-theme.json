@@ -23358,8 +23358,8 @@
       "32"
     ],
     "padding-horizontal": [
-      "11",
-      "11"
+      "10",
+      "10"
     ],
     "padding-vertical": [
       "0",
@@ -23374,7 +23374,7 @@
       "6"
     ],
     "background": [
-      "#caecf5",
+      "#c4edf5",
       "#103542"
     ],
     "color": [
@@ -23400,8 +23400,8 @@
       "32"
     ],
     "padding-horizontal": [
-      "11",
-      "11"
+      "10",
+      "10"
     ],
     "padding-vertical": [
       "0",
@@ -23416,7 +23416,7 @@
       "6"
     ],
     "background": [
-      "#d1f2dd",
+      "#ccf2d9",
       "#113821"
     ],
     "color": [
@@ -23458,7 +23458,7 @@
       "6"
     ],
     "background": [
-      "#f8eecb",
+      "#fbefc8",
       "#3d3011"
     ],
     "color": [
@@ -23500,7 +23500,7 @@
       "6"
     ],
     "background": [
-      "#ffd7d7",
+      "#fed4d7",
       "#441718"
     ],
     "color": [
@@ -35527,6 +35527,18 @@
       "384"
     ]
   },
+  "kit-empty-default-header": {
+    "margin-top": [
+      "-2",
+      "-2"
+    ]
+  },
+  "kit-empty-default-actions": {
+    "margin-top": [
+      "3",
+      "3"
+    ]
+  },
   "kit-empty-title": {
     "font-size": [
       "14",
@@ -42958,6 +42970,10 @@
     ]
   },
   "kit-radio-option": {
+    "radio-checked-symbol": [
+      "\u2713",
+      "\u2713"
+    ],
     "align-items": [
       "start",
       "start"
@@ -45081,6 +45097,10 @@
     "gap": [
       "24",
       "24"
+    ],
+    "padding-bottom": [
+      "1",
+      "1"
     ]
   },
   "kit-switch-inline-label": {
@@ -45211,8 +45231,8 @@
       "16"
     ],
     "margin-top": [
-      "-2",
-      "-2"
+      "0",
+      "0"
     ],
     "margin-bottom": [
       "4",
@@ -45971,18 +45991,8 @@
       "#232329"
     ]
   },
-  "kit-menu-scroll-long": {
-    "width": [
-      "197",
-      "197"
-    ]
-  },
-  "kit-menu-scroll-short": {
-    "width": [
-      "182",
-      "182"
-    ]
-  },
+  "kit-menu-scroll-long": {},
+  "kit-menu-scroll-short": {},
   "msg-avatar-fallback": {
     "background": [
       "#e1e1e1",

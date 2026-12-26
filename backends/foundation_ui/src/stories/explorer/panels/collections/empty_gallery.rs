@@ -5,21 +5,23 @@ use std::num::NonZeroUsize;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
-    action::{ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
 use crate::{
     components::{
+        Button, Dialog, InputGroup, TextInput,
         collections::Empty,
         fields::FOCUS_ON_UPDATE_CLASS,
         overlays::{Notification, NotificationItem, NotificationKind, NotificationPlacement},
         visuals::{Avatar, AvatarGroup, AvatarSize, DrawingCommand, DrawingMark, Icon},
-        Button, Dialog, InputGroup, TextInput,
     },
     stories::explorer::{
         document::{input_error, with_state},
-        panels::{sample_actions, Site},
+        panels::{Site, sample_actions},
     },
 };
 
@@ -259,7 +261,9 @@ impl Gallery {
             Self::render_constrained::<SERVER>(&act),
             Self::render_minimal(),
         ];
-        let dialog = self.dialog.map(|kind| Self::render_dialog::<SERVER>(kind, &act));
+        let dialog = self
+            .dialog
+            .map(|kind| Self::render_dialog::<SERVER>(kind, &act));
         let notice = self
             .refresh_notified
             .then(|| render_refresh_notice::<SERVER>(&act));
@@ -324,7 +328,7 @@ impl Gallery {
             )
             .render(true);
             let actions = foundation_ui_runtime::html! {
-                <Stack id="empty-default-actions" axis="horizontal" align="center" spacing="8" class="kit-empty-actions">
+                <Stack id="empty-default-actions" axis="horizontal" align="center" spacing="8" class="kit-empty-actions kit-empty-default-actions">
                     {create}{import}
                 </Stack>
             };
@@ -339,7 +343,7 @@ impl Gallery {
                 .with_content(actions)
                 .with_extra(learn_more)
                 .with_utility_classes("kit-empty-default-min")
-                .with_header_classes("kit-empty-header")
+                .with_header_classes("kit-empty-header kit-empty-default-header")
                 .with_title_classes("kit-empty-title")
                 .with_description_classes("kit-empty-description")
                 .with_content_classes("kit-empty-content")
@@ -417,7 +421,14 @@ impl Gallery {
             "refresh",
             "kit-empty-btn-outline kit-empty-btn-icon-pad",
         )
-        .render_with_icons(Some(icon), Some(label), None, "8", "kit-empty-btn-face", true);
+        .render_with_icons(
+            Some(icon),
+            Some(label),
+            None,
+            "8",
+            "kit-empty-btn-face",
+            true,
+        );
 
         let inner = Empty::new("empty-background", "No notifications")
             .with_media(media)
@@ -508,7 +519,14 @@ impl Gallery {
             "invite-members",
             "kit-empty-btn-outline kit-empty-btn-small kit-empty-btn-small-icon",
         )
-        .render_with_icons(Some(plus), Some(label), None, "4", "kit-empty-btn-face", true);
+        .render_with_icons(
+            Some(plus),
+            Some(label),
+            None,
+            "4",
+            "kit-empty-btn-face",
+            true,
+        );
 
         let inner = Empty::new("empty-avatar-group", "No team members")
             .with_media(media)
@@ -552,7 +570,11 @@ impl Gallery {
             let clear = Button::new("empty-search-clear", "Clear", act.to_owned())
                 .with_face("×")
                 .with_utility_classes("kit-empty-inline-clear");
-            let clear = if SERVER { clear.with_action_state() } else { clear };
+            let clear = if SERVER {
+                clear.with_action_state()
+            } else {
+                clear
+            };
             group = group.with_clear_action(clear);
         }
         let search_bar = group.render_frame(self.project_query.clone(), true);
@@ -644,7 +666,11 @@ impl Gallery {
             let clear = Button::new("empty-page-search-clear", "Clear", act.to_owned())
                 .with_face("×")
                 .with_utility_classes("kit-empty-inline-clear");
-            let clear = if SERVER { clear.with_action_state() } else { clear };
+            let clear = if SERVER {
+                clear.with_action_state()
+            } else {
+                clear
+            };
             group = group.with_clear_action(clear);
         }
         let page_search = group.render_frame(self.page_query.clone(), true);
@@ -765,7 +791,11 @@ impl Gallery {
     }
 
     fn render_legacy_controls<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
-        let empty = Empty::new("empty-message", foundation_i18n::text!(ctx, "No saved files")).render();
+        let empty = Empty::new(
+            "empty-message",
+            foundation_i18n::text!(ctx, "No saved files"),
+        )
+        .render();
         let add = sample_actions::button::<SERVER, Samples>(
             "Empty",
             "add-file",

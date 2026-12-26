@@ -115,7 +115,7 @@ fn slider_palette(
         let fill = accent.unwrap_or_else(|| rgb(if dark { 0x00FA_FAFA } else { 0x0017_1717 }));
         SliderPalette {
             fill,
-            track: rgb(if dark { 0x0026_2626 } else { 0x00E5_E5E5 }),
+            track: rgb(if dark { 0x0026_2626 } else { 0x00CB_CBCB }),
             thumb_bg: rgb(if dark { 0x000A_0A0A } else { 0x00FF_FFFF }),
             thumb_border: fill,
         }
@@ -155,7 +155,7 @@ fn slider_track(
             frame.w_full().h_7(),
             track
                 .w_full()
-                .h_2()
+                .h(px(6.0))
                 .child(fill.left(origin).w(extent).h_full()),
         )
     }
