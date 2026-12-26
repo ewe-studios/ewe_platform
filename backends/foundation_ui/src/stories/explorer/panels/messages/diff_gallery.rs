@@ -1294,7 +1294,7 @@ impl Gallery {
         let row_class = format!("{sel_bg} {hover}");
         let mut row = foundation_ui_runtime::html! {
             <Stack id={row_id} class={row_class} axis="horizontal" align="center" spacing="4" width="100%">
-                <Stack width="20"/>
+                <Stack width="10"/>
                 {old_node}
                 <Stack width="8"/>
                 {new_node}
@@ -1514,7 +1514,7 @@ impl Gallery {
             "warning-line-21",
             "Possible overflow",
         )
-        .with_utility_classes("co-action co-square button-inline-medium")
+        .with_utility_classes("co-action co-square button-inline-medium kit-diff-warning-btn")
         .render_with_content(icon, true)
     }
 
@@ -1558,8 +1558,8 @@ impl Gallery {
             };
         }
         let inline_bg = match side {
-            Some(Side::Old) => "color-fill-f2b6b5FF-632b30FF",
-            _ => "color-fill-a9e2b7FF-295b3cFF",
+            Some(Side::Old) => "color-fill-f5aeafFF-632b30FF",
+            _ => "color-fill-a2da97FF-295b3cFF",
         };
         let stack_class = code_class;
         let seg_class = if self.wrap_long_lines {

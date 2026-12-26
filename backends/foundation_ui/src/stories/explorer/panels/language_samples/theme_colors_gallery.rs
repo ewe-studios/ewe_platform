@@ -725,7 +725,7 @@ impl Gallery {
             <Stack id="theme-colors-samples" class={format!("kit-theme-samples {text_polarity}")}>
                 {checkerboard}
                 <Scroll id="theme-colors-samples-scroll" class="kit-theme-samples-scroll preserve-viewport">
-                    <Stack id="theme-colors-samples-list" class="kit-theme-samples-list" spacing="16">
+                    <Stack id="theme-colors-samples-list" class="kit-theme-samples-list" spacing="4">
                         {group_blocks}
                     </Stack>
                 </Scroll>
