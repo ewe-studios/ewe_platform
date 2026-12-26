@@ -27,41 +27,47 @@ Promises stay durable by default and are not deleted on settlement.
 ```gherkin
 Feature: Promise and task lifecycle
 
-  Rule: Creating a promise with an existing unique name returns the existing promise when parameters match and fails when they differ
+  Rule: Creating a promise or task with an existing unique name returns the existing record when parameters match and fails when they differ
 
-    Scenario: Creating a new promise with a future deadline succeeds
+    Scenario: Creating a new taskless promise with a future deadline succeeds
       Given the durable store is ready
-      When the requester creates a taskless promise with a unique name, action name, and future deadline
-      Then the store creates one pending promise with a deterministic identifier seeded from the unique name, a stored data hash, and default version
+      When the requester calls Create promise with a unique name, action name, and future deadline
+      Then the store creates one pending taskless promise with a deterministic identifier seeded from the unique name, a stored data hash, and default version
       And the requester receives a handle to that promise
 
-    Scenario: Creating a promise with an existing unique name and matching parameters is idempotent
-      Given a promise exists for the requested unique name
-      When another caller creates a promise with the same unique name, action name, version, task shape, and data hash (even with a different or past deadline on replay)
-      Then the store creates no second promise
-      And the caller receives the existing promise unchanged
+    Scenario: Creating a new task with a future deadline creates both promise and task atomically
+      Given the durable store is ready
+      When the requester calls Create task with a unique name, action name, version, and future deadline
+      Then the store atomically creates one pending promise and one linked pending task named task::{promise_name}
+      And the requester receives a handle to that promise and task
 
-    Scenario: Creating a promise with an existing unique name and different parameters fails
+    Scenario: Creating a promise or task with an existing unique name and matching parameters is idempotent
+      Given a promise or task exists for the requested unique name
+      When another caller repeats Create promise or Create task with the same unique name, action name, version, task shape, and data hash (even with a different or past deadline on replay)
+      Then the store creates no second record
+      And the caller receives the existing record unchanged
+
+    Scenario: Creating a promise or task with an existing unique name and different parameters fails
       Given a promise exists for the requested unique name
-      When another caller creates a promise with the same unique name but a different data hash, action name, version, or task shape
+      When another caller calls Create promise or Create task with the same unique name but a different data hash, action name, version, or task shape
       Then the store rejects the request as a parameter mismatch conflict
-      And the existing promise stays unchanged
+      And the existing record stays unchanged
 
-    Scenario: Creating a promise with an existing settled unique name and matching parameters returns the settled record
+    Scenario: Creating a promise or task with an existing settled unique name and matching parameters returns the settled record
       Given a resolved promise exists for the requested unique name
-      When a caller creates a promise with the same unique name and matching parameters
+      When a caller calls Create promise with the same unique name and matching parameters
       Then the caller receives the existing resolved promise unchanged
 
-  Rule: New past-deadline promises fail when task-backed and resolve immediately with null result when taskless
+  Rule: New past-deadline requests fail for Create task and resolve immediately with null result for Create promise
 
     Scenario: Creating a taskless promise with a past deadline resolves immediately
       Given the durable store is ready
-      When the requester creates a taskless promise with a deadline at or before server time
+      When the requester calls Create promise with a deadline at or before server time
       Then the promise is born in state resolved with a null result
 
-    Scenario: Creating a promise with a task and a past deadline fails
+    Scenario: Creating a task with a past deadline fails
       Given the durable store is ready
-      When the requester attempts to create a promise with a task and a deadline at or before server time
+      When the requester calls Create task with a deadline at or before server time
       Then the store rejects the creation as invalid
       And no promise or task is stored
 
@@ -289,7 +295,8 @@ Feature: Promise and task lifecycle
 
 | Verb | Kind | Trigger | Effect |
 | --- | --- | --- | --- |
-| Create promise | Behaviour | A requester initiates a root durable operation, or an owning locked/blocked worker creates a child under its parent in the same root. | If `unique_name` exists, compares `action_name`, `version`, task shape, and `data_hash`: returns existing promise when matching, or rejects as conflict when differing. Otherwise creates one pending promise (and optional task), or resolves immediately if taskless with `deadline <= server_now`. If created as a pending child under a parent task, marks the parent `blocked` while keeping the owning worker's active lock. |
+| Create promise | Behaviour | A signed requester initiates a taskless durable promise (root or child under an actively locked/blocked parent in the same root). | If `unique_name` exists, compares `action_name`, `version`, taskless shape, and `data_hash`: returns existing promise when matching, or rejects as conflict when differing. Otherwise creates one pending taskless promise (or resolves immediately if `deadline <= server_now`), and marks any parent `blocked` if pending and non-detached. |
+| Create task | Behaviour | A signed requester initiates a task-backed durable operation (root or child under an actively locked/blocked parent in the same root). | If `unique_name` exists, compares `action_name`, `version`, task-backed shape, and `data_hash`: returns existing record when matching, or rejects as conflict when differing. Rejects `deadline <= server_now` for new tasks. Otherwise atomically creates one pending promise and one linked pending task (`task::{promise_name}`), and marks any parent `blocked` if non-detached. |
 | Lock task | Entity | A worker matching `(action_name, version)` claims a `pending` or `unlocked` task before `deadline`. | Sets `status = locked`, sets `locked_by`, sets `lock_expires_at` (positive duration capped at `deadline`), and increments `fence`. |
 | Renew lease | Entity | The owning worker (`locked` or `blocked`) heartbeats with a positive duration before `lock_expires_at` and `deadline`. | Extends `lock_expires_at` (capped at `deadline`) when `locked_by` and `fence` match; rejects zero or negative wire durations unchanged. |
 | Release lock | Entity | The owning worker (`locked` or `blocked`) voluntarily releases ownership before `lock_expires_at` and `deadline`. | Clears `locked_by` and `lock_expires_at` and increments `fence`; moves `locked -> unlocked` while keeping `blocked -> blocked`. |
@@ -317,10 +324,10 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Law | Kind | Statement |
 | --- | --- | --- |
-| L1 | Idempotence | Lookup by `unique_name` runs first: if a promise exists (pending or settled) and `action_name`, `version`, task shape, and `data_hash` match, `Create promise` returns the existing record unchanged; if any of those differ, `Create promise` rejects the call as a conflict. |
-| L2 | Bound | Creating a new task-backed promise with `deadline <= server_now` fails; creating a new taskless promise with `deadline <= server_now` immediately resolves it with a null `result`. |
+| L1 | Idempotence | Lookup by `unique_name` runs first: if a record exists (pending or settled) and `action_name`, `version`, task shape, and `data_hash` match, `Create promise` or `Create task` returns the existing record unchanged; if any of those differ, the call fails as a conflict. |
+| L2 | Bound | `Create task` fails for a new task when `deadline <= server_now`; `Create promise` immediately resolves a new taskless promise with a null `result` when `deadline <= server_now`. |
 | L3 | Monotone | A task `fence` strictly increases on every `Lock task`, `Release lock`, `Expire lease`, `Unblock parent` (when moving `blocked -> pending`), `Cancel promise`, and `Expire deadline`. |
-| L4 | Ordering | Worker task writes require matching `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`: `Renew lease`, `Release lock`, child `Create promise`, and worker `Cancel promise` require `status` in `{locked, blocked}`, while `Settle task` requires `status == locked` (zero pending non-detached children); every lease duration must be strictly greater than zero (zero or negative wire duration fails unchanged). |
+| L4 | Ordering | Worker task writes require matching `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`: `Renew lease`, `Release lock`, child `Create promise` / `Create task`, and worker `Cancel promise` require `status` in `{locked, blocked}`, while `Settle task` requires `status == locked` (zero pending non-detached children); every lease duration must be strictly greater than zero (zero or negative wire duration fails unchanged). |
 | L5 | Freeze | Once a promise reaches any terminal state, its state and `result` never change; any later settle or cancel writes nothing and returns `AlreadySettled` with the existing record. |
 | L6 | Linkage | A task-backed promise rejects direct taskless settlement and is settled if and only if its task is in the matching terminal state (`fulfilled`/`resolved`, `failed`/`rejected_failed`, `expired`/`rejected_timeout`, `cancelled`/`rejected_cancelled`). |
 | L7 | Authority | Only the server can transition a promise to `rejected_timeout` and a task to `expired`; once `server_now >= deadline`, every mutating operation triggers expiry and rejects the mutation. |

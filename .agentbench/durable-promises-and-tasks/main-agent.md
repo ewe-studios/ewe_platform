@@ -103,3 +103,7 @@ Added cryptographic public-key identity and request signature verification to ST
 ## 24 · active
 
 Recorded pluggable signer/verifier trait note in learnings.md so foundation_core stays free of heavy crypto crates. Awaiting explicit owner confirmation of Feature 01 (commit f7e5b46a).
+
+## 25 · active
+
+Separated Create promise (taskless) and Create task (atomic promise + linked task) in Feature 01 verbs, scenarios, and laws to preserve single responsibility. Awaiting explicit owner confirmation of Feature 01.
