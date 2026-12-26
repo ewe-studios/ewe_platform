@@ -131,3 +131,7 @@ Fixed Evidence items 2 and 3 and Decision 2 in 01-architecture-and-dependencies.
 ## 31 · active
 
 Updated research note to record foundation_db for the follow-up SQL backend, and drafted plans/data-models/01-promise-and-task-lifecycle.md. Awaiting explicit owner approval of the data model plan before drafting core.md.
+
+## 32 · active
+
+Renamed PromiseRecord/TaskRecord to Promise/Task with Promise.task: Option<Task> in plans/data-models/01-promise-and-task-lifecycle.md. Awaiting explicit owner approval.

@@ -7,15 +7,15 @@ Approved research: [01-architecture-and-dependencies.md](../../research/01-archi
 
 | Model | Purpose | Owner and source of truth | Related law or scenario |
 | --- | --- | --- | --- |
-| `PromiseRecord` | Durable aggregate root for an asynchronous operation | `PromiseStore` (`MemoryPromiseStore` in Feature 01) | `L1`, `L2`, `L5`, `L6`, `L7`, `L8`, `L9`, `I1`–`I8` |
-| `TaskRecord` | Optional executable face linked 1-to-1 to a `PromiseRecord` | `PromiseStore` | `L2`, `L3`, `L4`, `L6`, `L7`, `L8`, `L9`, `I1`, `I3`–`I6` |
+| `Promise` | Durable aggregate root for an asynchronous operation | `PromiseStore` (`MemoryPromiseStore` in Feature 01) | `L1`, `L2`, `L5`, `L6`, `L7`, `L8`, `L9`, `I1`–`I8` |
+| `Task` | Optional executable face linked 1-to-1 via `Promise.task: Option<Task>` | `PromiseStore` | `L2`, `L3`, `L4`, `L6`, `L7`, `L8`, `L9`, `I1`, `I3`–`I6` |
 | `PromiseId` / `TaskId` | Deterministic 128-bit universally unique identifier (UUID) v8 seeded from `unique_name` / `task::{promise_name}` via BLAKE3 | `foundation_compact::uuid::UuidV8` | `I1`, Create promise / Create task scenarios |
 | `ActorPublicKey` / `RequestSignature` | Opaque cryptographic identity and request signature verified via `SignatureVerifier` | `foundation_compact::crypto` (shared trait types) | `L4`, `L8`, forged-signature scenario |
 | `SignedRequest<T>` | Envelope carrying actor public key, payload `T`, and `RequestSignature` | `durable/promises/shared` | `L8`, `L10` |
 | `PromiseConfig` | Configurable defaults and size limits (`default_deadline`, max sizes) | Host / caller configuration | Project Rule 8 (no hard-coded limits) |
 | `PromiseStoreError` | Typed error enum for every rejection and conflict | `durable/promises/shared` | `L1`–`L10`, all failure scenarios |
 
-## Model definition for `PromiseRecord`
+## Model definition for `Promise`
 
 Identity: unique `unique_name` (nonempty string) and deterministic `id: PromiseId` (`UuidV8` seeded from `unique_name` alone, never from `version`).
 Lifetime: created once ever (`Create promise` or `Create task`), settles at most once from `Pending` to a terminal `PromiseStatus`, never deleted on settlement (`I8`).
@@ -37,15 +37,15 @@ Operations: `create_promise`, `create_task`, `get_by_name`, `get_by_id`, `settle
 | `result` | Nullable outcome payload for any terminal state | `Option<Vec<u8>>` (`<= max_result_bytes`) | No | `None` | `None` while `Pending`; set once on terminal transition |
 | `deadline` | Server-clock expiration instant (UTC unix milliseconds) | `u64` (unix ms) | No | `server_now + default_deadline` (24h) | `Create task` rejects `<= server_now`; `Create promise` born `Resolved(None)` if `<= server_now` (`L2`) |
 | `status` | Promise lifecycle state | `PromiseStatus` (`Pending`, `Resolved`, `RejectedFailed`, `RejectedTimeout`, `RejectedCancelled`) | Derived | `Pending` (or `Resolved` on past-deadline taskless) | Terminal states are final (`L5`); client cannot set `RejectedTimeout` (`L7`) |
-| `task` | Optional linked task record | `Option<TaskRecord>` | Derived | `None` (`Create promise`) / `Some` (`Create task`) | `Some` iff created by `Create task` (`I3`) |
+| `task` | Optional linked task record | `Option<Task>` | Derived | `None` (`Create promise`) / `Some(Task)` (`Create task`) | `Some` iff created by `Create task` (`I3`) |
 
 Valid example: `Create promise` for `unique_name = "order_101.fetch_user"`, `root_scope = "order_101"`, `action_name = "fetch_user"`, `version = "0.0.1"`, future `deadline`, valid signature -> stored as `Pending` with `data_hash = BLAKE3(data)` and `task = None`.
 Rejected example: Duplicate `Create promise` for `"order_101.fetch_user"` with different `data` bytes -> returns `PromiseStoreError::ParameterConflict` and leaves the existing record unchanged.
 
-## Model definition for `TaskRecord`
+## Model definition for `Task`
 
 Identity: `id: TaskId` (`UuidV8` seeded from `task::{promise_name}` alone, never from `version`) and `task_name: String` (`format!("task::{unique_name}")`).
-Lifetime: exists only inside a `PromiseRecord` (`I3`), created atomically by `Create task`, settles atomically with its `PromiseRecord` (`L6`).
+Lifetime: exists only inside `Promise.task: Option<Task>` (`I3`), created atomically by `Create task`, settles atomically with its `Promise` (`L6`).
 Operations: `create_task`, `lock_task`, `renew_lease`, `release_lock`, `expire_lease`, `unblock_parent`, `settle_task`, `cancel`, `expire_deadline`.
 
 | Field | Meaning | Type and allowed values | Required | Default if absent | Validation or failure |
@@ -75,13 +75,13 @@ Rejected example: Worker A calls `lock_task` or `renew_lease` with `lease_durati
 
 ```mermaid
 erDiagram
-    PromiseRecord ||--o| TaskRecord : "owns 0 or 1"
-    PromiseRecord ||--o{ PromiseRecord : "parent of 0..N same-root children"
+    Promise ||--o| Task : "owns 0 or 1 via Option<Task>"
+    Promise ||--o{ Promise : "parent of 0..N same-root children"
 ```
 
-- Each `TaskRecord` belongs to exactly one `PromiseRecord` (`I3`).
-- A `PromiseRecord` has zero or one `parent` `PromiseRecord` in the same `root_scope`, forming an acyclic tree (`I7`).
-- Non-detached (`detached = false`) pending children keep their parent's `TaskRecord` in `Blocked` (`L9`).
+- Each `Task` belongs to exactly one `Promise` via `Promise.task: Option<Task>` (`I3`).
+- A `Promise` has zero or one `parent` `Promise` in the same `root_scope`, forming an acyclic tree (`I7`).
+- Non-detached (`detached = false`) pending children keep their parent's `Task` in `Blocked` (`L9`).
 - Detached (`detached = true`) children keep their `parent` link for traceability but never block their parent.
 
 ## State transitions
@@ -124,12 +124,12 @@ stateDiagram-v2
 ```
 
 - Every mutating call checks `server_now >= deadline` first and triggers `Expired` / `RejectedTimeout` before rejecting the call (`L7`).
-- Settling or cancelling any terminal promise writes nothing and returns `PromiseStoreError::AlreadySettled(Box<PromiseRecord>)` (`L5`).
+- Settling or cancelling any terminal promise writes nothing and returns `PromiseStoreError::AlreadySettled(Box<Promise>)` (`L5`).
 - Serialization uses `serde` with deterministic field ordering and `BTreeMap` for `metadata` so identical payloads produce identical `data_hash` digests.
 
 ## Compatibility requirements
 
-- Adding optional `document_blob` and `document_metadata` (Story 3) extends `PromiseRecord` additively without changing existing fields, ID seeding, or state transitions.
+- Adding optional `document_blob` and `document_metadata` (Story 3) extends `Promise` additively without changing existing fields, ID seeding, or state transitions.
 - Adding intent-scoped naming validation (Story 2) enforces stricter `unique_name` / `root_scope` syntax without changing `PromiseId` / `TaskId` seeding (`UuidV8` over `unique_name` and `task::{promise_name}`).
 - Adding the `foundation_db` SQL backend implements the same `PromiseStore` trait and preserves every invariant (`I1`–`I8`) and error variant.
 
