@@ -135,3 +135,7 @@ Updated research note to record foundation_db for the follow-up SQL backend, and
 ## 32 · active
 
 Renamed PromiseRecord/TaskRecord to Promise/Task with Promise.task: Option<Task> in plans/data-models/01-promise-and-task-lifecycle.md. Awaiting explicit owner approval.
+
+## 33 · active
+
+Renamed settle_taskless to settle_promise (which fails when Promise.task.is_some()) alongside settle_task in plans/data-models/01-promise-and-task-lifecycle.md. Awaiting explicit owner approval.

@@ -19,7 +19,7 @@ Approved research: [01-architecture-and-dependencies.md](../../research/01-archi
 
 Identity: unique `unique_name` (nonempty string) and deterministic `id: PromiseId` (`UuidV8` seeded from `unique_name` alone, never from `version`).
 Lifetime: created once ever (`Create promise` or `Create task`), settles at most once from `Pending` to a terminal `PromiseStatus`, never deleted on settlement (`I8`).
-Operations: `create_promise`, `create_task`, `get_by_name`, `get_by_id`, `settle_taskless`, `cancel`, `expire_deadline` (plus task operations that settle the linked promise atomically).
+Operations: `create_promise`, `create_task`, `get_by_name`, `get_by_id`, `settle_promise` (fails when `Promise.task.is_some()`), `cancel`, `expire_deadline` (plus task operations that settle the linked promise atomically).
 
 | Field | Meaning | Type and allowed values | Required | Default if absent | Validation or failure |
 | --- | --- | --- | --- | --- | --- |
@@ -92,8 +92,8 @@ erDiagram
 stateDiagram-v2
     [*] --> Pending : Create promise (future) or Create task (future)
     [*] --> Resolved : Create promise (deadline <= now, result = None)
-    Pending --> Resolved : Settle taskless or Task -> Fulfilled
-    Pending --> RejectedFailed : Settle taskless or Task -> Failed
+    Pending --> Resolved : settle_promise or Task -> Fulfilled
+    Pending --> RejectedFailed : settle_promise or Task -> Failed
     Pending --> RejectedCancelled : Cancel promise (requester or locked worker)
     Pending --> RejectedTimeout : Expire deadline (server clock >= deadline)
 ```
