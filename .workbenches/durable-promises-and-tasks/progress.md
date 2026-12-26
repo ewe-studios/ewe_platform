@@ -2,15 +2,18 @@
 
 ## Active unit
 
-Story 1 (`01-core-durable-promises-and-tasks`), Feature 01 (`01-promise-and-task-lifecycle`).
+Story 1 (`01-core-durable-promises-and-tasks`), transitioning from verified Feature 01 (`01-promise-and-task-lifecycle`) to Feature 02 (`02-intent-scoped-naming`).
 Pull request: https://github.com/ewe-studios/ewe_platform/pull/3042 (draft, `durable-promises-and-tasks` -> `master`).
 
-- Feature 01 (`01-promise-and-task-lifecycle.md`): confirmed at `a09efde38f28207efb26e04c3f74eccdf6a48ab6` (2026-12-26).
-- Research (`01-architecture-and-dependencies.md`): approved at `e0519528c8614c9025a3f153fcb5a571f108a951` (2026-12-26).
-- Data model plan (`plans/data-models/01-promise-and-task-lifecycle.md`): approved at `eff47b2294f30e64fe935e68728dd3fbf1434766` (2026-12-26).
-- Main technical plan (`plans/technicals/01-promise-and-task-lifecycle/core.md`): approved at `a6bd57a0b866964ba816d2225aa187ace9094e95` (2026-12-26, quote: `"Ok A"`).
-- Step 1 (`foundation_compact` prerequisite): complete and verified (`56be6a27`).
-- Step 2 (44-scenario executable specification): complete and frozen (`a16a7dfd`).
-- Step 3 (`MemoryPromiseStore` & `DurablePromises`): complete (`e1a2f7b3`, 44/44 acceptance scenarios pass).
-- Step 4 (Unit tests, `proptest` model oracle, DST, architecture guard): complete — 56/56 tests pass (44 acceptance + 10 unit/oracle/DST + 2 architecture/integration), `clippy -D warnings` and `std` check exit 0.
-- In progress: Step 5 — fresh worker `fresh-verifier` is running full format, determinism, Mac, WebAssembly, and local Kiri Linux verification.
+## Feature 01 verification evidence (all green)
+
+- `cargo fmt -p foundation_compact -p foundation_core -- --check`: exit 0 (`fmt-fixer`).
+- Incomplete-code scan (`todo!`, `unimplemented!`, `#[ignore]`, `std::thread::sleep`, `SystemTime::now`): 0 matches (`fresh-verifier`).
+- Mac determinism (2x parallel runs, `--test-threads=8`): 56/56 promise tests passed twice (44 acceptance, 10 unit/`proptest` model oracle/DST, 2 architecture/Valtron wrapper).
+- Kiri Linux (`x86_64-unknown-linux-gnu`): 48/48 `foundation_compact` tests and 56/56 `foundation_core` promise tests passed.
+- WebAssembly (`wasm32-unknown-unknown`): all 6 feature sets exit 0 (`foundation_compact` x2, `foundation_core` x4: `std`, `std,multi`, `std,js-foundation-wasm`, `std,js-wasmbindgen`).
+- `clippy -D warnings`: 0 warnings on both `foundation_compact` and `foundation_core` promise targets.
+
+## Next
+
+Ideate Story 1 Feature 02 (`02-intent-scoped-naming`): confirm the segment character and separator rule with the owner.

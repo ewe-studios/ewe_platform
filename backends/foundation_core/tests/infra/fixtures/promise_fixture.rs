@@ -5,9 +5,7 @@
 use crate::infra::helpers::promise_signer::{TestActorSigner, TestSignatureVerifier};
 use foundation_compact::time::unix_millis;
 use foundation_context::{Clock, Ctx};
-use foundation_core::durable::promises::shared::{
-    MemoryPromiseStore, PromiseConfig,
-};
+use foundation_core::durable::promises::shared::{MemoryPromiseStore, PromiseConfig};
 use foundation_core::valtron::SimulatedClock;
 use std::sync::Arc;
 use std::time::Duration;

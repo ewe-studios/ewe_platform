@@ -172,7 +172,10 @@ fn actor_signer_and_verifier_round_trip() {
     let message = b"promise:order_101:resolve";
 
     let signature = signer.sign(message).unwrap();
-    assert_eq!(verifier.verify(signer.public_key(), message, &signature), Ok(()));
+    assert_eq!(
+        verifier.verify(signer.public_key(), message, &signature),
+        Ok(())
+    );
 
     let wrong_key = ActorPublicKey::new(vec![0x99, 0x88, 0x77, 0x66]);
     assert_eq!(
@@ -185,9 +188,15 @@ fn actor_signer_and_verifier_round_trip() {
         Err(SigningError::InvalidSignature)
     );
 
-    assert_eq!(signer.public_key().clone().into_bytes(), vec![0x11, 0x22, 0x33, 0x44]);
+    assert_eq!(
+        signer.public_key().clone().into_bytes(),
+        vec![0x11, 0x22, 0x33, 0x44]
+    );
     assert_eq!(signature.clone().into_bytes().len(), message.len() + 4);
-    assert_eq!(SigningError::InvalidSignature.to_string(), "invalid signature");
+    assert_eq!(
+        SigningError::InvalidSignature.to_string(),
+        "invalid signature"
+    );
     assert_eq!(SigningError::InvalidKey.to_string(), "invalid key");
     assert_eq!(
         SigningError::SigningFailed("backend".to_string()).to_string(),

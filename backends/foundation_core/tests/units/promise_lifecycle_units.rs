@@ -440,11 +440,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
     )
     .expect("sign");
     assert_eq!(
-        fixture
-            .store
-            .settle_promise(over_settle)
-            .await
-            .unwrap_err(),
+        fixture.store.settle_promise(over_settle).await.unwrap_err(),
         PromiseStoreError::LimitExceeded
     );
 
@@ -466,22 +462,24 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
     // Valid task with max_lease_duration capping on lock and renew.
     let task_p = fixture
         .store
-        .create_task(SignedRequest::sign(
-            &fixture.requester,
-            CreateTaskRequest {
-                unique_name: "capped_task".to_owned(),
-                root_scope: "root".to_owned(),
-                parent: None,
-                parent_fence: None,
-                detached: false,
-                action_name: "act".to_owned(),
-                version: "1.0.0".to_owned(),
-                data: b"ok".to_vec(),
-                metadata: BTreeMap::new(),
-                deadline: Some(fixture.now_ms() + 10_000),
-            },
+        .create_task(
+            SignedRequest::sign(
+                &fixture.requester,
+                CreateTaskRequest {
+                    unique_name: "capped_task".to_owned(),
+                    root_scope: "root".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: b"ok".to_vec(),
+                    metadata: BTreeMap::new(),
+                    deadline: Some(fixture.now_ms() + 10_000),
+                },
+            )
+            .expect("sign"),
         )
-        .expect("sign"))
         .await
         .expect("create_task");
 
@@ -902,7 +900,11 @@ async fn lookup_and_not_found_errors_cover_all_operations() {
     let missing_id = PromiseId::from_unique_name("does/not/exist");
 
     assert_eq!(
-        fixture.store.get_by_id(missing_id).await.expect("get_by_id"),
+        fixture
+            .store
+            .get_by_id(missing_id)
+            .await
+            .expect("get_by_id"),
         None
     );
     assert_eq!(
@@ -1160,7 +1162,10 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
         .await
         .expect("get")
         .expect("some");
-    assert_eq!(blocked.task.as_ref().expect("task").status, TaskStatus::Blocked);
+    assert_eq!(
+        blocked.task.as_ref().expect("task").status,
+        TaskStatus::Blocked
+    );
     assert_eq!(
         blocked.task.as_ref().expect("task").locked_by.as_ref(),
         Some(fixture.worker_a.public_key())
@@ -1373,7 +1378,9 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                             fence: t.fence,
                                             version: p.version.clone(),
                                             status,
-                                            result: Some(vec![u8::try_from(step % 251).unwrap_or(0)]),
+                                            result: Some(vec![
+                                                u8::try_from(step % 251).unwrap_or(0)
+                                            ]),
                                         },
                                     )
                                     .expect("sign"),
@@ -1394,7 +1401,9 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                             promise_id: p.id,
                                             version: p.version.clone(),
                                             status,
-                                            result: Some(vec![u8::try_from(step % 251).unwrap_or(0)]),
+                                            result: Some(vec![
+                                                u8::try_from(step % 251).unwrap_or(0)
+                                            ]),
                                         },
                                     )
                                     .expect("sign"),
@@ -1561,24 +1570,38 @@ mod property_oracle {
 
     fn op_strategy() -> impl Strategy<Value = Op> {
         prop_oneof![
-            (0u8..8, actor_strategy(), any::<bool>(), any::<u8>(), -200i16..4000).prop_map(
-                |(slot, actor, version_alt, data_byte, deadline_delta_ms)| Op::CreatePromise {
-                    slot,
-                    actor,
-                    version_alt,
-                    data_byte,
-                    deadline_delta_ms,
-                }
-            ),
-            (0u8..8, actor_strategy(), any::<bool>(), any::<u8>(), -200i16..4000).prop_map(
-                |(slot, actor, version_alt, data_byte, deadline_delta_ms)| Op::CreateTask {
-                    slot,
-                    actor,
-                    version_alt,
-                    data_byte,
-                    deadline_delta_ms,
-                }
-            ),
+            (
+                0u8..8,
+                actor_strategy(),
+                any::<bool>(),
+                any::<u8>(),
+                -200i16..4000
+            )
+                .prop_map(
+                    |(slot, actor, version_alt, data_byte, deadline_delta_ms)| Op::CreatePromise {
+                        slot,
+                        actor,
+                        version_alt,
+                        data_byte,
+                        deadline_delta_ms,
+                    }
+                ),
+            (
+                0u8..8,
+                actor_strategy(),
+                any::<bool>(),
+                any::<u8>(),
+                -200i16..4000
+            )
+                .prop_map(
+                    |(slot, actor, version_alt, data_byte, deadline_delta_ms)| Op::CreateTask {
+                        slot,
+                        actor,
+                        version_alt,
+                        data_byte,
+                        deadline_delta_ms,
+                    }
+                ),
             (0u8..8, 0u8..8, actor_strategy(), any::<bool>()).prop_map(
                 |(slot, parent_slot, actor, use_valid_fence)| Op::CreateChildTask {
                     slot,
@@ -1587,15 +1610,22 @@ mod property_oracle {
                     use_valid_fence,
                 }
             ),
-            (0u8..8, 0u8..8, actor_strategy(), any::<bool>(), any::<bool>()).prop_map(
-                |(slot, parent_slot, actor, is_task, use_valid_fence)| Op::CreateDetachedChild {
-                    slot,
-                    parent_slot,
-                    actor,
-                    is_task,
-                    use_valid_fence,
-                }
-            ),
+            (
+                0u8..8,
+                0u8..8,
+                actor_strategy(),
+                any::<bool>(),
+                any::<bool>()
+            )
+                .prop_map(|(slot, parent_slot, actor, is_task, use_valid_fence)| {
+                    Op::CreateDetachedChild {
+                        slot,
+                        parent_slot,
+                        actor,
+                        is_task,
+                        use_valid_fence,
+                    }
+                }),
             (0u8..8, actor_strategy(), -50i16..2000).prop_map(|(slot, actor, lease_ms)| {
                 Op::LockTask {
                     slot,
@@ -1611,13 +1641,13 @@ mod property_oracle {
                     use_valid_fence,
                 }
             ),
-            (0u8..8, actor_strategy(), any::<bool>()).prop_map(
-                |(slot, actor, use_valid_fence)| Op::ReleaseLock {
+            (0u8..8, actor_strategy(), any::<bool>()).prop_map(|(slot, actor, use_valid_fence)| {
+                Op::ReleaseLock {
                     slot,
                     actor,
                     use_valid_fence,
                 }
-            ),
+            }),
             (0u8..8).prop_map(|slot| Op::ExpireLease { slot }),
             (0u8..8, actor_strategy(), any::<bool>(), any::<bool>()).prop_map(
                 |(slot, actor, resolve, use_valid_version)| Op::SettlePromise {
@@ -1634,22 +1664,24 @@ mod property_oracle {
                 any::<bool>(),
                 any::<bool>(),
             )
-                .prop_map(|(slot, actor, fulfill, use_valid_fence, use_valid_version)| {
-                    Op::SettleTask {
-                        slot,
-                        actor,
-                        fulfill,
-                        use_valid_fence,
-                        use_valid_version,
+                .prop_map(
+                    |(slot, actor, fulfill, use_valid_fence, use_valid_version)| {
+                        Op::SettleTask {
+                            slot,
+                            actor,
+                            fulfill,
+                            use_valid_fence,
+                            use_valid_version,
+                        }
                     }
-                }),
-            (0u8..8, actor_strategy(), any::<bool>()).prop_map(
-                |(slot, actor, use_valid_fence)| Op::Cancel {
+                ),
+            (0u8..8, actor_strategy(), any::<bool>()).prop_map(|(slot, actor, use_valid_fence)| {
+                Op::Cancel {
                     slot,
                     actor,
                     use_valid_fence,
                 }
-            ),
+            }),
             (1u16..1500).prop_map(|delta_ms| Op::AdvanceClock { delta_ms }),
             (0u8..8).prop_map(|slot| Op::ExpireDeadline { slot }),
         ]
@@ -1783,10 +1815,18 @@ mod property_oracle {
                             "I4: pending promise must have non-terminal task"
                         ),
                         PromiseStatus::Resolved => {
-                            assert_eq!(task.status, TaskStatus::Fulfilled, "I4: Resolved/Fulfilled");
+                            assert_eq!(
+                                task.status,
+                                TaskStatus::Fulfilled,
+                                "I4: Resolved/Fulfilled"
+                            );
                         }
                         PromiseStatus::RejectedFailed => {
-                            assert_eq!(task.status, TaskStatus::Failed, "I4: RejectedFailed/Failed");
+                            assert_eq!(
+                                task.status,
+                                TaskStatus::Failed,
+                                "I4: RejectedFailed/Failed"
+                            );
                         }
                         PromiseStatus::RejectedTimeout => {
                             assert_eq!(
@@ -1837,14 +1877,13 @@ mod property_oracle {
 
                     // I6: Blocked iff >= 1 pending non-detached direct child.
                     if p.status == PromiseStatus::Pending {
-                        let has_pending_child =
-                            children_by_parent.get(&p.id).is_some_and(|kids| {
-                                kids.iter().any(|kid_id| {
-                                    snapshot.get(kid_id).is_some_and(|kid| {
-                                        !kid.detached && kid.status == PromiseStatus::Pending
-                                    })
+                        let has_pending_child = children_by_parent.get(&p.id).is_some_and(|kids| {
+                            kids.iter().any(|kid_id| {
+                                snapshot.get(kid_id).is_some_and(|kid| {
+                                    !kid.detached && kid.status == PromiseStatus::Pending
                                 })
-                            });
+                            })
+                        });
                         assert_eq!(
                             task.status == TaskStatus::Blocked,
                             has_pending_child,

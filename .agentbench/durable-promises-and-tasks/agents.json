@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 67,
+  "revision": 75,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -264,6 +264,64 @@
       "branch": "durable-promises-and-tasks",
       "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
       "harness": "antigravity"
+    },
+    "fresh-verifier": {
+      "name": "fresh-verifier",
+      "record": "workers/fresh-verifier.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run Step 5 fresh verification for Story 1 Feature 01: rustfmt check, determinism (2x parallel runs), clippy, Mac tests, WebAssembly checks for foundation_compact and foundation_core, and Kiri Linux check if available.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "8049844a-809a-4d54-83ed-527597f2ce12",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "fmt-fixer": {
+      "name": "fmt-fixer",
+      "record": "workers/fmt-fixer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run cargo fmt on foundation_compact and foundation_core (our 10 changed files), re-verify cargo fmt --check and 56/56 tests on Mac.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "70e33157-81c8-40b6-aeb2-1b28183c5364",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -278,10 +336,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 18,
-    "last_event": 9,
-    "reviewed_through": 9,
-    "remaining_work": "ready",
+    "sequence": 22,
+    "last_event": 11,
+    "reviewed_through": 11,
+    "remaining_work": "none",
     "events": []
   },
   "main_agent": {
@@ -291,7 +349,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 39,
+    "revision": 41,
     "resume_required": true,
     "pending": false,
     "history": [

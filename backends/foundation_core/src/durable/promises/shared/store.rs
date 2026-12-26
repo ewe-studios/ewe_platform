@@ -16,7 +16,10 @@ pub type PromiseFuture<'a, T> =
 /// Async persistence and state-transition boundary for durable promises and tasks.
 pub trait PromiseStore: Send + Sync {
     /// Creates a taskless promise idempotently by `unique_name`.
-    fn create_promise(&self, req: SignedRequest<CreatePromiseRequest>) -> PromiseFuture<'_, Promise>;
+    fn create_promise(
+        &self,
+        req: SignedRequest<CreatePromiseRequest>,
+    ) -> PromiseFuture<'_, Promise>;
 
     /// Atomically creates a promise and linked task idempotently by `unique_name`.
     fn create_task(&self, req: SignedRequest<CreateTaskRequest>) -> PromiseFuture<'_, Promise>;

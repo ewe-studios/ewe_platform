@@ -124,7 +124,12 @@ impl MemoryPromiseStore {
         Ok(())
     }
 
-    fn compute_lock_expiry(&self, now: u64, lease_duration_ms: i64, deadline: u64) -> Result<u64, PromiseStoreError> {
+    fn compute_lock_expiry(
+        &self,
+        now: u64,
+        lease_duration_ms: i64,
+        deadline: u64,
+    ) -> Result<u64, PromiseStoreError> {
         if lease_duration_ms <= 0 {
             return Err(PromiseStoreError::InvalidLeaseDuration);
         }
@@ -177,7 +182,13 @@ impl MemoryPromiseStore {
         state.promises_by_id.insert(promise_id, promise.clone());
 
         if let Some(parent_id) = spec.parent {
-            link_child_and_maybe_block_parent(&mut state, parent_id, promise_id, status, spec.detached);
+            link_child_and_maybe_block_parent(
+                &mut state,
+                parent_id,
+                promise_id,
+                status,
+                spec.detached,
+            );
         }
 
         info!(
@@ -600,14 +611,17 @@ impl MemoryPromiseStore {
 
         // L8: only requester (direct or root) or owning active worker can cancel.
         if !is_requester && !is_root_requester {
-            let worker_check = state.promises_by_id.get(&id).and_then(|p| p.task.as_ref()).map(
-                |task| {
+            let worker_check = state
+                .promises_by_id
+                .get(&id)
+                .and_then(|p| p.task.as_ref())
+                .map(|task| {
                     let is_owner = task.locked_by.as_ref() == Some(&req.actor);
                     let expired = task.lock_expires_at.is_some_and(|exp| now >= exp);
-                    let active_state = matches!(task.status, TaskStatus::Locked | TaskStatus::Blocked);
+                    let active_state =
+                        matches!(task.status, TaskStatus::Locked | TaskStatus::Blocked);
                     (is_owner, expired, active_state, task.fence)
-                },
-            );
+                });
             match worker_check {
                 Some((true, true, _, _)) => {
                     expire_lease_inner(&mut state, id);
@@ -747,10 +761,7 @@ fn validate_parent_for_create(
             .promises_by_id
             .get(&parent_id)
             .ok_or(PromiseStoreError::InvalidLineage)?;
-        (
-            parent.root_scope.clone(),
-            parent.root.unwrap_or(parent.id),
-        )
+        (parent.root_scope.clone(), parent.root.unwrap_or(parent.id))
     };
     if parent_root_scope != spec.root_scope {
         return Err(PromiseStoreError::InvalidLineage);
@@ -764,14 +775,7 @@ fn validate_parent_for_create(
     }
 
     // Require an active lock on the parent task (L4, L9).
-    validate_active_worker_lock(
-        state,
-        parent_id,
-        &spec.actor,
-        spec.parent_fence,
-        true,
-        now,
-    )?;
+    validate_active_worker_lock(state, parent_id, &spec.actor, spec.parent_fence, true, now)?;
 
     Ok(Some(derived_root))
 }
@@ -969,16 +973,17 @@ fn unblock_parent_if_ready(state: &mut MemoryState, parent_id: PromiseId, now: u
         return;
     }
 
-    let has_pending_non_detached_child = state
-        .children_by_parent
-        .get(&parent_id)
-        .is_some_and(|children| {
-            children.iter().any(|child_id| {
-                state.promises_by_id.get(child_id).is_some_and(|child| {
-                    !child.detached && child.status == PromiseStatus::Pending
+    let has_pending_non_detached_child =
+        state
+            .children_by_parent
+            .get(&parent_id)
+            .is_some_and(|children| {
+                children.iter().any(|child_id| {
+                    state.promises_by_id.get(child_id).is_some_and(|child| {
+                        !child.detached && child.status == PromiseStatus::Pending
+                    })
                 })
-            })
-        });
+            });
 
     if has_pending_non_detached_child {
         return;
@@ -1007,7 +1012,10 @@ fn unblock_parent_if_ready(state: &mut MemoryState, parent_id: PromiseId, now: u
 }
 
 impl PromiseStore for MemoryPromiseStore {
-    fn create_promise(&self, req: SignedRequest<CreatePromiseRequest>) -> PromiseFuture<'_, Promise> {
+    fn create_promise(
+        &self,
+        req: SignedRequest<CreatePromiseRequest>,
+    ) -> PromiseFuture<'_, Promise> {
         Box::pin(async move {
             req.verify(self.verifier.as_ref())?;
             let version = req

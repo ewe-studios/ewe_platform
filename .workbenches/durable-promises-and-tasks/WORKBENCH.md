@@ -50,4 +50,4 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Implement Story 1 Feature 01 (`01-promise-and-task-lifecycle`, plan approved at `a6bd57a0`). Step 1 (`foundation_compact` prerequisite) is active. See [progress](progress.md).
+Story 1 Feature 01 (`01-promise-and-task-lifecycle`) is verified across Mac, Kiri Linux, and WebAssembly in PR #3042. Ideate Story 1 Feature 02 (`02-intent-scoped-naming`) with the owner. See [progress](progress.md).

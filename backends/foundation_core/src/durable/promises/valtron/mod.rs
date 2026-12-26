@@ -66,7 +66,10 @@ impl<S: PromiseStore> DurablePromises<S> {
     /// # Errors
     ///
     /// Returns [`PromiseStoreError`] when storage fails.
-    pub async fn get_by_name(&self, unique_name: &str) -> Result<Option<Promise>, PromiseStoreError> {
+    pub async fn get_by_name(
+        &self,
+        unique_name: &str,
+    ) -> Result<Option<Promise>, PromiseStoreError> {
         self.store.get_by_name(unique_name).await
     }
 

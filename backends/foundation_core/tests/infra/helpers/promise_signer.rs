@@ -22,7 +22,8 @@ impl TestActorSigner {
     pub fn from_name(actor_name: impl Into<String>) -> Self {
         let actor_name = actor_name.into();
         let secret_key = Blake3Hasher::hash_bytes(format!("test-secret::{actor_name}").as_bytes());
-        let public_bytes = Blake3Hasher::hash_bytes(format!("test-public::{actor_name}").as_bytes());
+        let public_bytes =
+            Blake3Hasher::hash_bytes(format!("test-public::{actor_name}").as_bytes());
         Self {
             actor_name,
             public_key: ActorPublicKey::new(public_bytes.to_vec()),

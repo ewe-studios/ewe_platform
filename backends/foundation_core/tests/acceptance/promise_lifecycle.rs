@@ -72,7 +72,8 @@ trait PromiseLifecycleProtocol: Send + Sync {
         unique_name: &'a str,
     ) -> BoxFuture<'a, Result<Option<Promise>, PromiseStoreError>>;
 
-    fn get_by_id(&self, id: PromiseId) -> BoxFuture<'_, Result<Option<Promise>, PromiseStoreError>>;
+    fn get_by_id(&self, id: PromiseId)
+        -> BoxFuture<'_, Result<Option<Promise>, PromiseStoreError>>;
 
     fn lock_task(
         &self,
@@ -199,7 +200,10 @@ impl PromiseLifecycleProtocol for MemoryPromiseDriver {
         Box::pin(async move { self.fixture.store.get_by_name(unique_name).await })
     }
 
-    fn get_by_id(&self, id: PromiseId) -> BoxFuture<'_, Result<Option<Promise>, PromiseStoreError>> {
+    fn get_by_id(
+        &self,
+        id: PromiseId,
+    ) -> BoxFuture<'_, Result<Option<Promise>, PromiseStoreError>> {
         Box::pin(async move { self.fixture.store.get_by_id(id).await })
     }
 
@@ -467,7 +471,8 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
     async fn given_an_unlocked_task_after_lease_expiry(&mut self, label: &str) {
         self.given_a_locked_task(label, ActorRole::WorkerA).await;
         let promise_id = self.stored(label).id;
-        self.driver.advance_ms(u64::try_from(DEFAULT_LEASE_MS).unwrap_or(0) + 1);
+        self.driver
+            .advance_ms(u64::try_from(DEFAULT_LEASE_MS).unwrap_or(0) + 1);
         let unlocked = self
             .driver
             .expire_lease(promise_id)
@@ -566,7 +571,8 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
         )
         .await;
         let parent_id = self.stored(parent_label).id;
-        self.driver.advance_ms(u64::try_from(DEFAULT_LEASE_MS).unwrap_or(0) + 1);
+        self.driver
+            .advance_ms(u64::try_from(DEFAULT_LEASE_MS).unwrap_or(0) + 1);
         let expired_lock = self
             .driver
             .expire_lease(parent_id)
@@ -583,7 +589,8 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
         self.given_a_locked_task(label, ActorRole::WorkerA).await;
         let old_fence = self.saved_fence.expect("saved fence");
         let promise_id = self.stored(label).id;
-        self.driver.advance_ms(u64::try_from(DEFAULT_LEASE_MS).unwrap_or(0) + 1);
+        self.driver
+            .advance_ms(u64::try_from(DEFAULT_LEASE_MS).unwrap_or(0) + 1);
         let _unlocked = self
             .driver
             .expire_lease(promise_id)
@@ -1718,7 +1725,10 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             .expect("last result")
             .as_ref()
             .expect_err("operation on settled promise must fail");
-        assert_eq!(err, &PromiseStoreError::AlreadySettled(Box::new(expected.clone())));
+        assert_eq!(
+            err,
+            &PromiseStoreError::AlreadySettled(Box::new(expected.clone()))
+        );
         let reread = self
             .driver
             .get_by_id(expected.id)
@@ -1909,8 +1919,8 @@ mod memory {
     }
 
     #[valtron_test]
-    async fn creating_a_promise_or_task_with_an_existing_unique_name_and_matching_parameters_is_idempotent()
-    {
+    async fn creating_a_promise_or_task_with_an_existing_unique_name_and_matching_parameters_is_idempotent(
+    ) {
         let mut driver = MemoryPromiseDriver::new();
         let mut dsl = PromiseLifecycleDsl::new(&mut driver);
         dsl.given_a_pending_taskless_promise("dup").await;
@@ -1920,8 +1930,8 @@ mod memory {
     }
 
     #[valtron_test]
-    async fn creating_a_promise_or_task_with_an_existing_unique_name_and_different_parameters_fails()
-    {
+    async fn creating_a_promise_or_task_with_an_existing_unique_name_and_different_parameters_fails(
+    ) {
         let mut driver = MemoryPromiseDriver::new();
         let mut dsl = PromiseLifecycleDsl::new(&mut driver);
         dsl.given_a_pending_taskless_promise("conflict").await;
@@ -1932,8 +1942,8 @@ mod memory {
     }
 
     #[valtron_test]
-    async fn creating_a_promise_or_task_with_an_existing_settled_unique_name_and_matching_parameters_returns_the_settled_record()
-    {
+    async fn creating_a_promise_or_task_with_an_existing_settled_unique_name_and_matching_parameters_returns_the_settled_record(
+    ) {
         let mut driver = MemoryPromiseDriver::new();
         let mut dsl = PromiseLifecycleDsl::new(&mut driver);
         dsl.given_a_resolved_taskless_promise("settled", b"ok")
@@ -2114,8 +2124,8 @@ mod memory {
     }
 
     #[valtron_test]
-    async fn creating_one_or_more_pending_children_marks_the_parent_blocked_while_keeping_the_owning_workers_lock()
-    {
+    async fn creating_one_or_more_pending_children_marks_the_parent_blocked_while_keeping_the_owning_workers_lock(
+    ) {
         let mut driver = MemoryPromiseDriver::new();
         let mut dsl = PromiseLifecycleDsl::new(&mut driver);
         dsl.given_a_locked_task("parent", ActorRole::WorkerA).await;
@@ -2456,7 +2466,8 @@ mod memory {
     }
 
     #[valtron_test]
-    async fn requester_cancels_a_parent_promise_and_cascades_downward_to_pending_descendants_only() {
+    async fn requester_cancels_a_parent_promise_and_cascades_downward_to_pending_descendants_only()
+    {
         let mut driver = MemoryPromiseDriver::new();
         let mut dsl = PromiseLifecycleDsl::new(&mut driver);
         dsl.given_a_parent_with_pending_and_resolved_children("parent", "child1", "child2")

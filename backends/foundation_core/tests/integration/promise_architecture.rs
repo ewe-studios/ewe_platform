@@ -189,7 +189,10 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
         )
         .await
         .expect("renew_lease");
-    assert_eq!(renewed.task.as_ref().expect("task").status, TaskStatus::Locked);
+    assert_eq!(
+        renewed.task.as_ref().expect("task").status,
+        TaskStatus::Locked
+    );
 
     let released = promises
         .release_lock(
