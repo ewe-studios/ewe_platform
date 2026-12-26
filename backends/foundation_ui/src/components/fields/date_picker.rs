@@ -12,11 +12,11 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     super::{
+        Button, CancelButton, TextInput,
         collections::named,
         overlays::Popover,
         pickers::{DropdownMode, PickerPresentation},
         visuals::Icon,
-        Button, CancelButton, TextInput,
     },
     AllowedDates, Calendar, CalendarDate, CalendarMonth, CalendarNavigation, CalendarView,
     DateRange, PendingDate, TimeField, TimeFieldLabels, TimeFieldSize,
@@ -111,11 +111,7 @@ pub struct DatePickerPreset {
 impl DatePickerPreset {
     /// Create a preset with an explicit action value, label, and lookback day count.
     #[must_use]
-    pub fn new(
-        value: impl Into<Cow<'static, str>>,
-        label: impl Into<HtmlText>,
-        days: u16,
-    ) -> Self {
+    pub fn new(value: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>, days: u16) -> Self {
         Self {
             value: value.into(),
             label: label.into(),
@@ -846,7 +842,7 @@ impl DatePicker {
     pub fn render_actions(&self, clear_label: impl Into<HtmlText>) -> Html {
         let mut actions = Html::view_element(
             "Stack",
-            vec![("class".into(), "explorer-date-picker-actions".into())],
+            vec![("class".into(), "date-picker-actions".into())],
             false,
         );
         actions.children.extend(self.presets.iter().map(|preset| {
@@ -881,14 +877,7 @@ impl DatePicker {
         } else {
             "kit-dp-wrap"
         };
-        picker
-            .attributes
-            .push(("class".into(), wrap_class.into()));
-        if matches!(self.presentation, PickerPresentation::Native) {
-            picker
-                .attributes
-                .push(("presentation".into(), "native".into()));
-        }
+        picker.attributes.push(("class".into(), wrap_class.into()));
 
         let display_value = self.formatted_value();
         let has_value = display_value.is_some();
@@ -1216,8 +1205,12 @@ impl DatePicker {
 
         let cal_class = match (multi, self.size) {
             (true, _) => "calendar-days calendar-paging kit-dp-cal kit-dp-cal-2",
-            (false, DatePickerSize::Small) => "calendar-days calendar-paging kit-dp-cal kit-dp-cal-sm",
-            (false, DatePickerSize::Large) => "calendar-days calendar-paging kit-dp-cal kit-dp-cal-lg",
+            (false, DatePickerSize::Small) => {
+                "calendar-days calendar-paging kit-dp-cal kit-dp-cal-sm"
+            }
+            (false, DatePickerSize::Large) => {
+                "calendar-days calendar-paging kit-dp-cal kit-dp-cal-lg"
+            }
             (false, _) => "calendar-days calendar-paging kit-dp-cal",
         };
         let mut container = Html::view_element(
@@ -1317,9 +1310,13 @@ impl DatePicker {
                 y_btn = y_btn.with_action_state();
             }
             if labels.year_first {
-                center.children.extend([y_btn.render(true), m_btn.render(true)]);
+                center
+                    .children
+                    .extend([y_btn.render(true), m_btn.render(true)]);
             } else {
-                center.children.extend([m_btn.render(true), y_btn.render(true)]);
+                center
+                    .children
+                    .extend([m_btn.render(true), y_btn.render(true)]);
             }
         }
 
@@ -1341,12 +1338,7 @@ impl DatePicker {
         bar
     }
 
-    fn nav_arrow(
-        &self,
-        forward: bool,
-        enabled: bool,
-        labels: &DatePickerDropdownLabels,
-    ) -> Html {
+    fn nav_arrow(&self, forward: bool, enabled: bool, labels: &DatePickerDropdownLabels) -> Html {
         let key = if forward { Self::NEXT } else { Self::PREV };
         let label = if forward {
             labels.next.clone()
@@ -1388,26 +1380,27 @@ impl DatePicker {
             format!("{}-calendar-picker", self.name),
             heading,
             |view, value, selected| {
-            let (target, label): (&'static str, HtmlText) = match view {
-                CalendarView::Months => (
-                    "month",
-                    labels.months[usize::from(value.saturating_sub(1))].clone(),
-                ),
-                CalendarView::Years | CalendarView::Days => ("year", value.to_string().into()),
-            };
-            let mut btn = Button::new(
-                format!("{}-pick-{target}-{value}", self.name),
-                label,
-                self.action.clone(),
-            )
-            .with_value(format!("pick-{target}-{value}"))
-            .with_selected(selected)
-            .with_utility_classes("kit-calendar-trigger center-face selected-face");
-            if self.attach_state {
-                btn = btn.with_action_state();
-            }
-            btn.render(true)
-        })
+                let (target, label): (&'static str, HtmlText) = match view {
+                    CalendarView::Months => (
+                        "month",
+                        labels.months[usize::from(value.saturating_sub(1))].clone(),
+                    ),
+                    CalendarView::Years | CalendarView::Days => ("year", value.to_string().into()),
+                };
+                let mut btn = Button::new(
+                    format!("{}-pick-{target}-{value}", self.name),
+                    label,
+                    self.action.clone(),
+                )
+                .with_value(format!("pick-{target}-{value}"))
+                .with_selected(selected)
+                .with_utility_classes("kit-calendar-trigger center-face selected-face");
+                if self.attach_state {
+                    btn = btn.with_action_state();
+                }
+                btn.render(true)
+            },
+        )
     }
 
     fn render_month_column(
@@ -1504,8 +1497,12 @@ impl DatePicker {
     ) -> Html {
         self.render_picker_with(labels, || {
             self.open.then(|| {
-                self.calendar_for_picker()
-                    .render_month_grid_with(weekdays, sections, style, &format_day)
+                self.calendar_for_picker().render_month_grid_with(
+                    weekdays,
+                    sections,
+                    style,
+                    &format_day,
+                )
             })
         })
     }
@@ -1537,11 +1534,7 @@ impl DatePicker {
             return picker;
         }
 
-        let mut content = Html::view_element(
-            "Stack",
-            vec![("spacing".into(), "8".into())],
-            false,
-        );
+        let mut content = Html::view_element("Stack", vec![("spacing".into(), "8".into())], false);
         content.children.push(self.render());
         content.children.extend(calendar());
         let confirmation = matches!(self.pending, PendingDate::Complete(_)) && !self.invalid_draft;
@@ -1581,10 +1574,14 @@ impl DatePicker {
         popup.open();
         if let Some(mut rendered) = popup.render(content) {
             if let Some(classes) = &self.modal_classes {
-                rendered.attributes.push(("class".into(), classes.clone().into()));
+                rendered
+                    .attributes
+                    .push(("class".into(), classes.clone().into()));
             }
             if let Some(width) = &self.modal_width {
-                rendered.attributes.push(("width".into(), width.clone().into()));
+                rendered
+                    .attributes
+                    .push(("width".into(), width.clone().into()));
             }
             picker.children.push(rendered);
         }

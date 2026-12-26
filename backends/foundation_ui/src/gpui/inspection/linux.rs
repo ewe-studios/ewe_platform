@@ -23,7 +23,7 @@ type BoxError = Box<dyn Error + Send + Sync>;
 /// Timing for the display and accessibility services.
 #[derive(Clone, Copy, Debug)]
 pub struct LinuxInspectionTiming {
-    /// Maximum time for each display command. The default is three seconds.
+    /// Maximum time for each display command. The default is eight seconds.
     pub display_command: Duration,
     /// Maximum time for each accessibility request. The default is one second.
     pub accessibility_request: Duration,
@@ -34,7 +34,7 @@ pub struct LinuxInspectionTiming {
 impl Default for LinuxInspectionTiming {
     fn default() -> Self {
         Self {
-            display_command: Duration::from_secs(3),
+            display_command: Duration::from_secs(8),
             accessibility_request: Duration::from_secs(1),
             poll_interval: Duration::from_millis(50),
         }

@@ -11,10 +11,10 @@ use alloc::{
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
-    fill_spacer, horizontal_row, named_text, picker_button, sized_icon, with_class, DropdownMode,
-    PickerPresentation,
+    DropdownMode, PickerPresentation, fill_spacer, horizontal_row, named_text, picker_button,
+    sized_icon, with_class,
 };
-use crate::components::{overlays::Popover, CancelButton, TextInput};
+use crate::components::{CancelButton, TextInput, overlays::Popover};
 
 /// Asset paths for combobox trigger, search, and row icons.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -566,7 +566,8 @@ impl Combobox {
             return (0..self.options.len()).collect();
         }
         let query = query.to_lowercase();
-        let matches_label = |option: &ComboboxOption| option.label().to_lowercase().contains(&query);
+        let matches_label =
+            |option: &ComboboxOption| option.label().to_lowercase().contains(&query);
         if self.groups.is_empty() {
             return self
                 .options
@@ -617,7 +618,10 @@ impl Combobox {
     #[must_use]
     pub fn is_option_checked(&self, state: &ComboboxState, index: usize) -> bool {
         state.selected.contains(&index)
-            || self.options.get(index).is_some_and(ComboboxOption::is_pinned)
+            || self
+                .options
+                .get(index)
+                .is_some_and(ComboboxOption::is_pinned)
     }
 
     /// Select or toggle the option at `index` when allowed. Return true if the state changed.
@@ -695,7 +699,7 @@ impl Combobox {
         } else {
             "kit-combo-control"
         };
-        let mut attrs = vec![
+        let attrs = vec![
             ("id".into(), self.name.clone().into()),
             ("a11y_label".into(), self.label.clone()),
             (
@@ -708,9 +712,6 @@ impl Combobox {
             ),
             ("class".into(), root_class.into()),
         ];
-        if matches!(self.picker_presentation, PickerPresentation::Native) {
-            attrs.push(("presentation".into(), "native".into()));
-        }
         let mut control = Html::view_element("Combobox", attrs, false);
         control.children.push(trigger);
         if let Some(popup) = popup {
@@ -742,9 +743,7 @@ impl Combobox {
         }
         let open = state.open && self.enabled;
         let trigger_class = match (open, state.focus_trigger) {
-            (true, true) => {
-                "kit-combo-trigger kit-combo-trigger-open focus-on-update center-face"
-            }
+            (true, true) => "kit-combo-trigger kit-combo-trigger-open focus-on-update center-face",
             (true, false) => "kit-combo-trigger kit-combo-trigger-open center-face",
             (false, true) => "kit-combo-trigger focus-on-update center-face",
             (false, false) => "kit-combo-trigger center-face",

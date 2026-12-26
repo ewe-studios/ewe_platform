@@ -12,12 +12,12 @@ use alloc::{
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
+    Button,
     collections::text,
     navigation::{Separator, SeparatorAxis},
     overlays::{Popover, Tooltip},
     pickers::{DropdownMode, PickerPresentation},
     visuals::Icon,
-    Button,
 };
 
 /// Placement of check marks inside rich menu rows.
@@ -406,9 +406,7 @@ impl MenuCommand {
             "menu-submenu"
         } else if rich.is_some_and(|r| r.has(MenuCommandRich::LINK)) {
             "external-link"
-        } else if rich
-            .is_some_and(|r| matches!(r.detail, Some((_, MenuDetailLayout::Subtitle))))
-        {
+        } else if rich.is_some_and(|r| matches!(r.detail, Some((_, MenuDetailLayout::Subtitle)))) {
             "kit-menu-tall"
         } else {
             ""
@@ -897,8 +895,7 @@ impl Menu {
         let popup_id: Cow<'static, str> = opts
             .and_then(|o| o.popup_id.clone())
             .unwrap_or_else(|| format!("{}-entries", self.name).into());
-        let mut popover =
-            Popover::new(popup_id, self.label.clone()).with_utility_classes(classes);
+        let mut popover = Popover::new(popup_id, self.label.clone()).with_utility_classes(classes);
         if let Some(anchor) = opts
             .and_then(|o| o.popup_anchor.as_deref())
             .filter(|anchor| !anchor.is_empty())
@@ -950,21 +947,21 @@ impl Menu {
         };
 
         let mut popup = popover.render(body).expect("Open menu popover");
-        if opts.and_then(|o| o.scroll_id.as_ref()).is_none()
-            && !opts.is_some_and(|o| o.rich_items)
+        if opts.and_then(|o| o.scroll_id.as_ref()).is_none() && !opts.is_some_and(|o| o.rich_items)
         {
             if let Some(inner) = popup.children.pop() {
                 popup.children = inner.children;
             }
         }
         if include_hidden {
-            popup.attributes.push((
-                "hidden".into(),
-                if open { "false" } else { "true" }.into(),
-            ));
+            popup
+                .attributes
+                .push(("hidden".into(), if open { "false" } else { "true" }.into()));
         }
         if let Some(spacing) = opts.and_then(|o| o.popup_spacing.as_ref()) {
-            popup.attributes.push(("spacing".into(), spacing.clone().into()));
+            popup
+                .attributes
+                .push(("spacing".into(), spacing.clone().into()));
         }
         popup
     }
@@ -1119,10 +1116,11 @@ impl Menu {
         let available = self.enabled && !self.entries.is_empty();
         let expanded = open && available;
         let opts = self.options.as_deref();
-        let container_class: Cow<'static, str> = match opts.and_then(|o| o.container_classes.as_deref()) {
-            Some(extra) if !extra.is_empty() => format!("menu {extra}").into(),
-            _ => Cow::Borrowed("menu"),
-        };
+        let container_class: Cow<'static, str> =
+            match opts.and_then(|o| o.container_classes.as_deref()) {
+                Some(extra) if !extra.is_empty() => format!("menu {extra}").into(),
+                _ => Cow::Borrowed("menu"),
+            };
         let mut attributes = vec![
             ("id".into(), self.name.clone().into()),
             ("a11y_label".into(), self.label.clone()),
@@ -1132,9 +1130,7 @@ impl Menu {
             attributes.push(("spacing".into(), spacing.clone().into()));
         }
         let mut view = Html::view_element("Stack", attributes, false);
-        let selected = opts
-            .and_then(|o| o.trigger_selected)
-            .unwrap_or(expanded);
+        let selected = opts.and_then(|o| o.trigger_selected).unwrap_or(expanded);
         let trigger = self
             .trigger
             .clone()
@@ -1158,10 +1154,8 @@ impl Menu {
 
 fn menu_text(id: String, label: HtmlText, class: &'static str) -> Html {
     let mut node = text(label);
-    node.attributes.extend([
-        ("id".into(), id.into()),
-        ("class".into(), class.into()),
-    ]);
+    node.attributes
+        .extend([("id".into(), id.into()), ("class".into(), class.into())]);
     node
 }
 
@@ -1216,22 +1210,26 @@ fn build_native_menu(menu: &Menu) -> gpui::Menu {
 
     gpui::Menu::new(menu.label.to_string())
         .disabled(!menu.enabled || menu.entries.is_empty())
-        .items(menu.entries.iter().filter_map(|entry| match entry {
-            MenuEntry::Separator => Some(gpui::MenuItem::separator()),
-            MenuEntry::Label { .. } => None,
-            MenuEntry::Submenu(menu, _) => Some(gpui::MenuItem::submenu(build_native_menu(menu))),
-            MenuEntry::Command(command) => Some(
-                gpui::MenuItem::action(
-                    command.label.to_string(),
-                    NativeMenuCommand::new(
-                        command.name.to_string(),
-                        command.action.to_string(),
-                        command.value.to_string(),
-                    ),
-                )
-                .checked(command.checked.unwrap_or(false))
-                .disabled(!command.enabled),
-            ),
+        .items(menu.entries.iter().filter_map(|entry| {
+            match entry {
+                MenuEntry::Separator => Some(gpui::MenuItem::separator()),
+                MenuEntry::Label { .. } => None,
+                MenuEntry::Submenu(menu, _) => {
+                    Some(gpui::MenuItem::submenu(build_native_menu(menu)))
+                }
+                MenuEntry::Command(command) => Some(
+                    gpui::MenuItem::action(
+                        command.label.to_string(),
+                        NativeMenuCommand::new(
+                            command.name.to_string(),
+                            command.action.to_string(),
+                            command.value.to_string(),
+                        ),
+                    )
+                    .checked(command.checked.unwrap_or(false))
+                    .disabled(!command.enabled),
+                ),
+            }
         }))
 }
 
@@ -1358,9 +1356,6 @@ impl DropdownButton {
             ("axis".into(), "horizontal".into()),
             ("class".into(), class.into()),
         ];
-        if matches!(self.presentation, PickerPresentation::Native) {
-            attributes.push(("presentation".into(), "native".into()));
-        }
         if self.joined {
             attributes.push(("spacing".into(), "0".into()));
             attributes.push(("align".into(), "center".into()));
@@ -1543,11 +1538,12 @@ impl AppMenuBar {
             ],
             false,
         );
-        strip
-            .children
-            .extend(self.menus.iter().enumerate().map(|(index, menu)| {
-                menu.render_app_bar_menu(self.is_open(index), self.enabled)
-            }));
+        strip.children.extend(
+            self.menus
+                .iter()
+                .enumerate()
+                .map(|(index, menu)| menu.render_app_bar_menu(self.is_open(index), self.enabled)),
+        );
         let mut bar = Html::view_element(
             "Scroll",
             vec![
@@ -1562,11 +1558,7 @@ impl AppMenuBar {
     }
 
     fn can_open(&self, index: usize) -> bool {
-        self.enabled
-            && self
-                .menus
-                .get(index)
-                .is_some_and(Menu::is_available)
+        self.enabled && self.menus.get(index).is_some_and(Menu::is_available)
     }
 
     fn step(&mut self, forward: bool) -> Option<usize> {

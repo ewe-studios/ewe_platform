@@ -11,9 +11,9 @@ use core::num::NonZeroU32;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{sized_icon, DropdownMode, PickerPresentation};
+use super::{DropdownMode, PickerPresentation, sized_icon};
 use crate::components::{
-    button::button_content_layout, overlays::Popover, Button, CancelButton, Radio, TextInput,
+    Button, CancelButton, Radio, TextInput, button::button_content_layout, overlays::Popover,
 };
 
 /// Height scale for a select trigger button.
@@ -699,7 +699,6 @@ impl Select {
         }
         if matches!(self.presentation, PickerPresentation::Native) {
             props.push(("class".into(), "native-picker native-dropdown".into()));
-            props.push(("presentation".into(), "native".into()));
         }
         let mut control = Html::view_element("Select", props, false);
         control
@@ -710,11 +709,8 @@ impl Select {
         }
         if let Some(clear) = self.clear_button.as_ref().filter(|_| has_selection) {
             let clear_view = self.render_clear(clear, enabled);
-            let mut row = Html::view_element(
-                "Stack",
-                vec![("axis".into(), "horizontal".into())],
-                false,
-            );
+            let mut row =
+                Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
             row.children.extend([control, clear_view]);
             return row;
         }
@@ -738,8 +734,8 @@ impl Select {
         enabled: bool,
         has_selection: bool,
     ) -> Html {
-        let plain = (self.plain_trigger_when_selected && has_selection)
-            || self.trigger_icon.is_none();
+        let plain =
+            (self.plain_trigger_when_selected && has_selection) || self.trigger_icon.is_none();
         let button_title = if plain {
             self.formatted_title(selected)
         } else {
@@ -768,10 +764,12 @@ impl Select {
         let height = self.effective_height().to_string();
         let apply_dimensions = |node: &mut Html| {
             if let Some(width) = width {
-                node.attributes.push(("width".into(), width.to_string().into()));
+                node.attributes
+                    .push(("width".into(), width.to_string().into()));
             }
             if self.trigger_height.is_some() || self.trigger_width.is_some() {
-                node.attributes.push(("height".into(), height.clone().into()));
+                node.attributes
+                    .push(("height".into(), height.clone().into()));
             }
         };
 
@@ -812,7 +810,9 @@ impl Select {
         );
         face.children.extend([label_node, icon]);
 
-        let mut trigger_button = button.append_class("button-with-content-trigger").render(enabled);
+        let mut trigger_button = button
+            .append_class("button-with-content-trigger")
+            .render(enabled);
         apply_dimensions(&mut trigger_button);
         button_content_layout(trigger_button, face)
     }
@@ -834,7 +834,9 @@ impl Select {
             clear.icon.clone(),
             14,
         );
-        let mut button_node = command.append_class("button-with-content-trigger").render(enabled);
+        let mut button_node = command
+            .append_class("button-with-content-trigger")
+            .render(enabled);
         button_node
             .attributes
             .push(("height".into(), self.effective_height().to_string().into()));
@@ -952,8 +954,8 @@ impl Select {
             .filter(|option| option.label.as_ref().to_lowercase().contains(query))
             .map(|option| {
                 let name = format!("{}-{}", self.name, option.value);
-                let is_selected = selected
-                    .is_some_and(|value| option.value.as_ref().eq_ignore_ascii_case(value));
+                let is_selected =
+                    selected.is_some_and(|value| option.value.as_ref().eq_ignore_ascii_case(value));
                 let mut radio = Radio::new(
                     name,
                     option.label.clone(),
@@ -962,7 +964,9 @@ impl Select {
                 )
                 .render(is_selected, option.enabled);
                 if let Some(width) = self.option_width {
-                    radio.attributes.push(("width".into(), width.to_string().into()));
+                    radio
+                        .attributes
+                        .push(("width".into(), width.to_string().into()));
                 }
                 radio
             })

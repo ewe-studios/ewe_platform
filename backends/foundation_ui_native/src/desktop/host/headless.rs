@@ -381,6 +381,9 @@ impl HeadlessDesktop {
             surface.carousel_tracks.settings = launch.carousel;
             surface.external_links = launch.external_links.clone();
             surface.exports = launch.exports.clone();
+            if let Some(backend) = launch.native_picker_backend.clone() {
+                surface.native_picker_backend = backend;
+            }
         });
         if launch.reduce_motion {
             host.set_reduce_motion(true);
@@ -561,6 +564,27 @@ impl HeadlessDesktop {
     #[must_use]
     pub fn surface_error(&self) -> Option<String> {
         self.0.read(|surface, _| surface.error.clone())
+    }
+
+    /// Override the native picker backend on the simulated desktop surface.
+    pub fn set_native_picker_backend(
+        &mut self,
+        backend: Arc<dyn super::native_picker::NativePickerBackend>,
+    ) {
+        self.0.update(|surface, _, _| {
+            surface.native_picker_backend = backend;
+            surface.active_native_popup = None;
+            surface.native_popup_declined.clear();
+            surface.native_popup_closing.clear();
+        });
+        self.0.draw();
+    }
+
+    /// Return the anchor name currently owned by a native picker backend, if any.
+    #[must_use]
+    pub fn active_native_popup(&self) -> Option<String> {
+        self.0
+            .read(|surface, _| surface.active_native_popup.clone())
     }
 
     /// Install an application key binding on the simulated desktop platform.

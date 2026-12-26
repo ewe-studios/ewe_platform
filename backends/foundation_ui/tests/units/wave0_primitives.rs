@@ -1,18 +1,20 @@
 //! Unit tests for Wave 0 headless primitives, overlay `Panel`, dual dropdown modes, and composition.
 
 use foundation_ui::components::{
+    Button, SegmentedControl, SubmitButton, Tab, TabBar, TextInput, Toolbar, ToolbarCombobox,
+    ToolbarOption, ToolbarSearch, ToolbarSelect,
     fields::{
         CalendarDate, ColorPicker, DatePicker, DatePickerDropdownLabels, RgbColor, TimeFieldLabels,
     },
     menus::{DropdownButton, InBuiltDropdown, Menu, MenuCommand, MenuEntry, NativeDropdown},
     navigation::{Collapsible, NavigationTitle},
-    overlays::{CloseReason, Panel, Popover, ProgressRing, Sheet, SheetEdge, Shimmer, ShimmerVariant},
+    overlays::{
+        CloseReason, Panel, Popover, ProgressRing, Sheet, SheetEdge, Shimmer, ShimmerVariant,
+    },
     pickers::{
         Combobox, ComboboxOption, ComboboxState, DropdownMode, PickerPresentation, Select,
         SelectActions, SelectOption, SelectState,
     },
-    Button, SegmentedControl, SubmitButton, Tab, TabBar, TextInput, Toolbar, ToolbarCombobox,
-    ToolbarOption, ToolbarSearch, ToolbarSelect,
 };
 use foundation_ui_traits::Html;
 
@@ -31,9 +33,7 @@ fn find_by_id<'a>(node: &'a Html, id: &str) -> Option<&'a Html> {
 }
 
 fn text_content(node: &Html) -> Option<&str> {
-    node.children
-        .iter()
-        .find_map(|child| child.text.as_deref())
+    node.children.iter().find_map(|child| child.text.as_deref())
 }
 
 #[test]
@@ -100,9 +100,11 @@ fn panel_supports_sizing_dismissal_focus_and_motion_and_composes_in_popover_and_
     let sheet_node = sheet.render(Html::new()).expect("Open sheet");
     assert_eq!(attr(&sheet_node, "width"), Some("420"));
     assert_eq!(attr(&sheet_node, "max_width"), Some("90%"));
-    assert!(attr(&sheet_node, "class")
-        .expect("Sheet class")
-        .contains("sheet-slide"));
+    assert!(
+        attr(&sheet_node, "class")
+            .expect("Sheet class")
+            .contains("sheet-slide")
+    );
     assert!(!sheet.close(CloseReason::Escape));
     assert!(sheet.close(CloseReason::Backdrop));
 }
@@ -137,7 +139,13 @@ fn dual_built_in_and_native_dropdown_and_picker_modes_emit_semantic_markers() {
         "dd-menu",
         "More",
         trigger,
-        vec![MenuEntry::checkbox("dd-check", "Auto", "host:auto", "auto", true)],
+        vec![MenuEntry::checkbox(
+            "dd-check",
+            "Auto",
+            "host:auto",
+            "auto",
+            true,
+        )],
     );
 
     let built_in: InBuiltDropdown =
@@ -145,17 +153,21 @@ fn dual_built_in_and_native_dropdown_and_picker_modes_emit_semantic_markers() {
     assert_eq!(built_in.presentation(), PickerPresentation::BuiltIn);
     let built_in_node = built_in.render(false);
     assert_eq!(attr(&built_in_node, "presentation"), None);
-    assert!(!attr(&built_in_node, "class")
-        .expect("Class")
-        .contains("native-dropdown"));
+    assert!(
+        !attr(&built_in_node, "class")
+            .expect("Class")
+            .contains("native-dropdown")
+    );
 
     let native: NativeDropdown = DropdownButton::native("dd-native", primary, menu);
     assert_eq!(native.presentation(), DropdownMode::Native);
     let native_node = native.render(false);
-    assert_eq!(attr(&native_node, "presentation"), Some("native"));
-    assert!(attr(&native_node, "class")
-        .expect("Class")
-        .contains("native-dropdown"));
+    assert_eq!(attr(&native_node, "presentation"), None);
+    assert!(
+        attr(&native_node, "class")
+            .expect("Class")
+            .contains("native-dropdown")
+    );
 
     let select = Select::new(
         "country",
@@ -167,14 +179,16 @@ fn dual_built_in_and_native_dropdown_and_picker_modes_emit_semantic_markers() {
     let mut select_state = SelectState::new();
     select_state.open();
     let select_node = select.render(&select_state, true);
-    assert_eq!(attr(&select_node, "presentation"), Some("native"));
+    assert_eq!(attr(&select_node, "presentation"), None);
     let select_class = attr(&select_node, "class").expect("Select class");
     assert!(select_class.contains("native-picker"));
     assert!(select_class.contains("native-dropdown"));
     let select_popup = find_by_id(&select_node, "country-menu").expect("Select popup");
-    assert!(attr(select_popup, "class")
-        .expect("Popup class")
-        .contains("popup-dropdown"));
+    assert!(
+        attr(select_popup, "class")
+            .expect("Popup class")
+            .contains("popup-dropdown")
+    );
 
     let combobox = Combobox::new(
         "framework",
@@ -185,11 +199,14 @@ fn dual_built_in_and_native_dropdown_and_picker_modes_emit_semantic_markers() {
     )
     .with_mode(DropdownMode::Native);
     let combo_node = combobox.render(&ComboboxState::new());
-    assert_eq!(attr(&combo_node, "presentation"), Some("native"));
-    assert!(attr(&combo_node, "class")
-        .expect("Combo class")
-        .contains("native-picker"));
+    assert_eq!(attr(&combo_node, "presentation"), None);
+    let combo_class = attr(&combo_node, "class").expect("Combo class");
+    assert!(combo_class.contains("native-picker"));
+    assert!(combo_class.contains("native-dropdown"));
+}
 
+#[test]
+fn native_date_and_color_picker_modes_emit_semantic_markers() {
     let date_picker = DatePicker::date("due", "Due date", "host:due")
         .with_presentation(PickerPresentation::Native);
     let today = CalendarDate::new(2026, 12, 25).expect("Valid date");
@@ -214,33 +231,41 @@ fn dual_built_in_and_native_dropdown_and_picker_modes_emit_semantic_markers() {
         rtl: false,
     };
     let dp_node = date_picker.render_dropdown(&dp_labels, today);
-    assert_eq!(attr(&dp_node, "presentation"), Some("native"));
-    assert!(attr(&dp_node, "class")
-        .expect("DatePicker class")
-        .contains("native-picker"));
+    assert_eq!(attr(&dp_node, "presentation"), None);
+    assert!(
+        attr(&dp_node, "class")
+            .expect("DatePicker class")
+            .contains("native-picker")
+    );
 
     let color_picker = ColorPicker::new("accent", "Accent", RgbColor::new(0x0025_63eb), "host:c")
         .with_presentation(PickerPresentation::Native);
     let cp_node = color_picker.render([("blue", "Blue", RgbColor::new(0x0025_63eb))]);
-    assert_eq!(attr(&cp_node, "presentation"), Some("native"));
-    assert!(attr(&cp_node, "class")
-        .expect("ColorPicker class")
-        .contains("native-picker"));
+    assert_eq!(attr(&cp_node, "presentation"), None);
+    assert!(
+        attr(&cp_node, "class")
+            .expect("ColorPicker class")
+            .contains("native-picker")
+    );
 }
 
 #[test]
 fn shimmer_variant_and_collapsible_motion_classes_render() {
     let default_shimmer = Shimmer::new("load-default", "Loading").render();
-    assert!(!attr(&default_shimmer, "class")
-        .expect("Shimmer class")
-        .contains("shimmer-gradient"));
+    assert!(
+        !attr(&default_shimmer, "class")
+            .expect("Shimmer class")
+            .contains("shimmer-gradient")
+    );
 
     let gradient_shimmer = Shimmer::new("load-gradient", "Loading")
         .with_variant(ShimmerVariant::ClassicGradient)
         .render();
-    assert!(attr(&gradient_shimmer, "class")
-        .expect("Gradient class")
-        .contains("shimmer-gradient"));
+    assert!(
+        attr(&gradient_shimmer, "class")
+            .expect("Gradient class")
+            .contains("shimmer-gradient")
+    );
 
     let disclosure = Collapsible::new(
         "details",
@@ -317,7 +342,11 @@ fn new_builders_and_composed_menu_and_toolbar_primitives_render() {
     assert!(popup_class.contains("popover"));
     assert!(popup_class.contains("menu-entries"));
     let grid = find_by_id(&popup, "item-grid").expect("Checkbox item");
-    assert!(attr(grid, "class").expect("Class").contains("menu-checkbox"));
+    assert!(
+        attr(grid, "class")
+            .expect("Class")
+            .contains("menu-checkbox")
+    );
     assert_eq!(attr(grid, "checked"), Some("true"));
     let board = find_by_id(&popup, "item-board").expect("Radio item");
     assert!(attr(board, "class").expect("Class").contains("menu-radio"));
@@ -349,9 +378,11 @@ fn new_builders_and_composed_menu_and_toolbar_primitives_render() {
     let sep = find_by_id(&toolbar, "tb-sep").expect("Toolbar separator");
     assert!(attr(sep, "class").expect("Sep class").contains("separator"));
     let tb_select_menu = find_by_id(&toolbar, "tb-select-menu").expect("Toolbar select menu");
-    assert!(attr(tb_select_menu, "class")
-        .expect("Menu class")
-        .contains("popover"));
+    assert!(
+        attr(tb_select_menu, "class")
+            .expect("Menu class")
+            .contains("popover")
+    );
     let tb_combo_query = find_by_id(&toolbar, "tb-combo-query").expect("Toolbar combo query");
     assert_eq!(tb_combo_query.tag, Some("SearchInput".into()));
     assert_eq!(attr(tb_combo_query, "enabled"), Some("true"));

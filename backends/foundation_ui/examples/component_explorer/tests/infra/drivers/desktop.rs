@@ -130,17 +130,45 @@ impl DesktopDriver {
             #[cfg(not(target_os = "linux"))]
             let button = name.to_owned();
             let window = self.search_target(name, &button).await;
-            self.observe(WindowRequest {
-                window: Some(window),
-                steps: vec![press(&button)],
-                required: vec![
-                    selector("panel-description", ElementRole::Text),
-                    selector("panel-back", ElementRole::Button),
-                ],
-                timeout_millis: 20_000,
-                ..WindowRequest::default()
-            })
-            .await
+            let required = vec![
+                selector("panel-description", ElementRole::Text),
+                selector("panel-back", ElementRole::Button),
+            ];
+            let application = self.application.as_mut().expect("Launch Explorer first");
+            let mut last_error = None;
+            // Retry the press in short slices so a click dropped during a pending frame recovers.
+            for attempt in 0..5 {
+                if attempt > 0 {
+                    if let Ok(observation) = application
+                        .observe(WindowRequest {
+                            window: Some(window),
+                            required: required.clone(),
+                            timeout_millis: 500,
+                            ..WindowRequest::default()
+                        })
+                        .await
+                    {
+                        return observation;
+                    }
+                }
+                match application
+                    .observe(WindowRequest {
+                        window: Some(window),
+                        steps: vec![press(&button)],
+                        required: required.clone(),
+                        timeout_millis: 4_000,
+                        ..WindowRequest::default()
+                    })
+                    .await
+                {
+                    Ok(observation) => return observation,
+                    Err(error) => last_error = Some(error),
+                }
+            }
+            panic!(
+                "Observe the Explorer window: {}",
+                last_error.expect("Record the last observation error")
+            );
         })
     }
 
@@ -177,9 +205,20 @@ impl DesktopDriver {
                 ..WindowRequest::default()
             })
             .await;
+        let absent = if button.starts_with("gallery-side-") {
+            let other = if name == "Accordion" {
+                "gallery-side-Alert"
+            } else {
+                "gallery-side-Accordion"
+            };
+            vec![selector(other, ElementRole::Button)]
+        } else {
+            Vec::new()
+        };
         self.observe_until(
             WindowRequest {
                 required: vec![field, selector(button, ElementRole::Button)],
+                absent,
                 timeout_millis: 20_000,
                 ..WindowRequest::default()
             },

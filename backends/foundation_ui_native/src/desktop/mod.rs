@@ -9,6 +9,8 @@ mod carousel;
 mod host;
 mod keyboard;
 mod modal;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub mod native_picker;
 mod responsive_tabs;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod stream;
@@ -44,6 +46,15 @@ pub use host::HeadlessDesktop;
 
 #[cfg(all(feature = "desktop-headless-tests", target_os = "macos"))]
 pub use host::{VisualAppearance, VisualDesktop, VisualDesktopOptions};
+
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub use native_picker::{
+    FallbackNativePickerBackend, NATIVE_DROPDOWN_CLASS, NATIVE_PICKER_CLASS, NativeMenuRequest,
+    NativePickerBackend, NativePickerOutcome,
+};
+
+#[cfg(target_os = "macos")]
+pub use native_picker::AppKitNativePickerBackend;
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use stream::DesktopStreams;

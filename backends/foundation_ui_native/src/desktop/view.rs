@@ -16,12 +16,12 @@ use foundation_ui::{
 };
 use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
-    drawing::{unpack_drawing, Drawing},
-    vocab,
-    writer::columnar_rows,
     Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT, MobileOperation, NodeKind,
     Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT, SelectorKind, SetPropT,
     SetTextT, TargetSelector, UiOperation, UiOperationT, WebOperation, WireLimits,
+    drawing::{Drawing, unpack_drawing},
+    vocab,
+    writer::columnar_rows,
 };
 
 /// The validated root of a Foundation desktop view.
@@ -271,6 +271,67 @@ impl DesktopView {
         let mut menus = Vec::new();
         collect_app_bar_menus(bar, &mut menus);
         Some(menus)
+    }
+
+    /// Project a visible `native-dropdown` popup into a native menu request.
+    ///
+    /// Returns `None` when the enclosing control does not carry `native-dropdown`,
+    /// when the popup contains a search text field, or when no menu items exist.
+    #[must_use]
+    pub fn native_dropdown_request(
+        &self,
+        popup_id: u32,
+    ) -> Option<super::native_picker::NativeMenuRequest> {
+        let path = find_path(&self.0, &Selector::Node(popup_id))?;
+        let mut current = &self.0;
+        let mut has_native_dropdown =
+            has_token(current, super::native_picker::NATIVE_DROPDOWN_CLASS);
+        for &index in &path {
+            if current.is_hidden() {
+                return None;
+            }
+            current = &current.children[index];
+            if has_token(current, super::native_picker::NATIVE_DROPDOWN_CLASS) {
+                has_native_dropdown = true;
+            }
+        }
+        let popup = current;
+        if popup.is_hidden() || !has_native_dropdown {
+            return None;
+        }
+        if has_token(popup, "menu-branch") || has_token(popup, "app-menu-subpopup") {
+            return None;
+        }
+        let anchor = popup.popup_anchor()?.to_owned();
+        if contains_text_field(popup) {
+            return None;
+        }
+
+        let mut items = Vec::new();
+        if has_token(popup, "menu-entries") || contains_menu_item(popup) {
+            collect_dropdown_menu_entries(popup, &mut items);
+        } else {
+            collect_dropdown_option_items(popup, &mut items);
+        }
+        if items.is_empty() {
+            return None;
+        }
+
+        let dismiss_action = find_cancel_action(popup).or_else(|| {
+            find_path(&self.0, &Selector::Named(anchor.clone())).and_then(|anchor_path| {
+                let node = anchor_path
+                    .iter()
+                    .fold(&self.0, |n, &index| &n.children[index]);
+                node.tap_action().map(|(action, _)| action.to_owned())
+            })
+        });
+
+        Some(super::native_picker::NativeMenuRequest {
+            anchor,
+            origin: (0.0, 0.0),
+            items,
+            dismiss_action,
+        })
     }
 
     /// Resolve a keyboard shortcut token (such as `"primary-o"`) from the mounted `AppMenuBar`.
@@ -1256,14 +1317,20 @@ impl DesktopNode {
         let jump = classes.split_ascii_whitespace().find_map(|class| {
             if let Some(rest) = class.strip_prefix(VIRTUAL_CENTER_CLASS) {
                 let (row, generation) = rest.split_once('-')?;
-                return Some(VirtualJump::Center(row.parse().ok()?, generation.parse().ok()?));
+                return Some(VirtualJump::Center(
+                    row.parse().ok()?,
+                    generation.parse().ok()?,
+                ));
             }
             if let Some(rest) = class.strip_prefix(VIRTUAL_BOTTOM_CLASS) {
                 return Some(VirtualJump::Bottom(rest.parse().ok()?));
             }
             if let Some(rest) = class.strip_prefix(VIRTUAL_JUMP_CLASS) {
                 if let Some((row, generation)) = rest.split_once('-') {
-                    return Some(VirtualJump::Row(row.parse().ok()?, generation.parse().ok()?));
+                    return Some(VirtualJump::Row(
+                        row.parse().ok()?,
+                        generation.parse().ok()?,
+                    ));
                 }
                 return Some(VirtualJump::Legacy(rest.parse().ok()?));
             }
@@ -1630,10 +1697,7 @@ fn project_menu_entry(node: &DesktopNode) -> Option<gpui::MenuItem> {
         let name = node.name().unwrap_or_default().to_owned();
         let (reference, value) = match node.tap_action() {
             Some((action, input)) => (action.to_owned(), input.value),
-            None => (
-                String::new(),
-                node.value().unwrap_or_default().to_owned(),
-            ),
+            None => (String::new(), node.value().unwrap_or_default().to_owned()),
         };
         return Some(
             gpui::MenuItem::action(label, NativeMenuCommand::new(name, reference, value))
@@ -1644,10 +1708,7 @@ fn project_menu_entry(node: &DesktopNode) -> Option<gpui::MenuItem> {
     None
 }
 
-fn find_enabled_shortcut<'a>(
-    node: &'a DesktopNode,
-    class: &str,
-) -> Option<(&'a str, EventInput)> {
+fn find_enabled_shortcut<'a>(node: &'a DesktopNode, class: &str) -> Option<(&'a str, EventInput)> {
     if has_token(node, "menu-item") && has_token(node, class) {
         if let Some(action) = node.tap_action() {
             return Some(action);
@@ -1656,4 +1717,123 @@ fn find_enabled_shortcut<'a>(
     node.children()
         .iter()
         .find_map(|child| find_enabled_shortcut(child, class))
+}
+
+fn contains_text_field(node: &DesktopNode) -> bool {
+    if node.is_hidden() {
+        return false;
+    }
+    if node.is_text_field() {
+        return true;
+    }
+    node.children().iter().any(contains_text_field)
+}
+
+fn contains_menu_item(node: &DesktopNode) -> bool {
+    if node.is_hidden() {
+        return false;
+    }
+    if has_token(node, "menu-item") {
+        return true;
+    }
+    node.children().iter().any(contains_menu_item)
+}
+
+fn collect_dropdown_menu_entries(node: &DesktopNode, out: &mut Vec<gpui::MenuItem>) {
+    for child in node.children() {
+        if child.is_hidden() {
+            continue;
+        }
+        if has_token(child, "menu-separator") || has_token(child, "kit-menu-rule") {
+            out.push(gpui::MenuItem::separator());
+            continue;
+        }
+        if let Some(item) = project_menu_entry(child) {
+            out.push(item);
+            continue;
+        }
+        collect_dropdown_menu_entries(child, out);
+    }
+}
+
+fn collect_dropdown_option_items(node: &DesktopNode, out: &mut Vec<gpui::MenuItem>) {
+    for child in node.children() {
+        if child.is_hidden() || child.kind() == NodeKind::CANCEL_BUTTON {
+            continue;
+        }
+        if has_token(child, "menu-separator") || has_token(child, "kit-menu-rule") {
+            out.push(gpui::MenuItem::separator());
+            continue;
+        }
+        if child.kind() == NodeKind::RADIO {
+            let label = child
+                .text()
+                .or_else(|| child.label())
+                .map(str::to_owned)
+                .or_else(|| collect_visible_text(child))
+                .unwrap_or_default();
+            let name = child.name().unwrap_or_default().to_owned();
+            let checked = child.is_checked() || child.tab_selected().unwrap_or(false);
+            let (reference, value) = match child.tap_action() {
+                Some((action, input)) => (action.to_owned(), input.value),
+                None => (
+                    child.tap.clone().unwrap_or_default(),
+                    child.value().unwrap_or_default().to_owned(),
+                ),
+            };
+            out.push(
+                gpui::MenuItem::action(label, NativeMenuCommand::new(name, reference, value))
+                    .checked(checked)
+                    .disabled(!child.is_enabled()),
+            );
+            continue;
+        }
+        if child.kind() == NodeKind::BUTTON {
+            if let Some((action, input)) = child.tap_action() {
+                let label = child
+                    .text()
+                    .or_else(|| child.label())
+                    .map(str::to_owned)
+                    .or_else(|| collect_visible_text(child))
+                    .unwrap_or_default();
+                let name = child.name().unwrap_or_default().to_owned();
+                let checked = child.tab_selected().unwrap_or(false) || child.is_checked();
+                out.push(
+                    gpui::MenuItem::action(
+                        label,
+                        NativeMenuCommand::new(name, action.to_owned(), input.value),
+                    )
+                    .checked(checked)
+                    .disabled(!child.is_enabled()),
+                );
+                continue;
+            }
+        }
+        collect_dropdown_option_items(child, out);
+    }
+}
+
+fn collect_visible_text(node: &DesktopNode) -> Option<String> {
+    if node.is_hidden() {
+        return None;
+    }
+    if let Some(text) = node.text().filter(|text| !text.is_empty()) {
+        return Some(text.to_owned());
+    }
+    for child in node.children() {
+        if let Some(text) = collect_visible_text(child) {
+            return Some(text);
+        }
+    }
+    None
+}
+
+fn find_cancel_action(node: &DesktopNode) -> Option<String> {
+    if node.is_hidden() {
+        return None;
+    }
+    if node.kind() == NodeKind::CANCEL_BUTTON {
+        return node.tap_action().map(|(action, _)| action.to_owned());
+    }
+    node.children().iter().find_map(find_cancel_action)
 }

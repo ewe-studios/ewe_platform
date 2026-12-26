@@ -107,10 +107,29 @@ async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
 }
 
 #[cfg(target_os = "linux")]
-const SCROLL_STEP_NOTCHES: i16 = 6;
+const SCROLL_STEP_NOTCHES: i16 = 4;
 
 #[cfg(target_os = "linux")]
-const MAX_SCROLL_BANDS: usize = 6;
+const MAX_SCROLL_BANDS: usize = 12;
+
+#[cfg(target_os = "linux")]
+const REQUIRED_BAND_KEYS: &[&str] = &[
+    "default-heading",
+    "workspace-message",
+    "variants-heading",
+    "recovery-message",
+    "payment-message",
+    "banner-heading",
+    "update-message",
+    "disconnected-message",
+    "custom-heading",
+    "overlap-message",
+];
+
+#[cfg(target_os = "linux")]
+fn has_all_bands(page: &Page) -> bool {
+    REQUIRED_BAND_KEYS.iter().all(|key| page.contains_key(*key))
+}
 
 #[cfg(target_os = "linux")]
 fn scroll_anchor(band: &Page, fallback: &str) -> String {
@@ -148,13 +167,14 @@ fn scroll_to_variants() -> Vec<WindowStep> {
 #[cfg(target_os = "linux")]
 async fn read_bands(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
     let mut page = snapshot(driver, target, vec![], vec![]).await;
-    if target == Some("size") || page.contains_key("overlap-message") {
+    if target == Some("size") || has_all_bands(&page) {
         return page;
     }
     let top_size_y = page["size"].y;
     let mut previous_size_y = top_size_y;
     let mut anchor = scroll_anchor(&page, "alert-recovery-icon");
     let mut scrolled_notches: i16 = 0;
+    let mut stalled_bands: usize = 0;
     for _ in 0..MAX_SCROLL_BANDS {
         let band = snapshot(
             driver,
@@ -171,10 +191,18 @@ async fn read_bands(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
             item.y += offset;
             page.entry(id).or_insert(item);
         }
-        if page.contains_key("overlap-message") || (band_size_y - previous_size_y).abs() <= 1. {
+        if has_all_bands(&page) {
             break;
         }
-        previous_size_y = band_size_y;
+        if (band_size_y - previous_size_y).abs() <= 1. {
+            stalled_bands += 1;
+            if stalled_bands >= 2 {
+                break;
+            }
+        } else {
+            stalled_bands = 0;
+            previous_size_y = band_size_y;
+        }
     }
     if scrolled_notches > 0 {
         let restored = snapshot(
@@ -199,6 +227,7 @@ async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
         let top_size_y = band["size"].y;
         let mut previous_size_y = top_size_y;
         let mut scrolled_notches: i16 = 0;
+        let mut stalled_bands: usize = 0;
         for _ in 0..MAX_SCROLL_BANDS {
             if band.contains_key("reporting-dismiss") {
                 break;
@@ -214,9 +243,14 @@ async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
             scrolled_notches += SCROLL_STEP_NOTCHES;
             let band_size_y = band["size"].y;
             if (band_size_y - previous_size_y).abs() <= 1. {
-                break;
+                stalled_bands += 1;
+                if stalled_bands >= 2 {
+                    break;
+                }
+            } else {
+                stalled_bands = 0;
+                previous_size_y = band_size_y;
             }
-            previous_size_y = band_size_y;
         }
         let dismissed = snapshot(driver, target, vec![], vec![]).await;
         if scrolled_notches > 0 {

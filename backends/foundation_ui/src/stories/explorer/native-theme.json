@@ -10476,6 +10476,48 @@
       "#0D0D0D"
     ]
   },
+  "chart-card": {
+    "min-width": [
+      "0",
+      "0"
+    ],
+    "flex-basis": [
+      "280",
+      "280"
+    ],
+    "flex-grow": [
+      "1",
+      "1"
+    ],
+    "height": [
+      "400",
+      "400"
+    ],
+    "min-height": [
+      "400",
+      "400"
+    ],
+    "padding": [
+      "16",
+      "16"
+    ],
+    "border-width": [
+      "1",
+      "1"
+    ],
+    "border-radius": [
+      "8",
+      "8"
+    ],
+    "border-color": [
+      "#E5E5E5",
+      "#222222"
+    ],
+    "background": [
+      "#FFFFFF",
+      "#0D0D0D"
+    ]
+  },
   "cash-value": {
     "font-size": [
       "10",
@@ -12800,6 +12842,20 @@
       "6"
     ]
   },
+  "date-picker-actions": {
+    "grid-columns": [
+      "2",
+      "2"
+    ],
+    "grid-columns-medium": [
+      "4",
+      "4"
+    ],
+    "gap": [
+      "6",
+      "6"
+    ]
+  },
   "explorer-date-picker-plain": {
     "background": [
       "#eef2f8",
@@ -12903,6 +12959,28 @@
     ]
   },
   "explorer-calendar-layout": {
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ],
+    "grid-columns": [
+      "1",
+      "1"
+    ],
+    "grid-columns-medium": [
+      "2",
+      "2"
+    ],
+    "gap": [
+      "16",
+      "16"
+    ]
+  },
+  "calendar-layout": {
     "fill-width": [
       "true",
       "true"
@@ -13532,6 +13610,16 @@
       "4"
     ]
   },
+  "calendar-picker-months": {
+    "grid-columns": [
+      "3",
+      "3"
+    ],
+    "gap": [
+      "4",
+      "4"
+    ]
+  },
   "explorer-calendar-picker-years": {
     "grid-columns": [
       "5",
@@ -13542,7 +13630,27 @@
       "4"
     ]
   },
+  "calendar-picker-years": {
+    "grid-columns": [
+      "5",
+      "5"
+    ],
+    "gap": [
+      "4",
+      "4"
+    ]
+  },
   "explorer-calendar-compact": {
+    "width": [
+      "248",
+      "248"
+    ],
+    "min-width": [
+      "248",
+      "248"
+    ]
+  },
+  "calendar-compact": {
     "width": [
       "248",
       "248"
@@ -13603,6 +13711,24 @@
     ]
   },
   "explorer-calendar-example-month": {
+    "width": [
+      "248",
+      "248"
+    ],
+    "min-width": [
+      "248",
+      "248"
+    ],
+    "padding": [
+      "12",
+      "12"
+    ],
+    "gap": [
+      "8",
+      "8"
+    ]
+  },
+  "calendar-example-month": {
     "width": [
       "248",
       "248"
@@ -13690,7 +13816,47 @@
       "0"
     ]
   },
+  "calendar-preview-layout": {
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ]
+  },
   "explorer-calendar-month": {
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ],
+    "padding": [
+      "12",
+      "12"
+    ],
+    "gap": [
+      "9",
+      "9"
+    ],
+    "border-radius": [
+      "14",
+      "14"
+    ],
+    "border-width": [
+      "1",
+      "1"
+    ],
+    "border-color": [
+      "#e0e4ec",
+      "#27272A"
+    ]
+  },
+  "calendar-month": {
     "fill-width": [
       "true",
       "true"
@@ -13734,7 +13900,35 @@
       "5"
     ]
   },
+  "calendar-preview-month": {
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ],
+    "gap": [
+      "5",
+      "5"
+    ]
+  },
   "explorer-calendar-month-title": {
+    "font-size": [
+      "16",
+      "16"
+    ],
+    "font-weight": [
+      "650",
+      "650"
+    ],
+    "color": [
+      "#17243c",
+      "#f6f8fc"
+    ]
+  },
+  "calendar-month-title": {
     "font-size": [
       "16",
       "16"
@@ -13766,7 +13960,35 @@
       "0"
     ]
   },
+  "calendar-grid": {
+    "grid-columns": [
+      "7",
+      "7"
+    ],
+    "gap": [
+      "4",
+      "4"
+    ],
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ]
+  },
   "explorer-calendar-weekday": {
+    "font-size": [
+      "11",
+      "11"
+    ],
+    "color": [
+      "#495975",
+      "#c6d0e4"
+    ]
+  },
+  "calendar-weekday": {
     "font-size": [
       "11",
       "11"
@@ -13818,7 +14040,59 @@
       "#f6f8fc"
     ]
   },
+  "calendar-day-cell": {
+    "min-height": [
+      "32",
+      "32"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ],
+    "padding-horizontal": [
+      "4",
+      "4"
+    ],
+    "padding-vertical": [
+      "3",
+      "3"
+    ],
+    "border-radius": [
+      "8",
+      "8"
+    ],
+    "border-width": [
+      "1",
+      "1"
+    ],
+    "border-color": [
+      "#dce3f0",
+      "#3F3F46"
+    ],
+    "justify-content": [
+      "center",
+      "center"
+    ],
+    "background": [
+      "#ffffff",
+      "#27272A"
+    ],
+    "color": [
+      "#17243c",
+      "#f6f8fc"
+    ]
+  },
   "explorer-calendar-day-selected": {
+    "background": [
+      "#2457c5",
+      "#9ab6ff"
+    ],
+    "color": [
+      "#ffffff",
+      "#142142"
+    ]
+  },
+  "calendar-day-selected": {
     "background": [
       "#2457c5",
       "#9ab6ff"

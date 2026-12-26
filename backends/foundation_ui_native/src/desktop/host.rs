@@ -67,7 +67,7 @@ mod viewport;
 
 use super::{
     DesktopCarouselKey, DesktopControlKey, DesktopDirection, DesktopError, DesktopModalFocus,
-    DesktopNode, DesktopPickerFocus, DesktopStreams, DesktopUpdate, DesktopView,
+    DesktopNode, DesktopPickerFocus, DesktopStreams, DesktopUpdate, DesktopView, native_picker,
     responsive_tabs::ResponsiveTabs, stream::stream_error, style, system_notifications,
     verify_reply_frame, view::set_live_region_accessibility,
 };
@@ -106,6 +106,7 @@ pub struct LaunchAssets {
     external_links: ExternalLinks,
     exports: Exports,
     system_notifications: Option<Arc<dyn system_notifications::SystemNotificationBackend>>,
+    native_picker_backend: Option<Arc<dyn native_picker::NativePickerBackend>>,
     system_menus: Option<Vec<gpui::Menu>>,
     reduce_motion: bool,
     carousel: carousel_track::Settings,
@@ -139,6 +140,7 @@ impl LaunchAssets {
             external_links: BTreeMap::new(),
             exports: BTreeMap::new(),
             system_notifications: None,
+            native_picker_backend: None,
             system_menus: None,
             reduce_motion: false,
             carousel: carousel_track::Settings::default(),
@@ -217,6 +219,16 @@ impl LaunchAssets {
         backend: Arc<dyn system_notifications::SystemNotificationBackend>,
     ) -> Self {
         self.system_notifications = Some(backend);
+        self
+    }
+
+    /// Override the native operating system picker backend used by this desktop host.
+    #[must_use]
+    pub fn with_native_picker_backend(
+        mut self,
+        backend: Arc<dyn native_picker::NativePickerBackend>,
+    ) -> Self {
+        self.native_picker_backend = Some(backend);
         self
     }
 
@@ -664,6 +676,12 @@ where
                                         system_notifications::SystemNotificationController::platform_default(),
                                     ));
                                 }
+                                if let Some(backend) = launch.native_picker_backend.clone() {
+                                    surface.native_picker_backend = backend;
+                                } else if activate {
+                                    surface.native_picker_backend =
+                                        native_picker::platform_default_backend();
+                                }
                                 surface.open_link =
                                     Some(Rc::new(|address, app| app.open_url(address)));
                                 surface.local_pushes = local_core.and_then(|core| {
@@ -791,6 +809,10 @@ struct Surface {
     toast_stacks: std::cell::RefCell<Vec<AnyElement>>,
     toast_state: toast_stack::State,
     system_notifications: Arc<std::sync::Mutex<system_notifications::SystemNotificationController>>,
+    native_picker_backend: Arc<dyn native_picker::NativePickerBackend>,
+    active_native_popup: Option<String>,
+    native_popup_declined: BTreeSet<String>,
+    native_popup_closing: BTreeSet<String>,
     overlay_input: overlay_input::State,
     app_menu_bar: app_menu_bar::State,
     context_origin: Option<menu_input::Origin>,
@@ -916,6 +938,10 @@ impl Surface {
             system_notifications: Arc::new(std::sync::Mutex::new(
                 system_notifications::SystemNotificationController::headless_default(),
             )),
+            native_picker_backend: Arc::new(native_picker::FallbackNativePickerBackend),
+            active_native_popup: None,
+            native_popup_declined: BTreeSet::new(),
+            native_popup_closing: BTreeSet::new(),
             overlay_input: overlay_input::State::default(),
             app_menu_bar: app_menu_bar::State::default(),
             context_origin: None,
@@ -1500,6 +1526,126 @@ impl Surface {
         }
     }
 
+    fn reconcile_native_popups(&mut self, window: &Window, cx: &Context<Self>) {
+        if self
+            .active_native_popup
+            .as_ref()
+            .is_some_and(|anchor| !self.popups.contains_key(anchor))
+        {
+            self.active_native_popup = None;
+        }
+        self.native_popup_declined
+            .retain(|anchor| self.popups.contains_key(anchor));
+        self.native_popup_closing
+            .retain(|anchor| self.popups.contains_key(anchor));
+
+        let candidates: Vec<(String, Vec<u32>)> = self
+            .popups
+            .iter()
+            .map(|(anchor, ids)| (anchor.clone(), ids.clone()))
+            .collect();
+
+        for (anchor, popup_ids) in candidates {
+            if self.active_native_popup.as_deref() == Some(anchor.as_str())
+                || self.native_popup_declined.contains(&anchor)
+                || self.native_popup_closing.contains(&anchor)
+            {
+                continue;
+            }
+            let Some(mut request) = popup_ids
+                .iter()
+                .find_map(|id| self.view.native_dropdown_request(*id))
+            else {
+                continue;
+            };
+            if let Some(origin) = self.context_origin.as_ref().and_then(|origin| {
+                popup_ids
+                    .iter()
+                    .find_map(|id| find_node_id(self.view.root(), *id))
+                    .and_then(|pane| origin.position(pane))
+            }) {
+                request.origin = (f32::from(origin.x), f32::from(origin.y));
+            }
+
+            let (tx, rx) = futures_channel::oneshot::channel();
+            let claimed = self.native_picker_backend.present_dropdown(
+                request,
+                Box::new(move |outcome| {
+                    let _ = tx.send(outcome);
+                }),
+            );
+            if !claimed {
+                self.native_popup_declined.insert(anchor);
+                continue;
+            }
+
+            tracing::debug!(
+                anchor = %anchor,
+                "Native picker backend claimed dropdown presentation"
+            );
+            self.active_native_popup = Some(anchor.clone());
+            cx.spawn_in(window, async move |surface, cx| {
+                let Ok(outcome) = rx.await else {
+                    return;
+                };
+                let _closed_surface = surface.update_in(cx, |surface, window, cx| {
+                    if !surface.is_mounted() {
+                        return;
+                    }
+                    surface.handle_native_picker_outcome(&anchor, outcome, window, cx);
+                });
+            })
+            .detach();
+            break;
+        }
+    }
+
+    fn handle_native_picker_outcome(
+        &mut self,
+        anchor: &str,
+        outcome: native_picker::NativePickerOutcome,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.active_native_popup.as_deref() == Some(anchor) {
+            self.active_native_popup = None;
+        }
+        match outcome {
+            native_picker::NativePickerOutcome::Selected(command) => {
+                tracing::debug!(
+                    anchor = %anchor,
+                    target = command.target(),
+                    "Dispatching native picker menu selection"
+                );
+                self.native_popup_closing.insert(anchor.to_owned());
+                self.native_menu_command(&command, window, cx);
+            }
+            native_picker::NativePickerOutcome::Dismissed => {
+                tracing::debug!(
+                    anchor = %anchor,
+                    "Native picker menu dismissed without selection"
+                );
+                self.native_popup_closing.insert(anchor.to_owned());
+                if let Some((action, event)) = popup::native_dismiss_action(self, anchor) {
+                    self.activate(action, event, window, cx);
+                }
+                cx.notify();
+            }
+            native_picker::NativePickerOutcome::Fallback => {
+                tracing::debug!(
+                    anchor = %anchor,
+                    "Native picker backend requested built-in overlay fallback"
+                );
+                self.native_popup_declined.insert(anchor.to_owned());
+                cx.notify();
+            }
+            native_picker::NativePickerOutcome::Handled => {
+                self.native_popup_closing.insert(anchor.to_owned());
+                cx.notify();
+            }
+        }
+    }
+
     fn route_form_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(focused) = self.focused_node(window) else {
             return false;
@@ -1957,6 +2103,7 @@ impl Surface {
             .extend(self.route_history.restore(self.view.root(), routes_before));
         self.popups = self.view.popup_index();
         self.overlay_input.retain_anchors(&self.popups);
+        self.reconcile_native_popups(window, cx);
         popup::schedule_load(self, loading, window, cx);
         progress::schedule(self, &previous_progress, window, cx);
         self.color_preview = self
@@ -2592,6 +2739,7 @@ impl Render for Surface {
         let inputs = self.reconcile_focus_handles(focused, cx);
         self.resolve_frame_focus(viewport, focused, &inputs, window, cx);
         let cache = render_context::RenderCache::default();
+        self.reconcile_native_popups(window, cx);
         menu_input::prepare(self, viewport, &cache, cx);
         let modals = self.render_modals_with_presence(viewport, cx);
         let root_scope =
@@ -3035,6 +3183,9 @@ fn popup_placement<'a>(
     scope: render_context::RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> Option<popup::Placement> {
+    if popup::is_native_active(surface, anchor) {
+        return None;
+    }
     let popup = find_node_id(surface.view.root(), id)?;
     if overlay_input::is_local(popup) && !surface.overlay_input.shows(anchor) {
         return None;

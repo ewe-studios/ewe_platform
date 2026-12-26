@@ -1,17 +1,11 @@
 //! Render whole weeks and month or year pickers for a calendar.
 
-use alloc::{
-    borrow::Cow,
-    format,
-    string::ToString,
-    vec,
-    vec::Vec,
-};
+use alloc::{borrow::Cow, format, string::ToString, vec, vec::Vec};
 use core::{num::NonZeroUsize, ops::RangeInclusive};
 
 use super::{
-    named, text, Button, Calendar, CalendarDate, Html, HtmlText, CALENDAR_CLASS,
-    CALENDAR_DAY_CLASS, CALENDAR_TODAY_CLASS,
+    Button, CALENDAR_CLASS, CALENDAR_DAY_CLASS, CALENDAR_TODAY_CLASS, Calendar, CalendarDate, Html,
+    HtmlText, named, text,
 };
 
 impl CalendarDate {
@@ -474,7 +468,11 @@ impl CalendarNavigation {
             self.first_year
         };
         let raw_end = start.saturating_add(Self::YEARS_PER_PAGE - 1);
-        let end = if raw_end > max_year { max_year } else { raw_end };
+        let end = if raw_end > max_year {
+            max_year
+        } else {
+            raw_end
+        };
         start..=end
     }
 
@@ -482,7 +480,11 @@ impl CalendarNavigation {
     #[must_use]
     pub fn visible_months(self) -> Vec<CalendarMonth> {
         (0..self.visible_months.get())
-            .filter_map(|offset| i32::try_from(offset).ok().and_then(|n| self.first.offset(n)))
+            .filter_map(|offset| {
+                i32::try_from(offset)
+                    .ok()
+                    .and_then(|n| self.first.offset(n))
+            })
             .collect()
     }
 
@@ -518,12 +520,17 @@ impl CalendarNavigation {
             CalendarView::Days => self.step_months(if forward { 1 } else { -1 }).is_some(),
             CalendarView::Months => false,
             CalendarView::Years if forward => {
-                let cap = max_year.saturating_sub(Self::YEARS_PER_PAGE - 1).max(min_year);
+                let cap = max_year
+                    .saturating_sub(Self::YEARS_PER_PAGE - 1)
+                    .max(min_year);
                 self.first_year = (self.first_year + Self::YEARS_PER_PAGE).min(cap);
                 true
             }
             CalendarView::Years => {
-                self.first_year = self.first_year.saturating_sub(Self::YEARS_PER_PAGE).max(min_year);
+                self.first_year = self
+                    .first_year
+                    .saturating_sub(Self::YEARS_PER_PAGE)
+                    .max(min_year);
                 true
             }
         }
@@ -596,7 +603,7 @@ impl CalendarNavigation {
         let (grid_class, options): (&'static str, Vec<Html>) = match self.view {
             CalendarView::Days => return None,
             CalendarView::Months => (
-                "explorer-calendar-picker-months",
+                "calendar-picker-months",
                 (1_u16..=12)
                     .map(|value| {
                         build_option(
@@ -608,7 +615,7 @@ impl CalendarNavigation {
                     .collect(),
             ),
             CalendarView::Years => (
-                "explorer-calendar-picker-years",
+                "calendar-picker-years",
                 self.year_range()
                     .map(|value| {
                         build_option(CalendarView::Years, value, value == self.first.year())
@@ -616,7 +623,8 @@ impl CalendarNavigation {
                     .collect(),
             ),
         };
-        let mut grid = Html::view_element("Stack", vec![("class".into(), grid_class.into())], false);
+        let mut grid =
+            Html::view_element("Stack", vec![("class".into(), grid_class.into())], false);
         grid.children = options;
         let mut picker = named("Stack", id, Some(heading));
         picker
@@ -653,8 +661,8 @@ impl CalendarMonthStyle {
     #[must_use]
     pub const fn preview() -> Self {
         Self::with_layout(
-            Cow::Borrowed("explorer-calendar-preview-layout"),
-            Cow::Borrowed("explorer-calendar-preview-month"),
+            Cow::Borrowed("calendar-preview-layout"),
+            Cow::Borrowed("calendar-preview-month"),
         )
     }
 
@@ -662,8 +670,8 @@ impl CalendarMonthStyle {
     #[must_use]
     pub const fn detail() -> Self {
         Self::with_layout(
-            Cow::Borrowed("explorer-calendar-layout"),
-            Cow::Borrowed("explorer-calendar-month"),
+            Cow::Borrowed("calendar-layout"),
+            Cow::Borrowed("calendar-month"),
         )
     }
 
@@ -671,24 +679,21 @@ impl CalendarMonthStyle {
     #[must_use]
     pub const fn compact() -> Self {
         Self::with_layout(
-            Cow::Borrowed("explorer-calendar-compact"),
-            Cow::Borrowed("explorer-calendar-example-month"),
+            Cow::Borrowed("calendar-compact"),
+            Cow::Borrowed("calendar-example-month"),
         )
     }
 
-    const fn with_layout(
-        layout_class: Cow<'static, str>,
-        month_class: Cow<'static, str>,
-    ) -> Self {
+    const fn with_layout(layout_class: Cow<'static, str>, month_class: Cow<'static, str>) -> Self {
         Self {
             layout_class,
             month_class,
-            title_class: Cow::Borrowed("explorer-calendar-month-title"),
-            grid_class: Cow::Borrowed("explorer-calendar-grid"),
-            weekday_class: Cow::Borrowed("explorer-calendar-weekday"),
-            empty_class: Cow::Borrowed("explorer-calendar-empty"),
-            day_class: Cow::Borrowed("explorer-calendar-day"),
-            selected_day_class: Cow::Borrowed("explorer-calendar-day-selected"),
+            title_class: Cow::Borrowed("calendar-month-title"),
+            grid_class: Cow::Borrowed("calendar-grid"),
+            weekday_class: Cow::Borrowed("calendar-weekday"),
+            empty_class: Cow::Borrowed("calendar-empty"),
+            day_class: Cow::Borrowed("calendar-day-cell"),
+            selected_day_class: Cow::Borrowed("calendar-day-selected"),
         }
     }
 }
@@ -766,8 +771,8 @@ impl Calendar {
             format!("{} {CALENDAR_CLASS}", style.layout_class).into(),
         ));
         for section in sections {
-            let start =
-                usize::from(section.first_day.saturating_sub(1)).min(usize::from(section.month.days()));
+            let start = usize::from(section.first_day.saturating_sub(1))
+                .min(usize::from(section.month.days()));
             let remaining = usize::from(section.month.days()).saturating_sub(start);
             let days_in_view = section
                 .max_days

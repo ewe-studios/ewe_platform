@@ -8,7 +8,44 @@ use gpui::{
 
 use super::{DesktopDirection, DesktopNode, Surface, find_node_id};
 use crate::desktop::keyboard::has_class;
+use foundation_ui_wire::NodeKind;
 use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
+
+/// Report whether a native operating system picker owns the popup for `anchor`.
+pub(super) fn is_native_active(surface: &Surface, anchor: &str) -> bool {
+    surface.active_native_popup.as_deref() == Some(anchor)
+        || surface.native_popup_closing.contains(anchor)
+}
+
+/// Resolve the dismiss action and event input for an open native popup anchor.
+pub(super) fn native_dismiss_action(
+    surface: &Surface,
+    anchor: &str,
+) -> Option<(String, crate::EventInput)> {
+    let root = surface.view.root();
+    if let Some(popup_ids) = surface.popups.get(anchor) {
+        for &id in popup_ids {
+            if let Some(pane) = find_node_id(root, id) {
+                if let Some((action, event)) = find_cancel_tap(pane) {
+                    return Some((action.to_owned(), event));
+                }
+            }
+        }
+    }
+    let trigger = super::tabs_focus::find_control(root, anchor)?;
+    let (action, event) = trigger.tap_action()?;
+    Some((action.to_owned(), event))
+}
+
+fn find_cancel_tap(node: &DesktopNode) -> Option<(&str, crate::EventInput)> {
+    if node.is_hidden() {
+        return None;
+    }
+    if node.kind() == NodeKind::CANCEL_BUTTON {
+        return node.tap_action();
+    }
+    node.children().iter().find_map(find_cancel_tap)
+}
 
 pub(super) struct Placement {
     element: AnyElement,
