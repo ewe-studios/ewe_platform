@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 63,
+  "revision": 67,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -235,6 +235,35 @@
       "branch": "durable-promises-and-tasks",
       "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
       "harness": "antigravity"
+    },
+    "test-suite-writer": {
+      "name": "test-suite-writer",
+      "record": "workers/test-suite-writer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Step 4: add unit tests, proptest reference model oracle, DST tests (tests/units/promise_lifecycle_units.rs), and architecture guard + Valtron wrapper tests (tests/integration/promise_architecture.rs).",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "9a98c0b4-02e5-4f0d-adea-32e1c23d77b3",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -249,9 +278,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 16,
-    "last_event": 8,
-    "reviewed_through": 8,
+    "sequence": 18,
+    "last_event": 9,
+    "reviewed_through": 9,
     "remaining_work": "ready",
     "events": []
   },
@@ -262,7 +291,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 38,
+    "revision": 39,
     "resume_required": true,
     "pending": false,
     "history": [

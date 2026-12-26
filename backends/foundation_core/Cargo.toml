@@ -152,6 +152,16 @@ name = "promise_lifecycle"
 path = "tests/acceptance/promise_lifecycle.rs"
 required-features = ["valtron", "test-clock"]
 
+[[test]]
+name = "promise_lifecycle_units"
+path = "tests/units/promise_lifecycle_units.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
+name = "promise_architecture"
+path = "tests/integration/promise_architecture.rs"
+required-features = ["valtron", "test-clock"]
+
 [build-dependencies]
 foundation_buildtools = { path = "../foundation_buildtools", version = "0.0.3" }
 
