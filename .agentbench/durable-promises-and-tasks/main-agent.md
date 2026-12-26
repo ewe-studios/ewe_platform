@@ -95,3 +95,7 @@ Added detached: bool (default false) to Promise in STORY.md, Feature 01, and lea
 ## 22 · active
 
 Updated Feature 01 and STORY.md: all lease durations must be strictly > 0 (zero/negative wire duration fails unchanged on both Lock and Renew), and added explicit Release lock verb and scenario.
+
+## 23 · active
+
+Added cryptographic public-key identity and request signature verification to STORY.md, Feature 01 (L8 + invalid-signature scenario), and learnings.md. Awaiting explicit owner confirmation of Feature 01.

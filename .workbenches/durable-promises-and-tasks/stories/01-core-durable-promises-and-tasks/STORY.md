@@ -7,7 +7,7 @@
 ## Context
 
 A promise is a durable record of an asynchronous operation that finishes now or later.
-Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, a server-computed `data_hash`, metadata, a requester identity, a nullable `result`, an optional `parent` reference, a `detached` flag (default `false`), and a `deadline` (default 24 hours).
+Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), an intent-scoped unique name, an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque data, a server-computed `data_hash`, metadata, a verified requester public-key identity, a nullable `result`, an optional `parent` reference, a `detached` flag (default `false`), and a `deadline` (default 24 hours).
 A promise has five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, and `rejected_cancelled`.
 `result` holds the nullable outcome payload for any terminal state: success value on `resolved`, or details on `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`.
 Only the server sets `rejected_timeout` because the server owns the clock.
@@ -15,7 +15,8 @@ Only the server sets `rejected_timeout` because the server owns the clock.
 A promise exists with or without a task.
 A task is an optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone.
 Its `action_name` is also stored as a separate field, so workers match `(action_name, version)` against their action registry before locking work.
-A task has an incremental `fence`, an optional `locked_by` worker name, an optional `lock_expires_at` timestamp (capped at `deadline`), and eight states: `pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, and `cancelled`.
+A task has an incremental `fence`, an optional `locked_by` worker public-key identity, an optional `lock_expires_at` timestamp (capped at `deadline`), and eight states: `pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, and `cancelled`.
+Each caller or worker proves its public-key identity by signing its requests with its private key, and the server rejects requests with missing or invalid signatures.
 A promise with a task stays `pending` until its task settles into `fulfilled`, `failed`, `expired`, or `cancelled`.
 Task settlement settles the linked promise in the same step.
 

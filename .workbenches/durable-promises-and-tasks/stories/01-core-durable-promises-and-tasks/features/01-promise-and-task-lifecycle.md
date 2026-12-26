@@ -3,14 +3,15 @@
 ## Context
 
 A promise is a durable record of an asynchronous operation that finishes now or later.
-Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), a unique name, a root scope, an optional `parent` reference within the same root, a `detached` flag (default `false`), an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque `data`, a server-computed `data_hash`, `metadata`, a `requester_identity`, a nullable `result`, and a `deadline` (default 24 hours).
+Each promise has a deterministic identifier (ID) seeded from its unique promise name alone (never from `version`), a unique name, a root scope, an optional `parent` reference within the same root, a `detached` flag (default `false`), an `action_name`, an immutable `version` (default `"0.0.1"` for a local taskless promise), opaque `data`, a server-computed `data_hash`, `metadata`, a verified `requester_identity` (public key), a nullable `result`, and a `deadline` (default 24 hours).
 A promise exists in one of five states: `pending`, `resolved`, `rejected_failed`, `rejected_timeout`, or `rejected_cancelled`.
 `result` holds the nullable outcome payload for any terminal state: success value on `resolved`, or details on `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`.
 Only the server sets `rejected_timeout` because the server owns the clock.
 
 A promise can include an optional linked task named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone.
 `action_name` is also stored as a separate field, so workers match `(action_name, version)` against their action registry.
-A task carries an incremental `fence`, an optional `locked_by` worker name, an optional `lock_expires_at` timestamp (capped at `deadline`), and one of eight states: `pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, or `cancelled`.
+A task carries an incremental `fence`, an optional `locked_by` worker public-key identity, an optional `lock_expires_at` timestamp (capped at `deadline`), and one of eight states: `pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, or `cancelled`.
+Every caller or worker proves its public-key identity by signing requests with its private key; the server verifies the signature before accepting any mutating request.
 A promise with a task stays `pending` until its task reaches `fulfilled`, `failed`, `expired`, or `cancelled`.
 Settling the task settles the linked promise in the same step.
 
@@ -128,6 +129,11 @@ Feature: Promise and task lifecycle
       Given Worker A holds a locked task with its current fence
       When Worker B attempts to renew, create a child, or settle the task using Worker A's fence
       Then the store rejects the request because locked_by does not match Worker B
+
+    Scenario: Forged or invalidly signed request claiming another actor's public key fails
+      Given Worker A holds a locked task with its public key recorded in locked_by
+      When another actor sends a request claiming Worker A's public key without a valid signature from Worker A's private key
+      Then the server rejects the request as an invalid signature and changes no state
 
   Rule: Creating pending children blocks the parent while preserving its active lock, and settling the last child unblocks it
 
@@ -304,8 +310,8 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 
 | Model | Data and rules | Who controls it |
 | --- | --- | --- |
-| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, optional `parent` reference (same root, acyclic), `detached` flag (default `false`; detached children never block their parent), `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `data_hash` (computed by the server directly from received opaque `data` bytes without parsing), `metadata`, `requester_identity`, nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
-| Task | Optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone, `status` (`pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, `cancelled`), incremental `fence`, optional `locked_by`, and optional `lock_expires_at` (capped at `deadline`). Shares `action_name`, `version`, `requester_identity`, `deadline`, and `result` with its linked Promise. | Durable store |
+| Promise | Deterministic ID seeded from `unique_name` alone (never from `version`), `unique_name`, `root_scope`, optional `parent` reference (same root, acyclic), `detached` flag (default `false`; detached children never block their parent), `action_name`, immutable `version` (default `"0.0.1"` for local taskless promises), opaque `data`, `data_hash` (computed by the server directly from received opaque `data` bytes without parsing), `metadata`, `requester_identity` (verified public key), nullable `result` (holds the outcome payload for `resolved`, `rejected_failed`, `rejected_cancelled`, or `rejected_timeout`), `deadline` (default 24 hours), and `status` (`pending`, `resolved`, `rejected_failed`, `rejected_timeout`, `rejected_cancelled`). Aggregate root; created once and settled once. | Durable store |
+| Task | Optional linked record named `task::{promise_name}` with a deterministic ID seeded from `task::{promise_name}` alone, `status` (`pending`, `locked`, `unlocked`, `blocked`, `fulfilled`, `failed`, `expired`, `cancelled`), incremental `fence`, optional `locked_by` (verified worker public key), and optional `lock_expires_at` (capped at `deadline`). Shares `action_name`, `version`, `requester_identity`, `deadline`, and `result` with its linked Promise. | Durable store |
 
 ## Laws
 
@@ -318,7 +324,7 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 | L5 | Freeze | Once a promise reaches any terminal state, its state and `result` never change; any later settle or cancel writes nothing and returns `AlreadySettled` with the existing record. |
 | L6 | Linkage | A task-backed promise rejects direct taskless settlement and is settled if and only if its task is in the matching terminal state (`fulfilled`/`resolved`, `failed`/`rejected_failed`, `expired`/`rejected_timeout`, `cancelled`/`rejected_cancelled`). |
 | L7 | Authority | Only the server can transition a promise to `rejected_timeout` and a task to `expired`; once `server_now >= deadline`, every mutating operation triggers expiry and rejects the mutation. |
-| L8 | Authority | Only the recorded `requester_identity` or the owning worker with an active lock can cancel a promise; cancellation cascades downward to all still-pending descendants without cancelling its parent or siblings. |
+| L8 | Authority | Every mutating request must carry a valid signature proving the caller's public-key identity (`requester_identity` or `locked_by`); only the recorded `requester_identity` or the owning worker with an active lock can cancel a promise, cascading downward to all still-pending descendants without cancelling its parent or siblings. |
 | L9 | Linkage | A non-terminal task is in state `blocked` if and only if at least one non-detached (`detached = false`) direct child promise under it is `pending`; creating a non-detached pending child under a parent requires an active lock on the parent and same-root acyclic lineage, detached children (`detached = true`) never block their parent, and settling the last non-detached pending child returns the parent to `locked` (if an unexpired lock remains) or `pending` (with incremented `fence`). |
 | L10 | Atomicity | A failed create, lock, renew, cancel, or settle leaves no partial state change. |
 
