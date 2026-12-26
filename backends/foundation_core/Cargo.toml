@@ -22,7 +22,7 @@ crate-type = ["rlib"]
 # foundation_compact's vendored entropy — NOT upstream rand/getrandom — so wasm
 # builds never drag getrandom's wasm-bindgen backend into the OWNED path
 # (decision 031 / feature 14). std is followed from this crate's `std` feature.
-foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["crypto-blake3", "serde"] }
 # The shared context (`Ctx`, `Clock`, ...). `valtron` re-exports it.
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # Proc macros this crate re-exports (#[valtron], #[valtron_test] from
@@ -64,6 +64,7 @@ web-sys = { workspace = true, optional = true, features = [
 [dev-dependencies]
 # The retry tests take a random run seed. The engine itself reads no global
 # entropy; it draws from the seed of the run.
+ewe_specs = { workspace = true }
 fastrand = "2.3.0"
 wasm-bindgen-test.workspace = true
 tracing-test = { version = "0.2", features = ["no-env-filter"] }
@@ -145,6 +146,11 @@ required-features = ["valtron"]
 [[example]]
 name = "valtron_traffic_light"
 required-features = ["valtron"]
+
+[[test]]
+name = "promise_lifecycle"
+path = "tests/acceptance/promise_lifecycle.rs"
+required-features = ["valtron", "test-clock"]
 
 [build-dependencies]
 foundation_buildtools = { path = "../foundation_buildtools", version = "0.0.3" }

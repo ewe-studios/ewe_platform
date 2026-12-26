@@ -1,0 +1,56 @@
+//! Runtime-neutral async storage trait for durable promises and tasks.
+
+use crate::durable::promises::shared::error::PromiseStoreError;
+use crate::durable::promises::shared::types::{
+    CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
+    PromiseId, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest,
+};
+use core::future::Future;
+use core::pin::Pin;
+
+/// Boxed future returned by [`PromiseStore`] operations.
+pub type PromiseFuture<'a, T> =
+    Pin<Box<dyn Future<Output = Result<T, PromiseStoreError>> + Send + 'a>>;
+
+/// Async persistence and state-transition boundary for durable promises and tasks.
+pub trait PromiseStore: Send + Sync {
+    /// Creates a taskless promise idempotently by `unique_name`.
+    fn create_promise(&self, req: SignedRequest<CreatePromiseRequest>) -> PromiseFuture<'_, Promise>;
+
+    /// Atomically creates a promise and linked task idempotently by `unique_name`.
+    fn create_task(&self, req: SignedRequest<CreateTaskRequest>) -> PromiseFuture<'_, Promise>;
+
+    /// Reads a promise by `unique_name`.
+    fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>>;
+
+    /// Reads a promise by its deterministic [`PromiseId`].
+    fn get_by_id(&self, id: PromiseId) -> PromiseFuture<'_, Option<Promise>>;
+
+    /// Claims a `Pending` or `Unlocked` task exclusively for the signed worker.
+    fn lock_task(&self, req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise>;
+
+    /// Extends the active lease of a `Locked` or `Blocked` task for the owning worker.
+    fn renew_lease(&self, req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise>;
+
+    /// Voluntarily releases the active lock held by the owning worker.
+    fn release_lock(&self, req: SignedRequest<ReleaseLockRequest>) -> PromiseFuture<'_, Promise>;
+
+    /// Processes server-side lease expiry when `server_now >= lock_expires_at`.
+    fn expire_lease(&self, id: PromiseId) -> PromiseFuture<'_, Promise>;
+
+    /// Settles a taskless promise into `Resolved` or `RejectedFailed`.
+    fn settle_promise(
+        &self,
+        req: SignedRequest<SettlePromiseRequest>,
+    ) -> PromiseFuture<'_, Promise>;
+
+    /// Atomically settles a locked task and its linked promise.
+    fn settle_task(&self, req: SignedRequest<SettleTaskRequest>) -> PromiseFuture<'_, Promise>;
+
+    /// Cancels a promise and cascades downward to still-pending descendants only.
+    fn cancel(&self, req: SignedRequest<CancelPromiseRequest>) -> PromiseFuture<'_, Promise>;
+
+    /// Processes server-side deadline expiry when `server_now >= deadline`.
+    fn expire_deadline(&self, id: PromiseId) -> PromiseFuture<'_, Promise>;
+}

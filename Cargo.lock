@@ -6900,6 +6900,7 @@ dependencies = [
  "bytes",
  "concurrent-queue",
  "derive_more",
+ "ewe_specs",
  "fastrand",
  "foundation_buildtools",
  "foundation_compact",

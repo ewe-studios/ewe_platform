@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 55,
+  "revision": 59,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -177,6 +177,35 @@
       "branch": "durable-promises-and-tasks",
       "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
       "harness": "antigravity"
+    },
+    "spec-writer": {
+      "name": "spec-writer",
+      "record": "workers/spec-writer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Step 2: wire foundation_core durable::promises API types/traits, infra test fixtures/signers, and all 43 Feature 01 acceptance scenarios in tests/acceptance/promise_lifecycle.rs.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "917eb215-9c4c-4957-82cd-3191ca8a5bc0",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -191,9 +220,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 12,
-    "last_event": 6,
-    "reviewed_through": 6,
+    "sequence": 14,
+    "last_event": 7,
+    "reviewed_through": 7,
     "remaining_work": "ready",
     "events": []
   },
@@ -204,7 +233,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 36,
+    "revision": 37,
     "resume_required": true,
     "pending": false,
     "history": [

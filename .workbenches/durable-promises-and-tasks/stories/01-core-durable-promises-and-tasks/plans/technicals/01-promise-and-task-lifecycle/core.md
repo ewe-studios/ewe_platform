@@ -138,8 +138,8 @@ flowchart LR
 ## Implementation steps
 
 1. Implement and verify the `foundation_compact` prerequisite (`crypto-blake3`, `crypto-sha2`, `UuidV8`, `ActorSigner`, `SignatureVerifier`, `ByteHasher`) on Mac and Dark Tower (including WebAssembly).
-2. Write the executable specification (`tests/acceptance/promise_lifecycle.rs`) and protocol driver for all 43 Feature 01 scenarios; confirm scenario parity and lock `features/01-promise-and-task-lifecycle.md`, `plans/data-models/01-promise-and-task-lifecycle.md`, `plans/technicals/01-promise-and-task-lifecycle/core.md`, and `tests/acceptance/promise_lifecycle.rs` together.
-3. Implement `durable::promises::shared` (`types.rs`, `error.rs`, `store.rs`, `memory.rs`) and `durable::promises::valtron` until all 43 acceptance scenarios pass.
+2. Write the executable specification (`tests/acceptance/promise_lifecycle.rs`) and protocol driver for all 44 Feature 01 scenarios; confirm scenario parity and lock `features/01-promise-and-task-lifecycle.md`, `plans/data-models/01-promise-and-task-lifecycle.md`, `plans/technicals/01-promise-and-task-lifecycle/core.md`, and `tests/acceptance/promise_lifecycle.rs` together.
+3. Implement `durable::promises::shared` (`types.rs`, `error.rs`, `store.rs`, `memory.rs`) and `durable::promises::valtron` until all 44 acceptance scenarios pass.
 4. Write unit tests, `proptest` model oracle, DST clock-advance tests (`tests/units/promise_lifecycle_units.rs`), and the architecture guard (`tests/integration/promise_architecture.rs`) to reach 100% coverage of Feature 01 production code.
 5. Run fresh verification agents for format, lint (`clippy -D warnings`), tests, `cargo hack --feature-powerset`, WebAssembly checks, mutation check, determinism check, and releasability check.
 
@@ -202,11 +202,11 @@ acceptance-target: promise_lifecycle
 
 | Check or risk | Host and command | Expected result | Evidence |
 | --- | --- | --- | --- |
-| `foundation_compact` tests + wasm | Mac & Dark Tower Linux: `cargo run --locked --profile uat -p foundation_ci -- run foundation_compact` | Exit 0 on native and both wasm runs | Recorded in `progress.md` |
-| `foundation_core` macOS tests | Mac: `cargo run --locked --profile uat -p foundation_ci -- run foundation_core --step test` | Exit 0; all 43 acceptance tests, unit/property/DST, and architecture guard pass | Recorded in `progress.md` |
-| `foundation_core` Linux full CI | Dark Tower Linux: `cargo run --locked --profile uat -p foundation_ci -- run foundation_core` | Exit 0 across all feature sets | Recorded in `progress.md` |
-| `foundation_core` WebAssembly checks | Dark Tower Linux: `cargo run --locked --profile uat -p foundation_ci -- run foundation_core --step wasm` | Exit 0 for `std`, `std,multi`, `std,js-foundation-wasm`, `std,js-wasmbindgen` | Recorded in `progress.md` |
-| Feature powerset | Dark Tower Linux: `cargo hack check -p foundation_core --feature-powerset` (excluding mutually exclusive JS backends) | Exit 0 | Recorded in `progress.md` |
+| `foundation_compact` tests + wasm | Mac & local Linux (Kiri): `cargo run --locked --profile uat -p foundation_ci -- run foundation_compact` | Exit 0 on native and both wasm runs | Recorded in `progress.md` |
+| `foundation_core` macOS tests | Mac: `cargo run --locked --profile uat -p foundation_ci -- run foundation_core --step test` | Exit 0; all 44 acceptance tests, unit/property/DST, and architecture guard pass | Recorded in `progress.md` |
+| `foundation_core` Linux full CI | Local Linux (Kiri, or Dark Tower when available): `cargo run --locked --profile uat -p foundation_ci -- run foundation_core` | Exit 0 across all feature sets | Recorded in `progress.md` |
+| `foundation_core` WebAssembly checks | Mac or local Linux (Kiri): `cargo run --locked --profile uat -p foundation_ci -- run foundation_core --step wasm` | Exit 0 for `std`, `std,multi`, `std,js-foundation-wasm`, `std,js-wasmbindgen` | Recorded in `progress.md` |
+| Feature powerset | Mac or local Linux (Kiri): `cargo hack check -p foundation_core --feature-powerset` (excluding mutually exclusive JS backends) | Exit 0 | Recorded in `progress.md` |
 
 ## Risks and rollback
 

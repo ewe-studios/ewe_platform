@@ -151,3 +151,7 @@ Owner approved core.md (Option A, quote: Ok A). Launched worker compact-impl for
 ## 36 · active
 
 Reviewed compact-impl results. Committing Step 1 and starting Step 2 (executable specification for all 43 scenarios).
+
+## 37 · active
+
+Reviewed spec-writer results. Running scenario parity, committing Step 2, locking spec, and starting Step 3.

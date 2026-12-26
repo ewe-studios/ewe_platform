@@ -25,8 +25,9 @@ Operations: `create_promise`, `create_task`, `get_by_name`, `get_by_id`, `settle
 | --- | --- | --- | --- | --- | --- |
 | `id` | Deterministic promise identifier | `PromiseId` (`UuidV8` from `BLAKE3(unique_name)`) | Derived | Derived from `unique_name` | Always matches `unique_name` (`I1`) |
 | `unique_name` | Intent-scoped unique key | `String` (nonempty, `<= max_name_bytes`) | Yes | None | Reject empty or over-limit; duplicate checks `L1` |
-| `root_scope` | Root workflow scope | `String` (nonempty, no `.`, `<= max_name_bytes`) | Yes | None | Reject empty, dot in root, or mismatch with parent's `root_scope` |
-| `parent` | Optional direct parent promise | `Option<PromiseId>` | No | `None` | Must exist in same `root_scope`, non-self, acyclic (`I7`) |
+| `root_scope` | Root workflow scope name | `String` (nonempty, no `.`, `<= max_name_bytes`) | Yes | None | Reject empty, dot in root, or mismatch with parent's `root_scope` |
+| `root` | Optional root promise identifier of the chain | `Option<PromiseId>` | Derived | `None` for roots; `Some(root_id)` for descendants | `None` iff `parent` is `None`; equals `Some(parent.root.unwrap_or(parent.id))` for all descendants |
+| `parent` | Optional direct parent promise | `Option<PromiseId>` | No | `None` | Must exist in same `root_scope` and `root`, non-self, acyclic (`I7`) |
 | `detached` | Whether child skips blocking parent | `bool` | No | `false` | Detached children never block parent (`L9`) |
 | `action_name` | Action / function name | `String` (nonempty, `<= max_name_bytes`) | Yes | None | Reject empty or over-limit |
 | `version` | Immutable action version | `String` (nonempty, `<= max_name_bytes`) | No (taskless), Yes (task) | `"0.0.1"` for local taskless | Reject empty; checked on settle and worker match |
