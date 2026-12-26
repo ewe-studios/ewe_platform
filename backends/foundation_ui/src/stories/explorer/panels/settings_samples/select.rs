@@ -259,7 +259,13 @@ fn build_select<const SERVER: bool>(
         .with_empty_label("No Data")
         .with_menu_width(if index == 1 { 420 } else { 280 })
         .with_trigger_width(if index == 7 { 102 } else { 280 })
-        .with_label_width(if index == 7 { 56 } else { 234 })
+        .with_label_width(if index == 7 {
+            56
+        } else if index == 1 {
+            242
+        } else {
+            234
+        })
         .with_max_title_chars(34)
         .with_dismiss_button(SelectDismissButton::new(
             "select-dismiss",

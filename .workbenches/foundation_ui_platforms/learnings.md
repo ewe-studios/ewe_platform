@@ -1,5 +1,11 @@
 # Findings
 
+## Wave 9 Closed-Loop Visual Polish and Renderer Limits on 26 December 2026 (06:18 +01:00)
+
+- **Closed-loop visual polish gains**: Closed-loop iteration improves `14-pagination` (`1.2%` to `1.0%`) and `17-command` (`1.2%` to `1.1%`, `0.994` Structural Similarity Index Measure (`SSIM`)). It also improves `47-label` (`0.989` to `0.992` `SSIM`), `82-message` Dark (`1.4%` to `1.3%`, `0.995` `SSIM`), and `15-select`. All `9` checked passing captures stay passing with zero regressions.
+- **Native renderer anti-aliasing and font limits**: Stories between `1.0%` and `1.3%` Pixel Difference Percentage (`DiffPct`) (`0.992` to `0.997` `SSIM`) hit five renderer limits. Those limits block the final `0.1%` to `0.3%` difference. CoreText and Joint Photographic Experts Group (`JPEG`) compression create a sub-pixel Anti-Aliasing (`AA`) floor across glyph edges. The renderer also lacks OpenType `tabular-nums` feature support for fixed-width numerals.
+- **Checkbox, vector, and image resampling limits**: `07-checkbox` shows a `1`-pixel (`1px`) vertical baseline offset in the native renderer. Scalable Vector Graphics (`SVG`) rasterization for `sdk.svg` diverges slightly from the golden output. Avatar downscale resampling also adds small edge differences against the reference image.
+
 ## Wave 8 Visual Parity, Explorer Integration Fixes, and Golden Audit on 26 December 2026 (05:40 +01:00)
 
 - **Closed-loop heatmap iteration (`EWE_VISUAL_FILTER`)**: Single-pass blind theme edits stall around `1.0%` to `2.0%` Pixel Difference Percentage (`DiffPct`). Run closed-loop `EWE_VISUAL_FILTER` iterations against live heatmaps to cross below `1.00%` reliably.

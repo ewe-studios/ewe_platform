@@ -1,5 +1,14 @@
 # Progress
 
+## Wave 9 Closed-Loop Visual Polish and Renderer Limits on 26 December 2026 (06:18 +01:00)
+
+This verified batch completes Wave 9 closed-loop visual polish and renderer limit analysis on Pull Request (`PR`) `#3041`.
+
+- **Visual parity improvements**: Closed-loop visual polish improves `14-pagination` from `1.2%` to `1.0%` Pixel Difference Percentage (`DiffPct`). `17-command` improves from `1.2%` to `1.1%` `DiffPct` at `0.994` Structural Similarity Index Measure (`SSIM`). `47-label` improves from `0.989` to `0.992` `SSIM`. `82-message` Dark improves from `1.4%` to `1.3%` `DiffPct` at `0.995` `SSIM`. `15-select` also improves in `select.rs` and `native-theme.json`.
+- **Zero strict-pass regressions**: All `9` checked passing captures remain passing with zero regressions.
+- **Native renderer limits (`0.1%` to `0.3%` gap)**: Five native-renderer limits block the final `0.1%` to `0.3%` on `1.0%` to `1.3%` stories (`0.992` to `0.997` `SSIM`). The limits include the CoreText and Joint Photographic Experts Group (`JPEG`) sub-pixel Anti-Aliasing (`AA`) floor and missing OpenType `tabular-nums` support. They also include the `07-checkbox` `1`-pixel (`1px`) baseline offset, `sdk.svg` rasterization differences, and avatar downscale resampling.
+- **Updated panels and theme tokens**: `pages.rs`, `message_gallery.rs`, `select.rs`, and `native-theme.json` align pagination padding, avatar image assets, select label width, and tag and avatar colors.
+
 ## Wave 8 Visual Parity, Explorer Integration Fixes, and Golden Audit on 26 December 2026 (05:40 +01:00)
 
 This verified batch completes Wave 8 Component Explorer (`Explorer`) integration fixes, visual parity updates, and `golden-audit-wave8.md` on Pull Request (`PR`) `#3041`.

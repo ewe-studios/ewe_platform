@@ -221,6 +221,15 @@ fn style_pagination_row(node: &mut Html, compact: bool, row_disabled: bool) {
                 key.name() == Some("id")
                     && (val.ends_with("-previous") || val.ends_with("-next"))
             });
+    let is_ellipsis = node
+        .attributes
+        .iter()
+        .any(|(key, val)| key.name() == Some("id") && val.contains("-ellipsis-"));
+    let is_compact_nav = compact
+        && node.attributes.iter().any(|(key, val)| {
+            key.name() == Some("id")
+                && (val.ends_with("-previous") || val.ends_with("-next"))
+        });
     let is_disabled = node
         .attributes
         .iter()
@@ -242,6 +251,12 @@ fn style_pagination_row(node: &mut Html, compact: bool, row_disabled: bool) {
         }
         if is_nav {
             updated.push_str(" kit-pagination-nav");
+        }
+        if is_ellipsis {
+            updated.push_str(" kit-pagination-ellipsis-btn");
+        }
+        if is_compact_nav {
+            updated.push_str(" kit-pagination-compact-btn");
         }
         if is_page && (row_disabled || (is_disabled && !is_current)) {
             updated.push_str(" kit-pagination-disabled");

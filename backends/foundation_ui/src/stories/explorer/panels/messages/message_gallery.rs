@@ -195,7 +195,7 @@ fn avatar() -> Vec<Html> {
             Avatar::new("msg-avatar-alice-img", "Alice Chen")
                 .with_size(AvatarSize::Small)
                 .with_utility_classes("msg-avatar-32")
-                .render(Some("/explorer-media/invalid-portrait.png".into())),
+                .render(Some("/explorer-media/avatar-jason.png".into())),
         )
         .with_header(foundation_ui_runtime::html! {
             <Text id="msg-avatar-alice-name" class="msg-meta-strong msg-meta-inset msg-meta-offset-start">{"Alice Chen"}</Text>
