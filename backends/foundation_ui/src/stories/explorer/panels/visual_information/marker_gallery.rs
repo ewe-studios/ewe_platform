@@ -126,7 +126,7 @@ pub(in super::super) fn render<const SERVER: bool>() -> Html {
     ];
 
     foundation_ui_runtime::html! {
-        <Stack id="marker-sample" class="kit-marker-page" spacing="24">
+        <Stack id="marker-sample" class="kit-marker-page" spacing="40">
             {sections}
         </Stack>
     }

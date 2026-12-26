@@ -363,8 +363,8 @@ impl Gallery {
         });
 
         foundation_ui_runtime::html! {
-            <Stack id="status-bar-gallery" class="kit-status-page" spacing="24">
-                <Stack id="status-bar-editor-section" class="kit-section" spacing="12">
+            <Stack id="status-bar-gallery" class="kit-status-page" spacing="48">
+                <Stack id="status-bar-editor-section" class="kit-section" spacing="16">
                     <Stack spacing="2">
                         <Text id="status-bar-editor-heading" class="kit-alert-section-title">{"Editor"}</Text>
                         <Text id="status-bar-editor-description" class="kit-alert-caption">{"Places repository state on the left and document state on the right."}</Text>
@@ -374,7 +374,7 @@ impl Gallery {
                     </Stack>
                 </Stack>
 
-                <Stack id="status-bar-app-section" class="kit-section" spacing="12">
+                <Stack id="status-bar-app-section" class="kit-section" spacing="16">
                     <Stack spacing="2">
                         <Text id="status-bar-app-heading" class="kit-alert-section-title">{"Application"}</Text>
                         <Text id="status-bar-app-description" class="kit-alert-caption">{"Combines connectivity, progress, save state, and notifications."}</Text>
@@ -384,7 +384,7 @@ impl Gallery {
                     </Stack>
                 </Stack>
 
-                <Stack id="status-bar-align-section" class="kit-section" spacing="12">
+                <Stack id="status-bar-align-section" class="kit-section" spacing="16">
                     <Stack spacing="2">
                         <Text id="status-bar-align-heading" class="kit-alert-section-title">{"Alignment"}</Text>
                         <Text id="status-bar-align-description" class="kit-alert-caption">{"Center content adapts when either side is empty or populated."}</Text>

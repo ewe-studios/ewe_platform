@@ -259,10 +259,12 @@ impl Gallery {
         foundation_ui_runtime::html! {
             <Stack class="kit-otp-page" spacing="20">
                 {toolbar}
-                {default_sec}
-                {grouping_sec}
-                {custom_sec}
-                {disabled_sec}
+                <Stack class="kit-otp-sections" spacing="44">
+                    {default_sec}
+                    {grouping_sec}
+                    {custom_sec}
+                    {disabled_sec}
+                </Stack>
             </Stack>
         }
     }

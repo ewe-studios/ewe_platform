@@ -464,7 +464,6 @@ impl Gallery {
         let hidden_controls = Self::render_hidden_controls::<SERVER>(ctx);
         foundation_ui_runtime::html! {
             <Stack id="diff-gallery" class="example-block" spacing="0">
-                <Stack height="6"/>
                 {toolbar}
                 <Stack height="12"/>
                 {example_title}

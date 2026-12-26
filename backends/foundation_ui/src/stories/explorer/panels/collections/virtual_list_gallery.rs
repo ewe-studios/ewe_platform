@@ -450,8 +450,10 @@ impl Gallery {
 
         foundation_ui_runtime::html! {
             <Stack id="virtual-list-gallery" class="example-block kit-vlist-page" spacing="16">
-                {toolbar}
-                <Text id="virtual-list-visible-range" class="kit-vlist-range">{range_label}</Text>
+                <Stack spacing="8">
+                    {toolbar}
+                    <Text id="virtual-list-visible-range" class="kit-vlist-range">{range_label}</Text>
+                </Stack>
                 <Stack id="virtual-list-frame" class="kit-vlist-frame">
                     {rows}
                 </Stack>

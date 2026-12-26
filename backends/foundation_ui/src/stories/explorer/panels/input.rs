@@ -404,7 +404,7 @@ fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
 
 fn narrow_col(items: Vec<Html>) -> Html {
     foundation_ui_runtime::html! {
-        <Stack width="512" spacing="12" class="kit-input-col">{items}</Stack>
+        <Stack width="512" spacing="15" class="kit-input-col">{items}</Stack>
     }
 }
 
@@ -475,6 +475,7 @@ fn render_upper_sections<const SERVER: bool>(
 
     let disabled_input = TextInput::new("input-state-disabled", "Disabled input")
         .with_size(size)
+        .with_utility_classes("kit-input-disabled")
         .render_enabled(state.disabled_text.clone(), false);
     let readonly_input = TextInput::new("input-state-readonly", "Read-only input")
         .with_size(size)
@@ -1270,7 +1271,7 @@ pub(super) fn render<const SERVER: bool>(
     foundation_ui_runtime::html! {
         <Stack id="input-sample" class="kit-input-page" spacing="12">
             {toolbar}
-            {sections}
+            <Stack class="kit-input-sections" spacing="36">{sections}</Stack>
         </Stack>
     }
 }

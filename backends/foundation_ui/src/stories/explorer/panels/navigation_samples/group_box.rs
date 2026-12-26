@@ -117,7 +117,7 @@ impl Gallery {
         let without_title = self.render_without_title::<SERVER>();
         let custom = render_custom();
         foundation_ui_runtime::html! {
-            <Stack id="group-box-demo" class="kit-gb-page" spacing="24">
+            <Stack id="group-box-demo" class="kit-gb-page" spacing="46">
                 {section("default", "Default", default_box)}
                 {section("filled", "Filled", filled)}
                 {section("outlined", "Outlined", outlined)}

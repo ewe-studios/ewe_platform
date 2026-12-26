@@ -13,6 +13,7 @@ use crate::{
     components::{
         menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
         navigation::{NavigationTab, Separator, SeparatorAxis, Tabs},
+        visuals::{DrawingCommand, DrawingMark, Icon},
         Button, Tab,
     },
     shared::tabs::{TabSize, TabStyle, TAB_SCROLL_CLASS},
@@ -414,12 +415,11 @@ impl Row {
                     14,
                     "icon-tint kit-tabs-strip-icon",
                 );
-                let next = Button::icon_asset(
-                    "tabs-standard-next",
-                    "/explorer-media/arrow-right.svg",
-                    14,
-                    "icon-tint kit-tabs-strip-icon",
-                );
+                let next = Icon::new("tabs-standard-next", "")
+                    .with_size(14)
+                    .with_utility_classes("kit-tabs-strip-icon")
+                    .render_inline(arrow_right_marks())
+                    .expect("Valid arrow-right icon marks");
                 let inbox = Button::icon_asset(
                     "tabs-standard-inbox",
                     "/explorer-media/inbox.svg",
@@ -749,11 +749,28 @@ fn gallery<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         .collect::<Vec<_>>();
     let bar = toolbar::<SERVER>(state, ctx);
     foundation_ui_runtime::html! {
-        <Stack class="kit-tabs-page" spacing="16">
+        <Stack class="kit-tabs-page" spacing="10">
             {bar}
-            {examples}
+            <Stack class="kit-tabs-sections" spacing="34">
+                {examples}
+            </Stack>
         </Stack>
     }
+}
+
+fn arrow_right_marks() -> Vec<DrawingMark> {
+    vec![DrawingMark {
+        name: "arrow-right".to_owned(),
+        color: 0x5252_5BFF,
+        stroke_width: 0.083,
+        commands: vec![
+            DrawingCommand::Move([0.208, 0.5]),
+            DrawingCommand::Line([0.792, 0.5]),
+            DrawingCommand::Move([0.5, 0.208]),
+            DrawingCommand::Line([0.792, 0.5]),
+            DrawingCommand::Line([0.5, 0.792]),
+        ],
+    }]
 }
 
 fn selection_text(state: &State, ctx: &Ctx) -> Cow<'static, str> {

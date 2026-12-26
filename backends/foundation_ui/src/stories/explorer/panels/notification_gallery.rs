@@ -474,9 +474,11 @@ impl Gallery {
             })
             .collect();
         foundation_ui_runtime::html! {
-            <Stack id="notification-gallery" class="example-block" spacing="36">
+            <Stack id="notification-gallery" class="example-block" spacing="12">
                 {toolbar}
-                {sections}
+                <Stack class="example-block" spacing="36">
+                    {sections}
+                </Stack>
                 {stacks}
                 {system_requests}
             </Stack>

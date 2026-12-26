@@ -39,7 +39,7 @@ fn region<const SERVER: bool>(index: usize, label: &str) -> Html {
         )
     });
     let body =
-        foundation_ui_runtime::html! {<Stack align="center" spacing="4">{title}{hint}</Stack>};
+        foundation_ui_runtime::html! {<Stack align="center" spacing="5">{title}{hint}</Stack>};
     let class = if index == 1 {
         "context-trigger menu-region center-face kit-menu-area kit-menu-first"
     } else {

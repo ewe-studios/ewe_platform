@@ -207,7 +207,7 @@ impl Gallery {
             self.invalid.render_segmented(labels),
         );
         foundation_ui_runtime::html! {
-            <Stack spacing="12" class="tf-sections">
+            <Stack spacing="36" class="tf-sections">
                 {sec1}
                 {sec2}
                 {sec3}

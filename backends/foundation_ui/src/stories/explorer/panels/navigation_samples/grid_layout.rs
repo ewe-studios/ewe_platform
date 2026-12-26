@@ -222,7 +222,7 @@ impl Gallery {
                 });
         let report = self.dashboard.layout_report();
         let dashboard = foundation_ui_runtime::html! {
-            <Stack class="kit-grid-section" spacing="12">
+            <Stack class="kit-grid-section" spacing="7">
                 <Stack spacing="2">
                     <Text id="grid-dash-heading" class="kit-grid-section-title">Dashboard</Text>
                     <Text id="grid-dash-description" class="kit-grid-section-desc">{"Drag a tile to move it and drag its corner to resize it. Click a tile, then use the arrow keys to move it and Shift with the arrow keys to resize it."}</Text>
@@ -245,7 +245,7 @@ impl Gallery {
                     render_handle_card("grid-handle-tile-", copy)
                 });
         let drag_handle = foundation_ui_runtime::html! {
-            <Stack class="kit-grid-section" spacing="12">
+            <Stack class="kit-grid-section" spacing="7">
                 <Stack spacing="2">
                     <Text id="grid-handle-heading" class="kit-grid-section-title">Drag Handle</Text>
                     <Text id="grid-handle-description" class="kit-grid-section-desc">{"Tiles move only by their header, leaving the body free for its own pointer interaction."}</Text>

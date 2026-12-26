@@ -330,11 +330,11 @@ pub(super) fn render<const SERVER: bool>(
     };
     let reset = b::<SERVER>("Sidebar", "reset", foundation_i18n::text!(ctx, "Reset"));
     foundation_ui_runtime::html! {
-        <Stack id="sidebar-demo" class="kit-sidebar-page" spacing="12">
+        <Stack id="sidebar-demo" class="kit-sidebar-page" spacing="0">
             <Stack id="sidebar-shell" class="kit-sidebar-shell" axis="horizontal" spacing="0">
                 {left}{right}
             </Stack>
-            <Stack axis="horizontal">{reset}</Stack>
+            <Stack axis="horizontal" hidden="true">{reset}</Stack>
         </Stack>
     }
 }
@@ -547,7 +547,7 @@ fn sidebar_activity() -> Html {
     .map(|(key, title, value, detail)| {
         let name = format!("sidebar-summary-{key}");
         foundation_ui_runtime::html! {
-            <Stack class="kit-sidebar-card" spacing="6">
+            <Stack class="kit-sidebar-card" spacing="8">
                 <Text class="kit-sidebar-card-label">{title}</Text>
                 <Text id={name} class="kit-sidebar-card-value">{value}</Text>
                 <Text class="kit-sidebar-card-detail">{detail}</Text>

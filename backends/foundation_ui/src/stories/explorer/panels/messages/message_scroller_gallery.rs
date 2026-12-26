@@ -463,6 +463,7 @@ impl Gallery {
         };
 
         let mut input = TextInput::new(INPUT_ID, "Write a message...")
+            .with_placeholder("Write a message...")
             .with_change(super::field_action::<SERVER>())
             .with_submit(super::field_action::<SERVER>());
         if SERVER {

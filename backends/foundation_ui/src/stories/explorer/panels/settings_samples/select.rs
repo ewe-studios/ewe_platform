@@ -421,9 +421,9 @@ impl Gallery {
             .collect::<Vec<_>>();
         let reports = self.reports();
         foundation_ui_runtime::html! {
-            <Stack spacing="16">
+            <Stack spacing="15">
                 <Stack id="select-toolbar" align="end" class="input-gallery-toolbar"><Stack axis="horizontal">{size}{options}</Stack></Stack>
-                <Stack spacing="40">{fields}{reports}</Stack>
+                <Stack spacing="39">{fields}{reports}</Stack>
             </Stack>
         }
     }

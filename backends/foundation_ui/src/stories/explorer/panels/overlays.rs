@@ -3,10 +3,13 @@
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use crate::components::{
+    menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
+    navigation::{Separator, SeparatorAxis},
     overlays::{
         Alert, HoverCard, Notification, Popover, Progress, ProgressFormat, Severity, Shimmer,
         Spinner, Tooltip,
     },
+    visuals::Icon,
     CancelButton,
 };
 use foundation_ui_runtime::{
@@ -765,7 +768,7 @@ mod popover_examples {
             </Stack>
         };
         foundation_ui_runtime::html! {
-            <Stack id="popover-gallery" class="kit-popover-page" spacing="24">
+            <Stack id="popover-gallery" class="kit-popover-page" spacing="48">
                 {section("default", "Default", "Display lightweight contextual content.", foundation_ui_runtime::html! {
                     <Stack axis="horizontal" align="center" spacing="8">{opener}{default}</Stack>
                 })}
@@ -782,12 +785,19 @@ mod popover_examples {
     }
 }
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Upload tracks independent progress controls and open menus"
+)]
 struct Upload {
     value: Option<u8>,
     size: &'static str,
     loading: bool,
     playing: bool,
     cancelled: bool,
+    size_menu: bool,
+    value_menu: bool,
+    options_menu: bool,
 }
 
 impl Default for Upload {
@@ -798,6 +808,9 @@ impl Default for Upload {
             loading: false,
             playing: false,
             cancelled: false,
+            size_menu: false,
+            value_menu: false,
+            options_menu: false,
         }
     }
 }
@@ -805,6 +818,24 @@ impl Default for Upload {
 impl Upload {
     fn change(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
         match command {
+            "size-menu" => {
+                self.size_menu = !self.size_menu;
+                self.value_menu = false;
+                self.options_menu = false;
+                return Ok(());
+            }
+            "value-menu" => {
+                self.value_menu = !self.value_menu;
+                self.size_menu = false;
+                self.options_menu = false;
+                return Ok(());
+            }
+            "options-menu" => {
+                self.options_menu = !self.options_menu;
+                self.size_menu = false;
+                self.value_menu = false;
+                return Ok(());
+            }
             "reset" => {
                 *self = Self {
                     value: None,
@@ -848,6 +879,9 @@ impl Upload {
                 }
             }
         }
+        self.size_menu = false;
+        self.value_menu = false;
+        self.options_menu = false;
         Ok(())
     }
 
@@ -976,6 +1010,270 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
+fn progress_menu_entry<const SERVER: bool>(
+    id: String,
+    label: String,
+    command: &str,
+    checked: bool,
+) -> MenuEntry {
+    let mut cmd = MenuCommand::new(
+        id,
+        label,
+        sample_actions::action::<SERVER, Samples>(),
+        sample_actions::value("Progress", command),
+    )
+    .with_checked(checked)
+    .with_utility_classes("kit-menu-row notif-menu-row");
+    if SERVER {
+        cmd = cmd.with_action_state();
+    }
+    MenuEntry::Command(cmd)
+}
+
+fn progress_toolbar_menus<const SERVER: bool>(
+    upload: &Upload,
+) -> (Option<Html>, Option<Html>, Option<Html>) {
+    let size_menu = upload.size_menu.then(|| {
+        let entries = [
+            ("xsmall", "XSmall"),
+            ("small", "Small"),
+            ("medium", "Medium"),
+            ("large", "Large"),
+        ]
+        .into_iter()
+        .map(|(cmd, label)| {
+            progress_menu_entry::<SERVER>(
+                format!("progress-{cmd}"),
+                label.to_owned(),
+                cmd,
+                upload.size == cmd,
+            )
+        })
+        .collect();
+        Menu::popup("progress-size-popup", entries)
+            .with_popup_anchor("progress-size-menu")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_rich_items(true)
+            .with_check_side(MenuCheckSide::Left)
+            .with_icons(MenuIcons::from_root("/explorer-media"))
+            .with_popup_classes("kit-menu-popup kit-menu-short")
+            .render_popup()
+    });
+    let value_menu = upload.value_menu.then(|| {
+        let entries = [0_u8, 25, 75, 100]
+            .into_iter()
+            .map(|preset| {
+                let cmd = format!("value-{preset}");
+                progress_menu_entry::<SERVER>(
+                    format!("progress-{cmd}"),
+                    format!("{preset}%"),
+                    &cmd,
+                    upload.value == Some(preset),
+                )
+            })
+            .collect();
+        Menu::popup("progress-value-popup", entries)
+            .with_popup_anchor("progress-value-menu")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_rich_items(true)
+            .with_check_side(MenuCheckSide::Left)
+            .with_icons(MenuIcons::from_root("/explorer-media"))
+            .with_popup_classes("kit-menu-popup kit-menu-short")
+            .render_popup()
+    });
+    let options_menu = upload.options_menu.then(|| {
+        let entries = vec![progress_menu_entry::<SERVER>(
+            "progress-loading".to_owned(),
+            "Loading".to_owned(),
+            "loading",
+            upload.loading,
+        )];
+        Menu::popup("progress-options-popup", entries)
+            .with_popup_anchor("progress-options-menu")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_rich_items(true)
+            .with_check_side(MenuCheckSide::Left)
+            .with_icons(MenuIcons::from_root("/explorer-media"))
+            .with_popup_classes("kit-menu-popup kit-menu-short")
+            .render_popup()
+    });
+    (size_menu, value_menu, options_menu)
+}
+
+fn progress_toolbar<const SERVER: bool>(upload: &Upload) -> Html {
+    let size_label = match upload.size {
+        "xsmall" => "XSmall",
+        "small" => "Small",
+        "large" => "Large",
+        _ => "Medium",
+    };
+    let percent = upload.value.unwrap_or_default();
+    let size_btn = sample_actions::button::<SERVER, Samples>(
+        "Progress",
+        "size-menu",
+        format!("Size: {size_label}"),
+    )
+    .with_utility_classes("notif-toolbar-btn")
+    .render(true);
+    let value_btn = sample_actions::button::<SERVER, Samples>(
+        "Progress",
+        "value-menu",
+        format!("Value: {percent}%"),
+    )
+    .with_utility_classes("notif-toolbar-btn")
+    .render(true);
+    let options_btn = sample_actions::button::<SERVER, Samples>("Progress", "options-menu", "Options")
+        .with_utility_classes("notif-toolbar-btn")
+        .render(true);
+    let mut play_icon = Icon::new("progress-play-icon", "")
+        .with_utility_classes("icon-tint kit-progress-play-icon")
+        .render("/explorer-media/play.svg");
+    play_icon.attributes.extend([
+        ("width".into(), "12".into()),
+        ("height".into(), "12".into()),
+    ]);
+    let play_btn = sample_actions::button::<SERVER, Samples>("Progress", "play", "Play")
+        .with_utility_classes("kit-progress-play-btn")
+        .render_with_content(play_icon, true);
+    let sep = |id: &str| {
+        Separator::new(id.to_owned(), SeparatorAxis::Vertical, false)
+            .with_utility_classes("notif-toolbar-sep")
+            .render(None)
+    };
+    let (size_menu, value_menu, options_menu) = progress_toolbar_menus::<SERVER>(upload);
+    let clock_step = upload.playing.then(|| {
+        let advance = sample_actions::button::<SERVER, Samples>("Progress", "step", "Advance 2%")
+            .with_utility_classes("progress-step")
+            .render(true);
+        foundation_ui_runtime::html! {
+            <Stack id="progress-clock" class="progress-interval-ms-15">{advance}</Stack>
+        }
+    });
+    foundation_ui_runtime::html! {
+        <Stack id="progress-toolbar" axis="horizontal" class="example-toolbar notif-toolbar">
+            <Stack axis="horizontal" align="center" spacing="0" class="notif-toolbar-pair">
+                {size_btn}
+                {sep("progress-toolbar-sep-1")}
+                {value_btn}
+                {sep("progress-toolbar-sep-2")}
+                {options_btn}
+                {sep("progress-toolbar-sep-3")}
+                {play_btn}
+            </Stack>
+            {size_menu}
+            {value_menu}
+            {options_menu}
+            {clock_step}
+        </Stack>
+    }
+}
+
+fn progress_section(id: &str, heading: &'static str, caption: &'static str, body: Html) -> Html {
+    foundation_ui_runtime::html! {
+        <Stack class="example-block" spacing="0">
+            <Text id={format!("progress-heading-{id}")} class="att-heading">{heading}</Text>
+            <Text id={format!("progress-caption-{id}")} class="att-caption">{caption}</Text>
+            <Stack id={format!("progress-frame-{id}")} class="att-frame" align="center">
+                {body}
+            </Stack>
+        </Stack>
+    }
+}
+
+fn progress_gallery<const SERVER: bool>(state: &State) -> Html {
+    let upload = &state.progress;
+    let percent = upload.value.unwrap_or_default();
+    let percent_label = format!("{percent}%");
+    let toolbar = progress_toolbar::<SERVER>(upload);
+    let bar = if upload.loading {
+        let mut sweep = Shimmer::new("progress-sweep", "");
+        sweep.replay();
+        sweep.render()
+    } else {
+        sample_actions::with_class(
+            upload
+                .progress("progress-bar", "".into())
+                .render_track("progress-bar", ProgressFormat::Linear),
+            "kit-progress-track",
+        )
+    };
+    let estimate_text = if upload.loading {
+        "Calculating…"
+    } else {
+        "About 1 min left"
+    };
+    let upload_card = foundation_ui_runtime::html! {
+        <Stack id="progress-upload-card" class="kit-progress-upload-card" spacing="12">
+            <Stack axis="horizontal" align="center" class="kit-progress-between">
+                <Text id="progress-upload" class="kit-progress-card-title">{"Uploading design-assets.zip"}</Text>
+                <Text id="progress-upload-value" class="kit-progress-value">{percent_label.clone()}</Text>
+            </Stack>
+            <Stack class="kit-progress-bar-wrap">{bar}</Stack>
+            <Stack axis="horizontal" align="center" class="kit-progress-between">
+                <Text id="progress-transfer" class="kit-progress-meta">{"24.8 MB of 96 MB"}</Text>
+                <Text id="progress-estimate" class="kit-progress-meta">{estimate_text}</Text>
+            </Stack>
+        </Stack>
+    };
+    let upload_section = progress_section(
+        "upload",
+        "Upload",
+        "Pair progress with a clear label, value, and status.",
+        upload_card,
+    );
+    let ring = if upload.loading {
+        Spinner::new("progress-spinner", "Analyzing project")
+            .with_color_class("kit-spinner-fg")
+            .render()
+    } else {
+        sample_actions::with_class(
+            upload
+                .progress("progress-ring", "".into())
+                .render_track("progress-ring", ProgressFormat::Radial),
+            "kit-progress-track",
+        )
+    };
+    let radial_overlay = (!upload.loading).then(|| {
+        foundation_ui_runtime::html! {
+            <Stack class="kit-progress-ring-overlay" align="center">
+                <Text id="progress-radial" class="kit-progress-ring-value">{percent_label}</Text>
+            </Stack>
+        }
+    });
+    let analysis_desc = if upload.loading {
+        "Preparing analysis…"
+    } else {
+        "Scanning components and dependencies."
+    };
+    let circular_card = foundation_ui_runtime::html! {
+        <Stack id="progress-circular-card" axis="horizontal" align="center" spacing="20" class="kit-progress-circular-card">
+            <Stack class="kit-progress-ring-box" align="center">
+                {ring}
+                {radial_overlay}
+            </Stack>
+            <Stack spacing="4" class="kit-progress-analysis-copy">
+                <Text id="progress-analysis" class="kit-progress-card-title">{"Analyzing project"}</Text>
+                <Text id="progress-description" class="kit-progress-desc">{analysis_desc}</Text>
+            </Stack>
+        </Stack>
+    };
+    let circular_section = progress_section(
+        "circular",
+        "Circular",
+        "Use a compact radial indicator for focused tasks.",
+        circular_card,
+    );
+    foundation_ui_runtime::html! {
+        <Stack id="progress-gallery" class="example-block" spacing="12">
+            {toolbar}
+            <Stack class="example-block" spacing="36">
+                {upload_section}
+                {circular_section}
+            </Stack>
+        </Stack>
+    }
+}
+
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
@@ -999,12 +1297,15 @@ fn render<const SERVER: bool>(
         "Notification" => notifications::<SERVER>(state, ctx),
         "Popover" if gallery => return popover_examples::render::<SERVER>(&state.popover, site, ctx),
         "Popover" => popover_examples::render::<SERVER>(&state.popover, site, ctx),
+        "Progress" if gallery => return progress_gallery::<SERVER>(state),
         "Progress" => progress::<SERVER>(state, ctx),
         "Sheet" if gallery => return state.sheet.render::<SERVER>(site, ctx),
         "Sheet" => state.sheet.render::<SERVER>(site, ctx),
+        "Shimmer" if gallery => return state.shimmer.render::<SERVER>(site),
         "Shimmer" => state.shimmer.render::<SERVER>(site),
         "Skeleton" if gallery => return skeleton_examples::Examples::render(site),
         "Skeleton" => skeleton_examples::Examples::render(site),
+        "Spinner" if gallery => return state.spinner.render::<SERVER>(site),
         "Spinner" => state.spinner.render::<SERVER>(site),
         "Tooltip" if gallery => return tooltip_examples::render::<SERVER>(&state.tips),
         "Tooltip" => tooltip_examples::render::<SERVER>(&state.tips),

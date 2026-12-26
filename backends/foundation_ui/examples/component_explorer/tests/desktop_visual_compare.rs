@@ -352,7 +352,7 @@ mod macos_compare {
     fn open_desktop() -> CompareResult<VisualDesktop> {
         let ctx = foundation_core::env::try_host()?;
         component_explorer::install(&ctx);
-        if let Some(today) = CalendarDate::new(2026, 12, 16) {
+        if let Some(today) = CalendarDate::new(2026, 12, 15) {
             ctx.store(component_explorer::CalendarToday(today));
         }
         let core = NativeCore::builder(
@@ -728,6 +728,10 @@ mod macos_compare {
 
         let mut targets = Vec::with_capacity(gallery_pairs.len() + 1);
         for (panel_key, story_id) in gallery_pairs {
+            // Skip 98-welcome because #3040 removes Welcome from Explorer navigation.
+            if story_id == "98-welcome" {
+                continue;
+            }
             let slug = normalize_panel_key(&panel_key);
             let light_ref = light_refs.get(&slug).cloned();
             let dark_ref = dark_refs.get(&slug).cloned();

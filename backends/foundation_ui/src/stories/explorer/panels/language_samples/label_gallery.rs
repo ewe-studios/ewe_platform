@@ -167,10 +167,12 @@ impl Gallery {
         foundation_ui_runtime::html! {
             <Stack id="label-gallery" class="kit-label-page" spacing="24">
                 {options_row}
-                {default_section}
-                {highlighting_section}
-                {layout_section}
-                {masked_section}
+                <Stack class="kit-label-page" spacing="48">
+                    {default_section}
+                    {highlighting_section}
+                    {layout_section}
+                    {masked_section}
+                </Stack>
             </Stack>
         }
     }

@@ -227,9 +227,15 @@ impl Numbers {
         if let Some(format) = example.format() {
             field = field.with_format(format);
         }
+        if example == Example::Disabled {
+            field = field.with_utility_classes("kit-number-disabled");
+        }
         let mut input = NumberInput::managed(field, action.to_owned())
             .with_size(size)
             .with_step_icons("/explorer-media/minus.svg", "/explorer-media/plus.svg");
+        if example == Example::Disabled {
+            input = input.with_utility_classes("kit-number-disabled");
+        }
         if example == Example::Dynamic {
             input = input
                 .with_appearance(false)
@@ -285,7 +291,7 @@ impl Numbers {
                         <Text id={heading_id} class="kit-alert-section-title">{title}</Text>
                         <Text id={desc_id} class="kit-alert-caption">{description}</Text>
                         <Stack id={frame_id} class="kit-alert-frame" align="center" spacing="0">
-                            <Stack width="260" align="center" spacing="6" class="kit-number-wrap">
+                            <Stack width="512" align="center" spacing="6" class="kit-number-wrap">
                                 {control}
                                 {help}
                             </Stack>
@@ -295,7 +301,7 @@ impl Numbers {
             })
             .collect::<Vec<_>>();
         foundation_ui_runtime::html! {
-            <Stack class="kit-number-page" spacing="12">{sections}</Stack>
+            <Stack class="kit-number-page" spacing="36">{sections}</Stack>
         }
     }
 

@@ -621,8 +621,10 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     foundation_ui_runtime::html! {
         <Stack id="dialog-sample" class="kit-dialog-page" spacing="24">
             {toolbar}
-            {sections}
-            {focus_card}
+            <Stack class="kit-dialog-sections" spacing="48">
+                {sections}
+                {focus_card}
+            </Stack>
             {slot}
             {notice}
             <Stack class="kit-dialog-extras" spacing="8">

@@ -252,16 +252,18 @@ impl Gallery {
         let tokens_sec = self.render_tokens::<SERVER>(&action);
 
         foundation_ui_runtime::html! {
-            <Stack class="kit-textarea-page" spacing="24">
+            <Stack class="kit-textarea-page" spacing="18">
                 {toolbar}
-                {notes_sec}
-                {no_wrap_sec}
-                {auto_grow_sec}
-                {spell_sec}
-                {grow_no_wrap_sec}
-                {chat_sec}
-                {composer_sec}
-                {tokens_sec}
+                <Stack class="kit-textarea-sections" spacing="42">
+                    {notes_sec}
+                    {no_wrap_sec}
+                    {auto_grow_sec}
+                    {spell_sec}
+                    {grow_no_wrap_sec}
+                    {chat_sec}
+                    {composer_sec}
+                    {tokens_sec}
+                </Stack>
             </Stack>
         }
     }

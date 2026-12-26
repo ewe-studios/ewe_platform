@@ -43,18 +43,13 @@ pub(super) fn render() -> Html {
         ),
     ];
     foundation_ui_runtime::html! {
-        <Stack id="hover-card-gallery" class="hc-page" align="center" spacing="24">{sections}</Stack>
+        <Stack id="hover-card-gallery" class="hc-page" align="center" spacing="48">{sections}</Stack>
     }
 }
 
 fn section(index: usize, heading: &'static str, caption: &'static str, body: Html) -> Html {
-    let width_class = if index == 5 {
-        "example-block hc-section-wide"
-    } else {
-        "example-block hc-section-narrow"
-    };
     foundation_ui_runtime::html! {
-        <Stack class={width_class} spacing="0">
+        <Stack class="example-block" spacing="0">
             <Text id={format!("hover-card-heading-{index}")} class="att-heading">{heading}</Text>
             <Text id={format!("hover-card-caption-{index}")} class="att-caption">{caption}</Text>
             <Stack id={format!("hover-card-frame-{index}")} class="att-frame" align="center">

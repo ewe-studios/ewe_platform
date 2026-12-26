@@ -130,9 +130,10 @@ fn calendar_navigation_bar<const SERVER: bool>(
     } else {
         "kit-calendar-nav"
     };
+    let selector_spacing = if wide { "0" } else { "12" };
     Some(foundation_ui_runtime::html! {
         <Stack class={class} axis="horizontal" spacing="0">
-            {previous}<Stack class="kit-calendar-selectors" axis="horizontal" spacing="4">{selectors}{titles}</Stack>{next}
+            {previous}<Stack class="kit-calendar-selectors" axis="horizontal" spacing={selector_spacing}>{selectors}{titles}</Stack>{next}
         </Stack>
     })
 }

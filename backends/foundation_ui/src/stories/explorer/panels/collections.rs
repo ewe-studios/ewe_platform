@@ -737,6 +737,7 @@ fn render<const SERVER: bool>(
             return list.render::<SERVER>(ctx);
         }
         "List" => list::<SERVER>(state, ctx),
+        "Pagination" if gallery => return state.pages.render::<SERVER>(),
         "Pagination" => state.pages.render::<SERVER>(),
         "Scrollbar" if gallery => return state.scrollbar_gallery.render::<SERVER>(ctx),
         "Scrollbar" => scrollbar::<SERVER>(state, ctx),

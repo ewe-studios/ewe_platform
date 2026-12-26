@@ -270,7 +270,7 @@ fn context_area<const SERVER: bool>(id: &str, label_id: &str) -> Html {
     let area = command_button::<SERVER>(
         id,
         "Right-click here",
-        "context-trigger menu-region center-face kit-menu-area kit-nm-area",
+        "context-trigger menu-region center-face kit-nm-area",
     )
     .render_with_content(box_body, true);
     foundation_ui_runtime::html! {

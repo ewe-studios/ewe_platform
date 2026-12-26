@@ -105,9 +105,7 @@ fn refresh_catalog_direction(
     document: &mut Document,
     direction: LayoutDirection,
 ) -> ActionResult {
-    let is_desktop = ctx
-        .get::<foundation_ui_wire::Platform>()
-        .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop);
+    let is_desktop = ctx.platform() == foundation_ui_wire::Platform::Desktop;
     if is_desktop && document.mount.is_some() {
         let class = if matches!(document.appearance, Appearance::Inverted) {
             "gallery-shell gallery-opposite"
@@ -286,7 +284,7 @@ impl Gallery {
         let direction_section = self.render_direction_section::<SERVER>(&act);
         let form_section = self.render_arabic_form_section::<SERVER>(&act);
         let root = foundation_ui_runtime::html! {
-            <Stack id="layout-direction-gallery" class="kit-dir-page" spacing="24">
+            <Stack id="layout-direction-gallery" class="kit-dir-page" spacing="48">
                 {direction_section}
                 {form_section}
             </Stack>
@@ -440,6 +438,7 @@ impl Gallery {
             SliderRange::new(0, 100, NonZeroU32::MIN).expect("Non-zero step"),
             act.to_owned(),
         )
+        .with_utility_classes("kit-slider-neutral")
         .render(self.volume, true);
         let remember_state = if self.remember {
             CheckState::Checked

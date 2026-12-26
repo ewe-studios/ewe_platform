@@ -260,7 +260,7 @@ impl Gallery {
         foundation_ui_runtime::html! {
             <Stack id="accordion-demo" class="accordion-wide" spacing="24">
                 {toolbar}
-                <Stack class="accordion-wide" spacing="48">
+                <Stack class="accordion-wide" spacing="53">
                     <Stack class="kit-section">
                         <Text id="accordion-default-heading" class="accordion-section-title">Default</Text>
                         <Text id="accordion-default-description" class="accordion-caption">Expand one item at a time by default.</Text>

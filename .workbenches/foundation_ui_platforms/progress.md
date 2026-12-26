@@ -1,5 +1,17 @@
 # Progress
 
+## Wave 4 Visual Parity and Golden Audit on 26 December 2026 (03:05 +01:00)
+
+This verified batch completes Wave 4 visual parity updates across Component Explorer (`Explorer`) panels and the `golden-audit-wave4.md` audit on pull request `#3041`.
+
+- **Strict Light visual passes (`15 / 83`)**: Strict Light passes reach `15 / 83` completed gallery stories (`15 / 84` total including excluded `98-welcome`).
+- **High-difference story reduction (`19` to `5`)**: Stories above `10.0%` Pixel Difference Percentage (`DiffPct`) drop from `19` in Wave 1 to `5` in Wave 4.
+- **Newly passing Wave 4 stories**: `23-native-menu` reaches `0.8%` `DiffPct` and `0.993` Structural Similarity Index Measure (`SSIM`) (`PASS`). `90-spinner` reaches `0.8%` `DiffPct` and `0.992` `SSIM` (`PASS`).
+- **Progress rework (`86-progress`)**: `backends/foundation_ui/src/stories/explorer/panels/overlays.rs` reworks `86-progress` to match GPUI Kit (`gpui-kit`). Its `DiffPct` drops from `56.3%` to `4.4%`.
+- **Calendar reference date and runner filter**: `backends/foundation_ui/examples/component_explorer/tests/desktop_visual_compare.rs` aligns `CalendarToday` to `2026-12-15`. The comparison runner skips `98-welcome` in `load_targets` because `#3040` removes `Welcome` from Explorer navigation.
+- **Theme colors fixes (`theme_colors_gallery.rs`)**: `backends/foundation_ui/src/stories/explorer/panels/language_samples/theme_colors_gallery.rs` fixes platform detection, popup menu rendering (`render_popup`), and tree row spacing.
+- **Golden visual audit (`golden-audit-wave4.md`)**: `checks/visual-reference/golden-audit-wave4.md` records all `83` Light captures, `12` Dark captures, and `10` interactive state captures.
+
 ## Wave 3 Visual Polish, Explorer Tests, and Continuous Integration Unblockers on 26 December 2026 (02:24 +01:00)
 
 This verified batch completes Wave 3 visual polish, Explorer test updates, and Continuous Integration (`CI`) fixes on pull request `#3041`.

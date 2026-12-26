@@ -85,9 +85,7 @@ fn action<const SERVER: bool>() -> String {
 }
 
 fn refresh_catalog_appearance(ctx: &Context, document: &mut Document) -> ActionResult {
-    let is_desktop = ctx
-        .get::<foundation_ui_wire::Platform>()
-        .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop);
+    let is_desktop = ctx.platform() == foundation_ui_wire::Platform::Desktop;
     if is_desktop && document.mount.is_some() {
         let class = if matches!(document.appearance, Appearance::Inverted) {
             "gallery-shell gallery-opposite"
@@ -580,7 +578,7 @@ impl Gallery {
             )
             .with_popup_anchor(format!("theme-colors-cat-{slug}"))
             .with_popup_classes("kit-theme-ctx-popup")
-            .render(true)
+            .render_popup()
         });
 
         let leaf_menu = self.context_leaf.as_ref().map(|(slug, _)| {
@@ -613,14 +611,14 @@ impl Gallery {
             )
             .with_popup_anchor(format!("theme-colors-leaf-{slug}"))
             .with_popup_classes("kit-theme-ctx-popup")
-            .render(true)
+            .render_popup()
         });
 
         foundation_ui_runtime::html! {
             <Stack id="theme-colors-sidebar" class="kit-theme-sidebar" spacing="12">
                 {search_field}
                 <Scroll id="theme-colors-tree-scroll" class="kit-theme-tree-scroll preserve-viewport">
-                    <Stack id="theme-colors-tree" class="kit-theme-tree" spacing="2">
+                    <Stack id="theme-colors-tree" class="kit-theme-tree" spacing="4">
                         {category_rows}
                     </Stack>
                 </Scroll>

@@ -333,7 +333,7 @@ impl Gallery {
                 .collect(),
         )
         .with_size(self.size.select_size())
-        .with_trigger_width(90)
+        .with_trigger_width(60)
         .with_menu_width(110)
         .with_trigger_classes("kit-form-prefix-trigger", "kit-form-prefix-trigger")
         .with_action_state(SERVER)

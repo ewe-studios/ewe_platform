@@ -203,7 +203,7 @@ fn render_sections(spinner_size: SpinnerSize, default_spinner: Html) -> Html {
     );
 
     foundation_ui_runtime::html! {
-        <Stack class="kit-spinner-sections" spacing="12">
+        <Stack class="kit-spinner-sections" spacing="36">
             {default_sec}
             {color_sec}
             {custom_sec}

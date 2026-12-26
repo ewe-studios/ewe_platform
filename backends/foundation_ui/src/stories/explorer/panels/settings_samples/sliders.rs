@@ -43,7 +43,8 @@ impl Track {
         let control = Slider::new(self.id, label, self.range, change_action::<SERVER>())
             .with_scale(scale)
             .expect("The playback scale has positive bounds")
-            .with_value_text(display);
+            .with_value_text(display)
+            .with_utility_classes("kit-slider-neutral");
         let control = if vertical {
             control.vertical()
         } else {
@@ -322,6 +323,7 @@ impl Examples {
             ("Minimum price".into(), change_action::<SERVER>().into()),
             ("Maximum price".into(), change_action::<SERVER>().into()),
         )
+        .with_utility_classes("kit-slider-neutral")
         .render(self.prices, enabled);
         let capacity_value = format!("{} GB", 10 - self.capacity.value);
         let capacity = self.capacity.render::<SERVER>(
@@ -475,15 +477,17 @@ impl Examples {
         foundation_ui_runtime::html! {
             <Stack class="kit-slider-page" spacing="12">
                 <Stack class="example-toolbar" axis="horizontal">{options_menu}</Stack>
-                {default_sec}
-                {range_sec}
-                {reverse_sec}
-                {duration_sec}
-                {temp_sec}
-                {picker}
-                {speed_sec}
-                <Text id="slider-current" class="input-gallery-status">{raw}</Text>
-                {level_sec}
+                <Stack class="kit-slider-page" spacing="36">
+                    {default_sec}
+                    {range_sec}
+                    {reverse_sec}
+                    {duration_sec}
+                    {temp_sec}
+                    {picker}
+                    {speed_sec}
+                    <Text id="slider-current" class="input-gallery-status">{raw}</Text>
+                    {level_sec}
+                </Stack>
             </Stack>
         }
     }

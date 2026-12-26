@@ -201,9 +201,9 @@ impl Pages {
             .collect::<Vec<_>>();
         let changes = format!("Page changes: {}", self.changes);
         foundation_ui_runtime::html! {
-            <Stack spacing="16">
+            <Stack spacing="24">
                 <Stack class="input-gallery-toolbar" align="end">{size_menu}</Stack>
-                <Stack spacing="24">{groups}</Stack>
+                <Stack spacing="48">{groups}</Stack>
                 <Text id="pagination-changes" class="input-gallery-status">{changes}</Text>
             </Stack>
         }

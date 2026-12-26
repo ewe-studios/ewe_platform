@@ -947,10 +947,10 @@ fn core_stock_columns() -> Vec<DataTableColumnSpec> {
     let w = |n: u32| NonZeroU32::new(n).unwrap();
     vec![
         DataTableColumnSpec::new("id", "ID")
-            .with_width(w(55))
+            .with_width(w(60))
             .fixed(DataTableColumnFixed::Left),
         DataTableColumnSpec::new("market", "Market")
-            .with_width(w(65))
+            .with_width(w(60))
             .fixed(DataTableColumnFixed::Left),
         DataTableColumnSpec::new("name", "Name")
             .with_width(w(180))

@@ -1,5 +1,13 @@
 # Findings
 
+## Wave 4 Visual Parity and Golden Audit on 26 December 2026 (03:05 +01:00)
+
+- **Skip removed `Welcome` story in `load_targets`**: Pull request `#3040` removes `Welcome` from the Component Explorer (`Explorer`) sidebar. Skip `98-welcome` inside `load_targets` in `desktop_visual_compare.rs` so unfiltered visual runs complete all `83` stories without rejecting `gallery-side-Welcome`.
+- **Align `CalendarToday` to the golden reference date**: `desktop_visual_compare.rs` must store `2026-12-15` in `CalendarToday` so calendar and date-picker captures match the golden GPUI Kit (`gpui-kit`) baseline.
+- **Render context menus as popups in `theme_colors_gallery.rs`**: Calling `.render(true)` renders context menus inline inside the tree layout. Use `.render_popup()` and `ctx.platform()` so `107-theme-colors` keeps clean tree spacing and drops Pixel Difference Percentage (`DiffPct`) from `18.6%` to `6.3%`.
+- **Full `gpui-kit` layout parity for `86-progress`**: Matching the GPUI Kit (`gpui-kit`) upload toolbar menus, separators, and spacing in `overlays.rs` lowers `86-progress` `DiffPct` from `56.3%` to `4.4%`.
+- **Check both Structural Similarity Index Measure (`SSIM`) and `DiffPct` (`90-spinner`, `23-native-menu`)**: Tightening spinner sizing and native menu spacing lifts `90-spinner` to `0.992` `SSIM` (`0.8%` `DiffPct`) and `23-native-menu` to `0.993` `SSIM` (`0.8%` `DiffPct`).
+
 ## Wave 3 Visual Polish, Explorer Tests, and Continuous Integration Unblockers on 26 December 2026 (02:24 +01:00)
 
 - **Pure white stage and compact borders (`W3-A`, `W3-B`, `b52513bb`)**: Removing stage tint and adding unchecked checkbox borders and 4-pixel badge dots lowers pixel difference below `1.0%` on four more stories.

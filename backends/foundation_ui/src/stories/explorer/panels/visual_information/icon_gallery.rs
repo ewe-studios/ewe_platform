@@ -143,7 +143,7 @@ impl Gallery {
         let custom_section = render_custom_size::<SERVER>(&act);
 
         foundation_ui_runtime::html! {
-            <Stack id="icon-gallery" class="kit-icon-page" spacing="24">
+            <Stack id="icon-gallery" class="kit-icon-page" spacing="48">
                 {svg_section}
                 {clone_section}
                 {set_section}

@@ -77,11 +77,12 @@ fn control<const SERVER: bool>(
     } else {
         typed_action_reference::<LocalChange, String>()
     };
-    let mut control = Switch::new(id, label.clone(), action).with_size(state.size);
+    let mut control = Switch::new(id, label.clone(), action)
+        .with_size(state.size)
+        .without_label();
     control = match id {
         SUCCESS | DISABLED => control.with_color(SwitchColor::Success),
         DESTRUCTIVE => control.with_color(SwitchColor::Destructive),
-        ENABLED | SECURITY | LOCKED => control.with_color(SwitchColor::Neutral).without_label(),
         _ => control.with_color(SwitchColor::Neutral),
     };
     if SERVER {
@@ -91,12 +92,26 @@ fn control<const SERVER: bool>(
         checked: state.checked.contains(id),
         enabled: EDITABLE.contains(&id),
     });
-    if surface == MountSurface::Web && !matches!(id, ENABLED | SECURITY | LOCKED) {
+    if matches!(id, ENABLED | SECURITY | LOCKED) {
+        control
+    } else if surface == MountSurface::Web {
         foundation_ui_runtime::html! {
             <Stack axis="horizontal" align="center" spacing="10"><Text>{label}</Text>{control}</Stack>
         }
     } else {
-        control
+        let label_class = if matches!(id, TRANSCRIBE | DOWNLOAD) {
+            "kit-switch-long-label"
+        } else if matches!(id, AIRPLANE | DISABLED) {
+            "kit-switch-disabled-label"
+        } else {
+            "kit-switch-inline-label"
+        };
+        foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="10">
+                {control}
+                <Text class={label_class}>{label}</Text>
+            </Stack>
+        }
     }
 }
 
@@ -285,10 +300,12 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, surface: Moun
     foundation_ui_runtime::html! {
         <Stack id="switch-sample" class="kit-switch-page" spacing="12">
             {toolbar}
-            {default_sec}
-            {long_sec}
-            {disabled_sec}
-            {color_sec}
+            <Stack class="kit-switch-page" spacing="36">
+                {default_sec}
+                {long_sec}
+                {disabled_sec}
+                {color_sec}
+            </Stack>
         </Stack>
     }
 }

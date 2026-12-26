@@ -168,7 +168,7 @@ impl Gallery {
         let mut page = foundation_ui_runtime::html! {
             <Stack id="questionnaire-gallery" spacing="16" class="q-page">
                 {toolbar}
-                <Stack spacing="24" class="q-sections">
+                <Stack spacing="40" class="q-sections">
                     {sec1}
                     {sec2}
                     {sec3}

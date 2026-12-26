@@ -342,7 +342,7 @@ impl Gallery {
         sections.extend(self.render_lower_sections::<SERVER>(&action));
 
         foundation_ui_runtime::html! {
-            <Stack class="kit-ig-page" spacing="24">{sections}</Stack>
+            <Stack class="kit-ig-page" spacing="40">{sections}</Stack>
         }
     }
 

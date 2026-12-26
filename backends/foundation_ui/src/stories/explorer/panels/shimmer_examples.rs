@@ -65,7 +65,7 @@ impl Examples {
         let [marker_sec, attachment_sec] = self.render_embedded_sections(shared);
 
         foundation_ui_runtime::html! {
-            <Stack class="kit-shimmer-page" spacing="16">
+            <Stack class="kit-shimmer-page" spacing="40">
                 {default_sec}
                 {color_sec}
                 {duration_sec}
@@ -122,7 +122,7 @@ impl Examples {
                     "shimmer-color-2",
                     "Success highlight",
                     ShimmerStyle::new().with_color(ShimmerColor::Success),
-                    "kit-shimmer-row kit-shimmer-success",
+                    "kit-shimmer-row",
                 ),
             ]),
         );

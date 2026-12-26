@@ -23,9 +23,9 @@ pub(in crate::stories::explorer::panels) struct Gallery {
 impl Default for Gallery {
     fn default() -> Self {
         Self {
-            nested_left: 150,
+            nested_left: 149,
             nested_right: 300,
-            nested_top: 260,
+            nested_top: 259,
             nested_bottom: 80,
             growing_left: 200,
             flex_left: 200,

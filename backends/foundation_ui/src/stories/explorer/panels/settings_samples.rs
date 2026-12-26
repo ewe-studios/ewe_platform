@@ -357,11 +357,14 @@ fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
     if preview {
         return delivery;
     }
-    let billing = RadioGroup::new("radio-billing", "Billing cycle")
+    let mut billing = RadioGroup::new("radio-billing", "Billing cycle")
         .with_option(option("radio-monthly", "Monthly", "monthly"), true)
         .with_option(option("radio-yearly", "Yearly", "yearly"), true)
         .with_option(option("radio-lifetime", "Lifetime", "lifetime"), true)
         .render(state.billing, false);
+    billing
+        .attributes
+        .push(("class".into(), "kit-radio-billing-row".into()));
 
     let current_size = RADIO_SIZES
         .iter()
@@ -417,8 +420,10 @@ fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
     foundation_ui_runtime::html! {
         <Stack class="kit-radio-page" spacing="12">
             <Stack class="example-toolbar" axis="horizontal">{size_menu}</Stack>
-            {delivery_sec}
-            {billing_sec}
+            <Stack class="kit-radio-page" spacing="36">
+                {delivery_sec}
+                {billing_sec}
+            </Stack>
         </Stack>
     }
 }
@@ -683,10 +688,12 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
     foundation_ui_runtime::html! {
         <Stack class="kit-toggle-page" spacing="12">
             <Stack class="example-toolbar" axis="horizontal">{size_menu}</Stack>
-            {default_sec}
-            {variants_sec}
-            {group_sec}
-            {single_sec}
+            <Stack class="kit-toggle-page" spacing="36">
+                {default_sec}
+                {variants_sec}
+                {group_sec}
+                {single_sec}
+            </Stack>
         </Stack>
     }
 }

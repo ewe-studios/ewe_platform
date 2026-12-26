@@ -1,5 +1,4 @@
 //! Preserve trigger state while the desktop host shows and hides a hint.
-use super::super::examples::section;
 use super::{control, sample_actions, Html, Site, Tooltip};
 use crate::stories::explorer::document::{input_error, with_state};
 use crate::{
@@ -89,18 +88,7 @@ fn tip(
         "search-hint" => "kit-hint-button kit-hint-primary",
         _ => "kit-hint-button kit-hint-outline",
     };
-    let mut trigger = sample_actions::with_class(trigger, style);
-    if matches!(
-        id,
-        "search-hint"
-            | "info-hint"
-            | "hover-hint"
-            | "immediate-hint"
-            | "default-hint"
-            | "slow-hint"
-    ) {
-        trigger = sample_actions::with_class(trigger, &format!("kit-{id}"));
-    }
+    let trigger = sample_actions::with_class(trigger, style);
     let mut tooltip = Tooltip::new(format!("tooltip-{id}"), hint).with_desktop_trigger();
     if let Some(placement) = placement {
         tooltip = tooltip.with_placement(placement);
@@ -348,6 +336,21 @@ fn extra<const SERVER: bool>(state: &Examples) -> (Html, Html) {
         replaceable,
     );
     (custom, removed)
+}
+
+fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
+    let heading = format!("{id}-heading");
+    let caption = format!("{id}-caption");
+    let frame = format!("{id}-frame");
+    let title = title.to_owned();
+    let description = description.to_owned();
+    foundation_ui_runtime::html! {
+        <Stack class="example-block" spacing="0">
+            <Text id={heading} class="att-heading">{title}</Text>
+            <Text id={caption} class="att-caption">{description}</Text>
+            <Stack id={frame} class="att-frame" align="center">{body}</Stack>
+        </Stack>
+    }
 }
 
 struct LocalChange;

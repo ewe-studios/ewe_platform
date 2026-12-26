@@ -280,9 +280,11 @@ impl Examples {
         foundation_ui_runtime::html! {
             <Stack class="kit-sheet-page" spacing="24">
                 {toolbar}
-                {placement}
-                {scrollable}
-                {focus_back}
+                <Stack class="kit-sheet-sections" spacing="48">
+                    {placement}
+                    {scrollable}
+                    {focus_back}
+                </Stack>
                 {selection}
                 {notices}
                 {sheet_modal}
@@ -711,7 +713,7 @@ fn render_placement<const SERVER: bool>() -> Html {
     let right = button::<SERVER>("sheet-open-right", "open-right", "Right Sheet...", "kit-sheet-button");
     let bottom = button::<SERVER>("sheet-open-bottom", "open-bottom", "Bottom Sheet...", "kit-sheet-button");
     let row = foundation_ui_runtime::html! {
-        <Stack axis="horizontal" spacing="12" class="example-wrap kit-sheet-placement-row">
+        <Stack axis="horizontal" spacing="16" class="example-wrap kit-sheet-placement-row">
             {left}{top}{right}{bottom}
         </Stack>
     };

@@ -143,7 +143,7 @@ impl State {
         });
 
         foundation_ui_runtime::html! {
-            <Stack class="kit-tree-root" spacing="12">
+            <Stack class="kit-tree-root" spacing="8">
                 <Stack axis="horizontal" class="kit-tree-toolbar">{choose}</Stack>
                 <Stack class="kit-tree-section" spacing="12">
                     <Stack axis="horizontal" spacing="16" class="kit-tree-header">

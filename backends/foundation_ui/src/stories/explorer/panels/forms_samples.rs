@@ -615,7 +615,11 @@ fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action:
     let vertical_sec = stepper_section(
         "stepper-sec-vertical",
         "Vertical Stepper",
-        render_group(2, true, false),
+        foundation_ui_runtime::html! {
+            <Stack class="kit-stepper-vertical-center" align="center">
+                {render_group(2, true, false)}
+            </Stack>
+        },
     );
     let center_sec = stepper_section(
         "stepper-sec-center",
@@ -625,10 +629,12 @@ fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action:
     foundation_ui_runtime::html! {
         <Stack class="kit-stepper-page" spacing="12">
             <Stack class="example-toolbar" axis="horizontal" spacing="8">{size_menu}{options_menu}</Stack>
-            {primary_sec}
-            {icons_sec}
-            {vertical_sec}
-            {center_sec}
+            <Stack class="kit-stepper-page" spacing="36">
+                {primary_sec}
+                {icons_sec}
+                {vertical_sec}
+                {center_sec}
+            </Stack>
         </Stack>
     }
 }
