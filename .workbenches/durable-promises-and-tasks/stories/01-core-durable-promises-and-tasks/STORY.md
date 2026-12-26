@@ -48,7 +48,7 @@ No promise exists yet for the requested unique name.
 - B2: A second caller creates the same unique name with matching parameters (`action_name`, `version`, task shape, and `data_hash`) and receives the existing promise unchanged; mismatched parameters fail immediately.
 - B3: A caller creates a taskless promise with a past deadline and receives a `resolved` promise with a null result.
 - B4: A caller attempts to create a promise with a task and a past deadline, and the system rejects the request.
-- B5: A worker matching `(action_name, version)` locks a `pending` or `unlocked` task with `locked_by`, `lock_expires_at`, and incremented `fence`, and renews before expiry.
+- B5: A worker matching `(action_name, version)` locks a `pending` or `unlocked` task with a strictly positive lease duration (`locked_by`, `lock_expires_at`, incremented `fence`), renews before expiry, or explicitly releases its lock.
 - B6: When `server_now >= lock_expires_at`, the server clears `locked_by` and `lock_expires_at` and increments `fence`; a `locked` task moves to `unlocked`, while a `blocked` task stays `blocked`.
 - B7: A stale or non-owning worker tries to create a child, renew, cancel, or settle with an outdated fence or wrong `locked_by`, and the system rejects the write.
 - B8: An owning worker creates one or more pending children under a parent task, moving the parent to `blocked` while keeping its active lock; a `blocked` task cannot settle until all children settle.

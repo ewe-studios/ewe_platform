@@ -91,3 +91,7 @@ Revised Story 1 STORY.md, Feature 01 (01-promise-and-task-lifecycle.md), learnin
 ## 21 · active
 
 Added detached: bool (default false) to Promise in STORY.md, Feature 01, and learnings.md so detached children never block their parent. Awaiting explicit owner confirmation of Feature 01 to resume technical exploration.
+
+## 22 · active
+
+Updated Feature 01 and STORY.md: all lease durations must be strictly > 0 (zero/negative wire duration fails unchanged on both Lock and Renew), and added explicit Release lock verb and scenario.

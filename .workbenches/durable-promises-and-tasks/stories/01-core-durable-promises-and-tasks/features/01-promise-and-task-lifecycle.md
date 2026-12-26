@@ -72,17 +72,16 @@ Feature: Promise and task lifecycle
       Then the task enters state locked with incremented fence, locked_by set to the worker, and lock_expires_at capped at deadline
       And the worker renews lock_expires_at while locked_by matches, fence matches, and server time is before lock_expires_at
 
-    Scenario: Locking a task with a zero lease duration fails without locking it
-      Given a pending promise with a pending or unlocked task and a future deadline
-      When a worker attempts to lock the task with a zero (or negative wire) lease duration
-      Then the store treats the lease duration as expired and rejects the lock as invalid
-      And the task stays pending or unlocked with its fence unchanged
+    Scenario: Locking or renewing a task with a zero lease duration fails unchanged
+      Given a pending promise with a pending, unlocked, or locked task and a future deadline
+      When a worker attempts to lock or renew the task with a zero (or negative wire) lease duration
+      Then the store rejects the request as invalid
+      And the task state, lock fields, and fence stay unchanged
 
-    Scenario: Renewing a locked task with a zero lease duration immediately unlocks it
-      Given Worker A holds a locked task with matching locked_by and fence before deadline
-      When Worker A renews the lease with a zero (or negative wire) lease duration
-      Then the server treats the lease as immediately expired, moves the task to unlocked, clears locked_by and lock_expires_at, and increments fence
-      And the server returns a lease-expired error so another worker can lock the task
+    Scenario: Owning worker explicitly releases a locked task back to unlocked
+      Given Worker A holds a locked task with matching locked_by and fence before lock_expires_at and deadline
+      When Worker A explicitly releases the lock
+      Then the server moves the task to unlocked, clears locked_by and lock_expires_at, and increments fence so another worker can lock it
 
     Scenario: Concurrent lock attempts allow only one worker to win
       Given a pending promise with a pending task and a future deadline
@@ -286,7 +285,8 @@ Feature: Promise and task lifecycle
 | --- | --- | --- | --- |
 | Create promise | Behaviour | A requester initiates a root durable operation, or an owning locked/blocked worker creates a child under its parent in the same root. | If `unique_name` exists, compares `action_name`, `version`, task shape, and `data_hash`: returns existing promise when matching, or rejects as conflict when differing. Otherwise creates one pending promise (and optional task), or resolves immediately if taskless with `deadline <= server_now`. If created as a pending child under a parent task, marks the parent `blocked` while keeping the owning worker's active lock. |
 | Lock task | Entity | A worker matching `(action_name, version)` claims a `pending` or `unlocked` task before `deadline`. | Sets `status = locked`, sets `locked_by`, sets `lock_expires_at` (positive duration capped at `deadline`), and increments `fence`. |
-| Renew lease | Entity | The owning worker (`locked` or `blocked`) heartbeats before `lock_expires_at` and `deadline`. | Extends `lock_expires_at` (capped at `deadline`) when `locked_by` and `fence` match; zero or negative wire duration triggers immediate lease expiry. |
+| Renew lease | Entity | The owning worker (`locked` or `blocked`) heartbeats with a positive duration before `lock_expires_at` and `deadline`. | Extends `lock_expires_at` (capped at `deadline`) when `locked_by` and `fence` match; rejects zero or negative wire durations unchanged. |
+| Release lock | Entity | The owning worker (`locked` or `blocked`) voluntarily releases ownership before `lock_expires_at` and `deadline`. | Clears `locked_by` and `lock_expires_at` and increments `fence`; moves `locked -> unlocked` while keeping `blocked -> blocked`. |
 | Expire lease | Entity | `server_now >= lock_expires_at` (before `deadline`) for a task with non-null `locked_by`. | Clears `locked_by` and `lock_expires_at` and increments `fence`; moves `locked -> unlocked` while keeping `blocked -> blocked`. |
 | Unblock parent | Entity | The last still-pending child of a `blocked` parent task reaches any terminal state (`resolved`, `rejected_failed`, `rejected_cancelled`, `rejected_timeout`). | Moves parent `blocked -> locked` (if `locked_by` is non-null and unexpired) or `blocked -> pending` with incremented `fence` (if `locked_by` is null). |
 | Settle taskless promise | Behaviour | A caller with matching `version` finishes a pending taskless promise before `deadline`. | Moves promise permanently to `resolved` or `rejected_failed` with `result`; triggers `Unblock parent` if it was the last pending child; returns `AlreadySettled` if already terminal. |
@@ -313,8 +313,8 @@ Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`docu
 | --- | --- | --- |
 | L1 | Idempotence | Lookup by `unique_name` runs first: if a promise exists (pending or settled) and `action_name`, `version`, task shape, and `data_hash` match, `Create promise` returns the existing record unchanged; if any of those differ, `Create promise` rejects the call as a conflict. |
 | L2 | Bound | Creating a new task-backed promise with `deadline <= server_now` fails; creating a new taskless promise with `deadline <= server_now` immediately resolves it with a null `result`. |
-| L3 | Monotone | A task `fence` strictly increases on every `Lock task`, `Expire lease`, `Unblock parent` (when moving `blocked -> pending`), `Cancel promise`, and `Expire deadline`. |
-| L4 | Ordering | Worker task writes require matching `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`: `Renew lease`, child `Create promise`, and worker `Cancel promise` require `status` in `{locked, blocked}`, while `Settle task` requires `status == locked` (zero pending children); a positive lease duration is required (zero or negative wire duration on `Lock task` fails unchanged, and on `Renew lease` triggers immediate `Expire lease` and returns a lease-expired error). |
+| L3 | Monotone | A task `fence` strictly increases on every `Lock task`, `Release lock`, `Expire lease`, `Unblock parent` (when moving `blocked -> pending`), `Cancel promise`, and `Expire deadline`. |
+| L4 | Ordering | Worker task writes require matching `locked_by == my_name`, `fence == my_fence`, `server_now < lock_expires_at`, and `server_now < deadline`: `Renew lease`, `Release lock`, child `Create promise`, and worker `Cancel promise` require `status` in `{locked, blocked}`, while `Settle task` requires `status == locked` (zero pending non-detached children); every lease duration must be strictly greater than zero (zero or negative wire duration fails unchanged). |
 | L5 | Freeze | Once a promise reaches any terminal state, its state and `result` never change; any later settle or cancel writes nothing and returns `AlreadySettled` with the existing record. |
 | L6 | Linkage | A task-backed promise rejects direct taskless settlement and is settled if and only if its task is in the matching terminal state (`fulfilled`/`resolved`, `failed`/`rejected_failed`, `expired`/`rejected_timeout`, `cancelled`/`rejected_cancelled`). |
 | L7 | Authority | Only the server can transition a promise to `rejected_timeout` and a task to `expired`; once `server_now >= deadline`, every mutating operation triggers expiry and rejects the mutation. |
