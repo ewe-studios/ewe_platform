@@ -176,7 +176,7 @@ impl Gallery {
         );
 
         foundation_ui_runtime::html! {
-            <Stack id="live-region-gallery" class="kit-live-page" spacing="24">
+            <Stack id="live-region-gallery" class="kit-live-page" spacing="48">
                 {polite_section}
                 {assertive_section}
             </Stack>

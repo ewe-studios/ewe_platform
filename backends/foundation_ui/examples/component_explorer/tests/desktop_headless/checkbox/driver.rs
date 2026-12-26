@@ -193,7 +193,11 @@ impl Driver {
         }
     }
     pub(super) fn change_related_setting(&mut self) -> Option<String> {
-        if !self.0.enter_named("related-product-updates") {
+        assert!(self.0.named_bounds("related-product-updates").is_none());
+        if !self.0.enter_named("panel-back")
+            || !self.0.enter_named("catalog-stories")
+            || !self.0.enter_named("product-updates")
+        {
             return None;
         }
         self.0.redraw();
@@ -204,7 +208,10 @@ impl Driver {
         self.0.named_text("accepted-setting-changes")
     }
     pub(super) fn leave_settings(&mut self) -> Hit {
-        self.key("show-catalog", "enter")
+        let _ = self.0.enter_named("show-catalog");
+        let _ = self.0.enter_named("catalog-components");
+        self.0.redraw();
+        self.key("Checkbox", "enter")
     }
     pub(super) fn options_inside_panel(&self) -> [bool; 6] {
         use Choice::*;

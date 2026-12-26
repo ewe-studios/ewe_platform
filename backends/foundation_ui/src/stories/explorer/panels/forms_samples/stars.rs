@@ -144,7 +144,7 @@ impl Stars {
         );
         let changes = format!("Rating changes: {}", self.changes);
         foundation_ui_runtime::html! {
-            <Stack spacing="12">
+            <Stack spacing="10">
                 <Stack class="input-gallery-toolbar rating-toolbar" align="end">{size}{choices}</Stack>
                 <Stack spacing="36">{editable}{disabled}{color}</Stack>
                 <Text id="rating-changes" class="input-gallery-status">{changes}</Text>

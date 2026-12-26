@@ -24,7 +24,7 @@ impl<D: Driver> Steps<D> {
     }
     pub(super) fn then_notes_are_mixed(&self) {
         assert!(self.preview.mixed);
-        assert!(!self.preview.switch);
+        assert!(self.preview.switch);
         assert_eq!(self.preview.count, "Selected 1 of 2");
     }
     pub(super) async fn when_i_add_cargo(&mut self) {

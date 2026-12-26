@@ -1,5 +1,13 @@
 # Progress
 
+## Wave 3 Visual Polish, Explorer Tests, and Continuous Integration Unblockers on 26 December 2026 (02:24 +01:00)
+
+This verified batch completes Wave 3 visual polish, Explorer test updates, and Continuous Integration (`CI`) fixes on pull request `#3041`.
+
+- **Wave 3 visual polish (`W3-A`, `W3-B`, `b52513bb`)**: Four stories pass the strict Light visual gate. `89-skeleton` reaches `0.3%` pixel difference and `0.998` Structural Similarity Index Measure (`SSIM`). `12-rating` reaches `0.6%` pixel difference and `0.996` `SSIM`. `51-live-region` reaches `0.7%` pixel difference and `0.991` `SSIM`. `42-speech` reaches `0.9%` pixel difference and `0.993` `SSIM`. Total Light strict passes reach `13 / 84`. `backends/foundation_ui_native/src/desktop/host/checkbox.rs` draws unchecked checkbox borders. `backends/foundation_ui_native/src/desktop/host/decorations.rs` draws a 4-pixel badge dot.
+- **Explorer test migration (`W3-C`)**: Update 30 `component_explorer` test files for Wave 1 and Wave 2 parity. `component_explorer --all-features --tests` passes strict Clippy with zero warnings. `story_catalog` and Wave D `server_sessions` pass `12 / 12` checks.
+- **Lockfiles and mobile fixtures (`ec6d507c`)**: Update 31 nested `Cargo.lock` files across the workspace. `foundation_ci -- check-lockfiles` passes `46 / 46` checks. Sync `native_presentation.bin` and `native_presentation.expected.json` to `mobile/android/` and `mobile/ios/`. `mobile/android/gradlew :core:test` passes.
+
 ## Wave 2 Parity, Telemetry, and Continuous Integration Fixes on 25 December 2026 (23:22 +01:00)
 
 This verified batch completes Wave 2 visual parity updates, raw element cleanup, telemetry instrumentation, and Continuous Integration (`CI`) fixes on pull request `#3041`.

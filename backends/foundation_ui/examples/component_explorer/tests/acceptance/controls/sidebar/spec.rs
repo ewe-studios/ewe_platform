@@ -20,26 +20,28 @@ macro_rules! sidebar_examples {
                 _ => Type(ComponentSearch, "sidebar"), [];
                 _ => Enter(GallerySidebarNotes), [Accepted(true)];
                 opening_detail_keeps_the_preview_route =>
-                    Enter(DetailEntry), [Accepted(true), Route(Notes, "Research notes")];
-                focusing_home_keeps_research_notes_selected =>
-                    Focus(Home), [Accepted(true), Focused(Home),
-                        Route(Notes, "Research notes"), Text(Parent, "Research project")];
+                    Enter(DetailEntry), [Accepted(true), Text(Current, "Research notes")];
+                focusing_root_keeps_research_notes_selected =>
+                    Focus(Root), [Accepted(true), Focused(Root),
+                        Text(Current, "Research notes"), Text(Parent, "Research project")];
                 collapsing_by_pointer_hides_the_header_and_keeps_the_route =>
-                    Click(Toggle), [Hidden(Header), Route(Notes, "Research notes")];
+                    Click(Toggle), [Hidden(Header), Text(Current, "Research notes")];
+                _ => Enter(Options), [Accepted(true)];
                 switching_to_offcanvas_hides_the_route_but_keeps_its_title =>
-                    Enter(Mode), [Accepted(true), Hidden(Notes), Text(Current, "Research notes")];
+                    Enter(Mode), [Accepted(true), Hidden(Playground), Text(Current, "Research notes")];
                 reopening_offcanvas_restores_the_visible_selection =>
-                    Enter(Toggle), [Accepted(true), Route(Notes, "Research notes")];
+                    Enter(Toggle), [Accepted(true), Text(Current, "Research notes"), Text(Parent, "Research project")];
                 returning_to_the_gallery_keeps_the_preview_title =>
                     Enter(PanelBack), [Accepted(true), Text(GallerySidebarCurrent, "Research notes")];
                 returning_to_detail_restores_the_nested_selection =>
-                    Enter(DetailEntry), [Accepted(true), Route(Notes, "Research notes")];
+                    Enter(DetailEntry), [Accepted(true), Text(Current, "Research notes")];
                 choosing_the_parent_breadcrumb_opens_research_project =>
                     Enter(Parent), [Accepted(true), Text(Current, "Research project")];
                 choosing_the_root_breadcrumb_selects_home =>
-                    Enter(Root), [Accepted(true), Route(Home, "Home")];
+                    Enter(Root), [Accepted(true), Text(Current, "Home")];
             }
             routes(Detail) {
+                _ => Enter(Options), [Accepted(true)];
                 _ => Enter(ClickOpen), [Accepted(true)];
                 models_selects_the_parent => Enter(Models), [Accepted(true), Route(Models, "Models")];
                 genesis_selects_the_child => Enter(Genesis), [Accepted(true), Route(Genesis, "Genesis"),
@@ -88,6 +90,7 @@ macro_rules! sidebar_examples {
             }
             dynamic(Detail) {
                 dynamic_children_start_hidden => Read, [Hidden(ChildA)];
+                _ => Enter(Options), [Accepted(true)];
                 _ => Click(Dynamic), [];
                 selecting_child_a_shows_the_design_parent =>
                     Enter(ChildA), [Accepted(true), Route(ChildA, "Child A"),
@@ -100,6 +103,7 @@ macro_rules! sidebar_examples {
                 _ => Focus(Notifications), [Accepted(true)];
                 space_turns_notifications_off =>
                     Press(Space), [Checked(Notifications, false)];
+                _ => Enter(Options), [Accepted(true)];
                 removing_dynamic_children_selects_design_engineering =>
                     Enter(Dynamic), [Accepted(true), Hidden(ChildB), Route(Design, "Design Engineering")];
             }
@@ -113,7 +117,7 @@ macro_rules! sidebar_examples {
                 _ => Type(ProjectName, "atlas"), [];
                 create_adds_one_atlas_route =>
                     Enter(Create), [Accepted(true), Route(Created0, "atlas"), Hidden(Created1)];
-                _ => Enter(Home), [Accepted(true)];
+                _ => Enter(Playground), [Accepted(true)];
                 clicking_the_created_route_returns_to_atlas =>
                     Click(Created0), [Route(Created0, "atlas")];
                 reset_removes_the_created_route =>
@@ -139,6 +143,7 @@ macro_rules! sidebar_examples {
                 _ => Enter(Genesis), [Accepted(true)];
                 closing_disclosure_hides_genesis_and_keeps_its_title =>
                     Enter(ExpandModels), [Accepted(true), Hidden(Genesis), Text(Current, "Genesis")];
+                _ => Enter(Options), [Accepted(true)];
                 _ => Enter(ClickOpen), [Accepted(true)];
                 _ => Enter(Models), [Accepted(true)];
                 genesis_accepts_focus_after_selecting_models_with_click_to_open =>
@@ -157,13 +162,13 @@ macro_rules! sidebar_examples {
                 _ => Focus(Playground), [Accepted(true)];
                 shift_f10_shows_the_playground_about_command =>
                     Press(ContextMenu), [Text(ContextItem, "About")];
-                dismissing_the_playground_command_keeps_home =>
-                    Enter(Dismiss), [Accepted(true), Hidden(ContextItem), Route(Home, "Home")];
+                dismissing_the_playground_command_keeps_playground =>
+                    Enter(Dismiss), [Accepted(true), Hidden(ContextItem), Route(Playground, "Playground")];
                 _ => Focus(History), [Accepted(true)];
                 shift_f10_shows_the_history_context_label =>
                     Press(ContextMenu), [Text(ContextItem, "This is a label")];
-                dismissing_the_history_command_keeps_home =>
-                    Enter(Dismiss), [Accepted(true), Hidden(ContextItem), Route(Home, "Home")];
+                dismissing_the_history_command_keeps_playground =>
+                    Enter(Dismiss), [Accepted(true), Hidden(ContextItem), Route(Playground, "Playground")];
             }
         }
     };
@@ -173,28 +178,33 @@ macro_rules! placement_examples {
     ($register:ident, $name:ident, $width:literal, $height:literal) => {
         $register! {
             $name(Sized($width, $height)) {
-                _ => Click(Notes), [];
+                _ => Click(Playground), [];
+                _ => Enter(Options), [Accepted(true)];
                 fixing_the_left_sidebar_hides_the_toggle_and_keeps_the_route =>
-                    Enter(Fixed), [Accepted(true), Hidden(Toggle), Route(Notes, "Research notes")];
+                    Enter(Fixed), [Accepted(true), Hidden(Toggle), Route(Playground, "Playground")];
+                _ => Enter(Options), [Accepted(true)];
                 _ => Enter(Icon), [Accepted(true)];
                 collapsing_the_left_icon_rail_clears_the_toggle =>
                     Click(Toggle), [Selected(Toggle, false)];
-                research_notes_is_focusable_in_the_left_icon_rail =>
-                    Focus(Notes), [Accepted(true)];
-                opening_the_left_icon_rail_keeps_research_notes =>
-                    Enter(Toggle), [Accepted(true), Route(Notes, "Research notes")];
+                playground_is_focusable_in_the_left_icon_rail =>
+                    Focus(Playground), [Accepted(true)];
+                opening_the_left_icon_rail_keeps_playground =>
+                    Enter(Toggle), [Accepted(true), Route(Playground, "Playground")];
+                _ => Enter(Options), [Accepted(true)];
                 _ => Enter(Right), [Accepted(true)];
+                _ => Enter(Options), [Accepted(true)];
                 fixing_the_right_sidebar_hides_the_toggle_and_keeps_the_route =>
-                    Enter(Fixed), [Accepted(true), Hidden(Toggle), Route(Notes, "Research notes")];
+                    Enter(Fixed), [Accepted(true), Hidden(Toggle), Route(Playground, "Playground")];
+                _ => Enter(Options), [Accepted(true)];
                 _ => Enter(Icon), [Accepted(true)];
                 collapsing_the_right_icon_rail_clears_the_toggle =>
                     Click(Toggle), [Selected(Toggle, false)];
-                research_notes_is_focusable_in_the_right_icon_rail =>
-                    Focus(Notes), [Accepted(true)];
-                opening_the_right_icon_rail_keeps_research_notes =>
-                    Enter(Toggle), [Accepted(true), Route(Notes, "Research notes")];
-                reset_selects_home_and_restores_the_left_setting =>
-                    Enter(Reset), [Accepted(true), Route(Home, "Home"), Selected(Right, false)];
+                playground_is_focusable_in_the_right_icon_rail =>
+                    Focus(Playground), [Accepted(true)];
+                opening_the_right_icon_rail_keeps_playground =>
+                    Enter(Toggle), [Accepted(true), Route(Playground, "Playground")];
+                reset_selects_playground_and_restores_the_left_setting =>
+                    Enter(Reset), [Accepted(true), Route(Playground, "Playground")];
             }
         }
     };

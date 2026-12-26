@@ -139,7 +139,7 @@ fn run_window(mode: &'static str, stories_scroll: bool) -> TestResult {
     };
     let theme = GeneratedTheme::from_static("", &[]);
     let theme = if stories_scroll {
-        theme.with_native_manifest(include_str!("../../native-theme.json"))?
+        theme.with_native_manifest(component_explorer::NATIVE_THEME_JSON)?
     } else {
         theme
     };

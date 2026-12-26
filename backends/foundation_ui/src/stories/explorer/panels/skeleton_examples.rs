@@ -29,7 +29,7 @@ impl Examples {
             card_example(),
         );
         foundation_ui_runtime::html! {
-            <Stack class="kit-skeleton-page" align="center" spacing="24">
+            <Stack class="kit-skeleton-page" align="center" spacing="48">
                 {text_section}
                 {card_section}
             </Stack>

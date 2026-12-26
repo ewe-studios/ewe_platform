@@ -39,8 +39,6 @@ pub(super) enum Target {
     Preset(Picker, u8),
     Clear(Picker),
     Prev(Picker),
-    Next(Picker),
-    MonthView(Picker),
     YearView(Picker),
     PickYear(Picker, u16),
     Time(Picker, TimePart),
@@ -71,5 +69,4 @@ pub(super) trait DatePickerPanel {
     async fn expanded(&mut self, picker: Picker) -> Option<bool>;
     async fn present(&mut self, target: Target) -> bool;
     async fn focused(&mut self, target: Target) -> bool;
-    async fn can_focus(&mut self, target: Target) -> bool;
 }

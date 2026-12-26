@@ -97,7 +97,7 @@ fn nested_top_limit(
     }
     let marker = marker?;
     let upper = if has_class(marker, "badge-dot") {
-        px(6.)
+        px(4.)
     } else if has_class(marker, "badge-count") && badge_diameter(marker).is_some() {
         px(14.)
     } else {
@@ -201,7 +201,7 @@ pub(super) fn badge_indicator(
     if has_class(node, "badge-dot") {
         if diameter.is_some() || node.classes().split_whitespace().count() > 1 {
             return view
-                .size(px(6.))
+                .size(px(4.))
                 .rounded_full()
                 .bg(rgb(color))
                 .text_color(gpui::transparent_black())

@@ -106,7 +106,7 @@ impl Gallery {
         );
 
         foundation_ui_runtime::html! {
-            <Stack id="speech-gallery" spacing="12" class="speech-page">
+            <Stack id="speech-gallery" spacing="36" class="speech-page">
                 {error_notice}
                 {sec1}
                 {sec2}

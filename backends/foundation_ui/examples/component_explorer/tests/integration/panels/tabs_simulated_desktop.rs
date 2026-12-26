@@ -53,6 +53,7 @@ async fn tabs_rows_expose_tab_list_and_keyboard_selection() {
 async fn tabs_more_restores_mail_in_the_accessibility_tree() {
     for server in [false, true] {
         let mut host = open(server).await;
+        assert!(host.enter_named("tabs-options"));
         assert!(host.enter_named("tabs-show-more"));
         let license = "tabs-standard-license";
         click(&mut host, license);
@@ -85,6 +86,7 @@ async fn tabs_sizes_caps_and_flexible_widths_change_geometry() {
             .unwrap()
             .size
             .height;
+        assert!(host.enter_named("tabs-size"));
         assert!(host.enter_named("tabs-size-small"));
         assert!(
             host.named_bounds("tabs-standard-account")
@@ -98,6 +100,7 @@ async fn tabs_sizes_caps_and_flexible_widths_change_geometry() {
             .unwrap()
             .size
             .height;
+        assert!(host.enter_named("tabs-size"));
         assert!(host.enter_named("tabs-size-xsmall"));
         assert!(
             host.named_bounds("tabs-standard-account")
@@ -106,6 +109,7 @@ async fn tabs_sizes_caps_and_flexible_widths_change_geometry() {
                 .height
                 < small
         );
+        assert!(host.enter_named("tabs-size"));
         assert!(host.enter_named("tabs-size-large"));
         assert!(
             host.named_bounds("tabs-standard-account")
@@ -114,10 +118,12 @@ async fn tabs_sizes_caps_and_flexible_widths_change_geometry() {
                 .height
                 > medium
         );
+        assert!(host.enter_named("tabs-size"));
         assert!(host.enter_named("tabs-size-medium"));
         let icon = host.named_bounds("tabs-segmented-map").unwrap().size.width;
         let full = host.named_bounds("tabs-pill-documents").unwrap().size.width;
         for cap in [60u16, 90, 120, 160] {
+            assert!(host.enter_named("tabs-max-width"));
             assert!(host.enter_named(&format!("tabs-width-{cap}")));
             for name in [
                 "standard-documents",
@@ -146,6 +152,7 @@ async fn tabs_sizes_caps_and_flexible_widths_change_geometry() {
                 Some("Documents & Files")
             );
         }
+        assert!(host.enter_named("tabs-max-width"));
         assert!(host.enter_named("tabs-width-unlimited"));
         assert_eq!(
             host.named_bounds("tabs-pill-documents").unwrap().size.width,

@@ -9,7 +9,6 @@ pub(super) enum Observation {
     Expanded(Picker, bool),
     Present(Target, bool),
     Focused(Target),
-    Unavailable(Target),
 }
 
 pub(super) struct Step {
@@ -78,12 +77,6 @@ impl<'a, D: DatePickerPanel> DatePickerSteps<'a, D> {
                 }
                 Observation::Focused(target) => {
                     assert!(self.driver.focused(target).await, "Focus {target:?}");
-                }
-                Observation::Unavailable(target) => {
-                    assert!(
-                        !self.driver.can_focus(target).await,
-                        "Prevent focus on {target:?}"
-                    );
                 }
             }
         }

@@ -64,12 +64,23 @@ impl Driver for Catalog {
         self.files()
     }
     async fn visit_settings(&mut self) -> (String, Selection) {
-        tap(&self.core, &mut self.store, "related-product-updates").await;
+        let snapshot: serde_json::Value =
+            serde_json::from_str(&self.store.snapshot_json()).unwrap();
+        assert!(!snapshot["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|node| node["props"]["ID"] == "related-product-updates"));
+        tap(&self.core, &mut self.store, "panel-back").await;
+        tap(&self.core, &mut self.store, "catalog-stories").await;
+        tap(&self.core, &mut self.store, "product-updates").await;
         let status = named(&self.store, "accepted-setting-changes")["text"]
             .as_str()
             .unwrap()
             .to_owned();
         tap(&self.core, &mut self.store, "show-catalog").await;
+        tap(&self.core, &mut self.store, "catalog-components").await;
+        tap(&self.core, &mut self.store, "Checkbox").await;
         (status, self.files())
     }
     async fn select_group(&mut self) -> Selection {

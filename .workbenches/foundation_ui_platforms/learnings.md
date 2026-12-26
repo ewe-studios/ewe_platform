@@ -1,5 +1,11 @@
 # Findings
 
+## Wave 3 Visual Polish, Explorer Tests, and Continuous Integration Unblockers on 26 December 2026 (02:24 +01:00)
+
+- **Pure white stage and compact borders (`W3-A`, `W3-B`, `b52513bb`)**: Removing stage tint and adding unchecked checkbox borders and 4-pixel badge dots lowers pixel difference below `1.0%` on four more stories.
+- **Explorer test parity (`W3-C`)**: Stacked sidebar navigation and updated story panels require matching updates across 30 `component_explorer` integration and acceptance test files.
+- **Nested lockfiles and mobile fixture parity (`ec6d507c`)**: Workspace dependency updates require syncing all 31 nested `Cargo.lock` files so `foundation_ci -- check-lockfiles` passes `46 / 46`. Native presentation schema changes also require updated `.bin` and `.expected.json` fixtures in both `mobile/android/` and `mobile/ios/`.
+
 ## Wave 2 Parity, Telemetry, and Continuous Integration Fixes on 25 December 2026 (23:22 +01:00)
 
 - **Separate `rusqlite` feature in `foundation_db`**: Running `--all-features` on `foundation_db` mixes `rusqlite` and `turso` SQLite symbols. Add `separate-features = ["rusqlite"]` under `[packages.foundation_db]` in `ci/packages.toml` so CI tests each backend cleanly.

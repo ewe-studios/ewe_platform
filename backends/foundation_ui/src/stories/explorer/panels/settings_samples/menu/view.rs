@@ -54,7 +54,7 @@ fn pair<const SERVER: bool>(a: (&str, &str), b: (&str, &str), report: Option<Htm
             key,
             label,
             &format!(
-                "menu-trigger kit-menu-button kit-menu-{key} {}",
+                "menu-trigger center-face kit-menu-button kit-menu-{key} {}",
                 if key == "edit" { "menu-shortcuts" } else { "" }
             ),
         )

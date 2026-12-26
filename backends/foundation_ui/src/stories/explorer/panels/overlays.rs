@@ -1003,6 +1003,7 @@ fn render<const SERVER: bool>(
         "Sheet" if gallery => return state.sheet.render::<SERVER>(site, ctx),
         "Sheet" => state.sheet.render::<SERVER>(site, ctx),
         "Shimmer" => state.shimmer.render::<SERVER>(site),
+        "Skeleton" if gallery => return skeleton_examples::Examples::render(site),
         "Skeleton" => skeleton_examples::Examples::render(site),
         "Spinner" => state.spinner.render::<SERVER>(site),
         "Tooltip" if gallery => return tooltip_examples::render::<SERVER>(&state.tips),

@@ -22,6 +22,7 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
     click(page, "catalog-components");
     read(page, "catalog-section-title", "Components");
 
+    check_switch_related_workflow(page);
     let search = page.locator("#component-search");
     search.fill("~").unwrap();
     read(page, "no-matching-components", "No matching components");
@@ -80,14 +81,12 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
             .unwrap(),
         true
     );
+    assert_eq!(
+        page.eval("document.getElementById('related-product-updates')")
+            .unwrap(),
+        serde_json::Value::Null
+    );
     capture(page, mode, "checkbox-mixed");
-    click(page, "related-product-updates");
-    read(page, "accepted-setting-changes", "Accepted changes: 0");
-    click(page, "product-updates-switch");
-    read(page, "accepted-setting-changes", "Accepted changes: 1");
-
-    click(page, "show-catalog");
-    read(page, "panel-title", "Checkbox");
     read(page, "checkbox-selected-count", "Selected 1 of 2");
     click(page, "checkbox-all");
     read(page, "checkbox-selected-count", "Selected 2 of 2");
@@ -117,6 +116,28 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
         restored_focus, "Checkbox",
         "Back must restore the component row focus"
     );
+}
+
+fn check_switch_related_workflow(page: &Page<'_>) {
+    click(page, "Switch");
+    read(page, "panel-title", "Switch");
+    click(page, "related-product-updates");
+    read(page, "accepted-setting-changes", "Accepted changes: 0");
+    click(page, "product-updates-switch");
+    read(page, "accepted-setting-changes", "Accepted changes: 1");
+    click(page, "show-catalog");
+    read(page, "panel-title", "Switch");
+    click(page, "panel-back");
+    block_on_future_scoped(page.wait_for_observation(
+        "switch panel closes",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval("document.getElementById('component-panel') === null")
+                .map(|closed| (closed.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Back closes the selected switch panel");
 }
 
 fn check_story_locale(page: &Page<'_>) {

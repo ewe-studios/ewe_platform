@@ -571,7 +571,7 @@ async fn sized_badges_keep_their_offsets_and_paint_in_both_directions() {
             close(end(count) - end(portrait), px(overhang * 3.));
             close(end(dot), end(small));
             close(dot.top(), small.top());
-            close(dot.size.width, px(6.));
+            close(dot.size.width, px(4.));
             close(end(symbol), end(portrait));
             close(symbol.bottom(), portrait.bottom());
             close(symbol.size.width, px(diameter));

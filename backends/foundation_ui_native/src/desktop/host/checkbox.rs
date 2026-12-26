@@ -22,7 +22,7 @@ pub(super) fn row(
     let selected = state != super::CheckState::Unchecked;
     let primary = rgb(if dark { 0x00fa_fafa } else { 0x0017_1717 });
     let foreground = rgb(if dark { 0x0017_1717 } else { 0x00fa_fafa });
-    let outline = rgb(if dark { 0x0052_5252 } else { 0x00a3_a3a3 });
+    let outline = rgb(if dark { 0x0094_9494 } else { 0x0069_6969 });
     let mut square = div()
         .relative()
         .size(px(side))
