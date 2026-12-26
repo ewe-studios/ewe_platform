@@ -16,7 +16,7 @@ Affected crates and hosts:
 
 Out of scope for Feature 01:
 
-- Intent-scoped naming parser (`root.child::sub_child` — Story 2).
+- Intent-scoped naming parser (`root.child::sub_child` — Story 1 Feature 02, immediately following Feature 01).
 - Attached documents (`document_blob` and `document_metadata` — Story 3).
 - Client transport adapters, proc macros, and `TaskContext` helpers (Stories 4–6).
 - Structured Query Language (SQL) persistence and migrations (implemented in `foundation_db` after Feature 01 verification passes).
@@ -216,6 +216,6 @@ acceptance-target: promise_lifecycle
 
 ## Owner approval
 
-- Status: Pending explicit owner approval.
-- Reviewed revision: Pending.
-- Approval quote and date: Pending.
+- Status: Approved.
+- Reviewed revision: `a6bd57a0b866964ba816d2225aa187ace9094e95`.
+- Approval quote and date: `"Ok A"` (2026-12-26).

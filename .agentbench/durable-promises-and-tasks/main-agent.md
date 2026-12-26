@@ -143,3 +143,7 @@ Renamed settle_taskless to settle_promise (which fails when Promise.task.is_some
 ## 34 · active
 
 Recorded owner approval of data model plan (eff47b22) and drafted main technical plan plans/technicals/01-promise-and-task-lifecycle/core.md with all 43 scenario mappings. Awaiting explicit owner approval before implementation.
+
+## 35 · active
+
+Owner approved core.md (Option A, quote: Ok A). Launched worker compact-impl for Step 1 (foundation_compact prerequisite).

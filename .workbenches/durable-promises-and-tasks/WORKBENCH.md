@@ -50,4 +50,4 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Review main technical plan `plans/technicals/01-promise-and-task-lifecycle/core.md` for Story 1 Feature 01. See [progress](progress.md).
+Implement Story 1 Feature 01 (`01-promise-and-task-lifecycle`, plan approved at `a6bd57a0`). Step 1 (`foundation_compact` prerequisite) is active. See [progress](progress.md).

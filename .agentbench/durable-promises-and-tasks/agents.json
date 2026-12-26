@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 50,
+  "revision": 53,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -148,6 +148,35 @@
       "branch": "durable-promises-and-tasks",
       "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
       "harness": "antigravity"
+    },
+    "compact-impl": {
+      "name": "compact-impl",
+      "record": "workers/compact-impl.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Step 1 prerequisite in backends/foundation_compact: crypto-blake3, crypto-sha2, ByteHasher, ActorSigner, SignatureVerifier, UuidV8, and tests/crypto_hashing_uuid_tests.rs; verify with cargo test and clippy on Mac.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "a5497ef3-319a-482a-9525-14279682854a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -162,7 +191,7 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 10,
+    "sequence": 11,
     "last_event": 5,
     "reviewed_through": 5,
     "remaining_work": "none",
@@ -175,7 +204,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 34,
+    "revision": 35,
     "resume_required": true,
     "pending": false,
     "history": [
