@@ -43,7 +43,8 @@ pub(super) fn render(
                 .flatten()
         });
     let source_buffer = editor_name.is_some() && has_class(node, "editor-code-surface");
-    let no_wrap = node.kind() == NodeKind::TEXTAREA && has_class(node, "textarea-no-wrap");
+    let is_single_line = node.kind() != NodeKind::TEXTAREA;
+    let no_wrap = !is_single_line && has_class(node, "textarea-no-wrap");
     let (shown, text_layout) = build_text_element(
         node,
         &shown,
@@ -84,8 +85,13 @@ pub(super) fn render(
             text_layout.as_ref(),
             cx,
         );
-        let container = if has_search_icon {
-            div().relative().flex_1().min_w_0()
+        let container = if is_single_line {
+            div()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
         } else if no_wrap {
             div().relative().min_w_full().whitespace_nowrap()
         } else {
@@ -195,6 +201,7 @@ fn apply_field_chrome(
     text_content: AnyElement,
 ) -> Stateful<Div> {
     let has_search_icon = search_icon.is_some();
+    let is_single_line = node.kind() != NodeKind::TEXTAREA;
     let mut field = style::apply(
         view.px_3()
             .py_2()
@@ -229,8 +236,12 @@ fn apply_field_chrome(
             .overflow_x_scroll()
             .restrict_scroll_to_axis();
     }
-    if has_search_icon {
-        field = field.flex().items_center().gap_3();
+    // Single-line inputs center placeholder and value text vertically to match web inputs and gpui-kit.
+    if is_single_line {
+        field = field.flex().items_center();
+        if has_search_icon {
+            field = field.gap_3();
+        }
     }
     if accessible_value.is_empty() {
         if let Some(color) = style::color(

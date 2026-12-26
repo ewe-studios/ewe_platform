@@ -37613,6 +37613,12 @@
       "hidden"
     ]
   },
+  "kit-dt-th-compact": {
+    "padding-right": [
+      "4",
+      "4"
+    ]
+  },
   "kit-dt-th-label-wrap": {
     "flex-grow": [
       "1",
@@ -45609,14 +45615,14 @@
       "0"
     ],
     "padding-bottom": [
-      "9",
-      "9"
+      "8",
+      "8"
     ]
   },
   "kit-tabs-gallery-standard": {
     "padding-horizontal": [
-      "16",
-      "16"
+      "10",
+      "10"
     ]
   },
   "kit-diff-warning-btn": {
@@ -46189,8 +46195,8 @@
   },
   "kit-tabs-gallery-pill": {
     "padding-horizontal": [
-      "17",
-      "17"
+      "12",
+      "12"
     ],
     "height": [
       "32",
@@ -46203,8 +46209,8 @@
   },
   "kit-tabs-gallery-outline": {
     "padding-horizontal": [
-      "18",
-      "18"
+      "12",
+      "12"
     ],
     "height": [
       "32",

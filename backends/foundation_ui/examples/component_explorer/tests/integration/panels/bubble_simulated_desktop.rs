@@ -5,7 +5,7 @@ use crate::bubble::protocol::{
 };
 use crate::simulated_bubble::{open, preview};
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
-use foundation_ui_native::desktop::{px, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px};
 
 fn expanded(host: &mut HeadlessDesktop) {
     assert_eq!(
@@ -96,7 +96,7 @@ async fn all_ten_frames_center_the_message_column() {
             );
             if i == 1 {
                 assert!(
-                    (frame.top() - px(203.)).abs() <= px(2.),
+                    (frame.top() - px(235.)).abs() <= px(2.),
                     "First frame {frame:?}"
                 );
             }

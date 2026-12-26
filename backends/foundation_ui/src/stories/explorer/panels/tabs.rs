@@ -5,18 +5,18 @@ use std::borrow::Cow;
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
 use super::Site;
 use crate::{
     components::{
+        Button, Tab,
         menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
         navigation::{NavigationTab, Separator, SeparatorAxis, Tabs},
         visuals::{DrawingCommand, DrawingMark, Icon},
-        Button, Tab,
     },
-    shared::tabs::{TabSize, TabStyle, TAB_SCROLL_CLASS},
+    shared::tabs::{TAB_SCROLL_CLASS, TabSize, TabStyle},
     stories::explorer::document::{input_error, with_state},
 };
 
@@ -67,11 +67,7 @@ pub(super) fn title(ctx: &Ctx) -> Cow<'static, str> {
 
 fn tab<const SERVER: bool>(id: impl Into<Cow<'static, str>>, label: Cow<'static, str>) -> Tab {
     let tab = Tab::new(id, label, action::<SERVER>());
-    if SERVER {
-        tab.with_action_state()
-    } else {
-        tab
-    }
+    if SERVER { tab.with_action_state() } else { tab }
 }
 
 #[derive(Clone, Debug)]
@@ -396,6 +392,7 @@ impl Row {
             TAB_SCROLL_CLASS
         };
         let spacing = match self.name {
+            "underline" => "12",
             "pill" | "outline" => "12",
             "segmented" | "dynamic" | "fill" => "2",
             _ => "0",
@@ -893,8 +890,8 @@ fn select<const SERVER: bool, T>(
             }
             "menu-options" if site.owns(document, "tabs-options", event) => {
                 let state = &mut document.panel_state.tabs;
-                state.open_menu = (state.open_menu != Some(ToolbarMenu::Options))
-                    .then_some(ToolbarMenu::Options);
+                state.open_menu =
+                    (state.open_menu != Some(ToolbarMenu::Options)).then_some(ToolbarMenu::Options);
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
             value if site.owns(document, &format!("tabs-{value}"), event) => {

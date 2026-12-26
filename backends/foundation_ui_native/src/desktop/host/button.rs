@@ -35,7 +35,7 @@ pub(super) fn render<'a>(
         .filter(|_| has_class(node, "menu-item"));
 
     let button = apply_menu_check(view, node, check, surface);
-    let button = apply_button_base(button, node, text, face, surface, scope.viewport);
+    let button = apply_button_base(button, node, text, face, check, surface, scope.viewport);
     let button = apply_speech_hover(button, node, cx);
     let button = apply_button_tab_style(button, node, check, surface, dark);
     let button = apply_button_role(button, node, check, surface, scope.direction, dark);
@@ -93,10 +93,11 @@ fn apply_button_base(
     node: &DesktopNode,
     text: &str,
     face: Option<AnyElement>,
+    check: Option<&str>,
     surface: &Surface,
     viewport: style::Viewport,
 ) -> Stateful<Div> {
-    let base = if has_class(node, foundation_ui::components::fields::TIME_SEGMENT_CLASS) {
+    let mut base = if has_class(node, foundation_ui::components::fields::TIME_SEGMENT_CLASS) {
         view.px(px(2.)).py(px(0.)).rounded(px(3.)).border_0()
     } else {
         view.px_3()
@@ -105,6 +106,19 @@ fn apply_button_base(
             .border_1()
             .border_color(gpui::black())
     };
+    let is_menu_or_disclosure = has_class(node, "menu-trigger")
+        || has_class(node, "disclosure-trigger")
+        || has_class(node, "app-menu-trigger");
+    if !is_menu_or_disclosure {
+        if let Some(selected) = node.tab_selected().filter(|_| check.is_none()) {
+            if let Some(tab_style) =
+                foundation_ui::shared::tabs::TabStyle::from_classes(node.classes())
+            {
+                // Apply tab defaults before utility classes so theme overrides stay intact.
+                base = tab_style.apply(base, node.classes(), selected, viewport.dark);
+            }
+        }
+    }
     let mut button = style::apply(base, node, &surface.utilities, viewport)
         .role(Role::Button)
         .aria_disabled(!node.is_enabled())
@@ -152,8 +166,8 @@ fn apply_button_tab_style(
     let Some(selected) = node.tab_selected().filter(|_| check.is_none()) else {
         return button;
     };
-    if let Some(style) = foundation_ui::shared::tabs::TabStyle::from_classes(node.classes()) {
-        style.apply(button, node.classes(), selected, dark)
+    if foundation_ui::shared::tabs::TabStyle::from_classes(node.classes()).is_some() {
+        button
     } else if style::flag(node, &surface.utilities, KnownProp::KeepButtonPalette, dark) {
         let button = button.aria_toggled(if selected {
             Toggled::True

@@ -8,17 +8,17 @@ use std::{
 };
 
 use foundation_ui::components::{
-    editor::{rust_folds, Fold, CODE_LINE_CLASS},
+    editor::{CODE_LINE_CLASS, Fold, rust_folds},
     editor_diff::PAIRED_SCROLLBARS_CLASS,
 };
 use gpui::{
-    canvas, div, px, AnyElement, ClipboardItem, Context, Div, HighlightStyle, InteractiveElement,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Role, ScrollEvent, ScrollHandle, Stateful, StatefulInteractiveElement,
-    Styled, StyledText, TextLayout,
+    AnyElement, ClipboardItem, Context, Div, HighlightStyle, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    Role, ScrollEvent, ScrollHandle, Stateful, StatefulInteractiveElement, Styled, StyledText,
+    TextLayout, canvas, div, px,
 };
 
-use super::{editor_input::Draft, viewport::ScrollKey, ButtonFocusKey, DesktopNode, Surface};
+use super::{ButtonFocusKey, DesktopNode, Surface, editor_input::Draft, viewport::ScrollKey};
 use crate::desktop::keyboard::has_class;
 
 #[derive(Default)]
@@ -349,7 +349,8 @@ impl Slot {
     ) -> Stateful<Div> {
         let target = self.pane.clone();
         let color = gpui::rgb(if dark { 0x0096_9AA4 } else { 0x006C_7079 });
-        view.flex()
+        let mut view = view
+            .flex()
             .items_center()
             .justify_center()
             .role(Role::Button)
@@ -371,7 +372,12 @@ impl Slot {
                     cx.notify();
                     cx.stop_propagation();
                 }),
-            )
+            );
+        if !folded {
+            // Show unfolded chevrons only on hover so resting diff lines match GPUI Kit.
+            view = view.opacity(0.).hover(|style| style.opacity(1.));
+        }
+        view
     }
 
     pub(super) fn decorate(
