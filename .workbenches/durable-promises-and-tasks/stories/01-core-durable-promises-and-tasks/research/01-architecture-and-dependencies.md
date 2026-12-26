@@ -3,7 +3,7 @@ approved: true
 approved-by: user
 approval-quote: "I approve, represent the research again for my review"
 session-id: fb931ef1-57b6-416f-8100-af0336c25f31
-content-sha256: 78068dd4b4ed30e55a15c77beca900a2434957f40412959bff4fdfd5bdfeda78
+content-sha256: 81526b9309a0e1096c8f031cbbb733f465ff2f1223d2e38228eff3d8e62beb94
 ---
 
 # Research: Architecture, dependencies, and boundaries for Story 1 Feature 01
@@ -46,7 +46,7 @@ How should `foundation_core` structure the durable promise and task lifecycle (`
    - `foundation_core` consumes those `foundation_compact` traits and defines only what is specific to `foundation_core`.
    - A future `foundation_crypto` crate sits above `foundation_compact` and `foundation_core` to consolidate all concrete crypto implementations (SHA, BLAKE3, key pairs, and JSON Web Tokens (JWT) moved out of `foundation_auth`).
    - `foundation_auth` sits on top of `foundation_crypto`, `foundation_core`, and `foundation_compact` so every crate shares one crypto layer.
-4. **Storage boundary**: Define an async `PromiseStore` trait plus `MemoryPromiseStore` in Feature 01 (omitting a database plan for Feature 01). Add a Structured Query Language (SQL) backend after Feature 01 verification passes.
+4. **Storage boundary**: Define an async `PromiseStore` trait plus `MemoryPromiseStore` in Feature 01 (omitting a database plan for Feature 01). Implement the Structured Query Language (SQL) backend and migrations in `foundation_db` after Feature 01 verification passes.
 5. **Side effects and configuration**: Inject server time through `foundation_context::Ctx` (`ctx.clock().wall_now()`). Place defaults (`default_deadline = 24h`) and size caps on `PromiseConfig` with builder methods (no hard-coded constants).
 6. **Errors, tests, and Lean/Bend assessment**: Use `derive_more` for `PromiseStoreError` (carrying `Box<PromiseRecord>` in `AlreadySettled`). Add `ewe_specs` as a `dev-dependency` of `foundation_core` and organize Feature 01 tests under `tests/acceptance/`, `tests/units/`, `tests/integration/`, and `tests/infra/`. Defer Lean/Bend proofs and verify all 10 laws and 8 invariants via executable specs, a Rust model-checking `proptest` oracle, deterministic simulation testing (DST), and a `shared/` architecture guard.
 
@@ -65,7 +65,7 @@ How should `foundation_core` structure the durable promise and task lifecycle (`
 - **Decision:** Settled by owner confirmation.
 
 - **Question:** Should Feature 01 build `PromiseStore` + `MemoryPromiseStore` first and add SQL after verification?
-- **Answer:** Yes; verify the in-memory store first, then spawn workers for the SQL backend once it is solid.
+- **Answer:** Yes; verify the in-memory store first, then implement the SQL backend and migrations in `foundation_db` once it is solid.
 - **Decision:** Settled by owner confirmation.
 
 - **Question:** Should clocks, signers, and limits follow `foundation_context::Ctx` and `PromiseConfig`?

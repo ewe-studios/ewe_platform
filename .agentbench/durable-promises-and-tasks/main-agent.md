@@ -127,3 +127,7 @@ Recorded approved research note 01-architecture-and-dependencies.md with owner a
 ## 30 · active
 
 Fixed Evidence items 2 and 3 and Decision 2 in 01-architecture-and-dependencies.md (single-crate blake3 directly in foundation_compact/Cargo.toml, aligned crypto layering evidence with the 4-layer stack) and updated content-sha256.
+
+## 31 · active
+
+Updated research note to record foundation_db for the follow-up SQL backend, and drafted plans/data-models/01-promise-and-task-lifecycle.md. Awaiting explicit owner approval of the data model plan before drafting core.md.
