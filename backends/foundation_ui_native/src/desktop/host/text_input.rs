@@ -43,6 +43,7 @@ pub(super) fn render(
                 .flatten()
         });
     let source_buffer = editor_name.is_some() && has_class(node, "editor-code-surface");
+    let no_wrap = node.kind() == NodeKind::TEXTAREA && has_class(node, "textarea-no-wrap");
     let (shown, text_layout) = build_text_element(
         node,
         &shown,
@@ -77,6 +78,8 @@ pub(super) fn render(
         );
         let container = if has_search_icon {
             div().relative().flex_1().min_w_0()
+        } else if no_wrap {
+            div().relative().min_w_full().whitespace_nowrap()
         } else {
             div().relative().w_full().min_w_0()
         };
@@ -91,7 +94,7 @@ pub(super) fn render(
         masked,
         &accessible_value,
         source_buffer,
-        has_search_icon,
+        no_wrap,
         search_icon,
         text_content,
     );
@@ -180,10 +183,11 @@ fn apply_field_chrome(
     masked: bool,
     accessible_value: &str,
     source_buffer: bool,
-    has_search_icon: bool,
+    no_wrap: bool,
     search_icon: Option<AnyElement>,
     text_content: AnyElement,
 ) -> Stateful<Div> {
+    let has_search_icon = search_icon.is_some();
     let mut field = style::apply(
         view.px_3()
             .py_2()
@@ -212,6 +216,11 @@ fn apply_field_chrome(
     .child(text_content);
     if source_buffer {
         field = field.overflow_y_scroll().restrict_scroll_to_axis();
+    } else if no_wrap {
+        field = field
+            .whitespace_nowrap()
+            .overflow_x_scroll()
+            .restrict_scroll_to_axis();
     }
     if has_search_icon {
         field = field.flex().items_center().gap_3();

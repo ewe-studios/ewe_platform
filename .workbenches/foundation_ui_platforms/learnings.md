@@ -1,5 +1,12 @@
 # Findings
 
+## Wave 10 Native Renderer Fixes and Golden Audit on 26 December 2026 (06:40 +01:00)
+
+- **OpenType `tabular-nums` (`tnum`) via GPUI `FontFeatures` (`style.rs`)**: Passing `FontFeatureTag::expect_valid(*b"tnum")` with value `1` aligns fixed-width numerals across `38-date-picker` (`0.994` Structural Similarity Index Measure (`SSIM`), `1.0%` Pixel Difference Percentage (`DiffPct`)) and `37-calendar` (`2.9%` Light, `3.0%` Dark).
+- **Sub-pixel checkbox offset without row growth (`checkbox.rs`)**: Applying `.top(px(1.))` after `.mt(px((line - side) * 0.5))` aligns the checkbox square with the text baseline without expanding row height.
+- **Horizontal no-wrap clipping in `Textarea` (`text_input.rs`)**: Using `min_w_full()`, `whitespace_nowrap()`, `overflow_x_scroll()`, and `restrict_scroll_to_axis()` on `textarea-no-wrap` stops unwanted wrapping and reduces `29-textarea` from `7.6%` to `6.8%` `DiffPct`.
+- **Post-Wave-10 visual progress (`golden-audit-wave10.md`)**: `48 / 83` Light stories now sit under `3.0%` `DiffPct` with zero strict-pass regressions and zero Dark regressions. `52-accordion` (`6.5%` to `2.3%`), `86-progress` (`3.3%` to `1.9%`), `08-radio` (`2.5%` to `1.7%`), `10-switch` (`5.9%` to `5.0%`), and `59-list` (`5.9%` to `5.2%`) improve alongside `37-calendar`.
+
 ## Wave 9 Closed-Loop Visual Polish and Renderer Limits on 26 December 2026 (06:18 +01:00)
 
 - **Closed-loop visual polish gains**: Closed-loop iteration improves `14-pagination` (`1.2%` to `1.0%`) and `17-command` (`1.2%` to `1.1%`, `0.994` Structural Similarity Index Measure (`SSIM`)). It also improves `47-label` (`0.989` to `0.992` `SSIM`), `82-message` Dark (`1.4%` to `1.3%`, `0.995` `SSIM`), and `15-select`. All `9` checked passing captures stay passing with zero regressions.

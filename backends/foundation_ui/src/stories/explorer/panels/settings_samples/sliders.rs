@@ -381,7 +381,7 @@ impl Examples {
             "Default",
             "Adjust a single value within a defined range.",
             foundation_ui_runtime::html! {
-                <Stack class="kit-slider-card-bordered" spacing="18">
+                <Stack class="kit-slider-card-bordered" spacing="20">
                     <Stack class="kit-slider-header-row" axis="horizontal" align="center">
                         <Text class="kit-slider-label">Output volume</Text>
                         <Text id="slider-volume-value" class="kit-slider-value">{volume_value}</Text>
@@ -395,7 +395,7 @@ impl Examples {
             "Range",
             "Choose minimum and maximum values together.",
             foundation_ui_runtime::html! {
-                <Stack class="kit-slider-card-muted" spacing="18">
+                <Stack class="kit-slider-card-muted" spacing="20">
                     <Stack class="kit-slider-header-row" axis="horizontal" align="center">
                         <Text class="kit-slider-label">Price range</Text>
                         <Text id="slider-price-value" class="kit-slider-value">{price_value}</Text>
@@ -409,7 +409,7 @@ impl Examples {
             "Reverse",
             "Reverse the fill direction for remaining capacity.",
             foundation_ui_runtime::html! {
-                <Stack class="kit-slider-box" spacing="18">
+                <Stack class="kit-slider-box" spacing="20">
                     <Stack class="kit-slider-header-row" axis="horizontal" align="center">
                         <Text class="kit-slider-label">Storage remaining</Text>
                         <Text id="slider-capacity-value" class="kit-slider-value">{capacity_value}</Text>

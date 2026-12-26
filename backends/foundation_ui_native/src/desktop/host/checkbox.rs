@@ -82,8 +82,9 @@ pub(super) fn row(
         .line_height(px(line))
         .text_color(primary);
     if let Some(label) = surface.display_text(node).filter(|label| !label.is_empty()) {
+        // Shift the indicator down by 1 pixel to align with the label baseline without growing the row height.
         row = row
-            .child(square.mt(px((line - side) * 0.5)))
+            .child(square.mt(px((line - side) * 0.5)).top(px(1.)))
             .child(div().min_w_0().child(label.to_owned()));
     } else {
         row = row.child(square);

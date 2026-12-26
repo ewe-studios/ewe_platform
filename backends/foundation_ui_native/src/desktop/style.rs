@@ -3,7 +3,10 @@
 use super::{DesktopDirection, DesktopNode};
 use foundation_theme::NativeStyleValues;
 use foundation_ui_wire::{first_platform_family, Alignment, FontPlatform, LengthT, LengthUnit};
-use gpui::{px, relative, DefiniteLength, FontWeight, Length, Pixels, Rgba, Styled, Toggled};
+use gpui::{
+    px, relative, DefiniteLength, FontFeatureTag, FontFeatures, FontWeight, Length, Pixels, Rgba,
+    Styled, Toggled,
+};
 
 const MEDIUM_WIDTH: f32 = 704.0;
 const WIDE_WIDTH: f32 = 1120.0;
@@ -274,6 +277,9 @@ pub(super) fn apply<E: Styled>(
     let mut element = apply_dimensions(element, node);
 
     for class in node.classes().split_whitespace() {
+        if matches!(class, "kit-dp-tabular" | "tabular-nums") {
+            element = element.font_features(tabular_nums_features());
+        }
         let Some(properties) = utilities.get(class) else {
             continue;
         };
@@ -346,6 +352,9 @@ pub(super) fn apply<E: Styled>(
                     Ok(weight) if weight.is_finite() => element.font_weight(FontWeight(weight)),
                     _ => element,
                 },
+                "font-variant-numeric" if value == "tabular-nums" => {
+                    element.font_features(tabular_nums_features())
+                }
                 "justify-content" if value == "start" => element.justify_start(),
                 "justify-content" if value == "center" => element.justify_center(),
                 "justify-content" if value == "end" => element.justify_end(),
@@ -366,6 +375,11 @@ pub(super) fn apply<E: Styled>(
     }
 
     apply_fill(element, node, utilities, viewport.dark)
+}
+
+/// Enable OpenType tabular digits so numeric strings align in fixed-width columns.
+fn tabular_nums_features() -> FontFeatures {
+    FontFeatures::new([(FontFeatureTag::expect_valid(*b"tnum"), 1)])
 }
 
 /// Return the two-layer shadow that modal dialogs use.

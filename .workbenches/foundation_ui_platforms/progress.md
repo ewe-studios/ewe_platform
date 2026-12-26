@@ -1,5 +1,18 @@
 # Progress
 
+## Wave 10 Native Renderer Fixes and Golden Audit on 26 December 2026 (06:40 +01:00)
+
+This verified batch completes Wave 10 native desktop renderer fixes (`W10-A`), Component Explorer (`Explorer`) updates, and `golden-audit-wave10.md` on Pull Request (`PR`) `#3041`.
+
+- **OpenType `tabular-nums` (`tnum`) in `style.rs`**: `backends/foundation_ui_native/src/desktop/style.rs` adds `tabular_nums_features` using GPUI `FontFeatures` for `kit-dp-tabular`, `tabular-nums`, and `font-variant-numeric: tabular-nums`.
+- **Checkbox baseline alignment (`checkbox.rs`)**: `backends/foundation_ui_native/src/desktop/host/checkbox.rs` shifts the indicator down by `1` pixel (`1px`) with `.top(px(1.))` to align with the label baseline.
+- **No-wrap textarea clipping (`text_input.rs`)**: `backends/foundation_ui_native/src/desktop/host/text_input.rs` handles `textarea-no-wrap` with `.whitespace_nowrap()` and horizontal scroll clipping.
+- **Native test verification**: `foundation_ui_native` passes `253/253` tests and strict Clippy with zero warnings.
+- **Full unfiltered 83-story visual audit (`golden-audit-wave10.md`)**: `desktop_visual_compare` completes all `105` captures (`83` Light, `12` Dark, `10` state) with zero panics. Strict passes stay at `22 / 83` Light and `1 / 12` Dark with zero strict-pass regressions and zero Dark regressions.
+- **Stories under `3.0%` (`48 / 83`)**: `48 / 83` Light stories now sit below `3.0%` Pixel Difference Percentage (`DiffPct`). `38-date-picker` reaches `0.994` Structural Similarity Index Measure (`SSIM`) and `1.0%` `DiffPct`. `52-accordion` drops from `6.5%` to `2.3%`. `86-progress` drops from `3.3%` to `1.9%`.
+- **Additional Light and Dark drops**: `37-calendar` drops from `4.1%` to `2.9%` in Light and from `4.2%` to `3.0%` in Dark. `08-radio` drops from `2.5%` to `1.7%`. `10-switch` drops from `5.9%` to `5.0%`. `59-list` drops from `5.9%` to `5.2%`. `29-textarea` drops from `7.6%` to `6.8%`.
+- **Explorer panels and theme (`native-theme.json`)**: `accordion.rs`, `separator_gallery.rs`, `menu/view.rs`, `sliders.rs`, and `native-theme.json` align panel styling with GPUI Kit (`gpui-kit`).
+
 ## Wave 9 Closed-Loop Visual Polish and Renderer Limits on 26 December 2026 (06:18 +01:00)
 
 This verified batch completes Wave 9 closed-loop visual polish and renderer limit analysis on Pull Request (`PR`) `#3041`.

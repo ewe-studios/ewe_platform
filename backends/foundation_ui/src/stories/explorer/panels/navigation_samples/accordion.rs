@@ -174,9 +174,9 @@ impl Gallery {
         let trigger = button::<SERVER>("Accordion", key, caption)
             .with_selected(expanded)
             .with_utility_classes(if expanded {
-                "accordion-tool accordion-w8-tool accordion-tool-open menu-trigger"
+                "accordion-tool accordion-tool-open menu-trigger"
             } else {
-                "accordion-tool accordion-w8-tool menu-trigger"
+                "accordion-tool menu-trigger"
             })
             .render(true);
         let menu = expanded.then(|| {
