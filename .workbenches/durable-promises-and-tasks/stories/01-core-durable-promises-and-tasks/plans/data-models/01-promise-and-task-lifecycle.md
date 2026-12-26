@@ -135,6 +135,6 @@ stateDiagram-v2
 
 ## Owner approval
 
-- Status: Pending explicit owner approval.
-- Reviewed revision: Pending.
-- Approval quote and date: Pending.
+- Status: Approved.
+- Reviewed revision: `eff47b2294f30e64fe935e68728dd3fbf1434766`.
+- Approval quote and date: `"ok, approved"` (2026-12-26).

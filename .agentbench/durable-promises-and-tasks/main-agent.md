@@ -139,3 +139,7 @@ Renamed PromiseRecord/TaskRecord to Promise/Task with Promise.task: Option<Task>
 ## 33 · active
 
 Renamed settle_taskless to settle_promise (which fails when Promise.task.is_some()) alongside settle_task in plans/data-models/01-promise-and-task-lifecycle.md. Awaiting explicit owner approval.
+
+## 34 · active
+
+Recorded owner approval of data model plan (eff47b22) and drafted main technical plan plans/technicals/01-promise-and-task-lifecycle/core.md with all 43 scenario mappings. Awaiting explicit owner approval before implementation.
