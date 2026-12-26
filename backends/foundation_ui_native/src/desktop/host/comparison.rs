@@ -8,17 +8,17 @@ use std::{
 };
 
 use foundation_ui::components::{
-    editor::{rust_folds, Fold, CODE_LINE_CLASS},
+    editor::{CODE_LINE_CLASS, Fold, rust_folds},
     editor_diff::PAIRED_SCROLLBARS_CLASS,
 };
 use gpui::{
-    canvas, div, px, AnyElement, ClipboardItem, Context, Div, HighlightStyle, InteractiveElement,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Role, ScrollEvent, ScrollHandle, Stateful, StatefulInteractiveElement,
-    Styled, StyledText, TextLayout,
+    AnyElement, ClipboardItem, Context, Div, HighlightStyle, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    Role, ScrollEvent, ScrollHandle, Stateful, StatefulInteractiveElement, Styled, StyledText,
+    TextLayout, canvas, div, px,
 };
 
-use super::{editor_input::Draft, viewport::ScrollKey, ButtonFocusKey, DesktopNode, Surface};
+use super::{ButtonFocusKey, DesktopNode, Surface, editor_input::Draft, viewport::ScrollKey};
 use crate::desktop::keyboard::has_class;
 
 #[derive(Default)]
@@ -339,6 +339,47 @@ impl Pane {
 }
 
 impl Slot {
+    fn decorate_fold(
+        &self,
+        view: Stateful<Div>,
+        line: usize,
+        folded: bool,
+        dark: bool,
+        cx: &Context<Surface>,
+    ) -> Stateful<Div> {
+        let target = self.pane.clone();
+        let color = gpui::rgb(if dark { 0x0096_9AA4 } else { 0x006C_7079 });
+        let mut view = view
+            .flex()
+            .items_center()
+            .justify_center()
+            .role(Role::Button)
+            .aria_label(format!(
+                "{} line {}",
+                if folded { "Expand" } else { "Fold" },
+                line + 1
+            ))
+            .aria_expanded(!folded)
+            .cursor_pointer()
+            .child(super::code_editor::fold_chevron(folded, color))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |_, _: &MouseDownEvent, _, cx| {
+                    let mut pane = target.borrow_mut();
+                    if !pane.hidden.remove(&line) {
+                        pane.hidden.insert(line);
+                    }
+                    cx.notify();
+                    cx.stop_propagation();
+                }),
+            );
+        if !folded {
+            // Show unfolded chevrons only on hover so resting diff lines match GPUI Kit.
+            view = view.opacity(0.).hover(|style| style.opacity(1.));
+        }
+        view
+    }
+
     pub(super) fn decorate(
         &self,
         view: Stateful<Div>,
@@ -351,28 +392,7 @@ impl Slot {
             Part::Cell(line) if pane.folded(line) => view.invisible(),
             Part::Cell(_) if pane.find.is_some() => view.relative().top(px(28.)),
             Part::Fold(line) if pane.folds.iter().any(|f| f.first_line == line) => {
-                let folded = pane.hidden.contains(&line);
-                let target = self.pane.clone();
-                view.role(Role::Button)
-                    .aria_label(format!(
-                        "{} line {}",
-                        if folded { "Expand" } else { "Fold" },
-                        line + 1
-                    ))
-                    .aria_expanded(!folded)
-                    .cursor_pointer()
-                    .child(if folded { "▸" } else { "▾" })
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |_, _: &MouseDownEvent, _, cx| {
-                            let mut pane = target.borrow_mut();
-                            if !pane.hidden.remove(&line) {
-                                pane.hidden.insert(line);
-                            }
-                            cx.notify();
-                            cx.stop_propagation();
-                        }),
-                    )
+                self.decorate_fold(view, line, pane.hidden.contains(&line), dark, cx)
             }
             Part::Header if pane.find.is_some() => {
                 let search = pane.find.as_ref().expect("Open search");

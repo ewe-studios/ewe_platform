@@ -17,6 +17,7 @@ use crate::{
     },
     shared::rows::VirtualListViewport,
     stories::explorer::{
+        catalog::replace_sample_target,
         document::{input_error, with_state},
         panels::Site,
     },
@@ -173,6 +174,7 @@ fn make_list<const SERVER: bool>(axis: ScrollbarAxis) -> VirtualList {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn handle<const SERVER: bool, T>(
     ctx: &Context,
     token: &str,
@@ -193,7 +195,14 @@ fn handle<const SERVER: bool, T>(
             if !list.update_range(total, range) {
                 return Ok(());
             }
-            return site.replace::<SERVER>(ctx, document, "VirtualList");
+            site.refresh::<SERVER>(ctx, document, "VirtualList", &["virtual-list-visible-range"])?;
+            return replace_sample_target::<SERVER>(
+                ctx,
+                document,
+                "VirtualList",
+                site,
+                "virtual-list-frame",
+            );
         }
         if event.event_name != "tap" {
             return Err(input_error("Activate a VirtualList control"));
@@ -218,12 +227,64 @@ fn handle<const SERVER: bool, T>(
         if !owned {
             return Err(input_error("Activate a mounted VirtualList control"));
         }
-        document
-            .panel_state
-            .collections
-            .virtual_list_gallery
-            .apply::<SERVER>(command)?;
-        site.replace::<SERVER>(ctx, document, "VirtualList")
+        let gallery = &mut document.panel_state.collections.virtual_list_gallery;
+        let was_menu_open = gallery.menu != MenuOpen::None;
+        gallery.apply::<SERVER>(command)?;
+        match command {
+            "menu-dataset" | "menu-axis" => replace_sample_target::<SERVER>(
+                ctx,
+                document,
+                "VirtualList",
+                site,
+                "virtual-list-toolbar",
+            ),
+            "top" | "row-50" | "center-25" | "bottom" => {
+                if was_menu_open {
+                    replace_sample_target::<SERVER>(
+                        ctx,
+                        document,
+                        "VirtualList",
+                        site,
+                        "virtual-list-toolbar",
+                    )?;
+                }
+                site.refresh::<SERVER>(
+                    ctx,
+                    document,
+                    "VirtualList",
+                    &["virtual-list-visible-range"],
+                )?;
+                replace_sample_target::<SERVER>(
+                    ctx,
+                    document,
+                    "VirtualList",
+                    site,
+                    "virtual-list-frame",
+                )
+            }
+            _ => {
+                replace_sample_target::<SERVER>(
+                    ctx,
+                    document,
+                    "VirtualList",
+                    site,
+                    "virtual-list-toolbar",
+                )?;
+                site.refresh::<SERVER>(
+                    ctx,
+                    document,
+                    "VirtualList",
+                    &["virtual-list-visible-range"],
+                )?;
+                replace_sample_target::<SERVER>(
+                    ctx,
+                    document,
+                    "VirtualList",
+                    site,
+                    "virtual-list-frame",
+                )
+            }
+        }
     })?
 }
 
@@ -325,41 +386,74 @@ impl Gallery {
         let act = action::<SERVER>();
         let toolbar = self.render_toolbar::<SERVER>(&act);
 
-        let initial = make_list::<SERVER>(self.axis);
-        let list = self.list.as_ref().unwrap_or(&initial);
+        let initial = self.list.is_none().then(|| make_list::<SERVER>(self.axis));
+        let list = self
+            .list
+            .as_ref()
+            .or(initial.as_ref())
+            .expect("Virtual list initialized");
         let total = self.dataset.rows();
         let cols = self.dataset.columns();
         let visible = list.reported_range(total);
         let range_label = format!("Visible: {}..{}", visible.start, visible.end);
+        let col_labels: Vec<String> = (0..cols).map(|col_idx| col_idx.to_string()).collect();
 
         let rows = list.render_range(total, |row_idx| {
-            let cells: Vec<Html> = (0..cols)
-                .map(|col_idx| {
-                    let label = if col_idx == 0 {
+            let cells: Vec<Html> = col_labels
+                .iter()
+                .enumerate()
+                .map(|(col_idx, col_text)| {
+                    let text_value = if col_idx == 0 {
                         format!("row: {row_idx}")
                     } else {
-                        col_idx.to_string()
+                        col_text.clone()
                     };
-                    foundation_ui_runtime::html! {
-                        <Stack id={format!("virtual-list-row-{row_idx}-{col_idx}")} class="kit-vlist-cell" align="center">
-                            <Text class="kit-vlist-cell-text">{label}</Text>
-                        </Stack>
-                    }
+                    let mut text_node = Html::view_element(
+                        "Text",
+                        vec![("class".into(), "kit-vlist-cell-text".into())],
+                        false,
+                    );
+                    let mut content = Html::new();
+                    content.text = Some(text_value.into());
+                    text_node.children.push(content);
+                    let mut cell = Html::view_element(
+                        "Stack",
+                        vec![
+                            (
+                                "id".into(),
+                                format!("virtual-list-row-{row_idx}-{col_idx}").into(),
+                            ),
+                            ("class".into(), "kit-vlist-cell".into()),
+                            ("align".into(), "center".into()),
+                        ],
+                        false,
+                    );
+                    cell.children.push(text_node);
+                    cell
                 })
                 .collect();
-            foundation_ui_runtime::html! {
-                <Stack id={format!("virtual-list-row-{row_idx}")} axis="horizontal" spacing="4" class="kit-vlist-row">
-                    {cells}
-                </Stack>
-            }
+            let mut row = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("virtual-list-row-{row_idx}").into()),
+                    ("axis".into(), "horizontal".into()),
+                    ("spacing".into(), "4".into()),
+                    ("class".into(), "kit-vlist-row".into()),
+                ],
+                false,
+            );
+            row.children = cells;
+            row
         });
 
         let legacy = self.render_legacy_controls::<SERVER>(ctx);
 
         foundation_ui_runtime::html! {
-            <Stack id="virtual-list-gallery" class="example-block kit-vlist-page" spacing="16">
-                {toolbar}
-                <Text id="virtual-list-visible-range" class="kit-vlist-range">{range_label}</Text>
+            <Stack id="virtual-list-gallery" class="example-block kit-vlist-page" spacing="20">
+                <Stack spacing="8">
+                    {toolbar}
+                    <Text id="virtual-list-visible-range" class="kit-vlist-range">{range_label}</Text>
+                </Stack>
                 <Stack id="virtual-list-frame" class="kit-vlist-frame">
                     {rows}
                 </Stack>

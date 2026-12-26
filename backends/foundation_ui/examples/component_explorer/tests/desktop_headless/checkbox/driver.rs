@@ -1,6 +1,6 @@
 //! Use visible desktop input and capture plain observations.
 use super::domain::*;
-use gpui::{point, Bounds, Pixels};
+use gpui::{Bounds, Pixels, point};
 impl Choice {
     fn id(self) -> &'static str {
         use Choice::*;
@@ -93,7 +93,7 @@ pub(super) struct Paint {
     pub icons: Vec<(f32, f32, f32, f32)>,
     pub fill: Option<u32>,
 }
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 pub(super) struct Driver(HeadlessDesktop);
 impl Driver {
     pub(super) async fn open(server: bool) -> Self {
@@ -148,8 +148,7 @@ impl Driver {
             && b.bottom() <= area.bottom();
         let reachable = area.contains(&p) && b.contains(&p);
         if reachable {
-            self.0.pointer_press(p);
-            self.0.pointer_release(p);
+            self.0.pointer_click(p);
             self.0.redraw();
         }
         Hit {
@@ -185,26 +184,30 @@ impl Driver {
     }
     pub(super) fn filter_catalog(&mut self) {
         if self.0.focus_named("component-search") {
-            for c in "check".chars() {
-                self.0.press_key(&c.to_string());
-            }
+            self.0.type_text("check");
             self.0.press_key("enter");
             self.0.redraw();
         }
     }
     pub(super) fn change_related_setting(&mut self) -> Option<String> {
-        if !self.0.enter_named("related-product-updates") {
+        assert!(self.0.named_bounds("related-product-updates").is_none());
+        if !self.0.enter_named("panel-back")
+            || !self.0.enter_named("catalog-stories")
+            || !self.0.enter_named("product-updates")
+        {
             return None;
         }
         self.0.redraw();
         let p = self.bounds("product-updates-switch").center();
-        self.0.pointer_press(p);
-        self.0.pointer_release(p);
+        self.0.pointer_click(p);
         self.0.redraw();
         self.0.named_text("accepted-setting-changes")
     }
     pub(super) fn leave_settings(&mut self) -> Hit {
-        self.key("show-catalog", "enter")
+        let _ = self.0.enter_named("show-catalog");
+        let _ = self.0.enter_named("catalog-components");
+        self.0.redraw();
+        self.key("Checkbox", "enter")
     }
     pub(super) fn options_inside_panel(&self) -> [bool; 6] {
         use Choice::*;

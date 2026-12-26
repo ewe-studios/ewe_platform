@@ -39,7 +39,7 @@ fn region<const SERVER: bool>(index: usize, label: &str) -> Html {
         )
     });
     let body =
-        foundation_ui_runtime::html! {<Stack align="center" spacing="4">{title}{hint}</Stack>};
+        foundation_ui_runtime::html! {<Stack align="center" spacing="5">{title}{hint}</Stack>};
     let class = if index == 1 {
         "context-trigger menu-region center-face kit-menu-area kit-menu-first"
     } else {
@@ -54,8 +54,13 @@ fn pair<const SERVER: bool>(a: (&str, &str), b: (&str, &str), report: Option<Htm
             key,
             label,
             &format!(
-                "menu-trigger kit-menu-button kit-menu-{key} {}",
-                if key == "edit" { "menu-shortcuts" } else { "" }
+                "menu-trigger center-face kit-menu-button kit-menu-{key} {}",
+                match key {
+                    "edit" => "menu-shortcuts",
+                    "long" => "kit-menu-scroll-long",
+                    "short" => "kit-menu-scroll-short",
+                    _ => "",
+                }
             ),
         )
         .render(true)
@@ -144,9 +149,15 @@ impl Gallery {
                 format!("menu-{parent}"),
                 placement,
                 match kind {
-                    "kit-menu-edit-panel" => "kit-menu-popup menu-root kit-menu-edit-panel",
-                    "kit-menu-danger-panel" => "kit-menu-popup menu-root kit-menu-danger-panel",
-                    "kit-menu-list" => "kit-menu-popup menu-root kit-menu-list",
+                    "kit-menu-edit-panel" => {
+                        "kit-menu-popup menu-root kit-menu-edit-panel popup-dropdown popup-gap-4"
+                    }
+                    "kit-menu-danger-panel" => {
+                        "kit-menu-popup menu-root kit-menu-danger-panel popup-dropdown popup-gap-4"
+                    }
+                    "kit-menu-list" => {
+                        "kit-menu-popup menu-root kit-menu-list popup-dropdown popup-gap-4"
+                    }
                     _ => "kit-menu-popup menu-root kit-menu-context-panel",
                 },
             )
@@ -207,7 +218,9 @@ impl Row {
             command = command.with_action_state();
         }
         if matches!(self.key.as_str(), "check-side" | "custom-checked") {
-            command = command.with_checked(true);
+            command = command
+                .with_checked(true)
+                .with_utility_classes("menu-checkbox");
         }
         if let Some((asset, size)) = self.icon(parent) {
             command = command.with_icon(format!("/explorer-media/{asset}.svg"), size);

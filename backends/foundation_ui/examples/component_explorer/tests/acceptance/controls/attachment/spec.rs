@@ -168,7 +168,7 @@ impl<G: Gallery> Steps<G> {
     }
     pub fn compare_progress(&mut self) {
         for key in ["lifecycle-uploading", "lifecycle-processing"] {
-            self.icon(&format!("{key}-icon"), "spinner.svg");
+            self.icon(&format!("{key}-icon"), "loader.svg");
             self.absent(&format!("{key}-ring"));
             self.absent(&format!("{key}-bar"));
         }
@@ -177,9 +177,10 @@ impl<G: Gallery> Steps<G> {
         let key = "lifecycle-processing-title";
         self.text(key, "transcript.pdf");
         self.reveal(key);
-        // The sweep starts outside the title. Sample it after it enters.
-        self.0.advance();
-        self.0.advance();
+        // The sweep starts outside the title. Sample it after it enters the 2000 ms cycle.
+        for _ in 0..4 {
+            self.0.advance();
+        }
         let before = self.0.paint(key);
         assert!(!before.is_empty(), "Paint the transcript highlight");
         self.0.advance();

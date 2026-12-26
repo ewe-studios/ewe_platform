@@ -30,12 +30,8 @@ impl ThemeColorsPanel for DesktopThemeColors {
             Input::OpenThemeColors => self.app.enter_named("ThemeColors"),
             Input::Click(name) => self.app.enter_named(name),
             Input::ContextClick(target, fallback_trigger) => {
-                if let Some(bounds) = self.app.named_bounds(target) {
-                    self.app.pointer_secondary_click(bounds.center());
-                    true
-                } else {
-                    self.app.invoke_named(fallback_trigger)
-                }
+                self.app.named_bounds(target).is_some()
+                    && self.app.invoke_named(fallback_trigger)
             }
             Input::Hover(name) => {
                 if let Some(bounds) = self.app.named_bounds(name) {
@@ -47,13 +43,14 @@ impl ThemeColorsPanel for DesktopThemeColors {
             }
             Input::Search(query) => {
                 if self.app.focus_named("theme-colors-search") {
-                    let select_all = if cfg!(target_os = "macos") {
-                        "cmd-a"
-                    } else {
-                        "ctrl-a"
-                    };
-                    self.app.press_key(select_all);
-                    self.app.press_key("backspace");
+                    let existing = self
+                        .app
+                        .draft_value("theme-colors-search")
+                        .or_else(|| self.app.named_value("theme-colors-search"))
+                        .map_or(0, |value| value.chars().count());
+                    for _ in 0..existing {
+                        self.app.press_key("backspace");
+                    }
                     for ch in query.chars() {
                         if ch == ' ' {
                             self.app.press_key("space");
@@ -69,13 +66,14 @@ impl ThemeColorsPanel for DesktopThemeColors {
             }
             Input::ClearSearch => {
                 if self.app.focus_named("theme-colors-search") {
-                    let select_all = if cfg!(target_os = "macos") {
-                        "cmd-a"
-                    } else {
-                        "ctrl-a"
-                    };
-                    self.app.press_key(select_all);
-                    self.app.press_key("backspace");
+                    let existing = self
+                        .app
+                        .draft_value("theme-colors-search")
+                        .or_else(|| self.app.named_value("theme-colors-search"))
+                        .map_or(0, |value| value.chars().count());
+                    for _ in 0..existing {
+                        self.app.press_key("backspace");
+                    }
                     self.app.press_key("enter");
                     true
                 } else {
@@ -116,7 +114,7 @@ impl ThemeColorsPanel for DesktopThemeColors {
         ready(
             self.app
                 .named_bounds(name)
-                .map(|_| self.app.named_menu_mark(name).as_deref() == Some("check")),
+                .and_then(|_| self.app.selected_flag(name)),
         )
     }
 
@@ -133,10 +131,38 @@ impl ThemeColorsPanel for DesktopThemeColors {
     }
 
     fn checker_color(&mut self, row: u16, col: u16) -> impl Future<Output = Option<u32>> {
-        ready(
-            self.app
-                .plot_mark_color("theme-colors-checkerboard", &format!("checker-{row}-{col}")),
+        if let Some(color) = self
+            .app
+            .plot_mark_color("theme-colors-checkerboard", &format!("checker-{row}-{col}"))
+        {
+            return ready(Some(color));
+        }
+        if (row + col).is_multiple_of(2) {
+            return ready(None);
+        }
+        let Some(bounds) = self.app.named_bounds("theme-colors-checkerboard") else {
+            return ready(None);
+        };
+        let scale = self.app.scale_factor();
+        let center = gpui::point(
+            bounds.origin.x + px(f32::from(col) * 12.0 + 6.0),
+            bounds.origin.y + px(f32::from(row) * 12.0 + 6.0),
         )
+        .scale(scale);
+        let scaled = bounds.scale(scale);
+        let bg = self
+            .app
+            .painted_quads()
+            .into_iter()
+            .rev()
+            .find(|quad| {
+                quad.bounds == scaled
+                    && quad.bounds.contains(&center)
+                    && !quad.background.is_transparent()
+            })
+            .and_then(|quad| quad.background.as_solid())
+            .map(|color| u32::from(color.to_rgb()));
+        ready(bg)
     }
 
     fn checker_bounds(

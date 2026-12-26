@@ -51,18 +51,19 @@ async fn message_details_use_named_document_and_conversation_actions() {
     tap(&core, &mut diff, "diff-next").await;
     assert_eq!(
         named(&diff, "diff-line-1")["props"]["UTILITY_CLASSES"],
-        "diff-line diff-removed diff-current"
+        "diff-line diff-removed diff-current editor-diff-code"
     );
     tap(&core, &mut diff, "diff-unchanged").await;
     assert_eq!(named(&diff, "diff-next")["props"]["ENABLED"], "false");
 
     let (core, mut stream) = open("MessageScroller").await;
-    tap(&core, &mut stream, "message-scroller-start").await;
-    tap(&core, &mut stream, "message-scroller-continue").await;
+    tap(&core, &mut stream, "message-scroller-stream-start").await;
     assert_eq!(
-        named(&stream, "message-scroller-reply")["text"],
-        "The sample response is ready."
+        named(&stream, "ms-stream-reply-1-text")["text"],
+        "Preparing response…"
     );
+    tap(&core, &mut stream, "message-scroller-stream-step").await;
+    assert_eq!(named(&stream, "ms-stream-reply-1-text")["text"], "The");
 }
 
 #[valtron_test]

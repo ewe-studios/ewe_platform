@@ -20,6 +20,8 @@ mod collections_d1;
 mod color_picker;
 #[cfg(feature = "components")]
 mod diff;
+#[cfg(feature = "font")]
+mod font;
 #[cfg(feature = "components")]
 mod forms_b2;
 mod input;
@@ -43,3 +45,5 @@ mod stories;
 mod tree;
 #[cfg(feature = "components")]
 mod visuals_and_choices;
+#[cfg(feature = "components")]
+mod wave0_primitives;

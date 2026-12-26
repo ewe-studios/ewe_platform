@@ -1,6 +1,7 @@
 //! Paint themed checkbox marks with the host's registered image paths.
-use super::{style, DesktopNode, Surface};
-use gpui::{div, px, rgb, AnimationExt, Div, ParentElement, Styled};
+use super::{DesktopNode, Surface, style};
+use foundation_theme::compiled::KnownProp;
+use gpui::{Div, ParentElement, Styled, div, px, rgb};
 
 pub(super) fn row(
     node: &DesktopNode,
@@ -22,7 +23,7 @@ pub(super) fn row(
     let selected = state != super::CheckState::Unchecked;
     let primary = rgb(if dark { 0x00fa_fafa } else { 0x0017_1717 });
     let foreground = rgb(if dark { 0x0017_1717 } else { 0x00fa_fafa });
-    let outline = rgb(if dark { 0x0052_5252 } else { 0x00a3_a3a3 });
+    let outline = rgb(if dark { 0x0094_9494 } else { 0x0069_6969 });
     let mut square = div()
         .relative()
         .size(px(side))
@@ -35,15 +36,39 @@ pub(super) fn row(
         } else {
             rgb(if dark { 0x0017_1717 } else { 0x00ff_ffff })
         });
-    for (class, kind) in [
-        ("checkbox-icon", super::CheckState::Checked),
-        ("checkbox-mixed-icon", super::CheckState::Indeterminate),
+    let key_base = node
+        .name()
+        .map_or_else(|| node.id().to_string(), str::to_owned);
+    let spring_control = surface.motion.tokens().spring_control;
+    for (prop, key, kind) in [
+        (
+            KnownProp::CheckboxIcon,
+            "checkbox-icon",
+            super::CheckState::Checked,
+        ),
+        (
+            KnownProp::CheckboxMixedIcon,
+            "checkbox-mixed-icon",
+            super::CheckState::Indeterminate,
+        ),
     ] {
-        let opacity = if state == kind { 1_f32 } else { 0_f32 };
-        if reduced && opacity == 0. {
+        let target = if state == kind { 1_f32 } else { 0_f32 };
+        let alpha = if reduced {
+            target
+        } else {
+            surface
+                .motion
+                .spring(
+                    format!("kit-checkbox:{key_base}:{key}"),
+                    target,
+                    spring_control,
+                )
+                .clamp(0., 1.)
+        };
+        if alpha <= 0.001 {
             continue;
         }
-        let Some(path) = style::value(node, &surface.utilities, class, dark)
+        let Some(path) = style::text(node, &surface.utilities, prop, dark)
             .and_then(|name| surface.image_paths.as_ref()?(name))
         else {
             continue;
@@ -52,17 +77,13 @@ pub(super) fn row(
             .external_path(path.to_string_lossy().into_owned())
             .size(px(side - 4.))
             .text_color(foreground);
-        let mark = div().absolute().top(px(1.)).left(px(1.)).child(glyph);
-        // Keep the outgoing path mounted until the host spring reaches zero.
-        square = if reduced {
-            square.child(mark)
-        } else {
-            let spring =
-                gpui::SpringAnimation::new(gpui::SpringConfig::new(900., 60., 1.)).to(opacity);
-            square.child(mark.with_spring(class, spring, |mark, alpha| {
-                mark.opacity(alpha.clamp(0., 1.))
-            }))
-        };
+        let mark = div()
+            .absolute()
+            .top(px(1.))
+            .left(px(1.))
+            .opacity(alpha)
+            .child(glyph);
+        square = square.child(mark);
     }
     let mut row = div()
         .flex()
@@ -74,8 +95,9 @@ pub(super) fn row(
         .line_height(px(line))
         .text_color(primary);
     if let Some(label) = surface.display_text(node).filter(|label| !label.is_empty()) {
+        // Shift the indicator down by 1 pixel to align with the label baseline without growing the row height.
         row = row
-            .child(square.mt(px((line - side) * 0.5)))
+            .child(square.mt(px((line - side) * 0.5)).top(px(1.)))
             .child(div().min_w_0().child(label.to_owned()));
     } else {
         row = row.child(square);

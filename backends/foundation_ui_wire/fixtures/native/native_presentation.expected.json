@@ -40,7 +40,17 @@
         123,
         124,
         125,
-        126
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136
       ],
       "actions": {},
       "state_len": 0,
@@ -265,9 +275,175 @@
       "live": null,
       "web_view": null,
       "behaviours": []
+    },
+    {
+      "id": 127,
+      "kind": "CHECKBOX",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 128,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 129,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 130,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 131,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 132,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 133,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 134,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 135,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
+    },
+    {
+      "id": 136,
+      "kind": "UNKNOWN",
+      "text": null,
+      "props": {},
+      "children": [],
+      "actions": {},
+      "state_len": 0,
+      "live": null,
+      "web_view": null,
+      "behaviours": []
     }
   ],
-  "reports": [],
+  "reports": [
+    {
+      "code": "UnknownKind",
+      "node": 128,
+      "row": 34
+    },
+    {
+      "code": "UnknownKind",
+      "node": 129,
+      "row": 36
+    },
+    {
+      "code": "UnknownKind",
+      "node": 130,
+      "row": 38
+    },
+    {
+      "code": "UnknownKind",
+      "node": 131,
+      "row": 40
+    },
+    {
+      "code": "UnknownKind",
+      "node": 132,
+      "row": 42
+    },
+    {
+      "code": "UnknownKind",
+      "node": 133,
+      "row": 44
+    },
+    {
+      "code": "UnknownKind",
+      "node": 134,
+      "row": 46
+    },
+    {
+      "code": "UnknownKind",
+      "node": 135,
+      "row": 48
+    },
+    {
+      "code": "UnknownKind",
+      "node": 136,
+      "row": 50
+    }
+  ],
   "commands": [],
   "errors": [],
   "data": []

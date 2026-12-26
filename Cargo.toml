@@ -117,6 +117,7 @@ gpui_platform_apple = { version = "=0.3.0", git = "https://github.com/zed-indust
 foundation_inspect = { path = "backends/foundation_inspect", version = "0.1.0", default-features = false }
 foundation_mobile = { path = "backends/foundation_mobile", version = "0.0.1", default-features = false }
 foundation_theme = { path = "backends/foundation_theme", version = "0.0.6" }
+foundation_theme_build = { path = "backends/foundation_theme_build", version = "0.0.1" }
 # deno_fs pins this Windows junction API to the same version.
 junction = "=1.2.0"
 ssh-key = { version = "0.7", default-features = false }
@@ -242,6 +243,7 @@ zeroize = "1.9.2"
 derive_more = { version = ">=2.0", features = ["full"] }
 
 # Async stream combinators (bounded concurrency in the migration fleet runner).
+futures-channel = "0.3"
 futures-util = "0.3"
 
 # Classless Inter-Domain Routing (CIDR) networks and address membership. The
@@ -283,6 +285,12 @@ proc-macro2 = "1.0.107"
 # prettyplease 0.2.37 requires syn 2. See issue #2695.
 syn = "2.0.119"
 unic-langid = "0.9.6"
+# Font parsing, WOFF/WOFF2 decompression, and Unicode emoji/grapheme inspection.
+# skrifa 0.44 matches the version already resolved in Cargo.lock.
+skrifa = { version = "0.44", default-features = false, features = ["libm"] }
+wuff = "0.2.10"
+unicode-properties = { version = "0.1.3", default-features = false, features = ["emoji"] }
+unicode-segmentation = "1.12.0"
 toml_edit = { version = "0.22" }
 # Uniform resource locator (URL) parsing. The bootstrap payload of agent-rpc
 # checks that its address is an HTTP or HTTPS URL (spec 83 feature 03).
@@ -418,6 +426,29 @@ inherits = "dev"
 # Optimize only Argon2 so the tests can use the production hash settings.
 [profile.uat.package.argon2]
 opt-level = 3
+
+# Optimize hot third-party layout, rasterization, image, and JSON crates in uat tests.
+[profile.uat.package.taffy]
+opt-level = 2
+
+[profile.uat.package.tiny-skia]
+opt-level = 2
+
+[profile.uat.package.resvg]
+opt-level = 2
+
+[profile.uat.package.usvg]
+opt-level = 2
+
+[profile.uat.package.image]
+opt-level = 2
+
+[profile.uat.package.serde_json]
+opt-level = 2
+
+# Strip debug symbols from third-party dependencies while keeping workspace debug info.
+[profile.uat.package."*"]
+debug = 0
 
 [profile.dev.package."*"]
 opt-level = 0

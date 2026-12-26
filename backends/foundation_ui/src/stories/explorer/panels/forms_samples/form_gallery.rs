@@ -4,34 +4,32 @@ use chrono::Datelike;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
-    action::{ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
-use super::{month_label, sample_actions, weekday_labels, Site, Update};
+use super::{Site, Update, month_label, sample_actions, weekday_labels};
 use crate::{
     components::{
+        Button, Checkbox, CheckboxSize, Form, FormField, FormLabelPlacement, InputGroup, Switch,
+        SwitchSize, TextInput, TextInputSize, Textarea,
         fields::{
             Calendar, CalendarDate, CalendarMonth, CalendarMonthSection, CalendarMonthStyle,
             ColorPickerPanelConfig, ColorPickerSize, ColorPickerTab, ColorSelect,
             ColorSelectOptions, RgbColor,
         },
+        navigation::{Separator, SeparatorAxis},
         overlays::Popover,
         pickers::{Select, SelectActions, SelectOption, SelectSize, SelectState},
         visuals::Icon,
-        Button, Checkbox, CheckboxSize, Form, FormField, FormLabelPlacement, InputGroup, Switch,
-        SwitchSize, TextInput, TextInputSize, Textarea,
     },
     shared::ui_base::{CheckState, SwitchState},
     stories::explorer::document::{input_error, with_state},
 };
 
-const TITLES: [(&str, &str); 4] = [
-    ("mr", "Mr."),
-    ("mrs", "Mrs."),
-    ("ms", "Ms."),
-    ("dr", "Dr."),
-];
+const TITLES: [(&str, &str); 4] = [("mr", "Mr."), ("mrs", "Mrs."), ("ms", "Ms."), ("dr", "Dr.")];
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 enum FormSize {
@@ -269,21 +267,26 @@ impl Gallery {
 
         let form = Form::new("form-sample")
             .with_columns(if self.multiple_columns { 2 } else { 1 })
+            .with_size(self.size.input_size())
             .with_utility_classes("kit-form-grid")
             .with_field(name_node)
             .with_field(email_node)
-            .with_full_width_field(bio_node)
+            .with_field(bio_node)
             .with_full_width_field(full_width_line)
-            .with_full_width_field(birthday_node)
+            .with_field(birthday_node)
             .with_field(newsletter_node)
             .with_field(color_node)
             .with_field(future_node)
             .render();
 
+        let divider = Separator::new("form-divider", SeparatorAxis::Horizontal, false)
+            .with_utility_classes("kit-form-divider")
+            .render(None);
+
         foundation_ui_runtime::html! {
             <Stack class="kit-form-page" spacing="0">
                 {toolbar}
-                <Stack class="kit-form-divider"/>
+                {divider}
                 {form}
             </Stack>
         }
@@ -327,7 +330,7 @@ impl Gallery {
                 .collect(),
         )
         .with_size(self.size.select_size())
-        .with_trigger_width(90)
+        .with_trigger_width(60)
         .with_menu_width(110)
         .with_trigger_classes("kit-form-prefix-trigger", "kit-form-prefix-trigger")
         .with_action_state(SERVER)
@@ -365,6 +368,7 @@ impl Gallery {
         let email_node = email_field.render(email_input.render(self.email.clone()));
 
         let mut bio_input = Textarea::new("form-bio", "Bio")
+            .with_placeholder("Enter text here...")
             .with_auto_grow(5, 20)
             .with_size(self.size.input_size())
             .with_utility_classes("kit-form-bio")
@@ -396,19 +400,23 @@ impl Gallery {
         };
 
         let birthday_control = self.render_birthday::<SERVER>(action, ctx);
-        let mut birthday_field = FormField::new("form-birthday-field", "Please select your birthday")
-            .with_label_placement(placement)
-            .with_helper("Select your birthday, we will send you a gift.")
-            .with_utility_classes("kit-form-field");
+        let mut birthday_field =
+            FormField::new("form-birthday-field", "Please select your birthday")
+                .with_label_placement(placement)
+                .with_helper("Select your birthday, we will send you a gift.")
+                .with_utility_classes("kit-form-field-compact");
         if let Some(width) = label_width {
             birthday_field = birthday_field.with_label_width(width);
         }
         let birthday_node = birthday_field.render(birthday_control);
 
-        let mut newsletter =
-            Switch::new("form-newsletter", "Subscribe our newsletter", action.to_owned())
-                .with_size(self.size.switch_size())
-                .without_label();
+        let mut newsletter = Switch::new(
+            "form-newsletter",
+            "Subscribe our newsletter",
+            action.to_owned(),
+        )
+        .with_size(self.size.switch_size())
+        .without_label();
         if SERVER {
             newsletter = newsletter.with_action_state();
         }
@@ -491,74 +499,76 @@ impl Gallery {
         )
         .render(true);
 
-        let size_menu = (self.open_popup == Some(OpenPopup::Size)).then(|| {
-            let items = FormSize::ALL
-                .into_iter()
-                .map(|choice| {
-                    make_button::<SERVER>(
-                        &format!("form-size-{}", choice.key()),
-                        choice.label(),
-                        &format!("size:{}", choice.key()),
-                        "menu-item",
-                        action,
-                    )
-                    .with_selected(choice == self.size)
-                    .render(true)
+        let size_menu = (self.open_popup == Some(OpenPopup::Size))
+            .then(|| {
+                let items = FormSize::ALL
+                    .into_iter()
+                    .map(|choice| {
+                        make_button::<SERVER>(
+                            &format!("form-size-{}", choice.key()),
+                            choice.label(),
+                            &format!("size:{}", choice.key()),
+                            "menu-item",
+                            action,
+                        )
+                        .with_selected(choice == self.size)
+                        .render(true)
+                    })
+                    .collect::<Vec<_>>();
+                let mut popup = Popover::new("form-size-menu", "Select size")
+                    .with_anchor("form-size")
+                    .with_utility_classes("kit-otp-popup");
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="126" spacing="2">{items}</Stack>
                 })
-                .collect::<Vec<_>>();
-            let mut popup = Popover::new("form-size-menu", "Select size")
-                .with_anchor("form-size")
-                .with_utility_classes("kit-otp-popup");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="126" spacing="2">{items}</Stack>
             })
-        }).flatten();
+            .flatten();
 
-        let options_menu = (self.open_popup == Some(OpenPopup::Options)).then(|| {
-            let mut horiz = Checkbox::new("form-option-horizontal", "Horizontal", action.to_owned())
-                .with_size(CheckboxSize::Small)
-                .with_visible_label()
-                .with_utility_classes("kit-otp-option-check");
-            let mut cols = Checkbox::new(
-                "form-option-columns",
-                "Multiple columns",
-                action.to_owned(),
-            )
-            .with_size(CheckboxSize::Small)
-            .with_visible_label()
-            .with_utility_classes("kit-otp-option-check");
-            if SERVER {
-                horiz = horiz.with_action_state();
-                cols = cols.with_action_state();
-            }
-            let horiz_node = horiz.render(
-                if self.horizontal {
-                    CheckState::Checked
-                } else {
-                    CheckState::Unchecked
-                },
-                true,
-            );
-            let cols_node = cols.render(
-                if self.multiple_columns {
-                    CheckState::Checked
-                } else {
-                    CheckState::Unchecked
-                },
-                true,
-            );
-            let mut popup = Popover::new("form-options-menu", "Options")
-                .with_anchor("form-options")
-                .with_utility_classes("kit-otp-popup");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="156" spacing="6" class="kit-otp-options-panel">
-                    {horiz_node}
-                    {cols_node}
-                </Stack>
+        let options_menu = (self.open_popup == Some(OpenPopup::Options))
+            .then(|| {
+                let mut horiz =
+                    Checkbox::new("form-option-horizontal", "Horizontal", action.to_owned())
+                        .with_size(CheckboxSize::Small)
+                        .with_visible_label()
+                        .with_utility_classes("kit-otp-option-check");
+                let mut cols =
+                    Checkbox::new("form-option-columns", "Multiple columns", action.to_owned())
+                        .with_size(CheckboxSize::Small)
+                        .with_visible_label()
+                        .with_utility_classes("kit-otp-option-check");
+                if SERVER {
+                    horiz = horiz.with_action_state();
+                    cols = cols.with_action_state();
+                }
+                let horiz_node = horiz.render(
+                    if self.horizontal {
+                        CheckState::Checked
+                    } else {
+                        CheckState::Unchecked
+                    },
+                    true,
+                );
+                let cols_node = cols.render(
+                    if self.multiple_columns {
+                        CheckState::Checked
+                    } else {
+                        CheckState::Unchecked
+                    },
+                    true,
+                );
+                let mut popup = Popover::new("form-options-menu", "Options")
+                    .with_anchor("form-options")
+                    .with_utility_classes("kit-otp-popup");
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="156" spacing="6" class="kit-otp-options-panel">
+                        {horiz_node}
+                        {cols_node}
+                    </Stack>
+                })
             })
-        }).flatten();
+            .flatten();
 
         foundation_ui_runtime::html! {
             <Stack class="kit-form-toolbar" align="end">
@@ -596,7 +606,7 @@ impl Gallery {
         let size_cls = self.size.height_class();
         let mut opener = Button::new("form-birthday-open", label, action.to_owned())
             .with_value("birthday:toggle")
-            .with_utility_classes(format!("kit-form-picker-trigger {size_cls}"));
+            .with_utility_classes(format!("kit-form-picker-trigger {size_cls} center-face"));
         if SERVER {
             opener = opener.with_action_state();
         }
@@ -682,42 +692,52 @@ impl Gallery {
             ..ColorSelectOptions::default()
         };
         options.caret_asset = "/explorer-media/chevron-down.svg".into();
-        let mut trigger = self
-            .color
-            .render_trigger("form-theme-color", action.to_owned(), &options);
-        sample_actions::add_classes(&mut trigger, &format!("kit-form-color-trigger {size_cls}"));
+        let mut trigger =
+            self.color
+                .render_trigger("form-theme-color", action.to_owned(), &options);
+        sample_actions::add_classes(&mut trigger, "kit-form-color-wrap");
+        if let Some(button) = trigger.children.first_mut() {
+            sample_actions::add_classes(button, &format!("kit-form-color-trigger {size_cls}"));
+        }
+        if let Some(face) = trigger.children.get_mut(1) {
+            if let Some(value_node) = face.children.get_mut(1) {
+                sample_actions::add_classes(value_node, "kit-form-color-value");
+            }
+        }
 
-        let popup = (self.open_popup == Some(OpenPopup::Color)).then(|| {
-            let palette_btn = make_button::<SERVER>(
-                "form-color-tab-palette",
-                "Palette",
-                "color:palette",
-                "picker-tab",
-                action,
-            );
-            let hsla_btn = make_button::<SERVER>(
-                "form-color-tab-hsla",
-                "HSLA",
-                "color:hsla",
-                "picker-tab",
-                action,
-            );
-            let config = ColorPickerPanelConfig::new(
-                "form-color",
-                action.to_owned(),
-                palette_btn,
-                hsla_btn,
-            )
-            .with_action_state(SERVER);
-            self.color.render_popover(
-                "form-color-popup",
-                "Theme color",
-                "form-theme-color",
-                &config,
-                self.color_tab,
-                false,
-            )
-        }).flatten();
+        let popup = (self.open_popup == Some(OpenPopup::Color))
+            .then(|| {
+                let palette_btn = make_button::<SERVER>(
+                    "form-color-tab-palette",
+                    "Palette",
+                    "color:palette",
+                    "picker-tab",
+                    action,
+                );
+                let hsla_btn = make_button::<SERVER>(
+                    "form-color-tab-hsla",
+                    "HSLA",
+                    "color:hsla",
+                    "picker-tab",
+                    action,
+                );
+                let config = ColorPickerPanelConfig::new(
+                    "form-color",
+                    action.to_owned(),
+                    palette_btn,
+                    hsla_btn,
+                )
+                .with_action_state(SERVER);
+                self.color.render_popover(
+                    "form-color-popup",
+                    "Theme color",
+                    "form-theme-color",
+                    &config,
+                    self.color_tab,
+                    false,
+                )
+            })
+            .flatten();
 
         foundation_ui_runtime::html! {
             <Stack class="kit-form-picker-wrap">
@@ -756,11 +776,7 @@ fn make_button<const SERVER: bool>(
     let btn = Button::new(id.to_owned(), label.to_owned(), action.to_owned())
         .with_value(value.to_owned())
         .with_utility_classes(classes.to_owned());
-    if SERVER {
-        btn.with_action_state()
-    } else {
-        btn
-    }
+    if SERVER { btn.with_action_state() } else { btn }
 }
 
 struct LocalForm;
@@ -848,10 +864,12 @@ fn handle_tap<const SERVER: bool, T>(
         state.open_popup = None;
         return site.replace::<SERVER>(ctx, document, "Form");
     }
-    if TITLES
-        .iter()
-        .any(|(value, _)| *value == event.input_value)
-        && site.owns(document, &format!("form-title-select-{}", event.input_value), event)
+    if TITLES.iter().any(|(value, _)| *value == event.input_value)
+        && site.owns(
+            document,
+            &format!("form-title-select-{}", event.input_value),
+            event,
+        )
     {
         document
             .panel_state

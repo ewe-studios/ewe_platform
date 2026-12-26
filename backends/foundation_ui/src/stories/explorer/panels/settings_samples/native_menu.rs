@@ -263,14 +263,14 @@ fn section(key: &str, heading: &str, description: &str, body: Html) -> Html {
 }
 
 fn context_area<const SERVER: bool>(id: &str, label_id: &str) -> Html {
-    let label = text_node(label_id, "Right-click here", "kit-menu-muted");
+    let label = text_node(label_id, "Right-click here", "kit-nm-muted");
     let box_body = foundation_ui_runtime::html! {
         <Stack align="center" spacing="0">{label}</Stack>
     };
     let area = command_button::<SERVER>(
         id,
         "Right-click here",
-        "context-trigger menu-region center-face kit-menu-area picker-sample",
+        "context-trigger menu-region center-face kit-nm-area",
     )
     .render_with_content(box_body, true);
     foundation_ui_runtime::html! {
@@ -509,7 +509,7 @@ impl Gallery {
         let dropdown_button = command_button::<SERVER>(
             "nm-dropdown-trigger",
             "Open Menu",
-            "menu-trigger menu-shortcuts kit-confirm-button kit-menu-button command-open",
+            "menu-trigger menu-shortcuts kit-confirm-button kit-nm-dropdown-btn",
         )
         .render(true);
         let dropdown = section(

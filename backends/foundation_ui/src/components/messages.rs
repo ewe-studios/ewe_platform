@@ -709,33 +709,34 @@ impl Attachment {
         anchor.children.push(remove_node);
         let mut wrapper = Html::view_element(
             "Stack",
-            vec![("class".into(), "hover-group att-wrapper".into())],
+            vec![
+                ("id".into(), format!("{}-wrapper", self.name).into()),
+                ("class".into(), "hover-group att-wrapper".into()),
+            ],
             false,
         );
         wrapper.children.extend([surface, anchor]);
         if let Some(tip_text) = &card.tooltip {
-            let mut tip = text(tip_text.clone());
-            tip.attributes.extend([
-                ("id".into(), format!("{}-tooltip", self.name).into()),
-                ("class".into(), "hover-tooltip att-tooltip".into()),
-            ]);
-            wrapper.children.push(tip);
+            crate::components::overlays::Tooltip::new(
+                format!("{}-tooltip", self.name),
+                tip_text.clone(),
+            )
+            .with_desktop_trigger()
+            .render(Some(wrapper))
+        } else {
+            wrapper
         }
-        wrapper
     }
 
     fn artwork(name: &str, source: &HtmlText, size: &'static str) -> Html {
-        Html::view_element(
-            "Image",
-            vec![
-                ("id".into(), format!("{name}-media").into()),
-                ("source".into(), source.clone()),
-                ("class".into(), "att-cover".into()),
-                ("width".into(), size.into()),
-                ("height".into(), size.into()),
-            ],
-            false,
-        )
+        let mut picture = crate::components::Picture::new(format!("{name}-media"), "")
+            .with_utility_classes("att-cover")
+            .render(source.clone());
+        picture.attributes.extend([
+            ("width".into(), size.into()),
+            ("height".into(), size.into()),
+        ]);
+        picture
     }
 
     fn icon(id: String, source: Cow<'static, str>, size: &'static str, class: &str) -> Html {
@@ -750,18 +751,9 @@ impl Attachment {
     }
 
     fn ring(name: &str, style: &str, progress: u8) -> Html {
-        Html::view_element(
-            "Stack",
-            vec![
-                ("id".into(), format!("{name}-ring").into()),
-                (
-                    "class".into(),
-                    format!("progress-ring att-ring {style}").into(),
-                ),
-                ("value".into(), progress.to_string().into()),
-            ],
-            false,
-        )
+        crate::components::overlays::ProgressRing::new(format!("{name}-ring"), progress)
+            .with_utility_classes(format!("att-ring {style}"))
+            .render()
     }
 
     fn retry_control(button: &Button, icon_source: Cow<'static, str>, image: bool) -> Html {
@@ -1685,6 +1677,7 @@ impl Message {
     }
 
     /// Render the sender, message parts, and commands in reading order.
+    #[allow(clippy::too_many_lines)]
     #[must_use]
     pub fn render(&self) -> Html {
         if !self.uses_structured_layout() {
@@ -1698,7 +1691,10 @@ impl Message {
         let align = if outgoing { "end" } else { "start" };
         let label = (!self.sender.is_empty()).then(|| self.sender.clone());
         let mut group = named("Stack", self.name.clone(), label);
-        group.attributes.push(("align".into(), align.into()));
+        group.attributes.extend([
+            ("align".into(), align.into()),
+            ("spacing".into(), "10".into()),
+        ]);
         let default_class = if outgoing {
             "msg-row msg-out"
         } else {
@@ -1716,6 +1712,7 @@ impl Message {
             "Stack",
             vec![
                 ("align".into(), align.into()),
+                ("spacing".into(), "10".into()),
                 (
                     "class".into(),
                     String::from(self.column_class.as_deref().unwrap_or("msg-col")).into(),
@@ -1732,6 +1729,11 @@ impl Message {
             column.children.push(header);
         }
 
+        let default_bubbles_class = if self.avatar.is_some() {
+            "msg-bubbles msg-bubbles-grow"
+        } else {
+            "msg-bubbles"
+        };
         let mut bubbles = Html::view_element(
             "Stack",
             vec![
@@ -1742,7 +1744,8 @@ impl Message {
                 ),
                 (
                     "class".into(),
-                    String::from(self.bubbles_class.as_deref().unwrap_or("msg-bubbles")).into(),
+                    String::from(self.bubbles_class.as_deref().unwrap_or(default_bubbles_class))
+                        .into(),
                 ),
             ],
             false,

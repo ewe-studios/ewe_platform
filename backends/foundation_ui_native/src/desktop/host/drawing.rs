@@ -2,10 +2,11 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
+use foundation_theme::compiled::KnownProp;
 use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark};
 use gpui::{
-    canvas, point, Bounds, Context, Div, IntoElement, ParentElement, PathBuilder, Pixels, Point,
-    Stateful, StatefulInteractiveElement, Styled,
+    Bounds, Context, Div, IntoElement, ParentElement, PathBuilder, Pixels, Point, Stateful,
+    StatefulInteractiveElement, Styled, canvas, point,
 };
 
 use super::{DesktopNode, Surface};
@@ -50,9 +51,7 @@ pub(super) fn render<'a>(
     let is_icon = super::super::keyboard::has_class(node, "icon");
     view = icon_role(view, node, is_icon);
     let limit = stack::limit(node, surface, dark);
-    let guides = (!is_icon)
-        .then(|| guide::Guides::new(node, drawing, surface, cache.plot_labels(surface.view.root()), limit))
-        .flatten();
+    let guides = resolve_guides(is_icon, node, drawing, surface, cache, limit);
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let highlight = guides.as_ref().and_then(|g| g.highlight.clone());
     let bars = guides.as_ref().and_then(|g| g.bars.clone());
@@ -63,10 +62,10 @@ pub(super) fn render<'a>(
     let outline = stroke_setting(node, surface, dark);
     let radius = plot::dot_radius(node, surface, dark);
     let fade = super::super::keyboard::has_class(node, "area-fade");
-    let tint = drawing_tint(node, surface, dark, "drawing-color");
+    let tint = drawing_tint(node, surface, dark, KnownProp::DrawingColor);
     let labels = captions::Labels::new(node, surface, dark, guides.as_ref());
     let ribbons = flow::RibbonStyle::new(node, surface, dark, selected.as_ref());
-    let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
+    let grid = drawing_tint(node, surface, dark, KnownProp::DrawingGridColor);
     let entrance = entrance::Entrance::new(node, drawing, &surface.drawing_clocks);
     let shading = bar_shading::Shading::new(node, surface, dark);
     let drawing = Arc::clone(drawing);
@@ -145,6 +144,27 @@ pub(super) fn render<'a>(
         .size_full(),
     );
     attach_guides(guides, view, node, surface, cx, dark)
+}
+
+fn resolve_guides<'a>(
+    is_icon: bool,
+    node: &DesktopNode,
+    drawing: &Drawing,
+    surface: &'a Surface,
+    cache: &super::render_context::RenderCache<'a>,
+    limit: Option<f32>,
+) -> Option<guide::Guides> {
+    (!is_icon)
+        .then(|| {
+            guide::Guides::new(
+                node,
+                drawing,
+                surface,
+                cache.plot_labels(surface.view.root()),
+                limit,
+            )
+        })
+        .flatten()
 }
 
 fn paint_mark(
@@ -267,10 +287,13 @@ fn mark_color(
     }
 }
 
-fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool, property: &str) -> Option<u32> {
-    super::style::value(node, &surface.utilities, property, dark)
-        .and_then(|color| gpui::Rgba::try_from(color).ok())
-        .map(u32::from)
+fn drawing_tint(
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+    property: KnownProp,
+) -> Option<u32> {
+    super::style::color(node, &surface.utilities, property, dark).map(u32::from)
 }
 
 fn drawing_path(
@@ -294,8 +317,7 @@ fn drawing_path(
 }
 
 fn stroke_setting(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Pixels> {
-    super::style::value(node, &surface.utilities, "plot-stroke-width", dark)
-        .and_then(super::style::points)
+    super::style::points(node, &surface.utilities, KnownProp::PlotStrokeWidth, dark)
         .filter(|width| *width > gpui::px(0.))
 }
 

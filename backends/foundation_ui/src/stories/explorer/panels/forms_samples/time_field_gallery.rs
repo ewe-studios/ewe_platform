@@ -207,7 +207,7 @@ impl Gallery {
             self.invalid.render_segmented(labels),
         );
         foundation_ui_runtime::html! {
-            <Stack spacing="12" class="tf-sections">
+            <Stack spacing="36" class="tf-sections">
                 {sec1}
                 {sec2}
                 {sec3}
@@ -230,11 +230,11 @@ fn section(id: &str, heading: &str, description: Option<&str>, content: Html) ->
         let desc_id = format!("{id}-description");
         let text = text.to_owned();
         foundation_ui_runtime::html! {
-            <Text id={desc_id} class="kit-alert-caption">{text}</Text>
+            <Text id={desc_id} class="kit-combo-description">{text}</Text>
         }
     });
     foundation_ui_runtime::html! {
-        <Stack class="kit-section" spacing="0">
+        <Stack class="example-block" spacing="0">
             <Text id={heading_id} class="kit-alert-section-title">{heading}</Text>
             {desc}
             <Stack id={frame_id} class="tf-frame" align="center">

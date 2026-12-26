@@ -5,6 +5,7 @@ use std::{borrow::Cow, collections::BTreeSet};
 use foundation_context::Ctx;
 use crate::{
     components::{
+        menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
         navigation::{Separator, SeparatorAxis},
         Button, Switch, SwitchColor, SwitchSize,
     },
@@ -27,14 +28,13 @@ const TRANSCRIBE: &str = "switch-transcribe";
 const SUCCESS: &str = "switch-success";
 const DESTRUCTIVE: &str = "switch-destructive";
 const LOCKED: &str = "switch-locked";
-const LONG: &str = "switch-long-label";
 const DOWNLOAD: &str = "switch-download";
 const AIRPLANE: &str = "switch-airplane";
 const DISABLED: &str = "switch-disabled";
-const LOCKED_UPDATES: &str = "switch-locked-updates";
 const STATUS: &str = "switch-status";
 const ACCEPTED: &str = "switch-activation-count";
 const RESET: &str = "switch-reset";
+const SIZE_MENU: &str = "switch-size";
 const EDITABLE: [&str; 5] = [ENABLED, SECURITY, TRANSCRIBE, SUCCESS, DESTRUCTIVE];
 const SIZES: [(&str, SwitchSize); 4] = [
     ("switch-size-xsmall", SwitchSize::XSmall),
@@ -48,14 +48,16 @@ pub(super) struct State {
     checked: BTreeSet<&'static str>,
     activations: usize,
     size: SwitchSize,
+    menu: bool,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
-            checked: BTreeSet::from([SUCCESS, LOCKED, DOWNLOAD, AIRPLANE, DISABLED]),
+            checked: BTreeSet::from([ENABLED, SUCCESS, LOCKED, DOWNLOAD, AIRPLANE, DISABLED]),
             activations: 0,
             size: SwitchSize::Medium,
+            menu: false,
         }
     }
 }
@@ -75,12 +77,13 @@ fn control<const SERVER: bool>(
     } else {
         typed_action_reference::<LocalChange, String>()
     };
-    let mut control = Switch::new(id, label.clone(), action).with_size(state.size);
+    let mut control = Switch::new(id, label.clone(), action)
+        .with_size(state.size)
+        .without_label();
     control = match id {
         SUCCESS | DISABLED => control.with_color(SwitchColor::Success),
         DESTRUCTIVE => control.with_color(SwitchColor::Destructive),
-        LOCKED => control.without_label(),
-        _ => control,
+        _ => control.with_color(SwitchColor::Neutral),
     };
     if SERVER {
         control = control.with_action_state();
@@ -89,12 +92,26 @@ fn control<const SERVER: bool>(
         checked: state.checked.contains(id),
         enabled: EDITABLE.contains(&id),
     });
-    if surface == MountSurface::Web && id != LOCKED {
+    if matches!(id, ENABLED | SECURITY | LOCKED) {
+        control
+    } else if surface == MountSurface::Web {
         foundation_ui_runtime::html! {
             <Stack axis="horizontal" align="center" spacing="10"><Text>{label}</Text>{control}</Stack>
         }
     } else {
-        control
+        let label_class = if matches!(id, TRANSCRIBE | DOWNLOAD) {
+            "kit-switch-long-label"
+        } else if matches!(id, AIRPLANE | DISABLED) {
+            "kit-switch-disabled-label"
+        } else {
+            "kit-switch-inline-label"
+        };
+        foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="8">
+                {control}
+                <Text class={label_class}>{label}</Text>
+            </Stack>
+        }
     }
 }
 
@@ -114,31 +131,41 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     } else {
         typed_action_reference::<LocalChange, String>()
     };
-    let button = |id: &'static str, label: Cow<'static, str>, selected| {
-        let mut button = Button::new(id, label, action.clone());
-        if let Some(value) = selected {
-            button = button.with_selected(value);
-        }
-        if SERVER {
-            button.with_action_state().render(true)
-        } else {
-            button.render(true)
-        }
+    let size_name = |size| match size {
+        SwitchSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
+        SwitchSize::Small => foundation_i18n::text!(ctx, "Small"),
+        SwitchSize::Medium => foundation_i18n::text!(ctx, "Medium"),
+        SwitchSize::Large => foundation_i18n::text!(ctx, "Large"),
     };
     let size_label = foundation_i18n::text!(ctx, "Size");
-    let sizes = SIZES
+    let mut trigger = Button::new(
+        SIZE_MENU,
+        format!("{size_label}: {}", size_name(state.size)),
+        action.clone(),
+    )
+    .with_value(SIZE_MENU)
+    .with_utility_classes("kit-alert-trigger");
+    if SERVER {
+        trigger = trigger.with_action_state();
+    }
+    let entries = SIZES
         .into_iter()
         .map(|(id, size)| {
-            let label = match size {
-                SwitchSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
-                SwitchSize::Small => foundation_i18n::text!(ctx, "Small"),
-                SwitchSize::Medium => foundation_i18n::text!(ctx, "Medium"),
-                SwitchSize::Large => foundation_i18n::text!(ctx, "Large"),
-            };
-            button(id, label, Some(state.size == size))
+            let mut item = MenuCommand::new(id, size_name(size), action.clone(), id)
+                .with_checked(state.size == size)
+                .with_utility_classes("kit-alert-choice");
+            if SERVER {
+                item = item.with_action_state();
+            }
+            MenuEntry::Command(item)
         })
-        .collect::<Vec<_>>();
-    let reset = button(RESET, foundation_i18n::text!(ctx, "Reset example"), None);
+        .collect();
+    let size_menu = Menu::new("switch-size-menu", size_label, trigger, entries)
+        .with_popup_id("switch-size-choices")
+        .with_popup_anchor(SIZE_MENU)
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(state.menu);
     let value = if state.checked.contains(ENABLED) {
         foundation_i18n::text!(ctx, "Product updates are on")
     } else {
@@ -146,25 +173,48 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     };
     let count = foundation_i18n::text!(ctx, "Accepted changes: {count}", count = state.activations);
     foundation_ui_runtime::html! {
-        <Stack align="start" spacing="8">
-            <Stack axis="horizontal" align="center" spacing="8"><Text>{size_label}</Text>{sizes}</Stack>
-            <Stack axis="horizontal" align="center" spacing="10">
-                <Stack><Text id={STATUS}>{value}</Text><Text id={ACCEPTED}>{count}</Text></Stack>
-                {reset}
+        <Stack class="example-toolbar" axis="horizontal" align="center">
+            <Text id={STATUS} class="input-gallery-status">{value}</Text>
+            <Text id={ACCEPTED} class="input-gallery-status">{count}</Text>
+            {size_menu}
+        </Stack>
+    }
+}
+
+fn switch_section(
+    id: &str,
+    title: Cow<'static, str>,
+    description: Cow<'static, str>,
+    body: Html,
+) -> Html {
+    let heading = format!("{id}-heading");
+    let caption = format!("{id}-description");
+    let frame = format!("{id}-frame");
+    foundation_ui_runtime::html! {
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading} class="kit-combo-heading">{title}</Text>
+            <Text id={caption} class="kit-combo-description">{description}</Text>
+            <Stack id={frame} class="kit-combo-frame" align="center">
+                {body}
             </Stack>
         </Stack>
     }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, surface: MountSurface) -> Html {
     let toolbar = toolbar::<SERVER>(state, ctx);
     let row = |id, label| control::<SERVER>(state, id, label, surface);
     let default_title = foundation_i18n::text!(ctx, "Default");
-    let enabled = row(ENABLED, foundation_i18n::text!(ctx, "Product updates"));
+    let default_desc = foundation_i18n::text!(ctx, "Switches work well in a compact settings list.");
+    let updates_title = foundation_i18n::text!(ctx, "Product updates");
     let updates_help = foundation_i18n::text!(ctx, "New features and release notes.");
-    let security = row(SECURITY, foundation_i18n::text!(ctx, "Security alerts"));
+    let enabled = row(ENABLED, updates_title.clone());
+    let security_title = foundation_i18n::text!(ctx, "Security alerts");
     let security_help = foundation_i18n::text!(ctx, "Important activity on your account.");
+    let security = row(SECURITY, security_title.clone());
     let long_title = foundation_i18n::text!(ctx, "Long labels");
+    let long_desc = foundation_i18n::text!(ctx, "Long setting names wrap while the track keeps its size.");
     let transcribe = row(
         TRANSCRIBE,
         foundation_i18n::text!(ctx, "Automatically transcribe downloaded episodes"),
@@ -174,20 +224,11 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, surface: Moun
         foundation_i18n::text!(ctx, "Automatically download new episodes"),
     );
     let disabled_title = foundation_i18n::text!(ctx, "Disabled");
+    let disabled_desc = foundation_i18n::text!(ctx, "Unavailable switches preserve their current value.");
     let locked = row(LOCKED, foundation_i18n::text!(ctx, "Locked preference"));
     let airplane = row(AIRPLANE, foundation_i18n::text!(ctx, "Airplane mode"));
-    let locked_updates = row(
-        LOCKED_UPDATES,
-        foundation_i18n::text!(ctx, "Locked product updates"),
-    );
-    let long = row(
-        LONG,
-        foundation_i18n::text!(
-            ctx,
-            "Send a weekly summary when a product update is ready for review"
-        ),
-    );
     let color_title = foundation_i18n::text!(ctx, "Color");
+    let color_desc = foundation_i18n::text!(ctx, "Semantic colors can reinforce the setting state.");
     let success = row(SUCCESS, foundation_i18n::text!(ctx, "Success"));
     let destructive = row(DESTRUCTIVE, foundation_i18n::text!(ctx, "Destructive"));
     let disabled = row(DISABLED, disabled_title.clone());
@@ -195,31 +236,76 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, surface: Moun
         Separator::new("switch-default-divider", SeparatorAxis::Horizontal, false).render(None);
     let long_divider =
         Separator::new("switch-long-divider", SeparatorAxis::Horizontal, false).render(None);
-    foundation_ui_runtime::html! {
-        <Stack id="switch-sample" align="start" spacing="12">
-            {toolbar}
-            <Text class="explorer-calendar-heading">{default_title}</Text>
-            <Stack width="340">
-                <Stack class="explorer-card" spacing="6">
+
+    let default_sec = switch_section(
+        "switch-default",
+        default_title,
+        default_desc,
+        foundation_ui_runtime::html! {
+            <Stack class="kit-switch-list-card" spacing="0">
+                <Stack class="kit-switch-list-row" axis="horizontal" align="center" spacing="24">
+                    <Stack class="kit-switch-list-copy" spacing="4">
+                        <Text class="kit-switch-list-label">{updates_title}</Text>
+                        <Text class="kit-switch-list-help">{updates_help}</Text>
+                    </Stack>
                     {enabled}
-                    <Text class="explorer-calendar-explanation">{updates_help}</Text>
-                    {default_divider}
+                </Stack>
+                {default_divider}
+                <Stack class="kit-switch-list-row" axis="horizontal" align="center" spacing="24">
+                    <Stack class="kit-switch-list-copy" spacing="4">
+                        <Text class="kit-switch-list-label">{security_title}</Text>
+                        <Text class="kit-switch-list-help">{security_help}</Text>
+                    </Stack>
                     {security}
-                    <Text class="explorer-calendar-explanation">{security_help}</Text>
                 </Stack>
             </Stack>
-            <Text class="explorer-calendar-heading">{long_title}</Text>
-            <Stack width="320">
-                <Stack class="explorer-card" spacing="8">{transcribe}{long_divider}{download}</Stack>
+        },
+    );
+    let long_sec = switch_section(
+        "switch-long",
+        long_title,
+        long_desc,
+        foundation_ui_runtime::html! {
+            <Stack class="kit-switch-long-card" spacing="0">
+                <Stack class="kit-switch-long-row">{transcribe}</Stack>
+                {long_divider}
+                <Stack class="kit-switch-long-row">{download}</Stack>
             </Stack>
-            <Text class="explorer-calendar-heading">{disabled_title}</Text>
-            <Stack width="340" spacing="8" align="start">
+        },
+    );
+    let disabled_sec = switch_section(
+        "switch-disabled-sec",
+        disabled_title,
+        disabled_desc,
+        foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="12">
                 {locked}
-                <Stack width="200">{airplane}</Stack>
-                {locked_updates}{long}
+                <Stack class="kit-switch-airplane">{airplane}</Stack>
             </Stack>
-            <Text class="explorer-calendar-heading">{color_title}</Text>
-            <Stack width="320" spacing="8">{success}{destructive}{disabled}</Stack>
+        },
+    );
+    let color_sec = switch_section(
+        "switch-color",
+        color_title,
+        color_desc,
+        foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="12">
+                {success}
+                {destructive}
+                {disabled}
+            </Stack>
+        },
+    );
+
+    foundation_ui_runtime::html! {
+        <Stack id="switch-sample" class="kit-switch-page" spacing="12">
+            {toolbar}
+            <Stack class="kit-switch-page" spacing="36">
+                {default_sec}
+                {long_sec}
+                {disabled_sec}
+                {color_sec}
+            </Stack>
         </Stack>
     }
 }
@@ -232,7 +318,9 @@ fn change<const SERVER: bool, T>(
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Switch")?;
         if matches!(event.event_name.as_str(), "click" | "tap") {
-            if site.owns(document, RESET, event) {
+            if site.owns(document, SIZE_MENU, event) {
+                document.panel_state.switch.menu = !document.panel_state.switch.menu;
+            } else if site.owns(document, RESET, event) {
                 document.panel_state.switch = State::default();
             } else {
                 let (_, chosen_size) = SIZES
@@ -240,6 +328,7 @@ fn change<const SERVER: bool, T>(
                     .find(|(id, _)| site.owns(document, id, event))
                     .ok_or_else(|| input_error("Choose a mounted size or reset the example"))?;
                 document.panel_state.switch.size = chosen_size;
+                document.panel_state.switch.menu = false;
             }
             return site.replace::<SERVER>(ctx, document, "Switch");
         }

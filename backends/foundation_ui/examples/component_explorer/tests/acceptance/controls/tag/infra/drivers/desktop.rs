@@ -34,22 +34,24 @@ fn request() -> WindowRequest {
         selector(SIZE, ElementRole::Button),
     ];
     // The light Kit theme uses the same edge color for each occurrence of a status.
+    // Accept standard Red Green Blue (sRGB) and macOS Display-P3 color captures.
+    let status_colors: &[(&str, &[[u8; 3]])] = &[
+        ("primary", &[[23, 23, 23]]),
+        ("secondary", &[[225, 225, 225], [229, 229, 229]]),
+        ("danger", &[[236, 55, 62], [239, 68, 68]]),
+        ("success", &[[7, 189, 87], [34, 197, 94]]),
+        ("warning", &[[231, 169, 0], [234, 179, 8]]),
+        ("info", &[[0, 172, 206], [6, 182, 212]]),
+        ("custom", &[[81, 89, 233], [99, 102, 241]]),
+    ];
     for row in ["filled", "outline", "rounded", "square"] {
-        for (name, color) in [
-            ("primary", [23, 23, 23]),
-            ("secondary", [229, 229, 229]),
-            ("danger", [239, 68, 68]),
-            ("success", [34, 197, 94]),
-            ("warning", [234, 179, 8]),
-            ("info", [6, 182, 212]),
-            ("custom", [99, 102, 241]),
-        ] {
+        for &(name, colors) in status_colors {
             if name == "custom" && matches!(row, "rounded" | "square") {
                 continue;
             }
             let mut tag = selector(&format!("tag-{row}-{name}"), ElementRole::Text);
             tag.border = Some(BorderSample {
-                colors: vec![color],
+                colors: colors.to_vec(),
                 tolerance: 10,
             });
             required.push(tag);

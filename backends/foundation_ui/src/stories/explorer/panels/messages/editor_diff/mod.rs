@@ -4,8 +4,14 @@ use std::sync::LazyLock;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use crate::components::editor_diff::{render_source_comparison, GutterLayout};
-use foundation_ui_runtime::{action::ActionError, view::template_types::Html};
+use crate::components::{
+    editor_diff::{render_source_comparison, GutterLayout},
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+};
+use foundation_ui_runtime::{
+    action::ActionError,
+    view::template_types::{Html, HtmlText},
+};
 
 use crate::stories::explorer::document::input_error;
 
@@ -52,35 +58,42 @@ pub(super) fn view<const SERVER: bool>(state: &State, ctx: &Ctx, site: Site) -> 
     );
     let options = sample_actions::with_class(options, "editor-diff-options");
     let menu = state.options_open.then(|| {
-        let item = |command, label, selected| {
-            sample_actions::button::<SERVER, Samples<SERVER>>("EditorDiff", command, label)
-                .with_selected(selected)
-                .render(true)
+        let entry = |command: &str, label: HtmlText, selected: bool| {
+            let mut cmd = MenuCommand::new(
+                sample_actions::name("EditorDiff", command),
+                label,
+                sample_actions::action::<SERVER, Samples<SERVER>>(),
+                sample_actions::value("EditorDiff", command),
+            )
+            .with_checked(selected)
+            .with_utility_classes("kit-menu-row kit-menu-checkable");
+            if SERVER {
+                cmd = cmd.with_action_state();
+            }
+            MenuEntry::Command(cmd)
         };
-        let left = item(
-            "gutters-left",
-            foundation_i18n::text!(ctx, "Both on left"),
-            !state.gutters.mirrored,
-        );
-        let center = item(
-            "gutters-center",
-            foundation_i18n::text!(ctx, "Facing center"),
-            state.gutters.mirrored,
-        );
-        let icons = item(
-            "icons-before",
-            foundation_i18n::text!(ctx, "Icons before line numbers"),
-            state.gutters.icons_before_numbers,
-        );
-        let heading = foundation_i18n::text!(ctx, "Gutter layout");
-        foundation_ui_runtime::html! {
-            <Stack id="editor-diff-menu" class="editor-diff-menu">
-                <Text>{heading}</Text>
-                {left}{center}
-                <Stack class="editor-diff-rule"></Stack>
-                {icons}
-            </Stack>
-        }
+        let gutter_heading = foundation_i18n::text!(ctx, "Gutter layout").into();
+        let left_label = foundation_i18n::text!(ctx, "Both on left").into();
+        let center_label = foundation_i18n::text!(ctx, "Facing center").into();
+        let icons_label = foundation_i18n::text!(ctx, "Icons before line numbers").into();
+        Menu::popup(
+            "editor-diff-menu",
+            vec![
+                MenuEntry::Label {
+                    id: "editor-diff-menu-heading".into(),
+                    text: gutter_heading,
+                },
+                entry("gutters-left", left_label, !state.gutters.mirrored),
+                entry("gutters-center", center_label, state.gutters.mirrored),
+                MenuEntry::Separator,
+                entry("icons-before", icons_label, state.gutters.icons_before_numbers),
+            ],
+        )
+        .with_popup_anchor("editor-diff-options")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-menu-popup kit-menu-short")
+        .with_separator_prefix("editor-diff-sep")
+        .render_popup()
     });
     let comparison = render_source_comparison(
         "editor-diff-revision",

@@ -9,11 +9,15 @@ use std::borrow::Cow;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
+use crate::components::{
+    language::{Label, LayoutDirection},
+    Button, NavigationTitle, SheetTitle,
+};
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{place, template_types::Html, RenderPlatform, Target},
+    view::{place, template_types::Html, typed_action_reference, RenderPlatform, Target},
 };
 use foundation_ui_wire::{MountSurface, PlacementKind};
 
@@ -43,8 +47,6 @@ impl LanguageCase {
 }
 
 pub(super) fn preview(case: LanguageCase, ctx: &Ctx) -> Html {
-    use crate::components::language::Label;
-
     let label = |part, text: Cow<'static, str>, class: &'static str| {
         let id = format!("story-preview-{}-{part}", case.name);
         let mut label = Label::new(id, text).render();
@@ -216,10 +218,14 @@ pub(super) fn register<const SERVER: bool>(
     Ok(())
 }
 
-fn file_command<const SERVER: bool>(state: &Document) -> Html {
-    foundation_ui_runtime::html! {
-        <Button id="file-command" a11y_label="File" value={state.action_value("")} on:tap={OpenFile::<SERVER>}>File</Button>
-    }
+fn file_command<const SERVER: bool>(state: &Document, render: &Ctx) -> Html {
+    Button::new(
+        "file-command",
+        foundation_i18n::text!(render, "File"),
+        typed_action_reference::<OpenFile<SERVER>, String>(),
+    )
+    .with_value(state.action_value(""))
+    .render(true)
 }
 
 fn file_list(state: &LanguageState) -> Html {
@@ -285,29 +291,72 @@ fn screen_content<const SERVER: bool>(
     } else {
         files
     };
+    let navigation_title = NavigationTitle::new(
+        "language-navigation",
+        foundation_i18n::text!(render, "Language"),
+    )
+    .with_utility_classes("explorer-story-screen-title")
+    .render();
+    let show_catalog = Button::new(
+        "show-catalog",
+        foundation_i18n::text!(render, "Back to stories"),
+        typed_action_reference::<Catalog<SERVER>, String>(),
+    )
+    .with_value(state.action_value(""))
+    .render(true);
+    let language_heading = SheetTitle::new("language-heading", title).render();
+    let files_heading =
+        SheetTitle::new("files-heading", foundation_i18n::text!(render, "Files")).render();
+    let file_btn = file_command::<SERVER>(state, render);
+    let refresh_files = Button::new(
+        "refresh-file-list",
+        foundation_i18n::text!(render, "Refresh file list"),
+        typed_action_reference::<RefreshList<SERVER>, String>(),
+    )
+    .with_value(state.action_value(""))
+    .render(true);
+    let options_heading = SheetTitle::new(
+        "language-options",
+        foundation_i18n::text!(render, "Language options"),
+    )
+    .render();
+    let change_locale = typed_action_reference::<ChangeLocale<SERVER>, String>();
+    let locale_button =
+        |id: &'static str, tag: &'static str, direction: LayoutDirection, label: &'static str| {
+            direction.apply(
+                Button::new(id, label, change_locale.clone())
+                    .with_value(state.action_value(tag))
+                    .render(true),
+                tag,
+            )
+        };
+    let en_btn = locale_button("language-en", "en", LayoutDirection::LeftToRight, "English");
+    let fr_btn = locale_button("language-fr", "fr", LayoutDirection::LeftToRight, "Français");
+    let ja_btn = locale_button("language-ja", "ja", LayoutDirection::LeftToRight, "日本語");
+    let ar_btn = locale_button("language-ar", "ar", LayoutDirection::RightToLeft, "العربية");
     foundation_ui_runtime::html! {
         <Stack id="language-case" class="explorer-story-screen" lang={locale.tag()} dir={locale.direction()}>
-            <NavigationTitle id="language-navigation" class="explorer-story-screen-title">Language</NavigationTitle>
+            {navigation_title}
             {crate::stories::explorer::catalog::live::story_control(state, language.case.name)}
             <Scroll id="language-scroll">
                 <Stack id="language-content" class="explorer-language" align="start" padding="20" spacing="24">
                     <Stack id="language-header" align="start" spacing="12">
-                        <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
-                        <SheetTitle id="language-heading">{title}</SheetTitle>
+                        {show_catalog}
+                        {language_heading}
                     </Stack>
                     <Stack id="language-file-details" align="start" spacing="12">
-                        <SheetTitle id="files-heading">Files</SheetTitle>
-                        {file_command::<SERVER>(state)}{file_menu(language, render)}{files}
+                        {files_heading}
+                        {file_btn}{file_menu(language, render)}{files}
                         {counter(render)}
                         <Text id="selected-photo">{selected}</Text>
-                        <Button id="refresh-file-list" value={state.action_value("")} on:tap={RefreshList::<SERVER>}>Refresh file list</Button>
+                        {refresh_files}
                     </Stack>
                     <Stack id="language-controls" align="start" spacing="22">
-                        <SheetTitle id="language-options">Language options</SheetTitle>
-                        <Button id="language-en" lang="en" dir="ltr" value={state.action_value("en")} on:tap={ChangeLocale::<SERVER>}>{"English"}</Button>
-                        <Button id="language-fr" lang="fr" dir="ltr" value={state.action_value("fr")} on:tap={ChangeLocale::<SERVER>}>{"Français"}</Button>
-                        <Button id="language-ja" lang="ja" dir="ltr" value={state.action_value("ja")} on:tap={ChangeLocale::<SERVER>}>{"日本語"}</Button>
-                        <Button id="language-ar" lang="ar" dir="rtl" value={state.action_value("ar")} on:tap={ChangeLocale::<SERVER>}>{"العربية"}</Button>
+                        {options_heading}
+                        {en_btn}
+                        {fr_btn}
+                        {ja_btn}
+                        {ar_btn}
                     </Stack>
                 </Stack>
             </Scroll>

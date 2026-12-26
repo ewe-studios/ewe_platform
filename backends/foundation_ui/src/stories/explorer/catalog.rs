@@ -3,7 +3,7 @@
 use foundation_context::Ctx;
 #[cfg(not(target_family = "wasm"))]
 use foundation_errstacks::ErrorTrace;
-use crate::components::{fields::FOCUS_ON_UPDATE_CLASS, Button, Tab};
+use crate::components::{fields::FOCUS_ON_UPDATE_CLASS, Button, Tab, TextInput};
 #[cfg(not(target_family = "wasm"))]
 use foundation_ui_runtime::action::ActionError;
 use foundation_ui_runtime::{
@@ -41,6 +41,44 @@ pub(super) enum Section {
     Stories,
 }
 
+pub(super) fn explorer_panels() -> impl Iterator<Item = &'static panels::Panel> {
+    panels::active().filter(|panel| panel.key != "Welcome")
+}
+
+pub(super) fn explorer_panel_by_key(key: &str) -> Option<&'static panels::Panel> {
+    (key != "Welcome").then(|| panels::by_key(key)).flatten()
+}
+
+pub(super) fn gallery_matches<const SERVER: bool>(
+    state: &Document,
+    ctx: &Context,
+) -> Vec<(&'static panels::Panel, std::borrow::Cow<'static, str>)> {
+    let render = ctx.inner();
+    let vocabulary = client_vocabulary(ctx);
+    let query = state.component_search.trim().to_lowercase();
+    explorer_panels()
+        .filter_map(|panel| {
+            let title = (panel.title)(render);
+            let description = panel.description(render);
+            if state.category.is_some_and(|category| category != panel.category)
+                || !(panel.key.to_lowercase().contains(&query)
+                    || title.to_lowercase().contains(&query)
+                    || description.to_lowercase().contains(&query))
+            {
+                return None;
+            }
+            let detail_supported = panel_supported::<SERVER>(panel, state, ctx, vocabulary);
+            let preview = detail_supported
+                .then(|| panels::preview::<SERVER>(panel, state, render, ctx.surface()));
+            let supported = detail_supported
+                && preview
+                    .as_ref()
+                    .is_none_or(|preview| compatible_tree(preview, vocabulary));
+            supported.then_some((panel, title))
+        })
+        .collect()
+}
+
 fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: bool) -> Html {
     let render = ctx.inner();
     let locale = state.locale();
@@ -70,7 +108,6 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
         let hide_title = components && state.panel_open;
         let class = desktop::shell(state);
         let masthead = catalog_masthead(state, ctx);
-        let search = show_search.then(|| search_field::<SERVER>(Section::Components, state, ctx));
         let category = category_control::<SERVER>(state, ctx, Section::Components);
         let menu_label = foundation_i18n::text!(render, "Open navigation");
         let theme_label = foundation_i18n::text!(render, "Toggle theme");
@@ -105,7 +142,7 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
                 {title}
                 <Stack id="gallery-overview" class="gallery-overview" axis="horizontal" hidden={hide_title}>
                     <Stack id="catalog-controls" class="gallery-filter" hidden={!components}>
-                        {search}{category}
+                        {category}
                     </Stack>
                     <Stack id="story-catalog-controls" class="gallery-filter" hidden={components}>
                         {story_search}{story_category}
@@ -245,7 +282,7 @@ impl<const SERVER: bool> RenderPlatform for SelectSection<SERVER> {
 }
 
 fn components_view<const SERVER: bool>(state: &Document, ctx: &Context, interactive: bool) -> Html {
-    let (results, rail) = component_results::<SERVER>(state, ctx, interactive);
+    let (results, rail, _) = component_results::<SERVER>(state, ctx, interactive);
     let detail = panel_region::<SERVER>(state, ctx);
     if let Some(rail) = rail {
         return foundation_ui_runtime::html! {
@@ -429,13 +466,13 @@ fn component_results<const SERVER: bool>(
     state: &Document,
     ctx: &Context,
     interactive: bool,
-) -> (Html, Option<Html>) {
+) -> (Html, Option<Html>, Option<Html>) {
     let mut matches = Vec::new();
     let render = ctx.inner();
     let surface = ctx.surface();
     let vocabulary = client_vocabulary(ctx);
     let query = state.component_search.trim().to_lowercase();
-    let cards = panels::active().filter_map(|panel| {
+    let cards = explorer_panels().filter_map(|panel| {
         let title = (panel.title)(render);
         let description = panel.description(render);
         if state.category.is_some_and(|category| category != panel.category)
@@ -513,21 +550,20 @@ fn component_results<const SERVER: bool>(
             <Text id="no-matching-components">No matching components</Text>
         }
     });
-    let rail = native_desktop(ctx).then(|| desktop::rail::<SERVER>(state, ctx, &matches));
-    let content = if native_ios(ctx) {
-        foundation_ui_runtime::html! {
-            <List id="catalog-content" class="explorer-gallery explorer-results preserve-viewport" align="start" spacing="22">
-                {cards}{no_match}
-            </List>
-        }
+    let (rail, side_list) = if native_desktop(ctx) {
+        (
+            Some(desktop::rail::<SERVER>(state, ctx, &matches, interactive)),
+            Some(desktop::components_list::<SERVER>(state, ctx, &matches)),
+        )
     } else {
-        foundation_ui_runtime::html! {
-            <Stack id="catalog-content" class="explorer-gallery" align="start" spacing="22">
-                {cards}{no_match}
-            </Stack>
-        }
+        (None, None)
     };
-    (content, rail)
+    let content = if native_ios(ctx) {
+        foundation_ui_runtime::html! { <List id="catalog-content" class="explorer-gallery explorer-results preserve-viewport" align="start" spacing="22">{cards}{no_match}</List> }
+    } else {
+        foundation_ui_runtime::html! { <Stack id="catalog-content" class="explorer-gallery" align="start" spacing="22">{cards}{no_match}</Stack> }
+    };
+    (content, rail, side_list)
 }
 
 fn client_vocabulary(ctx: &Context) -> &'static VocabVersion {
@@ -576,13 +612,16 @@ fn panel_supported<const SERVER: bool>(
             ))
 }
 
-fn replace_results<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
+pub(super) fn replace_results<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+) -> ActionResult {
     let render = render_context(ctx, state);
-    let (id, (content, rail)) = match state.section {
-        Section::Components => (
-            "catalog-content",
-            component_results::<SERVER>(state, &render, true),
-        ),
+    let (id, (content, side_list)) = match state.section {
+        Section::Components => {
+            let (content, _, side_list) = component_results::<SERVER>(state, &render, true);
+            ("catalog-content", (content, side_list))
+        }
         Section::Stories => (
             "story-catalog-content",
             (stories::render::<SERVER>(state, &render), None),
@@ -593,12 +632,12 @@ fn replace_results<const SERVER: bool>(ctx: &Context, state: &mut Document) -> A
         .mount
         .as_mut()
         .ok_or_else(|| input_error("The catalog is no longer active"))?;
-    if let Some(rail) = rail {
+    if let Some(side_list) = side_list {
         mount.replace_named(
             &render,
             ctx.receiver(),
             "gallery-side-scroll",
-            &rail,
+            &side_list,
             token.as_ref(),
         )?;
     }
@@ -710,15 +749,13 @@ fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html 
     let detail = panel.map(|panel| {
         if desktop {
             let main = desktop_panel_detail::<SERVER>(panel, state, render, true);
-            let search = panel_search_field::<SERVER>(state, render.inner());
-            let list = panel_list::<SERVER>(state, render);
+            let sidebar = desktop::detail_sidebar::<SERVER>(state, render);
             let navigation = foundation_i18n::text!(render.inner(), "Components");
             foundation_ui_runtime::html! {
                 <Stack id="panel-detail-layout" class="explorer-detail-layout" axis="horizontal">
                     <Stack id="panel-side" class="explorer-detail-rail" axis="horizontal" spacing="0" a11y_label={navigation}>
                         <Stack class="explorer-detail-navigation">
-                            {search}
-                            {list}
+                            {sidebar}
                         </Stack>
                         <Stack id="panel-side-divider" class="explorer-detail-divider"/>
                     </Stack>
@@ -740,10 +777,10 @@ fn native_ios(render: &Context) -> bool {
     render.surface() == MountSurface::Native && render.platform() == Platform::Ios
 }
 
-fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
+pub(super) fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
     let query = state.panel_search.trim().to_lowercase();
     let version = client_vocabulary(render);
-    let mut choices = panels::active()
+    let mut choices = explorer_panels()
         .filter_map(|panel| {
             let title = (panel.title)(render.inner());
             let name = title.to_lowercase();
@@ -789,7 +826,9 @@ fn desktop_description(panel: &panels::Panel, render: &Context) -> std::borrow::
 fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
     if matches!(
         key,
-        "AlertDialog"
+        "Accordion"
+            | "Alert"
+            | "AlertDialog"
             | "Attachment"
             | "Avatar"
             | "Badge"
@@ -804,7 +843,10 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Clipboard"
             | "Collapsible"
             | "ColorPicker"
+            | "DataTable"
+            | "DatePicker"
             | "DescriptionList"
+            | "Dialog"
             | "Diff"
             | "Dock"
             | "DropdownButton"
@@ -814,6 +856,8 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "GroupBox"
             | "HoverCard"
             | "Icon"
+            | "Image"
+            | "Input"
             | "InputGroup"
             | "Kbd"
             | "Label"
@@ -826,29 +870,42 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "MessageScroller"
             | "NativeMenu"
             | "Notification"
+            | "NumberInput"
             | "OtpInput"
+            | "Pagination"
+            | "Popover"
+            | "Progress"
             | "Questionnaire"
+            | "Radio"
+            | "Rating"
             | "Resizable"
             | "RevealTabFocus"
             | "Scrollbar"
+            | "Select"
             | "Separator"
             | "Settings"
             | "Sheet"
             | "Shell"
             | "Shimmer"
+            | "Sidebar"
             | "Skeleton"
+            | "Slider"
             | "Speech"
             | "Spinner"
             | "StatusBar"
+            | "Stepper"
+            | "Switch"
             | "Table"
+            | "Tabs"
             | "Tag"
             | "Textarea"
             | "ThemeColors"
             | "TimeField"
+            | "Toggle"
             | "Toolbar"
+            | "Tooltip"
             | "Tree"
             | "VirtualList"
-            | "Welcome"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -879,7 +936,14 @@ fn chart_scroll(content: Html, mut related: Option<Html>) -> Html {
 fn desktop_viewport_class(key: &str) -> &'static str {
     if matches!(
         key,
-        "Bubble"
+        "Accordion"
+            | "Alert"
+            | "AlertDialog"
+            | "Attachment"
+            | "Avatar"
+            | "Badge"
+            | "Breadcrumb"
+            | "Bubble"
             | "Button"
             | "Calendar"
             | "Carousel"
@@ -889,7 +953,10 @@ fn desktop_viewport_class(key: &str) -> &'static str {
             | "Clipboard"
             | "Collapsible"
             | "ColorPicker"
+            | "DataTable"
+            | "DatePicker"
             | "DescriptionList"
+            | "Dialog"
             | "Diff"
             | "Dock"
             | "DropdownButton"
@@ -899,7 +966,10 @@ fn desktop_viewport_class(key: &str) -> &'static str {
             | "GroupBox"
             | "HoverCard"
             | "Icon"
+            | "Image"
+            | "Input"
             | "InputGroup"
+            | "Kbd"
             | "Label"
             | "LayoutDirection"
             | "List"
@@ -910,28 +980,42 @@ fn desktop_viewport_class(key: &str) -> &'static str {
             | "MessageScroller"
             | "NativeMenu"
             | "Notification"
+            | "NumberInput"
             | "OtpInput"
+            | "Pagination"
+            | "Popover"
+            | "Progress"
             | "Questionnaire"
+            | "Radio"
+            | "Rating"
             | "Resizable"
             | "RevealTabFocus"
             | "Scrollbar"
+            | "Select"
             | "Separator"
             | "Settings"
             | "Sheet"
             | "Shell"
             | "Shimmer"
+            | "Sidebar"
             | "Skeleton"
+            | "Slider"
             | "Speech"
             | "Spinner"
             | "StatusBar"
+            | "Stepper"
+            | "Switch"
             | "Table"
+            | "Tabs"
+            | "Tag"
             | "Textarea"
             | "ThemeColors"
             | "TimeField"
+            | "Toggle"
             | "Toolbar"
+            | "Tooltip"
             | "Tree"
             | "VirtualList"
-            | "Welcome"
     ) {
         "explorer-results explorer-detail-viewport reveal-tab-focus"
     } else {
@@ -1027,7 +1111,12 @@ fn desktop_panel_detail<const SERVER: bool>(
     let title = (panel.title)(render.inner());
     let description = desktop_description(panel, render);
     let content = panel_content::<SERVER>(panel, state, render);
-    let related = related_story::<SERVER>(state, panel.related_story, gallery_controls(panel.key));
+    let related = related_story::<SERVER>(
+        state,
+        panel.key,
+        panel.related_story,
+        gallery_controls(panel.key),
+    );
     // The comparison owns its vertical scroll. Its headings and gutters need a finite viewport.
     let body = if matches!(panel.key, "Editor" | "EditorDiff") {
         foundation_ui_runtime::html! {
@@ -1079,11 +1168,13 @@ fn switch_desktop_detail<const SERVER: bool>(
     live::refresh(ctx, state)?;
     let render = render_context(ctx, state);
     let detail = desktop_panel_detail::<SERVER>(panel, state, &render, false);
-    let list = panel_list::<SERVER>(state, &render);
+    let sidebar = desktop::detail_sidebar::<SERVER>(state, &render);
     let token = SERVER.then(|| state.action_value(""));
     let rows = [
         format!("panel-side-{previous}"),
         format!("panel-side-{}", panel.key),
+        format!("panel-cat-item-{previous}"),
+        format!("panel-cat-item-{}", panel.key),
     ];
     let mount = state
         .mount
@@ -1094,7 +1185,7 @@ fn switch_desktop_detail<const SERVER: bool>(
         .filter(|name| mount.contains(name))
         .map(String::as_str)
         .collect::<Vec<_>>();
-    mount.refresh(&render, ctx.receiver(), &list, &rows)?;
+    mount.refresh(&render, ctx.receiver(), &sidebar, &rows)?;
     mount.replace_named(
         &render,
         ctx.receiver(),
@@ -1150,11 +1241,32 @@ fn active_panel(state: &Document) -> Option<&'static panels::Panel> {
     state.selected_panel.and_then(panels::by_key)
 }
 
+fn genuine_related_story(panel_key: &str, candidate: &str) -> Option<&'static str> {
+    const GENUINE_LINKS: &[(&str, &str)] = &[
+        ("Attachment", "message-held-retry"),
+        ("Dialog", "interrupt-draft"),
+        ("Empty", "collection-empty"),
+        ("Form", "quantity-range"),
+        ("Input", "quantity-range"),
+        ("LayoutDirection", "focused-command"),
+        ("List", "collection-long"),
+        ("Message", "message-retry"),
+        ("Settings", "product-updates"),
+        ("Switch", "product-updates"),
+        ("Tabs", "workspace-overflow"),
+    ];
+    GENUINE_LINKS
+        .iter()
+        .find_map(|&(key, story)| (key == panel_key && story == candidate).then_some(story))
+}
+
 fn related_story<const SERVER: bool>(
     state: &Document,
+    panel_key: &str,
     name: &str,
     visually_hidden: bool,
 ) -> Option<Html> {
+    let name = genuine_related_story(panel_key, name)?;
     macro_rules! choice {
         ($group:ident) => {
             if let Some(case) = $group::CASES.iter().find(|case| case.name == name) {
@@ -1202,7 +1314,7 @@ fn panel_detail<const SERVER: bool>(
     let title = (panel.title)(render.inner());
     let description = panel.description(render.inner());
     let content = panel_content::<SERVER>(panel, state, render);
-    let related = related_story::<SERVER>(state, panel.related_story, false);
+    let related = related_story::<SERVER>(state, panel.key, panel.related_story, false);
     foundation_ui_runtime::html! {
         <Stack id="component-panel" class="explorer-detail" align="start">
             <Button id="panel-back" class="explorer-detail-back" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Back to components</Button>
@@ -1236,7 +1348,10 @@ fn gallery_controls(key: &str) -> bool {
             | "Clipboard"
             | "Collapsible"
             | "ColorPicker"
+            | "DataTable"
+            | "DatePicker"
             | "DescriptionList"
+            | "Dialog"
             | "Diff"
             | "Dock"
             | "DropdownButton"
@@ -1246,7 +1361,10 @@ fn gallery_controls(key: &str) -> bool {
             | "GroupBox"
             | "HoverCard"
             | "Icon"
+            | "Image"
+            | "Input"
             | "InputGroup"
+            | "Kbd"
             | "Label"
             | "LayoutDirection"
             | "List"
@@ -1257,34 +1375,42 @@ fn gallery_controls(key: &str) -> bool {
             | "MessageScroller"
             | "NativeMenu"
             | "Notification"
+            | "NumberInput"
             | "OtpInput"
+            | "Pagination"
+            | "Popover"
+            | "Progress"
             | "Questionnaire"
+            | "Radio"
+            | "Rating"
             | "Resizable"
             | "RevealTabFocus"
             | "Scrollbar"
-            | "Separator"
-            | "Shell"
-            | "Tag"
-            | "Table"
-            | "Textarea"
-            | "ThemeColors"
-            | "TimeField"
-            | "Toolbar"
-            | "Tooltip"
-            | "Tree"
-            | "Kbd"
-            | "Pagination"
-            | "Rating"
             | "Select"
+            | "Separator"
             | "Settings"
             | "Sheet"
+            | "Shell"
             | "Shimmer"
+            | "Sidebar"
             | "Skeleton"
+            | "Slider"
             | "Speech"
             | "Spinner"
             | "StatusBar"
+            | "Stepper"
+            | "Switch"
+            | "Table"
+            | "Tabs"
+            | "Tag"
+            | "Textarea"
+            | "ThemeColors"
+            | "TimeField"
+            | "Toggle"
+            | "Toolbar"
+            | "Tooltip"
+            | "Tree"
             | "VirtualList"
-            | "Welcome"
     )
 }
 
@@ -1411,17 +1537,19 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
                 let drawer_key = target.strip_prefix("drawer-side-");
                 let side_key = target
                     .strip_prefix("panel-side-")
+                    .or_else(|| target.strip_prefix("panel-cat-item-"))
                     .or(drawer_key.filter(|_| state.panel_open));
                 if side_key.is_some() && !(state.panel_open && native_desktop(ctx)) {
                     return Err(input_error("Open the desktop component list"));
                 }
                 let gallery_key = target
                     .strip_prefix("gallery-side-")
+                    .or_else(|| target.strip_prefix("gallery-cat-item-"))
                     .or(drawer_key.filter(|_| !state.panel_open));
                 if gallery_key.is_some() && (state.panel_open || !native_desktop(ctx)) {
                     return Err(input_error("Open the component gallery"));
                 }
-                let panel = panels::by_key(side_key.or(gallery_key).unwrap_or(target))
+                let panel = explorer_panel_by_key(side_key.or(gallery_key).unwrap_or(target))
                     .ok_or_else(|| input_error("Choose a registered demonstration"))?;
                 if !panel_supported::<SERVER>(panel, state, ctx, client_vocabulary(ctx)) {
                     return Err(input_error("Update this client to open the component"));
@@ -1480,7 +1608,11 @@ fn refresh_gallery_preview<const SERVER: bool>(
     Ok(())
 }
 
-fn search_field<const SERVER: bool>(section: Section, state: &Document, ctx: &Context) -> Html {
+pub(super) fn search_field<const SERVER: bool>(
+    section: Section,
+    state: &Document,
+    ctx: &Context,
+) -> Html {
     let render = ctx.inner();
     let (id, query, classes) = match section {
         Section::Components => (
@@ -1510,7 +1642,7 @@ fn search_field<const SERVER: bool>(section: Section, state: &Document, ctx: &Co
     search_input::<SERVER>(id, query, classes, name, placeholder)
 }
 
-fn panel_search_field<const SERVER: bool>(state: &Document, render: &Ctx) -> Html {
+pub(super) fn panel_search_field<const SERVER: bool>(state: &Document, render: &Ctx) -> Html {
     let label = foundation_i18n::text!(render, "Search components");
     search_input::<SERVER>(
         "panel-side-search",
@@ -1533,18 +1665,15 @@ fn search_input<const SERVER: bool>(
     } else {
         typed_action_reference::<LocalSearch, String>()
     };
-    Html::view_element(
-        "SearchInput",
-        vec![
-            ("id".into(), id.into()),
-            ("class".into(), classes.into()),
-            ("value".into(), query.to_owned().into()),
-            ("a11y_label".into(), name.into()),
-            ("placeholder".into(), placeholder.into()),
-            ("ewe:on:change".into(), action.into()),
-        ],
-        SERVER,
-    )
+    let mut input = TextInput::search(id, name)
+        .with_change(action)
+        .with_placeholder(placeholder)
+        .with_search_icon()
+        .with_utility_classes(classes);
+    if SERVER {
+        input = input.with_action_state();
+    }
+    input.render(query.to_owned())
 }
 
 fn search<const SERVER: bool, T>(
@@ -1636,6 +1765,7 @@ pub(super) fn register<const SERVER: bool>(
     actions.register(app_menu_bar::AppMenuOpen::<SERVER>)?;
     actions.register(app_menu_bar::AppMenuCommand::<SERVER>)?;
     actions.register(desktop::ToggleTheme::<SERVER>)?;
+    actions.register(desktop::ToggleSidebarTab::<SERVER>)?;
     actions.register(desktop::Navigation::<SERVER>)?;
     actions.register(SelectCategory::<SERVER>)?;
     actions.register(SelectPanel::<SERVER>)?;

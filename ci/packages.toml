@@ -35,9 +35,14 @@
 #                             empty.
 #   linux-only-features (in [defaults]) = [...]  Other hosts omit these names and their aliases.
 #   desktop-tests   = [{ target = "integration", features = ["desktop"] }]
-#                             Additional Cargo test targets that need a desktop
-#                             session. Set test = false on the Cargo targets
-#                             to keep them out of the ordinary test runs.
+#                             Additional Cargo test targets that need a live
+#                             desktop display session. Set test = false on the
+#                             Cargo targets to keep them out of the ordinary
+#                             test runs.
+#   desktop-headless-tests = [{ target = "desktop_headless", features = ["desktop"] }]
+#                             Additional Cargo test targets that run on GPUI's
+#                             in-memory TestApp without a display server. They
+#                             run once in parallel without --test-threads=1.
 #   macos-runs      = [...]   one `cargo test` per entry on the macOS runner (job
 #                             `macos-test` in check.yaml), same feature-flag
 #                             syntax as `runs`. Optional: it replaces the
@@ -304,11 +309,13 @@ wasm-runs = ["browser-bindings"]
 runs = ["app,android-device-host,tasks,test-infrastructure"]
 # Compile every display profile during linting. Execute them only in the desktop job.
 clippy-runs = ["--all-features"]
-desktop-tests = [
-  # These frame and action tests do not open a window.
+desktop-headless-tests = [
+  # These frame and action tests use GPUI's in-memory TestApp and do not open a window.
   { target = "desktop_language", features = ["desktop-headless-tests"] },
   { target = "desktop_visual_components", features = ["desktop-headless-tests"] },
   { target = "integration", features = ["desktop-headless-tests"] },
+]
+desktop-tests = [
   { target = "hello_spec", features = ["hello-desktop-only"] },
   { target = "greeting_spec", features = ["greeting-desktop-only"] },
   { target = "inspection_spec", features = ["window-inspection-tests", "hello-desktop-only"] },
@@ -339,6 +346,11 @@ fmt = "enforce"
 [packages.foundation_i18n_build]
 wasm = "off"
 reason = "This library reads package sources on the Cargo build host."
+fmt = "enforce"
+
+[packages.foundation_theme_build]
+wasm = "off"
+reason = "This library generates theme assets on the Cargo build host."
 fmt = "enforce"
 
 [packages.foundation_i18n_consumer]
@@ -464,10 +476,12 @@ test-args = ["--test-threads=1"]
 clippy-runs = ["--all-features"]
 # Issue #2426 tracks the isolated desktop suite.
 timeout-minutes = 105
+desktop-headless-tests = [
+  { target = "desktop_headless", features = ["desktop-headless-acceptance"] },
+]
 desktop-tests = [
   { target = "desktop_acceptance", features = ["desktop-acceptance"] },
   { target = "controls_spec", features = ["desktop-acceptance"] },
-  { target = "desktop_headless", features = ["desktop-headless-acceptance"] },
 ]
 
 [packages.ui_todo]
@@ -564,7 +578,20 @@ wasm-runs = [
 
 [packages.foundation_http]
 # Run the portable HTTP client fixtures on Windows. Server fixtures require Unix.
-# All features include the server, encrypted transport and HTTP/3 fixtures.
+# Keep native runs separate from `wasm-fetch` and `wasm-bindgen-http`: those
+# features enable `foundation_core/js-wasmbindgen`, which turns
+# `foundation_nostd::CondVar` into a spin loop on native targets.
+# Windows omits `ssl-openssl` because Windows runners have no `OPENSSL_DIR` or `vcpkg`.
+runs = [
+  "--no-default-features --features multi,netio-defaults,ssl,ssl-rustls,ssl-rustls-ring,ssl-rustls-awsrc,ssl-openssl,ssl-native-tls,quic,wasm,wasm-test",
+]
+clippy-runs = [
+  "--no-default-features --features multi,netio-defaults,ssl,ssl-rustls,ssl-rustls-ring,ssl-rustls-awsrc,ssl-openssl,ssl-native-tls,quic,wasm,wasm-test",
+  "--no-default-features --features wasm-bindgen-http,wasm-test",
+]
+windows-runs = [
+  "--no-default-features --features multi,netio-defaults,ssl,ssl-rustls,ssl-rustls-ring,ssl-rustls-awsrc,ssl-native-tls,quic,wasm,wasm-test",
+]
 clippy-deny-warnings = true
 wasm = "enforce"
 wasm-runs = ["--no-default-features --features wasm"]
@@ -575,6 +602,8 @@ wasm = "enforce"
 
 [packages.foundation_db]
 # Test the storage providers and fault injection helpers together.
+# Keep `rusqlite` separate because its native SQLite symbol set conflicts with `turso`/`libsql`.
+separate-features = ["rusqlite"]
 clippy-deny-warnings = true
 wasm = "enforce"
 # Plain wasm (no JS host), with the Cloudflare bindings
@@ -603,8 +632,17 @@ wasm = "enforce"
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #521: socket timeouts and DNS block a worker (os error 10060 and 10053). Remove this opt-out when the issue is fixed."
-# The two JavaScript event loops cannot run together.
-separate-features = ["js-foundation-wasm"]
+# Keep native runs separate from `wasm-fetch`, `cloudflare`, and
+# `js-foundation-wasm`: `wasm-fetch` enables `foundation_core/js-wasmbindgen`,
+# which turns `foundation_nostd::CondVar` into a spin loop on native targets.
+runs = [
+  "--no-default-features --features alloc,brotli,compression,debug_block,debug_trace,default,deflate,gzip,log_debug,log_errors,log_info,log_warnings,multi,nightly,quic,socks5,ssl,ssl-native-tls,ssl-openssl,ssl-provider-awsrc,ssl-provider-ring,ssl-rustls,ssl-rustls-awsrc,ssl-rustls-ring,standard,std,trace_block,wire-native",
+]
+clippy-runs = [
+  "--no-default-features --features alloc,brotli,compression,debug_block,debug_trace,default,deflate,gzip,log_debug,log_errors,log_info,log_warnings,multi,nightly,quic,socks5,ssl,ssl-native-tls,ssl-openssl,ssl-provider-awsrc,ssl-provider-ring,ssl-rustls,ssl-rustls-awsrc,ssl-rustls-ring,standard,std,trace_block,wire-native",
+  "--no-default-features --features wasm-fetch",
+  "--no-default-features --features js-foundation-wasm",
+]
 wasm = "enforce"
 clippy-deny-warnings = true
 # The default feature set (which includes `multi`) plus the wasm-only minimal

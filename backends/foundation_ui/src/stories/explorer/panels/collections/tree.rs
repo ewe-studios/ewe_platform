@@ -83,7 +83,8 @@ impl State {
                 foundation_i18n::text!(ctx, "Collapse folder"),
             )
             .with_context_action(action.clone());
-        let rows = sample_actions::with_class(tree.render(), "kit-tree-frame");
+        let mut rows = sample_actions::with_class(tree.render(), "kit-tree-frame");
+        align_tree_row_faces(&mut rows);
 
         let choose = Button::new(
             "tree-select-item",
@@ -142,7 +143,7 @@ impl State {
         });
 
         foundation_ui_runtime::html! {
-            <Stack class="kit-tree-root" spacing="12">
+            <Stack class="kit-tree-root" spacing="8">
                 <Stack axis="horizontal" class="kit-tree-toolbar">{choose}</Stack>
                 <Stack class="kit-tree-section" spacing="12">
                     <Stack axis="horizontal" spacing="16" class="kit-tree-header">
@@ -170,6 +171,31 @@ pub(super) fn is_known_row(key: &str) -> bool {
 
 pub(super) fn is_folder(key: &str) -> bool {
     sample_tree().is_folder(key)
+}
+
+fn align_tree_row_faces(node: &mut Html) {
+    let is_row = node.attributes.iter().any(|(attr, value)| {
+        attr.name() == Some("class")
+            && value.split_ascii_whitespace().any(|c| c == "tree-file-row")
+    });
+    if is_row {
+        if let Some(face) = node
+            .children
+            .iter_mut()
+            .find(|child| child.tag.as_ref().and_then(|tag| tag.name()) == Some("Stack"))
+        {
+            if !face
+                .attributes
+                .iter()
+                .any(|(attr, _)| attr.name() == Some("align"))
+            {
+                face.attributes.push(("align".into(), "center".into()));
+            }
+        }
+    }
+    for child in &mut node.children {
+        align_tree_row_faces(child);
+    }
 }
 
 fn sample_tree() -> Tree {

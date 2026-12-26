@@ -8,8 +8,8 @@ use foundation_ui_runtime::{
 use crate::{
     components::{
         language::{
-            checkerboard_surface, color_swatch_surface, FilteredThemeGroup, ThemeColorCatalog,
-            ThemeColorEntry,
+            checkerboard_surface, color_swatch_surface, AnnouncementPriority, FilteredThemeGroup,
+            Label, LiveRegion, ThemeColorCatalog, ThemeColorEntry,
         },
         menus::{Menu, MenuCommand, MenuEntry},
         messages::Clipboard,
@@ -85,9 +85,7 @@ fn action<const SERVER: bool>() -> String {
 }
 
 fn refresh_catalog_appearance(ctx: &Context, document: &mut Document) -> ActionResult {
-    let is_desktop = ctx
-        .get::<foundation_ui_wire::Platform>()
-        .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop);
+    let is_desktop = ctx.platform() == foundation_ui_wire::Platform::Desktop;
     if is_desktop && document.mount.is_some() {
         let class = if matches!(document.appearance, Appearance::Inverted) {
             "gallery-shell gallery-opposite"
@@ -387,9 +385,13 @@ impl Gallery {
         let options_row = self.render_options::<SERVER>(&act);
         let panes = self.render_panes::<SERVER>(&act);
         let notice = self.copied_value.as_ref().map(|text| {
+            let live = LiveRegion::new("theme-colors-notice", AnnouncementPriority::Polite)
+                .with_initial_message(text.clone())
+                .with_utility_classes("kit-theme-notice")
+                .render();
             foundation_ui_runtime::html! {
                 <Stack id="theme-colors-notice-wrap" class="kit-theme-notice-wrap">
-                    <Text id="theme-colors-notice" class="kit-theme-notice live-region-polite">{text.clone()}</Text>
+                    {live}
                 </Stack>
             }
         });
@@ -411,9 +413,12 @@ impl Gallery {
             .with_size(14)
             .with_utility_classes("icon-tint kit-theme-chevron")
             .render("/explorer-media/chevron-down.svg");
+        let selector_label = Label::new("theme-colors-selector-label", preview.name)
+            .with_utility_classes("kit-theme-selector-label")
+            .render();
         let trigger_face = foundation_ui_runtime::html! {
             <Stack axis="horizontal" align="center" class="kit-theme-selector-face">
-                <Text id="theme-colors-selector-label" class="kit-theme-selector-label">{preview.name}</Text>
+                {selector_label}
                 {chevron}
             </Stack>
         };
@@ -465,7 +470,7 @@ impl Gallery {
     fn render_options<const SERVER: bool>(&self, act: &str) -> Html {
         let trigger = Button::new("theme-colors-options", "Options", act.to_owned())
             .with_value("options")
-            .with_utility_classes("kit-alert-trigger");
+            .with_utility_classes("kit-theme-options-trigger");
         let trigger = if SERVER {
             trigger.with_action_state()
         } else {
@@ -573,7 +578,7 @@ impl Gallery {
             )
             .with_popup_anchor(format!("theme-colors-cat-{slug}"))
             .with_popup_classes("kit-theme-ctx-popup")
-            .render(true)
+            .render_popup()
         });
 
         let leaf_menu = self.context_leaf.as_ref().map(|(slug, _)| {
@@ -606,14 +611,14 @@ impl Gallery {
             )
             .with_popup_anchor(format!("theme-colors-leaf-{slug}"))
             .with_popup_classes("kit-theme-ctx-popup")
-            .render(true)
+            .render_popup()
         });
 
         foundation_ui_runtime::html! {
             <Stack id="theme-colors-sidebar" class="kit-theme-sidebar" spacing="12">
                 {search_field}
                 <Scroll id="theme-colors-tree-scroll" class="kit-theme-tree-scroll preserve-viewport">
-                    <Stack id="theme-colors-tree" class="kit-theme-tree" spacing="2">
+                    <Stack id="theme-colors-tree" class="kit-theme-tree" spacing="4">
                         {category_rows}
                     </Stack>
                 </Scroll>
@@ -635,12 +640,15 @@ impl Gallery {
             "/explorer-media/chevron-right.svg"
         };
         let chevron = Icon::new(format!("theme-colors-cat-chevron-{}", group.slug), "")
-            .with_size(14)
+            .with_size(16)
             .with_utility_classes("icon-tint kit-theme-cat-chevron")
             .render(chevron_asset);
+        let cat_label = Label::new(format!("theme-colors-cat-label-{}", group.slug), group.name)
+            .with_utility_classes("kit-theme-cat-label")
+            .render();
         let cat_face = foundation_ui_runtime::html! {
             <Stack axis="horizontal" align="center" class="kit-theme-cat-face">
-                <Text id={format!("theme-colors-cat-label-{}", group.slug)} class="kit-theme-cat-label">{group.name}</Text>
+                {cat_label}
                 {chevron}
             </Stack>
         };
@@ -690,8 +698,8 @@ impl Gallery {
         let checkerboard = checkerboard_surface(
             "theme-colors-checkerboard",
             preview.is_dark,
-            46,
-            94,
+            100,
+            80,
             12,
             "kit-theme-checkerboard",
         );
@@ -717,7 +725,7 @@ impl Gallery {
             <Stack id="theme-colors-samples" class={format!("kit-theme-samples {text_polarity}")}>
                 {checkerboard}
                 <Scroll id="theme-colors-samples-scroll" class="kit-theme-samples-scroll preserve-viewport">
-                    <Stack id="theme-colors-samples-list" class="kit-theme-samples-list" spacing="16">
+                    <Stack id="theme-colors-samples-list" class="kit-theme-samples-list" spacing="4">
                         {group_blocks}
                     </Stack>
                 </Scroll>
@@ -742,9 +750,12 @@ impl Gallery {
         } else {
             "kit-theme-sample-group"
         };
+        let heading = Label::new(format!("theme-colors-group-{}", group.slug), group.name)
+            .with_utility_classes("kit-theme-group-heading")
+            .render();
         foundation_ui_runtime::html! {
             <Stack id={format!("theme-colors-section-{}", group.slug)} class={class} spacing="0">
-                <Text id={format!("theme-colors-group-{}", group.slug)} class="kit-theme-group-heading">{group.name}</Text>
+                {heading}
                 <Stack class="kit-theme-group-rule"/>
                 <Stack id={format!("theme-colors-grid-{}", group.slug)} axis="horizontal" class="kit-theme-swatch-grid">
                     {items}
@@ -788,16 +799,22 @@ impl Gallery {
             .render(copy_icon_asset);
         let copy_btn = Clipboard::new(copy_id, format!("Copy {hex}"), act.to_owned());
         let copy_html = copy_btn.render_with_content(hex.clone(), copy_icon, "kit-theme-copy-btn");
+        let name_label = Label::new(format!("theme-colors-name-{}", entry.slug), entry.name)
+            .with_utility_classes(name_class)
+            .render();
+        let hex_label = Label::new(format!("theme-colors-hex-{}", entry.slug), hex)
+            .with_utility_classes("kit-theme-item-hex")
+            .render();
         foundation_ui_runtime::html! {
             <Stack id={format!("theme-colors-item-{}", entry.slug)} axis="horizontal" align="center" spacing="12" class={format!("kit-theme-item {text_polarity}")}>
                 {swatch}
                 <Stack class="kit-theme-item-meta" spacing="4">
                     <Stack axis="horizontal" align="center" spacing="6">
                         {dot}
-                        <Text id={format!("theme-colors-name-{}", entry.slug)} class={name_class}>{entry.name}</Text>
+                        {name_label}
                     </Stack>
                     <Stack axis="horizontal" align="center" spacing="6">
-                        <Text id={format!("theme-colors-hex-{}", entry.slug)} class="kit-theme-item-hex">{hex}</Text>
+                        {hex_label}
                         {copy_html}
                     </Stack>
                 </Stack>
@@ -820,11 +837,14 @@ fn render_sidebar_leaf<const SERVER: bool>(act: &str, entry: &ThemeColorEntry) -
     );
     let leaf_id = format!("theme-colors-leaf-{}", entry.slug);
     let ctx_id = format!("theme-colors-leaf-ctx-{}", entry.slug);
+    let leaf_label = Label::new(format!("theme-colors-leaf-label-{}", entry.slug), entry.name)
+        .with_utility_classes("kit-theme-leaf-label")
+        .render();
     let face = foundation_ui_runtime::html! {
         <Stack axis="horizontal" align="center" class="kit-theme-leaf-face">
             <Stack axis="horizontal" align="center" spacing="6" class="kit-theme-leaf-name-wrap">
                 {dot}
-                <Text id={format!("theme-colors-leaf-label-{}", entry.slug)} class="kit-theme-leaf-label">{entry.name}</Text>
+                {leaf_label}
             </Stack>
             {swatch}
         </Stack>

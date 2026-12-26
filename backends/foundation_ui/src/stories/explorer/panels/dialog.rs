@@ -1,11 +1,14 @@
-//! Open and close a native modal with the public Dialog component.
+//! Render the Kit Dialog sections, modal variants, and focus return check.
 
 use std::borrow::Cow;
 
 use foundation_context::Ctx;
 use crate::components::{
     collections::{DataTable, Scrollbar},
+    menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
     messages::SELECTABLE_DOCUMENT_CLASS,
+    overlays::{Notification, Tooltip, TooltipPlacement},
+    visuals::Icon,
     Button, CancelButton, Dialog, SheetTitle, TextInput,
 };
 use foundation_ui_runtime::{
@@ -13,7 +16,7 @@ use foundation_ui_runtime::{
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
-use super::{sample_actions::with_class, Site};
+use super::Site;
 
 mod share;
 
@@ -28,6 +31,50 @@ const BACK: &str = "dialog-other-close";
 const RESET: &str = "dialog-reset";
 const BRIEF: &str = "dialog-brief";
 const NOTES: &str = "dialog-notes";
+const OPTIONS: &str = "dialog-options";
+const OPT_OVERLAY: &str = "dialog-option-overlay";
+const OPT_CLOSABLE: &str = "dialog-option-closable";
+const OPT_CLOSE_BTN: &str = "dialog-option-close-button";
+const OPT_KEYBOARD: &str = "dialog-option-keyboard";
+const ENTRANCE_SLIDE: &str = "dialog-entrance-slide";
+const ENTRANCE_FADE: &str = "dialog-entrance-fade";
+const ENTRANCE_FADE_SLIDE: &str = "dialog-entrance-fade-slide";
+const ENTRANCE_NONE: &str = "dialog-entrance-none";
+const RUN_ACTION: &str = "dialog-run-action";
+const HEADER_CLOSE: &str = "dialog-header-close";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Entrance {
+    #[default]
+    SlideDown,
+    Fade,
+    FadeSlide,
+    None,
+}
+
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug)]
+struct Options {
+    open: bool,
+    overlay: bool,
+    overlay_closable: bool,
+    close_button: bool,
+    keyboard: bool,
+    entrance: Entrance,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            open: false,
+            overlay: true,
+            overlay_closable: true,
+            close_button: true,
+            keyboard: true,
+            entrance: Entrance::SlideDown,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Example {
@@ -42,55 +89,69 @@ enum Example {
     Text,
 }
 
-fn examples(ctx: &Ctx) -> [(&'static str, Example, Cow<'static, str>); 9] {
-    [
-        (
-            "dialog-open",
-            Example::Form,
-            foundation_i18n::text!(ctx, "Open Dialog"),
-        ),
-        (
-            "dialog-untitled",
-            Example::Untitled,
-            foundation_i18n::text!(ctx, "Dialog without Title"),
-        ),
-        (
-            "dialog-custom",
-            Example::Restart,
-            foundation_i18n::text!(ctx, "Custom Buttons"),
-        ),
-        (
-            "dialog-scroll",
-            Example::Scroll,
-            foundation_i18n::text!(ctx, "Scrollable Dialog"),
-        ),
-        (
-            "dialog-table",
-            Example::Table,
-            foundation_i18n::text!(ctx, "Table Dialog"),
-        ),
-        (
-            "dialog-padding",
-            Example::Padding,
-            foundation_i18n::text!(ctx, "Custom Paddings"),
-        ),
-        (
-            "dialog-style",
-            Example::Style,
-            foundation_i18n::text!(ctx, "Custom Dialog Style"),
-        ),
-        (
-            "dialog-width",
-            Example::Width,
-            foundation_i18n::text!(ctx, "Custom Width (400px)"),
-        ),
-        (
-            "dialog-text",
-            Example::Text,
-            foundation_i18n::text!(ctx, "TextView Dialog"),
-        ),
-    ]
+struct SectionSpec {
+    button_id: &'static str,
+    example: Example,
+    heading: &'static str,
+    description: &'static str,
 }
+
+const SECTIONS: [SectionSpec; 9] = [
+    SectionSpec {
+        button_id: "dialog-open",
+        example: Example::Form,
+        heading: "Default",
+        description: "Compose form controls and footer actions.",
+    },
+    SectionSpec {
+        button_id: "dialog-custom",
+        example: Example::Restart,
+        heading: "Custom actions",
+        description: "Replace the default footer actions.",
+    },
+    SectionSpec {
+        button_id: "dialog-scroll",
+        example: Example::Scroll,
+        heading: "Scrollable",
+        description: "Keep long content inside a fixed dialog size.",
+    },
+    SectionSpec {
+        button_id: "dialog-table",
+        example: Example::Table,
+        heading: "Data table",
+        description: "Embed a full interactive component.",
+    },
+    SectionSpec {
+        button_id: "dialog-untitled",
+        example: Example::Untitled,
+        heading: "Without title",
+        description: "Render content without a heading.",
+    },
+    SectionSpec {
+        button_id: "dialog-padding",
+        example: Example::Padding,
+        heading: "Padding",
+        description: "Control spacing around dialog content.",
+    },
+    SectionSpec {
+        button_id: "dialog-style",
+        example: Example::Style,
+        heading: "Custom style",
+        description: "Customize color, radius, and foreground.",
+    },
+    SectionSpec {
+        button_id: "dialog-width",
+        example: Example::Width,
+        heading: "Custom content",
+        description: "Compose header, body, and footer explicitly.",
+    },
+    SectionSpec {
+        button_id: "dialog-text",
+        example: Example::Text,
+        heading: "Selectable text",
+        description: "Embed selectable rich text.",
+    },
+];
 
 #[derive(Debug, Default, Clone)]
 struct Form {
@@ -105,17 +166,21 @@ const DRAFT: &str = "dialog-draft";
 const DRAFT_STATUS: &str = "dialog-draft-status";
 const FORM: &str = "dialog-form-input";
 
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Default)]
 pub(super) struct State {
     open: Option<Example>,
     other: bool,
     selected: Option<&'static str>,
     decisions: usize,
+    show_status: bool,
+    action_notice: bool,
     last: Option<(Example, bool)>,
     preview_cancelled: bool,
     draft: String,
     saved: Form,
     form: Form,
+    options: Options,
     share: share::State,
 }
 
@@ -132,23 +197,33 @@ fn activation<const SERVER: bool>() -> Cow<'static, str> {
 }
 
 fn button<const SERVER: bool>(name: &'static str, label: Cow<'static, str>) -> Html {
-    let button = Button::new(name, label, activation::<SERVER>());
-    let button = if SERVER {
-        button.with_action_state()
-    } else {
-        button
-    };
     let style = if name == CONFIRM {
-        "explorer-share-primary"
+        "kit-dialog-primary-btn"
     } else {
-        "explorer-share-secondary"
+        "kit-dialog-outline-btn"
     };
-    with_class(button.render(true), style)
+    styled_button::<SERVER>(name, label, style)
+}
+
+fn styled_button<const SERVER: bool>(
+    name: &'static str,
+    label: Cow<'static, str>,
+    style: &'static str,
+) -> Html {
+    let button = Button::new(name, label, activation::<SERVER>())
+        .with_value(name)
+        .with_utility_classes(style);
+    if SERVER {
+        button.with_action_state().render(true)
+    } else {
+        button.render(true)
+    }
 }
 
 fn cancel<const SERVER: bool>(name: &'static str, label: Cow<'static, str>) -> Html {
     let button = CancelButton::new(name, label, activation::<SERVER>())
-        .with_utility_classes("explorer-share-secondary");
+        .with_value(name)
+        .with_utility_classes("kit-dialog-outline-btn");
     let button = if SERVER {
         button.with_action_state()
     } else {
@@ -159,6 +234,8 @@ fn cancel<const SERVER: bool>(name: &'static str, label: Cow<'static, str>) -> H
 
 fn field<const SERVER: bool>(name: &'static str, label: Cow<'static, str>, value: &str) -> Html {
     let input = TextInput::new(name, label.clone())
+        .with_placeholder(label.clone())
+        .with_utility_classes("kit-sheet-input")
         .with_change(activation::<SERVER>())
         .with_submit(activation::<SERVER>());
     let input = if SERVER {
@@ -184,7 +261,28 @@ fn body<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html 
                 &state.form.birth,
             );
             let other = button::<SERVER>(OTHER, foundation_i18n::text!(ctx, "Open Other Dialog"));
-            foundation_ui_runtime::html! { <Stack class="explorer-share-body" spacing="8">{reply}{birth}{other}</Stack> }
+            foundation_ui_runtime::html! {
+                <Stack class="explorer-share-body" spacing="12">
+                    <Text>{"This is a dialog, you can put anything here."}</Text>
+                    {reply}{birth}{other}
+                </Stack>
+            }
+        }
+        Example::Restart => {
+            let mut icon = Icon::new("dialog-restart-icon", "Warning")
+                .with_utility_classes("icon-tint kit-dialog-warning-icon")
+                .render("/explorer-media/triangle-alert.svg");
+            icon.attributes.extend([
+                ("width".into(), "32".into()),
+                ("height".into(), "32".into()),
+            ]);
+            let msg = foundation_i18n::text!(ctx, "Restart now to apply the update?");
+            foundation_ui_runtime::html! {
+                <Stack class="explorer-share-body" align="center" spacing="12">
+                    <Stack class="kit-dialog-warning-badge" align="center">{icon}</Stack>
+                    <Text>{msg}</Text>
+                </Stack>
+            }
         }
         Example::Scroll => {
             let rows = (1..=14).map(|n| {
@@ -222,7 +320,6 @@ fn body<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html 
         }
         _ => {
             let message = match example {
-                Example::Restart => foundation_i18n::text!(ctx, "Restart now to apply the update?"),
                 Example::Width => foundation_i18n::text!(ctx, "Your settings are ready."),
                 Example::Padding => {
                     foundation_i18n::text!(ctx, "This dialog has more space around its content.")
@@ -233,6 +330,25 @@ fn body<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html 
             foundation_ui_runtime::html! { <Text>{message}</Text> }
         }
     }
+}
+
+fn header_close<const SERVER: bool>() -> Html {
+    let mut icon = Icon::new("dialog-header-close-icon", "")
+        .with_utility_classes("icon-tint kit-dialog-close-icon")
+        .render("/explorer-media/close.svg");
+    icon.attributes.extend([
+        ("width".into(), "16".into()),
+        ("height".into(), "16".into()),
+    ]);
+    let button = Button::new(HEADER_CLOSE, "Close", activation::<SERVER>())
+        .with_value(CLOSE)
+        .with_utility_classes("kit-dialog-close-btn skip-tab");
+    let button = if SERVER {
+        button.with_action_state()
+    } else {
+        button
+    };
+    button.render_with_content(icon, true)
 }
 
 fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html {
@@ -246,11 +362,19 @@ fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html
         Example::Width => foundation_i18n::text!(ctx, "Settings"),
         Example::Text => foundation_i18n::text!(ctx, "TextView Dialog"),
     };
-    let title = (example != Example::Untitled)
-        .then(|| SheetTitle::new("dialog-title", label.clone()).render());
+    let header = (example != Example::Untitled).then(|| {
+        let heading = SheetTitle::new("dialog-title", label.clone())
+            .with_utility_classes("kit-confirm-title")
+            .render();
+        if state.options.close_button {
+            Dialog::header("kit-dialog-header", [heading, header_close::<SERVER>()])
+        } else {
+            heading
+        }
+    });
     let body = body::<SERVER>(example, state, ctx);
-    // Only a CancelButton accepts Escape. The restart prompt requires an explicit choice.
-    let close = if example == Example::Restart {
+    // Keep Restart explicit: only a CancelButton handles Escape dismissal.
+    let close = if example == Example::Restart || !state.options.keyboard {
         button::<SERVER>(CLOSE, foundation_i18n::text!(ctx, "Later"))
     } else {
         cancel::<SERVER>(CLOSE, foundation_i18n::text!(ctx, "Cancel"))
@@ -266,23 +390,38 @@ fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html
     .map(|label| button::<SERVER>(CONFIRM, label));
     let other = state.other.then(|| {
         let title = foundation_i18n::text!(ctx, "Other Dialog");
-        let heading = SheetTitle::new("dialog-other-title", title.clone()).render();
+        let heading = SheetTitle::new("dialog-other-title", title.clone())
+            .with_utility_classes("kit-confirm-title")
+            .render();
         let back = cancel::<SERVER>(BACK, foundation_i18n::text!(ctx, "Cancel"));
-        Dialog::new("dialog-other", title).render_body("12", [heading, back])
+        Dialog::new("dialog-other", title)
+            .with_style_class("kit-dialog-modal")
+            .render_body("12", [heading, back])
     });
     let footer = Dialog::footer("8", [close].into_iter().chain(confirm));
     let mut sections = vec![body, footer];
     sections.extend(other);
+    let mut modal_classes = Vec::new();
+    if !state.options.overlay {
+        modal_classes.push("sheet-no-overlay");
+    }
+    if state.options.overlay_closable {
+        modal_classes.push("sheet-overlay-closable");
+    } else {
+        modal_classes.push("sheet-overlay-locked");
+    }
     let dialog = match example {
         Example::Padding => Dialog::new(MODAL, label).with_padding_class("explorer-dialog-padded"),
         Example::Width => Dialog::new(MODAL, label).with_size_class("explorer-dialog-compact"),
-        _ => Dialog::new(MODAL, label).with_style_class("explorer-share-modal"),
-    };
+        Example::Style => Dialog::new(MODAL, label).with_style_class("explorer-share-modal"),
+        _ => Dialog::new(MODAL, label).with_style_class("kit-dialog-modal"),
+    }
+    .with_utility_classes(modal_classes.join(" "));
     dialog.render_sections(
         "dialog-content",
         "explorer-share-body",
         "12",
-        title,
+        header,
         sections,
         None,
     )
@@ -292,49 +431,206 @@ fn dialog_slot<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let dialog = state
         .open
         .map(|example| modal::<SERVER>(example, state, ctx));
-    let result = match state.last {
-        None => foundation_i18n::text!(ctx, "No decision"),
-        Some((Example::Restart, true)) => foundation_i18n::text!(ctx, "Restart requested"),
-        Some((Example::Restart, false)) => foundation_i18n::text!(ctx, "Restart postponed"),
-        Some((Example::Width, true)) => foundation_i18n::text!(ctx, "Done"),
-        Some((_, true)) => foundation_i18n::text!(ctx, "Confirmed"),
-        Some((_, false)) => foundation_i18n::text!(ctx, "Cancelled"),
-    };
-    let count = foundation_i18n::text!(ctx, "Decisions: {count}", count = state.decisions);
+    let status = (state.show_status || state.decisions > 0 || state.last.is_some()).then(|| {
+        let result = match state.last {
+            None => foundation_i18n::text!(ctx, "No decision"),
+            Some((Example::Restart, true)) => foundation_i18n::text!(ctx, "Restart requested"),
+            Some((Example::Restart, false)) => foundation_i18n::text!(ctx, "Restart postponed"),
+            Some((Example::Width, true)) => foundation_i18n::text!(ctx, "Done"),
+            Some((_, true)) => foundation_i18n::text!(ctx, "Confirmed"),
+            Some((_, false)) => foundation_i18n::text!(ctx, "Cancelled"),
+        };
+        let count = foundation_i18n::text!(ctx, "Decisions: {count}", count = state.decisions);
+        foundation_ui_runtime::html! {
+            <Stack axis="horizontal" spacing="12" class="kit-dialog-status-row">
+                <Text id="dialog-result" class="att-caption">{result}</Text>
+                <Text id="dialog-count" class="att-caption">{count}</Text>
+            </Stack>
+        }
+    });
     foundation_ui_runtime::html! {
-        <Stack id={SLOT}><Text id="dialog-result">{result}</Text><Text id="dialog-count">{count}</Text>{dialog}</Stack>
+        <Stack id={SLOT}>{status}{dialog}</Stack>
+    }
+}
+
+fn options_entry<const SERVER: bool>(
+    id: &'static str,
+    label: &'static str,
+    checked: bool,
+    radio: bool,
+) -> MenuEntry {
+    let mut cmd = if radio {
+        MenuCommand::radio(id, label, activation::<SERVER>(), id, checked)
+    } else {
+        MenuCommand::checkbox(id, label, activation::<SERVER>(), id, checked)
+    }
+    .with_utility_classes("kit-menu-row notif-menu-row");
+    if SERVER {
+        cmd = cmd.with_action_state();
+    }
+    MenuEntry::Command(cmd)
+}
+
+fn render_toolbar<const SERVER: bool>(options: &Options) -> Html {
+    let trigger = styled_button::<SERVER>(OPTIONS, "Options".into(), "kit-alert-trigger");
+    let menu = options.open.then(|| {
+        let entries = vec![
+            options_entry::<SERVER>(OPT_OVERLAY, "Overlay", options.overlay, false),
+            options_entry::<SERVER>(
+                OPT_CLOSABLE,
+                "Close on overlay click",
+                options.overlay_closable,
+                false,
+            ),
+            options_entry::<SERVER>(OPT_CLOSE_BTN, "Close button", options.close_button, false),
+            options_entry::<SERVER>(OPT_KEYBOARD, "Keyboard", options.keyboard, false),
+            MenuEntry::Separator,
+            MenuEntry::Label {
+                id: "dialog-entrance-label".into(),
+                text: "Entrance".into(),
+            },
+            options_entry::<SERVER>(
+                ENTRANCE_SLIDE,
+                "Slide down",
+                options.entrance == Entrance::SlideDown,
+                true,
+            ),
+            options_entry::<SERVER>(
+                ENTRANCE_FADE,
+                "Fade",
+                options.entrance == Entrance::Fade,
+                true,
+            ),
+            options_entry::<SERVER>(
+                ENTRANCE_FADE_SLIDE,
+                "Fade and slide",
+                options.entrance == Entrance::FadeSlide,
+                true,
+            ),
+            options_entry::<SERVER>(
+                ENTRANCE_NONE,
+                "No animation",
+                options.entrance == Entrance::None,
+                true,
+            ),
+        ];
+        Menu::popup("dialog-options-menu", entries)
+            .with_popup_anchor(OPTIONS)
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_rich_items(true)
+            .with_check_side(MenuCheckSide::Left)
+            .with_icons(MenuIcons::from_root("/explorer-media"))
+            .with_popup_classes("kit-menu-popup kit-menu-short")
+            .render_popup()
+    });
+    foundation_ui_runtime::html! {
+        <Stack class="example-toolbar" axis="horizontal">
+            <Stack>{trigger}{menu}</Stack>
+        </Stack>
+    }
+}
+
+fn section_button_label(example: Example, ctx: &Ctx) -> Cow<'static, str> {
+    match example {
+        Example::Form => foundation_i18n::text!(ctx, "Open Dialog"),
+        Example::Restart => foundation_i18n::text!(ctx, "Custom Buttons"),
+        Example::Scroll => foundation_i18n::text!(ctx, "Scrollable Dialog"),
+        Example::Table => foundation_i18n::text!(ctx, "Table Dialog"),
+        Example::Untitled => foundation_i18n::text!(ctx, "Dialog without Title"),
+        Example::Padding => foundation_i18n::text!(ctx, "Custom Paddings"),
+        Example::Style => foundation_i18n::text!(ctx, "Custom Dialog Style"),
+        Example::Width => foundation_i18n::text!(ctx, "Custom Width (400px)"),
+        Example::Text => foundation_i18n::text!(ctx, "TextView Dialog"),
+    }
+}
+
+fn render_section<const SERVER: bool>(spec: &SectionSpec, ctx: &Ctx) -> Html {
+    let trigger = button::<SERVER>(spec.button_id, section_button_label(spec.example, ctx));
+    let id = spec.button_id;
+    foundation_ui_runtime::html! {
+        <Stack class="example-block" spacing="0">
+            <Text id={format!("{id}-heading")} class="att-heading">{spec.heading}</Text>
+            <Text id={format!("{id}-caption")} class="att-caption">{spec.description}</Text>
+            <Stack id={format!("{id}-frame")} class="att-frame" align="center">
+                {trigger}
+            </Stack>
+        </Stack>
+    }
+}
+
+fn render_focus_return<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let draft_input = TextInput::new(DRAFT, foundation_i18n::text!(ctx, "Message draft"))
+        .with_placeholder("Type before opening a dialog")
+        .with_utility_classes("kit-dialog-focus-input")
+        .with_submit(activation::<SERVER>());
+    let draft_input = if SERVER {
+        draft_input.with_action_state()
+    } else {
+        draft_input
+    };
+    let draft_field = draft_input.render(state.draft.clone());
+
+    let run_btn = styled_button::<SERVER>(RUN_ACTION, "Run Action".into(), "kit-dialog-outline-btn");
+    let run_tipped = Tooltip::new(
+        "dialog-run-action-tip",
+        "Verify actions still dispatch after a dialog closes.",
+    )
+    .with_desktop_trigger()
+    .with_placement(TooltipPlacement::TopCenter)
+    .render(Some(run_btn));
+
+    let draft_status = (!state.draft.is_empty()).then(|| {
+        let label = foundation_i18n::text!(ctx, "Draft: {draft}", draft = state.draft.as_str());
+        foundation_ui_runtime::html! {
+            <Text id={DRAFT_STATUS} class="att-caption">{label}</Text>
+        }
+    });
+
+    foundation_ui_runtime::html! {
+        <Stack align="center" class="kit-dialog-focus-row">
+            <Stack class="kit-dialog-focus-card" spacing="12">
+                <Stack spacing="4">
+                    <Text id="dialog-focus-heading" class="kit-dialog-focus-title">{"Focus return check"}</Text>
+                    <Text id="dialog-focus-desc" class="kit-dialog-focus-desc">{"Type here, then open and close any dialog."}</Text>
+                </Stack>
+                <Stack axis="horizontal" align="center" spacing="8" class="kit-dialog-focus-controls">
+                    {draft_field}
+                    {run_tipped}
+                </Stack>
+                {draft_status}
+            </Stack>
+        </Stack>
     }
 }
 
 pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let draft_label = foundation_i18n::text!(ctx, "Message draft");
-    let draft = TextInput::new(DRAFT, draft_label.clone()).with_submit(activation::<SERVER>());
-    let draft = if SERVER {
-        draft.with_action_state()
-    } else {
-        draft
-    };
-    let draft = with_class(draft.render(state.draft.clone()), "explorer-detail-field");
-    let draft_status = foundation_i18n::text!(ctx, "Draft: {draft}", draft = state.draft.as_str());
-    let mut openers = Html::view_element(
-        "Stack",
-        vec![
-            ("spacing".into(), "8".into()),
-            ("align".into(), "start".into()),
-        ],
-        false,
-    );
-    openers
-        .children
-        .extend(examples(ctx).map(|(name, _, label)| button::<SERVER>(name, label)));
-    let reset = button::<SERVER>(RESET, foundation_i18n::text!(ctx, "Reset decisions"));
+    let toolbar = render_toolbar::<SERVER>(&state.options);
+    let sections: Vec<Html> = SECTIONS
+        .iter()
+        .map(|spec| render_section::<SERVER>(spec, ctx))
+        .collect();
+    let focus_card = render_focus_return::<SERVER>(state, ctx);
     let slot = dialog_slot::<SERVER>(state, ctx);
+    let reset = button::<SERVER>(RESET, foundation_i18n::text!(ctx, "Reset decisions"));
     let share = share::render::<SERVER>(&state.share, ctx);
+    let notice = state.action_notice.then(|| {
+        let mut notices = Notification::new("dialog-action-notice");
+        notices.push("dialog-action-ran", "You have clicked the TestAction.");
+        notices.render()
+    });
     foundation_ui_runtime::html! {
-        <Stack id="dialog-sample" class="explorer-detail-flow" align="start" spacing="12">
-            <Stack align="start" spacing="8"><Text>{draft_label}</Text>{draft}</Stack>
-            <Text id={DRAFT_STATUS}>{draft_status}</Text>
-            {slot}{openers} {reset}{share}
+        <Stack id="dialog-sample" class="kit-dialog-page" spacing="24">
+            {toolbar}
+            <Stack class="kit-dialog-sections" spacing="48">
+                {sections}
+                {focus_card}
+            </Stack>
+            {slot}
+            {notice}
+            <Stack class="kit-dialog-extras" spacing="8">
+                {reset}
+                {share}
+            </Stack>
         </Stack>
     }
 }
@@ -364,6 +660,7 @@ pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn change<const SERVER: bool, T>(
     ctx: &Context,
     token: &str,
@@ -380,7 +677,7 @@ fn change<const SERVER: bool, T>(
             match (state.open, field) {
                 (None, DRAFT) if event.event_name == "submit" => {
                     state.draft.clone_from(&event.input_value);
-                    return site.refresh::<SERVER>(ctx, document, "Dialog", &[DRAFT, DRAFT_STATUS]);
+                    return site.replace::<SERVER>(ctx, document, "Dialog");
                 }
                 (Some(Example::Form), FORM) if !state.other => {
                     state.form.reply.clone_from(&event.input_value);
@@ -419,23 +716,66 @@ fn change<const SERVER: bool, T>(
             return Ok(());
         }
         let owns = |name: &str| site.owns(document, name, event);
+        if owns(OPTIONS) {
+            let options = &mut document.panel_state.dialog.options;
+            options.open = !options.open;
+            return site.replace::<SERVER>(ctx, document, "Dialog");
+        }
+        if let Some(opt) = [
+            OPT_OVERLAY,
+            OPT_CLOSABLE,
+            OPT_CLOSE_BTN,
+            OPT_KEYBOARD,
+            ENTRANCE_SLIDE,
+            ENTRANCE_FADE,
+            ENTRANCE_FADE_SLIDE,
+            ENTRANCE_NONE,
+        ]
+        .into_iter()
+        .find(|name| owns(name))
+        {
+            let options = &mut document.panel_state.dialog.options;
+            match opt {
+                OPT_OVERLAY => options.overlay = !options.overlay,
+                OPT_CLOSABLE => options.overlay_closable = !options.overlay_closable,
+                OPT_CLOSE_BTN => options.close_button = !options.close_button,
+                OPT_KEYBOARD => options.keyboard = !options.keyboard,
+                ENTRANCE_SLIDE => options.entrance = Entrance::SlideDown,
+                ENTRANCE_FADE => options.entrance = Entrance::Fade,
+                ENTRANCE_FADE_SLIDE => options.entrance = Entrance::FadeSlide,
+                ENTRANCE_NONE => options.entrance = Entrance::None,
+                _ => {}
+            }
+            options.open = false;
+            return site.replace::<SERVER>(ctx, document, "Dialog");
+        }
+        if owns(RUN_ACTION) {
+            document.panel_state.dialog.action_notice = true;
+            return site.replace::<SERVER>(ctx, document, "Dialog");
+        }
         if document.panel_state.dialog.open.is_none() {
             if owns(RESET) {
                 let state = &mut document.panel_state.dialog;
                 state.last = None;
                 state.decisions = 0;
+                state.show_status = true;
             } else {
-                let (_, example, _) = examples(ctx.inner())
-                    .into_iter()
-                    .find(|(name, _, _)| owns(name))
+                let spec = SECTIONS
+                    .iter()
+                    .find(|spec| owns(spec.button_id))
                     .ok_or_else(|| input_error("Choose a dialog example"))?;
                 let state = &mut document.panel_state.dialog;
-                state.open = Some(example);
+                let menu_was_open = state.options.open;
+                state.options.open = false;
+                state.open = Some(spec.example);
                 state.form.clone_from(&state.saved);
                 state.selected = None;
+                if menu_was_open {
+                    return site.replace::<SERVER>(ctx, document, "Dialog");
+                }
             }
         } else {
-            let command = [OTHER, BACK, CLOSE, CONFIRM, BRIEF, NOTES]
+            let command = [OTHER, BACK, CLOSE, HEADER_CLOSE, CONFIRM, BRIEF, NOTES]
                 .into_iter()
                 .find(|name| owns(name))
                 .ok_or_else(|| input_error("Use the active dialog"))?;
@@ -447,7 +787,7 @@ fn change<const SERVER: bool, T>(
                     state.selected = Some(command);
                     return site.refresh::<SERVER>(ctx, document, "Dialog", &[BRIEF, NOTES]);
                 }
-                (Some(example), false, CLOSE | CONFIRM) => {
+                (Some(example), false, CLOSE | HEADER_CLOSE | CONFIRM) => {
                     let confirmed = command == CONFIRM;
                     if confirmed && example == Example::Form {
                         state.saved.clone_from(&state.form);
@@ -488,7 +828,7 @@ impl RenderPlatform for ServerChange {
 
     #[expect(
         clippy::unused_async_trait_impl,
-        reason = "The action queues its update immediately"
+        reason = "The action queues its named update immediately"
     )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
         change::<true, _>(ctx, &event.state, &event)

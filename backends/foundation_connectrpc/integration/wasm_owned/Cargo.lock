@@ -617,7 +617,7 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
- "toml_datetime 0.7.5+spec-1.1.0",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "tracing",
 ]
 
@@ -646,6 +646,7 @@ dependencies = [
  "foundation_iogate",
  "foundation_macros",
  "foundation_netio",
+ "foundation_nostd",
  "regex",
  "serde",
  "serde_json",
@@ -737,7 +738,7 @@ dependencies = [
  "sha1",
  "socket2",
  "toml",
- "toml_datetime 0.7.5+spec-1.1.0",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "tracing",
  "zeroize",
 ]
@@ -764,6 +765,9 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+dependencies = [
+ "phf",
+]
 
 [[package]]
 name = "foundation_ui_template"

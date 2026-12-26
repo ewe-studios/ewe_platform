@@ -19,7 +19,7 @@ use foundation_browser::{
     test::{Harness, TestConfig},
     Page,
 };
-use foundation_inspect::shared::{CheckResult, Snapshot};
+use foundation_inspect::shared::{evaluate, RuleSettings, Snapshot};
 
 use super::browser_contract::{
     ApplicationProfile, AuthoredBodyCopy, AuthoredOutline, BodyCopyObservation, BodyCopyProtocol,
@@ -27,8 +27,6 @@ use super::browser_contract::{
     OutlineLevels, OutlineRevision, PackageDeliveryProtocol, PackageObservation,
     RuntimeDeliveryProtocol, RuntimeStartup, SeparatorLimitExample,
 };
-use super::inspection::HeadingProtocol;
-use super::native::Native;
 
 pub(crate) struct Browser;
 
@@ -149,7 +147,7 @@ impl PackageDeliveryProtocol for BrowserConsumer {
     fn install_inspection_and_capture_headings(&mut self) -> PackageObservation {
         let scratch = self.scratch.path();
         let crate_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let source = crate_path.join("js");
+        let source = crate_path.join("../foundation_inspect/js");
         let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
         let pack = Command::new(npm)
             .args([
@@ -208,19 +206,6 @@ impl PackageDeliveryProtocol for BrowserConsumer {
                 })
             },
         )
-    }
-}
-
-impl HeadingProtocol for Browser {
-    fn check_the_outline(&mut self, snapshot: &Snapshot) -> CheckResult {
-        with_page("<!doctype html><title>Replay</title>", |page| {
-            let snapshot =
-                serde_json::to_string(snapshot).expect("Serialize the recorded snapshot");
-            let result = page.eval(&format!(
-                "inspectionRunner.run('skipped-heading', {snapshot})"
-            ))?;
-            Ok(serde_json::from_value(result).expect("Read the direct rule result"))
-        })
     }
 }
 
@@ -376,7 +361,8 @@ impl LiveOutlineProtocol for Browser {
             ))?;
 
             let before = read(&result, "before");
-            let reference_replay = Native.check_the_outline(&before);
+            let reference_replay =
+                evaluate("skipped-heading", &before, &RuleSettings::default());
             Ok(OutlineRevision {
                 before,
                 after: read(&result, "after"),
@@ -426,7 +412,7 @@ impl Fixture for BrowserConsumer {
 }
 
 fn with_page<T>(html: &str, run: impl FnOnce(&Page<'_>) -> foundation_browser::Result<T>) -> T {
-    let modules = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("js");
+    let modules = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../foundation_inspect/js");
     with_assets(html, modules, |page, mount| {
         let module = json_path(mount, "index.js");
         page.eval(&format!(

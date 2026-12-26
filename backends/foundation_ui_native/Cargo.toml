@@ -21,7 +21,7 @@ tasks = ["dep:foundation_ui_project", "dep:foundation_tasks", "dep:clap", "dep:t
 bindgen = ["bindgen-cli", "uniffi/cargo-metadata"]
 bindgen-cli = ["uniffi/cli"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
-desktop = ["dep:accesskit", "dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "foundation_ui/components", "foundation_ui/gpui", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
+desktop = ["dep:accesskit", "dep:futures-channel", "dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "foundation_ui/components", "foundation_ui/gpui", "foundation_ui/woff", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["dep:foundation_mobile", "inspect", "desktop-hello", "tasks", "test-infrastructure"]
 desktop-test-control = ["desktop"]
@@ -86,6 +86,7 @@ image = { workspace = true, features = ["png", "jpeg"], optional = true }
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 accesskit = { workspace = true, optional = true }
 foundation_ui = { workspace = true, optional = true }
+futures-channel = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
 gpui_platform = { workspace = true, optional = true, features = ["font-kit", "wayland", "x11"] }
 foundation_theme = { workspace = true, optional = true, features = ["native-manifest"] }
@@ -108,6 +109,7 @@ foundation_resources = { workspace = true, optional = true }
 
 [dev-dependencies]
 base64.workspace = true
+criterion = { workspace = true }
 foundation_testing.workspace = true
 ewe_specs = { workspace = true }
 foundation_browser.workspace = true
@@ -225,3 +227,8 @@ required-features = ["inspection-driver"]
 [[test]]
 name = "validation_binary"
 path = "tests/validation_binary.rs"
+
+[[bench]]
+name = "desktop_render"
+harness = false
+required-features = ["desktop-headless-tests"]

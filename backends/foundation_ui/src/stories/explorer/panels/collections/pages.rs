@@ -8,7 +8,8 @@ use crate::components::{
     collections::{
         PaginationCommandResult, PaginationOptions, PaginationSize, PaginationWindow,
     },
-    Radio,
+    menus::{Menu as DropdownMenu, MenuCommand, MenuEntry, MenuPopupPlacement},
+    overlays::{Popover, PopoverPlacement},
 };
 
 const GROUPS: [(&str, &str, usize); 4] = [
@@ -119,48 +120,74 @@ impl Pages {
 
     pub(super) fn render<const SERVER: bool>(&self) -> Html {
         let active_size = SIZES[self.size].1;
-        let size = Button::new(
+        let size_trigger = Button::new(
             "pagination-size",
             format!("Size: {}", active_size.label()),
             row_action::<SERVER>(),
         )
         .with_value("pagination-size")
-        .with_utility_classes("input-gallery-size")
-        .render(true);
-        let choices = (self.menu == Some(Menu::Sizes)).then(|| {
-            let options = SIZES
-                .iter()
-                .enumerate()
-                .map(|(index, (id, size))| {
-                    Radio::new(*id, size.label(), *id, row_action::<SERVER>())
-                        .render(index == self.size, true)
-                })
-                .collect::<Vec<_>>();
-            foundation_ui_runtime::html! {<Stack>{options}</Stack>}
-        });
+        .with_utility_classes("kit-alert-trigger");
+        let size_entries = SIZES
+            .iter()
+            .enumerate()
+            .map(|(index, (id, size))| {
+                MenuEntry::Command(
+                    MenuCommand::new(*id, size.label(), row_action::<SERVER>(), *id)
+                        .with_checked(index == self.size)
+                        .with_utility_classes("kit-alert-choice"),
+                )
+            })
+            .collect();
+        let size_menu = DropdownMenu::new(
+            "pagination-size-menu",
+            "Size",
+            size_trigger,
+            size_entries,
+        )
+        .with_popup_id("pagination-size-choices")
+        .with_popup_anchor("pagination-size")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(self.menu == Some(Menu::Sizes));
         let groups = GROUPS
             .iter()
             .enumerate()
             .map(|(i, &(prefix, title, total))| {
                 let pager = self.pagers[i];
+                let compact = prefix == "pagination-compact";
+                let enabled = prefix != "pagination-locked";
                 let options = PaginationOptions {
                     size: active_size,
                     window: window_for(total),
-                    compact: prefix == "pagination-compact",
-                    enabled: prefix != "pagination-locked",
+                    compact,
+                    enabled,
                     ..PaginationOptions::default()
                 };
-                let row = pager.render_controls(prefix, row_action::<SERVER>(), &options);
+                let mut row = pager.render_controls(prefix, row_action::<SERVER>(), &options);
+                style_pagination_row(&mut row, compact, !enabled);
                 let summary = format!("Page {} of {total}", pager.current_page());
                 let id = format!("{prefix}-current");
                 let gap = match self.menu {
-                    Some(Menu::Gap(row_index, start, end)) if row_index == i => Some(
-                        Pagination::render_gap_menu(prefix, start..end, row_action::<SERVER>()),
-                    ),
+                    Some(Menu::Gap(row_index, start, end)) if row_index == i => {
+                        let gap_scroll = Pagination::render_gap_menu(
+                            prefix,
+                            start..end,
+                            row_action::<SERVER>(),
+                        );
+                        let mut popover = Popover::new(
+                            format!("{prefix}-gap-menu"),
+                            "More pages",
+                        )
+                        .with_anchor(format!("{prefix}-ellipsis-{start}-{end}"))
+                        .with_placement(PopoverPlacement::BottomLeft)
+                        .with_utility_classes("popup-dropdown popup-gap-4");
+                        let _ = popover.open();
+                        popover.render(gap_scroll)
+                    }
                     _ => None,
                 };
                 let body = foundation_ui_runtime::html! {
-                    <Stack align="center">
+                    <Stack align="center" spacing="0">
                         {row}
                         {gap}
                         <Text id={id} class="input-gallery-status">{summary}</Text>
@@ -177,10 +204,66 @@ impl Pages {
         let changes = format!("Page changes: {}", self.changes);
         foundation_ui_runtime::html! {
             <Stack spacing="24">
-                <Stack class="input-gallery-toolbar" align="end">{size}{choices}</Stack>
+                <Stack class="input-gallery-toolbar" align="end">{size_menu}</Stack>
                 <Stack spacing="48">{groups}</Stack>
                 <Text id="pagination-changes" class="input-gallery-status">{changes}</Text>
             </Stack>
         }
+    }
+}
+
+fn style_pagination_row(node: &mut Html, compact: bool, row_disabled: bool) {
+    let is_nav = !compact
+        && node
+            .attributes
+            .iter()
+            .any(|(key, val)| {
+                key.name() == Some("id")
+                    && (val.ends_with("-previous") || val.ends_with("-next"))
+            });
+    let is_ellipsis = node
+        .attributes
+        .iter()
+        .any(|(key, val)| key.name() == Some("id") && val.contains("-ellipsis-"));
+    let is_compact_nav = compact
+        && node.attributes.iter().any(|(key, val)| {
+            key.name() == Some("id")
+                && (val.ends_with("-previous") || val.ends_with("-next"))
+        });
+    let is_disabled = node
+        .attributes
+        .iter()
+        .any(|(key, val)| key.name() == Some("enabled") && val.as_ref() == "false");
+    if let Some((_, classes)) = node
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        let is_page = classes
+            .split_ascii_whitespace()
+            .any(|class| class == "pagination-page");
+        let is_current = classes
+            .split_ascii_whitespace()
+            .any(|class| class == "input-gallery-current");
+        let mut updated = classes.to_string();
+        if is_current {
+            updated.push_str(" selected-face");
+        }
+        if is_nav {
+            updated.push_str(" kit-pagination-nav");
+        }
+        if is_ellipsis {
+            updated.push_str(" kit-pagination-ellipsis-btn");
+        }
+        if is_compact_nav {
+            updated.push_str(" kit-pagination-compact-btn");
+        }
+        if is_page && (row_disabled || (is_disabled && !is_current)) {
+            updated.push_str(" kit-pagination-disabled");
+        }
+        *classes = updated.into();
+    }
+    for child in &mut node.children {
+        style_pagination_row(child, compact, row_disabled);
     }
 }

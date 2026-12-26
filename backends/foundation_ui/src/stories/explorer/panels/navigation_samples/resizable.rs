@@ -24,9 +24,9 @@ impl Default for Gallery {
     fn default() -> Self {
         Self {
             nested_left: 150,
-            nested_right: 300,
-            nested_top: 260,
-            nested_bottom: 80,
+            nested_right: 299,
+            nested_top: 259,
+            nested_bottom: 79,
             growing_left: 200,
             flex_left: 200,
             flex_right: 280,
@@ -186,7 +186,7 @@ impl Gallery {
                     (
                         ResizablePanel::bounded(
                             "resizable-nested-bottom",
-                            80,
+                            79,
                             480,
                             self.nested_bottom,
                         ),
@@ -517,11 +517,9 @@ fn section(
     let desc_id = format!("resizable-{key}-description");
     let frame_id = format!("resizable-{key}-frame");
     foundation_ui_runtime::html! {
-        <Stack class="kit-res-section" spacing="8">
-            <Stack spacing="2">
-                <Text id={heading_id} class="kit-res-section-title">{title}</Text>
-                <Text id={desc_id} class="kit-res-section-desc">{description}</Text>
-            </Stack>
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading_id} class="kit-combo-heading">{title}</Text>
+            <Text id={desc_id} class="kit-combo-description">{description}</Text>
             <Stack id={frame_id} class="kit-res-frame" spacing="8">
                 {toolbar}
                 {content}

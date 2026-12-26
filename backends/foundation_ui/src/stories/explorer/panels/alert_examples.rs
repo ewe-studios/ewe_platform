@@ -2,7 +2,7 @@
 use super::sample_actions::{self, with_class};
 use super::{control, Alert, Html, Samples, Severity};
 use crate::components::{
-    overlays::{AlertDensity, AlertLayout},
+    overlays::{AlertDensity, AlertLayout, Popover, PopoverPlacement},
     visuals::{
         DrawingCommand::{Close, Line, Move},
         DrawingMark, Icon,
@@ -231,8 +231,15 @@ impl Examples {
                     with_class(radio.render(label == format!("{:?}", self.density), true), "kit-alert-choice")
                 })
                 .to_vec();
-            foundation_ui_runtime::html! {<Stack id="alert-size-choices" class="menu-entries kit-alert-menu popup-anchor-alert-size popup-top-right">{options}</Stack>}
-        });
+            let mut popover = Popover::new("alert-size-choices", "Size")
+                .with_anchor("alert-size")
+                .with_placement(PopoverPlacement::TopRight)
+                .with_overlay_closable(true)
+                .with_escape_dismiss(true)
+                .with_utility_classes("kit-menu-popup kit-alert-menu popup-dropdown popup-gap-4");
+            popover.open();
+            popover.render(foundation_ui_runtime::html! {<Stack spacing="0">{options}</Stack>})
+        }).flatten();
         let workspace = self
             .notice(
                 "workspace",

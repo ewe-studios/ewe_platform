@@ -1,8 +1,8 @@
 //! Render only the visible portion of a table with named rows and cells.
 
 use super::{
-    named, text, Button, Html, HtmlText, Icon, NonZeroU32, NonZeroUsize, Range, ToString,
-    VirtualList, VirtualListViewport,
+    Button, Html, HtmlText, Icon, NonZeroU32, NonZeroUsize, Range, ToString, VirtualList,
+    VirtualListViewport, named, text,
 };
 use crate::components::collections::ScrollbarAxis;
 use alloc::{
@@ -213,11 +213,7 @@ impl DataTableState {
     }
 
     /// Set the sort column and direction explicitly.
-    pub const fn set_sort(
-        &mut self,
-        column: Option<usize>,
-        direction: DataTableSortDirection,
-    ) {
+    pub const fn set_sort(&mut self, column: Option<usize>, direction: DataTableSortDirection) {
         self.sort_column = column;
         self.sort_direction = direction;
     }
@@ -407,12 +403,7 @@ impl DataTableState {
     }
 
     /// Page horizontal columns by `delta`, clamped between `min_column` and the last page.
-    pub fn page_columns(
-        &mut self,
-        delta: isize,
-        min_column: usize,
-        total_columns: usize,
-    ) -> bool {
+    pub fn page_columns(&mut self, delta: isize, min_column: usize, total_columns: usize) -> bool {
         let max_start = total_columns
             .saturating_sub(self.visible_column_count)
             .max(min_column);
@@ -458,7 +449,9 @@ impl DataTableState {
             }
         }
         for &pinned in &self.pinned_columns {
-            if pinned < total_columns && self.is_column_visible(pinned) && !sources.contains(&pinned)
+            if pinned < total_columns
+                && self.is_column_visible(pinned)
+                && !sources.contains(&pinned)
             {
                 sources.push(pinned);
             }
@@ -1124,7 +1117,8 @@ impl<'a> DataTableGrid<'a> {
     }
 
     fn header_height(&self) -> NonZeroU32 {
-        self.header_row_height.unwrap_or_else(|| self.size.row_height())
+        self.header_row_height
+            .unwrap_or_else(|| self.size.row_height())
     }
 
     fn cols_width(&self, cols: Range<usize>) -> u32 {
@@ -1237,11 +1231,9 @@ impl<'a> DataTableGrid<'a> {
             .iter_mut()
             .find(|(attr, _)| attr.name() == Some("class"))
         {
-            *classes = Cow::<'static, str>::Owned(format!(
-                "{} kit-dt-th-label-wrap",
-                classes.as_ref()
-            ))
-            .into();
+            *classes =
+                Cow::<'static, str>::Owned(format!("{} kit-dt-th-label-wrap", classes.as_ref()))
+                    .into();
         }
         btn
     }
@@ -1268,7 +1260,10 @@ impl<'a> DataTableGrid<'a> {
             vec![
                 ("axis".into(), "horizontal".into()),
                 ("align".into(), "center".into()),
-                ("class".into(), "kit-dt-sort-face kit-dt-justify-center".into()),
+                (
+                    "class".into(),
+                    "kit-dt-sort-face kit-dt-justify-center".into(),
+                ),
             ],
             false,
         );
@@ -1300,6 +1295,9 @@ impl<'a> DataTableGrid<'a> {
                 self.size.cell_class()
             }
         );
+        if !col.zero_padding && col.width.get() <= 60 {
+            cell_classes.push_str(" kit-dt-th-compact");
+        }
         if is_selected {
             cell_classes.push_str(" kit-dt-selected");
         }
@@ -1368,8 +1366,10 @@ impl<'a> DataTableGrid<'a> {
             ],
             false,
         );
-        leaf.children
-            .extend(spec.leaf_cols.map(|ix| self.render_leaf_th(ix, spec.height)));
+        leaf.children.extend(
+            spec.leaf_cols
+                .map(|ix| self.render_leaf_th(ix, spec.height)),
+        );
         col_stack.children.push(leaf);
         col_stack
     }
@@ -1412,38 +1412,44 @@ impl<'a> DataTableGrid<'a> {
 
         if !left_band.is_empty() {
             let left_w = self.cols_width(left_band.clone());
-            header.children.push(self.render_header_band(HeaderBandSpec {
-                band: left_band.clone(),
-                leaf_cols: left_band,
-                skip_leading: 0,
-                class: "kit-dt-fixed-left",
-                width: Some(left_w),
-                height: h,
-                draw_trailing_border: false,
-            }));
+            header
+                .children
+                .push(self.render_header_band(HeaderBandSpec {
+                    band: left_band.clone(),
+                    leaf_cols: left_band,
+                    skip_leading: 0,
+                    class: "kit-dt-fixed-left",
+                    width: Some(left_w),
+                    height: h,
+                    draw_trailing_border: false,
+                }));
         }
 
-        header.children.push(self.render_header_band(HeaderBandSpec {
-            band: scroll_band,
-            leaf_cols: scroll_start..max_scroll_cols,
-            skip_leading: self.first_scrollable_col,
-            class: "kit-dt-scroll-band",
-            width: None,
-            height: h,
-            draw_trailing_border: true,
-        }));
+        header
+            .children
+            .push(self.render_header_band(HeaderBandSpec {
+                band: scroll_band,
+                leaf_cols: scroll_start..max_scroll_cols,
+                skip_leading: self.first_scrollable_col,
+                class: "kit-dt-scroll-band",
+                width: None,
+                height: h,
+                draw_trailing_border: true,
+            }));
 
         if !right_band.is_empty() {
             let right_w = self.cols_width(right_band.clone());
-            header.children.push(self.render_header_band(HeaderBandSpec {
-                band: right_band.clone(),
-                leaf_cols: right_band,
-                skip_leading: 0,
-                class: "kit-dt-fixed-right",
-                width: Some(right_w),
-                height: h,
-                draw_trailing_border: false,
-            }));
+            header
+                .children
+                .push(self.render_header_band(HeaderBandSpec {
+                    band: right_band.clone(),
+                    leaf_cols: right_band,
+                    skip_leading: 0,
+                    class: "kit-dt-fixed-right",
+                    width: Some(right_w),
+                    height: h,
+                    draw_trailing_border: false,
+                }));
         }
 
         header
@@ -1512,8 +1518,10 @@ impl<'a> DataTableGrid<'a> {
                 btn = btn.with_action_state();
             }
             let mut el = btn.render_with_content(content_wrap, true);
-            el.attributes.push(("width".into(), col.width.to_string().into()));
-            el.attributes.push(("height".into(), row_h.to_string().into()));
+            el.attributes
+                .push(("width".into(), col.width.to_string().into()));
+            el.attributes
+                .push(("height".into(), row_h.to_string().into()));
             return el;
         }
 
@@ -1559,18 +1567,16 @@ impl<'a> DataTableGrid<'a> {
         );
 
         if has_row_header {
-            let mut rh_btn = Button::new(
-                format!("{}-rh-{row_ix}", self.id),
-                "",
-                self.action.clone(),
-            )
-            .with_value(format!("row:{row_ix}"))
-            .with_utility_classes("kit-dt-row-header kit-dt-cell-btn");
+            let mut rh_btn =
+                Button::new(format!("{}-rh-{row_ix}", self.id), "", self.action.clone())
+                    .with_value(format!("row:{row_ix}"))
+                    .with_utility_classes("kit-dt-row-header kit-dt-cell-btn");
             if self.flags.has(GridFlags::ATTACH_STATE) {
                 rh_btn = rh_btn.with_action_state();
             }
             let mut rh = rh_btn.render(self.flags.has(GridFlags::ROW_SELECTABLE));
-            rh.attributes.push(("height".into(), row_h.to_string().into()));
+            rh.attributes
+                .push(("height".into(), row_h.to_string().into()));
             row.children.push(rh);
         }
 
@@ -1587,8 +1593,9 @@ impl<'a> DataTableGrid<'a> {
                 ],
                 false,
             );
-            left.children
-                .extend(left_band.map(|col_ix| self.render_body_cell(row_ix, col_ix, row_h, cell_fn)));
+            left.children.extend(
+                left_band.map(|col_ix| self.render_body_cell(row_ix, col_ix, row_h, cell_fn)),
+            );
             row.children.push(left);
         }
 
@@ -1651,15 +1658,14 @@ impl<'a> DataTableGrid<'a> {
                 false,
             );
             for col_ix in 0..6 {
-                let mut bar = Html::view_element(
-                    "Stack",
-                    vec![
-                        ("id".into(), format!("{}-skeleton-{ix}-{col_ix}", self.id).into()),
-                        ("class".into(), "kit-dt-skeleton-bar".into()),
-                    ],
-                    false,
-                );
-                bar.attributes.push(("height".into(), "14".into()));
+                let bar = crate::components::overlays::Skeleton::new(
+                    format!("{}-skeleton-{ix}-{col_ix}", self.id),
+                    "",
+                )
+                .with_variant(crate::components::overlays::SkeletonVariant::Text)
+                .with_height("14")
+                .with_utility_classes("kit-dt-skeleton-bar")
+                .render(None);
                 row.children.push(bar);
             }
             container.children.push(row);
@@ -1724,18 +1730,21 @@ impl<'a> DataTableGrid<'a> {
                 list = list.with_action_state();
             }
             if let Some(len) = self.viewport_length {
-                let end = self.scroll_start.saturating_add(len.get()).min(self.rows_count);
+                let end = self
+                    .scroll_start
+                    .saturating_add(len.get())
+                    .min(self.rows_count);
                 if let Some(range) = VirtualListViewport::new(self.scroll_start, end) {
                     list.update_range(self.rows_count, range);
                 }
             } else if self.scroll_start > 0 {
                 list.jump_to_row(self.rows_count, self.scroll_start);
             }
-            frame.children.push(
-                list.render_range(self.rows_count, |row_ix| {
+            frame
+                .children
+                .push(list.render_range(self.rows_count, |row_ix| {
                     self.render_body_row(row_ix, row_h.get(), &cell_fn)
-                }),
-            );
+                }));
         }
 
         frame

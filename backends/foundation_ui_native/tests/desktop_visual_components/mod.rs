@@ -179,3 +179,5 @@ async fn tag_keeps_the_status_text_in_filled_and_outline_appearances() {
 
 #[cfg(feature = "desktop-headless-tests")]
 mod carousel_motion;
+#[cfg(feature = "desktop-headless-tests")]
+mod motion_runtime;

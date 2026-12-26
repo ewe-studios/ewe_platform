@@ -6,37 +6,6 @@ pub(super) enum Input {
     Pointer(Control),
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum ChartState {
-    Visits,
-    VisitsUnavailable,
-    Trend,
-    TrendUnavailable,
-    Shares,
-}
-
-impl ChartState {
-    fn position(self) -> &'static str {
-        match self {
-            Self::Visits | Self::VisitsUnavailable => "Image 1 of 3",
-            Self::Trend | Self::TrendUnavailable => "Image 2 of 3",
-            Self::Shares => "Image 3 of 3",
-        }
-    }
-
-    fn description(self) -> &'static str {
-        match self {
-            Self::Visits => "Visits by day. Monday 4, Tuesday 7, Wednesday 5.",
-            Self::VisitsUnavailable => {
-                "Image unavailable. Visits by day. Monday 4, Tuesday 7, Wednesday 5."
-            }
-            Self::Trend => "An upward trend across five days.",
-            Self::TrendUnavailable => "Image unavailable. An upward trend across five days.",
-            Self::Shares => "Three stacked bars compare the two traffic sources.",
-        }
-    }
-}
-
 pub(super) struct ImageDsl<'a, D> {
     panel: &'a mut D,
     accepted: Option<bool>,
@@ -61,18 +30,10 @@ impl<'a, D: ImagePanel> ImageDsl<'a, D> {
         );
     }
 
-    pub(super) async fn given_i_used(&mut self, inputs: &[Input]) {
-        for &input in inputs {
-            if let Some(accepted) = self.apply(input).await {
-                assert!(accepted, "Accept the setup input");
-            }
-        }
-    }
-
-    pub(super) async fn given_the_detail_is_open(&mut self, inputs: &[Input]) {
+    pub(super) async fn given_the_detail_is_open(&mut self) {
         self.given_the_gallery_is_filtered().await;
-        self.given_i_used(&[Input::Keyboard(Control::Open)]).await;
-        self.given_i_used(inputs).await;
+        self.when_i_use(Input::Keyboard(Control::Open)).await;
+        self.then_the_input_is_accepted();
     }
 
     pub(super) async fn when_i_filter_for_image(&mut self) {
@@ -91,23 +52,14 @@ impl<'a, D: ImagePanel> ImageDsl<'a, D> {
         assert_eq!(self.accepted, Some(true));
     }
 
-    pub(super) fn then_the_input_is_rejected(&self) {
-        assert_eq!(self.accepted, Some(false));
-    }
-
-    pub(super) async fn then_the_chart_shows(&mut self, expected: ChartState) {
-        let chart = self.panel.chart().await;
-        assert_eq!(chart.position.as_deref(), Some(expected.position()));
-        assert_eq!(chart.description.as_deref(), Some(expected.description()));
-    }
-
-    pub(super) async fn then_the_vector_explains_the_local_example(&mut self) {
+    pub(super) async fn then_the_vector_explains_the_remote_svg(&mut self) {
         let vector = self.panel.vector().await;
         assert_eq!(vector.title.as_deref(), Some("Remote SVG"));
-        assert!(vector
-            .help
-            .expect("Show help for the vector")
-            .contains("local"));
+        assert_eq!(
+            vector.help.as_deref(),
+            Some("Loads and renders an SVG from a remote URL.")
+        );
+        assert_eq!(vector.source.as_deref(), Some("/explorer-media/sdk.svg"));
     }
 
     pub(super) async fn then_the_gallery_shows_image_and_hides_button(&mut self) {
@@ -116,10 +68,10 @@ impl<'a, D: ImagePanel> ImageDsl<'a, D> {
         assert!(!gallery.button_visible);
     }
 
-    pub(super) async fn then_the_preview_describes(&mut self, expected: ChartState) {
+    pub(super) async fn then_the_preview_shows_the_remote_svg(&mut self) {
         assert_eq!(
-            self.panel.gallery().await.description.as_deref(),
-            Some(expected.description())
+            self.panel.gallery().await.source.as_deref(),
+            Some("/explorer-media/sdk.svg")
         );
     }
 

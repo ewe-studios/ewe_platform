@@ -33,7 +33,7 @@ impl<'a, D: DatePickerPanel> DatePickerSpec<'a, D> {
 macro_rules! date_picker_examples {
     ($register:ident) => {
         use $crate::date_picker::{
-            dsl::Observation::{Accepted, Display as Shows, Expanded, Focused, Present, Unavailable},
+            dsl::Observation::{Accepted, Display as Shows, Expanded, Focused, Present},
             protocol::{
                 Action::{ClickDay, Enter, Escape, Focus, Increment},
                 Display::{DateValue, TimeValue, Value},

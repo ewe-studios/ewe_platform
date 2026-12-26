@@ -189,8 +189,9 @@ fn check_create(work: Work) {
     let limits = create_limits(work);
     let server_limits = limits.clone();
     let server_ctx = ctx.clone();
-    let server =
-        std::thread::spawn(move || serve_bound(server_ctx, control, &bound, None, &server_limits));
+    let server = std::thread::spawn(move || {
+        serve_bound(&server_ctx, control, &bound, None, &server_limits);
+    });
     let client = SandboxRpcClient::connect(ctx, ConnectAddr::Unix(socket.0.clone()), limits)
         .expect("connect");
     let mut request = spec().with_name("create-progress-proof".parse().expect("name"));

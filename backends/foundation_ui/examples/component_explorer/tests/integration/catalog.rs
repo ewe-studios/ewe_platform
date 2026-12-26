@@ -31,7 +31,11 @@ async fn ios_catalog_keeps_one_lazy_viewport_during_search() {
         Some(&gallery["id"])
     );
     let all_cards = active_component_cards(&store);
-    assert_eq!(all_cards.len(), component_explorer::REFERENCE_PANELS.len());
+    let expected_count = component_explorer::REFERENCE_PANELS
+        .iter()
+        .filter(|key| **key != "Welcome")
+        .count();
+    assert_eq!(all_cards.len(), expected_count);
     assert_eq!(
         gallery["children"].as_array().unwrap().len(),
         all_cards.len()
@@ -46,7 +50,10 @@ async fn ios_catalog_keeps_one_lazy_viewport_during_search() {
     let mut input = EventInput::receiving_view();
     input.node_id = u32::try_from(search["id"].as_u64().unwrap()).unwrap();
     input.event_name = "change".into();
-    for (query, expected) in [("Avatar", &[String::from("Avatar")][..]), ("", &all_cards)] {
+    for (query, expected) in [
+        ("Avatar", &[String::from("Avatar"), String::from("Empty")][..]),
+        ("", &all_cards),
+    ] {
         input.value = query.into();
         let reply = core
             .trigger(action.into(), input.clone())
@@ -182,7 +189,10 @@ async fn active_component_cards_match_the_gallery_assignments() {
     let cards = active_component_cards(&store);
     assert_gallery_registration(source_map, &cards);
     let registered: BTreeSet<_> = cards.iter().map(String::as_str).collect();
-    let reference: BTreeSet<_> = component_explorer::REFERENCE_PANELS.into_iter().collect();
+    let reference: BTreeSet<_> = component_explorer::REFERENCE_PANELS
+        .into_iter()
+        .filter(|key| *key != "Welcome")
+        .collect();
     assert_eq!(
         registered, reference,
         "Active cards match the Explorer references"
@@ -202,6 +212,7 @@ fn assert_gallery_registration(source_map: &str, cards: &[String]) {
                 .expect("Read a Gallery source name")
                 .0
         })
+        .filter(|name| *name != "Welcome")
         .collect::<Vec<_>>();
     let assigned: BTreeSet<_> = rows.iter().copied().collect();
     let registered: BTreeSet<_> = cards.iter().map(String::as_str).collect();
@@ -221,7 +232,7 @@ fn assert_gallery_registration(source_map: &str, cards: &[String]) {
         missing.is_empty() && unassigned.is_empty(),
         "Missing Explorer cards {missing:?}. Explorer cards without Gallery assignments {unassigned:?}."
     );
-    assert_eq!(assigned.len(), 84);
+    assert_eq!(assigned.len(), 83);
 }
 
 #[valtron_test]

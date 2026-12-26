@@ -16,13 +16,13 @@ pub use month::{
     CalendarMonth, CalendarMonthSection, CalendarMonthStyle, CalendarNavigation, CalendarView,
 };
 pub use questionnaire::{
-    ChoiceOutcome, ConfirmOutcome, Question, QuestionChoice, QuestionKind, QuestionRule,
-    QuestionStatus, Questionnaire, QuestionnaireActionLabels, QuestionnaireAnswer,
-    QuestionnaireNavigationState, QuestionnaireRenderOptions, QuestionnaireSize,
-    QUESTIONNAIRE_CAN_CONFIRM_CLASS, QUESTIONNAIRE_CHECK_ICON, QUESTIONNAIRE_CHOICE_CLASS,
-    QUESTIONNAIRE_CONFIRM_BTN_CLASS, QUESTIONNAIRE_FOCUS_CLASS, QUESTIONNAIRE_FREEFORM_CLASS,
-    QUESTIONNAIRE_GROUP_CLASS, QUESTIONNAIRE_HAS_ANSWER_CLASS, QUESTIONNAIRE_PREV_BTN_CLASS,
-    QUESTIONNAIRE_RADIO_CHOICE_CLASS, QUESTIONNAIRE_SHORTCUT_PREFIX,
+    ChoiceOutcome, ConfirmOutcome, QUESTIONNAIRE_CAN_CONFIRM_CLASS, QUESTIONNAIRE_CHECK_ICON,
+    QUESTIONNAIRE_CHOICE_CLASS, QUESTIONNAIRE_CONFIRM_BTN_CLASS, QUESTIONNAIRE_FOCUS_CLASS,
+    QUESTIONNAIRE_FREEFORM_CLASS, QUESTIONNAIRE_GROUP_CLASS, QUESTIONNAIRE_HAS_ANSWER_CLASS,
+    QUESTIONNAIRE_PREV_BTN_CLASS, QUESTIONNAIRE_RADIO_CHOICE_CLASS, QUESTIONNAIRE_SHORTCUT_PREFIX,
+    Question, QuestionChoice, QuestionKind, QuestionRule, QuestionStatus, Questionnaire,
+    QuestionnaireActionLabels, QuestionnaireAnswer, QuestionnaireNavigationState,
+    QuestionnaireRenderOptions, QuestionnaireSize,
 };
 
 use alloc::{
@@ -40,9 +40,10 @@ use foundation_ui_traits::{Html, HtmlText};
 use crate::shared::slider::SliderRange;
 
 use super::{
-    collections::{named, text},
-    visuals::Icon,
     Button, Slider, TextInput,
+    collections::{named, text},
+    pickers::{DropdownMode, PickerPresentation},
+    visuals::Icon,
 };
 
 /// A validated date in the Gregorian calendar.
@@ -690,7 +691,9 @@ impl TimeField {
         let Some((segment, direction)) = Self::segment_action(action) else {
             return false;
         };
-        if segment == "period" && matches!(direction, "up" | "down") && self.cycle == HourCycle::Twelve
+        if segment == "period"
+            && matches!(direction, "up" | "down")
+            && self.cycle == HourCycle::Twelve
         {
             self.value.hour = (self.value.hour + 12) % 24;
             self.draft = None;
@@ -800,7 +803,12 @@ impl TimeField {
             HourCycle::Twelve => (self.value.hour + 11) % 12 + 1,
         };
         field.children.extend([
-            self.render_segment("hour", labels.hour, &format!("{hour:02}"), TIME_SEGMENT_CLASS),
+            self.render_segment(
+                "hour",
+                labels.hour,
+                &format!("{hour:02}"),
+                TIME_SEGMENT_CLASS,
+            ),
             colon_node(),
             self.render_segment(
                 "minute",
@@ -973,6 +981,7 @@ pub struct ColorPicker {
     alpha: u32,
     preview: Option<RgbColor>,
     draft: String,
+    presentation: PickerPresentation,
 }
 
 impl ColorPicker {
@@ -992,7 +1001,27 @@ impl ColorPicker {
             alpha: 100,
             preview: None,
             draft: value.to_string(),
+            presentation: PickerPresentation::BuiltIn,
         }
+    }
+
+    /// Select built-in palette rendering or native operating system color picker binding.
+    #[must_use]
+    pub const fn with_presentation(mut self, presentation: PickerPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
+
+    /// Alias for [`Self::with_presentation`] using [`DropdownMode`].
+    #[must_use]
+    pub const fn with_mode(self, mode: DropdownMode) -> Self {
+        self.with_presentation(mode)
+    }
+
+    /// Return the configured color picker presentation mode.
+    #[must_use]
+    pub const fn presentation(&self) -> PickerPresentation {
+        self.presentation
     }
 
     /// Set the saved opacity percentage (clamped to 100).
@@ -1121,6 +1150,11 @@ impl ColorPicker {
         preview_label: Option<HtmlText>,
     ) -> Html {
         let mut picker = named("Stack", self.name.clone(), Some(self.label.clone()));
+        if matches!(self.presentation, PickerPresentation::Native) {
+            picker
+                .attributes
+                .push(("class".into(), "native-picker".into()));
+        }
         let field = TextInput::new(format!("{}-value", self.name), self.label.clone())
             .with_submit(self.action.clone())
             .render(self.draft.clone());
@@ -1492,7 +1526,9 @@ impl OtpInput {
     /// Render grouped cells with optional focus ring, caret, and masking icons.
     #[must_use]
     pub fn render_cells(&self, focused: bool, focus_input: bool) -> Html {
-        let cell_side = self.custom_cell_side.unwrap_or_else(|| self.size.cell_side());
+        let cell_side = self
+            .custom_cell_side
+            .unwrap_or_else(|| self.size.cell_side());
         let size_class = if let Some(custom) = self.custom_cell_side {
             format!("kit-otp-cell-custom kit-otp-custom-{custom}")
         } else {
@@ -1518,7 +1554,7 @@ impl OtpInput {
                 ("id".into(), format!("{}-row", self.name).into()),
                 ("axis".into(), "horizontal".into()),
                 ("align".into(), "center".into()),
-                ("class".into(), "kit-otp-groups".into()),
+                ("class".into(), "otp-input-groups kit-otp-groups".into()),
             ],
             false,
         );
@@ -1538,7 +1574,7 @@ impl OtpInput {
                     ),
                     ("axis".into(), "horizontal".into()),
                     ("align".into(), "center".into()),
-                    ("class".into(), "kit-otp-group".into()),
+                    ("class".into(), "otp-input-group kit-otp-group".into()),
                 ],
                 false,
             );
@@ -1565,7 +1601,7 @@ impl OtpInput {
             vec![
                 ("id".into(), format!("{}-wrapper", self.name).into()),
                 ("align".into(), "center".into()),
-                ("class".into(), "kit-otp-wrapper".into()),
+                ("class".into(), "otp-input kit-otp-wrapper".into()),
             ],
             false,
         );
@@ -1582,7 +1618,9 @@ impl OtpInput {
             if self.attach_state {
                 hidden_input = hidden_input.with_action_state();
             }
-            wrapper.children.push(hidden_input.render(self.entered.clone()));
+            wrapper
+                .children
+                .push(hidden_input.render(self.entered.clone()));
         }
         wrapper.children.push(groups_row);
         wrapper
@@ -1598,11 +1636,14 @@ impl OtpInput {
         digit: Option<char>,
     ) -> Html {
         let is_active = active_cell == Some(cell_index);
-        let mut cell_classes = format!("kit-otp-cell {size_class}");
-        if !self.enabled {
-            cell_classes.push_str(" kit-otp-cell-disabled");
-        } else if is_active {
-            cell_classes.push_str(" kit-otp-cell-active");
+        let mut cell_classes = format!("otp-input-cell kit-otp-cell {size_class}");
+        if self.enabled {
+            cell_classes.push_str(" center-face");
+            if is_active {
+                cell_classes.push_str(" otp-input-cell-active kit-otp-cell-active");
+            }
+        } else {
+            cell_classes.push_str(" otp-input-cell-disabled kit-otp-cell-disabled");
         }
 
         let cell_id = format!("{}-cell-{cell_index}", self.name);
@@ -1610,16 +1651,19 @@ impl OtpInput {
             "Stack",
             vec![
                 ("align".into(), "center".into()),
-                ("class".into(), "kit-otp-cell-face".into()),
+                (
+                    "class".into(),
+                    "otp-input-cell-face kit-otp-cell-face".into(),
+                ),
             ],
             false,
         );
         if let Some(ch) = digit {
             if self.masked {
                 let mask_class = if self.enabled {
-                    "icon-tint kit-otp-mask-icon"
+                    "icon-tint otp-input-mask-icon kit-otp-mask-icon"
                 } else {
-                    "icon-tint kit-otp-mask-icon kit-otp-mask-disabled"
+                    "icon-tint otp-input-mask-icon kit-otp-mask-icon kit-otp-mask-disabled"
                 };
                 let mut mask = Icon::new(format!("{cell_id}-mask"), "Masked digit")
                     .with_utility_classes(mask_class)
@@ -1630,9 +1674,11 @@ impl OtpInput {
                 content.children.push(mask);
             } else {
                 let digit_class = if self.enabled {
-                    format!("kit-otp-digit {size_class}-text")
+                    format!("otp-input-digit kit-otp-digit {size_class}-text")
                 } else {
-                    format!("kit-otp-digit kit-otp-digit-disabled {size_class}-text")
+                    format!(
+                        "otp-input-digit kit-otp-digit kit-otp-digit-disabled {size_class}-text"
+                    )
                 };
                 let mut text_node = Html::view_element(
                     "Text",
@@ -1653,7 +1699,7 @@ impl OtpInput {
                 "Stack",
                 vec![
                     ("id".into(), format!("{cell_id}-caret").into()),
-                    ("class".into(), "kit-otp-caret".into()),
+                    ("class".into(), "otp-input-caret kit-otp-caret".into()),
                 ],
                 false,
             ));

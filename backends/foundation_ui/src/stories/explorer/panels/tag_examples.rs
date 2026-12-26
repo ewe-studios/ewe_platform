@@ -1,9 +1,13 @@
 //! Compare a single set of labels across fill, shape and size choices.
 use super::super::examples::section;
-use super::{b, Html, Tag, TagShape, TagStyle, TagVariant};
-use crate::components::visuals::TagSize;
+use super::{sample_actions, Html, Tag, TagShape, TagStyle, TagVariant, Visuals};
+use crate::components::{
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+    visuals::TagSize,
+    Button,
+};
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Size {
     XSmall,
     Small,
@@ -13,6 +17,8 @@ pub(super) enum Size {
 }
 
 impl Size {
+    const ALL: [Self; 4] = [Self::XSmall, Self::Small, Self::Medium, Self::Large];
+
     pub(super) fn change(&mut self, command: &str) -> bool {
         *self = match command {
             "size-xsmall" => Self::XSmall,
@@ -22,6 +28,24 @@ impl Size {
             _ => return false,
         };
         true
+    }
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::XSmall => "XSmall",
+            Self::Small => "Small",
+            Self::Medium => "Medium",
+            Self::Large => "Large",
+        }
+    }
+
+    const fn command(self) -> &'static str {
+        match self {
+            Self::XSmall => "size-xsmall",
+            Self::Small => "size-small",
+            Self::Medium => "size-medium",
+            Self::Large => "size-large",
+        }
     }
 
     fn class(self) -> &'static str {
@@ -82,9 +106,8 @@ fn row(name: &str, size: Size) -> Html {
             .with_appearance(style, shape)
             .with_size(size.tag_size())
             .with_utility_classes(format!(
-                "{} {edges} example-{palette}-{key} {}-{key}",
+                "kit-tag-chip {} {edges} example-{palette}-{key}",
                 size.class(),
-                size.class()
             ))
             .render()
     })
@@ -101,7 +124,10 @@ fn colors(size: Size) -> Html {
         let key = label.to_ascii_lowercase();
         Tag::new(format!("tag-color-{key}"), label, TagVariant::Primary)
             .with_size(size.tag_size())
-            .with_utility_classes(format!("{} example-soft example-color-{key}", size.class()))
+            .with_utility_classes(format!(
+                "kit-tag-chip {} example-soft example-color-{key}",
+                size.class()
+            ))
             .render()
     })
     .to_vec();
@@ -109,30 +135,49 @@ fn colors(size: Size) -> Html {
 }
 
 pub(super) fn render<const SERVER: bool>(size: Size, menu: bool) -> Html {
-    let caption = format!("Size: {size:?}");
-    let button =
-        super::sample_actions::with_class(b::<SERVER>("Tag", "size", caption), "kit-size-choice");
-    let sizes = menu.then(|| {
-        let choices = ["XSmall", "Small", "Medium", "Large"]
-            .map(|label| {
-                b::<SERVER>(
-                    "Tag",
-                    &format!("size-{}", label.to_ascii_lowercase()),
-                    label,
-                )
-            })
-            .to_vec();
-        foundation_ui_runtime::html! {<Stack>{choices}</Stack>}
-    });
+    let mut trigger = Button::new(
+        sample_actions::name("Tag", "size"),
+        format!("Size: {}", size.label()),
+        sample_actions::action::<SERVER, Visuals>(),
+    )
+    .with_value(sample_actions::value("Tag", "size"))
+    .with_utility_classes("kit-alert-trigger");
+    if SERVER {
+        trigger = trigger.with_action_state();
+    }
+    let choices = Size::ALL
+        .into_iter()
+        .map(|choice| {
+            let command = choice.command();
+            let mut item = MenuCommand::new(
+                sample_actions::name("Tag", command),
+                choice.label(),
+                sample_actions::action::<SERVER, Visuals>(),
+                sample_actions::value("Tag", command),
+            )
+            .with_checked(choice == size)
+            .with_utility_classes("kit-alert-choice");
+            if SERVER {
+                item = item.with_action_state();
+            }
+            MenuEntry::Command(item)
+        })
+        .collect();
+    let size_menu = Menu::new("tag-size-menu", "Size", trigger, choices)
+        .with_popup_id("tag-size-choices")
+        .with_popup_anchor("tag-size")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(menu);
     let filled = section("tag-filled", "Default", "", row("filled", size));
     let outline = section("tag-outline", "Outline", "", row("outline", size));
     let rounded = section("tag-rounded", "Rounded", "", row("rounded", size));
     let square = section("tag-square", "Square", "", row("square", size));
     let palette = section("tag-colors", "Colors", "", colors(size));
     foundation_ui_runtime::html! {
-        <Stack spacing="8" class="example-block">
-            <Stack class="example-toolbar" axis="horizontal"><Stack>{button}{sizes}</Stack></Stack>
-            <Stack class="kit-rows">{filled}{outline}{rounded}{square}{palette}</Stack>
+        <Stack spacing="16" class="example-block">
+            <Stack class="example-toolbar" axis="horizontal">{size_menu}</Stack>
+            <Stack class="kit-tag-rows">{filled}{outline}{rounded}{square}{palette}</Stack>
         </Stack>
     }
 }

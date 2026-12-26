@@ -1,18 +1,18 @@
 //! Render desktop text fields and their blinking caret with composable helpers.
 
 use foundation_ui::shared::{
-    input_format::{InputFormat, InputPurpose, CLEAR_ON_ESCAPE, READ_ONLY},
-    phone_mask::{PhoneMask, PHONE_MASK_CLASS, SELECTABLE_INPUT_CLASS},
+    input_format::{CLEAR_ON_ESCAPE, InputFormat, InputPurpose, READ_ONLY},
+    phone_mask::{PHONE_MASK_CLASS, PhoneMask, SELECTABLE_INPUT_CLASS},
 };
 use foundation_ui_wire::NodeKind;
 use gpui::{
-    div, point, px, size, AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement,
-    Rgba, Role, Stateful, StatefulInteractiveElement, Styled,
+    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Rgba, Role, Stateful,
+    StatefulInteractiveElement, Styled, div, point, px, size,
 };
 
 use super::{
-    code_editor, editor_input, find_node_id, form_input, named_keys,
-    render_context::RenderScope, style, tabs_focus, DesktopNode, Surface,
+    DesktopNode, Surface, code_editor, editor_input, find_node_id, form_input, named_keys,
+    render_context::RenderScope, style, tabs_focus,
 };
 use crate::desktop::keyboard::has_class;
 
@@ -43,6 +43,8 @@ pub(super) fn render(
                 .flatten()
         });
     let source_buffer = editor_name.is_some() && has_class(node, "editor-code-surface");
+    let is_single_line = node.kind() != NodeKind::TEXTAREA;
+    let no_wrap = !is_single_line && has_class(node, "textarea-no-wrap");
     let (shown, text_layout) = build_text_element(
         node,
         &shown,
@@ -56,12 +58,20 @@ pub(super) fn render(
     );
     let has_search_icon = node.kind() == NodeKind::SEARCH_INPUT
         && (has_class(node, "input-search-icon")
-            || style::value(node, &surface.utilities, "search-icon", viewport.dark)
-                == Some("true"));
+            || style::flag(
+                node,
+                &surface.utilities,
+                foundation_theme::compiled::KnownProp::SearchIcon,
+                viewport.dark,
+            ));
     let search_icon = has_search_icon.then(|| {
-        let color = style::value(node, &surface.utilities, "placeholder-color", viewport.dark)
-            .and_then(|color| Rgba::try_from(color).ok())
-            .unwrap_or_else(|| gpui::rgb(0x006e_7c94));
+        let color = style::color(
+            node,
+            &surface.utilities,
+            foundation_theme::compiled::KnownProp::PlaceholderColor,
+            viewport.dark,
+        )
+        .unwrap_or_else(|| gpui::rgb(0x006e_7c94));
         render_search_icon(color)
     });
     let text_content = if source_buffer {
@@ -75,8 +85,15 @@ pub(super) fn render(
             text_layout.as_ref(),
             cx,
         );
-        let container = if has_search_icon {
-            div().relative().flex_1().min_w_0()
+        let container = if is_single_line {
+            div()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+        } else if no_wrap {
+            div().relative().min_w_full().whitespace_nowrap()
         } else {
             div().relative().w_full().min_w_0()
         };
@@ -91,15 +108,14 @@ pub(super) fn render(
         masked,
         &accessible_value,
         source_buffer,
-        has_search_icon,
+        no_wrap,
         search_icon,
         text_content,
     );
     if !node.is_enabled() {
         return field.opacity(0.6).into_any_element();
     }
-    bind_field_interactions(field, node, surface, editor_name, source_buffer, cx)
-        .into_any_element()
+    bind_field_interactions(field, node, surface, editor_name, source_buffer, cx).into_any_element()
 }
 
 fn formatted_value(node: &DesktopNode, surface: &Surface) -> String {
@@ -180,10 +196,12 @@ fn apply_field_chrome(
     masked: bool,
     accessible_value: &str,
     source_buffer: bool,
-    has_search_icon: bool,
+    no_wrap: bool,
     search_icon: Option<AnyElement>,
     text_content: AnyElement,
 ) -> Stateful<Div> {
+    let has_search_icon = search_icon.is_some();
+    let is_single_line = node.kind() != NodeKind::TEXTAREA;
     let mut field = style::apply(
         view.px_3()
             .py_2()
@@ -212,15 +230,26 @@ fn apply_field_chrome(
     .child(text_content);
     if source_buffer {
         field = field.overflow_y_scroll().restrict_scroll_to_axis();
+    } else if no_wrap {
+        field = field
+            .whitespace_nowrap()
+            .overflow_x_scroll()
+            .restrict_scroll_to_axis();
     }
-    if has_search_icon {
-        field = field.flex().items_center().gap_3();
+    // Single-line inputs center placeholder and value text vertically to match web inputs and gpui-kit.
+    if is_single_line {
+        field = field.flex().items_center();
+        if has_search_icon {
+            field = field.gap_3();
+        }
     }
     if accessible_value.is_empty() {
-        if let Some(color) =
-            style::value(node, &surface.utilities, "placeholder-color", viewport.dark)
-                .and_then(|color| Rgba::try_from(color).ok())
-        {
+        if let Some(color) = style::color(
+            node,
+            &surface.utilities,
+            foundation_theme::compiled::KnownProp::PlaceholderColor,
+            viewport.dark,
+        ) {
             field = field.text_color(color);
         }
     }
@@ -546,9 +575,7 @@ fn input_caret(
     layout: Option<&gpui::TextLayout>,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
-    if !node.is_enabled()
-        || node.otp_length().is_some()
-        || has_class(node, "kit-otp-hidden-input")
+    if !node.is_enabled() || node.otp_length().is_some() || has_class(node, "kit-otp-hidden-input")
     {
         return None;
     }
@@ -618,16 +645,27 @@ fn input_caret(
 }
 
 fn caret_color(node: &DesktopNode, surface: &Surface, dark: bool) -> Rgba {
-    style::value(node, &surface.utilities, "caret-color", dark)
-        .or_else(|| style::value(node, &surface.utilities, "color", dark))
-        .and_then(|ink| Rgba::try_from(ink).ok())
-        .unwrap_or_else(|| {
-            if dark {
-                gpui::rgb(0x00fa_fafa)
-            } else {
-                gpui::rgb(0x000a_0a0a)
-            }
-        })
+    style::color(
+        node,
+        &surface.utilities,
+        foundation_theme::compiled::KnownProp::CaretColor,
+        dark,
+    )
+    .or_else(|| {
+        style::color(
+            node,
+            &surface.utilities,
+            foundation_theme::compiled::KnownProp::Color,
+            dark,
+        )
+    })
+    .unwrap_or_else(|| {
+        if dark {
+            gpui::rgb(0x00fa_fafa)
+        } else {
+            gpui::rgb(0x000a_0a0a)
+        }
+    })
 }
 
 fn caret_offset(node: &DesktopNode, surface: &Surface, text: &str) -> Option<usize> {
@@ -639,7 +677,10 @@ fn caret_offset(node: &DesktopNode, surface: &Surface, text: &str) -> Option<usi
             .map(String::as_str)
             .or_else(|| node.value())
             .unwrap_or_default();
-        if draft.and_then(|draft| draft.visible_selection(raw)).is_some() {
+        if draft
+            .and_then(|draft| draft.visible_selection(raw))
+            .is_some()
+        {
             return None;
         }
         let raw_caret = draft

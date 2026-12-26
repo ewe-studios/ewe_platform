@@ -20,6 +20,14 @@ use super::{
     Button, TextInput,
 };
 
+/// Default alpha mask for opaque drawing marks tinted by `drawing-color`.
+const OPAQUE_ALPHA_MASK: u32 = 0xFF;
+
+/// Default alpha mask for liquid waveform fill tinted by `drawing-color`.
+const LIQUID_ALPHA_MASK: u32 = 0xAA;
+
+/// Bar amplitude weights matching the GPUI Kit speech indicator curve.
+const INDICATOR_WEIGHTS: [f32; 4] = [0.65, 1.0, 0.85, 0.55];
 /// Default microphone asset path bundled in explorer media.
 pub const SPEECH_MIC_ICON: &str = "/explorer-media/mic.svg";
 
@@ -108,6 +116,7 @@ pub enum SpeechWaveformKind {
 pub struct SpeechWaveform {
     name: Cow<'static, str>,
     kind: SpeechWaveformKind,
+    color: Option<u32>,
     utility_classes: Option<Cow<'static, str>>,
 }
 
@@ -118,8 +127,16 @@ impl SpeechWaveform {
         Self {
             name: name.into(),
             kind,
+            color: None,
             utility_classes: None,
         }
+    }
+
+    /// Set an explicit RGBA color instead of using the theme `drawing-color` token.
+    #[must_use]
+    pub const fn with_color(mut self, rgba: u32) -> Self {
+        self.color = Some(rgba);
+        self
     }
 
     /// Apply caller-owned utility classes to the waveform container.
@@ -140,6 +157,7 @@ impl SpeechWaveform {
         match self.kind {
             SpeechWaveformKind::Compact => {
                 let bars = 8usize;
+                let color = self.color.unwrap_or(OPAQUE_ALPHA_MASK);
                 for index in 0..bars {
                     let level = level_at(levels, index, bars);
                     let height = (level * 0.85).clamp(0.2, 0.95);
@@ -152,12 +170,13 @@ impl SpeechWaveform {
                         top,
                         right,
                         top + height,
-                        0x1717_17FF,
+                        color,
                     ));
                 }
             }
             SpeechWaveformKind::Liquid => {
                 let cols = 20usize;
+                let color = self.color.unwrap_or(LIQUID_ALPHA_MASK);
                 let mut commands = Vec::with_capacity(cols * 2 + 4);
                 commands.push(DrawingCommand::Move([0.0, 0.5]));
                 for index in 0..=cols {
@@ -176,20 +195,20 @@ impl SpeechWaveform {
                 marks.push(DrawingMark {
                     name: String::from("liquid-wave"),
                     commands,
-                    color: 0x3B82_F6AA,
+                    color,
                     stroke_width: 0.0,
                 });
             }
         }
-        let default_class = match self.kind {
-            SpeechWaveformKind::Compact => "speech-waveform-compact",
-            SpeechWaveformKind::Liquid => "speech-waveform-liquid",
+        let (default_class, width, height) = match self.kind {
+            SpeechWaveformKind::Compact => ("speech-waveform-compact", "48", "12"),
+            SpeechWaveformKind::Liquid => ("speech-waveform-liquid", "100%", "24"),
         };
         let classes = match &self.utility_classes {
             Some(extra) if !extra.is_empty() => format!("{default_class} {extra}"),
             _ => String::from(default_class),
         };
-        let mut drawing = render_drawing(self.name.to_string(), classes, "100%", "24", marks);
+        let mut drawing = render_drawing(self.name.to_string(), classes, width, height, marks);
         drawing
             .attributes
             .push(("a11y_label".into(), "Audio waveform".into()));
@@ -255,6 +274,7 @@ pub struct SpeechIndicator {
     name: Cow<'static, str>,
     mic_icon: Cow<'static, str>,
     stop_icon: Cow<'static, str>,
+    color: Option<u32>,
 }
 
 impl SpeechIndicator {
@@ -265,13 +285,21 @@ impl SpeechIndicator {
             name: name.into(),
             mic_icon: Cow::Borrowed(SPEECH_MIC_ICON),
             stop_icon: Cow::Borrowed(SPEECH_STOP_ICON),
+            color: None,
         }
+    }
+
+    /// Set an explicit RGBA color for active level bars instead of `drawing-color`.
+    #[must_use]
+    pub const fn with_color(mut self, rgba: u32) -> Self {
+        self.color = Some(rgba);
+        self
     }
 
     /// Render the indicator for the supplied capture phase and audio levels.
     #[expect(
         clippy::cast_precision_loss,
-        reason = "Indicator bar count is three and fits within f32"
+        reason = "Indicator bar count is four and fits within f32"
     )]
     #[must_use]
     pub fn render(&self, phase: SpeechPhase, levels: &[f32], enabled: bool) -> Html {
@@ -285,19 +313,21 @@ impl SpeechIndicator {
                 Button::icon_asset(format!("{}-mic", self.name), self.mic_icon.clone(), 16, class)
             }
             SpeechPhase::Listening => {
-                let mut bars = Vec::with_capacity(3);
-                for index in 0..3 {
-                    let level = level_at(levels, index, 3);
-                    let height = (level * 0.8).clamp(0.25, 0.9);
+                let bars_count = INDICATOR_WEIGHTS.len();
+                let mut bars = Vec::with_capacity(bars_count);
+                let color = self.color.unwrap_or(OPAQUE_ALPHA_MASK);
+                for (index, weight) in INDICATOR_WEIGHTS.into_iter().enumerate() {
+                    let level = level_at(levels, index, bars_count);
+                    let height = (level * weight * 0.85).clamp(0.22, 0.92);
                     let top = (1.0 - height) * 0.5;
-                    let left = 0.14 + (index as f32) * 0.28;
+                    let left = 0.08 + (index as f32) * 0.225;
                     bars.push(rect_mark(
                         format!("ind-{index}"),
                         left,
                         top,
-                        left + 0.16,
+                        left + 0.125,
                         top + height,
-                        0x1717_17FF,
+                        color,
                     ));
                 }
                 let active = render_drawing(
@@ -326,7 +356,7 @@ impl SpeechIndicator {
             }
             SpeechPhase::Stopping => Spinner::new(format!("{}-spinner", self.name), "Stopping")
                 .with_size(SpinnerSize::XSmall)
-                .with_color_class("kit-spinner-fg")
+                .with_color_class("speech-spinner")
                 .render(),
         }
     }

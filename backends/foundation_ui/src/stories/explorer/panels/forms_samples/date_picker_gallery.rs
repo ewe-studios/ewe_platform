@@ -376,7 +376,7 @@ impl Gallery {
             action::<SERVER>(),
         )
         .with_value("date-picker-size")
-        .with_utility_classes("kit-alert-trigger");
+        .with_utility_classes("dp-size-trigger");
         if SERVER {
             size_trigger = size_trigger.with_action_state();
         }
@@ -653,7 +653,7 @@ fn section(id: &str, heading: &str, description: &str, content: Html) -> Html {
     let heading = heading.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack class="kit-section" spacing="0">
+        <Stack class="kit-combo-section" spacing="0">
             <Text id={heading_id} class="kit-combo-heading">{heading}</Text>
             <Text id={desc_id} class="kit-combo-description">{description}</Text>
             <Stack id={frame_id} class="kit-dp-frame" align="center" spacing="0">

@@ -12,7 +12,7 @@ async fn signed_diff_preserves_independent_sessions_and_options() {
     first.tap("diff-next").await;
     assert_eq!(
         named(&first.view, "diff-line-1")["props"]["UTILITY_CLASSES"],
-        "diff-line diff-removed diff-current"
+        "diff-line diff-removed diff-current editor-diff-code"
     );
     first.tap("diff-review-resolve").await;
     assert_eq!(

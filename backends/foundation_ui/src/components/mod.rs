@@ -8,7 +8,7 @@ mod checkbox;
 pub use checkbox::{Checkbox, CheckboxSize};
 
 mod button;
-pub use button::{Button, CancelButton};
+pub use button::{Button, CancelButton, SubmitButton};
 
 mod carousel;
 pub use carousel::{Carousel, CarouselAxis};
@@ -17,7 +17,7 @@ mod text_input;
 pub use text_input::{TextInput, TextInputSize};
 
 mod tab;
-pub use tab::Tab;
+pub use tab::{SegmentedControl, Tab, TabBar};
 
 mod dialog;
 mod picture;
@@ -34,7 +34,9 @@ pub mod kbd;
 pub use kbd::{Kbd, KbdStyle};
 pub mod language;
 pub mod menus;
+pub use menus::{InBuiltDropdown, NativeDropdown};
 pub mod navigation;
+pub use navigation::NavigationTitle;
 pub mod visuals;
 
 mod forms;
@@ -58,7 +60,7 @@ pub use toolbar::{
 pub mod collections;
 pub mod messages;
 pub mod overlays;
-pub use overlays::SheetTitle;
+pub use overlays::{Panel, ProgressRing, SheetTitle, ShimmerVariant};
 
 pub mod fields;
 pub use fields::{
@@ -71,7 +73,9 @@ mod slider;
 pub use slider::{RangeSlider, Slider};
 
 pub mod pickers;
-pub use pickers::{ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker};
+pub use pickers::{
+    ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, DropdownMode, PickerPresentation,
+};
 
 mod speech;
 pub use speech::{

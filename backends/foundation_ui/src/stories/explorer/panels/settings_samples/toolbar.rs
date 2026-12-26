@@ -1,6 +1,7 @@
 //! Showcase `foundation_ui` `Toolbar` and `ToolbarGroup` with the two-row Kit example data.
 
 use crate::components::{
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
     Button, Toolbar, ToolbarButton, ToolbarCombobox, ToolbarComboboxState, ToolbarGroup,
     ToolbarOption, ToolbarSearch, ToolbarSelect, ToolbarSelectState, ToolbarSize, ToolbarToggle,
     ToolbarToggleGroupState,
@@ -136,45 +137,53 @@ impl Gallery {
         let label = format!("Size: {}", self.size.label());
         let trigger = size_menu_button::<SERVER>("toolbar-size", &label)
             .with_selected(self.size_menu_open)
-            .with_utility_classes("accordion-tool button-tool center-face menu-trigger selected-face")
-            .render(true);
-        let menu = self.size_menu_open.then(|| {
-            let mut items: Vec<Html> = SIZES
-                .iter()
-                .map(|&(scale, id)| {
-                    size_menu_button::<SERVER>(id, scale.label())
-                        .with_selected(self.size == scale)
-                        .with_utility_classes(
-                            "menu-item accordion-option avatar-choice selected-face",
-                        )
-                        .render(true)
-                })
-                .collect();
-            items.push(Html::view_element(
-                "Stack",
-                vec![
-                    ("id".into(), "toolbar-size-divider".into()),
-                    ("class".into(), "accordion-divider".into()),
-                ],
-                false,
-            ));
-            items.push(
-                size_menu_button::<SERVER>("toolbar-option-disabled", "Disabled")
-                    .with_selected(self.disabled)
-                    .with_utility_classes("menu-item accordion-option avatar-choice selected-face")
-                    .render(true),
+            .with_utility_classes(
+                "accordion-tool button-tool center-face menu-trigger selected-face toolbar-size-trigger",
             );
-            foundation_ui_runtime::html! {
-                <Stack
-                    id="toolbar-size-menu"
-                    class="menu-entries button-demo-menu popup-anchor-toolbar-size popup-top-right popup-dropdown popup-gap-4"
-                    spacing="0"
-                >{items}</Stack>
-            }
-        });
-        foundation_ui_runtime::html! {
-            <Stack class="menu" spacing="0">{trigger}{menu}</Stack>
+        let mut entries: Vec<MenuEntry> = SIZES
+            .iter()
+            .map(|&(scale, id)| {
+                let mut cmd = MenuCommand::radio(
+                    id,
+                    scale.label(),
+                    change_action::<SERVER>(),
+                    id,
+                    self.size == scale,
+                )
+                .with_utility_classes(
+                    "accordion-option avatar-choice selected-face toolbar-menu-option",
+                );
+                if SERVER {
+                    cmd = cmd.with_action_state();
+                }
+                MenuEntry::Command(cmd)
+            })
+            .collect();
+        entries.push(MenuEntry::Separator);
+        let mut disabled_cmd = MenuCommand::checkbox(
+            "toolbar-option-disabled",
+            "Disabled",
+            change_action::<SERVER>(),
+            "toolbar-option-disabled",
+            self.disabled,
+        )
+        .with_utility_classes("accordion-option avatar-choice selected-face toolbar-menu-option");
+        if SERVER {
+            disabled_cmd = disabled_cmd.with_action_state();
         }
+        entries.push(MenuEntry::Command(disabled_cmd));
+
+        let mut rendered = Menu::new("toolbar-size-wrap", label, trigger, entries)
+            .with_container_spacing("0")
+            .with_separator_prefix("toolbar-size-divider")
+            .with_popup_id("toolbar-size-menu")
+            .with_popup_anchor("toolbar-size")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_popup_classes("button-demo-menu toolbar-menu")
+            .with_popup_spacing("0")
+            .render(self.size_menu_open);
+        rename_id(&mut rendered, "toolbar-size-divider-0", "toolbar-size-divider");
+        rendered
     }
 
     fn render_default_bar<const SERVER: bool>(&self) -> Html {
@@ -519,4 +528,18 @@ pub(super) fn change<const SERVER: bool, T>(
     }
 
     change_pickers::<SERVER, _>(ctx, document, site, event)
+}
+
+fn rename_id(node: &mut Html, from: &str, to: &'static str) {
+    if let Some((_, value)) = node
+        .attributes
+        .iter_mut()
+        .find(|(attr, value)| attr.name() == Some("id") && value.as_ref() == from)
+    {
+        *value = to.into();
+        return;
+    }
+    for child in &mut node.children {
+        rename_id(child, from, to);
+    }
 }

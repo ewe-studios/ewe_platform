@@ -12,6 +12,14 @@ description = "Shared user interface component rules and platform adapters."
 [features]
 default = []
 components = ["dep:foundation_ui_traits"]
+font = [
+  "dep:foundation_ui_wire",
+  "dep:skrifa",
+  "dep:unicode-properties",
+  "dep:unicode-segmentation",
+]
+woff = ["font", "dep:wuff"]
+woff-gate = ["font"]
 stories = [
   "components",
   "dep:chrono",
@@ -21,6 +29,7 @@ stories = [
   "dep:foundation_i18n",
   "dep:foundation_macros",
   "dep:foundation_nostd",
+  "dep:foundation_theme",
   "dep:foundation_ui_runtime",
   "dep:foundation_ui_wire",
   "foundation_ui_wire/std",
@@ -70,6 +79,7 @@ foundation_errstacks = { workspace = true, optional = true }
 foundation_i18n = { workspace = true, features = ["context"], optional = true }
 foundation_macros = { workspace = true, optional = true }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10", optional = true }
+foundation_theme = { workspace = true, optional = true }
 # The browser adapter uses the single-threaded signal runtime without the standard library.
 foundation_signals = { path = "../foundation_signals", version = "0.0.8", default-features = false, features = ["single_threaded"], optional = true }
 foundation_ui_runtime = { workspace = true, optional = true }
@@ -78,6 +88,10 @@ foundation_ui_wire = { path = "../foundation_ui_wire", version = "0.0.8", defaul
 foundation_wasm_ui = { path = "../foundation_wasm_ui", version = "0.1.14", default-features = false, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+skrifa = { workspace = true, optional = true }
+unicode-properties = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true, optional = true }
+wuff = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 foundation_browser = { workspace = true, optional = true }
@@ -101,16 +115,27 @@ ewe_mobile_ios = { workspace = true, optional = true }
 
 [build-dependencies]
 foundation_i18n_build.workspace = true
+foundation_theme_build.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
+criterion = { workspace = true }
 foundation_core.workspace = true
 serial_test.workspace = true
 toml.workspace = true
 tracing.workspace = true
 tracing-test.workspace = true
+
+[[bench]]
+name = "shared_rules"
+harness = false
+
+[[bench]]
+name = "font_pipeline"
+harness = false
+required-features = ["font"]
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 foundation_context.workspace = true

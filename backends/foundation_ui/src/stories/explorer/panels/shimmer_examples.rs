@@ -1,6 +1,6 @@
 //! Render the ten Shimmer gallery sections matching the Kit reference.
 
-use super::{sample_actions, Html, Samples, Site};
+use super::{Html, Samples, Site, sample_actions};
 use crate::components::{
     overlays::{Shimmer, ShimmerColor, ShimmerDirection, ShimmerSpread, ShimmerStyle},
     visuals::{Marker, MarkerAlignment, MarkerVariant},
@@ -49,12 +49,12 @@ impl Examples {
             .with_spread(ShimmerSpread::Relative(0.42));
 
         if matches!(site, Site::Preview) {
-            let thinking = self.running_label(
-                "shimmer-default-0",
-                "Thinking…",
-                ShimmerStyle::new(),
-                "kit-shimmer-row",
-            );
+            // Keep preview cards static so offscreen cards do not drive redraws.
+            let thinking = Shimmer::new("shimmer-default-0", "Thinking…")
+                .with_style(ShimmerStyle::new())
+                .with_running(false)
+                .with_utility_classes("kit-shimmer-row static-preview")
+                .render();
             return foundation_ui_runtime::html! { <Stack spacing="8">{thinking}</Stack> };
         }
 
@@ -65,7 +65,7 @@ impl Examples {
         let [marker_sec, attachment_sec] = self.render_embedded_sections(shared);
 
         foundation_ui_runtime::html! {
-            <Stack class="kit-shimmer-page" spacing="16">
+            <Stack class="kit-shimmer-page" spacing="40">
                 {default_sec}
                 {color_sec}
                 {duration_sec}
@@ -122,7 +122,7 @@ impl Examples {
                     "shimmer-color-2",
                     "Success highlight",
                     ShimmerStyle::new().with_color(ShimmerColor::Success),
-                    "kit-shimmer-row kit-shimmer-success",
+                    "kit-shimmer-row",
                 ),
             ]),
         );
@@ -354,10 +354,10 @@ fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
     let title = title.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack class="kit-section">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame" align="center">
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading} class="kit-combo-heading">{title}</Text>
+            <Text id={caption} class="kit-combo-description">{description}</Text>
+            <Stack id={frame} class="kit-combo-frame" align="center">
                 <Stack class="kit-shimmer-column" align="center">
                     {body}
                 </Stack>

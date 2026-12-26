@@ -29,7 +29,20 @@ use core::num::NonZeroU32;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{visuals::Icon, Button, Radio};
+use super::{visuals::Icon, Button, Radio, TextInput};
+
+/// Presentation mode for a dropdown or picker control.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PickerPresentation {
+    /// Render the custom built-in popup surface.
+    #[default]
+    BuiltIn,
+    /// Mark the control for native operating system picker or menu binding.
+    Native,
+}
+
+/// Alias for [`PickerPresentation`] used by dropdown controls.
+pub type DropdownMode = PickerPresentation;
 
 pub(super) fn named_text(
     id: impl Into<HtmlText>,
@@ -324,16 +337,11 @@ impl ChoicePicker {
         if !open {
             return control;
         }
-        control.children.push(Html::view_element(
-            "SearchInput",
-            vec![
-                ("id".into(), format!("{}-query", self.name).into()),
-                ("a11y_label".into(), self.label.clone()),
-                ("value".into(), HtmlText::from(query.to_owned())),
-                ("ewe:on:change".into(), self.actions.query.clone().into()),
-            ],
-            false,
-        ));
+        control.children.push(
+            TextInput::search(format!("{}-query", self.name), self.label.clone())
+                .with_change(self.actions.query.clone())
+                .render(query.to_owned()),
+        );
         let query = query.to_lowercase();
         let mut matches = self.matching_options(&self.options, &query, selected);
         for group in &self.groups {

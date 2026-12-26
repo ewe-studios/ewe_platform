@@ -5,21 +5,23 @@ use std::num::NonZeroUsize;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
-    action::{ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
 use crate::{
     components::{
+        Button, Dialog, InputGroup, TextInput,
         collections::Empty,
         fields::FOCUS_ON_UPDATE_CLASS,
         overlays::{Notification, NotificationItem, NotificationKind, NotificationPlacement},
-        visuals::{Avatar, AvatarGroup, AvatarSize, Icon},
-        Button, Dialog, InputGroup, TextInput,
+        visuals::{Avatar, AvatarGroup, AvatarSize, DrawingCommand, DrawingMark, Icon},
     },
     stories::explorer::{
         document::{input_error, with_state},
-        panels::{sample_actions, Site},
+        panels::{Site, sample_actions},
     },
 };
 
@@ -259,7 +261,9 @@ impl Gallery {
             Self::render_constrained::<SERVER>(&act),
             Self::render_minimal(),
         ];
-        let dialog = self.dialog.map(|kind| Self::render_dialog::<SERVER>(kind, &act));
+        let dialog = self
+            .dialog
+            .map(|kind| Self::render_dialog::<SERVER>(kind, &act));
         let notice = self
             .refresh_notified
             .then(|| render_refresh_notice::<SERVER>(&act));
@@ -277,11 +281,10 @@ impl Gallery {
 
     fn render_default<const SERVER: bool>(&self, act: &str) -> Html {
         let body = if let Some(project) = self.project {
-            let mut icon = Icon::new("empty-default-project-icon", "")
-                .with_utility_classes("kit-empty-folder-icon")
+            let icon = Icon::new("empty-default-project-icon", "")
+                .with_size(16)
+                .with_utility_classes("icon-tint kit-empty-folder-icon")
                 .render("/explorer-media/folder.svg");
-            icon.attributes.push(("width".into(), "16".into()));
-            icon.attributes.push(("height".into(), "16".into()));
             let reset = action_button::<SERVER>(
                 "empty-reset-example",
                 "Reset example",
@@ -306,14 +309,14 @@ impl Gallery {
                 "/explorer-media/folder.svg",
                 "Folder",
                 "kit-empty-icon-tile",
-                "kit-empty-tile-glyph",
+                "icon-tint kit-empty-tile-glyph",
             );
             let create = action_button::<SERVER>(
                 "empty-create-project",
                 "Create project",
                 act,
                 "create-project",
-                "kit-empty-btn-primary",
+                "kit-empty-btn-outline",
             )
             .render(true);
             let import = action_button::<SERVER>(
@@ -325,7 +328,7 @@ impl Gallery {
             )
             .render(true);
             let actions = foundation_ui_runtime::html! {
-                <Stack id="empty-default-actions" axis="horizontal" align="center" spacing="8" class="kit-empty-actions">
+                <Stack id="empty-default-actions" axis="horizontal" align="center" spacing="8" class="kit-empty-actions kit-empty-default-actions">
                     {create}{import}
                 </Stack>
             };
@@ -340,7 +343,7 @@ impl Gallery {
                 .with_content(actions)
                 .with_extra(learn_more)
                 .with_utility_classes("kit-empty-default-min")
-                .with_header_classes("kit-empty-header")
+                .with_header_classes("kit-empty-header kit-empty-default-header")
                 .with_title_classes("kit-empty-title")
                 .with_description_classes("kit-empty-description")
                 .with_content_classes("kit-empty-content")
@@ -357,14 +360,16 @@ impl Gallery {
     }
 
     fn render_outline<const SERVER: bool>(act: &str) -> Html {
-        let media = Empty::icon_tile(
-            "empty-outline-tile",
-            "empty-outline-icon",
-            "/explorer-media/hard-drive.svg",
-            "Hard drive",
-            "kit-empty-icon-tile",
-            "kit-empty-tile-glyph",
-        );
+        let icon = Icon::new("empty-outline-icon", "")
+            .with_size(16)
+            .with_utility_classes("kit-empty-tile-glyph-inline")
+            .render_inline(hard_drive_marks())
+            .expect("Valid hard drive icon marks");
+        let media = foundation_ui_runtime::html! {
+            <Stack id="empty-outline-tile" align="center" class="kit-empty-icon-tile">
+                {icon}
+            </Stack>
+        };
         let upload = action_button::<SERVER>(
             "empty-upload-files",
             "Upload files…",
@@ -400,13 +405,12 @@ impl Gallery {
             "/explorer-media/bell.svg",
             "Bell",
             "kit-empty-icon-tile kit-empty-tile-white",
-            "kit-empty-tile-glyph",
+            "icon-tint kit-empty-tile-glyph",
         );
-        let mut icon = Icon::new("empty-refresh-icon", "")
-            .with_utility_classes("kit-empty-btn-icon")
+        let icon = Icon::new("empty-refresh-icon", "")
+            .with_size(16)
+            .with_utility_classes("icon-tint kit-empty-btn-icon")
             .render("/explorer-media/rotate-cw.svg");
-        icon.attributes.push(("width".into(), "16".into()));
-        icon.attributes.push(("height".into(), "16".into()));
         let label = foundation_ui_runtime::html! {
             <Text id="empty-refresh-label" class="kit-empty-btn-label">{"Refresh"}</Text>
         };
@@ -417,7 +421,14 @@ impl Gallery {
             "refresh",
             "kit-empty-btn-outline kit-empty-btn-icon-pad",
         )
-        .render_with_icons(Some(icon), Some(label), None, "8", "kit-empty-btn-face", true);
+        .render_with_icons(
+            Some(icon),
+            Some(label),
+            None,
+            "8",
+            "kit-empty-btn-face",
+            true,
+        );
 
         let inner = Empty::new("empty-background", "No notifications")
             .with_media(media)
@@ -494,11 +505,10 @@ impl Gallery {
         .with_utility_classes("avatar-portraits")
         .render(&members);
 
-        let mut plus = Icon::new("empty-invite-members-icon", "")
-            .with_utility_classes("kit-empty-btn-icon")
+        let plus = Icon::new("empty-invite-members-icon", "")
+            .with_size(14)
+            .with_utility_classes("icon-tint kit-empty-btn-icon")
             .render("/explorer-media/plus.svg");
-        plus.attributes.push(("width".into(), "14".into()));
-        plus.attributes.push(("height".into(), "14".into()));
         let label = foundation_ui_runtime::html! {
             <Text id="empty-invite-members-label" class="kit-empty-btn-label">{"Invite members…"}</Text>
         };
@@ -509,7 +519,14 @@ impl Gallery {
             "invite-members",
             "kit-empty-btn-outline kit-empty-btn-small kit-empty-btn-small-icon",
         )
-        .render_with_icons(Some(plus), Some(label), None, "4", "kit-empty-btn-face", true);
+        .render_with_icons(
+            Some(plus),
+            Some(label),
+            None,
+            "4",
+            "kit-empty-btn-face",
+            true,
+        );
 
         let inner = Empty::new("empty-avatar-group", "No team members")
             .with_media(media)
@@ -553,7 +570,11 @@ impl Gallery {
             let clear = Button::new("empty-search-clear", "Clear", act.to_owned())
                 .with_face("×")
                 .with_utility_classes("kit-empty-inline-clear");
-            let clear = if SERVER { clear.with_action_state() } else { clear };
+            let clear = if SERVER {
+                clear.with_action_state()
+            } else {
+                clear
+            };
             group = group.with_clear_action(clear);
         }
         let search_bar = group.render_frame(self.project_query.clone(), true);
@@ -588,11 +609,10 @@ impl Gallery {
             let rows: Vec<Html> = matches
                 .into_iter()
                 .map(|(idx, name)| {
-                    let mut folder = Icon::new(format!("empty-project-row-{idx}-icon"), "")
-                        .with_utility_classes("kit-empty-folder-icon")
+                    let folder = Icon::new(format!("empty-project-row-{idx}-icon"), "")
+                        .with_size(16)
+                        .with_utility_classes("icon-tint kit-empty-folder-icon")
                         .render("/explorer-media/folder.svg");
-                    folder.attributes.push(("width".into(), "16".into()));
-                    folder.attributes.push(("height".into(), "16".into()));
                     foundation_ui_runtime::html! {
                         <Stack id={format!("empty-project-row-{idx}")} axis="horizontal" align="center" spacing="8" class="kit-empty-project-item">
                             {folder}
@@ -646,7 +666,11 @@ impl Gallery {
             let clear = Button::new("empty-page-search-clear", "Clear", act.to_owned())
                 .with_face("×")
                 .with_utility_classes("kit-empty-inline-clear");
-            let clear = if SERVER { clear.with_action_state() } else { clear };
+            let clear = if SERVER {
+                clear.with_action_state()
+            } else {
+                clear
+            };
             group = group.with_clear_action(clear);
         }
         let page_search = group.render_frame(self.page_query.clone(), true);
@@ -688,7 +712,7 @@ impl Gallery {
             "/explorer-media/inbox.svg",
             "Inbox",
             "kit-empty-icon-tile",
-            "kit-empty-tile-glyph",
+            "icon-tint kit-empty-tile-glyph",
         );
         let add = action_button::<SERVER>(
             "empty-add-shared-file",
@@ -767,7 +791,11 @@ impl Gallery {
     }
 
     fn render_legacy_controls<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
-        let empty = Empty::new("empty-message", foundation_i18n::text!(ctx, "No saved files")).render();
+        let empty = Empty::new(
+            "empty-message",
+            foundation_i18n::text!(ctx, "No saved files"),
+        )
+        .render();
         let add = sample_actions::button::<SERVER, Samples>(
             "Empty",
             "add-file",
@@ -795,14 +823,68 @@ impl Gallery {
 
 fn section(id: &str, heading: &str, description: &str, body: Html) -> Html {
     foundation_ui_runtime::html! {
-        <Stack id={format!("{id}-section")} class="kit-section" spacing="0">
-            <Text id={format!("{id}-section-heading")} class="kit-alert-section-title">{heading}</Text>
-            <Text id={format!("{id}-section-description")} class="kit-alert-caption">{description}</Text>
+        <Stack id={format!("{id}-section")} class="kit-empty-section" spacing="0">
+            <Text id={format!("{id}-section-heading")} class="kit-empty-heading">{heading}</Text>
+            <Text id={format!("{id}-section-description")} class="kit-empty-caption">{description}</Text>
             <Stack id={format!("{id}-section-frame")} class="kit-empty-frame" align="center">
                 {body}
             </Stack>
         </Stack>
     }
+}
+
+fn hard_drive_marks() -> Vec<DrawingMark> {
+    let p = |x: f32, y: f32| [x / 24.0, y / 24.0];
+    let stroke_width = 2.0 / 24.0;
+    vec![
+        DrawingMark {
+            name: "hard-drive-body".to_owned(),
+            color: 0x1717_17FF,
+            stroke_width,
+            commands: vec![
+                DrawingCommand::Move(p(2.212, 11.577)),
+                DrawingCommand::Line(p(2.0, 12.473)),
+                DrawingCommand::Line(p(2.0, 18.0)),
+                DrawingCommand::Cubic(p(2.0, 19.105), p(2.895, 20.0), p(4.0, 20.0)),
+                DrawingCommand::Line(p(20.0, 20.0)),
+                DrawingCommand::Cubic(p(21.105, 20.0), p(22.0, 19.105), p(22.0, 18.0)),
+                DrawingCommand::Line(p(22.0, 12.473)),
+                DrawingCommand::Line(p(21.788, 11.577)),
+                DrawingCommand::Line(p(18.55, 5.11)),
+                DrawingCommand::Cubic(p(18.211, 4.431), p(17.519, 4.0), p(16.76, 4.0)),
+                DrawingCommand::Line(p(7.24, 4.0)),
+                DrawingCommand::Cubic(p(6.481, 4.0), p(5.789, 4.431), p(5.45, 5.11)),
+                DrawingCommand::Close,
+            ],
+        },
+        DrawingMark {
+            name: "hard-drive-divider".to_owned(),
+            color: 0x1717_17FF,
+            stroke_width,
+            commands: vec![
+                DrawingCommand::Move(p(21.946, 12.013)),
+                DrawingCommand::Line(p(2.054, 12.013)),
+            ],
+        },
+        DrawingMark {
+            name: "hard-drive-led-left".to_owned(),
+            color: 0x1717_17FF,
+            stroke_width,
+            commands: vec![
+                DrawingCommand::Move(p(6.0, 16.0)),
+                DrawingCommand::Line(p(6.01, 16.0)),
+            ],
+        },
+        DrawingMark {
+            name: "hard-drive-led-right".to_owned(),
+            color: 0x1717_17FF,
+            stroke_width,
+            commands: vec![
+                DrawingCommand::Move(p(10.0, 16.0)),
+                DrawingCommand::Line(p(10.01, 16.0)),
+            ],
+        },
+    ]
 }
 
 fn action_button<const SERVER: bool>(

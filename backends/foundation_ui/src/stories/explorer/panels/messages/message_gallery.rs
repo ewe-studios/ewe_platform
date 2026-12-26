@@ -75,7 +75,7 @@ pub(super) fn render() -> Html {
         ),
     ];
     foundation_ui_runtime::html! {
-        <Stack id="message-gallery" class="example-block" spacing="24">{sections}</Stack>
+        <Stack id="message-gallery" class="example-block" spacing="40">{sections}</Stack>
     }
 }
 
@@ -101,7 +101,7 @@ fn avatar_initials(id: &'static str, person: &'static str, initials: &'static st
     Avatar::new(id, person)
         .with_initials(initials)
         .with_size(AvatarSize::Small)
-        .with_utility_classes(tone)
+        .with_utility_classes(format!("msg-avatar-32 {tone}"))
         .render(None)
 }
 
@@ -193,8 +193,10 @@ fn avatar() -> Vec<Html> {
         .with_alignment(BubbleAlignment::Incoming)
         .with_avatar(
             Avatar::new("msg-avatar-alice-img", "Alice Chen")
+                .with_initials("")
                 .with_size(AvatarSize::Small)
-                .render(Some("/explorer-media/avatar-jason.png".into())),
+                .with_utility_classes("msg-avatar-32 msg-avatar-fallback")
+                .render(None),
         )
         .with_header(foundation_ui_runtime::html! {
             <Text id="msg-avatar-alice-name" class="msg-meta-strong msg-meta-inset msg-meta-offset-start">{"Alice Chen"}</Text>
@@ -248,7 +250,7 @@ fn header_and_footer() -> Vec<Html> {
         .with_avatar(
             Avatar::new("msg-hf-support-avatar", "Support team")
                 .with_size(AvatarSize::Small)
-                .with_utility_classes("msg-avatar-st")
+                .with_utility_classes("msg-avatar-32 msg-avatar-st")
                 .render(None),
         )
         .with_header(header_pair(
@@ -390,7 +392,7 @@ fn attachment() -> Vec<Html> {
         .render(true);
     let file_card = foundation_ui_runtime::html! {
         <Stack id="msg-att-file-card" axis="horizontal" align="center" spacing="10" class="msg-att-file-card">
-            {file_icon}
+            <Stack class="msg-att-file-media" align="center">{file_icon}</Stack>
             <Stack class="msg-att-file-copy" spacing="2">
                 <Text id="msg-att-file-title" class="msg-att-file-title">{"sales-dashboard.pdf"}</Text>
                 <Text id="msg-att-file-meta" class="msg-att-file-meta">{"PDF · 2.4 MB"}</Text>

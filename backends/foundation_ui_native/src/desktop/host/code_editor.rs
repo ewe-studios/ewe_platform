@@ -4,17 +4,17 @@ mod decorations;
 
 use super::{DesktopNode, Surface};
 use gpui::{
-    canvas, fill, size, Bounds, Context, InteractiveElement, MouseButton, MouseDownEvent,
-    MouseMoveEvent,
+    Bounds, Context, InteractiveElement, MouseButton, MouseDownEvent, MouseMoveEvent, canvas, fill,
+    size,
 };
 use std::ops::Range;
 
 use foundation_ui::components::editor::{
-    rust_folds, rust_syntax, Syntax, CODE_EDITOR_CLASS, FOLDED_LINE_CLASS_PREFIX,
+    CODE_EDITOR_CLASS, FOLDED_LINE_CLASS_PREFIX, Syntax, rust_folds, rust_syntax,
 };
 use gpui::{
-    div, px, AnyElement, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, StyledText, UnderlineStyle,
+    AnyElement, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, StyledText, UnderlineStyle, div, px,
 };
 
 pub(super) fn styled_line(text: &str, dark: bool) -> StyledText {
@@ -57,7 +57,7 @@ pub(super) fn buffer(
     let classes = node.classes();
     let name = node.name().expect("The source buffer has a name");
     let draft = surface.editor_drafts.get(name);
-    let caret = draft.and_then(|draft| draft.caret(text)).unwrap_or(0);
+    let caret = draft.and_then(|draft| draft.caret(text));
     let query = draft.and_then(|draft| draft.find.as_ref());
     let id = node.id();
     let rust = classes
@@ -267,19 +267,60 @@ fn line_body(
         }))
 }
 
+/// Paint a vector chevron that points right when folded and down when open.
+pub(super) fn fold_chevron(folded: bool, color: gpui::Rgba) -> AnyElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let cx = bounds.origin.x + bounds.size.width / 2.;
+            let cy = bounds.origin.y + bounds.size.height / 2.;
+            let mut path = gpui::PathBuilder::stroke(px(1.25));
+            if folded {
+                path.move_to(gpui::point(cx - px(1.5), cy - px(3.)));
+                path.line_to(gpui::point(cx + px(1.5), cy));
+                path.line_to(gpui::point(cx - px(1.5), cy + px(3.)));
+            } else {
+                path.move_to(gpui::point(cx - px(3.), cy - px(1.5)));
+                path.line_to(gpui::point(cx, cy + px(1.5)));
+                path.line_to(gpui::point(cx + px(3.), cy - px(1.5)));
+            }
+            match path.build() {
+                Ok(built) => window.paint_path(built, color),
+                Err(error) => tracing::warn!(%error, "Cannot draw fold chevron"),
+            }
+        },
+    )
+    .size(px(12.))
+    .into_any_element()
+}
+
 fn fold_gutter(
     line: usize,
-    mark: &'static str,
+    fold: Option<bool>,
     decorated: bool,
     gutter_color: gpui::Rgba,
     surface: &Surface,
     cx: &Context<Surface>,
 ) -> gpui::Div {
     let mut gutter = div()
+        .flex()
         .flex_none()
+        .items_center()
+        .justify_center()
         .w(px(if decorated { 17. } else { 15. }))
-        .text_color(gutter_color)
-        .child(mark);
+        .h(px(20.));
+    if let Some(folded) = fold {
+        let chevron = fold_chevron(folded, gutter_color);
+        // Show unfolded chevrons only on hover so resting lines match GPUI Kit.
+        gutter = if folded {
+            gutter.child(chevron)
+        } else {
+            gutter
+                .opacity(0.)
+                .hover(|style| style.opacity(1.))
+                .child(chevron)
+        };
+    }
     if let Some((action, event)) =
         super::tabs_focus::find_control(surface.view.root(), &format!("editor-fold-{line}"))
             .and_then(DesktopNode::tap_action)
@@ -300,7 +341,7 @@ struct EditorRows<'a> {
     name: &'a str,
     id: u32,
     selection: Option<&'a Range<usize>>,
-    caret: usize,
+    caret: Option<usize>,
     marks: decorations::Marks<'a>,
     highlights: Vec<(Range<usize>, HighlightStyle)>,
     surface: &'a Surface,
@@ -388,6 +429,7 @@ impl EditorRows<'_> {
             rust,
             ..
         } = *self;
+        let caret_pos = caret.unwrap_or(0);
         let end = start + source.len();
         let gutter_color = gpui::rgb(if dark { 0x0096_9AA4 } else { 0x006C_7079 });
         let row_highlights = row_styles(&self.highlights, selection, start, end);
@@ -396,7 +438,7 @@ impl EditorRows<'_> {
         } else {
             source.to_owned()
         };
-        let active = (start..=end).contains(&caret);
+        let active = (start..=end).contains(&caret_pos);
         let number = div()
             .flex_none()
             .w(px(28.))
@@ -409,12 +451,12 @@ impl EditorRows<'_> {
                 gutter_color
             })
             .child((line + 1).to_string());
-        let mark = if folded {
-            "▸"
+        let fold = if folded {
+            Some(true)
         } else if foldable {
-            "▾"
+            Some(false)
         } else {
-            ""
+            None
         };
         let styled = StyledText::new(shown).with_highlights(row_highlights);
         let press = styled.layout().clone();
@@ -426,11 +468,12 @@ impl EditorRows<'_> {
             .or_default()
             .push((start, end, press.clone()));
         let (tint, overlay) = self.marks.row(start, end, dark, press.clone());
-        let caret_visible = surface
-            .caret_blink
-            .is_visible(id, cx.reduce_motion(), cx.background_executor().now());
-        let has_cursor = active && selection.is_none() && caret_visible;
-        let cursor = cursor_overlay(&press, has_cursor, rust, source, caret, start, dark);
+        let caret_visible =
+            surface
+                .caret_blink
+                .is_visible(id, cx.reduce_motion(), cx.background_executor().now());
+        let has_cursor = active && caret.is_some() && selection.is_none() && caret_visible;
+        let cursor = cursor_overlay(&press, has_cursor, rust, source, caret_pos, start, dark);
         let body = line_body(styled, cursor, name, id, start..end, cx);
         let mut row = div()
             .flex()
@@ -441,9 +484,9 @@ impl EditorRows<'_> {
         if let Some(color) = tint {
             row = row.bg(color);
         } else if active {
-            row = row.bg(gpui::rgb(if dark { 0x0030_3036 } else { 0x00f7_f7f7 }));
+            row = row.bg(gpui::rgb(if dark { 0x0030_3036 } else { 0x00f3_f3f3 }));
         }
-        let gutter = fold_gutter(line, mark, decorated, gutter_color, surface, cx);
+        let gutter = fold_gutter(line, fold, decorated, gutter_color, surface, cx);
         if decorated {
             // Extend the tinted rows through the left padding of the source field.
             row = row

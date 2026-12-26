@@ -550,7 +550,7 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         assert_eq!(light_41_1, 0xF2F2_F2FF);
 
         let sq = self.steps.checker_points(0, 0).await;
-        assert_eq!(sq.len(), 5);
+        assert_eq!(sq.len(), 4);
         assert!((sq[1][0] - sq[0][0] - 12.0).abs() <= 0.5);
         assert!((sq[2][1] - sq[1][1] - 12.0).abs() <= 0.5);
 

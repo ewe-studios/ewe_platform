@@ -139,8 +139,10 @@ fn shards(
         .filter_map(|e| {
             let s = &ws.settings[e.package];
             let runs = s.platform_runs(os)?;
-            (s.test != "off" || is_wasm_group(ws, e.package))
-                .then_some((e, runs.len() + s.desktop_tests.len()))
+            (s.test != "off" || is_wasm_group(ws, e.package)).then_some((
+                e,
+                runs.len() + s.desktop_tests.len() + s.desktop_headless_tests.len(),
+            ))
         })
         .collect();
     items.sort_by_key(|(e, w)| (Reverse(*w), e.package));
@@ -247,6 +249,22 @@ async fn selection(
     };
     Ok((names, why))
 }
+fn selected_packages(
+    ws: &Workspace,
+    entries: &[Linux<'_>],
+    predicate: impl Fn(&crate::Settings) -> bool,
+) -> String {
+    entries
+        .iter()
+        .filter(|entry| {
+            let settings = &ws.settings[entry.package];
+            settings.test != "off" && predicate(settings)
+        })
+        .map(|entry| entry.package)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 async fn plan(ctx: TaskContext, args: Plan) -> TaskResult {
     let ws = Workspace::load(&ctx).await?;
     let env = ctx.require::<CiEnvironment>()?;
@@ -267,15 +285,9 @@ async fn plan(ctx: TaskContext, args: Plan) -> TaskResult {
         .collect();
     let matrix = json!({"include":entries});
     let count = entries.len();
-    let desktop_packages = entries
-        .iter()
-        .filter(|entry| {
-            let settings = &ws.settings[entry.package];
-            settings.test != "off" && !settings.desktop_tests.is_empty()
-        })
-        .map(|entry| entry.package)
-        .collect::<Vec<_>>()
-        .join(" ");
+    let desktop_packages = selected_packages(&ws, &entries, |s| !s.desktop_tests.is_empty());
+    let desktop_headless_packages =
+        selected_packages(&ws, &entries, |s| !s.desktop_headless_tests.is_empty());
     let gates: Vec<String> = names
         .iter()
         .filter(|name| ws.packages[*name].gate.is_some())
@@ -291,8 +303,9 @@ async fn plan(ctx: TaskContext, args: Plan) -> TaskResult {
     if !gates.is_empty() {
         eprintln!("gates: {}", gates.join(", "));
     }
-    let mut output =
-        format!("matrix={matrix}\ncount={count}\ndesktop-packages={desktop_packages}\n");
+    let mut output = format!(
+        "matrix={matrix}\ncount={count}\ndesktop-packages={desktop_packages}\ndesktop-headless-packages={desktop_headless_packages}\n"
+    );
     let mut report = format!("### CI plan\n\n{summary}\n\n");
     for item in &entries {
         writeln!(

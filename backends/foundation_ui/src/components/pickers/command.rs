@@ -12,7 +12,10 @@ use core::fmt::Write as _;
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{fill_spacer, horizontal_row, named_text, picker_button, sized_icon, with_class};
-use crate::components::{Dialog, Kbd};
+use crate::components::{
+    navigation::{Separator, SeparatorAxis},
+    Dialog, Kbd, TextInput,
+};
 
 /// Asset paths for command palette search, loading, check, and empty icons.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -721,11 +724,11 @@ impl CommandPalette {
                 "command-caption",
                 "0",
             ));
-            items.push(Html::view_element(
-                "Stack",
-                vec![("class".into(), "command-rule".into())],
-                false,
-            ));
+            items.push(
+                Separator::new(format!("{base}-header-rule"), SeparatorAxis::Horizontal, false)
+                    .with_utility_classes("command-rule")
+                    .render(None),
+            );
         }
         if self.behavior.has_search {
             items.push(self.render_search(state, in_dialog, active, &keys));
@@ -753,11 +756,11 @@ impl CommandPalette {
                 footer_hint(base, "select", &[("enter", enter)], "Select"),
                 footer_hint(base, "close", &[("escape", escape)], "Close"),
             ]);
-            items.push(Html::view_element(
-                "Stack",
-                vec![("class".into(), "command-rule".into())],
-                false,
-            ));
+            items.push(
+                Separator::new(format!("{base}-footer-rule"), SeparatorAxis::Horizontal, false)
+                    .with_utility_classes("command-rule")
+                    .render(None),
+            );
             items.push(hints);
         }
         items.push(self.render_bindings(state.pending));
@@ -828,18 +831,11 @@ impl CommandPalette {
         let class = format!(
             "kit-combo-search command-query selectable-input {focus} editor-accept-{base}-confirm {keys}"
         );
-        let field = Html::view_element(
-            "SearchInput",
-            vec![
-                ("id".into(), format!("{base}-query").into()),
-                ("class".into(), class.into()),
-                ("a11y_label".into(), self.search_prompt.clone()),
-                ("placeholder".into(), self.search_prompt.clone()),
-                ("value".into(), HtmlText::from(state.query.clone())),
-                ("ewe:on:change".into(), self.action.clone().into()),
-            ],
-            false,
-        );
+        let field = TextInput::search(format!("{base}-query"), self.search_prompt.clone())
+            .with_placeholder(self.search_prompt.clone())
+            .with_utility_classes(class)
+            .with_change(self.action.clone())
+            .render(state.query.clone());
         let search_icon = if state.pending {
             with_class(
                 sized_icon(
@@ -860,11 +856,9 @@ impl CommandPalette {
         };
         let spacing = if in_dialog { "8" } else { "6" };
         let row = horizontal_row(vec![search_icon, field], "command-field", spacing);
-        let rule = Html::view_element(
-            "Stack",
-            vec![("class".into(), "command-rule".into())],
-            false,
-        );
+        let rule = Separator::new(format!("{base}-search-rule"), SeparatorAxis::Horizontal, false)
+            .with_utility_classes("command-rule")
+            .render(None);
         let mut container = Html::view_element(
             "Stack",
             vec![
@@ -898,11 +892,15 @@ impl CommandPalette {
                             || state.query.trim().is_empty())
                     {
                         if previous_group.is_some() {
-                            rendered.push(Html::view_element(
-                                "Stack",
-                                vec![("class".into(), "command-rule command-separator".into())],
-                                false,
-                            ));
+                            rendered.push(
+                                Separator::new(
+                                    format!("{base}-group-sep-{group_index}"),
+                                    SeparatorAxis::Horizontal,
+                                    false,
+                                )
+                                .with_utility_classes("command-rule command-separator")
+                                .render(None),
+                            );
                         }
                         rendered.push(named_text(
                             format!("{base}-group-{group_index}"),

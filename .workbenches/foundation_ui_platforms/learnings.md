@@ -1,5 +1,76 @@
 # Findings
 
+## Wave 10 Native Renderer Fixes and Golden Audit on 26 December 2026 (06:40 +01:00)
+
+- **OpenType `tabular-nums` (`tnum`) via GPUI `FontFeatures` (`style.rs`)**: Passing `FontFeatureTag::expect_valid(*b"tnum")` with value `1` aligns fixed-width numerals across `38-date-picker` (`0.994` Structural Similarity Index Measure (`SSIM`), `1.0%` Pixel Difference Percentage (`DiffPct`)) and `37-calendar` (`2.9%` Light, `3.0%` Dark).
+- **Sub-pixel checkbox offset without row growth (`checkbox.rs`)**: Applying `.top(px(1.))` after `.mt(px((line - side) * 0.5))` aligns the checkbox square with the text baseline without expanding row height.
+- **Horizontal no-wrap clipping in `Textarea` (`text_input.rs`)**: Using `min_w_full()`, `whitespace_nowrap()`, `overflow_x_scroll()`, and `restrict_scroll_to_axis()` on `textarea-no-wrap` stops unwanted wrapping and reduces `29-textarea` from `7.6%` to `6.8%` `DiffPct`.
+- **Post-Wave-10 visual progress (`golden-audit-wave10.md`)**: `48 / 83` Light stories now sit under `3.0%` `DiffPct` with zero strict-pass regressions and zero Dark regressions. `52-accordion` (`6.5%` to `2.3%`), `86-progress` (`3.3%` to `1.9%`), `08-radio` (`2.5%` to `1.7%`), `10-switch` (`5.9%` to `5.0%`), and `59-list` (`5.9%` to `5.2%`) improve alongside `37-calendar`.
+
+## Wave 9 Closed-Loop Visual Polish and Renderer Limits on 26 December 2026 (06:18 +01:00)
+
+- **Closed-loop visual polish gains**: Closed-loop iteration improves `14-pagination` (`1.2%` to `1.0%`) and `17-command` (`1.2%` to `1.1%`, `0.994` Structural Similarity Index Measure (`SSIM`)). It also improves `47-label` (`0.989` to `0.992` `SSIM`), `82-message` Dark (`1.4%` to `1.3%`, `0.995` `SSIM`), and `15-select`. All `9` checked passing captures stay passing with zero regressions.
+- **Native renderer anti-aliasing and font limits**: Stories between `1.0%` and `1.3%` Pixel Difference Percentage (`DiffPct`) (`0.992` to `0.997` `SSIM`) hit five renderer limits. Those limits block the final `0.1%` to `0.3%` difference. CoreText and Joint Photographic Experts Group (`JPEG`) compression create a sub-pixel Anti-Aliasing (`AA`) floor across glyph edges. The renderer also lacks OpenType `tabular-nums` feature support for fixed-width numerals.
+- **Checkbox, vector, and image resampling limits**: `07-checkbox` shows a `1`-pixel (`1px`) vertical baseline offset in the native renderer. Scalable Vector Graphics (`SVG`) rasterization for `sdk.svg` diverges slightly from the golden output. Avatar downscale resampling also adds small edge differences against the reference image.
+
+## Wave 8 Visual Parity, Explorer Integration Fixes, and Golden Audit on 26 December 2026 (05:40 +01:00)
+
+- **Closed-loop heatmap iteration (`EWE_VISUAL_FILTER`)**: Single-pass blind theme edits stall around `1.0%` to `2.0%` Pixel Difference Percentage (`DiffPct`). Run closed-loop `EWE_VISUAL_FILTER` iterations against live heatmaps to cross below `1.00%` reliably.
+- **Named control replacement in `visuals.rs`**: Replacing only individual button attributes omits newly enabled `ewe:on:tap` handlers on `visual-previous`. Replace the `visual-controls` container with `replace_named` when enabled states change.
+- **Unique nested calendar identifiers in `date_picker.rs`**: Reusing the outer field identifier on the inner calendar causes duplicate element names during `birthday_selects_year_2000_day`. Suffix the inner calendar with `{name}-calendar-picker`.
+
+## Wave 7 Visual Parity and Golden Audit on 26 December 2026 (04:38 +01:00)
+
+- **Shorthand specificity ordering in `desktop/style.rs`**: Unsorted map iteration in `apply` lets shorthand `padding`, `margin`, `border-width`, and `border-radius` overwrite axis and directional overrides. Sorting properties by `property_specificity` (`0` base, `1` responsive, `2` axis, `3` directional) keeps specific overrides active.
+- **Panel-specific theme classes isolate fixes**: Using dedicated classes such as `sheet-options-trigger` and `popover-default-body` instead of shared classes prevents regressions on `12-rating`. `12-rating` recovers from `2.5%` to `0.6%` Pixel Difference Percentage (`DiffPct`) and `0.997` Structural Similarity Index Measure (`SSIM`).
+- **Remaining theme regressions after Wave 7 (`golden-audit-wave7.md`)**: Shared class edits in `native-theme.json` raise `DiffPct` on `107-theme-colors` (`+12.0` Percentage Points (`pp`)), `106-tag` (`+2.4 pp`), `60-virtual-list` (`+1.1 pp`), and `85-popover` (`+0.7 pp`). Isolate those classes in the next wave.
+
+## Wave 6 Visual Parity and Golden Audit on 26 December 2026 (04:00 +01:00)
+
+- **Shared class regressions**: Edits to shared classes (`kit-alert-trigger`, `input-gallery-*`, and `accordion-*`) cause regressions across unrelated stories. `12-rating` increases from `0.6%` to `2.5%` Pixel Difference Percentage (`DiffPct`). `15-select`, `52-accordion`, `57-group-box`, and `102-chart` also regress. Wave 7 isolates those changes with panel-specific classes in `native-theme.json`.
+- **Unchecked desktop `Switch` and `Toggle` `SVG` icons**: Updating `switch_visuals` in `backends/foundation_ui_native/src/desktop/host.rs` aligns inactive tracks to `#e5e5e5` and `#262626`. Allowing `IMAGE` and `DRAWING_SURFACE` children under `NodeKind::TOGGLE_BUTTON` in `backends/foundation_ui_native/src/desktop/view.rs` enables `render_toggle` to paint Scalable Vector Graphics (`SVG`) icons in `05-toggle`.
+- **Dialog strict pass in Light and Dark (`#2986`)**: Theme and overlay spacing updates bring `79-dialog` to `0.992` Structural Similarity Index Measure (`SSIM`) (`< 1.00%` `DiffPct`) in Light and `0.993` `SSIM` (`0.9%` `DiffPct`) in Dark.
+
+## Wave 5 Visual Parity and Golden Audit on 26 December 2026 (03:35 +01:00)
+
+- **Toggle icon slot (`Toggle::with_icon`)**: `Toggle` in `backends/foundation_ui/src/components/choices.rs` needs an optional Scalable Vector Graphics (`SVG`) icon child so icon-only toggles match GPUI Kit (`gpui-kit`) without text fallbacks.
+- **Explicit spinner `SVG` in `Attachment`**: `AttachmentIcons::from_root` requires an explicit `/explorer-media/loader.svg` spinner path in `attachment_gallery.rs` so loading attachments render the animated vector glyph.
+- **Neutral `Slider` and `Marker` theme colors**: Hard-coded blue slider tracks and blue marker separators inflate Pixel Difference Percentage (`DiffPct`). Read `accent-color`, `kit-slider-neutral`, `border-color`, and `marker-line` styles in `slider.rs` and `decorations.rs` to match neutral `gpui-kit` palettes.
+- **Vector fold chevrons in `Editor` and `EditorDiff`**: Text arrow glyphs shift metrics across fonts. Paint vector `fold_chevron` paths in `code_editor.rs` and `comparison.rs` for stable fold gutter alignment.
+- **Matched `Switch` off-state tracks**: Align `SwitchView` inactive track fills in `backends/foundation_ui/src/gpui/switch.rs` with neutral light (`#E5E5E5`) and dark (`#262626`) token values.
+
+## Wave 4 Visual Parity and Golden Audit on 26 December 2026 (03:05 +01:00)
+
+- **Skip removed `Welcome` story in `load_targets`**: Pull request `#3040` removes `Welcome` from the Component Explorer (`Explorer`) sidebar. Skip `98-welcome` inside `load_targets` in `desktop_visual_compare.rs` so unfiltered visual runs complete all `83` stories without rejecting `gallery-side-Welcome`.
+- **Align `CalendarToday` to the golden reference date**: `desktop_visual_compare.rs` must store `2026-12-15` in `CalendarToday` so calendar and date-picker captures match the golden GPUI Kit (`gpui-kit`) baseline.
+- **Render context menus as popups in `theme_colors_gallery.rs`**: Calling `.render(true)` renders context menus inline inside the tree layout. Use `.render_popup()` and `ctx.platform()` so `107-theme-colors` keeps clean tree spacing and drops Pixel Difference Percentage (`DiffPct`) from `18.6%` to `6.3%`.
+- **Full `gpui-kit` layout parity for `86-progress`**: Matching the GPUI Kit (`gpui-kit`) upload toolbar menus, separators, and spacing in `overlays.rs` lowers `86-progress` `DiffPct` from `56.3%` to `4.4%`.
+- **Check both Structural Similarity Index Measure (`SSIM`) and `DiffPct` (`90-spinner`, `23-native-menu`)**: Tightening spinner sizing and native menu spacing lifts `90-spinner` to `0.992` `SSIM` (`0.8%` `DiffPct`) and `23-native-menu` to `0.993` `SSIM` (`0.8%` `DiffPct`).
+
+## Wave 3 Visual Polish, Explorer Tests, and Continuous Integration Unblockers on 26 December 2026 (02:24 +01:00)
+
+- **Pure white stage and compact borders (`W3-A`, `W3-B`, `b52513bb`)**: Removing stage tint and adding unchecked checkbox borders and 4-pixel badge dots lowers pixel difference below `1.0%` on four more stories.
+- **Explorer test parity (`W3-C`)**: Stacked sidebar navigation and updated story panels require matching updates across 30 `component_explorer` integration and acceptance test files.
+- **Nested lockfiles and mobile fixture parity (`ec6d507c`)**: Workspace dependency updates require syncing all 31 nested `Cargo.lock` files so `foundation_ci -- check-lockfiles` passes `46 / 46`. Native presentation schema changes also require updated `.bin` and `.expected.json` fixtures in both `mobile/android/` and `mobile/ios/`.
+
+## Wave 2 Parity, Telemetry, and Continuous Integration Fixes on 25 December 2026 (23:22 +01:00)
+
+- **Separate `rusqlite` feature in `foundation_db`**: Running `--all-features` on `foundation_db` mixes `rusqlite` and `turso` SQLite symbols. Add `separate-features = ["rusqlite"]` under `[packages.foundation_db]` in `ci/packages.toml` so CI tests each backend cleanly.
+- **Avoid `js-wasmbindgen` on native CI profiles**: Enabling `wasm-fetch`, `wasm-bindgen-http`, or `js-foundation-wasm` together with native tests turns `foundation_nostd::CondVar` into a native spin loop. Keep native `runs` and `clippy-runs` separate from WebAssembly (`WASM`) event loop features in `ci/packages.toml`.
+- **Windows OpenSSL and browser JSON-RPC timing**: GitHub Windows runners lack `OPENSSL_DIR` and `vcpkg`, so `foundation_http` `windows-runs` must omit `ssl-openssl`. On Windows, `foundation_browser` `RpcEngineConfig` needs a `5ms` `read_timeout` because the transport drains queued commands between socket reads.
+- **Chromium background timer throttling in `browser_turso`**: Background browser tabs throttle idle cursor timers under default headless flags. Pass `--disable-background-timer-throttling`, `--disable-renderer-backgrounding`, and `--disable-backgrounding-occluded-windows` in `chromium_config`.
+- **UI Todo browser test synchronization (`ui_todo`)**: Wait for both `#open-count` and the updated delete button count before querying the second row, and wait for `window.lastGameTick` to match `window.gameTestTime` before asserting canvas visibility.
+- **Monotonic clock injection in telemetry (`#3003`, `#3039`)**: Use `foundation_context::MonotonicClock` behind an injectable `MetricsClock` trait in `backends/foundation_ui_native/src/desktop/telemetry.rs` so `test_check_time_sources.py` passes `10/10`.
+
+## Wave 0, Wave 1, Font Pipeline, Native Notifications, Sidebar, and Continuous Integration Fixes on 25 December 2026 (22:26 +01:00)
+
+- **Sidebar theme class merge (`#3040`)**: Separate theme patch files such as `w0-e-sidebar.json` do not load at runtime until merged into `native-theme.json`. Merge patch classes directly into `native-theme.json` and remove the temporary patch directory before verification.
+- **Dual hover listener panic**: Attaching two `on_hover` listeners to one GPUI `div` panics during render (`77-attachment`). Combine hover state in a single listener inside `backends/foundation_ui_native/src/desktop/host/interactive.rs`.
+- **Stage canvas tint in migrated stories**: Migrated Kit stories (`79-dialog`, `85-popover`, `31-number-input`, `38-date-picker`, `28-input`) keep high Pixel Difference Percentage (`DiffPct`) when the outer stage background stays tinted instead of pure white `#FFFFFF`.
+- **Optional `gpui::PlatformTextSystem` (`#3026`)**: Keep platform text system hooks optional behind clean traits so deterministic headless tests run without system font side effects.
+- **Native operating system (`OS`) notifications (`#3006`)**: Keep `SystemOnly` permission and delivery behind injectable traits so unit tests verify all states without OS dialogs.
+- **Continuous Integration (`CI`) crate separation**: Moving browser-specific acceptance tests from `foundation_inspect` into `foundation_browser` removes circular or heavy browser dependencies during `foundation_inspect` CI runs.
+
 ## Monthly lines and areas on 21 December 2026
 
 The old gallery drew three weekdays for seven different metrics. The input file already contained the twelve months.

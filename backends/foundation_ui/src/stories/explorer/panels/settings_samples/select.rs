@@ -1,12 +1,33 @@
 //! Keep the menu, current choice and reports in one gallery state.
-use super::super::inputs::section;
 use super::{
     change_action, countries::COUNTRIES, input_error, replace_sample_target, ActionResult, Context,
     Document, Html, Interaction, Site,
 };
+
+fn select_section(prefix: &str, title: &str, description: &str, body: Html) -> Html {
+    let heading = format!("{prefix}-heading");
+    let frame = format!("{prefix}-frame");
+    let title = title.to_owned();
+    let caption = (!description.is_empty()).then(|| {
+        let id = format!("{prefix}-description");
+        let text = description.to_owned();
+        foundation_ui_runtime::html! {<Text id={id} class="select-description">{text}</Text>}
+    });
+    foundation_ui_runtime::html! {
+       <Stack spacing="0">
+          <Text id={heading} class="select-title">{title}</Text>
+          {caption}
+          <Stack id={frame} class="select-frame" align="center">{body}</Stack>
+       </Stack>
+    }
+}
+use crate::components::menus::{
+    Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement,
+};
+use crate::components::navigation::{Separator, SeparatorAxis};
 use crate::components::pickers::{
-    Select, SelectActions, SelectClearButton, SelectDismissButton, SelectGroup, SelectOption,
-    SelectSize, SelectState,
+    PickerPresentation, Select, SelectActions, SelectClearButton, SelectDismissButton, SelectGroup,
+    SelectOption, SelectSize, SelectState,
 };
 use crate::components::{Button, TextInput};
 use std::num::NonZeroU32;
@@ -112,6 +133,7 @@ pub(super) struct Gallery {
     menu_open: Option<MenuPopup>,
     phone: String,
     disabled: bool,
+    native_mode: bool,
     size: SelectSize,
     sent: Option<String>,
 }
@@ -132,9 +154,25 @@ impl Default for Gallery {
             menu_open: None,
             phone: String::new(),
             disabled: false,
+            native_mode: false,
             size: SelectSize::Medium,
             sent: None,
         }
+    }
+}
+
+fn trigger_button<const SERVER: bool>(
+    name: &'static str,
+    label: impl Into<String>,
+    class: &'static str,
+) -> Button {
+    let button = Button::new(name, label.into(), change_action::<SERVER>())
+        .with_value(name)
+        .with_utility_classes(class);
+    if SERVER {
+        button.with_action_state()
+    } else {
+        button
     }
 }
 
@@ -143,20 +181,13 @@ fn command<const SERVER: bool>(
     label: impl Into<String>,
     enabled: bool,
 ) -> Html {
-    let button = Button::new(name, label.into(), change_action::<SERVER>())
-        .with_value(name)
-        .with_utility_classes(match name {
-            "select-size" => "input-gallery-size",
-            "select-options" => "input-gallery-size input-gallery-options",
-            "select-send" => "input-gallery-send",
-            _ => "input-gallery-choice",
-        });
-    let button = if SERVER {
-        button.with_action_state()
-    } else {
-        button
+    let class = match name {
+        "select-size" => "select-size-btn",
+        "select-options" => "select-size-btn select-options-btn",
+        "select-send" => "input-gallery-send",
+        _ => "select-choice",
     };
-    button.render(enabled)
+    trigger_button::<SERVER>(name, label, class).render(enabled)
 }
 
 fn option(&(key, label): &(&'static str, &'static str), with_code: bool) -> SelectOption {
@@ -168,7 +199,11 @@ fn option(&(key, label): &(&'static str, &'static str), with_code: bool) -> Sele
     }
 }
 
-fn build_select<const SERVER: bool>(index: usize, size: SelectSize) -> Select {
+fn build_select<const SERVER: bool>(
+    index: usize,
+    size: SelectSize,
+    native_mode: bool,
+) -> Select {
     let (name, _, _, rows) = FIELDS[index];
     let actions = SelectActions::single(change_action::<SERVER>());
     let placeholder = if index == 5 {
@@ -193,12 +228,15 @@ fn build_select<const SERVER: bool>(index: usize, size: SelectSize) -> Select {
         }
         select
             .with_plain_trigger_when_selected(true)
-            .with_clear_trigger_width(248)
-            .with_clear_button(SelectClearButton::new(
-                "select-clear-country",
-                "Clear",
-                "/explorer-media/close.svg",
-            ))
+            .with_clear_trigger_width(280)
+            .with_clear_button(
+                SelectClearButton::new(
+                    "select-clear-country",
+                    "Clear",
+                    "/explorer-media/close.svg",
+                )
+                .with_class("input-gallery-clear select-clear-inside"),
+            )
     } else {
         Select::new(
             name,
@@ -211,12 +249,23 @@ fn build_select<const SERVER: bool>(index: usize, size: SelectSize) -> Select {
     let height = if index == 4 { 96 } else { 240 };
     select = select
         .with_size(size)
+        .with_presentation(if native_mode {
+            PickerPresentation::Native
+        } else {
+            PickerPresentation::BuiltIn
+        })
         .with_searchable(matches!(index, 0 | 1 | 5))
         .with_results_panel(NonZeroU32::new(height).expect("Menu height is positive"))
         .with_empty_label("No Data")
         .with_menu_width(if index == 1 { 420 } else { 280 })
         .with_trigger_width(if index == 7 { 102 } else { 280 })
-        .with_label_width(if index == 7 { 56 } else { 234 })
+        .with_label_width(if index == 7 {
+            56
+        } else if index == 1 {
+            242
+        } else {
+            234
+        })
         .with_max_title_chars(34)
         .with_dismiss_button(SelectDismissButton::new(
             "select-dismiss",
@@ -229,6 +278,12 @@ fn build_select<const SERVER: bool>(index: usize, size: SelectSize) -> Select {
         select = select
             .with_option_width(400)
             .with_trigger_icon("/explorer-media/select-search.svg", "Search");
+    }
+    if index == 7 {
+        select = select.with_trigger_classes(
+            "select-appearance-none",
+            "select-appearance-none-disabled",
+        );
     }
     if matches!(index, 3 | 4) {
         select = select.with_title_prefix("UI: ");
@@ -261,14 +316,23 @@ impl Gallery {
 
     fn example<const SERVER: bool>(&self, index: usize) -> Html {
         let (prefix, title, caption, _) = FIELDS[index];
-        let select = build_select::<SERVER>(index, self.size);
+        let mut select = build_select::<SERVER>(index, self.size, self.native_mode);
+        if index != 7 && self.states[index].selected().is_none() {
+            select = select.with_trigger_classes(
+                "select-choice select-choice-placeholder",
+                "select-choice select-choice-muted",
+            );
+        }
         let control = select.render(&self.states[index], self.enabled(index));
         let body = match index {
             7 => {
+                let divider = Separator::new("select-region-separator", SeparatorAxis::Vertical, false)
+                    .with_utility_classes("select-region-separator")
+                    .render(None);
                 let phone = TextInput::new("select-phone", "Your phone number")
                     .with_placeholder("Your phone number")
                     .with_change(change_action::<SERVER>())
-                    .with_utility_classes("input-gallery-phone")
+                    .with_utility_classes("input-gallery-phone select-phone-grow")
                     .render(self.phone.clone());
                 let send = command::<SERVER>("select-send", "Send", true);
                 let receipt = self.sent.clone().map(
@@ -276,14 +340,14 @@ impl Gallery {
                 );
                 foundation_ui_runtime::html! {
                     <Stack>
-                        <Stack axis="horizontal" align="center" class="input-gallery-region">{control}{phone}{send}</Stack>
+                        <Stack axis="horizontal" align="center" class="input-gallery-region">{control}{divider}{phone}{send}</Stack>
                         {receipt}
                     </Stack>
                 }
             }
             _ => control,
         };
-        section(prefix, title, caption, body)
+        select_section(prefix, title, caption, body)
     }
 
     fn reports(&self) -> Html {
@@ -300,7 +364,7 @@ impl Gallery {
                 <Text id="select-other-text">{"This is other text."}</Text>
             </Stack>
         };
-        section(
+        select_section(
             "select-values",
             "Values",
             "Read selected values from state.",
@@ -309,31 +373,86 @@ impl Gallery {
     }
 
     pub(super) fn render<const SERVER: bool>(&self) -> Html {
-        let size = command::<SERVER>("select-size", format!("Size: {}", self.size.label()), true);
-        let options = command::<SERVER>("select-options", "Options", true);
-        let menu = match self.menu_open {
-            Some(MenuPopup::Size) => SIZES
-                .map(|(id, option)| command::<SERVER>(id, option.label(), true))
-                .to_vec(),
-            Some(MenuPopup::Options) => vec![command::<SERVER>(
-                "select-disabled",
-                if self.disabled {
-                    "✓ Disabled"
-                } else {
-                    "Disabled"
-                },
-                true,
-            )],
-            None => vec![],
-        };
+        let size_trigger = trigger_button::<SERVER>(
+            "select-size",
+            format!("Size: {}", self.size.label()),
+            "select-size-btn",
+        );
+        let size_entries = SIZES
+            .map(|(id, option)| {
+                let mut cmd = MenuCommand::radio(
+                    id,
+                    option.label(),
+                    change_action::<SERVER>(),
+                    id,
+                    self.size == option,
+                );
+                if SERVER {
+                    cmd = cmd.with_action_state();
+                }
+                MenuEntry::Command(cmd)
+            })
+            .to_vec();
+        let size = Menu::new("select-size-wrap", "Size", size_trigger, size_entries)
+            .with_rich_items(true)
+            .with_check_side(MenuCheckSide::Left)
+            .with_icons(MenuIcons::from_root("/explorer-media"))
+            .with_popup_id("select-size-menu")
+            .with_popup_anchor("select-size")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_popup_classes("kit-menu-popup kit-alert-menu")
+            .render(self.menu_open == Some(MenuPopup::Size));
+
+        let options_trigger = trigger_button::<SERVER>(
+            "select-options",
+            "Options",
+            "select-size-btn select-options-btn",
+        );
+        let mut disabled_cmd = MenuCommand::checkbox(
+            "select-disabled",
+            "Disabled",
+            change_action::<SERVER>(),
+            "select-disabled",
+            self.disabled,
+        );
+        let mut native_cmd = MenuCommand::checkbox(
+            "select-native-mode",
+            "Native dropdown",
+            change_action::<SERVER>(),
+            "select-native-mode",
+            self.native_mode,
+        );
+        if SERVER {
+            disabled_cmd = disabled_cmd.with_action_state();
+            native_cmd = native_cmd.with_action_state();
+        }
+        let options = Menu::new(
+            "select-options-wrap",
+            "Options",
+            options_trigger,
+            vec![
+                MenuEntry::Command(disabled_cmd),
+                MenuEntry::Separator,
+                MenuEntry::Command(native_cmd),
+            ],
+        )
+        .with_rich_items(true)
+        .with_check_side(MenuCheckSide::Left)
+        .with_icons(MenuIcons::from_root("/explorer-media"))
+        .with_popup_id("select-options-menu")
+        .with_popup_anchor("select-options")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-menu-popup kit-alert-menu")
+        .render(self.menu_open == Some(MenuPopup::Options));
+
         let fields = (0..FIELDS.len())
             .map(|i| self.example::<SERVER>(i))
             .collect::<Vec<_>>();
         let reports = self.reports();
         foundation_ui_runtime::html! {
-            <Stack spacing="16">
-                <Stack align="end" class="input-gallery-toolbar"><Stack axis="horizontal">{size}{options}</Stack>{menu}</Stack>
-                <Stack spacing="40">{fields}{reports}</Stack>
+            <Stack spacing="15">
+                <Stack id="select-toolbar" align="end" class="input-gallery-toolbar"><Stack axis="horizontal">{size}{options}</Stack></Stack>
+                <Stack spacing="39">{fields}{reports}</Stack>
             </Stack>
         }
     }
@@ -354,11 +473,14 @@ impl Gallery {
             "select-disabled" if previous_menu == Some(MenuPopup::Options) => {
                 self.disabled = !self.disabled;
             }
+            "select-native-mode" if previous_menu == Some(MenuPopup::Options) => {
+                self.native_mode = !self.native_mode;
+            }
             "select-clear-country" if !self.disabled => {
                 self.states[0].clear();
             }
             "select-send" => {
-                let prefix = build_select::<false>(7, self.size)
+                let prefix = build_select::<false>(7, self.size, self.native_mode)
                     .formatted_title(self.states[7].selected());
                 self.sent = Some(format!("{prefix} {}", self.phone));
             }
@@ -418,7 +540,7 @@ pub(super) fn change<const SERVER: bool, T>(
         if matches!(event.event_name.as_str(), "tap" | "change") && owns(&format!("{name}-{input}"))
         {
             let query = current.states[index].query();
-            let select = build_select::<SERVER>(index, current.size);
+            let select = build_select::<SERVER>(index, current.size, current.native_mode);
             if !select.matches_query(input, query) {
                 return Err(input_error("Choose a visible option"));
             }

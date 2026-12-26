@@ -11,7 +11,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window,
 };
 
-use super::{element, find_node_id, DesktopNode, Surface};
+use super::{element, find_node_id, motion::SpringPolicy, popup, DesktopNode, Surface};
 use crate::desktop::keyboard::has_class;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -202,17 +202,38 @@ pub(super) fn render_stack<'a>(
     let edge = Edge::from_node(node);
     let focused_in_stack = focused.is_some_and(|id| find_node_id(node, id).is_some());
     let expanded = surface.toast_state.is_active(&stack_id, focused_in_stack);
-    let child_scope = scope.enter(node, scope.direction);
-    let cards: Vec<AnyElement> = node
-        .children()
-        .iter()
-        .filter_map(|child| element(child, surface, child_scope, cx))
-        .collect();
+    let dark = scope.viewport.dark;
+
+    let tracked = surface.motion.reconcile_toasts(&stack_id, node.children());
+    let local_cache = super::render_context::RenderCache::default();
+    let mut cards: Vec<(String, AnyElement, f32)> = Vec::with_capacity(tracked.len());
+    for (card_key, card_node, progress, _exiting) in &tracked {
+        let local_scope = super::render_context::RenderScope::root(
+            scope.viewport,
+            scope.direction,
+            &local_cache,
+        );
+        if let Some(rendered) = element(card_node, surface, local_scope, cx) {
+            let slide_y = if edge.is_bottom() {
+                96.0 * (1.0 - *progress)
+            } else {
+                -96.0 * (1.0 - *progress)
+            };
+            let animated = div()
+                .relative()
+                .top(px(slide_y))
+                .opacity(*progress)
+                .shadow(popup::popover_shadow(dark, progress.powi(3)))
+                .child(rendered)
+                .into_any_element();
+            cards.push((card_key.clone(), animated, *progress));
+        }
+    }
     if cards.is_empty() {
         return None;
     }
 
-    let list = layout_cards(node.id(), edge, expanded, cards);
+    let list = layout_cards(node.id(), edge, expanded, cards, surface);
     let hovered_id = stack_id;
     let list = div()
         .id(("notification-stack-hover", node.id() as usize))
@@ -242,9 +263,12 @@ fn layout_cards(
     node_id: u32,
     edge: Edge,
     expanded: bool,
-    mut cards: Vec<AnyElement>,
+    mut cards: Vec<(String, AnyElement, f32)>,
+    surface: &Surface,
 ) -> AnyElement {
     let stack_width = px(382.);
+    let reflow_spring = SpringPolicy::new(Duration::from_millis(400), 0.85, 0.1);
+    let opacity_spring = SpringPolicy::new(Duration::from_millis(400), 1.0, 0.001);
     if expanded || cards.len() == 1 {
         let col = div()
             .id(("notification-stack-inner", node_id as usize))
@@ -255,27 +279,72 @@ fn layout_cards(
         } else {
             col.flex_col()
         };
-        return col.gap(px(14.)).children(cards).into_any_element();
+        let items = cards.into_iter().map(|(key, card, _)| {
+            let _ = surface
+                .motion
+                .spring(format!("toast-offset:{key}"), 0.0, reflow_spring);
+            let _ = surface
+                .motion
+                .spring(format!("toast-inset:{key}"), 0.0, reflow_spring);
+            let stack_opacity =
+                surface
+                    .motion
+                    .spring(format!("toast-opacity:{key}"), 1.0, opacity_spring);
+            div().opacity(stack_opacity.clamp(0.0, 1.0)).child(card)
+        });
+        return col.gap(px(14.)).children(items).into_any_element();
     }
 
     // Place newest at index 0 at the anchor edge and tuck older cards 14px behind.
     let count = cards.len();
     let mut layers = Vec::with_capacity(count);
-    for (index, card) in cards.drain(..).enumerate().rev() {
+    for (index, (key, card, _)) in cards.drain(..).enumerate().rev() {
         #[expect(
             clippy::cast_precision_loss,
             reason = "Stack depth is bounded by max_items (at most 10)"
         )]
         let depth = index as f32;
-        let inset = px(9.55 * depth);
-        let offset = px(14.0 * depth);
-        let width = px((382.0 - 19.1 * depth).max(120.0));
+        let target_inset = 9.55 * depth;
+        let target_offset = 14.0 * depth;
+        let target_opacity = (1.0 - 0.12 * depth).max(0.4);
+        let inset_px =
+            surface
+                .motion
+                .spring(format!("toast-inset:{key}"), target_inset, reflow_spring);
+        let offset_px =
+            surface
+                .motion
+                .spring(format!("toast-offset:{key}"), target_offset, reflow_spring);
+        let stack_opacity = surface.motion.spring(
+            format!("toast-opacity:{key}"),
+            target_opacity,
+            opacity_spring,
+        );
+        let inset = px(inset_px.max(0.0));
+        let offset = px(offset_px.max(0.0));
+        let width = px((382.0 - 2.0 * inset_px.max(0.0)).max(120.0));
         let wrapped = if index == 0 {
-            div().relative().w(stack_width).child(card)
+            div()
+                .relative()
+                .w(stack_width)
+                .opacity(stack_opacity.clamp(0.0, 1.0))
+                .child(card)
         } else if edge.is_bottom() {
-            div().absolute().bottom(offset).left(inset).w(width).child(card)
+            div()
+                .absolute()
+                .bottom(offset)
+                .left(inset)
+                .w(width)
+                .opacity(stack_opacity.clamp(0.0, 1.0))
+                .child(card)
         } else {
-            div().absolute().top(offset).left(inset).w(width).child(card)
+            div()
+                .absolute()
+                .top(offset)
+                .left(inset)
+                .w(width)
+                .opacity(stack_opacity.clamp(0.0, 1.0))
+                .child(card)
         };
         layers.push(wrapped);
     }

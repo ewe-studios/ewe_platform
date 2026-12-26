@@ -9,6 +9,7 @@ use foundation_ui_runtime::{
 use crate::{
     components::{
         menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
+        navigation::{Separator, SeparatorAxis},
         overlays::{Notification, NotificationItem, NotificationKind, NotificationPlacement},
         Button,
     },
@@ -455,11 +456,31 @@ impl Gallery {
         let toolbar = self.render_toolbar::<SERVER>();
         let sections = render_sections::<SERVER>();
         let stacks = self.stack.render_stacks();
+        let system_requests: Vec<Html> = self
+            .system_deliveries
+            .iter()
+            .enumerate()
+            .map(|(index, (title, body))| {
+                foundation_ui_runtime::html! {
+                    <Stack
+                        id={format!("notif-system-delivery-{}", index + 1)}
+                        class="system-notification-request"
+                        hidden="true"
+                    >
+                        <Text class="system-notification-title" hidden="true">{*title}</Text>
+                        <Text class="system-notification-body" hidden="true">{*body}</Text>
+                    </Stack>
+                }
+            })
+            .collect();
         foundation_ui_runtime::html! {
-            <Stack id="notification-gallery" class="example-block" spacing="24">
+            <Stack id="notification-gallery" class="example-block" spacing="12">
                 {toolbar}
-                {sections}
+                <Stack class="example-block" spacing="36">
+                    {sections}
+                </Stack>
                 {stacks}
+                {system_requests}
             </Stack>
         }
     }
@@ -529,11 +550,15 @@ impl Gallery {
                 .render_popup()
         });
 
+        let sep = Separator::new("notif-toolbar-sep", SeparatorAxis::Vertical, false)
+            .with_utility_classes("notif-toolbar-sep")
+            .render(None);
+
         foundation_ui_runtime::html! {
-            <Stack id="notif-toolbar" class="notif-toolbar">
+            <Stack id="notif-toolbar" axis="horizontal" class="example-toolbar notif-toolbar">
                 <Stack axis="horizontal" align="center" spacing="0" class="notif-toolbar-pair">
                     {placement_btn}
-                    <Stack class="notif-toolbar-sep"/>
+                    {sep}
                     {max_btn}
                 </Stack>
                 {placement_menu}
@@ -615,7 +640,7 @@ fn render_lower_sections<const SERVER: bool>() -> Vec<Html> {
         .map(|(id, label, _)| outline_btn::<SERVER>(&format!("override-{id}"), label))
         .collect();
     let overrides_body = foundation_ui_runtime::html! {
-        <Stack axis="horizontal" align="center" spacing="16" class="hc-wrap">{overrides}</Stack>
+        <Stack axis="horizontal" align="center" spacing="16" class="notif-wrap">{overrides}</Stack>
     };
     let system_body = foundation_ui_runtime::html! {
         <Stack axis="horizontal" align="center" spacing="16">
@@ -680,5 +705,5 @@ fn cmd_btn<const SERVER: bool>(command: &str, label: &str, class: &'static str) 
 }
 
 fn outline_btn<const SERVER: bool>(command: &str, label: &str) -> Html {
-    cmd_btn::<SERVER>(command, label, "hc-outline-btn")
+    cmd_btn::<SERVER>(command, label, "notif-outline-btn")
 }

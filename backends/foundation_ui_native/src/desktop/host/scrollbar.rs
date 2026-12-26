@@ -1,8 +1,13 @@
 //! Draw and control scroll thumbs from the measured desktop viewport.
 
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
+
 use foundation_ui::shared::rows::{
-    SCROLLBAR_AUTO_HIDE_CLASS, SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS,
-    SCROLLBAR_LEFT_CLASS, SCROLLBAR_TOP_CLASS, SCROLLBAR_VERTICAL_CLASS,
+    SCROLLBAR_BOTH_CLASS, SCROLLBAR_HORIZONTAL_CLASS, SCROLLBAR_LEFT_CLASS, SCROLLBAR_TOP_CLASS,
+    SCROLLBAR_VERTICAL_CLASS,
 };
 use gpui::{
     canvas, div, fill, point, px, size, AnyElement, Bounds, Context, DispatchPhase,
@@ -11,12 +16,25 @@ use gpui::{
     Styled,
 };
 
-use super::{viewport::ScrollKey, ButtonFocusKey, DesktopNode, Surface};
+use super::{
+    motion::{Easing, MotionRuntime},
+    viewport::ScrollKey,
+    ButtonFocusKey, DesktopNode, Surface,
+};
 use crate::desktop::keyboard::has_class;
 
 const TRACK_WIDTH: f32 = 14.0;
 const TRACK_PADDING: f32 = 2.0;
 const MIN_THUMB_LENGTH: f32 = 18.0;
+const REST_THUMB_WIDTH: f32 = 6.0;
+const ACTIVE_THUMB_WIDTH: f32 = TRACK_WIDTH - TRACK_PADDING;
+const FADE_IN_DURATION: Duration = Duration::from_millis(120);
+const IDLE_HOLD_DURATION: Duration = Duration::from_millis(2000);
+const FADE_OUT_DURATION: Duration = Duration::from_millis(180);
+const WIDEN_DURATION: Duration = Duration::from_millis(180);
+
+/// Class that keeps a scrollbar visible even when idle.
+const SCROLLBAR_ALWAYS_CLASS: &str = "scrollbar-always";
 
 #[derive(Clone, Copy)]
 #[expect(
@@ -40,6 +58,124 @@ pub(super) fn axes(node: &DesktopNode) -> Option<Axes> {
         top: has_class(node, SCROLLBAR_TOP_CLASS),
         left: has_class(node, SCROLLBAR_LEFT_CLASS),
     })
+}
+
+/// Per-viewport scrollbar auto-hide and hover state.
+#[derive(Clone, Copy, Default)]
+pub(super) struct BarState {
+    hovered: bool,
+    last_activity: Option<Instant>,
+    last_offset: Option<Point<Pixels>>,
+}
+
+/// Collection of scrollbar auto-hide states owned by `Surface`.
+#[derive(Default)]
+pub(super) struct ScrollbarStates {
+    entries: BTreeMap<ScrollKey, BarState>,
+}
+
+impl ScrollbarStates {
+    pub(super) fn retain(&mut self, keep: impl Fn(&ScrollKey) -> bool) {
+        self.entries.retain(|key, _| keep(key));
+    }
+
+    pub(super) fn set_hovered(&mut self, key: ScrollKey, hovered: bool, now: Instant) -> bool {
+        let entry = self.entries.entry(key).or_default();
+        let changed = entry.hovered != hovered;
+        entry.hovered = hovered;
+        entry.last_activity = Some(now);
+        changed
+    }
+
+    pub(super) fn mark_activity(&mut self, key: ScrollKey, now: Instant) {
+        let entry = self.entries.entry(key).or_default();
+        entry.last_activity = Some(now);
+    }
+
+    /// Detect programmatic or wheel offset changes and update scrollbar activity timestamps.
+    pub(super) fn observe_scroll_handles(
+        &mut self,
+        handles: &BTreeMap<ScrollKey, ScrollHandle>,
+        now: Instant,
+    ) {
+        for (key, handle) in handles {
+            let offset = handle.offset();
+            let entry = self.entries.entry(key.clone()).or_default();
+            if let Some(previous) = entry.last_offset {
+                if previous != offset {
+                    entry.last_activity = Some(now);
+                }
+            }
+            entry.last_offset = Some(offset);
+        }
+    }
+
+    /// Compute `(opacity, thumb_width)` for this frame using the shared motion runtime.
+    pub(super) fn sample(
+        &self,
+        key: &ScrollKey,
+        always_visible: bool,
+        dragging: bool,
+        motion: &MotionRuntime,
+    ) -> (f32, f32) {
+        let now = motion.now();
+        let state = self.entries.get(key).copied().unwrap_or_default();
+        let widened_target = if state.hovered || dragging {
+            ACTIVE_THUMB_WIDTH
+        } else {
+            REST_THUMB_WIDTH
+        };
+        let thumb_width = motion.transition(
+            format!("scrollbar-w:{key:?}"),
+            widened_target,
+            WIDEN_DURATION,
+            Easing::EaseOutCubic,
+        );
+
+        if always_visible {
+            return (1.0, thumb_width);
+        }
+
+        if state.hovered || dragging {
+            let opacity = motion.transition_with_initial(
+                format!("scrollbar-a:{key:?}"),
+                0.0,
+                1.0,
+                FADE_IN_DURATION,
+                Easing::EaseOutCubic,
+            );
+            return (opacity, thumb_width);
+        }
+
+        let Some(at) = state.last_activity else {
+            return (0.0, thumb_width);
+        };
+        let idle = now.saturating_duration_since(at);
+        if idle < IDLE_HOLD_DURATION {
+            motion.request_frame();
+            let opacity = motion.transition_with_initial(
+                format!("scrollbar-a:{key:?}"),
+                0.0,
+                1.0,
+                FADE_IN_DURATION,
+                Easing::EaseOutCubic,
+            );
+            (opacity, thumb_width)
+        } else if motion.reduce_motion() {
+            (0.0, thumb_width)
+        } else {
+            let fade_elapsed = idle.saturating_sub(IDLE_HOLD_DURATION);
+            if fade_elapsed >= FADE_OUT_DURATION {
+                (0.0, thumb_width)
+            } else {
+                motion.request_frame();
+                let t = (fade_elapsed.as_secs_f32() / FADE_OUT_DURATION.as_secs_f32())
+                    .clamp(0.0, 1.0);
+                let opacity = (1.0 - Easing::EaseInCubic.sample(t)).clamp(0.0, 1.0);
+                (opacity, thumb_width)
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -71,6 +207,7 @@ struct Geometry {
     axis: Axis,
     track: Bounds<Pixels>,
     thumb: Bounds<Pixels>,
+    hit: Bounds<Pixels>,
     travel: Pixels,
     maximum: Pixels,
 }
@@ -88,6 +225,7 @@ fn geometry(
     axis: Axis,
     placement: Axes,
     corner: Pixels,
+    thumb_thickness: f32,
 ) -> Option<Geometry> {
     let maximum = axis.coordinate(handle.max_offset());
     let length = match axis {
@@ -105,7 +243,9 @@ fn geometry(
     let fraction = (-axis.coordinate(handle.offset()) / maximum).clamp(0.0, 1.0);
     let displacement = travel * fraction;
     let cross = px(TRACK_WIDTH - TRACK_PADDING);
-    let (track, thumb) = match axis {
+    let thumb_cross = px(thumb_thickness.clamp(REST_THUMB_WIDTH, ACTIVE_THUMB_WIDTH));
+    let inset = (cross - thumb_cross) / 2.0;
+    let (track, thumb, hit) = match axis {
         Axis::Horizontal => {
             let before = if placement.left { corner } else { px(0.0) };
             let y = if placement.top {
@@ -114,13 +254,16 @@ fn geometry(
                 viewport.bottom() - px(TRACK_WIDTH)
             };
             let start = point(viewport.left() + px(TRACK_PADDING) + before, y);
-            (
-                Bounds::new(start, size(track_length, cross)),
-                Bounds::new(
-                    start + point(displacement, px(0.0)),
-                    size(thumb_length, cross),
-                ),
-            )
+            let track = Bounds::new(start, size(track_length, cross));
+            let hit = Bounds::new(
+                start + point(displacement, px(0.0)),
+                size(thumb_length, cross),
+            );
+            let thumb = Bounds::new(
+                start + point(displacement, inset),
+                size(thumb_length, thumb_cross),
+            );
+            (track, thumb, hit)
         }
         Axis::Vertical => {
             let before = if placement.top { corner } else { px(0.0) };
@@ -130,19 +273,23 @@ fn geometry(
                 viewport.right() - px(TRACK_WIDTH)
             };
             let start = point(x, viewport.top() + px(TRACK_PADDING) + before);
-            (
-                Bounds::new(start, size(cross, track_length)),
-                Bounds::new(
-                    start + point(px(0.0), displacement),
-                    size(cross, thumb_length),
-                ),
-            )
+            let track = Bounds::new(start, size(cross, track_length));
+            let hit = Bounds::new(
+                start + point(px(0.0), displacement),
+                size(cross, thumb_length),
+            );
+            let thumb = Bounds::new(
+                start + point(inset, displacement),
+                size(thumb_cross, thumb_length),
+            );
+            (track, thumb, hit)
         }
     };
     Some(Geometry {
         axis,
         track,
         thumb,
+        hit,
         travel,
         maximum,
     })
@@ -174,21 +321,20 @@ pub(super) fn attach(
         node,
         foundation_ui::components::editor_diff::PAIRED_SCROLLBARS_CLASS,
     );
-    let auto_hide = has_class(node, SCROLLBAR_AUTO_HIDE_CLASS);
-    let show_bars = !auto_hide
-        || surface.scrollbar_revealed.contains(&key)
-        || surface
-            .scrollbar_drag
-            .as_ref()
-            .is_some_and(|drag| drag.key == key);
+    let always_visible = has_class(node, SCROLLBAR_ALWAYS_CLASS);
+    let dragging = surface
+        .scrollbar_drag
+        .as_ref()
+        .is_some_and(|drag| drag.key == key);
+    let (opacity, thumb_width) =
+        surface
+            .scrollbar_states
+            .sample(&key, always_visible, dragging, &surface.motion);
     let measure = handle.clone();
     let weak = cx.entity().downgrade();
     let paint_key = key.clone();
     let paint = canvas(
         move |bounds, _, _| {
-            if !show_bars {
-                return [None, None, None];
-            }
             let extent = measure.max_offset();
             let corner =
                 if axes.horizontal && axes.vertical && extent.x > px(0.0) && extent.y > px(0.0) {
@@ -203,10 +349,10 @@ pub(super) fn attach(
             }
             [
                 axes.horizontal
-                    .then(|| geometry(&measure, bounds, Axis::Horizontal, axes, corner))
+                    .then(|| geometry(&measure, bounds, Axis::Horizontal, axes, corner, thumb_width))
                     .flatten(),
                 axes.vertical
-                    .then(|| geometry(&measure, first, Axis::Vertical, axes, corner))
+                    .then(|| geometry(&measure, first, Axis::Vertical, axes, corner, thumb_width))
                     .flatten(),
                 paired
                     .then(|| {
@@ -219,6 +365,7 @@ pub(super) fn attach(
                                 ..axes
                             },
                             corner,
+                            thumb_width,
                         )
                     })
                     .flatten(),
@@ -226,15 +373,22 @@ pub(super) fn attach(
         },
         move |_, bars, window, _| {
             for bar in bars.into_iter().flatten() {
-                window.paint_quad(fill(bar.track, gpui::rgba(0x8190_A85C)));
-                window.paint_quad(fill(bar.thumb, gpui::rgb(0x0052_6781)));
+                if opacity > 0.001 {
+                    let track_color = gpui::rgba(0x8190_A85C);
+                    let thumb_color = gpui::rgb(0x0052_6781);
+                    window.paint_quad(fill(
+                        bar.track,
+                        track_color.alpha(track_color.a * opacity),
+                    ));
+                    window.paint_quad(fill(bar.thumb, thumb_color.alpha(opacity)));
+                }
                 let press = weak.clone();
                 let movement = weak.clone();
                 let release = weak.clone();
                 let start_handle = handle.clone();
                 let move_handle = handle.clone();
                 let up_handle = handle.clone();
-                let mut hit = bar.thumb;
+                let mut hit = bar.hit;
                 if paired {
                     hit.origin.x -= px(TRACK_PADDING);
                     hit.size.width += px(2. * TRACK_PADDING);
@@ -254,6 +408,10 @@ pub(super) fn attach(
                             if !surface.is_mounted() || !surface.modal_focus.allows(id) {
                                 return;
                             }
+                            let now = cx.background_executor().now();
+                            surface
+                                .scrollbar_states
+                                .mark_activity(start_key.clone(), now);
                             surface.divider_drag = None;
                             surface.scrollbar_drag = Some(Drag {
                                 key: start_key.clone(),
@@ -262,6 +420,7 @@ pub(super) fn attach(
                                 offset: bar.axis.coordinate(start_handle.offset()),
                             });
                             surface.focus_node(id, window, cx);
+                            cx.notify();
                             cx.stop_propagation();
                         });
                     }
@@ -277,6 +436,10 @@ pub(super) fn attach(
                                 .as_ref()
                                 .filter(|drag| drag.key == move_key && drag.axis == bar.axis)
                             {
+                                let now = cx.background_executor().now();
+                                surface
+                                    .scrollbar_states
+                                    .mark_activity(move_key.clone(), now);
                                 bar.axis.update_offset(
                                     &move_handle,
                                     drag_offset(bar, drag, event.position),
@@ -298,6 +461,8 @@ pub(super) fn attach(
                                 .as_ref()
                                 .is_some_and(|drag| drag.key == up_key && drag.axis == bar.axis);
                             if active {
+                                let now = cx.background_executor().now();
+                                surface.scrollbar_states.mark_activity(up_key.clone(), now);
                                 if let Some(drag) = surface.scrollbar_drag.take() {
                                     bar.axis.update_offset(
                                         &up_handle,
@@ -315,6 +480,8 @@ pub(super) fn attach(
     )
     .absolute()
     .size_full();
+    let hover_key = key.clone();
+    let scroll_key = key.clone();
     let mut frame = div()
         .id(("foundation-scrollbar", id as usize))
         .relative()
@@ -325,27 +492,23 @@ pub(super) fn attach(
         .min_w_0()
         .role(Role::ScrollView)
         .child(content)
-        .child(paint);
-    if auto_hide {
-        let hover_key = key.clone();
-        let scroll_key = key.clone();
-        frame = frame
-            .on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
-                let changed = if *entered {
-                    surface.scrollbar_revealed.insert(hover_key.clone())
-                } else {
-                    surface.scrollbar_revealed.remove(&hover_key)
-                };
-                if changed {
-                    cx.notify();
-                }
-            }))
-            .on_scroll(cx.listener(move |surface, _, _, cx| {
-                if surface.scrollbar_revealed.insert(scroll_key.clone()) {
-                    cx.notify();
-                }
-            }));
-    }
+        .child(paint)
+        .on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
+            let now = cx.background_executor().now();
+            if surface
+                .scrollbar_states
+                .set_hovered(hover_key.clone(), *entered, now)
+            {
+                cx.notify();
+            }
+        }))
+        .on_scroll(cx.listener(move |surface, _, _, cx| {
+            let now = cx.background_executor().now();
+            surface
+                .scrollbar_states
+                .mark_activity(scroll_key.clone(), now);
+            cx.notify();
+        }));
     if let Some(name) = node.name() {
         frame = frame.accessibility_id(name.to_owned());
     }
@@ -365,7 +528,9 @@ pub(super) fn attach(
                     let cmd = match stroke.key.as_str() {
                         "up" if stroke.modifiers.number_of_modifiers() == 0 => Some("key:up"),
                         "down" if stroke.modifiers.number_of_modifiers() == 0 => Some("key:down"),
-                        "escape" if stroke.modifiers.number_of_modifiers() == 0 => Some("key:escape"),
+                        "escape" if stroke.modifiers.number_of_modifiers() == 0 => {
+                            Some("key:escape")
+                        }
                         "enter"
                             if stroke.modifiers.number_of_modifiers() == 0
                                 || (stroke.modifiers.number_of_modifiers() == 1
@@ -376,8 +541,9 @@ pub(super) fn attach(
                         _ => None,
                     };
                     if let Some(cmd) = cmd {
-                        if let Some((action, mut input)) = super::find_node_id(surface.view.root(), id)
-                            .and_then(first_list_record_action)
+                        if let Some((action, mut input)) =
+                            super::find_node_id(surface.view.root(), id)
+                                .and_then(first_list_record_action)
                         {
                             cmd.clone_into(&mut input.value);
                             surface.activate(action.to_owned(), input, window, cx);
@@ -391,6 +557,8 @@ pub(super) fn attach(
                 }
                 if let Some(handle) = surface.scroll_handles.get(&key) {
                     if scroll_by_key(handle, axes, &event.keystroke.key) {
+                        let now = cx.background_executor().now();
+                        surface.scrollbar_states.mark_activity(key.clone(), now);
                         cx.notify();
                         cx.stop_propagation();
                     }

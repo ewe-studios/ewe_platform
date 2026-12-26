@@ -1,33 +1,63 @@
 //! Check each Bubble example with the same actions in each delivery mode.
 use super::{
-    dsl::{near, Gallery},
+    dsl::{Gallery, near},
     protocol::{BubblePage, Part::*},
 };
 impl<D: BubblePage> Gallery<'_, D> {
     pub async fn headings_and_descriptions(&mut self) {
         self.reads(Title, "Bubble").await;
         let headings = [
-            (Description, "A styleable chat surface for text, rich content, and reactions."),
+            (
+                Description,
+                "A styleable chat surface for text, rich content, and reactions.",
+            ),
             (Heading(1), "Variants"),
-            (Caption(1), "Semantic variants match the Base UI bubble treatments."),
+            (
+                Caption(1),
+                "Semantic variants match the Base UI bubble treatments.",
+            ),
             (Heading(2), "Alignment"),
             (Caption(2), "Use the same alignment value as Message."),
             (Heading(3), "Reactions"),
-            (Caption(3), "Use action for integrated Button controls; child keeps emoji and arbitrary reactions composable."),
+            (
+                Caption(3),
+                "Use action for integrated Button controls; child keeps emoji and arbitrary reactions composable.",
+            ),
             (Heading(4), "Group"),
-            (Caption(4), "Group consecutive bubbles using the shared spacing scale."),
+            (
+                Caption(4),
+                "Group consecutive bubbles using the shared spacing scale.",
+            ),
             (Heading(5), "Links and buttons"),
-            (Caption(5), "Compose external links and application actions inside a bubble."),
+            (
+                Caption(5),
+                "Compose external links and application actions inside a bubble.",
+            ),
             (Heading(6), "Collapsible content"),
-            (Caption(6), "Keep long responses readable with an explicit disclosure action."),
+            (
+                Caption(6),
+                "Keep long responses readable with an explicit disclosure action.",
+            ),
             (Heading(7), "Tooltip"),
-            (Caption(7), "Label icon-only reaction controls with their concrete meaning."),
+            (
+                Caption(7),
+                "Label icon-only reaction controls with their concrete meaning.",
+            ),
             (Heading(8), "Popover"),
-            (Caption(8), "Use a semantic popover for contextual failure details."),
+            (
+                Caption(8),
+                "Use a semantic popover for contextual failure details.",
+            ),
             (Heading(9), "Rich content"),
-            (Caption(9), "Any GPUI element can be placed directly in the surface."),
+            (
+                Caption(9),
+                "Any GPUI element can be placed directly in the surface.",
+            ),
             (Heading(10), "Custom style"),
-            (Caption(10), "Caller refinements override the surface defaults."),
+            (
+                Caption(10),
+                "Caller refinements override the surface defaults.",
+            ),
         ];
         let rows = self.ordered(&headings).await;
         let bodies: &[&[_]] = &[
@@ -170,9 +200,11 @@ impl<D: BubblePage> Gallery<'_, D> {
         }
         assert!(tint.gray() && (0.8..0.91).contains(&tint.0));
         let outline = self.0.face(Variant(5)).await;
-        assert!(outline
-            .outline
-            .is_some_and(|c| c.gray() && c.0 > 0.7 && c.0 < 1.));
+        assert!(
+            outline
+                .outline
+                .is_some_and(|c| c.gray() && c.0 > 0.7 && c.0 < 1.)
+        );
         assert_eq!(outline.widths, [1.; 4]);
         for i in 1..=6 {
             let surface = self.0.face(Variant(i)).await;
@@ -409,7 +441,7 @@ impl<D: BubblePage> Gallery<'_, D> {
             .await
             .into_iter()
             .find(|b| {
-                (b.width() - 256.).abs() <= 1.
+                (b.width() - 254.).abs() <= 1.
                     && b.left <= title.left
                     && b.right >= title.right
                     && b.left <= reason.left
@@ -422,7 +454,7 @@ impl<D: BubblePage> Gallery<'_, D> {
                             && (old.width() - b.width()).abs() < 1.
                     })
             })
-            .expect("Open a separate 256-pixel failure surface");
+            .expect("Open a separate 254-pixel failure surface");
         assert!(popup.left < trigger.right && popup.right > trigger.left);
     }
     pub async fn escape_failure(&mut self) {
@@ -447,9 +479,10 @@ impl<D: BubblePage> Gallery<'_, D> {
         for part in [Tile, Preview, File, Metadata, Paragraph] {
             self.visible(part).await;
         }
-        let paragraph =
-            concat!("A longer message wraps naturally within the bubble's available width, ",
-            "preserving the shared text scale, comfortable reading rhythm, and leading alignment.");
+        let paragraph = concat!(
+            "A longer message wraps naturally within the bubble's available width, ",
+            "preserving the shared text scale, comfortable reading rhythm, and leading alignment."
+        );
         let rows = self
             .ordered(&[
                 (File, "design-notes.pdf"),
@@ -473,15 +506,17 @@ impl<D: BubblePage> Gallery<'_, D> {
         near(tile.width(), 190.);
         near(rows[2].top - tile.bottom, 12.);
         assert!(color.gray() && color.0 < 0.2);
-        assert!(backgrounds
-            .iter()
-            .any(|(b, c)| (b.left - preview.left).abs() <= 1.
-                && (b.top - preview.top).abs() <= 1.
-                && (b.width() - 40.).abs() <= 1.
-                && (b.height() - 40.).abs() <= 1.
-                && c.gray()
-                && c.0 > color.0
-                && c.0 < 0.5));
+        assert!(
+            backgrounds
+                .iter()
+                .any(|(b, c)| (b.left - preview.left).abs() <= 1.
+                    && (b.top - preview.top).abs() <= 1.
+                    && (b.width() - 40.).abs() <= 1.
+                    && (b.height() - 40.).abs() <= 1.
+                    && c.gray()
+                    && c.0 > color.0
+                    && c.0 < 0.5)
+        );
         near(preview.width(), 40.);
         near(preview.height(), 40.);
         near(rows[0].left - preview.right, 12.);

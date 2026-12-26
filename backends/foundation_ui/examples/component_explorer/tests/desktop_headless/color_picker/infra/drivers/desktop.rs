@@ -1,6 +1,6 @@
 //! Operate the visible catalog and the mounted color controls.
 use crate::color_picker::protocol::{Choice, Page, Picker, Size};
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 mod reading;
 
 pub(in crate::color_picker) struct Fixture(Desktop);
@@ -61,8 +61,7 @@ impl Desktop {
             return Err(format!("Outside the viewport {name} at {center:?}"));
         }
         if click {
-            self.host.pointer_press(center);
-            self.host.pointer_release(center);
+            self.host.pointer_click(center);
         } else {
             self.host.pointer_hover(center);
         }
@@ -70,19 +69,18 @@ impl Desktop {
     }
     fn edit(&mut self, digits: &str) -> Result<(), String> {
         self.point("color-picker-hex", true)?;
-        self.host.press_key(if cfg!(target_os = "macos") {
+        let select_all = if cfg!(target_os = "macos") {
             "cmd-a"
         } else {
             "ctrl-a"
-        });
-        self.host.press_key("left");
-        self.host.press_key("right");
-        for _ in digits.chars() {
-            self.host.press_key("shift-right");
-        }
-        for ch in digits.chars() {
-            self.host.press_key(&ch.to_string());
-        }
+        };
+        let mut keys = Vec::with_capacity(3 + digits.chars().count());
+        keys.push(select_all);
+        keys.push("left");
+        keys.push("right");
+        keys.extend(std::iter::repeat_n("shift-right", digits.chars().count()));
+        self.host.press_keys(&keys);
+        self.host.type_text(digits);
         self.settle()
     }
     fn resize(&mut self, size: Size) -> Result<(), String> {
@@ -139,9 +137,7 @@ impl Picker for Desktop {
         let id = match choice {
             Choice::SearchPickers => {
                 self.point("panel-side-search", true)?;
-                for key in "picker".chars() {
-                    self.host.press_key(&key.to_string());
-                }
+                self.host.type_text("picker");
                 self.host.press_key("enter");
                 return self.settle();
             }

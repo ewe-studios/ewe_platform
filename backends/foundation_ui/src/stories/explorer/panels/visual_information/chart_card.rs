@@ -83,6 +83,7 @@ pub(super) fn chart_card(
         format!("chart-{key}-note"),
         caption.note.to_owned(),
     )
+    .with_card_classes("explorer-chart-case")
     .with_header_width("100%")
     .with_body_classes("chart-body");
     if let Some(legend) = legend {
@@ -91,7 +92,9 @@ pub(super) fn chart_card(
     if annual {
         card = card
             .with_card_classes("explorer-chart-case chart-statement")
-            .with_before_plot(foundation_ui_runtime::html! {<Stack class="chart-statement-before"/>})
+            .with_before_plot(
+                foundation_ui_runtime::html! {<Stack class="chart-statement-before"/>},
+            )
             .with_after_plot(foundation_ui_runtime::html! {<Stack class="chart-statement-after"/>})
             .with_before_note(
                 foundation_ui_runtime::html! {<Stack class="chart-statement-separation"/>},
@@ -107,7 +110,7 @@ pub(super) fn daily(
     trend: String,
     note: String,
 ) -> Html {
-    let drawing = take_plot(&mut sample, "234");
+    let drawing = super::sample_actions::with_class(take_plot(&mut sample, "234"), "visitor-plot");
     let ticks = dates
         .enumerate()
         .flat_map(|(index, date)| {
@@ -152,6 +155,7 @@ pub(super) fn daily(
         "chart-area-stacked-note",
         note,
     )
+    .with_card_classes("explorer-chart-case")
     .with_header_classes("visitor-header")
     .with_header_align("center")
     .with_period_classes("chart-card-note visitor-period")
@@ -196,6 +200,7 @@ pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) 
         "chart-stacked-note",
         "Stacked by device, a custom Plot",
     )
+    .with_card_classes("explorer-chart-case")
     .with_header_layout(ChartCardHeaderLayout::Stacked)
     .with_header_classes("visitor-header")
     .with_header_title_group_classes("round-item")
@@ -244,6 +249,7 @@ pub(super) fn labelled_bars(
         format!("{id}-note"),
         caption.note.to_owned(),
     )
+    .with_card_classes("explorer-chart-case")
     .with_header_layout(ChartCardHeaderLayout::Plain)
     .with_body_classes("chart-body")
     .with_before_finding(foundation_ui_runtime::html! {<Stack class="metric-trend"/>})

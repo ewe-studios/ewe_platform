@@ -21,6 +21,7 @@ pub struct Button {
     value: Option<HtmlText>,
     attach_state: bool,
     cancel: bool,
+    submit: bool,
 }
 
 impl Button {
@@ -50,6 +51,16 @@ impl Button {
         Self::new(name, label, action).as_cancel()
     }
 
+    /// Create a named submit button that renders as a `SubmitButton` element.
+    #[must_use]
+    pub fn submit(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self::new(name, label, action).as_submit()
+    }
+
     /// Create a button that can receive focus without sending an action or view state.
     #[must_use]
     pub fn passive(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
@@ -63,6 +74,7 @@ impl Button {
             value: None,
             attach_state: false,
             cancel: false,
+            submit: false,
         }
     }
 
@@ -110,6 +122,15 @@ impl Button {
     #[must_use]
     pub const fn as_cancel(mut self) -> Self {
         self.cancel = true;
+        self.submit = false;
+        self
+    }
+
+    /// Render this button as a `SubmitButton` element without changing its wire contract.
+    #[must_use]
+    pub const fn as_submit(mut self) -> Self {
+        self.submit = true;
+        self.cancel = false;
         self
     }
 
@@ -155,6 +176,8 @@ impl Button {
         }
         let tag = if self.cancel {
             "CancelButton"
+        } else if self.submit {
+            "SubmitButton"
         } else {
             "Button"
         };
@@ -446,6 +469,56 @@ impl CancelButton {
     }
 
     /// Render the `CancelButton` element and enable activation when `enabled` is true.
+    #[must_use]
+    pub fn render(&self, enabled: bool) -> Html {
+        self.0.render(enabled)
+    }
+}
+
+/// A named submit button that renders the `SubmitButton` wire element.
+#[derive(Clone, Debug)]
+pub struct SubmitButton(Button);
+
+impl SubmitButton {
+    /// Create a named submit button with a label and activation action.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self(Button::submit(name, label, action))
+    }
+
+    /// Set visible button text separately from the accessible label.
+    #[must_use]
+    pub fn with_face(mut self, face: impl Into<HtmlText>) -> Self {
+        self.0 = self.0.with_face(face);
+        self
+    }
+
+    /// Apply caller-owned utility classes to the submit button on supported hosts.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.0 = self.0.with_utility_classes(classes);
+        self
+    }
+
+    /// Send the caller-owned value with the activation action.
+    #[must_use]
+    pub fn with_value(mut self, value: impl Into<HtmlText>) -> Self {
+        self.0 = self.0.with_value(value);
+        self
+    }
+
+    /// Attach signed view state to the activation action.
+    #[must_use]
+    pub fn with_action_state(mut self) -> Self {
+        self.0 = self.0.with_action_state();
+        self
+    }
+
+    /// Render the `SubmitButton` element and enable activation when `enabled` is true.
     #[must_use]
     pub fn render(&self, enabled: bool) -> Html {
         self.0.render(enabled)

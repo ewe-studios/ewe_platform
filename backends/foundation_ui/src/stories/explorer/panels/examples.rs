@@ -94,19 +94,19 @@ pub(super) fn keyboard() -> Html {
             <Stack axis="horizontal" spacing="8" class="example-wrap">{items}</Stack>
         }
     };
-    let defaults = section(
+    let defaults = kbd_section(
         "kbd-default",
         "Default",
         "Displays single keys and multi-key shortcuts.",
         row(plain),
     );
-    let outline = section(
+    let outline = kbd_section(
         "kbd-outlined",
         "Outlined",
         "An outlined treatment adds emphasis on dense surfaces.",
         row(outlined),
     );
-    let labels = section(
+    let labels = kbd_section(
         "kbd-label",
         "Label",
         "Shows text that is not a single keystroke, such as a range or a choice of keys.",
@@ -114,5 +114,20 @@ pub(super) fn keyboard() -> Html {
     );
     foundation_ui_runtime::html! {
         <Stack id="kbd-hints" spacing="48">{defaults}{outline}{labels}</Stack>
+    }
+}
+
+fn kbd_section(id: &str, title: &str, description: &str, body: Html) -> Html {
+    let frame = format!("{id}-frame");
+    let heading = format!("{id}-title");
+    let description_id = format!("{id}-description");
+    let title = title.to_owned();
+    let description = description.to_owned();
+    foundation_ui_runtime::html! {
+        <Stack class="kit-kbd-section" spacing="0">
+            <Text id={heading} class="kit-kbd-title">{title}</Text>
+            <Text id={description_id} class="kit-kbd-description">{description}</Text>
+            <Stack id={frame} class="kit-kbd-frame" align="center">{body}</Stack>
+        </Stack>
     }
 }

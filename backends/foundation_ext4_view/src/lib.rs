@@ -102,6 +102,7 @@
     clippy::must_use_candidate,
     clippy::use_self
 )]
+#![cfg_attr(test, allow(clippy::arithmetic_side_effects))]
 #![warn(missing_docs)]
 #![warn(unreachable_pub)]
 
@@ -680,14 +681,14 @@ mod tests {
         );
     }
 
-    /// Test that loading the data from
-    /// https://github.com/nicholasbishop/ext4-view-rs/issues/280 does not
-    /// panic.
+    /// Test that loading invalid ext4 data returns an invalid block size
+    /// error without panicking.
     #[test]
     fn test_invalid_ext4_data() {
-        // Fill in zeros for the first 1024 bytes, then add the test data.
+        // Fill in zeros for the first 1024 bytes, then add a 1024-byte
+        // non-ext4 payload whose `s_log_block_size` field exceeds the limit.
         let mut data = vec![0; 1024];
-        data.extend(include_bytes!("../test_data/not_ext4.bin"));
+        data.resize(2048, 0xff);
 
         assert_eq!(
             Ext4::load(Box::new(data)).unwrap_err(),

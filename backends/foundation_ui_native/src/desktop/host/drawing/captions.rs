@@ -2,11 +2,11 @@
 mod placement;
 
 use super::{
-    drawing_tint, flow::Node, guide::Guides, project, DesktopNode, DrawingCommand, DrawingMark,
-    Surface,
+    DesktopNode, DrawingCommand, DrawingMark, Surface, drawing_tint, flow::Node, guide::Guides,
+    project,
 };
-use gpui::{point, px, rgba, App, Bounds, Pixels, ShapedLine, TextAlign, TextRun, Window};
 use DrawingCommand::{Close, Cubic, Line, Move};
+use gpui::{App, Bounds, Pixels, ShapedLine, TextAlign, TextRun, Window, point, px, rgba};
 
 struct Caption {
     id: String,
@@ -29,11 +29,12 @@ impl Labels {
         dark: bool,
         guides: Option<&Guides>,
     ) -> Option<Self> {
+        use foundation_theme::compiled::KnownProp;
         let ink = |key| drawing_tint(node, surface, dark, key);
-        let amount = ink("flow-text-color")?;
-        let muted = ink("flow-muted-color")?;
-        let up = ink("flow-growth-color")?;
-        let down = ink("flow-decline-color")?;
+        let amount = ink(KnownProp::FlowTextColor)?;
+        let muted = ink(KnownProp::FlowMutedColor)?;
+        let up = ink(KnownProp::FlowGrowthColor)?;
+        let down = ink(KnownProp::FlowDeclineColor)?;
         let mut items = Vec::new();
         for datum in guides?.candidates.iter() {
             let Some(stage) = &datum.node else { continue };
@@ -318,8 +319,13 @@ impl Layout {
                 b[0] = self.x(b[0]);
                 c[0] = b[0];
             }
-            [Move(source_top), Cubic(first, second, target_top), Line(target_bottom), Cubic(third, fourth, source_bottom), Close] =>
-            {
+            [
+                Move(source_top),
+                Cubic(first, second, target_top),
+                Line(target_bottom),
+                Cubic(third, fourth, source_bottom),
+                Close,
+            ] => {
                 source_top[0] = self.x(source_top[0]);
                 source_bottom[0] = source_top[0];
                 target_top[0] = self.x(target_top[0]);

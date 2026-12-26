@@ -40,12 +40,30 @@ zeroize = { workspace = true }
 browser-tests = []
 
 [dev-dependencies]
+ewe_specs = { workspace = true }
 # `test-clock` supplies `SimulatedClock` for the injection test.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
+foundation_inspect = { workspace = true }
+tempfile = { workspace = true }
 
 [[test]]
 name = "browser_extraction_spec"
 path = "tests/browser_extraction_spec/mod.rs"
+
+[[test]]
+name = "benchmark"
+path = "tests/benchmark.rs"
+required-features = ["browser-tests"]
+
+[[test]]
+name = "live_browser"
+path = "tests/live_browser/mod.rs"
+required-features = ["browser-tests"]
+
+[[test]]
+name = "inspect_acceptance"
+path = "tests/inspect_acceptance/mod.rs"
+required-features = ["browser-tests"]
 
 [lints]
 workspace = true

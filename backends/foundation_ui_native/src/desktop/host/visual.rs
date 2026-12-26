@@ -3,21 +3,21 @@
 use std::{num::NonZeroUsize, path::Path, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
-    div, point, px, size, AnyElement, AppContext as _, Bounds, Context, Entity,
-    InteractiveElement, IntoElement, Keystroke, Modifiers, MouseButton, ParentElement, Pixels,
-    Point, Render, ScrollDelta, ScrollEvent, Size, Styled, VisualTestAppContext, Window,
-    WindowAppearance, WindowHandle,
+    AnyElement, AppContext as _, Bounds, Context, Entity, InteractiveElement, IntoElement,
+    Keystroke, Modifiers, MouseButton, ParentElement, Pixels, Point, Render, ScrollDelta,
+    ScrollEvent, Size, Styled, VisualTestAppContext, Window, WindowAppearance, WindowHandle, div,
+    point, px, size,
 };
 use image::RgbaImage;
 use objc2::MainThreadMarker;
 
 use super::{
-    bind_focus_keys, carousel_track, find_node_id, headless::visible, route_history, DesktopError,
-    DesktopNode, DesktopUpdate, DesktopView, Exports, ExternalLinks, FocusNext, FocusPrevious,
-    GeneratedTheme, ImagePathLookup, LaunchAssets, NativeCore, NativeMenuCommand, NativeStyleValues,
-    Surface,
+    DesktopError, DesktopNode, DesktopUpdate, DesktopView, Exports, ExternalLinks, FocusNext,
+    FocusPrevious, GeneratedTheme, ImagePathLookup, LaunchAssets, NativeCore, NativeMenuCommand,
+    Surface, bind_focus_keys, carousel_track, find_node_id, headless::visible, route_history,
 };
-use crate::inspect::{visual::save_rgba_png, VisualCropRect};
+use crate::inspect::{VisualCropRect, visual::save_rgba_png};
+use foundation_theme::compiled::CompiledNativeTheme;
 
 /// Appearance mode for off-screen visual rendering.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -52,7 +52,7 @@ impl VisualAppearance {
 /// Configuration for mounting a desktop view in [`VisualDesktop`].
 pub struct VisualDesktopOptions {
     viewport: Size<Pixels>,
-    utilities: NativeStyleValues,
+    utilities: CompiledNativeTheme,
     appearance: VisualAppearance,
     image_paths: Option<ImagePathLookup>,
     external_links: ExternalLinks,
@@ -69,7 +69,7 @@ impl VisualDesktopOptions {
     pub fn new(viewport: Size<Pixels>) -> Self {
         Self {
             viewport,
-            utilities: NativeStyleValues::default(),
+            utilities: CompiledNativeTheme::empty(),
             appearance: VisualAppearance::System,
             image_paths: None,
             external_links: ExternalLinks::new(),
@@ -90,7 +90,7 @@ impl VisualDesktopOptions {
     /// Apply a compiled theme manifest to the rendered surface.
     #[must_use]
     pub fn with_theme(mut self, theme: &GeneratedTheme) -> Self {
-        self.utilities = theme.native_style_values();
+        self.utilities = theme.compiled_native_theme();
         self
     }
 
@@ -265,7 +265,7 @@ impl VisualDesktop {
             context.update(|cx| cx.set_reduce_motion(true));
         }
 
-        let utilities = Rc::new(options.utilities);
+        let utilities = options.utilities;
         let mut mounted_surface = None;
         let window = context
             .open_offscreen_window(options.viewport, |window, cx| {
@@ -535,8 +535,8 @@ impl VisualDesktop {
                             node,
                         ))
                         .ok_or_else(|| {
-                        window_error(format!("Viewport has no mounted scroll handle: {name}"))
-                    })?;
+                            window_error(format!("Viewport has no mounted scroll handle: {name}"))
+                        })?;
                     handle.set_offset(point(px(0.0), offset));
                     cx.notify();
                     Ok::<(), DesktopError>(())
@@ -653,8 +653,7 @@ impl VisualDesktop {
     /// Return the active surface error, if an action or stream failed.
     #[must_use]
     pub fn surface_error(&self) -> Option<String> {
-        self.context
-            .read(|cx| self.surface.read(cx).error.clone())
+        self.context.read(|cx| self.surface.read(cx).error.clone())
     }
 
     /// Access the mounted surface for custom element inspection when needed.
@@ -713,5 +712,8 @@ fn window_error(detail: impl Into<String>) -> DesktopError {
     }
 }
 
-#[allow(dead_code, reason = "Used when inspecting or customizing root elements")]
+#[allow(
+    dead_code,
+    reason = "Used when inspecting or customizing root elements"
+)]
 fn _ensure_any_element(_: AnyElement) {}

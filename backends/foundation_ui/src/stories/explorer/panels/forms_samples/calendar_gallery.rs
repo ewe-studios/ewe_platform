@@ -130,9 +130,10 @@ fn calendar_navigation_bar<const SERVER: bool>(
     } else {
         "kit-calendar-nav"
     };
+    let selector_spacing = if wide { "0" } else { "20" };
     Some(foundation_ui_runtime::html! {
         <Stack class={class} axis="horizontal" spacing="0">
-            {previous}<Stack class="kit-calendar-selectors" axis="horizontal" spacing="4">{selectors}{titles}</Stack>{next}
+            {previous}<Stack class="kit-calendar-selectors" axis="horizontal" spacing={selector_spacing}>{selectors}{titles}</Stack>{next}
         </Stack>
     })
 }
@@ -260,8 +261,13 @@ fn days(
         .into_iter()
         .map(|month| month_grid(ctx, example, month, &control))
         .collect::<Vec<_>>();
+    let grid_spacing = if matches!(example, CalendarExample::Multiple) {
+        "15"
+    } else {
+        "16"
+    };
     foundation_ui_runtime::html! {
-        <Stack class="kit-calendar-grids" axis="horizontal" spacing="16" align="center">{grids}</Stack>
+        <Stack class="kit-calendar-grids" axis="horizontal" spacing={grid_spacing} align="center">{grids}</Stack>
     }
 }
 

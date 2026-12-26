@@ -61,15 +61,160 @@ fn steps(field: Field, action: &Action<'_>) -> Vec<WindowStep> {
     }
 }
 
+#[cfg(target_os = "linux")]
+const LINUX_SECTIONS: [&str; 9] = [
+    "select-country",
+    "select-fruit",
+    "select-locked",
+    "select-interface",
+    "select-compact",
+    "select-language",
+    "select-empty",
+    "select-region",
+    "select-values",
+];
+
+#[cfg(target_os = "linux")]
+const LINUX_REPORTS: [&str; 5] = [
+    "select-country-summary",
+    "select-fruit-summary",
+    "select-interface-summary",
+    "select-language-summary",
+    "select-other-text",
+];
+
+#[cfg(target_os = "linux")]
+const SCROLL_STEP_NOTCHES: i16 = 4;
+
+#[cfg(target_os = "linux")]
+const MAX_SCROLL_STEPS: usize = 16;
+
+#[cfg(target_os = "linux")]
+fn extend_required(required: &mut Vec<ElementSelector>, base: &str) {
+    use ElementRole::{Button, Text, TextField};
+    for section in LINUX_SECTIONS {
+        required.push(selector(&format!("{section}-heading"), Text));
+        required.push(selector(&format!("{section}-description"), Text));
+        if section != "select-values" && section != base {
+            required.push(selector(&format!("{section}-trigger"), Button));
+        }
+    }
+    for report in LINUX_REPORTS {
+        required.push(selector(report, Text));
+    }
+    required.push(selector("select-size", Button));
+    required.push(selector("select-options", Button));
+    required.push(selector("select-phone", TextField));
+    required.push(selector("select-send", Button));
+}
+
+#[cfg(not(target_os = "linux"))]
+fn extend_required(_required: &mut Vec<ElementSelector>, _base: &str) {}
+
+#[cfg(target_os = "linux")]
+fn scroll_target(field: Field, action: Option<&Action<'_>>) -> Option<String> {
+    match action {
+        None | Some(Action::Open | Action::TryLocked) => Some(format!("{}-trigger", prefix(field))),
+        Some(Action::EnterPhone(_)) => Some("select-phone".into()),
+        Some(Action::Clear) => Some("select-country-trigger".into()),
+        Some(Action::Enlarge) => Some("select-size".into()),
+        Some(Action::Lock) => Some("select-options".into()),
+        Some(Action::FocusSearch | Action::Search(_) | Action::Choose(_) | Action::Dismiss) => None,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn scroll_anchor(window: &WindowObservation, height: f64) -> String {
+    let mid = height / 2.0;
+    window
+        .elements
+        .iter()
+        .filter(|(id, item)| {
+            id.starts_with("select-")
+                && item.bounds.is_some_and(|b| {
+                    let center = b.y + b.height / 2.0;
+                    center > 140.0 && center < height - 40.0
+                })
+        })
+        .min_by(|(_, a), (_, b)| {
+            let da = a
+                .bounds
+                .map_or(f64::MAX, |r| (r.y + r.height / 2.0 - mid).abs());
+            let db = b
+                .bounds
+                .map_or(f64::MAX, |r| (r.y + r.height / 2.0 - mid).abs());
+            da.total_cmp(&db)
+        })
+        .map_or_else(|| "select-country-heading".into(), |(id, _)| id.clone())
+}
+
+// Scroll the target control into the visible Linux window before pointer interaction.
+#[cfg(target_os = "linux")]
+async fn ensure_visible(
+    driver: &mut DesktopDriver,
+    field: Field,
+    action: Option<&Action<'_>>,
+) -> WindowObservation {
+    let mut window = driver.observe(request(field, None)).await;
+    let Some(target_id) = scroll_target(field, action) else {
+        return window;
+    };
+    let Some(height) = window.window_bounds.map(|b| b.height) else {
+        return window;
+    };
+    let top_margin = window
+        .elements
+        .get("panel-description")
+        .and_then(|entry| entry.bounds)
+        .map_or(140.0, |b| b.y + b.height + 4.0);
+    let bottom_limit = (height - 320.0).max(top_margin + 80.0);
+    let mut previous_y = window
+        .elements
+        .get(&target_id)
+        .and_then(|item| item.bounds)
+        .map(|b| b.y);
+    for _ in 0..MAX_SCROLL_STEPS {
+        let Some(y) = previous_y else {
+            break;
+        };
+        let notches = if y > bottom_limit {
+            SCROLL_STEP_NOTCHES
+        } else if y < top_margin {
+            -SCROLL_STEP_NOTCHES
+        } else {
+            break;
+        };
+        let anchor = scroll_anchor(&window, height);
+        let mut step_request = request(field, None);
+        step_request.steps = vec![WindowStep::Scroll {
+            id: anchor,
+            notches,
+        }];
+        window = driver.observe(step_request).await;
+        let next_y = window
+            .elements
+            .get(&target_id)
+            .and_then(|item| item.bounds)
+            .map(|b| b.y);
+        if next_y.is_some_and(|ny| (ny - y).abs() <= 1.0) {
+            break;
+        }
+        previous_y = next_y;
+    }
+    window
+}
+
 fn request(field: Field, action: Option<&Action<'_>>) -> WindowRequest {
     use ElementRole::{Button, RadioButton, Text, TextField};
     let base = prefix(field);
+    let mut required = vec![
+        selector(&format!("{base}-trigger"), Button),
+        selector("panel-back", Button),
+        selector("panel-description", Text),
+    ];
+    extend_required(&mut required, base);
     WindowRequest {
-        required: vec![
-            selector(&format!("{base}-trigger"), Button),
-            selector("panel-back", Button),
-            selector("panel-description", Text),
-        ],
+        required,
         collect: [RadioButton, TextField, Text, Button, ElementRole::Image]
             .into_iter()
             .map(|role| ElementCollection {
@@ -193,7 +338,11 @@ impl SelectProtocol for DesktopDriver {
     ) -> Pin<Box<dyn Future<Output = Selection> + Send + '_>> {
         Box::pin(async move {
             self.open_example(Example::Select).await;
-            read(field, &self.observe(request(field, None)).await)
+            #[cfg(target_os = "linux")]
+            let view = ensure_visible(self, field, None).await;
+            #[cfg(not(target_os = "linux"))]
+            let view = self.observe(request(field, None)).await;
+            read(field, &view)
         })
     }
     fn act_and_observe<'a>(
@@ -205,8 +354,15 @@ impl SelectProtocol for DesktopDriver {
             let action_request = request(field, Some(&action));
             let interval = DesktopFormOptions::default().interval;
             if matches!(action, Action::TryLocked | Action::FocusSearch) {
+                #[cfg(target_os = "linux")]
+                if matches!(action, Action::TryLocked) {
+                    let _ = ensure_visible(self, field, Some(&action)).await;
+                }
                 return read(field, &self.observe(action_request).await);
             }
+            #[cfg(target_os = "linux")]
+            let before = ensure_visible(self, field, Some(&action)).await;
+            #[cfg(not(target_os = "linux"))]
             let before = self.observe(request(field, None)).await;
             let after = self
                 .observe_until(action_request, interval, |after| {
@@ -238,11 +394,20 @@ fn changed(
     let after_trigger = &after.elements[&trigger];
     match action {
         Action::Search(query) => {
+            let needle = query.to_ascii_lowercase();
+            let options_match = after
+                .elements
+                .iter()
+                .filter(|(id, row)| {
+                    id.starts_with(&base) && row.role == Some(ElementRole::RadioButton)
+                })
+                .all(|(_, row)| row.text.to_ascii_lowercase().contains(&needle));
             after
                 .elements
                 .get(&format!("{}-query", prefix(field)))
                 .is_some_and(|entry| entry.text == *query)
                 && field_changed()
+                && options_match
         }
         Action::Open | Action::Choose(_) => {
             field_changed() || before_trigger.text != after_trigger.text
@@ -255,7 +420,10 @@ fn changed(
         Action::Enlarge => {
             before_trigger.bounds.map(|b| b.height) != after_trigger.bounds.map(|b| b.height)
         }
-        Action::EnterPhone(number) => after.elements["select-phone"].text == *number,
+        Action::EnterPhone(number) => after
+            .elements
+            .get("select-phone")
+            .is_some_and(|entry| entry.text == *number),
         Action::TryLocked | Action::FocusSearch => false,
     }
 }

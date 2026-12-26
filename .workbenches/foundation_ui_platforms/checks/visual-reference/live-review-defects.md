@@ -22,7 +22,7 @@
 ## Summary
 
 This document tracks every live inspection defect found in `component_explorer --desktop` against `gpui-kit`.
-It links `59` new GitHub issues (`#2981` through `#3039`) and groups them with existing open sibling issues.
+It links `60` new GitHub issues (`#2981` through `#3040`) and groups them with existing open sibling issues.
 The remediation waves assign non-overlapping file ownership so workers can fix defects in parallel.
 
 ## Systemic Issues (Severity: High)
@@ -86,10 +86,11 @@ The remediation waves assign non-overlapping file ownership so workers can fix d
 | [#3032](https://github.com/ewe-studios/ewe_platform/issues/3032) | `Switch` | `severity: high` | `components/switch.rs`, `panels/switch.rs`, `native-theme.json` | `06-switch` / `10-switch` (`79.4%` light, `96.9%` dark) needs full rework including `spring_move` thumb animation. |
 | [#3033](https://github.com/ewe-studios/ewe_platform/issues/3033) | `Stepper` | `severity: high` | `components/choices.rs`, `components/navigation.rs`, `panels/forms_samples.rs`, `native-theme.json` | `13-stepper` (`92.5%`) renders radio controls instead of numbered circular steps and needs full rework. |
 | [#3034](https://github.com/ewe-studios/ewe_platform/issues/3034) | `Table` | `severity: high` | `components/collections.rs`, `panels/collections/table_gallery.rs`, `native-theme.json` | `67-table` (`9.7%`) needs narrow-width table and column layout parity polish against `gpui-kit`. Complements `#2933`, `#2940`. |
-| [#3035](https://github.com/ewe-studios/ewe_platform/issues/3035) | `Toolbar` | `severity: high` | `components/toolbar.rs`, `panels/settings_samples/toolbar.rs`, `native-theme.json` | `24-toolbar` must compose headless `TextInput`, `Popover`, `Button`, and `Separator` (`#2984`) and fix all visual/interaction defects. |
+| [#3035](https://github.com/ewe-studios/ewe_platform/issues/3035) | `Toolbar` | `severity: high` | `components/toolbar.rs`, `panels/settings_samples/toolbar.rs`, `native-theme.json` | `24-toolbar` must compose headless `TextInput`, `Popover`, `Button`, and `Separator` (`#2984`), fix all visual/interaction defects, and match `gpui-kit` Dark mode one-to-one (surface, borders, toggle/button states, icons, inputs, dropdowns, separators). |
 | [#3036](https://github.com/ewe-studios/ewe_platform/issues/3036) | `Tooltip` | `severity: high` | `components/overlays.rs`, `panels/tooltip_examples.rs`, `host/overlay_input.rs` | `91-tooltip` (`3.9%`) needs full rework across headless theming, animations, text alignment, interactions, effects, and proportions. |
 | [#3037](https://github.com/ewe-studios/ewe_platform/issues/3037) | `Tree` | `severity: high` | `components/collections/tree.rs`, `panels/collections/tree.rs`, `native-theme.json` | `70-tree` (`4.2%`) needs full rework across text alignment, highlight, rendering, keyboard navigation, and interactions. |
 | [#3038](https://github.com/ewe-studios/ewe_platform/issues/3038) | `VirtualList` | `severity: high` | `components/collections/virtual_list.rs`, `panels/collections/virtual_list_gallery.rs`, `host/viewport.rs` | `60-virtual-list` (`24.8%`) needs performance and rendering rework (slow rendering, scrollbar auto-hide/flash, parity). Linked to `#2983`, `#2971`. |
+| [#3040](https://github.com/ewe-studios/ewe_platform/issues/3040) | `Explorer` Sidebar and Startup | `severity: high` | `explorer/catalog.rs`, `explorer/catalog/*.rs`, `native-theme.json`, `component_explorer/tests/` | Replace sidebar category/list layout with mutually exclusive vertical stacked `Components` (`TextInput::search` + alphabetical list) and `Categories` (nested stacked tabs) tabs, and remove the `Welcome` page so `Explorer` opens directly onto the component gallery like `gpui-kit`. |
 
 ## Platform Enhancements (Severity: Medium)
 
@@ -125,13 +126,14 @@ Assign one worker per isolated host module before component rewrites depend on t
 - [ ] **W0-B (`#2982`)**: Fix global `Icon` alignment, proportions, and missing `SVG` assets (`host/decorations.rs`, `host/visual.rs`, `components/visuals.rs`, `icon_gallery.rs`).
 - [ ] **W0-C (`#2983`)**: Eliminate `List` and `VirtualList` scroll flicker (`host/viewport.rs`, `host/layout_input.rs`, `collections/list.rs`, `collections/virtual_list.rs`).
 - [ ] **W0-D (`#2975`, `#2977`, `#2971`, `#3002`, `#3003`, `#3005`, `#3017`)**: Land shared popup frame, reusable headless overlay `Panel` primitive (`#3017`), caret blink, idle `CPU` fixes, per-component `CPU`/`RSS`/frame/stack test telemetry, systemic `gpui-kit` transition and keyframe animation support, and built-in/native dropdown and picker architecture in `foundation_ui` and `foundation_ui_native`.
+- [ ] **W0-E (`#3040`)**: Rework `Explorer` sidebar into mutually exclusive vertical stacked tabs (`Components` with `TextInput::search` + alphabetical list, and `Categories` with per-category stacked tabs) and remove the `Welcome` page so `Explorer` opens directly onto the component gallery like `gpui-kit`.
 
 ### Wave 1: Disjoint Component Parity Tracks (Run in Parallel)
 
 Each track owns distinct component and panel files. Avoid editing `native-theme.json` directly when possible; place theme deltas in per-panel overrides or coordinate in Wave 3.
 
 - [ ] **W1-Inputs (`#2981`, `#2980`, `#2976`, `#3007`, `#3008`, `#3012`, `#3013`, `#3022`, `#3023`, `#3029`, `#3031`, `#3032`, `#3033`)**: Fix `Input`, `InputGroup`, `Forms`, `DatePicker`, `ColorPicker`, `NumberInput`, `OtpInput`, `Questionnaire`, `Radio`, `Slider`, `Speech`, `Textarea`, `Toggle`, `Switch` (`spring_move`), and `Stepper`.
-- [ ] **W1-Overlays (`#2986`, `#2993`, `#2994`, `#2999`, `#3004`, `#3006`, `#3010`, `#3011`, `#3017`, `#3035`, `#3036`, `#2978`, `#2974`)**: Rewrite `Dialog`, `Popover` (composing `Panel`), `Sheet` (`#3017`, composing `Panel`), `Progress`, `Toolbar` (composing `TextInput`, `Popover`, `Button`, `Separator`), and `Tooltip`; fix `HoverCard` timing; align `Kbd`, `Menu`, `Notification` (animation, alignment, and `SystemOnly` `OS` permission/delivery), `Command`, and `Collapsible`.
+- [ ] **W1-Overlays (`#2986`, `#2993`, `#2994`, `#2999`, `#3004`, `#3006`, `#3010`, `#3011`, `#3017`, `#3035`, `#3036`, `#2978`, `#2974`)**: Rewrite `Dialog`, `Popover` (composing `Panel`), `Sheet` (`#3017`, composing `Panel`), `Progress`, `Toolbar` (composing `TextInput`, `Popover`, `Button`, `Separator`, plus 1-to-1 Dark mode parity), and `Tooltip`; fix `HoverCard` timing; align `Kbd`, `Menu`, `Notification` (animation, alignment, and `SystemOnly` `OS` permission/delivery), `Command`, and `Collapsible`.
 - [ ] **W1-SettingsAndSelect (`#3015`, `#3016`)**: Rework `Select` (built-in/native modes per `#3002`) and `Settings`, and extract reusable headless `Settings` primitives into `foundation_ui::components` (`#2984`).
 - [ ] **W1-CodeViews (`#2989`, `#2987`, `#3000`, `#3001`)**: Fix `Editor`, `EditorDiff`, `Diff`, `Message`, and `MessageScroller` (`messages/` panels) interactions, scrollbars, text flow, selection, hover, and fold markers.
 - [ ] **W1-Dock (`#2988`)**: Fix `Dock`, `SearchBar`, and dock dropdowns (`components/dock.rs`, `panels/navigation_samples/dock.rs`).

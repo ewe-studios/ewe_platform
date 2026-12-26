@@ -18,9 +18,42 @@ pub(crate) fn chart_toolbar<const SERVER: bool>(ctx: &Ctx) -> Html {
     )
 }
 
-// Each drawing restarts when its generation changes. The custom stack stays fully drawn.
+// Keep resting charts populated at generation zero and animate only after Replay.
 pub(super) fn animate(tree: &mut Html, generation: u64) {
     ChartReplayState::with_generation(generation).animate(tree);
+    if generation == 0 {
+        strip_entrance(tree);
+    }
+}
+
+fn strip_entrance(node: &mut Html) {
+    if let Some((_, classes)) = node
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        let filtered: Vec<&str> = classes
+            .as_ref()
+            .split_ascii_whitespace()
+            .filter(|class| {
+                !matches!(
+                    *class,
+                    "draw-cycle-0"
+                        | "draw-bottom"
+                        | "draw-top"
+                        | "draw-left"
+                        | "draw-right"
+                        | "draw-sweep"
+                        | "draw-radial"
+                        | "draw-reveal"
+                )
+            })
+            .collect();
+        *classes = filtered.join(" ").into();
+    }
+    for child in &mut node.children {
+        strip_entrance(child);
+    }
 }
 
 pub(super) fn monthly(key: &str) -> Html {

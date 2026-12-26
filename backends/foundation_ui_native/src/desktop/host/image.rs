@@ -1,12 +1,13 @@
 //! Show a named image and its fallback through the native image loader.
 
+use foundation_theme::compiled::{KnownProp, StyleKeyword, StyleValue};
 use foundation_ui::shared::avatar::avatar_initials;
 use gpui::{
-    div, img, AnyElement, Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, Role,
-    Stateful, StatefulInteractiveElement, Styled, StyledImage,
+    AnyElement, Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, Role, Stateful,
+    StatefulInteractiveElement, Styled, StyledImage, div, img,
 };
 
-use super::{find_node_id, style, DesktopNode, Surface};
+use super::{DesktopNode, Surface, find_node_id, style};
 
 #[cfg(feature = "desktop-headless-tests")]
 pub(super) type ObservedFallbacks =
@@ -52,8 +53,12 @@ pub(super) fn render(
         if let Some(icon) = tinted_icon(&path, node, surface, viewport.dark, reduced) {
             return image.child(icon).into_any_element();
         }
-        let fit = if style::value(node, &surface.utilities, "object-fit", viewport.dark)
-            == Some("contain")
+        let fit = if style::keyword(
+            node,
+            &surface.utilities,
+            KnownProp::ObjectFit,
+            viewport.dark,
+        ) == Some(StyleKeyword::Contain)
         {
             ObjectFit::Contain
         } else {
@@ -68,8 +73,7 @@ pub(super) fn render(
                 .aspect_square()
                 .with_loading(move || centered_fallback(loading.clone()));
             // Match the image corners to the frame, including custom portrait shapes.
-            match style::value(node, &surface.utilities, "border-radius", viewport.dark)
-                .and_then(style::points)
+            match style::resolve_points(node, &surface.utilities, KnownProp::BorderRadius, viewport)
             {
                 Some(radius) => portrait.rounded(radius),
                 None => portrait.rounded_full(),
@@ -79,13 +83,15 @@ pub(super) fn render(
         } else {
             // The loader tracks pending images by child identity and schedules a redraw.
             let portrait = portrait.id(("content-image", node.id() as usize));
-            let portrait =
-                match style::value(node, &surface.utilities, "border-radius", viewport.dark)
-                    .and_then(style::points)
-                {
-                    Some(radius) => portrait.rounded(radius),
-                    None => portrait,
-                };
+            let portrait = match style::resolve_points(
+                node,
+                &surface.utilities,
+                KnownProp::BorderRadius,
+                viewport,
+            ) {
+                Some(radius) => portrait.rounded(radius),
+                None => portrait,
+            };
             portrait
                 .with_fallback(move || fallback.render())
                 .into_any_element()
@@ -97,7 +103,11 @@ pub(super) fn render(
     image.into_any_element()
 }
 
-pub(super) fn color<'a>(node: &DesktopNode, surface: &'a Surface, dark: bool) -> Option<&'a str> {
+pub(super) fn color_value<'a>(
+    node: &DesktopNode,
+    surface: &'a Surface,
+    dark: bool,
+) -> Option<&'a StyleValue> {
     let source = surface
         .rating_hover
         .and_then(|id| {
@@ -116,7 +126,7 @@ pub(super) fn color<'a>(node: &DesktopNode, surface: &'a Surface, dark: bool) ->
                 })
         })
         .unwrap_or(node);
-    style::value(source, &surface.utilities, "color", dark)
+    style::prop(source, &surface.utilities, KnownProp::Color, dark)
 }
 
 fn has_class(node: &DesktopNode, name: &str) -> bool {
@@ -177,7 +187,7 @@ fn tinted_icon(
 ) -> Option<AnyElement> {
     if has_class(node, "icon-tint") && path.extension().is_some_and(|extension| extension == "svg")
     {
-        let tone = color(node, surface, dark).and_then(|value| gpui::Rgba::try_from(value).ok());
+        let tone = color_value(node, surface, dark).and_then(style::as_color);
         if let (Some(color), Some(file)) = (tone, path.to_str()) {
             let glyph = gpui::svg()
                 .external_path(file.to_owned())
@@ -197,7 +207,7 @@ fn tinted_icon(
             } else {
                 glyph
             };
-            if !reduced && has_class(node, "spinner-ring") {
+            if !reduced && !has_class(node, "static-preview") && has_class(node, "spinner-ring") {
                 use gpui::AnimationExt as _;
                 let mut spin = gpui::Animation::new(std::time::Duration::from_millis(800)).repeat();
                 if has_class(node, "spinner-bounce") {
@@ -207,7 +217,7 @@ fn tinted_icon(
                     });
                 } else if has_class(node, "spinner-ease-out-quint") {
                     spin = spin.with_easing(|t| 1.0 - (1.0 - t).powi(5));
-                } else if has_class(node, "spinner-eased") {
+                } else {
                     spin = spin.with_easing(gpui::ease_in_out);
                 }
                 let icon =

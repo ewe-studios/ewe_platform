@@ -10,6 +10,7 @@ use foundation_ui_runtime::{
 use crate::{
     components::{
         messages::{Bubble, BubbleAlignment, MessageScroller, MessageScrollerRow},
+        navigation::{Separator, SeparatorAxis},
         overlays::Tooltip,
         Button, TextInput,
     },
@@ -98,9 +99,9 @@ impl Default for Gallery {
             stream_words: 0,
             stream_reply_id: 0,
             stream_text: String::new(),
-            history: preview_scroller("ms-history-list", 14, true),
+            history: preview_scroller("ms-history-list", 14, false),
             history_batches: 0,
-            jump: preview_scroller("ms-jump-list", 18, true),
+            jump: preview_scroller("ms-jump-list", 18, false),
             empty_has_message: false,
             custom: preview_scroller("ms-custom-list", 18, true),
             app: preview_scroller("ms-app-list", 18, false),
@@ -170,13 +171,11 @@ fn initial_conv() -> MessageScroller {
         });
     let mut scroller = MessageScroller::from_rows("ms-conv-list", rows)
         .with_scroll_classes("ms-chat-scroll");
-    let divider = foundation_ui_runtime::html! {
-        <Stack id="ms-conv-unread-divider" axis="horizontal" class="ms-unread-divider">
-            <Stack class="ms-unread-line"/>
-            <Text id="ms-conv-unread-label" class="ms-unread-label">{"Unread"}</Text>
-            <Stack class="ms-unread-line"/>
-        </Stack>
-    };
+    let divider = Separator::new("ms-conv-unread-divider", SeparatorAxis::Horizontal, false)
+        .with_utility_classes("ms-unread-divider")
+        .with_label_name("ms-conv-unread-label")
+        .with_label_classes("ms-unread-label")
+        .render(Some("Unread".into()));
     scroller.insert_row_before(
         "ms-conv-msg-5",
         MessageScrollerRow::custom("ms-conv-unread-divider", divider),
@@ -356,10 +355,7 @@ impl Gallery {
             "jump-9" => {
                 self.jump.jump_to_index(8);
             }
-            "jump-latest" => {
-                self.jump.jump_to_index(17);
-            }
-            "jump-arrow" => {
+            "jump-latest" | "jump-arrow" => {
                 self.jump.jump_to_end();
             }
             "empty-toggle" => {
@@ -467,6 +463,7 @@ impl Gallery {
         };
 
         let mut input = TextInput::new(INPUT_ID, "Write a message...")
+            .with_placeholder("Write a message...")
             .with_change(super::field_action::<SERVER>())
             .with_submit(super::field_action::<SERVER>());
         if SERVER {
@@ -666,10 +663,14 @@ impl Gallery {
             let row = sent_row(
                 "ms-empty-row-1".to_owned(),
                 "A first message replaces the application-owned empty state.".to_owned(),
-                true,
+                false,
             );
+            let list = MessageScroller::from_rows("ms-empty-list", [row])
+                .with_scrollbar(false)
+                .with_scroll_classes("ms-scroll-area")
+                .render();
             foundation_ui_runtime::html! {
-                <Stack id="ms-empty-box" class="ms-preview-box">{row_html(row)}</Stack>
+                <Stack id="ms-empty-box" class="ms-empty-box ms-empty-filled">{list}</Stack>
             }
         } else {
             foundation_ui_runtime::html! {

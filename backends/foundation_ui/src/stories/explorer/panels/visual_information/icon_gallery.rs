@@ -143,7 +143,7 @@ impl Gallery {
         let custom_section = render_custom_size::<SERVER>(&act);
 
         foundation_ui_runtime::html! {
-            <Stack id="icon-gallery" class="kit-icon-page" spacing="24">
+            <Stack id="icon-gallery" class="kit-icon-page" spacing="48">
                 {svg_section}
                 {clone_section}
                 {set_section}
@@ -181,7 +181,7 @@ impl Gallery {
             Some(btn_lens),
             None,
             None,
-            "6",
+            "8",
             "kit-icon-btn-face",
             true,
         );
@@ -190,11 +190,11 @@ impl Gallery {
             .with_size(SpinnerSize::Medium)
             .with_icon(SpinnerIcon::LoaderCircle)
             .with_easing(SpinnerEasing::EaseInOut)
-            .with_color_class("kit-icon-muted")
+            .with_color_class("kit-icon-ink")
             .render();
         let mut searching_btn = Button::new("icon-searching", "Searching", act.to_owned())
             .with_value("searching")
-            .with_utility_classes("kit-icon-btn");
+            .with_utility_classes("kit-icon-btn kit-icon-btn-loading");
         if SERVER {
             searching_btn = searching_btn.with_action_state();
         }
@@ -202,7 +202,7 @@ impl Gallery {
             Some(loader),
             None,
             None,
-            "6",
+            "8",
             "kit-icon-btn-face",
             true,
         );
@@ -244,7 +244,7 @@ impl Gallery {
             "SVG bytes",
             "Embedded icons share the same sizing, colors, and loading behavior.",
             foundation_ui_runtime::html! {
-                <Stack class="kit-icon-svg-col" align="center" spacing="12">
+                <Stack class="kit-icon-svg-col" align="start" spacing="12">
                     <Stack id="icon-svg-row" axis="horizontal" align="center" spacing="16" class="kit-icon-row">
                         {small_lens}
                         {large_lens}
@@ -368,7 +368,7 @@ fn render_icon_buttons<const SERVER: bool>(act: &str) -> Html {
     ]
     .map(|(id, label, cmd, asset, color_class)| {
         let icon = Icon::new(format!("{id}-glyph"), "")
-            .with_size(16)
+            .with_size(24)
             .with_utility_classes(format!("icon-tint {color_class}"))
             .render(asset);
         let mut btn = Button::new(id, label, act.to_owned())
@@ -415,10 +415,10 @@ fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
     let title = title.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack id={id.to_owned()} class="kit-section" spacing="0">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame" align="center">
+        <Stack id={id.to_owned()} class="kit-icon-section" spacing="0">
+            <Text id={heading} class="kit-icon-heading">{title}</Text>
+            <Text id={caption} class="kit-icon-caption">{description}</Text>
+            <Stack id={frame} class="kit-icon-frame" align="center">
                 {body}
             </Stack>
         </Stack>

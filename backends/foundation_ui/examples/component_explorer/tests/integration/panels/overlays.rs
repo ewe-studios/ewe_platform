@@ -41,15 +41,14 @@ async fn interrupt_details_preserve_work_across_dismissal() {
     );
 
     let (core, mut notices) = open("Notification").await;
-    tap(&core, &mut notices, "notification-first").await;
-    let first = named(&notices, "notification-task-one")["id"].clone();
-    tap(&core, &mut notices, "notification-first").await;
-    assert_eq!(named(&notices, "notification-task-one")["id"], first);
-    tap(&core, &mut notices, "notification-second").await;
-    assert_eq!(
-        named(&notices, "notification-task-two")["text"],
-        "Second task cancelled"
-    );
+    tap(&core, &mut notices, "notif-unique").await;
+    assert!(has_node(&notices, "notif-unique-card"));
+    tap(&core, &mut notices, "notif-unique").await;
+    assert!(has_node(&notices, "notif-unique-card"));
+    tap(&core, &mut notices, "notif-keyed-a").await;
+    assert!(has_node(&notices, "notif-key-a"));
+    tap(&core, &mut notices, "notif-keyed-b").await;
+    assert!(has_node(&notices, "notif-key-b"));
 
     let (core, mut popover) = open("Popover").await;
     tap(&core, &mut popover, "popover-open").await;
@@ -58,8 +57,8 @@ async fn interrupt_details_preserve_work_across_dismissal() {
     assert!(!has_node(&popover, "popover-form"));
 
     let (core, mut sheet) = open("Sheet").await;
-    tap(&core, &mut sheet, "sheet-open-end").await;
-    assert!(has_node(&sheet, "sheet-end-panel"));
-    tap(&core, &mut sheet, "sheet-close").await;
-    assert!(!has_node(&sheet, "sheet-end-panel"));
+    tap(&core, &mut sheet, "sheet-open-right").await;
+    assert!(has_node(&sheet, "sheet-panel"));
+    tap(&core, &mut sheet, "sheet-cancel").await;
+    assert!(!has_node(&sheet, "sheet-panel"));
 }

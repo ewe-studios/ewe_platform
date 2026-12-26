@@ -1,10 +1,12 @@
 //! Demonstrate independent drafts, exact decimal steps and range guards.
 
 use super::{
-    input_error, sample_actions, ActionResult, Button, Context, Ctx, Document, Html, NumberInput,
-    Site, TextInput,
+    input_error, ActionResult, Button, Context, Ctx, Document, Html, NumberInput, Site, TextInput,
 };
-use crate::shared::input_format::InputFormat;
+use crate::{
+    components::{visuals::Icon, TextInputSize},
+    shared::input_format::InputFormat,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Example {
@@ -26,6 +28,15 @@ impl Example {
         Self::Amount,
         Self::Dynamic,
         Self::Quantity,
+    ];
+
+    const DETAIL: [Self; 6] = [
+        Self::Integer,
+        Self::Disabled,
+        Self::Suffix,
+        Self::Range,
+        Self::Amount,
+        Self::Dynamic,
     ];
 
     fn name(self) -> &'static str {
@@ -67,7 +78,7 @@ impl Example {
             ),
             Self::Suffix => (
                 foundation_i18n::text!(ctx, "Suffix"),
-                foundation_i18n::text!(ctx, "Unsigned integer"),
+                foundation_i18n::text!(ctx, "Unsized Integer"),
             ),
             Self::Range => (
                 foundation_i18n::text!(ctx, "Range"),
@@ -85,6 +96,22 @@ impl Example {
                 foundation_i18n::text!(ctx, "Quantity"),
                 foundation_i18n::text!(ctx, "Quantity"),
             ),
+        }
+    }
+
+    fn description(self, ctx: &Ctx) -> std::borrow::Cow<'static, str> {
+        match self {
+            Self::Integer => foundation_i18n::text!(ctx, "Application-managed step events."),
+            Self::Disabled => foundation_i18n::text!(ctx, "Read-only disabled state."),
+            Self::Suffix => foundation_i18n::text!(ctx, "Small size with a suffix action."),
+            Self::Range => {
+                foundation_i18n::text!(ctx, "Step buttons disable at the minimum and maximum.")
+            }
+            Self::Amount => foundation_i18n::text!(ctx, "Grouping, decimals, range, and step."),
+            Self::Dynamic => {
+                foundation_i18n::text!(ctx, "Appearance-free input with dynamic steps.")
+            }
+            Self::Quantity => foundation_i18n::text!(ctx, "Quantity"),
         }
     }
 }
@@ -188,23 +215,49 @@ impl Numbers {
 
     fn control(&self, example: Example, ctx: &Ctx, action: &str) -> Html {
         let (_, label) = example.labels(ctx);
+        let size = if example == Example::Suffix {
+            TextInputSize::Small
+        } else {
+            TextInputSize::Medium
+        };
         let mut field = TextInput::new(example.name(), label.clone())
             .with_placeholder(label)
+            .with_size(size)
             .with_change(action.to_owned());
         if let Some(format) = example.format() {
             field = field.with_format(format);
         }
-        if example == Example::Suffix {
-            field = field.with_utility_classes("explorer-input-sm");
+        if example == Example::Disabled {
+            field = field.with_utility_classes("kit-number-disabled kit-number-field-medium");
+        } else if size == TextInputSize::Medium {
+            field = field.with_utility_classes("kit-number-field-medium");
         }
-        let mut input = NumberInput::managed(field, action.to_owned());
+        let mut input = NumberInput::managed(field, action.to_owned())
+            .with_size(size)
+            .with_step_icons("/explorer-media/minus.svg", "/explorer-media/plus.svg");
+        if example == Example::Disabled {
+            input = input.with_utility_classes("kit-number-disabled");
+        }
+        if example == Example::Dynamic {
+            input = input
+                .with_appearance(false)
+                .with_utility_classes("kit-number-custom");
+        }
         if example == Example::Suffix {
             let info = foundation_i18n::text!(ctx, "Info");
-            input = input.with_suffix(
-                Button::new("number-input-info", info, action.to_owned()).with_value("info"),
-            );
+            let mut info_icon = Icon::new("number-input-info-icon", info.clone())
+                .with_utility_classes("icon-tint kit-number-suffix-icon")
+                .render("/explorer-media/info.svg");
+            info_icon
+                .attributes
+                .extend([("width".into(), "14".into()), ("height".into(), "14".into())]);
+            let info_btn = Button::new("number-input-info", info, action.to_owned())
+                .with_value("info")
+                .with_utility_classes("kit-number-suffix-btn center-face")
+                .render_with_content(info_icon, true);
+            input = input.with_suffix_element(info_btn);
         }
-        input.render_steps(
+        input.render_steps_frame(
             self.drafts[example as usize].clone(),
             self.candidate(example, false).map(Into::into),
             self.candidate(example, true).map(Into::into),
@@ -216,21 +269,42 @@ impl Numbers {
         if matches!(site, Site::Preview) {
             return self.control(Example::Quantity, ctx, action);
         }
-        let sections=Example::ALL.into_iter().map(|example|{
-            let (title,_)=example.labels(ctx);
-            let control=sample_actions::with_class(self.control(example,ctx,action),"explorer-input-row");
-            let help=if example==Example::Suffix && self.show_help {
-                let message=foundation_i18n::text!(ctx,"Enter digits only. The minimum is zero.");
-                Some(foundation_ui_runtime::html!{<Text id="number-input-help">{message}</Text>})
-            }else{None};
-            foundation_ui_runtime::html!{
-                <Stack class="explorer-calendar-section">
-                    <Text class="explorer-calendar-heading">{title}</Text>
-                    {control}{help}
-                </Stack>
-            }
-        }).collect::<Vec<_>>();
-        foundation_ui_runtime::html! {<Stack class="explorer-input-layout" align="center"><Stack class="explorer-input-column">{sections}</Stack></Stack>}
+        let sections = Example::DETAIL
+            .into_iter()
+            .map(|example| {
+                let (title, _) = example.labels(ctx);
+                let description = example.description(ctx);
+                let control = self.control(example, ctx, action);
+                let help = if example == Example::Suffix && self.show_help {
+                    let message =
+                        foundation_i18n::text!(ctx, "Enter digits only. The minimum is zero.");
+                    Some(foundation_ui_runtime::html! {
+                        <Text id="number-input-help" class="kit-number-help">{message}</Text>
+                    })
+                } else {
+                    None
+                };
+                let section_id = format!("{}-section", example.name());
+                let heading_id = format!("{}-heading", example.name());
+                let desc_id = format!("{}-description", example.name());
+                let frame_id = format!("{}-card", example.name());
+                foundation_ui_runtime::html! {
+                    <Stack id={section_id} class="kit-combo-section" spacing="0">
+                        <Text id={heading_id} class="kit-combo-heading">{title}</Text>
+                        <Text id={desc_id} class="kit-combo-description">{description}</Text>
+                        <Stack id={frame_id} class="kit-combo-frame" align="center" spacing="0">
+                            <Stack width="512" align="center" spacing="6" class="kit-number-wrap">
+                                {control}
+                                {help}
+                            </Stack>
+                        </Stack>
+                    </Stack>
+                }
+            })
+            .collect::<Vec<_>>();
+        foundation_ui_runtime::html! {
+            <Stack class="kit-number-page" spacing="36">{sections}</Stack>
+        }
     }
 
     fn set(&mut self, example: Example, value: &str) {

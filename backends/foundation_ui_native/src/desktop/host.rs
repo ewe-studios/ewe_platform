@@ -45,8 +45,9 @@ mod image;
 mod interactive;
 mod layout_input;
 mod live;
-pub use live::{run_live_remote_action, LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute};
+pub use live::{LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute, run_live_remote_action};
 mod menu_input;
+mod motion;
 mod named_keys;
 mod overlay_input;
 mod popup;
@@ -65,36 +66,33 @@ mod toast_stack;
 mod viewport;
 
 use super::{
-    responsive_tabs::ResponsiveTabs, stream::stream_error, style, verify_reply_frame,
-    view::set_live_region_accessibility, DesktopCarouselKey, DesktopControlKey, DesktopDirection,
-    DesktopError, DesktopModalFocus, DesktopNode, DesktopPickerFocus, DesktopStreams,
-    DesktopUpdate, DesktopView,
+    DesktopCarouselKey, DesktopControlKey, DesktopDirection, DesktopError, DesktopModalFocus,
+    DesktopNode, DesktopPickerFocus, DesktopStreams, DesktopUpdate, DesktopView, native_picker,
+    responsive_tabs::ResponsiveTabs, stream::stream_error, style, system_notifications,
+    verify_reply_frame, view::set_live_region_accessibility,
 };
 use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
 use foundation_core::valtron::Pipe;
 use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
-use foundation_theme::NativeStyleValues;
+use foundation_theme::compiled::{CompiledNativeTheme, KnownProp, StyleKeyword};
 use foundation_ui::shared::{
-    input_format::{InputFormat, FOCUSED_VALUE, PUBLIC_DRAFT, READ_ONLY},
-    phone_mask::{PhoneMask, PHONE_MASK_CLASS, SELECTABLE_INPUT_CLASS, SELECT_ALL_INPUT_CLASS},
+    input_format::{FOCUSED_VALUE, InputFormat, PUBLIC_DRAFT, READ_ONLY},
+    phone_mask::{PHONE_MASK_CLASS, PhoneMask, SELECT_ALL_INPUT_CLASS, SELECTABLE_INPUT_CLASS},
     slider::SliderDrag,
 };
-use foundation_ui::{
-    gpui::{NativeMenuCommand, SwitchView},
-    shared::ui_base::{CheckState, SwitchState},
-};
+use foundation_ui::{gpui::NativeMenuCommand, shared::ui_base::CheckState};
 use foundation_ui_runtime::action::{ActionRef, Origin};
 use foundation_ui_wire::{Alignment, Axis, NodeKind, OwnedFrame, Platform, WireLimits};
 use futures_util::StreamExt as _;
 use gpui::{
-    div, img, relative, AccessibleAction, AnyElement, AppContext as _, BackgroundExecutor, Context,
-    Div, Entity, Image, ImageFormat, InteractiveElement, IntoElement, KeyBinding, ParentElement,
-    QuitMode, Render, RenderImage, Rgba, Role, Stateful, StatefulInteractiveElement, Styled, Task,
-    Toggled, Window, WindowAppearance,
+    AccessibleAction, AnyElement, AppContext as _, BackgroundExecutor, Context, Div, Entity, Image,
+    ImageFormat, InteractiveElement, IntoElement, KeyBinding, ParentElement, QuitMode, Render,
+    RenderImage, Rgba, Role, Stateful, StatefulInteractiveElement, Styled, Task, Toggled, Window,
+    WindowAppearance, div, img, relative,
 };
 
-pub use gpui::{point, px, size, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
+pub use gpui::{Bounds, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
 
 gpui::actions!(foundation_desktop, [FocusNext, FocusPrevious]);
 
@@ -107,6 +105,8 @@ pub struct LaunchAssets {
     server_image_paths: Option<ImagePathLookup>,
     external_links: ExternalLinks,
     exports: Exports,
+    system_notifications: Option<Arc<dyn system_notifications::SystemNotificationBackend>>,
+    native_picker_backend: Option<Arc<dyn native_picker::NativePickerBackend>>,
     system_menus: Option<Vec<gpui::Menu>>,
     reduce_motion: bool,
     carousel: carousel_track::Settings,
@@ -139,6 +139,8 @@ impl LaunchAssets {
             server_image_paths: None,
             external_links: BTreeMap::new(),
             exports: BTreeMap::new(),
+            system_notifications: None,
+            native_picker_backend: None,
             system_menus: None,
             reduce_motion: false,
             carousel: carousel_track::Settings::default(),
@@ -208,6 +210,26 @@ impl LaunchAssets {
         } else {
             self.server_image_paths.clone()
         }
+    }
+
+    /// Override the operating system notification backend used by this desktop host.
+    #[must_use]
+    pub fn with_system_notifications(
+        mut self,
+        backend: Arc<dyn system_notifications::SystemNotificationBackend>,
+    ) -> Self {
+        self.system_notifications = Some(backend);
+        self
+    }
+
+    /// Override the native operating system picker backend used by this desktop host.
+    #[must_use]
+    pub fn with_native_picker_backend(
+        mut self,
+        backend: Arc<dyn native_picker::NativePickerBackend>,
+    ) -> Self {
+        self.native_picker_backend = Some(backend);
+        self
     }
 
     /// Install the application-owned system menus on desktop hosts that expose a menu bar.
@@ -558,7 +580,7 @@ where
     let activate = true;
     let result = Rc::new(Cell::new(None));
     let open_result = Rc::clone(&result);
-    let utilities = theme.native_style_values();
+    let utilities = theme.compiled_native_theme();
     drop(theme);
     let application = gpui_platform::application();
     #[cfg(all(feature = "desktop-test-control", target_os = "macos"))]
@@ -600,7 +622,7 @@ where
                                     watcher: None,
                                     content: None,
                                     splash,
-                                    utilities: Rc::new(utilities),
+                                    utilities,
                                     error: None,
                                     focus,
                                 }
@@ -627,7 +649,7 @@ where
                     Ok(mut content) => {
                         let _closed_window = window.update(cx, |view, window, cx| {
                             let live = content.live.take();
-                            let utilities = Rc::clone(&view.utilities);
+                            let utilities = view.utilities.clone();
                             let local_core =
                                 content.local_images.then(|| content.core.clone()).flatten();
                             let paths = launch.image_paths_for(content.local_images);
@@ -643,6 +665,23 @@ where
                                 surface.carousel_tracks.settings = launch.carousel;
                                 surface.external_links = launch.external_links.clone();
                                 surface.exports = launch.exports.clone();
+                                if let Some(backend) = launch.system_notifications.clone() {
+                                    surface.system_notifications = Arc::new(std::sync::Mutex::new(
+                                        system_notifications::SystemNotificationController::new(
+                                            backend,
+                                        ),
+                                    ));
+                                } else if activate {
+                                    surface.system_notifications = Arc::new(std::sync::Mutex::new(
+                                        system_notifications::SystemNotificationController::platform_default(),
+                                    ));
+                                }
+                                if let Some(backend) = launch.native_picker_backend.clone() {
+                                    surface.native_picker_backend = backend;
+                                } else if activate {
+                                    surface.native_picker_backend =
+                                        native_picker::platform_default_backend();
+                                }
                                 surface.open_link =
                                     Some(Rc::new(|address, app| app.open_url(address)));
                                 surface.local_pushes = local_core.and_then(|core| {
@@ -708,7 +747,7 @@ impl Drop for MountedRegion {
 impl Content {
     fn mount(
         self,
-        utilities: Rc<NativeStyleValues>,
+        utilities: CompiledNativeTheme,
         image_paths: Option<ImagePathLookup>,
         server_image_paths: Option<&ImagePathLookup>,
         route_history_capacity: NonZeroUsize,
@@ -721,7 +760,7 @@ impl Content {
                 let mut surface = Surface::new(
                     region.view,
                     Some(region.core),
-                    Rc::clone(&utilities),
+                    utilities.clone(),
                     route_history_capacity,
                 );
                 surface.mounted = Some(Rc::clone(&mounted));
@@ -751,7 +790,7 @@ struct View {
     watcher: Option<Task<()>>,
     content: Option<Entity<Surface>>,
     splash: Splash,
-    utilities: Rc<NativeStyleValues>,
+    utilities: CompiledNativeTheme,
     error: Option<String>,
     focus: gpui::FocusHandle,
 }
@@ -769,6 +808,11 @@ struct Surface {
     toasts: std::cell::RefCell<Vec<AnyElement>>,
     toast_stacks: std::cell::RefCell<Vec<AnyElement>>,
     toast_state: toast_stack::State,
+    system_notifications: Arc<std::sync::Mutex<system_notifications::SystemNotificationController>>,
+    native_picker_backend: Arc<dyn native_picker::NativePickerBackend>,
+    active_native_popup: Option<String>,
+    native_popup_declined: BTreeSet<String>,
+    native_popup_closing: BTreeSet<String>,
     overlay_input: overlay_input::State,
     app_menu_bar: app_menu_bar::State,
     context_origin: Option<menu_input::Origin>,
@@ -810,7 +854,7 @@ struct Surface {
     core: Option<Arc<NativeCore>>,
     regions: BTreeMap<String, MountedRegion>,
     mounted: Option<Rc<Cell<bool>>>,
-    utilities: Rc<NativeStyleValues>,
+    utilities: CompiledNativeTheme,
     image_paths: Option<ImagePathLookup>,
     inputs: BTreeMap<u32, String>,
     submitted_input: Option<u32>,
@@ -837,13 +881,15 @@ struct Surface {
     clipboard: clipboard::Feedback,
     disclosures: disclosure::Disclosures,
     shell_motions: decorations::ShellMotions,
+    motion: Rc<motion::MotionRuntime>,
+    tab_indicator_bounds: Rc<std::cell::RefCell<BTreeMap<String, (f32, f32)>>>,
     viewport_anchors: Vec<viewport::Anchor>,
     viewport_restore: BTreeMap<u32, viewport::Restore>,
     viewport_jumps: BTreeMap<String, String>,
     viewport_scroll_jumps: BTreeMap<String, String>,
     viewport_requests: BTreeMap<viewport::ScrollKey, viewport::ViewportRequest>,
     viewport_tail_requests: BTreeMap<viewport::ScrollKey, viewport::TailRequest>,
-    scrollbar_revealed: BTreeSet<viewport::ScrollKey>,
+    scrollbar_states: scrollbar::ScrollbarStates,
     list_insertion: Option<(u32, bool)>,
     carousel_tracks: carousel_track::Tracks,
     carousel_swipe: Option<carousel_input::Swipe>,
@@ -879,7 +925,7 @@ impl Surface {
     fn new(
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
-        utilities: Rc<NativeStyleValues>,
+        utilities: CompiledNativeTheme,
         route_history_capacity: NonZeroUsize,
     ) -> Self {
         Self {
@@ -889,6 +935,13 @@ impl Surface {
             toasts: std::cell::RefCell::default(),
             toast_stacks: std::cell::RefCell::default(),
             toast_state: toast_stack::State::default(),
+            system_notifications: Arc::new(std::sync::Mutex::new(
+                system_notifications::SystemNotificationController::headless_default(),
+            )),
+            native_picker_backend: Arc::new(native_picker::FallbackNativePickerBackend),
+            active_native_popup: None,
+            native_popup_declined: BTreeSet::new(),
+            native_popup_closing: BTreeSet::new(),
             overlay_input: overlay_input::State::default(),
             app_menu_bar: app_menu_bar::State::default(),
             context_origin: None,
@@ -958,13 +1011,15 @@ impl Surface {
             clipboard: clipboard::Feedback::default(),
             disclosures: disclosure::Disclosures::default(),
             shell_motions: decorations::ShellMotions::default(),
+            motion: Rc::default(),
+            tab_indicator_bounds: Rc::default(),
             viewport_anchors: Vec::new(),
             viewport_restore: BTreeMap::new(),
             viewport_jumps: BTreeMap::new(),
             viewport_scroll_jumps: BTreeMap::new(),
             viewport_requests: BTreeMap::new(),
             viewport_tail_requests: BTreeMap::new(),
-            scrollbar_revealed: BTreeSet::new(),
+            scrollbar_states: scrollbar::ScrollbarStates::default(),
             list_insertion: None,
             carousel_tracks: carousel_track::Tracks::default(),
             carousel_swipe: None,
@@ -986,6 +1041,35 @@ impl Surface {
             streams: None,
             stream_tasks: BTreeMap::new(),
         }
+    }
+
+    fn dispatch_system_notifications(&mut self, cx: &Context<Self>) {
+        let pending = {
+            let Ok(mut controller) = self.system_notifications.lock() else {
+                return;
+            };
+            controller.collect_pending(self.view.root())
+        };
+        if pending.is_empty() {
+            return;
+        }
+        let controller = Arc::clone(&self.system_notifications);
+        cx.background_executor()
+            .spawn(async move {
+                let Ok(mut guard) = controller.lock() else {
+                    return;
+                };
+                for request in pending {
+                    if let Err(error) = guard.dispatch(&request) {
+                        tracing::warn!(
+                            notification_id = %request.id,
+                            error = %error,
+                            "System notification dispatch failed"
+                        );
+                    }
+                }
+            })
+            .detach();
     }
 
     fn is_mounted(&self) -> bool {
@@ -1062,10 +1146,10 @@ impl Surface {
             .and_then(|id| find_node_id(self.view.root(), id))
             .and_then(|layer| find_node_id(layer, event.node_id))
             .and_then(|node| {
-                style::value(
+                style::text(
                     node,
                     &self.utilities,
-                    "focus-on-dismiss",
+                    KnownProp::FocusOnDismiss,
                     self.is_dark(window),
                 )
             })
@@ -1442,6 +1526,126 @@ impl Surface {
         }
     }
 
+    fn reconcile_native_popups(&mut self, window: &Window, cx: &Context<Self>) {
+        if self
+            .active_native_popup
+            .as_ref()
+            .is_some_and(|anchor| !self.popups.contains_key(anchor))
+        {
+            self.active_native_popup = None;
+        }
+        self.native_popup_declined
+            .retain(|anchor| self.popups.contains_key(anchor));
+        self.native_popup_closing
+            .retain(|anchor| self.popups.contains_key(anchor));
+
+        let candidates: Vec<(String, Vec<u32>)> = self
+            .popups
+            .iter()
+            .map(|(anchor, ids)| (anchor.clone(), ids.clone()))
+            .collect();
+
+        for (anchor, popup_ids) in candidates {
+            if self.active_native_popup.as_deref() == Some(anchor.as_str())
+                || self.native_popup_declined.contains(&anchor)
+                || self.native_popup_closing.contains(&anchor)
+            {
+                continue;
+            }
+            let Some(mut request) = popup_ids
+                .iter()
+                .find_map(|id| self.view.native_dropdown_request(*id))
+            else {
+                continue;
+            };
+            if let Some(origin) = self.context_origin.as_ref().and_then(|origin| {
+                popup_ids
+                    .iter()
+                    .find_map(|id| find_node_id(self.view.root(), *id))
+                    .and_then(|pane| origin.position(pane))
+            }) {
+                request.origin = (f32::from(origin.x), f32::from(origin.y));
+            }
+
+            let (tx, rx) = futures_channel::oneshot::channel();
+            let claimed = self.native_picker_backend.present_dropdown(
+                request,
+                Box::new(move |outcome| {
+                    let _ = tx.send(outcome);
+                }),
+            );
+            if !claimed {
+                self.native_popup_declined.insert(anchor);
+                continue;
+            }
+
+            tracing::debug!(
+                anchor = %anchor,
+                "Native picker backend claimed dropdown presentation"
+            );
+            self.active_native_popup = Some(anchor.clone());
+            cx.spawn_in(window, async move |surface, cx| {
+                let Ok(outcome) = rx.await else {
+                    return;
+                };
+                let _closed_surface = surface.update_in(cx, |surface, window, cx| {
+                    if !surface.is_mounted() {
+                        return;
+                    }
+                    surface.handle_native_picker_outcome(&anchor, outcome, window, cx);
+                });
+            })
+            .detach();
+            break;
+        }
+    }
+
+    fn handle_native_picker_outcome(
+        &mut self,
+        anchor: &str,
+        outcome: native_picker::NativePickerOutcome,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.active_native_popup.as_deref() == Some(anchor) {
+            self.active_native_popup = None;
+        }
+        match outcome {
+            native_picker::NativePickerOutcome::Selected(command) => {
+                tracing::debug!(
+                    anchor = %anchor,
+                    target = command.target(),
+                    "Dispatching native picker menu selection"
+                );
+                self.native_popup_closing.insert(anchor.to_owned());
+                self.native_menu_command(&command, window, cx);
+            }
+            native_picker::NativePickerOutcome::Dismissed => {
+                tracing::debug!(
+                    anchor = %anchor,
+                    "Native picker menu dismissed without selection"
+                );
+                self.native_popup_closing.insert(anchor.to_owned());
+                if let Some((action, event)) = popup::native_dismiss_action(self, anchor) {
+                    self.activate(action, event, window, cx);
+                }
+                cx.notify();
+            }
+            native_picker::NativePickerOutcome::Fallback => {
+                tracing::debug!(
+                    anchor = %anchor,
+                    "Native picker backend requested built-in overlay fallback"
+                );
+                self.native_popup_declined.insert(anchor.to_owned());
+                cx.notify();
+            }
+            native_picker::NativePickerOutcome::Handled => {
+                self.native_popup_closing.insert(anchor.to_owned());
+                cx.notify();
+            }
+        }
+    }
+
     fn route_form_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(focused) = self.focused_node(window) else {
             return false;
@@ -1552,10 +1756,10 @@ impl Surface {
             .active_layer
             .and_then(|id| find_node_id(self.view.root(), id))
             .and_then(|layer| {
-                let name = style::value(
+                let name = style::text(
                     layer,
                     &self.utilities,
-                    "dismiss-action",
+                    KnownProp::DismissAction,
                     self.is_dark(window),
                 )?;
                 tabs_focus::find_control(layer, name)?.tap_action()
@@ -1578,7 +1782,12 @@ impl Surface {
             if node.is_hidden() {
                 return None;
             }
-            let close = style::value(node, &self.utilities, "dismiss-action", viewport.dark)?;
+            let close = style::text(
+                node,
+                &self.utilities,
+                KnownProp::DismissAction,
+                viewport.dark,
+            )?;
             Some((node, close))
         });
         let Some((node, close)) = layer else {
@@ -1871,6 +2080,7 @@ impl Surface {
         let loading = popup::loading(self);
         let previous_progress = progress::pending(self);
         self.view.apply(update, mount)?;
+        self.dispatch_system_notifications(cx);
         self.app_menu_bar.invalidate_menus();
         if let Some(target) = form_input::requested_focus(self.view.root())
             .into_iter()
@@ -1893,6 +2103,7 @@ impl Surface {
             .extend(self.route_history.restore(self.view.root(), routes_before));
         self.popups = self.view.popup_index();
         self.overlay_input.retain_anchors(&self.popups);
+        self.reconcile_native_popups(window, cx);
         popup::schedule_load(self, loading, window, cx);
         progress::schedule(self, &previous_progress, window, cx);
         self.color_preview = self
@@ -1900,37 +2111,36 @@ impl Surface {
             .take()
             .filter(|preview| color_input::valid(preview, self.view.root()));
         self.retain_editor_drafts();
-        let retained_focus =
-            focused_control.and_then(|(old_id, name, kind, old_value, scope)| {
-                let node = tabs_focus::retained_control(self.view.root(), &name)?;
-                if node.kind() != kind
-                    || route_history::scope_for(self.view.root(), node.id()) != scope.as_deref()
-                {
-                    return None;
-                }
-                if node.is_text_field() {
-                    let id = node.id();
-                    if id != old_id {
-                        if let Some(handle) = self.focus.remove(&old_id) {
-                            self.focus.insert(id, handle);
-                        }
-                        self.caret_blink.remap_node(old_id, id);
+        let retained_focus = focused_control.and_then(|(old_id, name, kind, old_value, scope)| {
+            let node = tabs_focus::retained_control(self.view.root(), &name)?;
+            if node.kind() != kind
+                || route_history::scope_for(self.view.root(), node.id()) != scope.as_deref()
+            {
+                return None;
+            }
+            if node.is_text_field() {
+                let id = node.id();
+                if id != old_id {
+                    if let Some(handle) = self.focus.remove(&old_id) {
+                        self.focus.insert(id, handle);
                     }
-                    if id != old_id || replaces_surface {
-                        let draft = self.inputs.remove(&old_id);
-                        self.inputs.remove(&id);
-                        if !super::keyboard::has_class(node, "kit-otp-hidden-input")
-                            && self.submitted_input != Some(old_id)
-                            && old_value.as_deref() == node.value()
-                        {
-                            if let Some(draft) = draft {
-                                self.inputs.insert(id, draft);
-                            }
+                    self.caret_blink.remap_node(old_id, id);
+                }
+                if id != old_id || replaces_surface {
+                    let draft = self.inputs.remove(&old_id);
+                    self.inputs.remove(&id);
+                    if !super::keyboard::has_class(node, "kit-otp-hidden-input")
+                        && self.submitted_input != Some(old_id)
+                        && old_value.as_deref() == node.value()
+                    {
+                        if let Some(draft) = draft {
+                            self.inputs.insert(id, draft);
                         }
                     }
                 }
-                Some(ButtonFocusKey::from(node))
-            });
+            }
+            Some(ButtonFocusKey::from(node))
+        });
         if replaces_surface {
             self.regions.clear();
             self.button_focus
@@ -2071,6 +2281,10 @@ impl Render for View {
 
 impl Surface {
     fn prepare_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) -> style::Viewport {
+        let now = cx.background_executor().now();
+        self.motion.begin_frame(now, cx.reduce_motion());
+        self.scrollbar_states
+            .observe_scroll_handles(&self.scroll_handles, now);
         self.app_menu_bar.sync_from_view(&self.view, cx);
         self.popups = self.view.popup_index();
         self.app_menu_bar
@@ -2081,14 +2295,14 @@ impl Surface {
         self.carousel_tracks
             .update(self.view.root(), self.pending, window, cx);
         // Keep the window preference when a route has no appearance control.
-        match style::value(
+        match style::keyword(
             self.view.root(),
             &self.utilities,
-            "window-appearance",
+            KnownProp::WindowAppearance,
             self.base_dark(window),
         ) {
-            Some("system") => self.appearance = AppearancePreference::System,
-            Some("opposite") => self.appearance = AppearancePreference::Opposite,
+            Some(StyleKeyword::System) => self.appearance = AppearancePreference::System,
+            Some(StyleKeyword::Opposite) => self.appearance = AppearancePreference::Opposite,
             _ => {}
         }
         let viewport = style::Viewport {
@@ -2141,8 +2355,10 @@ impl Surface {
             &self.utilities,
             viewport.dark,
         );
-        self.scroll_handles.retain(|key, _| scrolls.contains_key(key));
-        self.scrollbar_revealed.retain(|key| scrolls.contains_key(key));
+        self.scroll_handles
+            .retain(|key, _| scrolls.contains_key(key));
+        self.scrollbar_states
+            .retain(|key| scrolls.contains_key(key));
         self.viewport_requests.retain(|key, request| {
             scrolls
                 .get(key)
@@ -2159,7 +2375,8 @@ impl Surface {
                         == request.was_scrolled_up
                 })
         });
-        self.revealed_rows.retain(|key, _| scrolls.contains_key(key));
+        self.revealed_rows
+            .retain(|key, _| scrolls.contains_key(key));
         self.reveal = tabs_focus::Reveal::default();
         for (key, id) in scrolls {
             let Some(strip) = find_node_id(self.view.root(), id) else {
@@ -2177,9 +2394,12 @@ impl Surface {
             };
             let handle = self.scroll_handles.entry(key.clone()).or_insert_with(|| {
                 let handle = gpui::ScrollHandle::new();
-                if style::value(strip, &self.utilities, "reveal-selected-row", viewport.dark)
-                    == Some("true")
-                {
+                if style::flag(
+                    strip,
+                    &self.utilities,
+                    KnownProp::RevealSelectedRow,
+                    viewport.dark,
+                ) {
                     if let Some(row) = selected() {
                         handle.scroll_to_item(row);
                     }
@@ -2277,7 +2497,9 @@ impl Surface {
             .and_then(|id| {
                 viewport_hidden_ancestor(self.view.root(), id, &self.utilities, viewport)
             })
-            .and_then(|node| style::value(node, &self.utilities, "focus-on-hide", viewport.dark))
+            .and_then(|node| {
+                style::text(node, &self.utilities, KnownProp::FocusOnHide, viewport.dark)
+            })
             .and_then(|name| tabs_focus::find_control(self.view.root(), name))
             .map(DesktopNode::id);
         let route_target = self.route_history.take_target(self.view.root());
@@ -2435,6 +2657,79 @@ impl Surface {
     }
 }
 
+impl Surface {
+    fn render_modals_with_presence(
+        &self,
+        viewport: style::Viewport,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let top_modal = self.modal_focus.current();
+        let tokens = self.motion.tokens();
+        let active_specs: Vec<_> = self
+            .modal_focus
+            .stack()
+            .filter_map(|id| {
+                match_node_direction(self.view.root(), id, DesktopDirection::default()).map(
+                    |(node, direction)| {
+                        let key = modal_presence_key(node);
+                        let (enter_dur, enter_ease, exit_dur, exit_ease) =
+                            modal_motion_policy(node, tokens);
+                        (
+                            key,
+                            node.clone(),
+                            direction,
+                            enter_dur,
+                            enter_ease,
+                            exit_dur,
+                            exit_ease,
+                        )
+                    },
+                )
+            })
+            .collect();
+        let (modal_progress, exiting_modals) = self.motion.reconcile_modals(&active_specs);
+        let active_cache = render_context::RenderCache::default();
+        let mut modals: Vec<_> = self
+            .modal_focus
+            .stack()
+            .filter_map(|id| {
+                match_node_direction(self.view.root(), id, DesktopDirection::default()).map(
+                    |(node, direction)| {
+                        let key = modal_presence_key(node);
+                        let progress = modal_progress.get(&key).copied().unwrap_or(1.0);
+                        let scope =
+                            render_context::RenderScope::root(viewport, direction, &active_cache);
+                        render_modal(
+                            node,
+                            self,
+                            scope,
+                            top_modal == Some(id),
+                            progress,
+                            false,
+                            cx,
+                        )
+                    },
+                )
+            })
+            .collect();
+        let exiting_cache = render_context::RenderCache::default();
+        for retained in &exiting_modals {
+            let scope =
+                render_context::RenderScope::root(viewport, retained.direction, &exiting_cache);
+            modals.push(render_modal(
+                &retained.node,
+                self,
+                scope,
+                false,
+                retained.progress,
+                true,
+                cx,
+            ));
+        }
+        modals
+    }
+}
+
 impl Render for Surface {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let viewport = self.prepare_frame(window, cx);
@@ -2444,22 +2739,17 @@ impl Render for Surface {
         let inputs = self.reconcile_focus_handles(focused, cx);
         self.resolve_frame_focus(viewport, focused, &inputs, window, cx);
         let cache = render_context::RenderCache::default();
+        self.reconcile_native_popups(window, cx);
         menu_input::prepare(self, viewport, &cache, cx);
-        let top_modal = self.modal_focus.current();
-        let modals: Vec<_> = self
-            .modal_focus
-            .stack()
-            .filter_map(|id| {
-                match_node_direction(self.view.root(), id, DesktopDirection::default()).map(
-                    |(node, direction)| {
-                        let scope = render_context::RenderScope::root(viewport, direction, &cache);
-                        render_modal(node, self, scope, top_modal == Some(id), cx)
-                    },
-                )
-            })
-            .collect();
+        let modals = self.render_modals_with_presence(viewport, cx);
         let root_scope =
             render_context::RenderScope::root(viewport, DesktopDirection::default(), &cache);
+        let root_element = element(self.view.root(), self, root_scope, cx);
+        let toasts = render_toasts(self.toasts.take());
+        let toast_stacks = self.toast_stacks.take();
+        if self.motion.end_frame() {
+            window.request_animation_frame();
+        }
         div()
             .id("foundation-desktop-surface")
             .relative()
@@ -2494,10 +2784,10 @@ impl Render for Surface {
                 surface.step_focus(true, window, cx);
             }))
             .on_key_down(cx.listener(Surface::handle_surface_key_down))
-            .children(element(self.view.root(), self, root_scope, cx))
+            .children(root_element)
             .children(modals)
-            .children(render_toasts(self.toasts.take()))
-            .children(self.toast_stacks.take())
+            .children(toasts)
+            .children(toast_stacks)
             .children(self.error.as_deref().map(render_error))
     }
 }
@@ -2538,7 +2828,7 @@ fn find_node_id(node: &DesktopNode, id: u32) -> Option<&DesktopNode> {
 fn viewport_hidden_ancestor<'a>(
     node: &'a DesktopNode,
     id: u32,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     viewport: style::Viewport,
 ) -> Option<&'a DesktopNode> {
     if node.is_hidden() {
@@ -2580,12 +2870,15 @@ fn render_toasts(list: Vec<AnyElement>) -> Option<AnyElement> {
     })
 }
 
-fn modal_edge_alignment(
-    layer: Stateful<Div>,
-    node: &DesktopNode,
-    direction: DesktopDirection,
-    top: Option<gpui::Pixels>,
-) -> Stateful<Div> {
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum SheetEdge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+fn sheet_edge(node: &DesktopNode, direction: DesktopDirection) -> Option<SheetEdge> {
     let edge = node.classes().split_ascii_whitespace().find(|class| {
         matches!(
             *class,
@@ -2596,22 +2889,69 @@ fn modal_edge_alignment(
                 | "sheet-right"
                 | "sheet-bottom"
         )
-    });
-    match (edge, direction, top) {
-        (Some("sheet-top"), _, _) => layer.items_start().justify_center(),
-        (Some("sheet-bottom"), _, _) => layer.items_end().justify_center(),
-        (Some("sheet-left"), _, _)
-        | (Some("sheet-start"), DesktopDirection::LeftToRight, _)
-        | (Some("sheet-end"), DesktopDirection::RightToLeft, _) => {
-            layer.items_center().justify_start()
-        }
-        (Some("sheet-right"), _, _)
-        | (Some("sheet-end"), DesktopDirection::LeftToRight, _)
-        | (Some("sheet-start"), DesktopDirection::RightToLeft, _) => {
-            layer.items_center().justify_end()
-        }
-        (_, _, Some(offset)) => layer.pt(offset).items_start().justify_center(),
-        _ => layer.items_center().justify_center(),
+    })?;
+    match (edge, direction) {
+        ("sheet-top", _) => Some(SheetEdge::Top),
+        ("sheet-bottom", _) => Some(SheetEdge::Bottom),
+        ("sheet-left", _)
+        | ("sheet-start", DesktopDirection::LeftToRight)
+        | ("sheet-end", DesktopDirection::RightToLeft) => Some(SheetEdge::Left),
+        ("sheet-right", _)
+        | ("sheet-end", DesktopDirection::LeftToRight)
+        | ("sheet-start", DesktopDirection::RightToLeft) => Some(SheetEdge::Right),
+        _ => None,
+    }
+}
+
+fn modal_presence_key(node: &DesktopNode) -> String {
+    node.name().map_or_else(
+        || format!("modal:{}", node.id()),
+        |name| format!("modal:{name}"),
+    )
+}
+
+fn modal_motion_policy(
+    node: &DesktopNode,
+    tokens: motion::MotionTokens,
+) -> (
+    std::time::Duration,
+    motion::Easing,
+    std::time::Duration,
+    motion::Easing,
+) {
+    if sheet_edge(node, DesktopDirection::default()).is_some() {
+        let dur = std::time::Duration::from_millis(150);
+        return (dur, motion::Easing::Linear, dur, motion::Easing::Linear);
+    }
+    let (enter_dur, enter_ease) = if super::keyboard::has_class(node, "dialog-fade-slide") {
+        (tokens.duration_normal, tokens.easing_enter)
+    } else {
+        (
+            std::time::Duration::from_millis(250),
+            motion::Easing::CubicBezier(1.0 / 3.0, 0.72, 2.0 / 3.0, 1.0),
+        )
+    };
+    (
+        enter_dur,
+        enter_ease,
+        tokens.duration_normal,
+        tokens.easing_exit,
+    )
+}
+
+fn modal_edge_alignment(
+    layer: Stateful<Div>,
+    node: &DesktopNode,
+    direction: DesktopDirection,
+    top: Option<gpui::Pixels>,
+) -> Stateful<Div> {
+    match (sheet_edge(node, direction), top) {
+        (Some(SheetEdge::Top), _) => layer.items_start().justify_center(),
+        (Some(SheetEdge::Bottom), _) => layer.items_end().justify_center(),
+        (Some(SheetEdge::Left), _) => layer.items_center().justify_start(),
+        (Some(SheetEdge::Right), _) => layer.items_center().justify_end(),
+        (None, Some(offset)) => layer.pt(offset).items_start().justify_center(),
+        (None, None) => layer.items_center().justify_center(),
     }
 }
 
@@ -2687,36 +3027,57 @@ fn render_modal<'a>(
     surface: &'a Surface,
     scope: render_context::RenderScope<'a>,
     is_top: bool,
+    progress: f32,
+    exiting: bool,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let viewport = scope.viewport;
-    let card = modal_card(node, surface, scope, is_top, cx);
-    let property = |key| style::value(node, &surface.utilities, key, viewport.dark);
-    let overlay = if super::keyboard::has_class(node, "sheet-no-overlay") {
+    let progress = progress.clamp(0.0, 1.0);
+    let card = modal_card(node, surface, scope, is_top && !exiting, cx);
+    let base_overlay = if super::keyboard::has_class(node, "sheet-no-overlay") {
         gpui::transparent_black().into()
     } else {
-        property("modal-overlay")
-            .and_then(|v| Rgba::try_from(v).ok())
-            .unwrap_or_else(|| gpui::rgba(0x261A_3161))
+        style::color(
+            node,
+            &surface.utilities,
+            KnownProp::ModalOverlay,
+            viewport.dark,
+        )
+        .unwrap_or_else(|| gpui::rgba(0x261A_3161))
     };
-    let margin = property("modal-margin")
-        .and_then(style::points)
-        .unwrap_or_default();
-    let top = property("modal-top-share")
-        .and_then(|value| value.parse::<f32>().ok())
-        .filter(|v| (0.0..1.0).contains(v))
-        .map(|v| px(viewport.height * v).max(margin));
+    let overlay = base_overlay.alpha(base_overlay.a * progress);
+    let modal_margin =
+        style::resolve_points(node, &surface.utilities, KnownProp::ModalMargin, viewport);
+    let margin = modal_margin.unwrap_or_default();
+    let top = style::number(
+        node,
+        &surface.utilities,
+        KnownProp::ModalTopShare,
+        viewport.dark,
+    )
+    .filter(|v| (0.0..1.0).contains(v))
+    .map(|v| px(viewport.height * v).max(margin));
     let mut layer = div()
-        .id(("desktop-modal-layer", node.id() as usize))
+        .id((
+            if exiting {
+                "desktop-modal-layer-exiting"
+            } else {
+                "desktop-modal-layer"
+            },
+            node.id() as usize,
+        ))
         .absolute()
         .top_0()
         .left_0()
         .size_full()
         .flex()
-        .occlude()
         .bg(overlay)
         .p(margin);
+    if !exiting {
+        layer = layer.occlude();
+    }
     if is_top
+        && !exiting
         && super::keyboard::has_class(node, "sheet-overlay-closable")
         && !super::keyboard::has_class(node, "sheet-overlay-locked")
     {
@@ -2728,11 +3089,27 @@ fn render_modal<'a>(
         );
     }
     let layer = modal_edge_alignment(layer, node, scope.direction, top);
-    let card = if property("modal-margin").is_some() || top.is_some() {
+    let card = if modal_margin.is_some() || top.is_some() {
         card.max_w((px(viewport.width) - margin * 2.).max(px(0.)))
             .max_h((px(viewport.height) - top.unwrap_or(margin) - margin).max(px(0.)))
     } else {
         card
+    };
+    let card = if let Some(edge) = sheet_edge(node, scope.direction) {
+        let slide = -100.0 * (1.0 - progress);
+        let card = card.relative();
+        match edge {
+            SheetEdge::Top => card.top(px(slide)),
+            SheetEdge::Bottom => card.bottom(px(slide)),
+            SheetEdge::Left => card.left(px(slide)),
+            SheetEdge::Right => card.right(px(slide)),
+        }
+    } else {
+        let slide_y = -16.0 * (1.0 - progress);
+        card.relative()
+            .top(px(slide_y))
+            .opacity(progress)
+            .shadow(popup::popover_shadow(viewport.dark, progress.powi(3)))
     };
     #[cfg(feature = "desktop-headless-tests")]
     let card = headless::measure(surface, node, card.into_any_element());
@@ -2768,7 +3145,13 @@ fn element<'a>(
     #[cfg(feature = "desktop-headless-tests")]
     let trigger = headless::measure(surface, node, trigger);
     // Defer the notice until the host paints the page and the modal layer.
-    if style::value(node, &surface.utilities, "position", scope.viewport.dark) == Some("toast") {
+    if style::keyword(
+        node,
+        &surface.utilities,
+        KnownProp::Position,
+        scope.viewport.dark,
+    ) == Some(StyleKeyword::Toast)
+    {
         surface.toasts.borrow_mut().push(trigger);
         return None;
     }
@@ -2800,6 +3183,9 @@ fn popup_placement<'a>(
     scope: render_context::RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> Option<popup::Placement> {
+    if popup::is_native_active(surface, anchor) {
+        return None;
+    }
     let popup = find_node_id(surface.view.root(), id)?;
     if overlay_input::is_local(popup) && !surface.overlay_input.shows(anchor) {
         return None;
@@ -2836,8 +3222,29 @@ fn popup_placement<'a>(
     };
     let trigger_bounds = std::rc::Rc::new(std::cell::Cell::new(None));
     let overlay = overlay_input::pane(overlay, popup, trigger_bounds.clone(), cx);
+    let is_tooltip_or_hover_card = overlay_input::is_local(popup)
+        || super::keyboard::has_class(popup, "hover-card")
+        || super::keyboard::has_class(popup, "popup-primary")
+        || super::keyboard::has_class(popup, "hover-tooltip");
     let overlay = if super::keyboard::has_class(popup, "popup-dropdown") {
         popup::dropdown(overlay, popup, dark)
+    } else if is_tooltip_or_hover_card {
+        let enter_key = format!(
+            "popup-enter:{anchor}:{}",
+            popup
+                .name()
+                .map_or_else(|| popup.id().to_string(), str::to_owned)
+        );
+        let progress = surface.motion.enter_progress(
+            enter_key,
+            std::time::Duration::from_millis(150),
+            motion::Easing::EaseOutCubic,
+        );
+        overlay
+            .relative()
+            .top(px(4.0 * (1.0 - progress)))
+            .opacity(progress)
+            .into_any_element()
     } else {
         overlay.into_any_element()
     };
@@ -3050,6 +3457,41 @@ fn apply_container_decorations(
     if super::keyboard::has_class(node, "tab-fill-strip") {
         view = view.w_full();
     }
+    if super::keyboard::has_class(node, "sidebar") {
+        let target_width = if super::keyboard::has_class(node, "sidebar-offcanvas") {
+            Some(0.0_f32)
+        } else if super::keyboard::has_class(node, "sidebar-compact") {
+            Some(
+                style::resolve_points(node, &surface.utilities, KnownProp::Width, viewport)
+                    .map_or(48.0, f32::from),
+            )
+        } else {
+            style::resolve_points(node, &surface.utilities, KnownProp::Width, viewport)
+                .map(f32::from)
+                .or_else(|| {
+                    node.width()
+                        .filter(|w| w.unit == foundation_ui_wire::LengthUnit::Point)
+                        .map(|w| w.value)
+                })
+                .or(Some(240.0))
+        };
+        if let Some(target_w) = target_width {
+            let key = format!(
+                "sidebar-w:{}",
+                node.name()
+                    .map_or_else(|| node.id().to_string(), str::to_owned)
+            );
+            let animated_w = surface.motion.transition(
+                key,
+                target_w,
+                std::time::Duration::from_millis(200),
+                motion::Easing::EaseInOutCubic,
+            );
+            if (animated_w - target_w).abs() > 0.1 {
+                view = view.w(px(animated_w.max(0.0))).overflow_hidden();
+            }
+        }
+    }
     if super::keyboard::has_class(node, "sidebar-group-expanded") {
         view = match direction {
             DesktopDirection::LeftToRight => view.pl_3(),
@@ -3091,9 +3533,7 @@ fn render_decorated_container<'a>(
         ));
     }
     if super::keyboard::has_class(node, "status-bar") {
-        return Some(decorations::status_bar(
-            view, node, surface, scope, cx,
-        ));
+        return Some(decorations::status_bar(view, node, surface, scope, cx));
     }
     if super::keyboard::has_class(node, "marker") {
         return Some(decorations::marker(view, node, surface, scope, cx));
@@ -3125,7 +3565,7 @@ fn render_heading(
     dark: bool,
 ) -> AnyElement {
     let text = node.text().unwrap_or_default();
-    let authored_size = style::value(node, &surface.utilities, "font-size", dark).is_some();
+    let authored_size = style::prop(node, &surface.utilities, KnownProp::FontSize, dark).is_some();
     let (level, view) = if authored_size {
         (
             if node.kind() == NodeKind::NAVIGATION_TITLE {
@@ -3170,11 +3610,9 @@ fn render_text_node(
         label = button::breadcrumb_item(label.role(Role::ListItem), node);
     }
     if super::keyboard::has_class(node, "tree-file-secondary") {
-        label = label.text_sm().text_color(gpui::rgb(if dark {
-            0x00c6_d0e4
-        } else {
-            0x0049_5975
-        }));
+        label = label
+            .text_sm()
+            .text_color(gpui::rgb(if dark { 0x00c6_d0e4 } else { 0x0049_5975 }));
     }
     if super::keyboard::has_class(node, "avatar-fallback") {
         label = label.flex().items_center().justify_center();
@@ -3251,11 +3689,10 @@ fn apply_container_roles(
                 .border_color(gpui::rgb(border));
         }
     } else if super::keyboard::has_class(node, "tree-file-divider") {
-        view = view.h(px(1.)).w_full().bg(gpui::rgb(if dark {
-            0x0047_566d
-        } else {
-            0x00b8_c4d6
-        }));
+        view = view
+            .h(px(1.))
+            .w_full()
+            .bg(gpui::rgb(if dark { 0x0047_566d } else { 0x00b8_c4d6 }));
     } else if super::keyboard::has_class(node, "data-table")
         || super::keyboard::has_class(node, "static-table")
     {
@@ -3310,13 +3747,16 @@ fn render_scroll_node<'a>(
         .iter()
         .filter_map(|child| element(child, surface, child_scope, cx));
     let bars = scrollbar::axes(node);
-    let prop = |key| style::value(node, &surface.utilities, key, viewport.dark);
-    let horizontal = prop("scroll-direction") == Some("horizontal")
+    let horizontal = style::keyword(
+        node,
+        &surface.utilities,
+        KnownProp::ScrollDirection,
+        viewport.dark,
+    ) == Some(StyleKeyword::Horizontal)
         || super::keyboard::has_class(node, "app-menu-bar");
     let scroll = apply_scroll_axes(view, node, surface, viewport.dark, bars, horizontal);
     let virtual_viewport = node.virtual_viewport();
-    let horizontal_virtual =
-        virtual_viewport.is_some() && bars.is_some_and(|axis| axis.horizontal);
+    let horizontal_virtual = virtual_viewport.is_some() && bars.is_some_and(|axis| axis.horizontal);
     let scroll = if let Some(spec) = virtual_viewport {
         let scroll = if horizontal_virtual {
             scroll.items_start()
@@ -3325,12 +3765,15 @@ fn render_scroll_node<'a>(
         };
         scroll
             .children(
-                (spec.start > 0)
-                    .then(|| div().flex_none().h(px(spec.start as f32 * spec.height))),
+                (spec.start > 0).then(|| div().flex_none().h(px(spec.start as f32 * spec.height))),
             )
             .children(node.viewport_rows().map(|child| {
                 let row = div().flex_none().h(px(spec.height));
-                let row = if horizontal_virtual { row } else { row.w_full() };
+                let row = if horizontal_virtual {
+                    row
+                } else {
+                    row.w_full()
+                };
                 row.children(element(child, surface, child_scope, cx))
             }))
             .children((spec.end < spec.total).then(|| {
@@ -3397,9 +3840,8 @@ fn attach_scroll_tracking(
     virtual_viewport: Option<super::view::VirtualViewport>,
     cx: &Context<Surface>,
 ) -> AnyElement {
-    let prop = |key| style::value(node, &surface.utilities, key, dark);
     let isolate_vertical = virtual_viewport.is_some()
-        || style::value(node, &surface.utilities, "scroll-axis-only", dark) == Some("true");
+        || style::flag(node, &surface.utilities, KnownProp::ScrollAxisOnly, dark);
     let scroll = if isolate_vertical {
         let rows = handle.clone();
         scroll
@@ -3419,24 +3861,39 @@ fn attach_scroll_tracking(
         scroll
     };
     let scroll = scroll.track_scroll(handle).into_any_element();
-    let scroll = if let Some(width) = prop("scroll-fade").and_then(style::points) {
-        let color = prop("scroll-fade-color")
-            .and_then(|color| Rgba::try_from(color).ok())
-            .unwrap_or_else(|| {
-                if dark {
-                    gpui::rgb(0x0017_1717)
-                } else {
-                    gpui::rgb(0x00ff_ffff)
-                }
-            });
-        if horizontal {
-            interactive::fade(scroll, handle.clone(), width, color)
+    let scroll =
+        if let Some(width) = style::points(node, &surface.utilities, KnownProp::ScrollFade, dark) {
+            let color = style::color(node, &surface.utilities, KnownProp::ScrollFadeColor, dark)
+                .unwrap_or_else(|| {
+                    if dark {
+                        gpui::rgb(0x0017_1717)
+                    } else {
+                        gpui::rgb(0x00ff_ffff)
+                    }
+                });
+            let fade_key = format!("{scroll_key:?}");
+            if horizontal {
+                interactive::fade(
+                    scroll,
+                    handle.clone(),
+                    fade_key,
+                    width,
+                    color,
+                    Rc::clone(&surface.motion),
+                )
+            } else {
+                interactive::fade_vertical(
+                    scroll,
+                    handle.clone(),
+                    fade_key,
+                    width,
+                    color,
+                    Rc::clone(&surface.motion),
+                )
+            }
         } else {
-            interactive::fade_vertical(scroll, handle.clone(), width, color)
-        }
-    } else {
-        scroll
-    };
+            scroll
+        };
     let scroll = if let Some(bars) = bars {
         scrollbar::attach(
             scroll,
@@ -3495,7 +3952,9 @@ fn apply_scroll_axes(
         || super::keyboard::has_class(node, "app-menu-bar")
     {
         scroll.flex_none()
-    } else if style::value(node, &surface.utilities, "scroll-sizing", dark) == Some("content") {
+    } else if style::keyword(node, &surface.utilities, KnownProp::ScrollSizing, dark)
+        == Some(StyleKeyword::Content)
+    {
         scroll.flex_shrink(1.0)
     } else {
         scroll.flex_1()
@@ -3510,7 +3969,7 @@ fn apply_scroll_axes(
     } else {
         scroll
     };
-    if style::value(node, &surface.utilities, "scroll-axis-only", dark) == Some("true") {
+    if style::flag(node, &surface.utilities, KnownProp::ScrollAxisOnly, dark) {
         scroll.restrict_scroll_to_axis()
     } else {
         scroll
@@ -3527,7 +3986,10 @@ fn render_stack_node<'a>(
     let viewport = scope.viewport;
     let direction = scope.direction;
     if super::keyboard::has_class(node, foundation_ui::shared::tabs::TAB_SCROLL_CLASS) {
-        if let Some(handle) = surface.scroll_handles.get(&scope.ancestors.scroll_key(node)) {
+        if let Some(handle) = surface
+            .scroll_handles
+            .get(&scope.ancestors.scroll_key(node))
+        {
             view = view
                 .w_full()
                 .min_w_0()
@@ -3561,26 +4023,14 @@ fn render_stack_node<'a>(
     view = apply_time_field_ring(view, node, surface);
     let child_scope = scope.enter(node, direction);
     if super::keyboard::has_class(node, "speech-indicator") {
-        let active = scope
-            .ancestors
-            .content_button_parent()
-            .is_some_and(|(btn, _)| {
-                surface.focused_draft == Some(btn.id()) || surface.hovered_group == Some(btn.id())
-            });
-        let desired = if active {
-            "speech-stop-square"
-        } else {
-            "speech-stop-bars"
-        };
-        return Some(
-            view.children(
-                node.children()
-                    .iter()
-                    .filter(|child| super::keyboard::has_class(child, desired))
-                    .filter_map(|child| element(child, surface, child_scope, cx)),
-            )
-            .into_any_element(),
-        );
+        return Some(render_speech_indicator(
+            view,
+            node,
+            surface,
+            scope,
+            child_scope,
+            cx,
+        ));
     }
     if layout_input::is_grid_resize(node) {
         return Some(layout_input::grid_resize_handle(
@@ -3623,6 +4073,34 @@ fn render_stack_node<'a>(
             )
             .into_any_element(),
     )
+}
+
+fn render_speech_indicator<'a>(
+    view: Stateful<Div>,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: render_context::RenderScope<'a>,
+    child_scope: render_context::RenderScope<'a>,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let active = scope
+        .ancestors
+        .content_button_parent()
+        .is_some_and(|(btn, _)| {
+            surface.focused_draft == Some(btn.id()) || surface.hovered_group == Some(btn.id())
+        });
+    let desired = if active {
+        "speech-stop-square"
+    } else {
+        "speech-stop-bars"
+    };
+    view.children(
+        node.children()
+            .iter()
+            .filter(|child| super::keyboard::has_class(child, desired))
+            .filter_map(|child| element(child, surface, child_scope, cx)),
+    )
+    .into_any_element()
 }
 
 fn apply_stack_layout(
@@ -3691,10 +4169,7 @@ fn apply_time_field_ring(
     }
     let has_focused_segment = surface.focused_draft.is_some_and(|id| {
         find_node_id(node, id).is_some_and(|child| {
-            super::keyboard::has_class(
-                child,
-                foundation_ui::components::fields::TIME_SEGMENT_CLASS,
-            )
+            super::keyboard::has_class(child, foundation_ui::components::fields::TIME_SEGMENT_CLASS)
         })
     });
     if has_focused_segment {
@@ -3712,6 +4187,32 @@ fn apply_time_field_ring(
     view
 }
 
+fn tab_active_indicator(surface: &Surface, strip_key: &str, dark: bool) -> Option<Div> {
+    let (target_left, target_width) = surface
+        .tab_indicator_bounds
+        .borrow()
+        .get(strip_key)
+        .copied()?;
+    let spring_move = surface.motion.tokens().spring_move;
+    let left = surface
+        .motion
+        .spring(format!("{strip_key}:left"), target_left, spring_move);
+    let width = surface
+        .motion
+        .spring(format!("{strip_key}:width"), target_width, spring_move);
+    let tone = gpui::rgb(if dark { 0x00FA_FAFA } else { 0x0017_1717 });
+    Some(
+        div()
+            .absolute()
+            .bottom_0()
+            .left(px(left))
+            .w(px(width.max(0.0)))
+            .h(px(2.0))
+            .rounded_full()
+            .bg(tone),
+    )
+}
+
 fn render_responsive_tabs<'a>(
     view: Stateful<Div>,
     tabs: ResponsiveTabs<'a>,
@@ -3726,16 +4227,71 @@ fn render_responsive_tabs<'a>(
     } else {
         tabs.overflow.children()
     };
-    let choices = tabs
-        .strip
-        .children()
-        .iter()
-        .chain(wide_choices)
-        .filter_map(render);
+    let visible_nodes: Vec<&DesktopNode> =
+        tabs.strip.children().iter().chain(wide_choices).collect();
+    let selected_index = visible_nodes.iter().position(|node| {
+        super::keyboard::tab_choice(node).and_then(DesktopNode::tab_selected) == Some(true)
+    });
+    let choices = visible_nodes.iter().filter_map(|node| {
+        let is_selected =
+            super::keyboard::tab_choice(node).and_then(DesktopNode::tab_selected) == Some(true);
+        let tab_key = format!(
+            "tab-label:{}",
+            node.name()
+                .map_or_else(|| node.id().to_string(), str::to_owned)
+        );
+        let label_blend = surface.motion.transition(
+            tab_key,
+            if is_selected { 1.0 } else { 0.72 },
+            std::time::Duration::from_millis(200),
+            motion::Easing::EaseOutCubic,
+        );
+        render(node).map(|el| div().opacity(label_blend).child(el))
+    });
+    let strip_key = format!(
+        "tab-strip:{}",
+        tabs.strip
+            .name()
+            .map_or_else(|| tabs.strip.id().to_string(), str::to_owned)
+    );
+    let bounds_map = Rc::clone(&surface.tab_indicator_bounds);
+    let indicator = tab_active_indicator(surface, &strip_key, scope.viewport.dark);
+    let measure_key = strip_key;
+    let choices_row =
+        div()
+            .flex()
+            .children(choices)
+            .on_children_prepainted(move |children_bounds, window, _| {
+                let Some(active) = selected_index.and_then(|idx| children_bounds.get(idx)) else {
+                    return;
+                };
+                let origin_x = children_bounds
+                    .first()
+                    .map_or(active.origin.x, |first| first.origin.x);
+                let next = (
+                    f32::from(active.origin.x - origin_x),
+                    f32::from(active.size.width),
+                );
+                let mut map = bounds_map.borrow_mut();
+                let changed = map.get(&measure_key).is_none_or(|prev| {
+                    (prev.0 - next.0).abs() > 0.5 || (prev.1 - next.1).abs() > 0.5
+                });
+                if changed {
+                    map.insert(measure_key.clone(), next);
+                    window.request_animation_frame();
+                }
+            });
+    let choices_row = match scope.direction {
+        DesktopDirection::LeftToRight => choices_row.flex_row(),
+        DesktopDirection::RightToLeft => choices_row.flex_row_reverse(),
+    };
     let strip = div()
         .id(("responsive-tab-strip", tabs.strip.id() as usize))
+        .relative()
         .role(Role::TabList)
-        .flex();
+        .flex()
+        .child(choices_row)
+        .children(indicator);
     let bar = div().flex();
     let (strip, bar) = match scope.direction {
         DesktopDirection::LeftToRight => (strip.flex_row(), bar.flex_row()),
@@ -3749,7 +4305,7 @@ fn render_responsive_tabs<'a>(
         .and_then(render);
     view.flex()
         .flex_col()
-        .child(bar.child(strip.children(choices)).children(more))
+        .child(bar.child(strip).children(more))
         .children(overflow)
         .into_any_element()
 }
@@ -3764,6 +4320,49 @@ fn content_button(node: &DesktopNode) -> Option<(&DesktopNode, &DesktopNode)> {
     .then_some((button, content))
 }
 
+fn switch_visuals(classes: &str, checked: bool, dark: bool) -> (f32, f32, u32, gpui::Hsla) {
+    let has = |name| classes.split_ascii_whitespace().any(|class| class == name);
+    let (width, height) = if has("switch-xsmall") || has("switch-small") {
+        (28.0_f32, 16.0_f32)
+    } else if has("switch-medium") {
+        (36.0_f32, 20.0_f32)
+    } else if has("switch-large") {
+        (44.0_f32, 24.0_f32)
+    } else {
+        (40.0_f32, 24.0_f32)
+    };
+    let neutral = has("switch-neutral");
+    let track_color = match (checked, dark) {
+        (true, dark) if has("switch-success") => {
+            if dark {
+                0x0031_BA79
+            } else {
+                0x0015_804C
+            }
+        }
+        (true, dark) if has("switch-destructive") => {
+            if dark {
+                0x00F3_5F63
+            } else {
+                0x00C3_283D
+            }
+        }
+        (true, true) if neutral => 0x00FA_FAFA,
+        (true, false) if neutral => 0x0018_181B,
+        (false, true) if neutral => 0x0027_272A,
+        (false, false) if neutral => 0x00E4_E4E7,
+        (true, _) => 0x0024_5CCC,
+        (false, true) => 0x0026_2626,
+        (false, false) => 0x00E5_E5E5,
+    };
+    let thumb_color = match (checked, dark) {
+        (true, true) if neutral => gpui::rgb(0x0018_181B).into(),
+        (false, true) if neutral => gpui::rgb(0x0009_090B).into(),
+        _ => gpui::white(),
+    };
+    (width, height, track_color, thumb_color)
+}
+
 fn render_switch(
     node: &DesktopNode,
     surface: &Surface,
@@ -3772,26 +4371,88 @@ fn render_switch(
 ) -> AnyElement {
     let viewport = scope.viewport;
     let label = node.label().or_else(|| node.text()).unwrap_or_default();
-    let presentation = SwitchView {
-        identity: node.name().map_or_else(
-            || (node.id() as usize).into(),
-            |name| format!("foundation-switch-{name}").into(),
-        ),
-        name: node.name(),
-        accessibility_label: label,
-        title: node.text().unwrap_or(label),
-        state: SwitchState {
-            checked: node.is_checked(),
-            enabled: node.is_enabled(),
-        },
-        dark: viewport.dark,
-    };
-    let control = style::apply(
-        presentation.render_with_classes(node.classes()),
-        node,
-        &surface.utilities,
-        viewport,
+    let title = node.text().unwrap_or(label);
+    let classes = node.classes();
+    let has = |name| classes.split_ascii_whitespace().any(|class| class == name);
+    let checked = node.is_checked();
+    let enabled = node.is_enabled();
+    let (width, height, track_color, thumb_color) = switch_visuals(classes, checked, viewport.dark);
+    let thumb_size = height - 4.0;
+    let max_travel = (width - height).max(0.0);
+    let target_x = if checked { max_travel } else { 0.0 };
+    let switch_key = format!(
+        "switch:{}",
+        node.name()
+            .map_or_else(|| node.id().to_string(), str::to_owned)
     );
+    let thumb_x = surface
+        .motion
+        .spring(switch_key, target_x, surface.motion.tokens().spring_move)
+        .clamp(0.0, max_travel);
+    let track = div()
+        .flex()
+        .items_center()
+        .flex_none()
+        .w(px(width))
+        .h(px(height))
+        .p(px(2.0))
+        .rounded_full()
+        .bg(gpui::rgb(track_color))
+        .child(
+            div()
+                .ml(px(thumb_x))
+                .size(px(thumb_size))
+                .rounded_full()
+                .bg(thumb_color),
+        );
+    let identity: gpui::ElementId = node.name().map_or_else(
+        || (node.id() as usize).into(),
+        |name| format!("foundation-switch-{name}").into(),
+    );
+    let mut view = div().id(identity);
+    if let Some(name) = node.name() {
+        view = view.accessibility_id(name.to_owned());
+    }
+    let control = view
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .role(Role::Switch)
+        .aria_label(label.to_owned())
+        .aria_toggled(if checked {
+            Toggled::True
+        } else {
+            Toggled::False
+        })
+        .aria_disabled(!enabled);
+    let control = if has("switch-bare") {
+        control
+    } else if classes
+        .split_ascii_whitespace()
+        .any(|name| name.starts_with("switch-"))
+    {
+        control
+            .w_full()
+            .min_w_0()
+            .child(div().flex_1().min_w_0().child(title.to_owned()))
+    } else {
+        control.child(title.to_owned())
+    };
+    let control = control.child(track);
+    let control = if enabled {
+        control
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)))
+    } else {
+        control.opacity(0.6)
+    };
+    let control = style::apply(control, node, &surface.utilities, viewport);
     let control = overlay_input::trigger(control, node, surface, cx);
     #[cfg(feature = "desktop-headless-tests")]
     if let Some(name) = node.name() {
@@ -3809,6 +4470,7 @@ fn checkbox_indicator(
     node: &DesktopNode,
     state: CheckState,
     mark: &'static str,
+    surface: &Surface,
     dark: bool,
 ) -> Div {
     let border = gpui::rgb(if dark { 0x009A_9EA8 } else { 0x0062_6570 });
@@ -3829,11 +4491,26 @@ fn checkbox_indicator(
     } else {
         indicator.size(px(20.0))
     };
-    if state != CheckState::Unchecked {
+    let key = format!(
+        "checkbox:{}",
+        node.name()
+            .map_or_else(|| node.id().to_string(), str::to_owned)
+    );
+    let target = if state == CheckState::Unchecked {
+        0.0_f32
+    } else {
+        1.0_f32
+    };
+    let alpha = surface
+        .motion
+        .spring(key, target, surface.motion.tokens().spring_control)
+        .clamp(0.0, 1.0);
+    if alpha > 0.001 {
+        let display_mark = if mark.is_empty() { "✓" } else { mark };
         box_view = box_view
-            .bg(check_fill)
-            .text_color(gpui::white())
-            .child(mark);
+            .bg(check_fill.alpha(alpha))
+            .text_color(gpui::white().alpha(alpha))
+            .child(div().opacity(alpha).child(display_mark));
     }
     box_view
 }
@@ -3864,7 +4541,7 @@ fn render_checkbox(
     let box_view = if themed {
         checkbox::row(node, state, surface, viewport.dark, cx.reduce_motion())
     } else {
-        checkbox_indicator(node, state, mark, viewport.dark)
+        checkbox_indicator(node, state, mark, surface, viewport.dark)
     };
     let focus_border = gpui::rgb(if viewport.dark {
         0x008E_ABFF
@@ -3944,43 +4621,77 @@ fn render_checkbox(
     bind_checked_control(control, node, action, surface, scope, cx)
 }
 
-fn render_toggle(
+fn render_toggle<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    scope: render_context::RenderScope<'_>,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: render_context::RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> AnyElement {
     let viewport = scope.viewport;
     let pressed = node.is_checked();
     let action = node.toggle_action();
     let label = node.label().unwrap_or_default().to_owned();
-    let display = node.text().map_or_else(|| label.clone(), str::to_owned);
-    let mut button = style::apply(
-        view.px_3().py_2().rounded_md().border_1(),
-        node,
-        &surface.utilities,
-        viewport,
-    )
-    .role(Role::Button)
-    .aria_label(label)
-    .aria_toggled(if pressed {
-        Toggled::True
+    let child_scope = scope.enter(node, scope.direction);
+    let icon_children: Vec<AnyElement> = node
+        .children()
+        .iter()
+        .filter(|child| matches!(child.kind(), NodeKind::IMAGE | NodeKind::DRAWING_SURFACE))
+        .filter_map(|child| element(child, surface, child_scope, cx))
+        .collect();
+    let has_icons = !icon_children.is_empty();
+    let explicit_text = node
+        .text()
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned);
+    let icon_only = has_icons && explicit_text.is_none();
+    let base = if icon_only {
+        view.flex()
+            .items_center()
+            .justify_center()
+            .p(px(2.0))
+            .rounded_md()
+            .border_1()
+    } else if has_icons {
+        view.flex()
+            .items_center()
+            .justify_center()
+            .gap_1()
+            .px_3()
+            .py_2()
+            .rounded_md()
+            .border_1()
     } else {
-        Toggled::False
-    })
-    .aria_disabled(!node.is_enabled())
-    .child(display);
+        view.px_3().py_2().rounded_md().border_1()
+    };
+    let mut button = style::apply(base, node, &surface.utilities, viewport)
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .aria_toggled(if pressed {
+            Toggled::True
+        } else {
+            Toggled::False
+        })
+        .aria_disabled(!node.is_enabled());
+    if has_icons {
+        button = button.children(icon_children);
+        if let Some(text) = explicit_text {
+            button = button.child(text);
+        }
+    } else {
+        let display = node.text().map_or(label, str::to_owned);
+        button = button.child(display);
+    }
     if super::keyboard::has_class(node, "center-face") {
         button = button.flex().justify_center().items_center();
     }
     if pressed
-        && style::value(
+        && !style::flag(
             node,
             &surface.utilities,
-            "keep-button-palette",
+            KnownProp::KeepButtonPalette,
             viewport.dark,
-        ) != Some("true")
+        )
     {
         button = button.bg(gpui::rgb(0x0024_57C5)).text_color(gpui::white());
     }
@@ -4048,20 +4759,39 @@ fn radio_content<'a>(
         .flex()
         .items_center()
         .justify_center();
-    let indicator = if let Some(symbol) = style::value(
+    let radio_key = format!(
+        "radio:{}",
+        node.name()
+            .map_or_else(|| node.id().to_string(), str::to_owned)
+    );
+    let radio_alpha = surface
+        .motion
+        .spring(
+            radio_key,
+            f32::from(selected),
+            surface.motion.tokens().spring_control,
+        )
+        .clamp(0.0, 1.0);
+    let indicator = if let Some(symbol) = style::text(
         node,
         &surface.utilities,
-        "radio-checked-symbol",
+        KnownProp::RadioCheckedSymbol,
         viewport.dark,
     ) {
-        indicator.children(selected.then(|| symbol.to_owned()))
+        indicator.children(
+            (radio_alpha > 0.001).then(|| div().opacity(radio_alpha).child(symbol.to_owned())),
+        )
     } else {
-        let dot = div().size(px(diameter * 0.6)).rounded_full().bg(outline);
+        let dot = div()
+            .size(px(diameter * 0.6))
+            .rounded_full()
+            .bg(outline)
+            .opacity(radio_alpha);
         indicator
             .rounded_full()
             .border_1()
             .border_color(outline)
-            .children(selected.then_some(dot))
+            .children((radio_alpha > 0.001).then_some(dot))
     };
     let mut radio = style::apply(
         view.flex().items_center().gap_2().px_2().py_1(),
@@ -4081,12 +4811,12 @@ fn radio_content<'a>(
             .flex()
             .flex_col()
             .children(node.label().map(str::to_owned))
-            .child(
-                div()
-                    .text_xs()
-                    .opacity(0.75)
-                    .children(element(details, surface, child_scope, cx)),
-            );
+            .child(div().text_xs().opacity(0.75).children(element(
+                details,
+                surface,
+                child_scope,
+                cx,
+            )));
         radio = radio.child(lines);
     } else {
         radio = radio.children(node.label().map(str::to_owned));
@@ -4252,7 +4982,7 @@ fn collect_scroll_keys(
     node: &DesktopNode,
     scope: Option<&str>,
     out: &mut BTreeMap<viewport::ScrollKey, u32>,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     dark: bool,
 ) {
     if node.is_hidden() {
@@ -4265,7 +4995,8 @@ fn collect_scroll_keys(
     };
     if node.tracks_focus_reveal()
         || (node.kind() == NodeKind::SCROLL
-            && style::value(node, utilities, "scroll-direction", dark) == Some("horizontal"))
+            && style::keyword(node, utilities, KnownProp::ScrollDirection, dark)
+                == Some(StyleKeyword::Horizontal))
         || super::keyboard::has_class(node, foundation_ui::shared::tabs::TAB_SCROLL_CLASS)
         || node.preserves_viewport()
         || (cfg!(feature = "desktop-test-control") && node.kind() == NodeKind::SCROLL)

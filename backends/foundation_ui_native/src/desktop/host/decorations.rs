@@ -5,15 +5,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use foundation_theme::NativeStyleValues;
+use foundation_theme::compiled::{CompiledNativeTheme, KnownProp, StyleKeyword};
 use foundation_ui_wire::Axis;
 use gpui::{
-    canvas, div, fill, linear_color_stop, linear_gradient, point, px, relative, rgb, size,
     Animation, AnimationExt, AnyElement, App, Bounds, Context, Div, IntoElement, ParentElement,
     Rgba, Role, SpringConfig, SpringState, Stateful, StatefulInteractiveElement, Styled, Window,
+    canvas, div, fill, linear_color_stop, linear_gradient, point, px, relative, rgb, size,
 };
 
-use super::{element, render_context::RenderScope, style, DesktopDirection, DesktopNode, Surface};
+use super::{DesktopDirection, DesktopNode, Surface, element, render_context::RenderScope, style};
 use crate::desktop::keyboard::has_class;
 
 pub(super) fn badge<'a>(
@@ -85,7 +85,7 @@ pub(super) fn badge<'a>(
 fn nested_top_limit(
     contents: &[DesktopNode],
     marker: Option<&DesktopNode>,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     dark: bool,
 ) -> Option<gpui::Pixels> {
     let [inner] = contents else { return None };
@@ -97,14 +97,14 @@ fn nested_top_limit(
     }
     let marker = marker?;
     let upper = if has_class(marker, "badge-dot") {
-        px(6.)
+        px(4.)
     } else if has_class(marker, "badge-count") && badge_diameter(marker).is_some() {
         px(14.)
     } else {
         return None;
     };
-    let height = match style::value(host, utilities, "height", dark) {
-        Some(value) => style::points(value)?,
+    let height = match style::prop(host, utilities, KnownProp::Height, dark) {
+        Some(_) => style::points(host, utilities, KnownProp::Height, dark)?,
         None => px(host
             .height()
             .filter(|h| h.unit == foundation_ui_wire::LengthUnit::Point)?
@@ -152,11 +152,10 @@ fn is_badge_indicator(node: &DesktopNode) -> bool {
 pub(super) fn description_border(
     view: Stateful<Div>,
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     viewport: style::Viewport,
 ) -> Stateful<Div> {
-    let color = style::value(node, utilities, "border-color", viewport.dark)
-        .and_then(|value| gpui::Rgba::try_from(value).ok())
+    let color = style::color(node, utilities, KnownProp::BorderColor, viewport.dark)
         .unwrap_or_else(|| {
             rgb(if viewport.dark {
                 0x0057_6070
@@ -201,7 +200,7 @@ pub(super) fn badge_indicator(
     if has_class(node, "badge-dot") {
         if diameter.is_some() || node.classes().split_whitespace().count() > 1 {
             return view
-                .size(px(6.))
+                .size(px(4.))
                 .rounded_full()
                 .bg(rgb(color))
                 .text_color(gpui::transparent_black())
@@ -300,10 +299,40 @@ pub(super) fn marker<'a>(
     let center = has_class(node, "marker-center");
     let end = has_class(node, "marker-end");
     let separator = has_class(node, "marker-separator");
-    let color = rgb(if scope.viewport.dark {
-        0x0057_6070
-    } else {
-        0x00ab_b6c7
+    let line_child_color = node
+        .children()
+        .iter()
+        .find(|child| has_class(child, "marker-line"))
+        .and_then(|line| {
+            style::color(
+                line,
+                &surface.utilities,
+                KnownProp::Background,
+                scope.viewport.dark,
+            )
+            .or_else(|| {
+                style::color(
+                    line,
+                    &surface.utilities,
+                    KnownProp::BorderColor,
+                    scope.viewport.dark,
+                )
+            })
+        });
+    let has_styled_line_children = line_child_color.is_some();
+    let color = style::color(
+        node,
+        &surface.utilities,
+        KnownProp::BorderColor,
+        scope.viewport.dark,
+    )
+    .or(line_child_color)
+    .unwrap_or_else(|| {
+        rgb(if scope.viewport.dark {
+            0x0027_272a
+        } else {
+            0x00e5_e5e5
+        })
     });
     let line = || div().flex_1().min_w_0().h(px(1.)).bg(color);
     let rtl = scope.direction == DesktopDirection::RightToLeft;
@@ -323,13 +352,13 @@ pub(super) fn marker<'a>(
     let border = has_class(node, "marker-border");
     let view = if border { view.relative().pb_2() } else { view };
     let child_scope = scope.enter(node, scope.direction);
-    view.children((separator && (center || end)).then(line))
+    view.children((separator && !has_styled_line_children && (center || end)).then(line))
         .children(
             node.children()
                 .iter()
                 .filter_map(|child| element(child, surface, child_scope, cx)),
         )
-        .children((separator && !end).then(line))
+        .children((separator && !has_styled_line_children && !end).then(line))
         .children(border.then(|| {
             div()
                 .absolute()
@@ -342,7 +371,7 @@ pub(super) fn marker<'a>(
         .into_any_element()
 }
 
-fn spinner_dots(view: Stateful<Div>, extent: f32, color: Rgba, phase: usize) -> Stateful<Div> {
+fn spinner_dots(view: Stateful<Div>, extent: f32, color: Rgba, phase: f32) -> Stateful<Div> {
     const DOTS: [(f32, f32); 8] = [
         (0.5, 0.125),
         (0.765, 0.235),
@@ -354,13 +383,14 @@ fn spinner_dots(view: Stateful<Div>, extent: f32, color: Rgba, phase: usize) -> 
         (0.235, 0.235),
     ];
     let radius = extent / 8.;
+    let count = 8.0_f32;
     view.children(DOTS.into_iter().enumerate().map(|(index, (x, y))| {
-        let fade = (phase + DOTS.len() - index) % DOTS.len();
         #[expect(
             clippy::cast_precision_loss,
-            reason = "The fade index is bounded by the fixed dot count"
+            reason = "The dot index is bounded by the fixed dot count"
         )]
-        let opacity = 1. - fade as f32 * 0.10;
+        let distance = (phase - index as f32).rem_euclid(count);
+        let opacity = (1.0 - distance * 0.10).clamp(0.2, 1.0);
         div()
             .absolute()
             .left(px(x * extent - radius))
@@ -389,23 +419,15 @@ pub(super) fn spinner(
         .relative()
         .size(px(extent))
         .flex_none();
-    if reduced {
-        return spinner_dots(base, extent, color, 0).into_any_element();
+    if reduced || has_class(node, "static-preview") {
+        return spinner_dots(base, extent, color, 0.0).into_any_element();
     }
     base.with_animation(
         ("foundation-spinner", node.id() as usize),
         Animation::new(Duration::from_millis(800))
             .repeat()
-            .with_steps(8),
-        move |view, progress| {
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "The animation progress is nonnegative and maps to a fixed set of dots"
-            )]
-            let phase = (progress * 8.0) as usize;
-            spinner_dots(view, extent, color, phase)
-        },
+            .with_easing(gpui::ease_in_out),
+        move |view, progress| spinner_dots(view, extent, color, progress * 8.0),
     )
     .into_any_element()
 }
@@ -415,7 +437,7 @@ pub(super) fn shimmer(
     node: &DesktopNode,
     direction: DesktopDirection,
     dark: bool,
-    utilities: &NativeStyleValues,
+    utilities: &CompiledNativeTheme,
     reduced: bool,
 ) -> AnyElement {
     let view = view
@@ -423,24 +445,37 @@ pub(super) fn shimmer(
         .min_w_0()
         .overflow_hidden()
         .child(node.text().unwrap_or_default().to_owned());
-    if reduced || !has_class(node, "shimmer-running") {
+    if reduced || has_class(node, "static-preview") || !has_class(node, "shimmer-running") {
         return view.into_any_element();
     }
-    let prop = |key| style::value(node, utilities, key, dark);
+    let gradient_variant = has_class(node, "shimmer-gradient");
+    let default_duration_ms = if gradient_variant { 950 } else { 2000 };
     let reverse = (direction == DesktopDirection::RightToLeft)
-        != (has_class(node, "shimmer-reverse") || prop("shimmer-direction") == Some("reverse"));
+        != (has_class(node, "shimmer-reverse")
+            || style::keyword(node, utilities, KnownProp::ShimmerDirection, dark)
+                == Some(StyleKeyword::Reverse));
     let duration_ms = node
         .classes()
         .split_ascii_whitespace()
-        .find_map(|token| token.strip_prefix("shimmer-duration-ms-")?.parse::<u64>().ok())
-        .or_else(|| prop("shimmer-duration-ms").and_then(|s| s.parse::<u64>().ok()))
+        .find_map(|token| {
+            token
+                .strip_prefix("shimmer-duration-ms-")?
+                .parse::<u64>()
+                .ok()
+        })
+        .or_else(|| style::custom_int(node, utilities, "shimmer-duration-ms", dark))
         .filter(|ms| *ms > 0)
-        .unwrap_or(950);
+        .unwrap_or(default_duration_ms);
     let spread_px = node
         .classes()
         .split_ascii_whitespace()
-        .find_map(|token| token.strip_prefix("shimmer-spread-px-")?.parse::<f32>().ok())
-        .or_else(|| prop("shimmer-spread-px").and_then(|s| s.parse::<f32>().ok()))
+        .find_map(|token| {
+            token
+                .strip_prefix("shimmer-spread-px-")?
+                .parse::<f32>()
+                .ok()
+        })
+        .or_else(|| style::custom_number(node, utilities, "shimmer-spread-px", dark))
         .filter(|px| *px > 0.0);
     let spread = node
         .classes()
@@ -452,7 +487,7 @@ pub(super) fn shimmer(
                 .ok()
                 .map(|v| v / 1000.0)
         })
-        .or_else(|| prop("shimmer-spread").and_then(|s| s.parse::<f32>().ok()))
+        .or_else(|| style::number(node, utilities, KnownProp::ShimmerSpread, dark))
         .filter(|v| (0.0..=1.0).contains(v))
         .unwrap_or(0.3);
     let color = if has_class(node, "shimmer-color-primary") {
@@ -460,8 +495,7 @@ pub(super) fn shimmer(
     } else if has_class(node, "shimmer-color-success") {
         rgb(0x0022_c55e)
     } else {
-        prop("shimmer-color")
-            .and_then(|s| gpui::Rgba::try_from(s).ok())
+        style::color(node, utilities, KnownProp::ShimmerColor, dark)
             .unwrap_or_else(|| rgb(if dark { 0x0081_95d5 } else { 0x0077_99ea }))
     };
     let once = has_class(node, "shimmer-once");
@@ -474,36 +508,33 @@ pub(super) fn shimmer(
     if !once {
         anim = anim.repeat();
     }
-    let band = div()
-        .absolute()
-        .top_0()
-        .h_full()
-        .bg(linear_gradient(
-            90.,
-            linear_color_stop(color.alpha(0.), 0.),
-            linear_color_stop(color.alpha(0.45), 1.),
-        ));
+    let band = div().absolute().top_0().h_full().bg(linear_gradient(
+        90.,
+        linear_color_stop(color.alpha(0.), 0.),
+        linear_color_stop(color.alpha(if gradient_variant { 0.45 } else { 0.35 }), 1.),
+    ));
     let band = if let Some(half_px) = spread_px {
         band.w(px(half_px * 2.0))
     } else {
         band.w(relative(spread))
     };
-    view.child(
-        band.with_animation(
-            ("foundation-shimmer", (node.id() as usize) ^ (generation << 20)),
-            anim,
-            move |sweep, progress| {
-                let progress = if reverse { 1. - progress } else { progress };
-                // Keep a sliver inside the clipped box at t = 0 so the sweep paints immediately.
-                let progress = 0.01 + 0.98 * progress;
-                if let Some(half_px) = spread_px {
-                    sweep.left(relative(progress)).ml(px(-half_px))
-                } else {
-                    sweep.left(relative(progress * (1. + spread) - spread))
-                }
-            },
+    view.child(band.with_animation(
+        (
+            "foundation-shimmer",
+            (node.id() as usize) ^ (generation << 20),
         ),
-    )
+        anim,
+        move |sweep, progress| {
+            let progress = if reverse { 1. - progress } else { progress };
+            // Keep a sliver inside the clipped box at t = 0 so the sweep paints immediately.
+            let progress = 0.01 + 0.98 * progress;
+            if let Some(half_px) = spread_px {
+                sweep.left(relative(progress)).ml(px(-half_px))
+            } else {
+                sweep.left(relative(progress * (1. + spread) - spread))
+            }
+        },
+    ))
     .into_any_element()
 }
 
@@ -519,7 +550,7 @@ pub(super) fn skeleton(
     } else {
         view.rounded(px(6.0))
     };
-    if reduced || !has_class(node, "skeleton-pulse") {
+    if reduced || has_class(node, "static-preview") || !has_class(node, "skeleton-pulse") {
         return view.bg(base).into_any_element();
     }
     view.with_animation(
@@ -544,79 +575,47 @@ pub(super) fn separator<'a>(
 ) -> AnyElement {
     let vertical = has_class(node, "separator-vertical") || node.axis() == Axis::Vertical;
     let dashed = has_class(node, "separator-dashed");
-    let color = style::value(node, &surface.utilities, "border-color", scope.viewport.dark)
-        .and_then(|value| Rgba::try_from(value).ok())
-        .unwrap_or_else(|| {
-            rgb(if scope.viewport.dark {
-                0x0027_272a
-            } else {
-                0x00e2_e2e2
-            })
-        });
+    let color = style::color(
+        node,
+        &surface.utilities,
+        KnownProp::BorderColor,
+        scope.viewport.dark,
+    )
+    .unwrap_or_else(|| {
+        rgb(if scope.viewport.dark {
+            0x0027_272a
+        } else {
+            0x00e2_e2e2
+        })
+    });
     if vertical {
         if node.height().is_none()
-            && style::value(node, &surface.utilities, "height", scope.viewport.dark).is_none()
+            && style::prop(
+                node,
+                &surface.utilities,
+                KnownProp::Height,
+                scope.viewport.dark,
+            )
+            .is_none()
         {
             view = view.self_stretch().min_h(px(12.));
         }
         view = view.flex().flex_col().items_center().min_h_0();
     } else {
         if node.width().is_none()
-            && style::value(node, &surface.utilities, "width", scope.viewport.dark).is_none()
+            && style::prop(
+                node,
+                &surface.utilities,
+                KnownProp::Width,
+                scope.viewport.dark,
+            )
+            .is_none()
         {
             view = view.w_full();
         }
         view = view.flex().flex_row().items_center().min_w_0();
     }
-    let line = || {
-        if !dashed {
-            return if vertical {
-                div().flex_1().min_h_0().w(px(1.)).bg(color)
-            } else {
-                div().flex_1().min_w_0().h(px(1.)).bg(color)
-            };
-        }
-        let painter = canvas(
-            |_, _, _| (),
-            move |bounds, (), window, _| {
-                if vertical {
-                    let mut y = 0.0_f32;
-                    let height = f32::from(bounds.size.height);
-                    while y < height {
-                        let dash = (height - y).min(4.0);
-                        window.paint_quad(fill(
-                            Bounds::new(
-                                point(bounds.left(), bounds.top() + px(y)),
-                                size(px(1.), px(dash)),
-                            ),
-                            color,
-                        ));
-                        y += 6.0;
-                    }
-                } else {
-                    let mut x = 0.0_f32;
-                    let width = f32::from(bounds.size.width);
-                    while x < width {
-                        let dash = (width - x).min(4.0);
-                        window.paint_quad(fill(
-                            Bounds::new(
-                                point(bounds.left() + px(x), bounds.top()),
-                                size(px(dash), px(1.)),
-                            ),
-                            color,
-                        ));
-                        x += 6.0;
-                    }
-                }
-            },
-        )
-        .size_full();
-        if vertical {
-            div().flex_1().min_h_0().w(px(1.)).child(painter)
-        } else {
-            div().flex_1().min_w_0().h(px(1.)).child(painter)
-        }
-    };
+    let line = || separator_line(vertical, dashed, color);
     if node.children().is_empty() {
         return view.child(line()).into_any_element();
     }
@@ -628,6 +627,56 @@ pub(super) fn separator<'a>(
         }))
         .child(line())
         .into_any_element()
+}
+
+fn separator_line(vertical: bool, dashed: bool, color: Rgba) -> Div {
+    if !dashed {
+        return if vertical {
+            div().flex_1().min_h_0().w(px(1.)).bg(color)
+        } else {
+            div().flex_1().min_w_0().h(px(1.)).bg(color)
+        };
+    }
+    let painter = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            if vertical {
+                let mut y = 0.0_f32;
+                let height = f32::from(bounds.size.height);
+                while y < height {
+                    let dash = (height - y).min(4.0);
+                    window.paint_quad(fill(
+                        Bounds::new(
+                            point(bounds.left(), bounds.top() + px(y)),
+                            size(px(1.), px(dash)),
+                        ),
+                        color,
+                    ));
+                    y += 6.0;
+                }
+            } else {
+                let mut x = 0.0_f32;
+                let width = f32::from(bounds.size.width);
+                while x < width {
+                    let dash = (width - x).min(4.0);
+                    window.paint_quad(fill(
+                        Bounds::new(
+                            point(bounds.left() + px(x), bounds.top()),
+                            size(px(dash), px(1.)),
+                        ),
+                        color,
+                    ));
+                    x += 6.0;
+                }
+            }
+        },
+    )
+    .size_full();
+    if vertical {
+        div().flex_1().min_h_0().w(px(1.)).child(painter)
+    } else {
+        div().flex_1().min_w_0().h(px(1.)).child(painter)
+    }
 }
 
 #[derive(Default)]
@@ -786,9 +835,13 @@ impl ShellMotions {
     }
 
     fn values(&self, name: &str) -> Option<(f32, f32, f32)> {
-        self.0
-            .get(name)
-            .map(|track| (track.left.position, track.width.position, track.opacity.position))
+        self.0.get(name).map(|track| {
+            (
+                track.left.position,
+                track.width.position,
+                track.opacity.position,
+            )
+        })
     }
 }
 

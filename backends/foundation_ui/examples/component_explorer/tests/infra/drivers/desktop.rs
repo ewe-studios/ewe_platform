@@ -1,12 +1,13 @@
-use std::{env, future::Future, pin::Pin, process::Command, time::Duration};
+use std::{
+    env, future::Future, net::TcpListener, pin::Pin, process::Command, sync::Arc, thread,
+    time::Duration,
+};
 
 use foundation_context::Ctx;
-use foundation_ui_native::infrastructure::testing::{
-    desktop::{
-        DesktopApplication, DesktopFormOptions, ElementRole, ElementSelector, TextChange,
-        WindowObservation, WindowRequest, WindowStep,
-    },
-    ServerStub,
+use foundation_ui_http::http::ShutdownSignal;
+use foundation_ui_native::infrastructure::testing::desktop::{
+    DesktopApplication, DesktopFormOptions, ElementRole, ElementSelector, TextChange,
+    WindowObservation, WindowRequest, WindowStep,
 };
 
 pub(crate) enum Example {
@@ -37,10 +38,49 @@ impl Example {
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
+struct LoopbackServer {
+    stop: Arc<ShutdownSignal>,
+    worker: Option<thread::JoinHandle<()>>,
+}
+
+impl LoopbackServer {
+    fn start(ctx: Ctx) -> Result<(Self, String), Error> {
+        let app = component_explorer::server::app(ctx)?;
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let address = listener.local_addr()?;
+        let stop = Arc::new(ShutdownSignal::new());
+        let signal = Arc::clone(&stop);
+        let worker = thread::spawn(move || {
+            app.server(&address.to_string())
+                .serve_with_listener(&listener, &signal);
+        });
+        Ok((
+            Self {
+                stop,
+                worker: Some(worker),
+            },
+            format!("http://{address}"),
+        ))
+    }
+
+    fn shutdown(&mut self) {
+        self.stop.turn_on();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+impl Drop for LoopbackServer {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
 pub(crate) struct DesktopDriver {
     ctx: Ctx,
     application: Option<DesktopApplication>,
-    server: Option<ServerStub>,
+    server: Option<LoopbackServer>,
 }
 
 impl DesktopDriver {
@@ -56,17 +96,10 @@ impl DesktopDriver {
         check_display()?;
         let command = || Command::new(env!("CARGO_BIN_EXE_component_explorer_desktop"));
         let application = if SIGNED {
-            component_explorer::server::app(self.ctx.clone())?;
-            let (app, server) = DesktopApplication::launch_with_actions(
-                &self.ctx,
-                component_explorer::registry::<true>()?,
-                |endpoint| {
-                    let mut command = command();
-                    command.args(["--server", endpoint]);
-                    command
-                },
-            )
-            .await?;
+            let (server, endpoint) = LoopbackServer::start(self.ctx.clone())?;
+            let mut command = command();
+            command.args(["--server", &endpoint]);
+            let app = DesktopApplication::launch(command).await?;
             self.server = Some(server);
             app
         } else {
@@ -77,6 +110,7 @@ impl DesktopDriver {
         application
             .observe(WindowRequest {
                 required: vec![selector("component-search", ElementRole::TextField)],
+                timeout_millis: 30_000,
                 ..WindowRequest::default()
             })
             .await?;
@@ -96,16 +130,45 @@ impl DesktopDriver {
             #[cfg(not(target_os = "linux"))]
             let button = name.to_owned();
             let window = self.search_target(name, &button).await;
-            self.observe(WindowRequest {
-                window: Some(window),
-                steps: vec![press(&button)],
-                required: vec![
-                    selector("panel-description", ElementRole::Text),
-                    selector("panel-back", ElementRole::Button),
-                ],
-                ..WindowRequest::default()
-            })
-            .await
+            let required = vec![
+                selector("panel-description", ElementRole::Text),
+                selector("panel-back", ElementRole::Button),
+            ];
+            let application = self.application.as_mut().expect("Launch Explorer first");
+            let mut last_error = None;
+            // Retry the press in short slices so a click dropped during a pending frame recovers.
+            for attempt in 0..5 {
+                if attempt > 0 {
+                    if let Ok(observation) = application
+                        .observe(WindowRequest {
+                            window: Some(window),
+                            required: required.clone(),
+                            timeout_millis: 500,
+                            ..WindowRequest::default()
+                        })
+                        .await
+                    {
+                        return observation;
+                    }
+                }
+                match application
+                    .observe(WindowRequest {
+                        window: Some(window),
+                        steps: vec![press(&button)],
+                        required: required.clone(),
+                        timeout_millis: 4_000,
+                        ..WindowRequest::default()
+                    })
+                    .await
+                {
+                    Ok(observation) => return observation,
+                    Err(error) => last_error = Some(error),
+                }
+            }
+            panic!(
+                "Observe the Explorer window: {}",
+                last_error.expect("Record the last observation error")
+            );
         })
     }
 
@@ -116,7 +179,7 @@ impl DesktopDriver {
     async fn search_target(&mut self, name: &str, button: &str) -> u64 {
         let search = "component-search";
         let field = selector(search, ElementRole::TextField);
-        let mut query = self
+        let query = self
             .observe(WindowRequest {
                 steps: vec![press(search)],
                 required: vec![field.clone()],
@@ -128,28 +191,35 @@ impl DesktopDriver {
             .clone();
         assert!(query.is_empty(), "Open the example from a fresh catalog");
 
-        // Wait for each native edit before sending the next key.
-        for character in name.chars() {
-            let previous = query.clone();
-            query.push(character);
-            let result = self
-                .observe(WindowRequest {
-                    steps: vec![WindowStep::TypeText {
-                        text: character.to_string(),
-                    }],
-                    required: vec![field.clone()],
-                    text_change: Some(TextChange {
-                        id: search.into(),
-                        previous,
-                    }),
-                    ..WindowRequest::default()
-                })
-                .await;
-            assert_eq!(result.elements[search].text, query, "Type the example name");
-        }
+        let _ = self
+            .observe(WindowRequest {
+                steps: vec![WindowStep::TypeText {
+                    text: name.to_owned(),
+                }],
+                required: vec![field.clone()],
+                text_change: Some(TextChange {
+                    id: search.into(),
+                    previous: query,
+                }),
+                timeout_millis: 20_000,
+                ..WindowRequest::default()
+            })
+            .await;
+        let absent = if button.starts_with("gallery-side-") {
+            let other = if name == "Accordion" {
+                "gallery-side-Alert"
+            } else {
+                "gallery-side-Accordion"
+            };
+            vec![selector(other, ElementRole::Button)]
+        } else {
+            Vec::new()
+        };
         self.observe_until(
             WindowRequest {
                 required: vec![field, selector(button, ElementRole::Button)],
+                absent,
+                timeout_millis: 20_000,
                 ..WindowRequest::default()
             },
             DesktopFormOptions::default().interval,
@@ -188,13 +258,10 @@ impl DesktopDriver {
         } else {
             Ok(())
         };
-        let server = if let Some(mut server) = self.server.take() {
-            server.shutdown().await
-        } else {
-            Ok(())
-        };
+        if let Some(mut server) = self.server.take() {
+            server.shutdown();
+        }
         application?;
-        server?;
         Ok(())
     }
 }

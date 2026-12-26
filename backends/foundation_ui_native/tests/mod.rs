@@ -14,7 +14,28 @@ mod desktop_checkbox_tests;
     feature = "desktop",
     any(target_os = "macos", target_os = "linux", target_os = "windows")
 ))]
+mod desktop_native_picker_tests;
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
 mod desktop_settings_forms_tests;
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_system_notifications_tests;
+#[cfg(all(
+    feature = "desktop",
+    any(feature = "visual-inspect", feature = "inspection-driver"),
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_telemetry_tests;
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_text_system_tests;
 
 #[cfg(feature = "tasks")]
 mod tasks;

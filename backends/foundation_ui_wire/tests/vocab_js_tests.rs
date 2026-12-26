@@ -13,7 +13,10 @@ fn js_file_matches_tables() {
     if std::env::var_os("UPDATE_FIXTURES").as_deref() == Some(std::ffi::OsStr::new("1")) {
         fs::write(&path, &expected).unwrap();
     }
-    assert_eq!(fs::read_to_string(path).unwrap(), expected);
+    assert_eq!(
+        fs::read_to_string(path).unwrap().replace("\r\n", "\n"),
+        expected
+    );
 }
 
 type WebMapping = (

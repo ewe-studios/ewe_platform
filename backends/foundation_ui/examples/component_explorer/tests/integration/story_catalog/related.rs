@@ -133,7 +133,30 @@ const STORIES: &[(&str, &str, &str)] = &[
 
 use super::{named, tap};
 
-fn related_route(store: &RefStore, panel: &str) -> String {
+const GENUINE_PANELS: &[(&str, &str)] = &[
+    ("Attachment", "message-held-retry"),
+    ("Dialog", "interrupt-draft"),
+    ("Empty", "collection-empty"),
+    ("Form", "quantity-range"),
+    ("Input", "quantity-range"),
+    ("LayoutDirection", "focused-command"),
+    ("List", "collection-long"),
+    ("Message", "message-retry"),
+    ("Settings", "product-updates"),
+    ("Switch", "product-updates"),
+    ("Tabs", "workspace-overflow"),
+];
+
+fn has_panel(store: &RefStore, panel: &str) -> bool {
+    let view: Value = serde_json::from_str(&store.snapshot_json()).unwrap();
+    view["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|node| node["props"]["ID"] == panel)
+}
+
+fn related_route(store: &RefStore, panel: &str) -> Option<String> {
     let view: Value = serde_json::from_str(&store.snapshot_json()).unwrap();
     assert_eq!(view["reports"], serde_json::json!([]), "{panel}");
     let mut links = view["nodes"]
@@ -142,20 +165,19 @@ fn related_route(store: &RefStore, panel: &str) -> String {
         .iter()
         .filter(|node| node["kind"] == "BUTTON")
         .filter_map(|node| node["props"]["ID"].as_str()?.strip_prefix("related-"));
-    let route = links
-        .next()
-        .unwrap_or_else(|| panic!("{panel} needs a related story"));
+    let route = links.next()?.to_owned();
     assert!(
         links.next().is_none(),
         "{panel} offers multiple related stories"
     );
-    route.to_owned()
+    Some(route)
 }
 
-// The panel chooses the story. Verify that its link opens that story and returns to the same panel.
+// Only genuine panels expose a related story link. Verify each link opens its story and returns.
 #[valtron_test]
 async fn related_stories_return_to_the_originating_panel() {
     // The updated list starts in French. Give each route a fresh document.
+    let mut verified = 0usize;
     for panel in REFERENCE_PANELS {
         let ctx = foundation_core::env::host();
         component_explorer::install(&ctx);
@@ -175,9 +197,26 @@ async fn related_stories_return_to_the_originating_panel() {
             .unwrap()
             .unwrap();
         assert!(store.receive(&frame));
+        if !has_panel(&store, panel) {
+            assert_eq!(panel, "Welcome", "{panel} missing from catalog");
+            continue;
+        }
         tap(&core, &mut store, panel).await;
         let title = named(&store, "panel-title")["text"].clone();
-        let route = related_route(&store, panel);
+        let actual = related_route(&store, panel);
+        let expected = GENUINE_PANELS
+            .iter()
+            .find(|&&(key, _)| key == panel)
+            .map(|&(_, route)| route);
+        assert_eq!(
+            actual.as_deref(),
+            expected,
+            "{panel} related story link mismatch"
+        );
+        let Some(route) = actual else {
+            continue;
+        };
+        verified += 1;
         let (_, root, heading) = STORIES
             .iter()
             .find(|(name, _, _)| *name == route)
@@ -203,6 +242,11 @@ async fn related_stories_return_to_the_originating_panel() {
             title,
             "Return from {route} to {panel}"
         );
-        assert_eq!(related_route(&store, panel), route, "Return to {panel}");
+        assert_eq!(
+            related_route(&store, panel).as_deref(),
+            Some(route.as_str()),
+            "Return to {panel}"
+        );
     }
+    assert_eq!(verified, GENUINE_PANELS.len());
 }

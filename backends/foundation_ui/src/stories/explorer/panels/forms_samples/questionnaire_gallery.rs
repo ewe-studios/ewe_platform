@@ -2,11 +2,15 @@
 
 use super::{
     action, input_error, sample_actions::with_class, ActionResult, Button, Dialog, Document, Html,
-    Radio, Site,
+    Site,
 };
-use crate::components::fields::{
-    ConfirmOutcome, Question, QuestionChoice, QuestionRule, Questionnaire,
-    QuestionnaireActionLabels, QuestionnaireRenderOptions, QuestionnaireSize,
+use crate::components::{
+    fields::{
+        ConfirmOutcome, Question, QuestionChoice, QuestionRule, Questionnaire,
+        QuestionnaireActionLabels, QuestionnaireRenderOptions, QuestionnaireSize,
+    },
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+    overlays::SheetTitle,
 };
 use foundation_ui_runtime::action::Interaction;
 
@@ -164,7 +168,7 @@ impl Gallery {
         let mut page = foundation_ui_runtime::html! {
             <Stack id="questionnaire-gallery" spacing="16" class="q-page">
                 {toolbar}
-                <Stack spacing="24" class="q-sections">
+                <Stack spacing="40" class="q-sections">
                     {sec1}
                     {sec2}
                     {sec3}
@@ -184,42 +188,47 @@ impl Gallery {
             .iter()
             .find(|(sz, _, _)| *sz == self.size)
             .map_or("Medium", |(_, label, _)| *label);
-        let size_trigger = with_class(
-            Button::new(
-                "questionnaire-size",
-                format!("Size: {size_label}"),
-                action::<SERVER>(),
-            )
-            .with_value("questionnaire-size")
-            .render(true),
-            "kit-alert-trigger",
-        );
-        let size_menu = self.size_menu.then(|| {
-            let options = SIZES
-                .iter()
-                .map(|&(sz, label, cmd)| {
-                    let mut radio = Radio::new(
-                        format!("questionnaire-{cmd}"),
-                        label,
-                        cmd,
-                        action::<SERVER>(),
-                    )
-                    .with_property_updates();
-                    if SERVER {
-                        radio = radio.with_action_state();
-                    }
-                    with_class(radio.render(sz == self.size, true), "kit-alert-choice")
-                })
-                .collect::<Vec<_>>();
-            foundation_ui_runtime::html! {
-                <Stack id="questionnaire-size-choices" class="menu-entries kit-alert-menu popup-anchor-questionnaire-size popup-top-right">
-                    {options}
-                </Stack>
-            }
-        });
+        let mut size_trigger = Button::new(
+            "questionnaire-size",
+            format!("Size: {size_label}"),
+            action::<SERVER>(),
+        )
+        .with_value("questionnaire-size")
+        .with_utility_classes("kit-alert-trigger");
+        if SERVER {
+            size_trigger = size_trigger.with_action_state();
+        }
+        let entries = SIZES
+            .iter()
+            .map(|&(sz, label, cmd)| {
+                let mut entry = MenuCommand::new(
+                    format!("questionnaire-{cmd}"),
+                    label,
+                    action::<SERVER>(),
+                    cmd,
+                )
+                .with_checked(sz == self.size)
+                .with_utility_classes("kit-alert-choice");
+                if SERVER {
+                    entry = entry.with_action_state();
+                }
+                MenuEntry::Command(entry)
+            })
+            .collect();
+        let size_menu = Menu::new(
+            "questionnaire-size-menu",
+            "Size",
+            size_trigger,
+            entries,
+        )
+        .with_popup_id("questionnaire-size-choices")
+        .with_popup_anchor("questionnaire-size")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(self.size_menu);
         foundation_ui_runtime::html! {
             <Stack class="example-toolbar" axis="horizontal">
-                <Stack>{size_trigger}{size_menu}</Stack>
+                {size_menu}
             </Stack>
         }
     }
@@ -485,9 +494,12 @@ impl Gallery {
             "q-btn-outline",
         );
         let dialog_modal = self.dialog_open.then(|| {
+            let dialog_title = SheetTitle::new("questionnaire-dialog-title", "Workspace setup")
+                .with_utility_classes("q-dialog-title")
+                .render();
             let header = foundation_ui_runtime::html! {
                 <Stack class="q-dialog-header" spacing="4" align="start">
-                    <SheetTitle id="questionnaire-dialog-title" class="q-dialog-title">{"Workspace setup"}</SheetTitle>
+                    {dialog_title}
                     <Text id="questionnaire-dialog-description" class="q-dialog-description">
                         {"Questionnaire validates the answer; the Dialog host owns close and cancel."}
                     </Text>

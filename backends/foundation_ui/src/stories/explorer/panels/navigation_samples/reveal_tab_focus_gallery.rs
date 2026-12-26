@@ -33,9 +33,9 @@ pub(super) fn render_detail(fields: &[String; 14], change_action: &str, server: 
 
     foundation_ui_runtime::html! {
         <Stack id="reveal-tab-focus-gallery" class="kit-reveal-page" spacing="0">
-            <Stack class="kit-section" spacing="0">
-                <Text id="reveal-tab-focus-heading" class="kit-alert-section-title">{"Nested scroll areas"}</Text>
-                <Text id="reveal-tab-focus-description" class="kit-alert-caption">{"Click Field 1, then press Tab or Shift+Tab. Fields 5–10 scroll inside the form."}</Text>
+            <Stack class="kit-combo-section" spacing="0">
+                <Text id="reveal-tab-focus-heading" class="kit-combo-heading">{"Nested scroll areas"}</Text>
+                <Text id="reveal-tab-focus-description" class="kit-combo-description">{"Click Field 1, then press Tab or Shift+Tab. Fields 5–10 scroll inside the form."}</Text>
                 <Stack id="reveal-tab-focus-frame" class="kit-reveal-frame" align="center">
                     {form}
                 </Stack>

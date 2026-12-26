@@ -277,7 +277,7 @@ impl<D: BadgePanel> BadgeDsl<'_, D> {
                 matches!(dot.text.as_deref(), None | Some("●" | "")),
                 "Unexpected dot text {dot:?}"
             );
-            assert_eq!((dot.width, dot.height), (6., 6.));
+            assert_eq!((dot.width, dot.height), (4., 4.));
         }
     }
 
@@ -418,8 +418,8 @@ fn check_upper_corner(
             14.,
         )
     } else {
-        assert_eq!(mark.width, 6.);
-        (0., 0., 6.)
+        assert_eq!(mark.width, 4.);
+        (0., 0., 4.)
     };
     assert_eq!(mark.height, height, "{heading} marker {i}");
     // The outer marker paints last. Move it only enough to clear the symbol.

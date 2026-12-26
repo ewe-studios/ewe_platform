@@ -1,29 +1,308 @@
-//! Map portable layout and theme values to GPUI styles.
+//! Map portable layout and compiled theme values to GPUI styles.
 
 use super::{DesktopDirection, DesktopNode};
-use foundation_theme::NativeStyleValues;
-use foundation_ui_wire::{Alignment, LengthT, LengthUnit};
-use gpui::{px, relative, DefiniteLength, FontWeight, Length, Pixels, Rgba, Styled, Toggled};
+use foundation_theme::compiled::{
+    CompiledNativeTheme, KnownProp, PropKey, StyleKeyword, StyleValue, ThemeEvalContext,
+};
+use foundation_ui_wire::{Alignment, FontPlatform, LengthT, LengthUnit, first_platform_family};
+use gpui::{
+    DefiniteLength, FontFeatureTag, FontFeatures, FontWeight, Length, Pixels, Rgba, Styled,
+    Toggled, px, relative,
+};
 
 const MEDIUM_WIDTH: f32 = 704.0;
 const WIDE_WIDTH: f32 = 1120.0;
 const LARGE_WIDTH: f32 = 1568.0;
 
+/// Viewport dimensions and appearance mode for style resolution.
 #[derive(Clone, Copy)]
-pub(super) struct Viewport {
+pub struct Viewport {
     pub(super) width: f32,
     pub(super) height: f32,
     pub(super) dark: bool,
+}
+
+impl Viewport {
+    /// Create a viewport with width, height, and dark appearance flag.
+    #[must_use]
+    pub const fn new(width: f32, height: f32, dark: bool) -> Self {
+        Self {
+            width,
+            height,
+            dark,
+        }
+    }
+
+    pub(super) const fn eval_context(self) -> ThemeEvalContext {
+        ThemeEvalContext {
+            dark: self.dark,
+            root_font_size: 16.0,
+            parent_font_size: 16.0,
+            viewport_width: self.width,
+            viewport_height: self.height,
+            container_size: 0.0,
+        }
+    }
+}
+
+const fn default_eval_context(dark: bool) -> ThemeEvalContext {
+    ThemeEvalContext {
+        dark,
+        root_font_size: 16.0,
+        parent_font_size: 16.0,
+        viewport_width: 0.0,
+        viewport_height: 0.0,
+        container_size: 0.0,
+    }
 }
 
 pub(super) fn is_narrow(width: f32) -> bool {
     width < MEDIUM_WIDTH
 }
 
+/// Look up the last matching compiled value for a known property on `node`.
+pub(super) fn prop<'a>(
+    node: &DesktopNode,
+    theme: &'a CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> Option<&'a StyleValue> {
+    node.classes()
+        .split_whitespace()
+        .rev()
+        .find_map(|class| theme.prop(class, key, dark))
+}
+
+/// Look up the last matching compiled value for a custom property name on `node`.
+pub(super) fn custom_prop<'a>(
+    node: &DesktopNode,
+    theme: &'a CompiledNativeTheme,
+    name: &str,
+    dark: bool,
+) -> Option<&'a StyleValue> {
+    node.classes()
+        .split_whitespace()
+        .rev()
+        .find_map(|class| theme.prop_by_name(class, name, dark))
+}
+
+/// Convert a compiled style value to a GPUI RGBA color.
+pub(super) fn as_color(value: &StyleValue) -> Option<Rgba> {
+    match value {
+        StyleValue::Color(rgba8) => Some(gpui::rgba(rgba8.to_u32())),
+        StyleValue::Text(raw) => Rgba::try_from(raw.as_ref()).ok(),
+        _ => None,
+    }
+}
+
+/// Format a compiled color value as a lowercase hexadecimal string.
+#[cfg(feature = "desktop-headless-tests")]
+pub(super) fn format_color(value: &StyleValue) -> Option<String> {
+    match value {
+        StyleValue::Color(rgba8) if rgba8.a == 255 => {
+            Some(format!("#{:02x}{:02x}{:02x}", rgba8.r, rgba8.g, rgba8.b))
+        }
+        StyleValue::Color(rgba8) => Some(format!(
+            "#{:02x}{:02x}{:02x}{:02x}",
+            rgba8.r, rgba8.g, rgba8.b, rgba8.a
+        )),
+        StyleValue::Text(raw) => Some(raw.as_ref().to_owned()),
+        _ => None,
+    }
+}
+
+/// Look up a typed color property on `node`.
+#[must_use]
+pub fn color(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> Option<Rgba> {
+    prop(node, theme, key, dark).and_then(as_color)
+}
+
+/// Look up a non-negative point length property on `node`.
+#[must_use]
+pub fn points(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> Option<Pixels> {
+    let ctx = default_eval_context(dark);
+    prop(node, theme, key, dark).and_then(|value| value_to_points(value, &ctx))
+}
+
+/// Look up a non-negative point length property using viewport evaluation context.
+pub(super) fn resolve_points(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    key: KnownProp,
+    viewport: Viewport,
+) -> Option<Pixels> {
+    let ctx = viewport.eval_context();
+    prop(node, theme, key, viewport.dark).and_then(|value| value_to_points(value, &ctx))
+}
+
+/// Look up a signed point length property on `node`.
+pub(super) fn signed_points(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> Option<Pixels> {
+    let ctx = default_eval_context(dark);
+    prop(node, theme, key, dark).and_then(|value| value_to_signed_points(value, &ctx))
+}
+
+/// Look up a finite floating-point number property on `node`.
+pub(super) fn number(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> Option<f32> {
+    prop(node, theme, key, dark).and_then(as_number)
+}
+
+/// Look up a non-negative integer property on `node`.
+pub(super) fn int(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> Option<u32> {
+    prop(node, theme, key, dark).and_then(as_u32)
+}
+
+/// Return whether a boolean property on `node` evaluates to `true`.
+pub(super) fn flag(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> bool {
+    matches!(prop(node, theme, key, dark), Some(StyleValue::Bool(true)))
+}
+
+/// Look up a keyword property on `node`.
+pub(super) fn keyword(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> Option<StyleKeyword> {
+    prop(node, theme, key, dark).and_then(StyleValue::as_keyword)
+}
+
+/// Look up a text property on `node`.
+pub(super) fn text<'a>(
+    node: &DesktopNode,
+    theme: &'a CompiledNativeTheme,
+    key: KnownProp,
+    dark: bool,
+) -> Option<&'a str> {
+    prop(node, theme, key, dark).and_then(StyleValue::as_text)
+}
+
+/// Look up a non-negative point length from a custom property name on `node`.
+pub(super) fn custom_points(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    name: &str,
+    dark: bool,
+) -> Option<Pixels> {
+    let ctx = default_eval_context(dark);
+    custom_prop(node, theme, name, dark).and_then(|value| value_to_points(value, &ctx))
+}
+
+/// Look up a finite floating-point number from a custom property name on `node`.
+pub(super) fn custom_number(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    name: &str,
+    dark: bool,
+) -> Option<f32> {
+    custom_prop(node, theme, name, dark).and_then(as_number)
+}
+
+/// Look up a non-negative integer from a custom property name on `node`.
+pub(super) fn custom_int(
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    name: &str,
+    dark: bool,
+) -> Option<u64> {
+    custom_prop(node, theme, name, dark).and_then(|value| as_u32(value).map(u64::from))
+}
+
+fn as_number(value: &StyleValue) -> Option<f32> {
+    match value {
+        StyleValue::Number(v) | StyleValue::Points(v) if v.is_finite() => Some(*v),
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Theme numeric values fit within f32 precision"
+        )]
+        StyleValue::Int(v) => Some(*v as f32),
+        _ => None,
+    }
+}
+
+fn as_u32(value: &StyleValue) -> Option<u32> {
+    match value {
+        StyleValue::Int(v) => Some(*v),
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "Non-negative whole numbers fit within u32"
+        )]
+        StyleValue::Number(v) | StyleValue::Points(v)
+            if v.is_finite() && *v >= 0.0 && v.fract() == 0.0 =>
+        {
+            Some(*v as u32)
+        }
+        _ => None,
+    }
+}
+
+fn value_to_signed_points(value: &StyleValue, ctx: &ThemeEvalContext) -> Option<Pixels> {
+    match value {
+        StyleValue::Points(v) | StyleValue::Number(v) if v.is_finite() => Some(px(*v)),
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Theme integer pixel sizes fit within f32 precision"
+        )]
+        StyleValue::Int(v) => Some(px(*v as f32)),
+        StyleValue::Rem(_)
+        | StyleValue::Em(_)
+        | StyleValue::Vw(_)
+        | StyleValue::Vh(_)
+        | StyleValue::Calc(_) => value.resolve_points(ctx).map(px),
+        _ => None,
+    }
+}
+
+fn value_to_points(value: &StyleValue, ctx: &ThemeEvalContext) -> Option<Pixels> {
+    value_to_signed_points(value, ctx).filter(|value| *value >= px(0.0))
+}
+
+fn as_length(value: &StyleValue, ctx: &ThemeEvalContext) -> Option<Length> {
+    match value {
+        StyleValue::Points(v) if v.is_finite() => Some(px(*v).into()),
+        StyleValue::Percent(p) if p.is_finite() => Some(relative(*p / 100.0).into()),
+        StyleValue::Rem(r) if r.is_finite() => Some(gpui::rems(*r).into()),
+        StyleValue::Em(_) | StyleValue::Vw(_) | StyleValue::Vh(_) | StyleValue::Calc(_) => {
+            value.resolve_points(ctx).map(|v| px(v).into())
+        }
+        StyleValue::Text(raw) => Length::try_from(raw.as_ref()).ok(),
+        _ => None,
+    }
+}
+
 /// A node can collapse at its own maximum compact width. Grids keep their column thresholds.
-fn uses_wide_layout(node: &DesktopNode, utilities: &NativeStyleValues, viewport: Viewport) -> bool {
-    value(node, utilities, "compact-max-width", viewport.dark)
-        .and_then(points)
+fn uses_wide_layout(node: &DesktopNode, theme: &CompiledNativeTheme, viewport: Viewport) -> bool {
+    resolve_points(node, theme, KnownProp::CompactMaxWidth, viewport)
         .map_or(viewport.width >= WIDE_WIDTH, |limit| {
             px(viewport.width) > limit
         })
@@ -31,84 +310,63 @@ fn uses_wide_layout(node: &DesktopNode, utilities: &NativeStyleValues, viewport:
 
 pub(super) fn hidden_in_viewport(
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    theme: &CompiledNativeTheme,
     viewport: Viewport,
 ) -> bool {
-    let property = if uses_wide_layout(node, utilities, viewport) {
-        "hide-wide"
+    let property = if uses_wide_layout(node, theme, viewport) {
+        KnownProp::HideWide
     } else {
-        "hide-below-wide"
+        KnownProp::HideBelowWide
     };
-    value(node, utilities, property, viewport.dark) == Some("true")
-}
-
-pub(super) fn value<'a>(
-    node: &DesktopNode,
-    utilities: &'a NativeStyleValues,
-    property: &str,
-    dark: bool,
-) -> Option<&'a str> {
-    node.classes()
-        .split_whitespace()
-        .rev()
-        .find_map(|class| utilities.get(class)?.get(property))
-        .map(|values| values[usize::from(dark)].as_str())
+    flag(node, theme, property, viewport.dark)
 }
 
 /// Position layers and apply the leading margin after the host resolves the inherited reading direction.
 pub(super) fn place_inline<E: Styled>(
     element: E,
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    theme: &CompiledNativeTheme,
     dark: bool,
     direction: DesktopDirection,
 ) -> E {
     let rtl = direction == DesktopDirection::RightToLeft;
-    let element = match value(node, utilities, "align-self", dark) {
-        Some("start") if rtl => element.self_end(),
-        Some("end") if !rtl => element.self_end(),
-        Some("start" | "end") => element.self_start(),
-        Some("center") => element.self_center(),
+    let element = match keyword(node, theme, KnownProp::AlignSelf, dark) {
+        Some(StyleKeyword::Start) if rtl => element.self_end(),
+        Some(StyleKeyword::End) if !rtl => element.self_end(),
+        Some(StyleKeyword::Start | StyleKeyword::End) => element.self_start(),
+        Some(StyleKeyword::Center) => element.self_center(),
         _ => element,
     };
-    let inset = |key| {
-        value(node, utilities, key, dark)
-            .and_then(signed_points)
-            .unwrap_or_default()
-    };
-    let element = match value(node, utilities, "position", dark) {
-        Some("absolute-bottom-end") => {
-            let layer = element.absolute().bottom(inset("bottom"));
+    let inset = |key| signed_points(node, theme, key, dark).unwrap_or_default();
+    let element = match keyword(node, theme, KnownProp::Position, dark) {
+        Some(StyleKeyword::AbsoluteBottomEnd) => {
+            let layer = element.absolute().bottom(inset(KnownProp::Bottom));
             if rtl {
-                layer.left(inset("right"))
+                layer.left(inset(KnownProp::Right))
             } else {
-                layer.right(inset("right"))
+                layer.right(inset(KnownProp::Right))
             }
         }
-        Some("absolute-top-start") => {
-            let layer = element.absolute().top(inset("top"));
+        Some(StyleKeyword::AbsoluteTopStart) => {
+            let layer = element.absolute().top(inset(KnownProp::Top));
             if rtl {
-                layer.right(inset("left"))
+                layer.right(inset(KnownProp::Left))
             } else {
-                layer.left(inset("left"))
+                layer.left(inset(KnownProp::Left))
             }
         }
-        Some("absolute-fill") => element.absolute().top_0().left_0().size_full(),
-        Some("absolute-end") => {
-            let top = value(node, utilities, "top", dark)
-                .and_then(signed_points)
-                .unwrap_or_default();
-            let inset = value(node, utilities, "right", dark)
-                .and_then(signed_points)
-                .unwrap_or_default();
+        Some(StyleKeyword::AbsoluteFill) => element.absolute().top_0().left_0().size_full(),
+        Some(StyleKeyword::AbsoluteEnd) => {
+            let top = inset(KnownProp::Top);
+            let right = inset(KnownProp::Right);
             let layer = element.absolute().top(top);
             match direction {
-                DesktopDirection::LeftToRight => layer.right(inset),
-                DesktopDirection::RightToLeft => layer.left(inset),
+                DesktopDirection::LeftToRight => layer.right(right),
+                DesktopDirection::RightToLeft => layer.left(right),
             }
         }
-        Some("absolute-bottom") => element.absolute().bottom_0().left_0(),
-        Some("absolute-start") => {
+        Some(StyleKeyword::AbsoluteBottom) => element.absolute().bottom_0().left_0(),
+        Some(StyleKeyword::AbsoluteStart) => {
             let layer = element.absolute().top_0().h_full();
             match direction {
                 DesktopDirection::LeftToRight => layer.left_0(),
@@ -117,8 +375,7 @@ pub(super) fn place_inline<E: Styled>(
         }
         _ => element,
     };
-    let Some(margin) = value(node, utilities, "margin-inline-start", dark).and_then(signed_points)
-    else {
+    let Some(margin) = signed_points(node, theme, KnownProp::MarginInlineStart, dark) else {
         return element;
     };
     match direction {
@@ -130,44 +387,45 @@ pub(super) fn place_inline<E: Styled>(
 pub(super) fn layout<E: Styled>(
     mut element: E,
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    theme: &CompiledNativeTheme,
     viewport: Viewport,
     direction: DesktopDirection,
 ) -> E {
-    let property = |key| value(node, utilities, key, viewport.dark);
     let columns = [
-        (LARGE_WIDTH, "grid-columns-large"),
-        (WIDE_WIDTH, "grid-columns-wide"),
-        (MEDIUM_WIDTH, "grid-columns-medium"),
-        (0.0, "grid-columns"),
+        (LARGE_WIDTH, KnownProp::GridColumnsLarge),
+        (WIDE_WIDTH, KnownProp::GridColumnsWide),
+        (MEDIUM_WIDTH, KnownProp::GridColumnsMedium),
+        (0.0, KnownProp::GridColumns),
     ]
     .into_iter()
     .filter(|(width, _)| viewport.width >= *width)
-    .find_map(|(_, key)| property(key)?.parse::<u16>().ok())
+    .find_map(|(_, key)| int(node, theme, key, viewport.dark).and_then(|n| u16::try_from(n).ok()))
     .filter(|count| *count > 0);
     if let Some(columns) = columns {
         return element.grid().grid_cols(columns).items_stretch();
     }
-    if property("flex-direction") == Some("row-reverse") {
+    if keyword(node, theme, KnownProp::FlexDirection, viewport.dark)
+        == Some(StyleKeyword::RowReverse)
+    {
         return match direction {
             DesktopDirection::LeftToRight => element.flex_row_reverse(),
             DesktopDirection::RightToLeft => element.flex_row(),
         };
     }
     let axis = if viewport.width < MEDIUM_WIDTH {
-        property("layout-narrow")
+        keyword(node, theme, KnownProp::LayoutNarrow, viewport.dark)
     } else {
         None
     }
     .or_else(|| {
-        (!uses_wide_layout(node, utilities, viewport))
-            .then(|| property("layout-below-wide"))
+        (!uses_wide_layout(node, theme, viewport))
+            .then(|| keyword(node, theme, KnownProp::LayoutBelowWide, viewport.dark))
             .flatten()
     })
-    .or_else(|| property("layout"));
+    .or_else(|| keyword(node, theme, KnownProp::Layout, viewport.dark));
     element = match axis {
-        Some("horizontal") => element.flex_row(),
-        Some("vertical") => element.flex_col(),
+        Some(StyleKeyword::Horizontal) => element.flex_row(),
+        Some(StyleKeyword::Vertical) => element.flex_col(),
         _ => element,
     };
     element
@@ -176,13 +434,12 @@ pub(super) fn layout<E: Styled>(
 pub(super) fn underline_tab<E: Styled + gpui::StatefulInteractiveElement>(
     element: E,
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    theme: &CompiledNativeTheme,
     dark: bool,
     selected: bool,
 ) -> E {
-    let accent = value(node, utilities, "accent-color", dark)
-        .and_then(|text| Rgba::try_from(text).ok())
-        .unwrap_or_else(|| gpui::rgb(0x0024_57C5));
+    let accent =
+        color(node, theme, KnownProp::AccentColor, dark).unwrap_or_else(|| gpui::rgb(0x0024_57C5));
     let element = element.border_b(px(3.0)).aria_toggled(if selected {
         Toggled::True
     } else {
@@ -236,102 +493,181 @@ fn selected_fill(node: &DesktopNode, dark: bool) -> Option<Rgba> {
     })
 }
 
-pub(super) fn apply<E: Styled>(
+/// Apply portable dimensions and compiled theme properties to a GPUI element.
+#[must_use]
+pub fn apply<E: Styled>(
     element: E,
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    theme: &CompiledNativeTheme,
     viewport: Viewport,
 ) -> E {
     let mut element = apply_dimensions(element, node);
+    let eval_ctx = viewport.eval_context();
 
     for class in node.classes().split_whitespace() {
-        for (property, values) in utilities.get(class).into_iter().flatten() {
-            let value = values[usize::from(viewport.dark)].as_str();
-            let property = property.as_str();
-            element = match property {
-                "background" | "color" | "border-color" | "top-rule-color" => {
-                    if let Ok(color) = Rgba::try_from(value) {
-                        match property {
-                            "background" => element.bg(color),
-                            "color" => element.text_color(color),
-                            _ => element.border_color(color),
-                        }
-                    } else {
-                        element
-                    }
-                }
-                "hide-disabled" if value == "true" && !node.is_enabled() => element.hidden(),
-                "visually-hidden" if value == "true" => {
-                    element.absolute().opacity(0.0).w(px(1.0)).h(px(1.0))
-                }
-                "opacity" => match value.parse::<f32>() {
-                    Ok(alpha) if (0.0..=1.0).contains(&alpha) => element.opacity(alpha),
-                    _ => element,
-                },
-                "box-shadow" if value == "small" => element.shadow_sm(),
-                "box-shadow" if value == "dialog" => element.shadow(dialog_shadow()),
-                "fill-width" if value == "true" => element.w_full(),
-                "flex-shrink" => match value.parse::<f32>() {
-                    Ok(shrink) if shrink.is_finite() && shrink >= 0. => element.flex_shrink(shrink),
-                    _ => element,
-                },
-                "border-style" if value == "dashed" => element.border_dashed(),
-                "overflow" if value == "hidden" => element.overflow_hidden(),
-                "width-percent" => match value.parse::<f32>() {
-                    Ok(percent) if (0.0..=100.0).contains(&percent) => {
-                        element.w(relative(percent / 100.))
-                    }
-                    _ => element,
-                },
-                "flex-wrap" if value == "wrap" => element.flex_wrap(),
-                "fill-height" if value == "true" => element.h_full(),
-                "fill-height-wide"
-                    if uses_wide_layout(node, utilities, viewport) && value == "true" =>
-                {
-                    element.h_full()
-                }
-                "text-overflow" if value == "ellipsis" => element.truncate(),
-                "text-align" if value == "center" => element.text_center(),
-                "text-align" if value == "right" => element.text_right(),
-                "width-share" if viewport.width >= MEDIUM_WIDTH => match value.parse::<f32>() {
-                    Ok(share) if share.is_finite() && share > 0.0 => {
-                        element.flex_basis(px(0.0)).flex_grow(share)
-                    }
-                    _ => element,
-                },
-                "flex-grow" => match value.parse::<f32>() {
-                    Ok(grow) if grow.is_finite() && grow >= 0.0 => element.flex_grow(grow),
-                    _ => element,
-                },
-                #[cfg(target_os = "macos")]
-                "font-family" if value == "monospace" => element.font_family("Menlo"),
-                #[cfg(target_os = "windows")]
-                "font-family" if value == "monospace" => element.font_family("Consolas"),
-                "font-family" => element.font_family(value.to_owned()),
-                "font-weight" => match value.parse::<f32>() {
-                    Ok(weight) if weight.is_finite() => element.font_weight(FontWeight(weight)),
-                    _ => element,
-                },
-                "justify-content" if value == "start" => element.justify_start(),
-                "justify-content" if value == "center" => element.justify_center(),
-                "justify-content" if value == "end" => element.justify_end(),
-                "justify-content" if value == "space-between" => element.justify_between(),
-                "align-items" if value == "center" => element.items_center(),
-                "max-width" | "max-height" => match Length::try_from(value) {
-                    Ok(cap) if property == "max-width" => element.max_w(cap),
-                    Ok(cap) => element.max_h(cap),
-                    Err(_) => element,
-                },
-                "padding-narrow" | "font-size-narrow" if viewport.width >= MEDIUM_WIDTH => element,
-                _ => match points(value) {
-                    Some(size) => apply_points(element, node, utilities, viewport, property, size),
-                    None => element,
-                },
+        if matches!(class, "kit-dp-tabular" | "tabular-nums") {
+            element = element.font_features(tabular_nums_features());
+        }
+        let Some(properties) = theme.class(class) else {
+            continue;
+        };
+        for entry in properties {
+            let PropKey::Known(property) = entry.key else {
+                continue;
             };
+            element = apply_prop(
+                element,
+                node,
+                theme,
+                viewport,
+                &eval_ctx,
+                property,
+                entry.values.get(viewport.dark),
+            );
         }
     }
 
-    apply_fill(element, node, utilities, viewport.dark)
+    apply_fill(element, node, theme, viewport.dark)
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "Property dispatch maps each known theme property to its GPUI builder call"
+)]
+fn apply_prop<E: Styled>(
+    element: E,
+    node: &DesktopNode,
+    theme: &CompiledNativeTheme,
+    viewport: Viewport,
+    eval_ctx: &ThemeEvalContext,
+    property: KnownProp,
+    value: &StyleValue,
+) -> E {
+    match property {
+        KnownProp::Background
+        | KnownProp::Color
+        | KnownProp::BorderColor
+        | KnownProp::TopRuleColor => {
+            if let Some(color) = as_color(value) {
+                match property {
+                    KnownProp::Background => element.bg(color),
+                    KnownProp::Color => element.text_color(color),
+                    _ => element.border_color(color),
+                }
+            } else {
+                element
+            }
+        }
+        KnownProp::HideDisabled
+            if matches!(value, StyleValue::Bool(true)) && !node.is_enabled() =>
+        {
+            element.hidden()
+        }
+        KnownProp::VisuallyHidden if matches!(value, StyleValue::Bool(true)) => {
+            element.absolute().opacity(0.0).w(px(1.0)).h(px(1.0))
+        }
+        KnownProp::Opacity => match as_number(value) {
+            Some(alpha) if (0.0..=1.0).contains(&alpha) => element.opacity(alpha),
+            _ => element,
+        },
+        KnownProp::BoxShadow => match value {
+            StyleValue::Keyword(StyleKeyword::Small) => element.shadow_sm(),
+            StyleValue::Keyword(StyleKeyword::Dialog) => element.shadow(dialog_shadow()),
+            _ => element,
+        },
+        KnownProp::FillWidth if matches!(value, StyleValue::Bool(true)) => element.w_full(),
+        KnownProp::FlexShrink => match as_number(value) {
+            Some(shrink) if shrink >= 0.0 => element.flex_shrink(shrink),
+            _ => element,
+        },
+        KnownProp::BorderStyle if matches!(value, StyleValue::Keyword(StyleKeyword::Dashed)) => {
+            element.border_dashed()
+        }
+        KnownProp::Overflow if matches!(value, StyleValue::Keyword(StyleKeyword::Hidden)) => {
+            element.overflow_hidden()
+        }
+        KnownProp::WidthPercent => match value {
+            StyleValue::Percent(percent)
+            | StyleValue::Number(percent)
+            | StyleValue::Points(percent)
+                if (0.0..=100.0).contains(percent) =>
+            {
+                element.w(relative(*percent / 100.0))
+            }
+            _ => element,
+        },
+        KnownProp::FlexWrap if matches!(value, StyleValue::Keyword(StyleKeyword::Wrap)) => {
+            element.flex_wrap()
+        }
+        KnownProp::FillHeight if matches!(value, StyleValue::Bool(true)) => element.h_full(),
+        KnownProp::FillHeightWide
+            if matches!(value, StyleValue::Bool(true))
+                && uses_wide_layout(node, theme, viewport) =>
+        {
+            element.h_full()
+        }
+        KnownProp::TextOverflow if matches!(value, StyleValue::Keyword(StyleKeyword::Ellipsis)) => {
+            element.truncate()
+        }
+        KnownProp::TextAlign => match value {
+            StyleValue::Keyword(StyleKeyword::Center) => element.text_center(),
+            StyleValue::Keyword(StyleKeyword::Right) => element.text_right(),
+            _ => element,
+        },
+        KnownProp::WidthShare if viewport.width >= MEDIUM_WIDTH => match as_number(value) {
+            Some(share) if share > 0.0 => element.flex_basis(px(0.0)).flex_grow(share),
+            _ => element,
+        },
+        KnownProp::FlexGrow => match as_number(value) {
+            Some(grow) if grow >= 0.0 => element.flex_grow(grow),
+            _ => element,
+        },
+        KnownProp::FontFamily => {
+            if let Some(raw) = value.as_text() {
+                let family = first_platform_family(raw, FontPlatform::current())
+                    .map_or_else(|| raw.to_owned(), std::borrow::Cow::into_owned);
+                element.font_family(family)
+            } else {
+                element
+            }
+        }
+        KnownProp::FontWeight => match as_number(value) {
+            Some(weight) => element.font_weight(FontWeight(weight)),
+            None => element,
+        },
+        KnownProp::FontVariantNumeric
+            if matches!(value, StyleValue::Keyword(StyleKeyword::TabularNums)) =>
+        {
+            element.font_features(tabular_nums_features())
+        }
+        KnownProp::JustifyContent => match value {
+            StyleValue::Keyword(StyleKeyword::Start) => element.justify_start(),
+            StyleValue::Keyword(StyleKeyword::Center) => element.justify_center(),
+            StyleValue::Keyword(StyleKeyword::End) => element.justify_end(),
+            StyleValue::Keyword(StyleKeyword::SpaceBetween) => element.justify_between(),
+            _ => element,
+        },
+        KnownProp::AlignItems if matches!(value, StyleValue::Keyword(StyleKeyword::Center)) => {
+            element.items_center()
+        }
+        KnownProp::MaxWidth | KnownProp::MaxHeight => match as_length(value, eval_ctx) {
+            Some(cap) if property == KnownProp::MaxWidth => element.max_w(cap),
+            Some(cap) => element.max_h(cap),
+            None => element,
+        },
+        KnownProp::PaddingNarrow | KnownProp::FontSizeNarrow if viewport.width >= MEDIUM_WIDTH => {
+            element
+        }
+        _ => match value_to_points(value, eval_ctx) {
+            Some(size) => apply_points(element, node, theme, viewport, property, size),
+            None => element,
+        },
+    }
+}
+
+/// Enable OpenType tabular digits so numeric strings align in fixed-width columns.
+fn tabular_nums_features() -> FontFeatures {
+    FontFeatures::new([(FontFeatureTag::expect_valid(*b"tnum"), 1)])
 }
 
 /// Return the two-layer shadow that modal dialogs use.
@@ -357,13 +693,12 @@ fn dialog_shadow() -> Vec<gpui::BoxShadow> {
 fn apply_fill<E: Styled>(
     mut element: E,
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    theme: &CompiledNativeTheme,
     dark: bool,
 ) -> E {
     if let Some(fill) = selected_fill(node, dark) {
         element = element.bg(fill);
-        if let Some(amount) = value(node, utilities, "fill-border-darken", dark)
-            .and_then(|v| v.parse::<f32>().ok())
+        if let Some(amount) = number(node, theme, KnownProp::FillBorderDarken, dark)
             .filter(|v| (0.0..=1.0).contains(v))
         {
             let mut border = gpui::Hsla::from(fill);
@@ -389,56 +724,53 @@ fn length(value: &LengthT) -> Length {
     }
 }
 
-pub(super) fn points(value: &str) -> Option<Pixels> {
-    signed_points(value).filter(|value| *value >= px(0.))
-}
-
-pub(super) fn signed_points(value: &str) -> Option<Pixels> {
+/// Parse a non-negative point length from a raw string token such as a class suffix.
+pub(super) fn parse_points(value: &str) -> Option<Pixels> {
     value
         .strip_suffix("px")
         .or_else(|| value.strip_suffix("pt"))
         .unwrap_or(value)
         .parse::<f32>()
         .ok()
-        .filter(|value| value.is_finite())
+        .filter(|value| value.is_finite() && *value >= 0.0)
         .map(px)
 }
 
 fn apply_points<E: Styled>(
     element: E,
     node: &DesktopNode,
-    utilities: &NativeStyleValues,
+    theme: &CompiledNativeTheme,
     viewport: Viewport,
-    property: &str,
+    property: KnownProp,
     size: Pixels,
 ) -> E {
     match property {
-        "width" => element.w(size),
-        "width-wide" if uses_wide_layout(node, utilities, viewport) => element.w(size),
-        "min-width-wide" if uses_wide_layout(node, utilities, viewport) => element.min_w(size),
-        "height" => element.h(size),
-        "min-width" => element.min_w(size),
-        "flex-basis" => element.flex_basis(size),
-        "min-height" => element.min_h(size),
-        "padding" | "padding-narrow" => element.p(size),
-        "padding-horizontal" => element.px(size),
-        "padding-left" => element.pl(size),
-        "padding-right" => element.pr(size),
-        "padding-vertical" => element.py(size),
-        "padding-top" => element.pt(size),
-        "padding-bottom" => element.pb(size),
-        "margin-top" => element.mt(size),
-        "margin-bottom" => element.mb(size),
-        "gap" => element.gap(size),
-        "border-width" => element.border(size),
-        "border-bottom-width" => element.border_b(size),
-        "border-right-width" => element.border_r(size),
-        "border-left-width" => element.border_l(size),
-        "top-rule-width" => element.border_t(size),
-        "border-radius" => element.rounded(size),
-        "border-radius-top" => element.rounded_t(size),
-        "font-size" | "font-size-narrow" => element.text_size(size),
-        "line-height" => element.line_height(size),
+        KnownProp::Width => element.w(size),
+        KnownProp::WidthWide if uses_wide_layout(node, theme, viewport) => element.w(size),
+        KnownProp::MinWidthWide if uses_wide_layout(node, theme, viewport) => element.min_w(size),
+        KnownProp::Height => element.h(size),
+        KnownProp::MinWidth => element.min_w(size),
+        KnownProp::FlexBasis => element.flex_basis(size),
+        KnownProp::MinHeight => element.min_h(size),
+        KnownProp::Padding | KnownProp::PaddingNarrow => element.p(size),
+        KnownProp::PaddingHorizontal => element.px(size),
+        KnownProp::PaddingLeft => element.pl(size),
+        KnownProp::PaddingRight => element.pr(size),
+        KnownProp::PaddingVertical => element.py(size),
+        KnownProp::PaddingTop => element.pt(size),
+        KnownProp::PaddingBottom => element.pb(size),
+        KnownProp::MarginTop => element.mt(size),
+        KnownProp::MarginBottom => element.mb(size),
+        KnownProp::Gap => element.gap(size),
+        KnownProp::BorderWidth => element.border(size),
+        KnownProp::BorderBottomWidth => element.border_b(size),
+        KnownProp::BorderRightWidth => element.border_r(size),
+        KnownProp::BorderLeftWidth => element.border_l(size),
+        KnownProp::TopRuleWidth => element.border_t(size),
+        KnownProp::BorderRadius => element.rounded(size),
+        KnownProp::BorderRadiusTop => element.rounded_t(size),
+        KnownProp::FontSize | KnownProp::FontSizeNarrow => element.text_size(size),
+        KnownProp::LineHeight => element.line_height(size),
         _ => element,
     }
 }

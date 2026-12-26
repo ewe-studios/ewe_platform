@@ -6,15 +6,15 @@ use foundation_context::Ctx;
 use foundation_resources::BundledLaunchAssets;
 use foundation_ui_http::http::ShutdownSignal;
 use foundation_ui_native::{
+    CoreError, NativeCore, NativePlatform,
     desktop::{
-        run_action, run_remote_action, run_remote_action_with_streams, DesktopControl,
-        DesktopError, DesktopReplyHold, DesktopStreams, GeneratedTheme, HttpActionTransport,
-        LaunchAssets, TitlebarOptions, WindowOptions,
+        DesktopControl, DesktopError, DesktopReplyHold, DesktopStreams, GeneratedTheme,
+        HttpActionTransport, LaunchAssets, TitlebarOptions, WindowOptions, run_action,
+        run_remote_action, run_remote_action_with_streams,
     },
     infrastructure::testing::desktop::{
         CurrentApplicationInspector, ElementRole, ElementSelector, WindowObservation, WindowRequest,
     },
-    CoreError, NativeCore, NativePlatform,
 };
 use foundation_ui_wire::WireLimits;
 
@@ -139,7 +139,7 @@ fn run_window(mode: &'static str, stories_scroll: bool) -> TestResult {
     };
     let theme = GeneratedTheme::from_static("", &[]);
     let theme = if stories_scroll {
-        theme.with_native_manifest(include_str!("../../native-theme.json"))?
+        theme.with_compiled_native_theme(component_explorer::EXPLORER_NATIVE_THEME)
     } else {
         theme
     };

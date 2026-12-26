@@ -60,12 +60,13 @@ pub struct HostsArgs {
 }
 
 impl HostsArgs {
-    pub(super) fn task_operation(&self) -> crate::shared::task_history::TaskOperation {
+    pub(super) fn task_operation(&self) -> Option<crate::shared::task_history::TaskOperation> {
         use crate::shared::task_history::TaskOperation;
-        if self.command.is_some() {
-            TaskOperation::Register
-        } else {
-            TaskOperation::List
+        match &self.command {
+            // Host addition validates inputs before opening the registry directory.
+            Some(HostsCommand::Add { .. }) => None,
+            Some(_) => Some(TaskOperation::Register),
+            None => Some(TaskOperation::List),
         }
     }
 }

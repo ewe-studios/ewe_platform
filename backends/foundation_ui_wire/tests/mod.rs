@@ -10,6 +10,7 @@ macro_rules! table {
 mod align_tests;
 mod error_ext_tests;
 mod fixtures_tests;
+mod font_stack_tests;
 #[cfg(feature = "std")]
 mod framing_tests;
 mod read_tests;

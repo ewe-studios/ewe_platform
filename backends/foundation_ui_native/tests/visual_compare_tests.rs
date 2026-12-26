@@ -142,3 +142,41 @@ fn motion_strip_handles_optional_reference_and_rejects_empty_frames() {
     assert_eq!(with_ref.width(), 24 * 3 + 4);
     assert_eq!(with_ref.height(), 24);
 }
+
+#[test]
+fn display_p3_icc_detection_and_srgb_conversion_math() {
+    use foundation_ui_native::inspect::visual::{
+        convert_display_p3_to_srgb, is_display_p3_icc_profile,
+    };
+
+    assert!(is_display_p3_icc_profile(b"Apple Display P3 profile"));
+    assert!(is_display_p3_icc_profile(&[
+        0, b'D', 0, b'i', 0, b's', 0, b'p', 0, b'l', 0, b'a', 0, b'y', 0, b' ', 0, b'P', 0, b'3',
+    ]));
+    assert!(!is_display_p3_icc_profile(b"sRGB IEC61966-2.1"));
+
+    // Verify white, black, neutral gray, and Display P3 mid-tone conversion.
+    let mut img = RgbaImage::new(4, 1);
+    img.put_pixel(0, 0, Rgba([0, 0, 0, 255]));
+    img.put_pixel(1, 0, Rgba([255, 255, 255, 255]));
+    img.put_pixel(2, 0, Rgba([128, 128, 128, 200]));
+    // Saturated Display P3 green-ish color shifts noticeably toward sRGB green.
+    img.put_pixel(3, 0, Rgba([80, 220, 100, 255]));
+
+    convert_display_p3_to_srgb(&mut img);
+
+    assert_eq!(img.get_pixel(0, 0).0, [0, 0, 0, 255]);
+    assert_eq!(img.get_pixel(1, 0).0, [255, 255, 255, 255]);
+    // Neutral gray stays neutral and preserves alpha.
+    let gray = img.get_pixel(2, 0).0;
+    assert_eq!(gray[3], 200);
+    assert!(gray[0].abs_diff(128) <= 1);
+    assert!(gray[1].abs_diff(128) <= 1);
+    assert!(gray[2].abs_diff(128) <= 1);
+
+    // Display P3 (80, 220, 100): high green pulls linear red down in sRGB conversion.
+    let shifted = img.get_pixel(3, 0).0;
+    assert!(shifted[0] < 80, "Expected sRGB red < 80, got {}", shifted[0]);
+    assert!(shifted[1] >= 220, "Expected sRGB green >= 220, got {}", shifted[1]);
+    assert_eq!(shifted[3], 255);
+}

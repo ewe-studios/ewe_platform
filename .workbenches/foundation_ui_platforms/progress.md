@@ -1,5 +1,109 @@
 # Progress
 
+## Wave 10 Native Renderer Fixes and Golden Audit on 26 December 2026 (06:40 +01:00)
+
+This verified batch completes Wave 10 native desktop renderer fixes (`W10-A`), Component Explorer (`Explorer`) updates, and `golden-audit-wave10.md` on Pull Request (`PR`) `#3041`.
+
+- **OpenType `tabular-nums` (`tnum`) in `style.rs`**: `backends/foundation_ui_native/src/desktop/style.rs` adds `tabular_nums_features` using GPUI `FontFeatures` for `kit-dp-tabular`, `tabular-nums`, and `font-variant-numeric: tabular-nums`.
+- **Checkbox baseline alignment (`checkbox.rs`)**: `backends/foundation_ui_native/src/desktop/host/checkbox.rs` shifts the indicator down by `1` pixel (`1px`) with `.top(px(1.))` to align with the label baseline.
+- **No-wrap textarea clipping (`text_input.rs`)**: `backends/foundation_ui_native/src/desktop/host/text_input.rs` handles `textarea-no-wrap` with `.whitespace_nowrap()` and horizontal scroll clipping.
+- **Native test verification**: `foundation_ui_native` passes `253/253` tests and strict Clippy with zero warnings.
+- **Full unfiltered 83-story visual audit (`golden-audit-wave10.md`)**: `desktop_visual_compare` completes all `105` captures (`83` Light, `12` Dark, `10` state) with zero panics. Strict passes stay at `22 / 83` Light and `1 / 12` Dark with zero strict-pass regressions and zero Dark regressions.
+- **Stories under `3.0%` (`48 / 83`)**: `48 / 83` Light stories now sit below `3.0%` Pixel Difference Percentage (`DiffPct`). `38-date-picker` reaches `0.994` Structural Similarity Index Measure (`SSIM`) and `1.0%` `DiffPct`. `52-accordion` drops from `6.5%` to `2.3%`. `86-progress` drops from `3.3%` to `1.9%`.
+- **Additional Light and Dark drops**: `37-calendar` drops from `4.1%` to `2.9%` in Light and from `4.2%` to `3.0%` in Dark. `08-radio` drops from `2.5%` to `1.7%`. `10-switch` drops from `5.9%` to `5.0%`. `59-list` drops from `5.9%` to `5.2%`. `29-textarea` drops from `7.6%` to `6.8%`.
+- **Explorer panels and theme (`native-theme.json`)**: `accordion.rs`, `separator_gallery.rs`, `menu/view.rs`, `sliders.rs`, and `native-theme.json` align panel styling with GPUI Kit (`gpui-kit`).
+
+## Wave 9 Closed-Loop Visual Polish and Renderer Limits on 26 December 2026 (06:18 +01:00)
+
+This verified batch completes Wave 9 closed-loop visual polish and renderer limit analysis on Pull Request (`PR`) `#3041`.
+
+- **Visual parity improvements**: Closed-loop visual polish improves `14-pagination` from `1.2%` to `1.0%` Pixel Difference Percentage (`DiffPct`). `17-command` improves from `1.2%` to `1.1%` `DiffPct` at `0.994` Structural Similarity Index Measure (`SSIM`). `47-label` improves from `0.989` to `0.992` `SSIM`. `82-message` Dark improves from `1.4%` to `1.3%` `DiffPct` at `0.995` `SSIM`. `15-select` also improves in `select.rs` and `native-theme.json`.
+- **Zero strict-pass regressions**: All `9` checked passing captures remain passing with zero regressions.
+- **Native renderer limits (`0.1%` to `0.3%` gap)**: Five native-renderer limits block the final `0.1%` to `0.3%` on `1.0%` to `1.3%` stories (`0.992` to `0.997` `SSIM`). The limits include the CoreText and Joint Photographic Experts Group (`JPEG`) sub-pixel Anti-Aliasing (`AA`) floor and missing OpenType `tabular-nums` support. They also include the `07-checkbox` `1`-pixel (`1px`) baseline offset, `sdk.svg` rasterization differences, and avatar downscale resampling.
+- **Updated panels and theme tokens**: `pages.rs`, `message_gallery.rs`, `select.rs`, and `native-theme.json` align pagination padding, avatar image assets, select label width, and tag and avatar colors.
+
+## Wave 8 Visual Parity, Explorer Integration Fixes, and Golden Audit on 26 December 2026 (05:40 +01:00)
+
+This verified batch completes Wave 8 Component Explorer (`Explorer`) integration fixes, visual parity updates, and `golden-audit-wave8.md` on Pull Request (`PR`) `#3041`.
+
+- **Explorer integration suite (`109 / 109`)**: `component_explorer --test integration` passes all `109` tests with zero failures. `component_explorer --all-features --tests` passes strict Clippy with zero warnings.
+- **Visual controls tap handler (`visuals.rs`)**: `Move::render` replaces `visual-controls` through `replace_named` so `visual-previous` receives `ewe:on:tap` when enabled.
+- **Date picker identifier (`date_picker.rs`)**: `DatePicker` names its inner calendar `{name}-calendar-picker` to remove duplicate identifiers. `birthday_selects_year_2000_day` passes.
+- **Golden visual audit (`golden-audit-wave8.md`)**: `desktop_visual_compare` completes `22 / 83` Light strict passes and `1 / 12` Dark strict pass with zero strict-pass regressions.
+- **Pixel difference improvements**: `107-theme-colors` drops from `18.3%` to `6.2%` Pixel Difference Percentage (`DiffPct`). `11-slider` drops from `6.0%` to `2.2%`. `106-tag` drops from `8.7%` to `6.3%`. `64-separator` drops from `6.0%` to `4.1%`. `60-virtual-list` drops from `8.3%` to `7.1%`. `85-popover` drops from `1.9%` to `1.2%`.
+
+## Wave 7 Visual Parity and Golden Audit on 26 December 2026 (04:38 +01:00)
+
+This verified batch completes Wave 7 visual parity updates across the native host, Component Explorer (`Explorer`) panels, and `golden-audit-wave7.md` on pull request `#3041`.
+
+- **Style shorthand specificity (`backends/foundation_ui_native/src/desktop/style.rs`)**: `property_specificity` orders style properties from shorthand (`padding`, `margin`, `border-width`, `border-radius`) through responsive and axis rules to directional overrides.
+- **Unfiltered capture run (`golden-audit-wave7.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **Strict Light and Dark visual passes (`22 / 83`, `1 / 12`)**: Strict Light passes increase by `3` to `22 / 83` with zero strict-pass regressions. `12-rating` passes at `0.6%` Pixel Difference Percentage (`DiffPct`) and `0.997` Structural Similarity Index Measure (`SSIM`). `62-reveal-tab-focus` passes at `0.6%` `DiffPct` and `0.996` `SSIM`. `87-sheet` passes below `1.00%` `DiffPct` and at `0.992` `SSIM`. `79-dialog` Dark stays passing at `0.9%` `DiffPct` and `0.993` `SSIM` (`1 / 12`).
+- **Major difference reductions**: Dark `82-message` drops from `6.6%` to `1.4%` `DiffPct` at `0.993` `SSIM`. Light `52-accordion` drops from `7.3%` to `2.3%` and `15-select` drops from `4.8%` to `1.2%`. Light `86-progress` drops from `4.4%` to `1.9%` and `05-toggle` drops from `3.5%` to `1.2%`.
+- **Crate verification**: `foundation_ui` and `foundation_ui_native` pass `100%` of tests, strict Clippy with zero warnings, and `#![no_std]` checks.
+
+## Wave 6 Visual Parity and Golden Audit on 26 December 2026 (04:00 +01:00)
+
+This verified batch completes Wave 6 visual parity updates across Component Explorer (`Explorer`) panels, the native host, and `golden-audit-wave6.md` on pull request `#3041`.
+
+- **Unfiltered capture run (`golden-audit-wave6.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **First Dark strict pass (`1 / 12`)**: `79-dialog` Dark passes at `0.9%` Pixel Difference Percentage (`DiffPct`) and `0.993` Structural Similarity Index Measure (`SSIM`). `79-dialog` Light passes below `1.00%` `DiffPct` and at `0.992` `SSIM`. `61-resizable` Light passes at `0.6%` `DiffPct` and `0.994` `SSIM`. Total strict passes reach `19 / 83` in Light and `1 / 12` in Dark.
+- **Major difference drops**: `67-table` drops from `9.5%` to `6.1%`. `29-textarea` drops from `8.6%` to `6.3%`. `75-alert` drops from `9.5%` to `5.6%` in Light and from `9.4%` to `5.3%` in Dark. `50-description-list` drops from `8.7%` to `2.5%`. `65-sidebar` drops from `8.5%` to `5.6%`. `75-alert`, `50-description-list`, and `65-sidebar` leave the top `15` highest-difference list below `6.1%`.
+- **Native host fixes**: `backends/foundation_ui_native/src/desktop/host.rs` updates the unchecked desktop `Switch` track to `#e5e5e5` in Light and `#262626` in Dark. `host.rs` and `backends/foundation_ui_native/src/desktop/view.rs` add Scalable Vector Graphics (`SVG`) icon child support for `render_toggle` and `TOGGLE_BUTTON`. `backends/foundation_ui/src/stories/explorer/panels/settings_samples.rs` replaces text symbols in `05-toggle` with `SVG` icon assets.
+
+## Wave 5 Visual Parity and Golden Audit on 26 December 2026 (03:35 +01:00)
+
+This verified batch completes Wave 5 visual parity updates across Component Explorer (`Explorer`) panels, the native host, and `golden-audit-wave5.md` on pull request `#3041`.
+
+- **Unfiltered capture run (`golden-audit-wave5.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **Strict Light visual passes (`18 / 83`)**: Strict Light passes increase by `3` to `18 / 83` with zero regressions. `32-otp-input` passes at `0.7%` Pixel Difference Percentage (`DiffPct`) and `0.993` Structural Similarity Index Measure (`SSIM`). `31-number-input` passes at `0.8%` `DiffPct` and `0.992` `SSIM`. `39-time-field` passes at `0.9%` `DiffPct` and `0.993` `SSIM`.
+- **High-difference story reduction (`5` to `2`)**: Stories above `10.0%` `DiffPct` drop from `5` to `2`. `102-chart` drops from `28.4%` to `9.4%` in Light and from `27.4%` to `12.2%` in Dark. `60-virtual-list` drops from `20.9%` to `7.3%`. `80-diff` drops from `14.5%` to `7.4%`. `79-dialog` Dark drops from `1.4%` to `1.1%` at `0.990` `SSIM`.
+- **Native host and component fixes**: `backends/foundation_ui/src/gpui/switch.rs` updates `Switch` track colors. `backends/foundation_ui/src/components/choices.rs` adds a Scalable Vector Graphics (`SVG`) icon slot to `Toggle::with_icon`. `backends/foundation_ui/src/stories/explorer/panels/messages/attachment_gallery.rs` wires the `Attachment` spinner `SVG`. `backends/foundation_ui_native/src/desktop/host/slider.rs` adds neutral theme `Slider` track colors. `backends/foundation_ui_native/src/desktop/host/decorations.rs` updates `Marker` separator colors. `code_editor.rs` and `comparison.rs` add vector `fold_chevron` painters for `Editor` and `EditorDiff`.
+- **Native test verification**: `foundation_ui_native` passes `253/253` tests and strict Clippy with zero warnings.
+
+## Wave 4 Visual Parity and Golden Audit on 26 December 2026 (03:05 +01:00)
+
+This verified batch completes Wave 4 visual parity updates across Component Explorer (`Explorer`) panels and the `golden-audit-wave4.md` audit on pull request `#3041`.
+
+- **Strict Light visual passes (`15 / 83`)**: Strict Light passes reach `15 / 83` completed gallery stories (`15 / 84` total including excluded `98-welcome`).
+- **High-difference story reduction (`19` to `5`)**: Stories above `10.0%` Pixel Difference Percentage (`DiffPct`) drop from `19` in Wave 1 to `5` in Wave 4.
+- **Newly passing Wave 4 stories**: `23-native-menu` reaches `0.8%` `DiffPct` and `0.993` Structural Similarity Index Measure (`SSIM`) (`PASS`). `90-spinner` reaches `0.8%` `DiffPct` and `0.992` `SSIM` (`PASS`).
+- **Progress rework (`86-progress`)**: `backends/foundation_ui/src/stories/explorer/panels/overlays.rs` reworks `86-progress` to match GPUI Kit (`gpui-kit`). Its `DiffPct` drops from `56.3%` to `4.4%`.
+- **Calendar reference date and runner filter**: `backends/foundation_ui/examples/component_explorer/tests/desktop_visual_compare.rs` aligns `CalendarToday` to `2026-12-15`. The comparison runner skips `98-welcome` in `load_targets` because `#3040` removes `Welcome` from Explorer navigation.
+- **Theme colors fixes (`theme_colors_gallery.rs`)**: `backends/foundation_ui/src/stories/explorer/panels/language_samples/theme_colors_gallery.rs` fixes platform detection, popup menu rendering (`render_popup`), and tree row spacing.
+- **Golden visual audit (`golden-audit-wave4.md`)**: `checks/visual-reference/golden-audit-wave4.md` records all `83` Light captures, `12` Dark captures, and `10` interactive state captures.
+
+## Wave 3 Visual Polish, Explorer Tests, and Continuous Integration Unblockers on 26 December 2026 (02:24 +01:00)
+
+This verified batch completes Wave 3 visual polish, Explorer test updates, and Continuous Integration (`CI`) fixes on pull request `#3041`.
+
+- **Wave 3 visual polish (`W3-A`, `W3-B`, `b52513bb`)**: Four stories pass the strict Light visual gate. `89-skeleton` reaches `0.3%` pixel difference and `0.998` Structural Similarity Index Measure (`SSIM`). `12-rating` reaches `0.6%` pixel difference and `0.996` `SSIM`. `51-live-region` reaches `0.7%` pixel difference and `0.991` `SSIM`. `42-speech` reaches `0.9%` pixel difference and `0.993` `SSIM`. Total Light strict passes reach `13 / 84`. `backends/foundation_ui_native/src/desktop/host/checkbox.rs` draws unchecked checkbox borders. `backends/foundation_ui_native/src/desktop/host/decorations.rs` draws a 4-pixel badge dot.
+- **Explorer test migration (`W3-C`)**: Update 30 `component_explorer` test files for Wave 1 and Wave 2 parity. `component_explorer --all-features --tests` passes strict Clippy with zero warnings. `story_catalog` and Wave D `server_sessions` pass `12 / 12` checks.
+- **Lockfiles and mobile fixtures (`ec6d507c`)**: Update 31 nested `Cargo.lock` files across the workspace. `foundation_ci -- check-lockfiles` passes `46 / 46` checks. Sync `native_presentation.bin` and `native_presentation.expected.json` to `mobile/android/` and `mobile/ios/`. `mobile/android/gradlew :core:test` passes.
+
+## Wave 2 Parity, Telemetry, and Continuous Integration Fixes on 25 December 2026 (23:22 +01:00)
+
+This verified batch completes Wave 2 visual parity updates, raw element cleanup, telemetry instrumentation, and Continuous Integration (`CI`) fixes on pull request `#3041`.
+
+- **W2-A high-difference visual parity (`#3014`)**: Update seven high-difference stories across Explorer panels and assets. `63-scrollbar` passes the strict visual gate with Structural Similarity Index Measure (`SSIM`) `0.995` and Pixel Difference Percentage (`DiffPct`) `0.4%`. `60-virtual-list` drops to `23.8%`, `68-data-table` drops to `7.9%`, `107-theme-colors` drops to `7.1%`, `65-sidebar` drops to `8.7%`, and `106-tag` drops to `8.9%`.
+- **W2-B near-miss visual parity**: Update 15 near-miss component stories and regenerate desktop captures under `.workbenches/foundation_ui_platforms/stories/`.
+- **W2-C Explorer raw element migration**: Replace 60 raw elements with shared components across 8 Explorer screens and add `Severity` and `Progress` theme tokens in `backends/foundation_ui/src/stories/explorer/native-theme.json`.
+- **W2-D cross-platform telemetry and rules (`#3003`, `#3039`)**: Add deterministic performance rules in `backends/foundation_inspect/src/perf.rs` and `tests/perf_rules.rs`. Add `tracing` instrumentation, process Central Processing Unit (`CPU`) and memory snapshots, frame timing, and stack-sample capture in `backends/foundation_ui_native/src/desktop/telemetry.rs` and `tests/desktop_telemetry_tests.rs`. Use `MonotonicClock` so `test_check_time_sources.py` passes `10/10`.
+- **W2-E network and WebAssembly (`WASM`) CI fixes**: Separate native feature runs from `js-wasmbindgen` and `js-foundation-wasm` in `ci/packages.toml` for `foundation_http` and `foundation_netio` to prevent `CondVar` spin loops. Omit `ssl-openssl` on Windows runs for `foundation_http` and update `backends/foundation_netio/tests/tcp_and_tls/tls_integration.rs` for multi-feature TLS priority resolution.
+- **W2-F database and browser CI fixes**: Add `separate-features = ["rusqlite"]` under `[packages.foundation_db]` in `ci/packages.toml` and pass `foundation_ci plan`. Add Chromium anti-throttling flags in `backends/foundation_db/integration/browser_turso/tests/host/mod.rs`. Fix synchronization races in `backends/foundation_ui_native/examples/ui_todo/tests/todo_browser_tests.rs` and set Windows `read_timeout` to `5ms` in `backends/foundation_browser/src/jsonrpc/engine.rs`.
+
+## Wave 0, Wave 1, Font Pipeline, Native Notifications, Sidebar, and Continuous Integration Fixes on 25 December 2026 (22:26 +01:00)
+
+This consolidated batch adds Wave 0 primitives, Wave 1 visual parity updates, font pipeline support, native operating system (`OS`) notifications, sidebar navigation, and Continuous Integration (`CI`) fixes.
+
+- **Wave 0 primitives and motion runtime**: Add motion runtime support in `backends/foundation_ui_native/src/desktop/host/motion.rs` and unit coverage in `backends/foundation_ui/tests/units/wave0_primitives.rs` and `backends/foundation_ui_native/tests/desktop_visual_components/motion_runtime.rs`.
+- **Cross-platform font pipeline (`#3026`)**: Add `foundation_ui_wire::font_stack`, `foundation_ui::font`, and optional `gpui::PlatformTextSystem` integration in `backends/foundation_ui_native/src/desktop/text_system.rs`. All 15 unit tests pass with zero Clippy warnings.
+- **Native OS notifications (`#3006`)**: Add `SystemOnly` notification permission and delivery in `backends/foundation_ui_native/src/desktop/system_notifications.rs`. All 4 unit tests pass with zero Clippy warnings.
+- **Explorer stacked vertical sidebar tabs (`#3040`)**: Replace horizontal Explorer tabs with stacked vertical sidebar tabs, remove the `Welcome` tab, and merge `w0-e-sidebar.json` into `backends/foundation_ui/src/stories/explorer/native-theme.json`.
+- **Toolbar Dark mode parity (`#3035`)**: Update Toolbar Dark mode styling in `backends/foundation_ui/src/stories/explorer/panels/settings_samples/toolbar.rs` and `native-theme.json`.
+- **Wave 1 visual parity and audit**: Update component galleries and record the post-Wave-1 audit in `checks/visual-reference/golden-audit-wave1.md`. Strict Light passes increase from `7 / 84` to `8 / 84`.
+- **CI Fixer 1 and 2**: Fix workspace and crate CI checks across `foundation_browser`, `foundation_inspect`, `foundation_compact`, `foundation_connectrpc`, `foundation_ext4_view`, `foundation_sandbox`, `foundation_tasks`, `foundation_vectors`, and `foundation_ui_wire`.
+
 ## Desktop Waves C, D, and parity batch on 25 December 2026 (20:04 +01:00)
 
 This verified batch completes Waves C and D, Wave 0 host runtime updates, and targeted GPUI Kit (`gpui-kit`) parity fixes.

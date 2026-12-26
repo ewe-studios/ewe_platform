@@ -1,6 +1,6 @@
 //! Construct native tool arguments from package settings.
 use super::{CommandStep, Settings};
-use crate::{config::DesktopTest, CiEnvironment, GateRecipe, GroupRecipe, Package};
+use crate::{CiEnvironment, GateRecipe, GroupRecipe, Package, config::DesktopTest};
 use foundation_tasks::TaskError;
 use std::path::Path;
 
@@ -94,6 +94,18 @@ fn test(name: &str, profile: &str, run: &str, args: &[String]) -> Result<Command
 }
 
 fn desktop_test(name: &str, profile: &str, suite: &DesktopTest) -> CommandStep {
+    let mut command = desktop_suite_command(name, profile, suite);
+    command.cmd = command.cmd.args(["--", "--nocapture", "--test-threads=1"]);
+    command
+}
+
+fn desktop_headless_test(name: &str, profile: &str, suite: &DesktopTest) -> CommandStep {
+    let mut command = desktop_suite_command(name, profile, suite);
+    command.cmd = command.cmd.args(["--", "--nocapture"]);
+    command
+}
+
+fn desktop_suite_command(name: &str, profile: &str, suite: &DesktopTest) -> CommandStep {
     let mut command = cargo(&[
         "test",
         "--locked",
@@ -107,7 +119,6 @@ fn desktop_test(name: &str, profile: &str, suite: &DesktopTest) -> CommandStep {
     if !suite.features.is_empty() {
         command.cmd = command.cmd.arg("--features").arg(suite.features.join(","));
     }
-    command.cmd = command.cmd.args(["--", "--nocapture", "--test-threads=1"]);
     command
 }
 fn wasm_runner(
@@ -650,6 +661,13 @@ pub(super) fn commands(
             .desktop_tests
             .iter()
             .map(|suite| desktop_test(name, profile, suite))
+            .collect());
+    }
+    if step == "desktop-headless-test" {
+        return Ok(s
+            .desktop_headless_tests
+            .iter()
+            .map(|suite| desktop_headless_test(name, profile, suite))
             .collect());
     }
     if let Some(recipe) = pkg.gate {
