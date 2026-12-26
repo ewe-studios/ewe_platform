@@ -31,7 +31,7 @@ Promises stay durable by default and are not deleted when they settle.
 
 ## Rust runtime
 
-Unconfirmed
+Valtron (`#[valtron_test]`)
 
 ## Owner's outcome
 

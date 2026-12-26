@@ -111,3 +111,15 @@ Separated Create promise (taskless) and Create task (atomic promise + linked tas
 ## 26 · active
 
 Owner explicitly confirmed Feature 01 at commit a09efde3. Resuming technical exploration with Decision 1 (Rust asynchronous runtime).
+
+## 27 · active
+
+Reviewed compact-researcher report. Sharing findings with owner to settle Decision 2.
+
+## 28 · active
+
+Reviewed auth-researcher report. Sharing findings with owner to confirm placing lightweight Signer/Verifier traits in foundation_compact::crypto.
+
+## 29 · active
+
+Recorded approved research note 01-architecture-and-dependencies.md with owner approval metadata and content-sha256, updated STORY.md Rust runtime to Valtron, and updated progress.md. Presenting full recorded research note for owner review before drafting data model plan.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 36,
+  "revision": 45,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -90,6 +90,64 @@
       "branch": "durable-promises-and-tasks",
       "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
       "harness": "antigravity"
+    },
+    "compact-researcher": {
+      "name": "compact-researcher",
+      "record": "workers/compact-researcher.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect backends/foundation_compact (Cargo.toml, src/lib.rs, uuid, ids, hash, rng, and ci/packages.toml) to see how custom-seeded UUID and hashing (sha2, blake3) fit cleanly.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "976d61d7-376b-4719-b6a7-99a54bc17a28",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "auth-researcher": {
+      "name": "auth-researcher",
+      "record": "workers/auth-researcher.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect backends/foundation_auth, foundation_agentrpc, and foundation_sandbox signer/verifier traits and crate dependency direction relative to foundation_core.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "3ca92510-a9ce-4a95-8c7d-5e3e5b27464e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -104,9 +162,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 6,
-    "last_event": 3,
-    "reviewed_through": 3,
+    "sequence": 10,
+    "last_event": 5,
+    "reviewed_through": 5,
     "remaining_work": "none",
     "events": []
   },
@@ -117,7 +175,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 26,
+    "revision": 29,
     "resume_required": true,
     "pending": false,
     "history": [
