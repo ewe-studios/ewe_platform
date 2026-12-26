@@ -1294,9 +1294,9 @@ impl Gallery {
         let row_class = format!("{sel_bg} {hover}");
         let mut row = foundation_ui_runtime::html! {
             <Stack id={row_id} class={row_class} axis="horizontal" align="center" spacing="4" width="100%">
-                <Stack width="12"/>
+                <Stack width="20"/>
                 {old_node}
-                <Stack width="4"/>
+                <Stack width="8"/>
                 {new_node}
                 {warning_slot}
                 {ind}

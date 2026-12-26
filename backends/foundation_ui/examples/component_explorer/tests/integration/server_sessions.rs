@@ -824,7 +824,10 @@ async fn server_registers_the_same_component_cards_and_opens_a_forms_panel() {
         .map(String::as_str)
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(actual.len(), keys.len());
-    let expected = component_explorer::REFERENCE_PANELS.into_iter().collect();
+    let expected = component_explorer::REFERENCE_PANELS
+        .into_iter()
+        .filter(|key| *key != "Welcome")
+        .collect();
     assert_eq!(actual, expected);
 
     let reply = named_action(&server, &view, "InputGroup").await;

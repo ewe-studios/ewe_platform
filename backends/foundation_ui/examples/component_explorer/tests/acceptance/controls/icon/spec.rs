@@ -55,7 +55,11 @@ impl<'a, P: IconPanel> IconSpec<'a, P> {
         assert!((glyph.height - 16.0).abs() <= 1.0);
 
         let lens = self.steps.mark_points("icon-search-glyph", "search-lens").await;
-        assert!(lens.len() > 16, "Circular Bezier lens has smooth curve points");
+        assert_eq!(lens.len(), 5, "Circular Bezier lens has four quadrant arcs");
+        assert!(
+            (lens[0][0] - lens[4][0]).abs() <= 0.1 && (lens[0][1] - lens[4][1]).abs() <= 0.1,
+            "Circular Bezier lens closes back to its starting point"
+        );
         let handle = self.steps.mark_points("icon-search-glyph", "search-handle").await;
         assert_eq!(handle.len(), 2);
         assert!(handle[1][0] > handle[0][0] && handle[1][1] > handle[0][1]);

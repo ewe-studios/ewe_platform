@@ -46,7 +46,7 @@ pub(super) fn render_detail() -> Html {
         .render(None);
 
     foundation_ui_runtime::html! {
-        <Stack id="separator-gallery" class="kit-separator-page" spacing="24">
+        <Stack id="separator-gallery" class="kit-separator-page" spacing="48">
             <Stack id="separator-horizontal-section" class="kit-section" spacing="0">
                 <Text id="separator-horizontal-heading" class="kit-alert-section-title">{"Horizontal"}</Text>
                 <Text id="separator-horizontal-description" class="kit-alert-caption">{"Separates stacked content, with optional labels and dashed rules."}</Text>

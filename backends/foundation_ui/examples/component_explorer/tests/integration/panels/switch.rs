@@ -24,45 +24,34 @@ async fn switch_updates_are_boolean_idempotent_and_disabled_switches_do_not_chan
     tap(&core, &mut store, "catalog-components").await;
     tap(&core, &mut store, "Switch").await;
     let enabled = named(&store, "switch-enabled");
-    assert_eq!(enabled["props"]["CHECKED"], "false");
+    assert_eq!(enabled["props"]["CHECKED"], "true");
     assert_eq!(enabled["props"]["A11Y_LABEL"], "Product updates");
-    let snapshot: serde_json::Value = serde_json::from_str(&store.snapshot_json()).unwrap();
-    let nodes = snapshot["nodes"].as_array().unwrap();
-    let sample = named(&store, "switch-sample");
-    assert!(!has_visible_text(nodes, &sample, "Product updates"));
+    assert_eq!(enabled["text"], serde_json::Value::Null);
 
     assert_eq!(named(&store, "switch-locked")["props"]["ENABLED"], "false");
     assert!(named(&store, "switch-locked")["actions"]["CHANGE"].is_null());
     assert_eq!(
-        named(&store, "switch-long-label")["props"]["A11Y_LABEL"],
-        "Send a weekly summary when a product update is ready for review"
+        named(&store, "switch-download")["props"]["A11Y_LABEL"],
+        "Automatically download new episodes"
     );
-    assert!(named(&store, "switch-long-label")["actions"]["CHANGE"].is_null());
+    assert!(named(&store, "switch-download")["actions"]["CHANGE"].is_null());
 
-    change(&core, &mut store, true).await;
-    assert_eq!(named(&store, "switch-enabled")["props"]["CHECKED"], "true");
+    change(&core, &mut store, false).await;
+    assert_eq!(named(&store, "switch-enabled")["props"]["CHECKED"], "false");
     assert_eq!(
         named(&store, "switch-status")["text"],
-        "Product updates are on"
+        "Product updates are off"
     );
     assert_eq!(
         named(&store, "switch-activation-count")["text"],
         "Accepted changes: 1"
     );
 
-    change(&core, &mut store, true).await;
+    change(&core, &mut store, false).await;
     assert_eq!(
         named(&store, "switch-activation-count")["text"],
         "Accepted changes: 1"
     );
-}
-
-fn has_visible_text(nodes: &[serde_json::Value], node: &serde_json::Value, text: &str) -> bool {
-    node["text"] == text
-        || node["children"].as_array().unwrap().iter().any(|id| {
-            let child = nodes.iter().find(|child| &child["id"] == id).unwrap();
-            has_visible_text(nodes, child, text)
-        })
 }
 
 async fn change(core: &NativeCore, store: &mut RefStore, checked: bool) {

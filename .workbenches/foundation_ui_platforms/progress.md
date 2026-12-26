@@ -1,5 +1,15 @@
 # Progress
 
+## Wave 8 Visual Parity, Explorer Integration Fixes, and Golden Audit on 26 December 2026 (05:40 +01:00)
+
+This verified batch completes Wave 8 Component Explorer (`Explorer`) integration fixes, visual parity updates, and `golden-audit-wave8.md` on Pull Request (`PR`) `#3041`.
+
+- **Explorer integration suite (`109 / 109`)**: `component_explorer --test integration` passes all `109` tests with zero failures. `component_explorer --all-features --tests` passes strict Clippy with zero warnings.
+- **Visual controls tap handler (`visuals.rs`)**: `Move::render` replaces `visual-controls` through `replace_named` so `visual-previous` receives `ewe:on:tap` when enabled.
+- **Date picker identifier (`date_picker.rs`)**: `DatePicker` names its inner calendar `{name}-calendar-picker` to remove duplicate identifiers. `birthday_selects_year_2000_day` passes.
+- **Golden visual audit (`golden-audit-wave8.md`)**: `desktop_visual_compare` completes `22 / 83` Light strict passes and `1 / 12` Dark strict pass with zero strict-pass regressions.
+- **Pixel difference improvements**: `107-theme-colors` drops from `18.3%` to `6.2%` Pixel Difference Percentage (`DiffPct`). `11-slider` drops from `6.0%` to `2.2%`. `106-tag` drops from `8.7%` to `6.3%`. `64-separator` drops from `6.0%` to `4.1%`. `60-virtual-list` drops from `8.3%` to `7.1%`. `85-popover` drops from `1.9%` to `1.2%`.
+
 ## Wave 7 Visual Parity and Golden Audit on 26 December 2026 (04:38 +01:00)
 
 This verified batch completes Wave 7 visual parity updates across the native host, Component Explorer (`Explorer`) panels, and `golden-audit-wave7.md` on pull request `#3041`.

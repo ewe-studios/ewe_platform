@@ -178,7 +178,7 @@ impl Gallery {
                 {toolbar}
                 <Stack height="30"/>
                 {default_section}
-                <Stack height="58"/>
+                <Stack height="55"/>
                 {bordered_section}
                 {workflow}
             </Stack>
@@ -247,7 +247,7 @@ impl Gallery {
             .with_appearance(TagStyle::Outline, TagShape::Rounded)
             .with_size(TagSize::XSmall)
             .with_utility_classes(format!(
-                "example-tag-small example-soft {}",
+                "example-tag-small kit-table-status-tag example-soft {}",
                 invoice.outline_class
             ))
             .render();
@@ -388,7 +388,7 @@ impl Gallery {
         let mut grid = table
             .render_grouped(
                 "table-bordered-header",
-                &format!("color-fill-fafafaFF-202020FF description-bottom{header_scale}"),
+                &format!("color-fill-fafafaFF-202020FF description-bottom kit-table-bordered-header{header_scale}"),
                 [&invoice_style, &method_style, &amount_style, &date_style],
                 rows,
             )

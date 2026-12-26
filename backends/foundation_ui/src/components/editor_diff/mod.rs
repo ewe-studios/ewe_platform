@@ -109,11 +109,13 @@ fn source_cell(
 ) -> Html {
     let original = revision == Revision::Original;
     let revision_key = if original { "before" } else { "after" };
-    let style = match (original, changed) {
-        (true, true) => "editor-diff-cell editor-diff-removed",
-        (false, true) => "editor-diff-cell editor-diff-added",
-        (true, false) => "editor-diff-cell editor-diff-original",
-        (false, false) => "editor-diff-cell editor-diff-modified",
+    let style = match (original, changed, index == 0) {
+        (true, true, _) => "editor-diff-cell editor-diff-removed",
+        (false, true, _) => "editor-diff-cell editor-diff-added",
+        (true, false, true) => "editor-diff-cell editor-diff-original editor-diff-active-line",
+        (false, false, true) => "editor-diff-cell editor-diff-modified editor-diff-active-line",
+        (true, false, false) => "editor-diff-cell editor-diff-original",
+        (false, false, false) => "editor-diff-cell editor-diff-modified",
     };
     let mut cell = horizontal(format!("{name}-{revision_key}-cell-{index}"), style);
     let number_suffix = if original {

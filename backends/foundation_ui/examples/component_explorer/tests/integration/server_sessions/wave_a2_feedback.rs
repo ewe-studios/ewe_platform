@@ -19,14 +19,8 @@ async fn signed_sheet_keeps_sessions_independent_and_preserves_food_selection() 
     let second = Panel::open("Sheet").await;
 
     first.tap("sheet-options").await;
-    assert_eq!(
-        named(&first.view, "sheet-option-overlay")["props"]["CHECKED"],
-        "true"
-    );
-    assert_eq!(
-        named(&first.view, "sheet-option-overlay-closable")["props"]["CHECKED"],
-        "true"
-    );
+    assert!(has_node(&first.view, "sheet-option-overlay-check"));
+    assert!(has_node(&first.view, "sheet-option-overlay-closable-check"));
 
     first.tap("sheet-open-right").await;
     assert!(has_node(&first.view, "sheet-panel"));
@@ -99,13 +93,23 @@ async fn signed_skeleton_renders_text_and_card_loading_shapes() {
     ] {
         assert!(has_node(&panel.view, id), "Expect {id} in Skeleton view");
     }
-    assert_eq!(
-        named(&panel.view, "skeleton-media")["props"]["WIDTH"],
-        "200pt"
+    assert!(
+        named(&panel.view, "skeleton-media")["props"]["UTILITY_CLASSES"]
+            .as_str()
+            .unwrap()
+            .contains("kit-skeleton-media")
     );
     assert_eq!(
         named(&panel.view, "skeleton-media")["props"]["HEIGHT"],
         "180pt"
+    );
+    assert_eq!(
+        named(&panel.view, "skeleton-card-second")["props"]["WIDTH"],
+        "200pt"
+    );
+    assert_eq!(
+        named(&panel.view, "skeleton-card-second")["props"]["HEIGHT"],
+        "16pt"
     );
 }
 

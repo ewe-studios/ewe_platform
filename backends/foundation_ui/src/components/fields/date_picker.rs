@@ -1384,7 +1384,10 @@ impl DatePicker {
             CalendarView::Months => labels.choose_month.clone(),
             CalendarView::Years => labels.choose_year.clone(),
         };
-        nav.render_picker(format!("{}-picker", self.name), heading, |view, value, selected| {
+        nav.render_picker(
+            format!("{}-calendar-picker", self.name),
+            heading,
+            |view, value, selected| {
             let (target, label): (&'static str, HtmlText) = match view {
                 CalendarView::Months => (
                     "month",

@@ -381,6 +381,8 @@ impl Row {
                     let extra = match self.name {
                         "underline" => "kit-tabs-gallery-tab kit-tabs-gallery-underline",
                         "standard" => "kit-tabs-gallery-tab kit-tabs-gallery-standard",
+                        "pill" => "kit-tabs-gallery-tab kit-tabs-gallery-pill",
+                        "outline" => "kit-tabs-gallery-tab kit-tabs-gallery-outline",
                         _ => "kit-tabs-gallery-tab",
                     };
                     super::sample_actions::add_classes(&mut rendered, extra);
@@ -394,8 +396,7 @@ impl Row {
             TAB_SCROLL_CLASS
         };
         let spacing = match self.name {
-            "underline" => "16",
-            "pill" | "outline" => "12",
+            "underline" | "pill" | "outline" => "12",
             "segmented" | "dynamic" | "fill" => "2",
             _ => "0",
         };

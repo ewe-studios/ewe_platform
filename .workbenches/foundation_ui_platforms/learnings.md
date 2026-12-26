@@ -1,5 +1,11 @@
 # Findings
 
+## Wave 8 Visual Parity, Explorer Integration Fixes, and Golden Audit on 26 December 2026 (05:40 +01:00)
+
+- **Closed-loop heatmap iteration (`EWE_VISUAL_FILTER`)**: Single-pass blind theme edits stall around `1.0%` to `2.0%` Pixel Difference Percentage (`DiffPct`). Run closed-loop `EWE_VISUAL_FILTER` iterations against live heatmaps to cross below `1.00%` reliably.
+- **Named control replacement in `visuals.rs`**: Replacing only individual button attributes omits newly enabled `ewe:on:tap` handlers on `visual-previous`. Replace the `visual-controls` container with `replace_named` when enabled states change.
+- **Unique nested calendar identifiers in `date_picker.rs`**: Reusing the outer field identifier on the inner calendar causes duplicate element names during `birthday_selects_year_2000_day`. Suffix the inner calendar with `{name}-calendar-picker`.
+
 ## Wave 7 Visual Parity and Golden Audit on 26 December 2026 (04:38 +01:00)
 
 - **Shorthand specificity ordering in `desktop/style.rs`**: Unsorted map iteration in `apply` lets shorthand `padding`, `margin`, `border-width`, and `border-radius` overwrite axis and directional overrides. Sorting properties by `property_specificity` (`0` base, `1` responsive, `2` axis, `3` directional) keeps specific overrides active.
