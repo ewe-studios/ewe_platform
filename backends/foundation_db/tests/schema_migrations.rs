@@ -1,9 +1,35 @@
-use foundation_db::MIGRATIONS;
+//! Schema migration registry and domain migration-set checks.
+//!
+//! Written in ASD-STE100 Simplified Technical English (STE).
+
+#![recursion_limit = "256"]
+
+use std::collections::HashSet;
+use std::path::Path;
+
+use foundation_context::Ctx;
+use foundation_core::valtron::valtron_test;
+use foundation_db::stores::{
+    durable_promises, AUTH_POSTGRES_MIGRATIONS, AUTH_SQLITE_MIGRATIONS,
+    DOCUMENTS_POSTGRES_MIGRATIONS, DOCUMENTS_SQLITE_MIGRATIONS, KV_POSTGRES_MIGRATIONS,
+    KV_SQLITE_MIGRATIONS, RATE_LIMIT_POSTGRES_MIGRATIONS, RATE_LIMIT_SQLITE_MIGRATIONS,
+};
+use foundation_db::{
+    split_sql, EmptyFs, MigrationRunner, MigrationSet, MigrationSource, TursoStorage, DB_CORE,
+    MIGRATIONS,
+};
 
 #[test]
 fn test_migrations_defined() {
-    assert!(!MIGRATIONS.is_empty());
+    assert_ne!(MIGRATIONS.len(), 0);
     assert_eq!(MIGRATIONS.len(), 28);
+    for migration in MIGRATIONS {
+        assert!(
+            !migration.sql.trim().is_empty(),
+            "migration {} must have non-empty SQL",
+            migration.id
+        );
+    }
 }
 
 #[test]
@@ -31,24 +57,122 @@ fn test_vectors_migration_present() {
 #[test]
 fn test_migration_ids_unique() {
     let ids: Vec<&str> = MIGRATIONS.iter().map(|m| m.id).collect();
-    let unique_ids: std::collections::HashSet<_> = ids.iter().collect();
+    let unique_ids: HashSet<_> = ids.iter().collect();
     assert_eq!(ids.len(), unique_ids.len(), "Migration IDs must be unique");
 }
 
-/// Every SQL file in `src/core/schema/sql` is a registered migration, and the
-/// other way round. (A file nobody runs, like the old `023_create_vectors.sql`,
-/// is dead weight and hides mistakes.)
+/// Every SQLite migration file across the core and domain directories is
+/// registered in `DB_CORE`, with no duplicate or stray files.
 #[test]
 fn every_migration_file_is_registered_and_every_migration_has_a_file() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core/schema/sql");
-    let mut files: Vec<String> = std::fs::read_dir(&dir)
-        .unwrap()
-        .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .filter(|name| name.to_ascii_lowercase().ends_with(".sql"))
-        .map(|name| name.trim_end_matches(".sql").to_string())
-        .collect();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let dirs = [
+        "src/core/schema/sql",
+        "src/stores/kv/sqlite/migrations/files",
+        "src/stores/auth/sqlite/migrations/files",
+        "src/stores/rate_limit/sqlite/migrations/files",
+        "src/stores/documents/sqlite/migrations/files",
+    ];
+    let mut files = Vec::new();
+    for rel in dirs {
+        let dir = root.join(rel);
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            if Path::new(&name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
+            {
+                files.push(name[..name.len() - 4].to_string());
+            }
+        }
+    }
     files.sort();
     let mut ids: Vec<String> = MIGRATIONS.iter().map(|m| m.id.to_string()).collect();
     ids.sort();
     assert_eq!(files, ids, "SQL files and registered migration ids differ");
+}
+
+#[valtron_test]
+async fn every_domain_sqlite_migration_set_applies_on_turso() {
+    let sets: &[&MigrationSet] = &[
+        &KV_SQLITE_MIGRATIONS,
+        &AUTH_SQLITE_MIGRATIONS,
+        &RATE_LIMIT_SQLITE_MIGRATIONS,
+        &DOCUMENTS_SQLITE_MIGRATIONS,
+        &durable_promises::sqlite::migrations::MIGRATIONS,
+    ];
+
+    for set in sets {
+        let store = TursoStorage::new(":memory:", Ctx::host()).await.unwrap();
+        let runner = MigrationRunner::from_static(set);
+        let summary = runner
+            .run_async(&EmptyFs, &store)
+            .await
+            .unwrap_or_else(|err| panic!("group {} failed to apply: {err}", set.group));
+        assert!(
+            !summary.applied.is_empty(),
+            "group {} must apply at least one migration",
+            set.group
+        );
+        // A second run must be a no-op.
+        let second = runner.run_async(&EmptyFs, &store).await.unwrap();
+        assert!(
+            second.applied.is_empty(),
+            "group {} must be idempotent on re-run",
+            set.group
+        );
+    }
+}
+
+#[valtron_test]
+async fn db_core_applies_cleanly_on_turso() {
+    let store = TursoStorage::new(":memory:", Ctx::host()).await.unwrap();
+    let summary = MigrationRunner::from_static(&DB_CORE)
+        .run_async(&EmptyFs, &store)
+        .await
+        .unwrap();
+    assert_eq!(summary.applied.len(), 28);
+}
+
+#[valtron_test]
+async fn every_domain_postgres_migration_set_plans_with_valid_sql() {
+    let sets: &[&MigrationSet] = &[
+        &KV_POSTGRES_MIGRATIONS,
+        &AUTH_POSTGRES_MIGRATIONS,
+        &RATE_LIMIT_POSTGRES_MIGRATIONS,
+        &DOCUMENTS_POSTGRES_MIGRATIONS,
+        &durable_promises::postgres::migrations::MIGRATIONS,
+    ];
+
+    for set in sets {
+        let planned = MigrationRunner::from_static(set)
+            .plan(&EmptyFs)
+            .await
+            .unwrap_or_else(|err| panic!("group {} failed to plan: {err}", set.group));
+        assert!(
+            !planned.is_empty(),
+            "group {} must contain at least one migration",
+            set.group
+        );
+        for item in planned {
+            assert!(
+                !item.sql.trim().is_empty(),
+                "group {} migration {} has empty SQL",
+                item.group,
+                item.number
+            );
+            let statements = split_sql(&item.sql);
+            assert!(
+                !statements.is_empty(),
+                "group {} migration {} produced no SQL statements",
+                item.group,
+                item.number
+            );
+        }
+        if let MigrationSource::Static(list) = set.source {
+            assert_ne!(list.len(), 0);
+        } else {
+            panic!("group {} must use MigrationSource::Static", set.group);
+        }
+    }
 }
