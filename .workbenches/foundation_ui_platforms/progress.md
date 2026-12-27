@@ -1,5 +1,12 @@
 # Progress
 
+## Mobile Vocabulary Version 17 and Full Web Acceptance on 28 December 2026 (00:06 +01:00)
+
+This update raises `MOBILE_VOCABULARY_VERSION` to `17` and completes all Web browser acceptance checks on macOS.
+
+- **Mobile vocabulary version (`15` to `17`)**: `backends/foundation_ui_wire/src/vocab/version.rs` raises `MOBILE_VOCABULARY_VERSION` from `15` to `17` for `NodeKind` `28..36` and `PropId::SLIDER_SCALE`. `backends/foundation_ui_wire/tests/vocab_version_tests.rs` matches the new version. `foundation_ui_wire` passes `109 / 109` tests and strict Clippy with `0` warnings.
+- **Web standalone WebAssembly (`WASM`) bundle and acceptance**: `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER=/opt/homebrew/bin/wasm-ld` rebuilds `web/dist/` on macOS without hitting macOS System Integrity Protection (`SIP`) `rust-lld` `@rpath/libLLVM.dylib` limits. `component_explorer --test acceptance -- browser:: interrupt::` passes `38 / 38` tests, including `browser::media::web_build_includes_each_shared_media_file`. `web_visual` passes `5 / 5` tests.
+
 ## Web, iOS, and Android Wave P0, P1, and P2 Parity on 27 December 2026 (23:53 +01:00)
 
 Wave `P0`, Wave `P1`, and Wave `P2` complete core theme, control, and visual acceptance work across Web, iOS, and Android.

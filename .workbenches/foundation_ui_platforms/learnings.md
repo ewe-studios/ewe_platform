@@ -1,5 +1,10 @@
 # Findings
 
+## Mobile Vocabulary Version 17 and Full Web Acceptance on 28 December 2026 (00:06 +01:00)
+
+- **MacOS `wasm-ld` bypasses `rust-lld` System Integrity Protection (`SIP`) failure**: Rebuilding the standalone WebAssembly (`WASM`) bundle (`web/dist/`) on macOS with `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER=/opt/homebrew/bin/wasm-ld` avoids the `@rpath/libLLVM.dylib` failure in `rust-lld`. This rebuild closes `browser::media::web_build_includes_each_shared_media_file` and brings `acceptance -- browser:: interrupt::` to `38 / 38` passing (`web_visual` `5 / 5`).
+- **Mobile vocabulary version sync (`MOBILE_VOCABULARY_VERSION = 17`)**: Raising `MOBILE_VOCABULARY_VERSION` from `15` to `17` in `backends/foundation_ui_wire/src/vocab/version.rs` aligns wire negotiation with `NodeKind` `28..36` and `PropId::SLIDER_SCALE`. `foundation_ui_wire` passes `109 / 109` tests and strict Clippy with `0` warnings.
+
 ## Web, iOS, and Android Wave P0, P1, and P2 Parity on 27 December 2026 (23:53 +01:00)
 
 - **Web Cascading Style Sheets (`CSS`) generation and Explorer click parity**: Generating `CSS` from `NATIVE_THEME_JSON` at build time produces `2,857` classes (`1,401` `kit-*` classes) for Chromium visual checks. Web hosts emit `"click"` events, so `27` Component Explorer (`Explorer`) panel handlers must match both `"click"` and `"tap"`.
