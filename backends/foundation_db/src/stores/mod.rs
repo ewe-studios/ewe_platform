@@ -5,6 +5,7 @@ pub mod documents;
 pub mod durable_promises;
 pub mod kv;
 pub mod rate_limit;
+pub mod state;
 
 pub use auth::{AUTH_POSTGRES_MIGRATIONS, AUTH_SQLITE_MIGRATIONS};
 pub use documents::{DOCUMENTS_POSTGRES_MIGRATIONS, DOCUMENTS_SQLITE_MIGRATIONS};
