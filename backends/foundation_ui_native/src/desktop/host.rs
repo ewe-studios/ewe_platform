@@ -795,6 +795,7 @@ struct View {
     focus: gpui::FocusHandle,
 }
 
+#[derive(Clone, Copy)]
 enum AppearancePreference {
     System,
     Opposite,
@@ -1204,14 +1205,14 @@ impl Surface {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.reload_requested(&event, cx) {
+            return;
+        }
         if !self.allows_event(&event) {
             return;
         }
         if self.app_menu_bar.is_open() {
             self.app_menu_bar.close();
-        }
-        if self.reload_requested(&event, cx) {
-            return;
         }
         if self.pending || !self.is_mounted() {
             return;
@@ -3508,6 +3509,13 @@ fn apply_container_decorations(
             layout_input::SplitterAxis::Vertical => view.h(extent).flex_shrink_0(),
         };
     }
+    if let Some((x, y)) = node.classes().split_ascii_whitespace().find_map(|class| {
+        let rest = class.strip_prefix("shell-pos-")?;
+        let (x, y) = rest.split_once('-')?;
+        Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))
+    }) {
+        view = view.absolute().left(px(x)).top(px(y));
+    }
     view
 }
 
@@ -4138,15 +4146,6 @@ fn apply_stack_layout(
         view.relative().overflow_hidden()
     } else if super::keyboard::has_class(node, "popup-tip") {
         popup::arrow(view, node)
-    } else {
-        view
-    };
-    let view = if let Some((x, y)) = node.classes().split_ascii_whitespace().find_map(|class| {
-        let rest = class.strip_prefix("shell-pos-")?;
-        let (x, y) = rest.split_once('-')?;
-        Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))
-    }) {
-        view.absolute().left(px(x)).top(px(y))
     } else {
         view
     };

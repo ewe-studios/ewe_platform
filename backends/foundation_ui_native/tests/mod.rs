@@ -12,6 +12,12 @@ mod core_tests;
 mod desktop_checkbox_tests;
 #[cfg(all(
     feature = "desktop",
+    feature = "desktop-headless-tests",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_control_alignment_tests;
+#[cfg(all(
+    feature = "desktop",
     any(target_os = "macos", target_os = "linux", target_os = "windows")
 ))]
 mod desktop_native_picker_tests;
@@ -20,6 +26,12 @@ mod desktop_native_picker_tests;
     any(target_os = "macos", target_os = "linux", target_os = "windows")
 ))]
 mod desktop_settings_forms_tests;
+#[cfg(all(
+    feature = "desktop",
+    feature = "desktop-headless-tests",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_shell_motion_tests;
 #[cfg(all(
     feature = "desktop",
     any(target_os = "macos", target_os = "linux", target_os = "windows")

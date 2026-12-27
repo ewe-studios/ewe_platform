@@ -11,20 +11,22 @@ use foundation_ui_runtime::{
 
 use crate::{
     components::{
+        Button, Switch, TextInput, TextInputSize,
         collections::{Scrollbar, ScrollbarAxis},
-        diff::{Annotation, Choice, Document as DiffDocument, File, Hunk, Pair, Position, Side, Span},
+        diff::{
+            Annotation, Choice, Document as DiffDocument, File, Hunk, Pair, Position, Side, Span,
+        },
         menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
         messages::{Clipboard, DIFF_CURRENT_CLASS, SELECTABLE_DOCUMENT_CLASS},
         navigation::{Separator, SeparatorAxis},
         overlays::Popover,
         visuals::{DrawingCommand, DrawingMark, Icon},
-        Button, Switch, TextInput, TextInputSize,
     },
     shared::ui_base::SwitchState,
-    stories::explorer::document::{input_error, Document},
+    stories::explorer::document::{Document, input_error},
 };
 
-use super::{control, field_action, sample_actions, Samples, Site, Update};
+use super::{Samples, Site, Update, control, field_action, sample_actions};
 
 const SEARCH_ID: &str = "diff-search";
 const COPY_ID: &str = "diff-copy";
@@ -223,14 +225,31 @@ impl Gallery {
     }
 
     fn add_comment_at(&mut self, file: usize, side: Side, line: usize) {
+        let (anchor, end, text) = match self.doc.selection {
+            Some(span) if span.file == file && span.side == side => {
+                let first = span.anchor.min(span.end);
+                let last = span.anchor.max(span.end);
+                if (first..=last).contains(&line) {
+                    let label = if first == last {
+                        format!("New comment on line {last}.")
+                    } else {
+                        format!("New comment on lines {first}–{last}.")
+                    };
+                    (first, last, label)
+                } else {
+                    (line, line, format!("New comment on line {line}."))
+                }
+            }
+            _ => (line, line, format!("New comment on line {line}.")),
+        };
         self.doc.notes.push(Annotation {
             span: Span {
                 file,
                 side,
-                anchor: line,
-                end: line,
+                anchor,
+                end,
             },
-            text: format!("New comment on line {line}."),
+            text,
             resolved: false,
         });
     }
@@ -292,10 +311,11 @@ impl Gallery {
             self.switch_example(index);
             return Ok(());
         }
-        if let Some(rest) = command
-            .strip_prefix("toggle-file-")
-            .or_else(|| command.strip_prefix("file-").and_then(|s| s.strip_suffix("-toggle")))
-        {
+        if let Some(rest) = command.strip_prefix("toggle-file-").or_else(|| {
+            command
+                .strip_prefix("file-")
+                .and_then(|s| s.strip_suffix("-toggle"))
+        }) {
             let index = rest
                 .parse::<usize>()
                 .map_err(|_| input_error("Choose a valid file"))?;
@@ -410,11 +430,7 @@ impl Gallery {
         Ok(())
     }
 
-    fn apply_selection(
-        &mut self,
-        spec: &str,
-        extend: bool,
-    ) -> Result<(), ErrorTrace<ActionError>> {
+    fn apply_selection(&mut self, spec: &str, extend: bool) -> Result<(), ErrorTrace<ActionError>> {
         // Format: "{file}-{old|new}-{line}"
         let mut parts = spec.split('-');
         let file = parts
@@ -559,7 +575,9 @@ impl Gallery {
         )
         .with_utility_classes("editor-diff-options");
 
-        let popup = self.options_open.then(|| self.render_options_popup::<SERVER>());
+        let popup = self
+            .options_open
+            .then(|| self.render_options_popup::<SERVER>());
 
         foundation_ui_runtime::html! {
             <Stack id="diff-options-wrap" class="menu" spacing="0">
@@ -569,6 +587,7 @@ impl Gallery {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn render_options_popup<const SERVER: bool>(&self) -> Html {
         let r1 = self.submenu_row::<SERVER>(
             "sub-example",
@@ -577,7 +596,13 @@ impl Gallery {
             Example::ALL
                 .into_iter()
                 .enumerate()
-                .map(|(index, ex)| option_cmd::<SERVER>(&format!("ex-{index}"), ex.label(), Some(self.example == ex)))
+                .map(|(index, ex)| {
+                    option_cmd::<SERVER>(
+                        &format!("ex-{index}"),
+                        ex.label(),
+                        Some(self.example == ex),
+                    )
+                })
                 .collect(),
         );
         let r2 = self.submenu_row::<SERVER>(
@@ -585,8 +610,16 @@ impl Gallery {
             "Context",
             Submenu::Context,
             vec![
-                option_cmd::<SERVER>("ctx-three", "Three context lines", Some(self.doc.context == Some(3) && !self.doc.expanded)),
-                option_cmd::<SERVER>("ctx-all", "All supplied context", Some(self.doc.context.is_none())),
+                option_cmd::<SERVER>(
+                    "ctx-three",
+                    "Three context lines",
+                    Some(self.doc.context == Some(3) && !self.doc.expanded),
+                ),
+                option_cmd::<SERVER>(
+                    "ctx-all",
+                    "All supplied context",
+                    Some(self.doc.context.is_none()),
+                ),
                 MenuEntry::Separator,
                 option_cmd::<SERVER>("ctx-expand", "Expand all", None),
                 option_cmd::<SERVER>("ctx-collapse", "Collapse all", None),
@@ -597,9 +630,21 @@ impl Gallery {
             "Inline changes",
             Submenu::InlineChanges,
             vec![
-                option_cmd::<SERVER>("inline-words", "Words", Some(self.inline_mode == InlineMode::Words)),
-                option_cmd::<SERVER>("inline-chars", "Characters", Some(self.inline_mode == InlineMode::Characters)),
-                option_cmd::<SERVER>("inline-whole", "Whole lines", Some(self.inline_mode == InlineMode::WholeLines)),
+                option_cmd::<SERVER>(
+                    "inline-words",
+                    "Words",
+                    Some(self.inline_mode == InlineMode::Words),
+                ),
+                option_cmd::<SERVER>(
+                    "inline-chars",
+                    "Characters",
+                    Some(self.inline_mode == InlineMode::Characters),
+                ),
+                option_cmd::<SERVER>(
+                    "inline-whole",
+                    "Whole lines",
+                    Some(self.inline_mode == InlineMode::WholeLines),
+                ),
             ],
         );
         let r4 = self.submenu_row::<SERVER>(
@@ -607,10 +652,26 @@ impl Gallery {
             "Hunk separator",
             Submenu::HunkSeparator,
             vec![
-                option_cmd::<SERVER>("sep-header", "Hunk header", Some(self.separator == HunkSeparator::HunkHeader)),
-                option_cmd::<SERVER>("sep-count", "Hidden line count", Some(self.separator == HunkSeparator::HiddenLineCount)),
-                option_cmd::<SERVER>("sep-divider", "Divider", Some(self.separator == HunkSeparator::Divider)),
-                option_cmd::<SERVER>("sep-none", "None", Some(self.separator == HunkSeparator::None)),
+                option_cmd::<SERVER>(
+                    "sep-header",
+                    "Hunk header",
+                    Some(self.separator == HunkSeparator::HunkHeader),
+                ),
+                option_cmd::<SERVER>(
+                    "sep-count",
+                    "Hidden line count",
+                    Some(self.separator == HunkSeparator::HiddenLineCount),
+                ),
+                option_cmd::<SERVER>(
+                    "sep-divider",
+                    "Divider",
+                    Some(self.separator == HunkSeparator::Divider),
+                ),
+                option_cmd::<SERVER>(
+                    "sep-none",
+                    "None",
+                    Some(self.separator == HunkSeparator::None),
+                ),
             ],
         );
         let r5 = self.submenu_row::<SERVER>(
@@ -618,13 +679,33 @@ impl Gallery {
             "Change indicator",
             Submenu::ChangeIndicator,
             vec![
-                option_cmd::<SERVER>("ind-signs", "Signs", Some(self.indicator == ChangeIndicator::Signs)),
-                option_cmd::<SERVER>("ind-bars", "Bars", Some(self.indicator == ChangeIndicator::Bars)),
-                option_cmd::<SERVER>("ind-none", "None", Some(self.indicator == ChangeIndicator::None)),
+                option_cmd::<SERVER>(
+                    "ind-signs",
+                    "Signs",
+                    Some(self.indicator == ChangeIndicator::Signs),
+                ),
+                option_cmd::<SERVER>(
+                    "ind-bars",
+                    "Bars",
+                    Some(self.indicator == ChangeIndicator::Bars),
+                ),
+                option_cmd::<SERVER>(
+                    "ind-none",
+                    "None",
+                    Some(self.indicator == ChangeIndicator::None),
+                ),
             ],
         );
-        let s1 = switch_row::<SERVER>(SWITCH_TINT_ID, "Tint changed lines", self.tint_changed_lines);
-        let s2 = switch_row::<SERVER>(SWITCH_HOVER_ID, "Highlight hovered line", self.highlight_hovered_line);
+        let s1 = switch_row::<SERVER>(
+            SWITCH_TINT_ID,
+            "Tint changed lines",
+            self.tint_changed_lines,
+        );
+        let s2 = switch_row::<SERVER>(
+            SWITCH_HOVER_ID,
+            "Highlight hovered line",
+            self.highlight_hovered_line,
+        );
         let s3 = switch_row::<SERVER>(SWITCH_WRAP_ID, "Wrap long lines", self.wrap_long_lines);
         let rule = Separator::new("diff-options-rule", SeparatorAxis::Horizontal, false)
             .with_utility_classes("kit-menu-rule")
@@ -719,8 +800,10 @@ impl Gallery {
         let mut icon = Icon::new(format!("diff-file-{file_idx}-chevron"), "")
             .with_utility_classes("icon-tint kit-menu-ink")
             .render(arrow);
-        icon.attributes
-            .extend([("width".into(), "14".into()), ("height".into(), "14".into())]);
+        icon.attributes.extend([
+            ("width".into(), "14".into()),
+            ("height".into(), "14".into()),
+        ]);
         let toggle = sample_actions::button::<SERVER, Samples<SERVER>>(
             "Diff",
             &format!("file-{file_idx}-toggle"),
@@ -922,8 +1005,10 @@ impl Gallery {
             let mut icon = Icon::new(format!("{id}-all-icon"), "")
                 .with_utility_classes("icon-tint kit-menu-ink")
                 .render("/explorer-media/chevrons-up-down.svg");
-            icon.attributes
-                .extend([("width".into(), "14".into()), ("height".into(), "14".into())]);
+            icon.attributes.extend([
+                ("width".into(), "14".into()),
+                ("height".into(), "14".into()),
+            ]);
             actions.push(
                 sample_actions::button::<SERVER, Samples<SERVER>>(
                     "Diff",
@@ -978,13 +1063,14 @@ impl Gallery {
                 }
                 continue;
             }
-            out.extend(self.render_pair_row::<SERVER>(
-                file_idx, hunk_idx, row_idx, old_num, new_num, pair,
-            ));
+            out.extend(
+                self.render_pair_row::<SERVER>(file_idx, hunk_idx, row_idx, old_num, new_num, pair),
+            );
         }
         out
     }
 
+    #[allow(clippy::too_many_lines)]
     fn render_pair_row<const SERVER: bool>(
         &self,
         file_idx: usize,
@@ -996,7 +1082,11 @@ impl Gallery {
     ) -> Vec<Html> {
         let mut out = Vec::new();
         let (left, right, inline) = match pair {
-            Pair::Same(line) => (Some((None, line.as_str())), Some((None, line.as_str())), (None, None)),
+            Pair::Same(line) => (
+                Some((None, line.as_str())),
+                Some((None, line.as_str())),
+                (None, None),
+            ),
             Pair::Removed(line) => (Some((Some(Side::Old), line.as_str())), None, (None, None)),
             Pair::Added(line) => (None, Some((Some(Side::New), line.as_str())), (None, None)),
             Pair::Edit(old, new) => {
@@ -1034,7 +1124,14 @@ impl Gallery {
                 }
                 Pair::Removed(line) => {
                     out.push(self.render_single_row::<SERVER>(
-                        file_idx, hunk_idx, row_idx, old_num, None, Some(Side::Old), line, None,
+                        file_idx,
+                        hunk_idx,
+                        row_idx,
+                        old_num,
+                        None,
+                        Some(Side::Old),
+                        line,
+                        None,
                     ));
                     if let Some(line) = old_num {
                         out.extend(self.render_notes::<SERVER>(file_idx, Side::Old, line));
@@ -1042,7 +1139,14 @@ impl Gallery {
                 }
                 Pair::Added(line) => {
                     out.push(self.render_single_row::<SERVER>(
-                        file_idx, hunk_idx, row_idx, None, new_num, Some(Side::New), line, None,
+                        file_idx,
+                        hunk_idx,
+                        row_idx,
+                        None,
+                        new_num,
+                        Some(Side::New),
+                        line,
+                        None,
                     ));
                     if let Some(line) = new_num {
                         out.extend(self.render_notes::<SERVER>(file_idx, Side::New, line));
@@ -1050,13 +1154,27 @@ impl Gallery {
                 }
                 Pair::Edit(old, new) => {
                     out.push(self.render_single_row::<SERVER>(
-                        file_idx, hunk_idx, row_idx, old_num, None, Some(Side::Old), old, inline.0,
+                        file_idx,
+                        hunk_idx,
+                        row_idx,
+                        old_num,
+                        None,
+                        Some(Side::Old),
+                        old,
+                        inline.0,
                     ));
                     if let Some(line) = old_num {
                         out.extend(self.render_notes::<SERVER>(file_idx, Side::Old, line));
                     }
                     out.push(self.render_single_row::<SERVER>(
-                        file_idx, hunk_idx, row_idx, None, new_num, Some(Side::New), new, inline.1,
+                        file_idx,
+                        hunk_idx,
+                        row_idx,
+                        None,
+                        new_num,
+                        Some(Side::New),
+                        new,
+                        inline.1,
                     ));
                     if let Some(line) = new_num {
                         out.extend(self.render_notes::<SERVER>(file_idx, Side::New, line));
@@ -1137,13 +1255,10 @@ impl Gallery {
                 Choice::Both => "Accepted both changes",
                 Choice::Unresolved => unreachable!(),
             };
-            let undo = sample_actions::button::<SERVER, Samples<SERVER>>(
-                "Diff",
-                "conflict-undo",
-                "Undo",
-            )
-            .with_utility_classes("kit-menu-button toolbar-item-xsmall")
-            .render(true);
+            let undo =
+                sample_actions::button::<SERVER, Samples<SERVER>>("Diff", "conflict-undo", "Undo")
+                    .with_utility_classes("kit-menu-button toolbar-item-xsmall")
+                    .render(true);
             out.push(foundation_ui_runtime::html! {
                 <Stack id="diff-conflict-resolved-bar" class="color-fill-f5f5f5FF-262626FF" axis="horizontal" align="center" spacing="8" padding="6" width="100%">
                     <Text id="diff-conflict-status" class="kit-menu-muted kit-menu-small">{banner}</Text>
@@ -1156,7 +1271,11 @@ impl Gallery {
                 .iter()
                 .map(|(_, _, pair)| pair.resolved(self.doc.choice))
                 .collect();
-            let count = if self.doc.choice == Choice::Both { 2 } else { 1 };
+            let count = if self.doc.choice == Choice::Both {
+                2
+            } else {
+                1
+            };
             for pass in 0..count {
                 for block in &resolved_blocks {
                     if let Some(line) = block.get(pass) {
@@ -1205,6 +1324,7 @@ impl Gallery {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     #[expect(
         clippy::too_many_arguments,
         reason = "Row renderer maps file, hunk, line numbers, side, text, and inline emphasis"
@@ -1243,7 +1363,20 @@ impl Gallery {
         } else {
             "hover-group"
         };
-        let selected = self.is_selected(file_idx, side.unwrap_or(Side::New), active_line);
+        let selected = match side {
+            Some(side) => self.is_selected(file_idx, side, active_line),
+            None => {
+                old_num.is_some_and(|n| self.is_selected(file_idx, Side::Old, n))
+                    || new_num.is_some_and(|n| self.is_selected(file_idx, Side::New, n))
+            }
+        };
+        let at_selection_end = match side {
+            Some(side) => self.is_selection_end(file_idx, side, active_line),
+            None => {
+                old_num.is_some_and(|n| self.is_selection_end(file_idx, Side::Old, n))
+                    || new_num.is_some_and(|n| self.is_selection_end(file_idx, Side::New, n))
+            }
+        };
         let sel_bg = self.single_row_fill(side, is_warning, selected);
 
         let old_label = old_num.map_or_else(String::new, |n| n.to_string());
@@ -1272,8 +1405,20 @@ impl Gallery {
                 </Stack>
             };
         }
-        let old_node = Self::single_gutter::<SERVER>(file_idx, "old", old_num, side != Some(Side::New), &old_label);
-        let new_node = Self::single_gutter::<SERVER>(file_idx, "new", new_num, side != Some(Side::Old), &new_label);
+        let old_node = Self::single_gutter::<SERVER>(
+            file_idx,
+            "old",
+            old_num,
+            side != Some(Side::New),
+            &old_label,
+        );
+        let new_node = Self::single_gutter::<SERVER>(
+            file_idx,
+            "new",
+            new_num,
+            side != Some(Side::Old),
+            &new_label,
+        );
 
         let warning_slot = if is_warning {
             Self::render_warning_button::<SERVER>()
@@ -1288,8 +1433,14 @@ impl Gallery {
             }
         });
         let code = self.render_source_text(&code_id, &code_class, text, inline, side);
-        let add_comment = (active_line > 0)
-            .then(|| Self::render_hover_comment_button::<SERVER>(file_idx, target_side, active_line));
+        let add_comment = (active_line > 0).then(|| {
+            Self::render_hover_comment_button::<SERVER>(
+                file_idx,
+                target_side,
+                active_line,
+                at_selection_end,
+            )
+        });
         let row_id = format!("diff-row-{file_idx}-{hunk_idx}-{row_idx}-{target_side}");
         let row_class = format!("{sel_bg} {hover}");
         let mut row = foundation_ui_runtime::html! {
@@ -1299,10 +1450,10 @@ impl Gallery {
                 <Stack width="8"/>
                 {new_node}
                 {warning_slot}
+                {add_comment}
                 {ind}
                 {current_mark}
                 {code}
-                {add_comment}
             </Stack>
         };
         if !self.wrap_long_lines {
@@ -1385,27 +1536,31 @@ impl Gallery {
         let warning_btn = is_warning.then(Self::render_warning_button::<SERVER>);
         let old_ind = self.render_indicator(left.and_then(|(s, _)| s));
         let new_ind = self.render_indicator(right.and_then(|(s, _)| s));
-        let old_comment =
-            old_num.map(|line| Self::render_hover_comment_button::<SERVER>(file_idx, "old", line));
-        let new_comment =
-            new_num.map(|line| Self::render_hover_comment_button::<SERVER>(file_idx, "new", line));
+        let old_comment = old_num.map(|line| {
+            let at_end = self.is_selection_end(file_idx, Side::Old, line);
+            Self::render_hover_comment_button::<SERVER>(file_idx, "old", line, at_end)
+        });
+        let new_comment = new_num.map(|line| {
+            let at_end = self.is_selection_end(file_idx, Side::New, line);
+            Self::render_hover_comment_button::<SERVER>(file_idx, "new", line, at_end)
+        });
         let row_id = format!("diff-split-{file_idx}-{hunk_idx}-{row_idx}");
         let mut row = foundation_ui_runtime::html! {
             <Stack id={row_id} axis="horizontal" width="100%" spacing="1">
                 <Stack id={format!("diff-split-left-{file_idx}-{hunk_idx}-{row_idx}")} class={format!("example-notice-body {old_bg} {hover}")} axis="horizontal" align="center" spacing="4">
                     {old_gutter}
+                    {old_comment}
                     {old_ind}
                     {left_mark}
                     {left_node}
-                    {old_comment}
                 </Stack>
                 <Stack id={format!("diff-split-right-{file_idx}-{hunk_idx}-{row_idx}")} class={format!("example-notice-body {new_bg} {hover}")} axis="horizontal" align="center" spacing="4">
                     {new_gutter}
                     {warning_btn}
+                    {new_comment}
                     {new_ind}
                     {right_mark}
                     {right_node}
-                    {new_comment}
                 </Stack>
             </Stack>
         };
@@ -1434,11 +1589,7 @@ impl Gallery {
         }
     }
 
-    fn split_gutter<const SERVER: bool>(
-        file_idx: usize,
-        side: &str,
-        num: Option<usize>,
-    ) -> Html {
+    fn split_gutter<const SERVER: bool>(file_idx: usize, side: &str, num: Option<usize>) -> Html {
         if let Some(n) = num {
             let cmd = format!("select-{file_idx}-{side}-{n}");
             sample_actions::button::<SERVER, Samples<SERVER>>("Diff", &cmd, n.to_string())
@@ -1482,24 +1633,33 @@ impl Gallery {
         file_idx: usize,
         side: &str,
         line: usize,
+        always_visible: bool,
     ) -> Html {
         let mut icon = Icon::new(
             format!("diff-add-comment-{file_idx}-{side}-{line}-icon"),
             "",
         )
-        .with_utility_classes("icon-tint kit-menu-ink")
+        .with_utility_classes("icon-tint color-ink-fafafaFF-171717FF")
         .render("/explorer-media/plus.svg");
-        icon.attributes
-            .extend([("width".into(), "12".into()), ("height".into(), "12".into())]);
+        icon.attributes.extend([
+            ("width".into(), "11".into()),
+            ("height".into(), "11".into()),
+        ]);
         let button = sample_actions::button::<SERVER, Samples<SERVER>>(
             "Diff",
             &format!("add-comment-{file_idx}-{side}-{line}"),
             format!("Add comment on line {line}"),
         )
-        .with_utility_classes("co-action co-square button-inline-medium")
+        .with_utility_classes(
+            "co-action co-square button-inline-medium color-fill-171717FF-fafafaFF",
+        )
         .render_with_content(icon, true);
-        foundation_ui_runtime::html! {
-            <Stack class="hover-only">{button}</Stack>
+        if always_visible {
+            button
+        } else {
+            foundation_ui_runtime::html! {
+                <Stack class="hover-only">{button}</Stack>
+            }
         }
     }
 
@@ -1507,8 +1667,10 @@ impl Gallery {
         let mut icon = Icon::new("diff-warning-line-21-icon", "Possible overflow")
             .with_utility_classes("icon-tint kit-menu-ink")
             .render("/explorer-media/triangle-alert.svg");
-        icon.attributes
-            .extend([("width".into(), "14".into()), ("height".into(), "14".into())]);
+        icon.attributes.extend([
+            ("width".into(), "14".into()),
+            ("height".into(), "14".into()),
+        ]);
         sample_actions::button::<SERVER, Samples<SERVER>>(
             "Diff",
             "warning-line-21",
@@ -1617,7 +1779,12 @@ impl Gallery {
         }
     }
 
-    fn render_notes<const SERVER: bool>(&self, file_idx: usize, side: Side, line: usize) -> Vec<Html> {
+    fn render_notes<const SERVER: bool>(
+        &self,
+        file_idx: usize,
+        side: Side,
+        line: usize,
+    ) -> Vec<Html> {
         self.doc
             .notes
             .iter()
@@ -1679,13 +1846,10 @@ impl Gallery {
         )
         .with_utility_classes("kit-menu-button toolbar-item-xsmall")
         .render(true);
-        let select_all = sample_actions::button::<SERVER, Samples<SERVER>>(
-            "Diff",
-            "select-all",
-            "Select all",
-        )
-        .with_utility_classes("kit-menu-button toolbar-item-xsmall")
-        .render(true);
+        let select_all =
+            sample_actions::button::<SERVER, Samples<SERVER>>("Diff", "select-all", "Select all")
+                .with_utility_classes("kit-menu-button toolbar-item-xsmall")
+                .render(true);
         let selected = self.doc.selected_text().unwrap_or_default();
         let copy = Clipboard::new(COPY_ID, "Copy selected source", field_action::<SERVER>())
             .render(selected);
@@ -1703,11 +1867,8 @@ impl Gallery {
             foundation_i18n::text!(ctx, "Load an unchanged file"),
         );
         unchanged.attributes.push(("hidden".into(), "true".into()));
-        let mut reset = control::<SERVER>(
-            "Diff",
-            "reset",
-            foundation_i18n::text!(ctx, "Reset sample"),
-        );
+        let mut reset =
+            control::<SERVER>("Diff", "reset", foundation_i18n::text!(ctx, "Reset sample"));
         reset.attributes.push(("hidden".into(), "true".into()));
         foundation_ui_runtime::html! {
             <Stack id="diff-workflow-controls" hidden="true">
@@ -1731,13 +1892,17 @@ impl Gallery {
         let (first, last) = (span.anchor.min(span.end), span.anchor.max(span.end));
         span.file == file && span.side == side && (first..=last).contains(&line)
     }
+
+    fn is_selection_end(&self, file: usize, side: Side, line: usize) -> bool {
+        let Some(span) = self.doc.selection else {
+            return false;
+        };
+        let last = span.anchor.max(span.end);
+        span.file == file && span.side == side && last == line
+    }
 }
 
-pub(super) fn owns_field<T>(
-    document: &Document,
-    site: Site,
-    event: &Interaction<T>,
-) -> bool {
+pub(super) fn owns_field<T>(document: &Document, site: Site, event: &Interaction<T>) -> bool {
     [
         SEARCH_ID,
         COPY_ID,
@@ -1850,8 +2015,10 @@ fn arrow_icon(id: &str, up: bool) -> Html {
             commands,
         }])
         .expect("Arrow drawing uses valid unit coordinates");
-    icon.attributes
-        .extend([("width".into(), "14".into()), ("height".into(), "14".into())]);
+    icon.attributes.extend([
+        ("width".into(), "14".into()),
+        ("height".into(), "14".into()),
+    ]);
     icon
 }
 
@@ -1933,7 +2100,10 @@ fn pull_request_doc() -> DiffDocument {
                     Pair::same("impl Default for RetryPolicy {"),
                     Pair::same("    fn default() -> Self {"),
                     Pair::same("        Self {"),
-                    Pair::edit("            max_attempts: 3,", "            max_attempts: 5,"),
+                    Pair::edit(
+                        "            max_attempts: 3,",
+                        "            max_attempts: 5,",
+                    ),
                     Pair::same("            base_delay: Duration::from_millis(100),"),
                     Pair::same("        }"),
                     Pair::same("    }"),

@@ -106,6 +106,31 @@ fn apply_button_base(
             .border_1()
             .border_color(gpui::black())
     };
+    let is_inline_or_list_role = check.is_some()
+        || has_class(node, foundation_ui::components::fields::TIME_SEGMENT_CLASS)
+        || has_class(node, "external-link")
+        || has_class(node, "breadcrumb-route")
+        || has_class(node, "menu-item")
+        || has_class(node, "tree-item")
+        || has_class(node, "data-table-header")
+        || has_class(node, "data-table-row");
+    if !is_inline_or_list_role {
+        // Center button labels by default before utility classes apply explicit alignment overrides.
+        base = match style::keyword(
+            node,
+            &surface.utilities,
+            KnownProp::TextAlign,
+            viewport.dark,
+        ) {
+            Some(StyleKeyword::Left | StyleKeyword::Start) => {
+                base.flex().items_center().justify_start()
+            }
+            Some(StyleKeyword::Right | StyleKeyword::End) => {
+                base.flex().items_center().justify_end()
+            }
+            _ => base.flex().items_center().justify_center(),
+        };
+    }
     let is_menu_or_disclosure = has_class(node, "menu-trigger")
         || has_class(node, "disclosure-trigger")
         || has_class(node, "app-menu-trigger");

@@ -249,6 +249,7 @@ impl StackSampler for MacOsStackSampler {
         pid: u32,
         _config: &StackSampleConfig,
     ) -> Result<String, TelemetryError> {
+        let _ = pid;
         warn!("macOS stack sampler is unavailable on this platform");
         Err(TelemetryError::UnsupportedSampler {
             detail: "macOS /usr/bin/sample is only available on macOS".into(),

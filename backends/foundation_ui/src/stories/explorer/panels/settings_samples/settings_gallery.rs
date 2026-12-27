@@ -527,6 +527,18 @@ impl Gallery {
         }
     }
 
+    fn rail_sub_item<const SERVER: bool>(id: &str, label: &str, selected: bool) -> Html {
+        let label_text = label.to_owned();
+        let face = foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" class="kit-combo-face">
+                <Text>{label_text}</Text>
+            </Stack>
+        };
+        cmd_button::<SERVER>(id, label, Self::rail_classes(selected, true))
+            .with_selected(selected)
+            .render_with_content(face, true)
+    }
+
     fn nav_general_items<const SERVER: bool>(
         &self,
         displayed: PageKind,
@@ -605,19 +617,25 @@ impl Gallery {
                     ],
                 ),
             ];
+            let mut sub_items = Vec::new();
             for (id, label, group_items) in children {
                 if group_items.iter().any(|item| item.matches(needle)) {
                     let selected = displayed == PageKind::General && self.active_group == Some(id);
-                    items.push(
-                        cmd_button::<SERVER>(
-                            &format!("settings-nav-general-{id}"),
-                            label,
-                            Self::rail_classes(selected, true),
-                        )
-                        .with_selected(selected)
-                        .render(true),
-                    );
+                    sub_items.push(Self::rail_sub_item::<SERVER>(
+                        &format!("settings-nav-general-{id}"),
+                        label,
+                        selected,
+                    ));
                 }
+            }
+            if !sub_items.is_empty() {
+                items.push(foundation_ui_runtime::html! {
+                    <Stack class="settings-rail-submenu-wrap">
+                        <Stack class="settings-rail-submenu">
+                            {sub_items}
+                        </Stack>
+                    </Stack>
+                });
             }
         }
         items
@@ -684,15 +702,15 @@ impl Gallery {
         ];
         if self.has(FLAG_ABOUT_EXPANDED) || !needle.is_empty() {
             let links_selected = displayed == PageKind::About && self.active_group == Some("links");
-            items.push(
-                cmd_button::<SERVER>(
-                    "settings-nav-about-links",
-                    "Links",
-                    Self::rail_classes(links_selected, true),
-                )
-                .with_selected(links_selected)
-                .render(true),
-            );
+            let links_item =
+                Self::rail_sub_item::<SERVER>("settings-nav-about-links", "Links", links_selected);
+            items.push(foundation_ui_runtime::html! {
+                <Stack class="settings-rail-submenu-wrap">
+                    <Stack class="settings-rail-submenu">
+                        {links_item}
+                    </Stack>
+                </Stack>
+            });
         }
         items
     }
@@ -779,11 +797,20 @@ impl Gallery {
         needle: &str,
     ) -> Vec<Html> {
         let mut groups = Vec::new();
-        if let Some(group) = self.render_appearance_group::<SERVER>(document, needle) {
-            groups.push(group);
+        let active = if needle.is_empty() {
+            self.active_group
+        } else {
+            None
+        };
+        if matches!(active, None | Some("appearance")) {
+            if let Some(group) = self.render_appearance_group::<SERVER>(document, needle) {
+                groups.push(group);
+            }
         }
-        if let Some(group) = self.render_font_group::<SERVER>(needle) {
-            groups.push(group);
+        if matches!(active, None | Some("appearance" | "font")) {
+            if let Some(group) = self.render_font_group::<SERVER>(needle) {
+                groups.push(group);
+            }
         }
         if let Some(group) = self.render_other_group::<SERVER>(needle) {
             groups.push(group);
@@ -798,15 +825,16 @@ impl Gallery {
     ) -> Option<Html> {
         let action = change_action::<SERVER>();
         let dark_mode = matches!(document.appearance, Appearance::Inverted);
+        let locked = self.has(FLAG_LOCKED);
         let mut rows = Vec::new();
         if ItemId::DarkMode.matches(needle) {
             rows.push(Self::row(
                 "settings-row-dark-mode",
                 "Dark Mode",
                 "Switch between light and dark themes.",
-                Self::switch::<SERVER>("settings-dark-mode", "Dark Mode", dark_mode, true),
+                Self::switch::<SERVER>("settings-dark-mode", "Dark Mode", dark_mode, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::AutoSwitchTheme.matches(needle) {
@@ -824,9 +852,9 @@ impl Gallery {
                 "settings-row-auto-switch-theme",
                 "Auto Switch Theme",
                 "Automatically switch theme based on system settings.",
-                checkbox.render(state, true),
+                checkbox.render(state, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::Resettable.matches(needle) {
@@ -838,10 +866,10 @@ impl Gallery {
                     "settings-resettable",
                     "resettable",
                     self.has(FLAG_RESETTABLE),
-                    true,
+                    !locked,
                 ),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::GroupVariant.matches(needle) {
@@ -850,9 +878,9 @@ impl Gallery {
                 "settings-row-group-variant",
                 "Group Variant",
                 "Select the variant for setting groups.",
-                select.render(&self.group_variant, true),
+                select.render(&self.group_variant, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::GroupSize.matches(needle) {
@@ -861,9 +889,9 @@ impl Gallery {
                 "settings-row-group-size",
                 "Group Size",
                 "Select the size for the setting group.",
-                select.render(&self.group_size, true),
+                select.render(&self.group_size, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if rows.is_empty() {
@@ -883,7 +911,7 @@ impl Gallery {
                 "Select the font family for the story.",
                 select.render(&self.font_family, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::FontSize.matches(needle) {
@@ -900,7 +928,7 @@ impl Gallery {
                     !locked,
                 ),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::LineHeight.matches(needle) {
@@ -917,7 +945,7 @@ impl Gallery {
                     !locked,
                 ),
                 self.revealed == Some(RevealRow::LineHeight),
-                false,
+                locked,
             ));
         }
         if rows.is_empty() {
@@ -999,14 +1027,19 @@ impl Gallery {
             "button-demo-face",
             !locked,
         );
-        Self::row(
-            "settings-row-other-repository",
-            "",
-            "View source, report issues, and follow project updates.",
-            repo_btn,
-            false,
-            locked,
-        )
+        let row_classes = if locked {
+            "settings-row-stack kit-carousel-dim"
+        } else {
+            "settings-row-stack"
+        };
+        foundation_ui_runtime::html! {
+            <Stack id="settings-row-other-repository" axis="horizontal" align="center" spacing="12" class={row_classes}>
+                <Text id="settings-row-other-repository-label" class="settings-row-label settings-row-copy">
+                    {"View source, report issues, and follow project updates."}
+                </Text>
+                {repo_btn}
+            </Stack>
+        }
     }
 
     fn render_density_row<const SERVER: bool>(&self, locked: bool) -> Html {
@@ -1054,7 +1087,7 @@ impl Gallery {
             "A custom element field with reset support via `on_reset`.",
             controls,
             false,
-            false,
+            locked,
         )
     }
 
@@ -1066,6 +1099,11 @@ impl Gallery {
             input = input.with_action_state();
         }
         let field = input.render_enabled(self.cli_path.clone(), !locked);
+        let row_classes = if locked {
+            "co-wide kit-carousel-dim"
+        } else {
+            "co-wide"
+        };
         SettingsItem::new("settings-row-cli-path", "CLI Path")
             .with_title_id("settings-cli-path-label")
             .with_description(
@@ -1073,13 +1111,14 @@ impl Gallery {
             )
             .with_description_id("settings-cli-path-description")
             .with_vertical_layout()
-            .with_utility_classes("co-wide")
+            .with_utility_classes(row_classes)
             .with_title_classes("kit-combo-label")
             .with_description_classes("kit-combo-description")
             .render(field)
     }
 
     fn render_updates_groups<const SERVER: bool>(&self, needle: &str) -> Vec<Html> {
+        let locked = self.has(FLAG_LOCKED);
         let mut rows = Vec::new();
         if ItemId::EnableNotifications.matches(needle) {
             rows.push(Self::row(
@@ -1090,10 +1129,10 @@ impl Gallery {
                     "settings-enable-notifications",
                     "Enable Notifications",
                     self.has(FLAG_ENABLE_NOTIFICATIONS),
-                    true,
+                    !locked,
                 ),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::UpdatesAutoUpdate.matches(needle) {
@@ -1105,10 +1144,10 @@ impl Gallery {
                     "settings-updates-auto-update",
                     "Auto Update",
                     self.has(FLAG_UPDATES_AUTO_UPDATE),
-                    true,
+                    !locked,
                 ),
                 self.revealed == Some(RevealRow::AutoUpdate),
-                false,
+                locked,
             ));
         }
         if rows.is_empty() {
@@ -1120,7 +1159,7 @@ impl Gallery {
     fn render_about_groups<const SERVER: bool>(&self, needle: &str) -> Vec<Html> {
         let action = change_action::<SERVER>();
         let mut groups = Vec::new();
-        if needle.is_empty() {
+        if needle.is_empty() && self.active_group != Some("links") {
             let logo = icon_el(
                 "settings-about-logo",
                 "gallery-vertical-end",
@@ -1273,7 +1312,7 @@ impl Gallery {
             .render(None);
 
         let page_header = foundation_ui_runtime::html! {
-            <Stack id="settings-page-header" axis="horizontal" align="center" spacing="8" class="co-line">
+            <Stack id="settings-page-header" axis="horizontal" align="center" spacing="8" class="settings-page-header co-line">
                 {page_title}{help_btn}{legacy_slot}<Stack class="co-grow"/>{reset_btn}
             </Stack>
         };
@@ -1326,7 +1365,7 @@ fn select_match<const SERVER: bool, T>(
     for (base, rows, idx) in pairs {
         if name == "tap" && site.owns(document, &format!("{base}-trigger"), event) {
             let gallery = &mut document.panel_state.settings_samples.settings_gallery;
-            if idx == 2 && gallery.has(FLAG_LOCKED) {
+            if gallery.has(FLAG_LOCKED) {
                 return Some(Err(input_error("Unlock settings first")));
             }
             let was_open = match idx {
@@ -1349,7 +1388,7 @@ fn select_match<const SERVER: bool, T>(
             && site.owns(document, &format!("{base}-{input}"), event)
         {
             let gallery = &mut document.panel_state.settings_samples.settings_gallery;
-            if idx == 2 && gallery.has(FLAG_LOCKED) {
+            if gallery.has(FLAG_LOCKED) {
                 return Some(Err(input_error("Unlock settings first")));
             }
             let Some(&(key, _)) = rows.iter().find(|(key, _)| *key == input) else {
@@ -1479,6 +1518,15 @@ fn text_or_toggle_match<const SERVER: bool, T>(
         ("settings-updates-auto-update", FLAG_UPDATES_AUTO_UPDATE),
     ] {
         if name == "change" && site.owns(document, id, event) {
+            if flag != FLAG_LOCKED
+                && document
+                    .panel_state
+                    .settings_samples
+                    .settings_gallery
+                    .has(FLAG_LOCKED)
+            {
+                return Some(Err(input_error("Unlock settings first")));
+            }
             let Ok(checked) = input.parse::<bool>() else {
                 return Some(Err(input_error("Use a Boolean checked value")));
             };
@@ -1601,7 +1649,7 @@ fn apply_button<const SERVER: bool>(
         "reveal-line-height" => {
             gallery.page = PageKind::General;
             gallery.set(FLAG_GENERAL_EXPANDED, true);
-            gallery.active_group = None;
+            gallery.active_group = Some("font");
             gallery.query.clear();
             gallery.revealed = Some(RevealRow::LineHeight);
             gallery.focus_target = Some("settings-reveal-line-height");

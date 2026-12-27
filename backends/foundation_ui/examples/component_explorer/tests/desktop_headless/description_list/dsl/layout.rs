@@ -91,18 +91,18 @@ impl Summary {
     pub(super) fn reference_positions(&self) {
         let layout = &self.layout;
         near(layout.left, 338.);
-        near(layout.top, 216.);
+        near(layout.top, 264.);
         near(layout.width, 720.);
         near(layout.height, 382.);
         for (field, (left, top, height)) in layout.fields.iter().zip([
-            (339., 217., 31.),
-            (339., 252., 31.),
-            (339., 415., 31.),
-            (578., 415., 31.),
-            (818., 415., 31.),
-            (339., 472., 31.),
-            (818., 459., 31.),
-            (339., 520., 77.),
+            (339., 265., 34.),
+            (339., 300., 162.),
+            (339., 463., 34.),
+            (578., 463., 34.),
+            (818., 463., 34.),
+            (339., 507., 60.),
+            (818., 507., 60.),
+            (339., 568., 77.),
         ]) {
             let face = field.label.as_ref().expect("Show the label background");
             near(face.left, left);
@@ -111,13 +111,13 @@ impl Summary {
             near(face.height, height);
             near(field.top, top);
         }
-        near(layout.size_left, 936.);
-        near(layout.size_top, 168.);
+        near(layout.size_left, 934.);
+        near(layout.size_top, 216.);
         near(layout.size_height, 24.);
-        near(layout.options_left, 1040.);
-        near(layout.options_right, 1109.);
-        near(layout.options_bottom, 192.);
-        near(layout.separator_top, 450.);
+        near(layout.options_left, 1038.);
+        near(layout.options_right, 1107.);
+        near(layout.options_bottom, 240.);
+        near(layout.separator_top, 498.);
     }
     pub(super) fn grid(&self, bordered: bool, size: Size) {
         let layout = &self.layout;

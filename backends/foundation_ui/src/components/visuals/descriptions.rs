@@ -1,5 +1,5 @@
 //! Group rich values into rows without separating a term from its content.
-use super::{set_text, DescriptionList, Html, HtmlText, NonZeroUsize};
+use super::{DescriptionList, Html, HtmlText, NonZeroUsize, set_text};
 use alloc::{borrow::Cow, format, vec, vec::Vec};
 
 /// A named pair with rich content or a blank divider between groups.
@@ -120,7 +120,7 @@ impl DescriptionList {
             vec![
                 ("id".into(), name.into()),
                 ("axis".into(), axis.into()),
-                ("align".into(), "start".into()),
+                ("align".into(), "stretch".into()),
                 ("class".into(), "description-cell".into()),
                 ("width".into(), width.into()),
             ],
@@ -179,7 +179,7 @@ impl DescriptionList {
             "Stack",
             vec![
                 ("axis".into(), "horizontal".into()),
-                ("align".into(), "center".into()),
+                ("align".into(), "stretch".into()),
                 ("class".into(), class.into()),
             ],
             false,

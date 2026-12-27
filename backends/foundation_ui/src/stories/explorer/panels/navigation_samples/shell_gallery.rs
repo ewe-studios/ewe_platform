@@ -980,7 +980,7 @@ fn render_board_header(kind: BoardKind, paused: bool, action: &str, attach_state
         vec![
             text_node(
                 format!("{prefix}-heading"),
-                "kit-alert-section-title",
+                "kit-alert-section-title kit-shell-section-title",
                 kind.heading(),
             ),
             stack(
@@ -1028,12 +1028,12 @@ fn render_board_top_and_headers(
                 vec![
                     text_node(
                         format!("{prefix}-watched-count"),
-                        "kit-shell-board-meta",
+                        "kit-shell-board-meta kit-shell-board-meta-primary tabular-nums",
                         format!("{watched_count} / 10 watched"),
                     ),
                     text_node(
                         format!("{prefix}-tick"),
-                        "kit-shell-board-meta",
+                        "kit-shell-board-meta tabular-nums",
                         format!("tick {tick}"),
                     ),
                 ],
@@ -1116,17 +1116,21 @@ fn render_quote_row(
             ),
             text_node(
                 format!("{prefix}-row-{idx}-last"),
-                format!("kit-shell-cell-num kit-shell-w-last kit-shell-right {dir_class}"),
+                format!(
+                    "kit-shell-cell-num kit-shell-w-last kit-shell-right tabular-nums {dir_class}"
+                ),
                 quote.formatted_price(),
             ),
             text_node(
                 format!("{prefix}-row-{idx}-change"),
-                format!("kit-shell-cell-num kit-shell-w-change kit-shell-right {dir_class}"),
+                format!(
+                    "kit-shell-cell-num kit-shell-w-change kit-shell-right tabular-nums {dir_class}"
+                ),
                 quote.formatted_change(),
             ),
             text_node(
                 format!("{prefix}-row-{idx}-volume"),
-                "kit-shell-cell-vol kit-shell-w-volume kit-shell-right",
+                "kit-shell-cell-vol kit-shell-w-volume kit-shell-right tabular-nums",
                 quote.formatted_volume(),
             ),
             stack(
@@ -1332,12 +1336,12 @@ fn render_frequency_section(market: &ShellMarket, action: &str, attach_state: bo
                 vec![
                     text_node(
                         "shell-freq-heading",
-                        "kit-alert-section-title",
+                        "kit-alert-section-title kit-shell-section-title",
                         "Render frequency",
                     ),
                     text_node(
                         "shell-freq-description",
-                        "kit-alert-caption",
+                        "kit-alert-caption kit-shell-section-desc",
                         "A script render and a GPUI frame are not the same event. Change the feed and watch the two counters come apart.",
                     ),
                 ],
@@ -1346,23 +1350,47 @@ fn render_frequency_section(market: &ShellMarket, action: &str, attach_state: bo
         ],
     );
     let metrics_row = render_frequency_metrics(market);
-    let note = if market.feed == ShellFeed::Off {
-        "No feed: hovering the script panel draws frames and runs no script.".to_owned()
+    let shape_line = if market.rebuild_count == 0 {
+        "No rebuild has had a previous description to compare with yet.".to_owned()
     } else {
         format!(
-            "Slowest single script render this run: 0.42 ms\nShape repeated on {} of {} rebuilds (100%): the values moved and the structure did not.\nThe script reads the prices, so every tick invalidates its snapshot: script renders track the feed, not the frame rate.",
+            "Shape repeated on {} of {} rebuilds (100%): the values moved and the structure did not.",
             market.rebuild_count, market.rebuild_count
         )
     };
-    let card = stack(
-        "shell-freq-card",
-        "kit-shell-card",
-        None,
-        vec![
-            metrics_row,
-            text_node("shell-freq-note", "kit-shell-freq-note", note),
-        ],
-    );
+    let note = match market.feed {
+        ShellFeed::Off => {
+            "No feed: hovering the script panel draws frames and runs no script.".to_owned()
+        }
+        ShellFeed::Quotes50ms | ShellFeed::Quotes16ms => format!(
+            "Slowest single script render this run: 0.42 ms\n{shape_line}\nThe script reads the prices, so every tick invalidates its snapshot: script renders track the feed, not the frame rate."
+        ),
+        ShellFeed::Repaint16ms => format!(
+            "Slowest single script render this run: 0.42 ms\n{shape_line}\nNothing the script reads changed, so every tick repaints the snapshot it already published: frames climb, script renders stay at zero."
+        ),
+    };
+    let mut card_children = vec![metrics_row];
+    if market.rust_paused || market.js_paused {
+        let pause_text = match (market.rust_paused, market.js_paused) {
+            (true, true) => {
+                "Both halves are paused. The feed still runs, so the counters show what the window costs when neither board is following it."
+            }
+            (true, false) => {
+                "The Rust half is paused: it is drawing a copy of what it last read, because its render has no snapshot of its own to hold."
+            }
+            (false, true) => {
+                "The script half is paused: nobody is telling it its description went stale, so it keeps drawing the one it already published — and the script render count is zero while the board next to it moves."
+            }
+            (false, false) => "",
+        };
+        card_children.push(text_node(
+            "shell-freq-pause-note",
+            "kit-shell-freq-note",
+            pause_text,
+        ));
+    }
+    card_children.push(text_node("shell-freq-note", "kit-shell-freq-note", note));
+    let card = stack("shell-freq-card", "kit-shell-card", None, card_children);
     Shell::section(
         "shell-freq-section",
         "kit-shell-section",
@@ -1372,6 +1400,16 @@ fn render_frequency_section(market: &ShellMarket, action: &str, attach_state: bo
 }
 
 fn render_frequency_metrics(market: &ShellMarket) -> Html {
+    let script_detail = if market.script_renders_rate == 0 {
+        "0.00 ms describing · 0.00 ms in host calls"
+    } else {
+        "0.04 ms describing · 0.01 ms in host calls"
+    };
+    let frames_detail = if market.frames_drawn_rate == 0 {
+        "0.00 ms each"
+    } else {
+        "0.46 ms each"
+    };
     stack(
         "shell-freq-metrics",
         "kit-shell-freq-metrics",
@@ -1389,13 +1427,13 @@ fn render_frequency_metrics(market: &ShellMarket) -> Html {
                     ),
                     text_node(
                         "shell-metric-script-rate",
-                        "kit-shell-metric-value",
+                        "kit-shell-metric-value tabular-nums",
                         format!("{}/s", market.script_renders_rate),
                     ),
                     text_node(
                         "shell-metric-script-detail",
                         "kit-shell-metric-sub",
-                        "0.04 ms describing · 0.01 ms in host calls",
+                        script_detail,
                     ),
                 ],
             ),
@@ -1411,13 +1449,13 @@ fn render_frequency_metrics(market: &ShellMarket) -> Html {
                     ),
                     text_node(
                         "shell-metric-frames-rate",
-                        "kit-shell-metric-value",
+                        "kit-shell-metric-value tabular-nums",
                         format!("{}/s", market.frames_drawn_rate),
                     ),
                     text_node(
                         "shell-metric-frames-detail",
                         "kit-shell-metric-sub",
-                        "0.46 ms each",
+                        frames_detail,
                     ),
                 ],
             ),
@@ -1516,7 +1554,7 @@ fn render_motion_controls(motion: &ShellMotionState, action: &str, attach_state:
     )
 }
 
-fn render_motion_stage(motion: &ShellMotionState) -> Html {
+fn render_motion_card(motion: &ShellMotionState) -> Html {
     let spring_selected = motion.mode == ShellMotionMode::Spring;
     let card_class = format!(
         "shell-motion-card kit-shell-motion-card {} {} shell-motion-gen-{}",
@@ -1532,7 +1570,7 @@ fn render_motion_stage(motion: &ShellMotionState) -> Html {
         },
         motion.generation
     );
-    let motion_card = stack(
+    stack(
         "shell-motion-card",
         card_class,
         None,
@@ -1544,6 +1582,12 @@ fn render_motion_stage(motion: &ShellMotionState) -> Html {
                 vec![
                     text_node("shell-motion-card-sym", "kit-shell-motion-sym", "AAPL"),
                     stack(
+                        "shell-motion-card-spacer",
+                        "kit-shell-motion-spacer",
+                        None,
+                        Vec::new(),
+                    ),
+                    stack(
                         "shell-motion-card-dot",
                         "kit-shell-motion-accent-dot",
                         None,
@@ -1552,14 +1596,29 @@ fn render_motion_stage(motion: &ShellMotionState) -> Html {
                     text_node("shell-motion-card-live", "kit-shell-motion-live", "Live"),
                 ],
             ),
-            text_node(
-                "shell-motion-card-price",
-                "kit-shell-motion-price",
-                "$228.26",
+            stack(
+                "shell-motion-card-bottom",
+                "kit-shell-motion-card-bottom",
+                Some("horizontal"),
+                vec![
+                    text_node(
+                        "shell-motion-card-price",
+                        "kit-shell-motion-price tabular-nums",
+                        "$228.26",
+                    ),
+                    text_node(
+                        "shell-motion-card-pct",
+                        "kit-shell-motion-pct tabular-nums",
+                        "+1.84%",
+                    ),
+                ],
             ),
-            text_node("shell-motion-card-pct", "kit-shell-motion-pct", "+1.84%"),
         ],
-    );
+    )
+}
+
+fn render_motion_stage(motion: &ShellMotionState) -> Html {
+    let motion_card = render_motion_card(motion);
     stack(
         "shell-motion-stage",
         "shell-motion-stage kit-shell-motion-stage",
@@ -1583,7 +1642,7 @@ fn render_motion_stage(motion: &ShellMotionState) -> Html {
             ),
             stack(
                 "shell-motion-dot-open",
-                "kit-shell-stage-dot shell-pos-20-84",
+                "kit-shell-stage-dot kit-shell-stage-dot-open shell-pos-20-84",
                 None,
                 Vec::new(),
             ),
@@ -1611,7 +1670,7 @@ fn render_motion_section(motion: &ShellMotionState, action: &str, attach_state: 
         vec![
             text_node(
                 "shell-motion-heading",
-                "kit-alert-section-title",
+                "kit-alert-section-title kit-shell-section-title",
                 "Native motion · gpui-shell",
             ),
             action_button(
@@ -1626,7 +1685,7 @@ fn render_motion_section(motion: &ShellMotionState, action: &str, attach_state: 
     );
     let desc = text_node(
         "shell-motion-description",
-        "kit-alert-caption",
+        "kit-alert-caption kit-shell-section-desc",
         "A separate ScriptView with pixel targets. Clicking a control retargets transition or spring tracks; GPUI owns every in-between frame.",
     );
     let controls = render_motion_controls(motion, action, attach_state);
@@ -1702,12 +1761,12 @@ fn render_boundary_section() -> Html {
         vec![
             text_node(
                 "shell-boundary-heading",
-                "kit-alert-section-title",
+                "kit-alert-section-title kit-shell-section-title",
                 "Where the boundary is",
             ),
             text_node(
                 "shell-boundary-description",
-                "kit-alert-caption",
+                "kit-alert-caption kit-shell-section-desc",
                 "The script holds no host object. Market data crosses the one native module this story registered; appearance comes from gpui-shell's call-scoped context.",
             ),
             card,

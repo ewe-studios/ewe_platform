@@ -82,6 +82,19 @@ impl HeadlessDesktop {
         self.pointer_release(position);
     }
 
+    /// Select the line under the pointer through the window event dispatcher.
+    pub fn pointer_triple_click(&mut self, position: gpui::Point<Pixels>) {
+        self.pointer_double_click(position);
+        self.0.simulate_event(gpui::MouseDownEvent {
+            position,
+            button: gpui::MouseButton::Left,
+            modifiers: gpui::Modifiers::default(),
+            click_count: 3,
+            first_mouse: false,
+        });
+        self.pointer_release(position);
+    }
+
     /// Locate a document byte in the last layout. Folded lines have no text position.
     #[must_use]
     pub fn editor_position(&self, name: &str, offset: usize) -> Option<gpui::Point<Pixels>> {

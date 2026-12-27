@@ -4,21 +4,19 @@ use std::collections::BTreeSet;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use foundation_ui_runtime::{
-    action::ActionError,
-    view::template_types::Html,
-};
+use foundation_ui_runtime::{action::ActionError, view::template_types::Html};
 
-use super::{b, button, gesture_action, sample_actions, Navigation};
+use super::{Navigation, b, button, gesture_action, sample_actions};
 use crate::{
     components::{
+        Button, Switch, SwitchColor, SwitchSize, Tab, TextInput,
         menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
         navigation::{
             Breadcrumb, BreadcrumbItem, NavigationTab, Separator, SeparatorAxis, Sidebar,
-            SidebarEntry, SidebarGroup, SidebarMode,
+            SidebarEntry, SidebarGroup, SidebarMode, SidebarSide,
         },
+        overlays::{Tooltip, TooltipPlacement},
         visuals::{Badge, BadgeColor, BadgeContent, DrawingCommand, DrawingMark, Icon},
-        Button, Switch, SwitchColor, SwitchSize, Tab, TextInput,
     },
     shared::ui_base::SwitchState,
     stories::explorer::document::input_error,
@@ -265,11 +263,7 @@ impl SidebarState {
     }
 }
 
-pub(super) fn render<const SERVER: bool>(
-    state: &SidebarState,
-    ctx: &Ctx,
-    detail: bool,
-) -> Html {
+pub(super) fn render<const SERVER: bool>(state: &SidebarState, ctx: &Ctx, detail: bool) -> Html {
     let sidebar = Sidebar::new(
         "sidebar-sample",
         state.mode,
@@ -291,28 +285,40 @@ pub(super) fn render<const SERVER: bool>(
             header,
             footer,
         );
-        style_sidebar_routes(&mut rail, state.collapsed && state.mode == SidebarMode::Compact);
+        style_sidebar_routes(
+            &mut rail,
+            state.collapsed && state.mode == SidebarMode::Compact,
+        );
         let path = sidebar_path::<SERVER>(state, detail);
         return foundation_ui_runtime::html! { <Stack spacing="8">{path}{rail}</Stack> };
     }
 
-    let mut rail = sidebar.render_grouped(
+    let side = if state.right {
+        SidebarSide::Right
+    } else {
+        SidebarSide::Left
+    };
+    let detail_sidebar = sidebar
+        .with_side(side)
+        .with_external_toggle()
+        .with_body_classes("kit-sidebar-body")
+        .with_compact_header(sidebar_company_compact())
+        .with_compact_footer(sidebar_footer_compact())
+        .with_compact_tooltips();
+    let mut rail = detail_sidebar.render_grouped(
         state.collapsed,
         &sample_actions::value("Sidebar", &state.route),
         &entries,
         header,
         footer,
     );
-    // Move the sidebar toggle out into the content top bar to match Kit's header layout.
-    if state.mode != SidebarMode::Fixed && !rail.children.is_empty() {
-        rail.children.remove(0);
-    }
     let compact = state.collapsed && state.mode == SidebarMode::Compact;
     style_sidebar_routes(&mut rail, compact);
-    let rail_class = if state.right {
-        "kit-sidebar-rail kit-sidebar-rail-right"
-    } else {
-        "kit-sidebar-rail kit-sidebar-rail-left"
+    let rail_class = match (state.right, compact) {
+        (true, true) => "kit-sidebar-rail kit-sidebar-rail-right kit-sidebar-rail-compact",
+        (true, false) => "kit-sidebar-rail kit-sidebar-rail-right",
+        (false, true) => "kit-sidebar-rail kit-sidebar-rail-left kit-sidebar-rail-compact",
+        (false, false) => "kit-sidebar-rail kit-sidebar-rail-left",
     };
     sample_actions::add_classes(&mut rail, rail_class);
     let rail_wrap = if state.collapsed && state.mode == SidebarMode::Offcanvas {
@@ -344,7 +350,12 @@ fn build_entries<const SERVER: bool>(state: &SidebarState, detail: bool) -> Vec<
         let research = SidebarGroup::new(
             "sidebar-project",
             "Research project",
-            vec![sidebar_route::<SERVER>("notes", "Research notes", None, false)],
+            vec![sidebar_route::<SERVER>(
+                "notes",
+                "Research notes",
+                None,
+                false,
+            )],
         );
         let mut entries = vec![
             sidebar_route::<SERVER>("home", "Home", None, false),
@@ -403,11 +414,15 @@ fn build_entries<const SERVER: bool>(state: &SidebarState, detail: bool) -> Vec<
     let plus_btn = button::<SERVER>("Sidebar", "new-project", "New project")
         .with_utility_classes("kit-sidebar-icon-btn selected-face")
         .render_with_content(plus_icon, true);
+    let plus_tip = Tooltip::new("sidebar-new-project-tooltip", "New Project")
+        .with_desktop_trigger()
+        .with_placement(TooltipPlacement::TopCenter)
+        .render(Some(plus_btn));
     let projects_header = foundation_ui_runtime::html! {
         <Stack class="kit-sidebar-group-head" axis="horizontal" align="center" spacing="4">
             <Text class="kit-sidebar-group-label">Projects</Text>
             <Stack class="kit-sidebar-grow"/>
-            {plus_btn}
+            {plus_tip}
         </Stack>
     };
     let projects_group = SidebarGroup::new("sidebar-projects", "Projects", project_entries)
@@ -468,7 +483,11 @@ fn render_main<const SERVER: bool>(state: &SidebarState, ctx: &Ctx) -> Html {
         }
     };
 
-    let route_title = state.title(&state.route).unwrap_or("Playground").to_owned();
+    let route_title = SidebarState::branch(&state.route)
+        .map(|branch| branch.title)
+        .or_else(|| state.title(&state.route))
+        .unwrap_or("Playground")
+        .to_owned();
     let options_menu = render_options_menu::<SERVER>(state);
     let header_row = foundation_ui_runtime::html! {
         <Stack class="kit-sidebar-header-row" axis="horizontal" align="start" spacing="16">
@@ -669,6 +688,15 @@ fn sidebar_company<const SERVER: bool>(state: &SidebarState) -> Html {
     }
 }
 
+fn sidebar_company_compact() -> Html {
+    let brand_icon = gallery_vertical_end_compact_icon("sidebar-brand-compact-icon");
+    foundation_ui_runtime::html! {
+        <Stack id="sidebar-header-compact" class="kit-sidebar-compact-header" align="center">
+            {brand_icon}
+        </Stack>
+    }
+}
+
 fn sidebar_footer<const SERVER: bool>(state: &SidebarState) -> Html {
     let prompt = state.draft.as_ref().map(|draft| {
         let input = TextInput::new("sidebar-project-name", "Project name")
@@ -714,6 +742,20 @@ fn sidebar_footer<const SERVER: bool>(state: &SidebarState) -> Html {
                 <Stack class="kit-sidebar-grow"/>
                 {chevrons}
             </Stack>
+        </Stack>
+    }
+}
+
+fn sidebar_footer_compact() -> Html {
+    let user_icon = Button::icon_asset(
+        "sidebar-user-compact-icon",
+        "/explorer-media/circle-user.svg",
+        16,
+        "icon-tint kit-sidebar-icon",
+    );
+    foundation_ui_runtime::html! {
+        <Stack id="sidebar-footer-compact" class="kit-sidebar-compact-footer" align="center">
+            {user_icon}
         </Stack>
     }
 }
@@ -780,9 +822,9 @@ fn context_route<const SERVER: bool>(
     let base_cls = if sub_item {
         "kit-sidebar-sub-btn context-trigger selected-face"
     } else {
-        "kit-sidebar-row-btn context-trigger selected-face"
+        "kit-sidebar-row-btn-in-branch context-trigger selected-face"
     };
-    let classes = if selected {
+    let classes = if selected && sub_item {
         format!("{base_cls} kit-sidebar-row-active")
     } else {
         base_cls.to_owned()
@@ -839,11 +881,14 @@ fn sidebar_branch<const SERVER: bool>(state: &SidebarState, branch: &Branch) -> 
         let badge = Badge::new("sidebar-design-badge", "Notifications")
             .with_color(BadgeColor::Red)
             .render(bell, BadgeContent::Dot);
+        let badge_wrap = foundation_ui_runtime::html! {
+            <Stack class="kit-sidebar-badge-wrap" align="center">{badge}</Stack>
+        };
         return sidebar_route_with_suffix::<SERVER>(
             key,
             branch.title,
             icon_asset,
-            Some(badge),
+            Some(badge_wrap),
             state.route == key,
         );
     }
@@ -882,21 +927,16 @@ fn sidebar_branch<const SERVER: bool>(state: &SidebarState, branch: &Branch) -> 
                 .render(bell, BadgeContent::Dot)
         });
         let face = foundation_ui_runtime::html! {
-            <Stack class="kit-sidebar-row-face" axis="horizontal" align="center" spacing="8">
+            <Stack class="kit-sidebar-row-face" axis="horizontal" align="center" spacing="6">
                 {icon}
                 <Text class="kit-sidebar-row-label">{branch.title}</Text>
                 <Stack class="kit-sidebar-grow"/>
                 {trailing_badge}
             </Stack>
         };
-        let classes = if selected_parent {
-            "kit-sidebar-row-btn kit-sidebar-row-active selected-face"
-        } else {
-            "kit-sidebar-row-btn selected-face"
-        };
         button::<SERVER>("Sidebar", key, branch.title)
             .with_selected(selected_parent)
-            .with_utility_classes(classes)
+            .with_utility_classes("kit-sidebar-row-btn-in-branch selected-face")
             .render_with_content(face, true)
     };
 
@@ -921,8 +961,13 @@ fn sidebar_branch<const SERVER: bool>(state: &SidebarState, branch: &Branch) -> 
         .with_selected(open)
         .render_with_content(caret_icon, true);
 
+    let branch_row_class = if selected_parent {
+        "kit-sidebar-branch-row kit-sidebar-branch-row-active"
+    } else {
+        "kit-sidebar-branch-row"
+    };
     let parent_row = foundation_ui_runtime::html! {
-        <Stack class="kit-sidebar-branch-row" axis="horizontal" align="center" spacing="2">
+        <Stack class={branch_row_class} axis="horizontal" align="center" spacing="2">
             {parent}
             {caret}
         </Stack>
@@ -932,14 +977,7 @@ fn sidebar_branch<const SERVER: bool>(state: &SidebarState, branch: &Branch) -> 
     if open {
         for (index, &(child, title)) in branch.children.iter().enumerate() {
             if !compact && index == 0 && key != "design" {
-                let first = context_route::<SERVER>(
-                    state,
-                    child,
-                    title,
-                    None,
-                    false,
-                    true,
-                );
+                let first = context_route::<SERVER>(state, child, title, None, true, true);
                 let (name, label) = match key {
                     "playground" => ("sidebar-notifications", "Notifications"),
                     "models" => ("sidebar-models-notifications", "Model notifications"),
@@ -969,16 +1007,21 @@ fn sidebar_branch<const SERVER: bool>(state: &SidebarState, branch: &Branch) -> 
                     </Stack>
                 });
             } else {
-                entries.push(sidebar_subroute::<SERVER>(child, title, state.route == child));
+                entries.push(sidebar_subroute::<SERVER>(
+                    child,
+                    title,
+                    state.route == child,
+                ));
             }
         }
     }
 
-    let header = foundation_ui_runtime::html! {
-        <Stack spacing="2">{parent_row}{first_row}</Stack>
-    };
-    let group = SidebarGroup::new(format!("sidebar-group-{key}"), branch.title, entries)
-        .with_header(header);
+    let mut group = SidebarGroup::new(format!("sidebar-group-{key}"), branch.title, entries)
+        .with_header(parent_row)
+        .with_entries_classes("kit-sidebar-submenu");
+    if let Some(leading) = first_row {
+        group = group.with_entries_leading(leading);
+    }
     let group = if let Some(item) = state
         .context
         .filter(|item| *item == key || branch.children[0].0 == *item)
@@ -1001,17 +1044,16 @@ fn sidebar_branch<const SERVER: bool>(state: &SidebarState, branch: &Branch) -> 
     SidebarEntry::Group(group)
 }
 
-fn route_tab<const SERVER: bool>(key: &str, label: impl Into<foundation_ui_runtime::view::template_types::HtmlText>) -> Tab {
+fn route_tab<const SERVER: bool>(
+    key: &str,
+    label: impl Into<foundation_ui_runtime::view::template_types::HtmlText>,
+) -> Tab {
     let tab = Tab::new(
         sample_actions::name("Sidebar", key),
         label,
         sample_actions::action::<SERVER, Navigation>(),
     );
-    if SERVER {
-        tab.with_action_state()
-    } else {
-        tab
-    }
+    if SERVER { tab.with_action_state() } else { tab }
 }
 
 fn sales_route<const SERVER: bool>(_state: &SidebarState) -> SidebarEntry {
@@ -1023,7 +1065,7 @@ fn sales_route<const SERVER: bool>(_state: &SidebarState) -> SidebarEntry {
         "icon-tint kit-sidebar-muted-icon",
     );
     let face = foundation_ui_runtime::html! {
-        <Stack class="kit-sidebar-row-face" axis="horizontal" align="center" spacing="8">
+        <Stack class="kit-sidebar-row-face" axis="horizontal" align="center" spacing="6">
             {icon}
             <Text class="kit-sidebar-row-label">Sales and Marketing</Text>
             <Stack class="kit-sidebar-grow"/>
@@ -1068,7 +1110,7 @@ fn sidebar_route_with_suffix<const SERVER: bool>(
             "kit-sidebar-row-disabled"
         };
         let face = foundation_ui_runtime::html! {
-            <Stack class="kit-sidebar-row-face" axis="horizontal" align="center" spacing="8">
+            <Stack class="kit-sidebar-row-face" axis="horizontal" align="center" spacing="6">
                 {icon}
                 <Text class={label_class}>{label}</Text>
                 <Stack class="kit-sidebar-grow"/>
@@ -1148,11 +1190,20 @@ fn style_sidebar_routes(node: &mut Html, compact: bool) {
 }
 
 fn gallery_vertical_end_icon(id: &str) -> Html {
+    gallery_vertical_end_colored(id, 0xFFFF_FFFF)
+}
+
+fn gallery_vertical_end_compact_icon(id: &str) -> Html {
+    gallery_vertical_end_colored(id, 0x7171_7AFF)
+}
+
+fn gallery_vertical_end_colored(id: &str, color: u32) -> Html {
     use DrawingCommand::{Line as L, Move as M};
     Icon::new(id.to_owned(), "")
+        .with_size(16)
         .render_inline(vec![DrawingMark {
             name: "gallery-vertical-end".to_owned(),
-            color: 0xFFFF_FFFF,
+            color,
             stroke_width: 0.085,
             commands: vec![
                 M([0.28, 0.14]),
@@ -1172,9 +1223,10 @@ fn gallery_vertical_end_icon(id: &str) -> Html {
 fn chart_pie_icon(id: &str) -> Html {
     use DrawingCommand::{Line as L, Move as M};
     Icon::new(id.to_owned(), "")
+        .with_size(15)
         .render_inline(vec![DrawingMark {
             name: "chart-pie".to_owned(),
-            color: 0x5252_5BFF,
+            color: 0x7171_7AFF,
             stroke_width: 0.075,
             commands: vec![
                 M([0.5, 0.14]),

@@ -10,20 +10,19 @@ use foundation_ui_runtime::{
     view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
-use super::{Site, Update, month_label, sample_actions, weekday_labels};
+use super::{Site, Update, month_label, sample_actions};
 use crate::{
     components::{
         Button, Checkbox, CheckboxSize, Form, FormField, FormLabelPlacement, InputGroup, Switch,
         SwitchSize, TextInput, TextInputSize, Textarea,
         fields::{
-            Calendar, CalendarDate, CalendarMonth, CalendarMonthSection, CalendarMonthStyle,
-            ColorPickerPanelConfig, ColorPickerSize, ColorPickerTab, ColorSelect,
-            ColorSelectOptions, RgbColor,
+            CalendarDate, CalendarMonth, ColorPickerPanelConfig, ColorPickerSize, ColorPickerTab,
+            ColorSelect, ColorSelectOptions, DatePicker, DatePickerDropdownLabels, DatePickerSize,
+            RgbColor, TimeFieldLabels,
         },
         navigation::{Separator, SeparatorAxis},
         overlays::Popover,
         pickers::{Select, SelectActions, SelectOption, SelectSize, SelectState},
-        visuals::Icon,
     },
     shared::ui_base::{CheckState, SwitchState},
     stories::explorer::document::{input_error, with_state},
@@ -67,6 +66,24 @@ impl FormSize {
             Self::Small => "kit-form-h-sm",
             Self::Medium => "kit-form-h-md",
             Self::Large => "kit-form-h-lg",
+        }
+    }
+
+    const fn inner_height(self) -> u32 {
+        match self {
+            Self::XSmall => 18,
+            Self::Small => 22,
+            Self::Medium => 30,
+            Self::Large => 42,
+        }
+    }
+
+    const fn date_picker_size(self) -> DatePickerSize {
+        match self {
+            Self::XSmall => DatePickerSize::XSmall,
+            Self::Small => DatePickerSize::Small,
+            Self::Medium => DatePickerSize::Medium,
+            Self::Large => DatePickerSize::Large,
         }
     }
 
@@ -124,7 +141,6 @@ impl FormSize {
 enum OpenPopup {
     Size,
     Options,
-    Birthday,
     Color,
 }
 
@@ -138,8 +154,7 @@ pub(in super::super) struct Gallery {
     name: String,
     email: String,
     bio: String,
-    birthday: Option<CalendarDate>,
-    birthday_month: Option<CalendarMonth>,
+    birthday_picker: Option<DatePicker>,
     subscribe_and_future: bool,
     color: ColorSelect,
     color_tab: ColorPickerTab,
@@ -157,8 +172,7 @@ impl Default for Gallery {
             name: String::from("Jason Lee"),
             email: String::new(),
             bio: String::from("Hello 世界，this is GPUI component."),
-            birthday: None,
-            birthday_month: None,
+            birthday_picker: None,
             subscribe_and_future: false,
             color: ColorSelect::new(initial_color),
             color_tab: ColorPickerTab::Palette,
@@ -173,19 +187,44 @@ impl Gallery {
 
     fn toggle_popup(&mut self, popup: OpenPopup) {
         self.title_state.close();
+        if let Some(picker) = &mut self.birthday_picker {
+            let _ = picker.cancel();
+        }
         self.open_popup = (self.open_popup != Some(popup)).then_some(popup);
     }
 
-    fn active_month(&self, ctx: &Ctx) -> CalendarMonth {
-        if let Some(month) = self.birthday_month {
-            return month;
+    fn build_birthday_picker<const SERVER: bool>(
+        size: FormSize,
+        today: CalendarDate,
+    ) -> DatePicker {
+        let mut picker = DatePicker::date(
+            "form-birthday",
+            "Please select your birthday",
+            action_ref::<SERVER>(),
+        )
+        .with_placeholder("Select date")
+        .with_today(today)
+        .with_size(size.date_picker_size())
+        .with_opener_classes(format!("kit-form-picker-trigger {}", size.height_class()));
+        if SERVER {
+            picker = picker.with_action_state();
         }
-        let today = resolve_today(ctx)
-            .unwrap_or_else(|_| CalendarDate::new(2026, 12, 16).expect("valid date"));
-        CalendarMonth::from_date(today)
+        picker
     }
 
-    fn handle_tap(&mut self, command: &str, ctx: &Ctx) -> Result<Update, ErrorTrace<ActionError>> {
+    fn ensure_birthday_picker<const SERVER: bool>(
+        &mut self,
+        ctx: &Ctx,
+    ) -> (&mut DatePicker, CalendarDate) {
+        let today = resolve_today_or_fallback(ctx);
+        let size = self.size;
+        let picker = self
+            .birthday_picker
+            .get_or_insert_with(|| Self::build_birthday_picker::<SERVER>(size, today));
+        (picker, today)
+    }
+
+    fn handle_tap(&mut self, command: &str) -> Result<Update, ErrorTrace<ActionError>> {
         if let Some(size_key) = command.strip_prefix("size:") {
             if size_key == "toggle" {
                 self.toggle_popup(OpenPopup::Size);
@@ -194,6 +233,16 @@ impl Gallery {
             let size =
                 FormSize::from_key(size_key).ok_or_else(|| input_error("Choose a form size"))?;
             self.size = size;
+            if let Some(picker) = self.birthday_picker.take() {
+                self.birthday_picker = Some(
+                    picker
+                        .with_size(size.date_picker_size())
+                        .with_opener_classes(format!(
+                            "kit-form-picker-trigger {}",
+                            size.height_class()
+                        )),
+                );
+            }
             self.open_popup = None;
             return Ok(Update::Replace);
         }
@@ -211,27 +260,6 @@ impl Gallery {
         match command {
             "options:toggle" => {
                 self.toggle_popup(OpenPopup::Options);
-                Ok(Update::Replace)
-            }
-            "birthday:toggle" => {
-                self.toggle_popup(OpenPopup::Birthday);
-                if self.open_popup == Some(OpenPopup::Birthday) && self.birthday_month.is_none() {
-                    self.birthday_month = Some(self.active_month(ctx));
-                }
-                Ok(Update::Replace)
-            }
-            "birthday:prev" => {
-                let current = self.active_month(ctx);
-                if let Some(prev) = current.first_date().shift_months(-1) {
-                    self.birthday_month = Some(CalendarMonth::from_date(prev));
-                }
-                Ok(Update::Replace)
-            }
-            "birthday:next" => {
-                let current = self.active_month(ctx);
-                if let Some(next) = current.first_date().shift_months(1) {
-                    self.birthday_month = Some(CalendarMonth::from_date(next));
-                }
                 Ok(Update::Replace)
             }
             "color:palette" => {
@@ -320,7 +348,7 @@ impl Gallery {
     fn render_text_fields<const SERVER: bool>(&self, action: &str) -> (Html, Html, Html) {
         let (placement, label_width) = self.placement();
         let size_cls = self.size.height_class();
-        let title_select = Select::new(
+        let mut title_select = Select::new(
             "form-title-select",
             "Mr.",
             SelectActions::single(action.to_owned()),
@@ -330,11 +358,20 @@ impl Gallery {
                 .collect(),
         )
         .with_size(self.size.select_size())
-        .with_trigger_width(60)
+        .with_trigger_width(78)
+        .with_trigger_height(self.size.inner_height())
         .with_menu_width(110)
-        .with_trigger_classes("kit-form-prefix-trigger", "kit-form-prefix-trigger")
+        .with_trigger_classes(
+            "kit-form-prefix-trigger kit-ig-block-frame center-face",
+            "kit-form-prefix-trigger kit-ig-block-frame center-face",
+        )
         .with_action_state(SERVER)
         .render(&self.title_state, true);
+        if let Some(button_layout) = title_select.children.first_mut() {
+            if let Some(face) = button_layout.children.get_mut(1) {
+                sample_actions::add_classes(face, "kit-form-picker-face");
+            }
+        }
 
         let mut name_input = TextInput::new("form-name", "Name")
             .with_size(self.size.input_size())
@@ -399,7 +436,7 @@ impl Gallery {
             </Stack>
         };
 
-        let birthday_control = self.render_birthday::<SERVER>(action, ctx);
+        let birthday_control = self.render_birthday::<SERVER>(ctx);
         let mut birthday_field =
             FormField::new("form-birthday-field", "Please select your birthday")
                 .with_label_placement(placement)
@@ -580,108 +617,16 @@ impl Gallery {
         }
     }
 
-    fn render_birthday<const SERVER: bool>(&self, action: &str, ctx: &Ctx) -> Html {
-        let label = self.birthday.map_or_else(
-            || String::from("Select date"),
-            |date| format!("{:04}/{:02}/{:02}", date.year(), date.month(), date.day()),
-        );
-        let text_class = if self.birthday.is_some() {
-            "kit-form-picker-value"
-        } else {
-            "kit-form-picker-placeholder"
+    fn render_birthday<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
+        let today = resolve_today_or_fallback(ctx);
+        let labels = birthday_dropdown_labels(ctx);
+        let mut rendered = match &self.birthday_picker {
+            Some(picker) => picker.render_dropdown(&labels, today),
+            None => Self::build_birthday_picker::<SERVER>(self.size, today)
+                .render_dropdown(&labels, today),
         };
-        let mut cal_icon = Icon::new("form-birthday-icon", "Calendar")
-            .with_utility_classes("icon-tint kit-form-picker-icon")
-            .render("/explorer-media/calendar.svg");
-        cal_icon.attributes.extend([
-            ("width".into(), "16".into()),
-            ("height".into(), "16".into()),
-        ]);
-        let face = foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" class="kit-form-picker-face">
-                <Text id="form-birthday-value" class={text_class}>{label.clone()}</Text>
-                {cal_icon}
-            </Stack>
-        };
-        let size_cls = self.size.height_class();
-        let mut opener = Button::new("form-birthday-open", label, action.to_owned())
-            .with_value("birthday:toggle")
-            .with_utility_classes(format!("kit-form-picker-trigger {size_cls} center-face"));
-        if SERVER {
-            opener = opener.with_action_state();
-        }
-        let opener_node = opener.render_with_content(face, true);
-
-        let popup = (self.open_popup == Some(OpenPopup::Birthday)).then(|| {
-            let month = self.active_month(ctx);
-            let month_name = month_label(month, ctx);
-            let year_text = month.year().to_string();
-            let prev = make_button::<SERVER>(
-                "form-birthday-prev",
-                "Previous month",
-                "birthday:prev",
-                "kit-calendar-trigger kit-calendar-arrow center-face",
-                action,
-            )
-            .render_with_content(
-                Icon::new("form-birthday-prev-icon", "Previous")
-                    .with_utility_classes("icon-tint")
-                    .render("/explorer-media/chevron-left.svg"),
-                true,
-            );
-            let next = make_button::<SERVER>(
-                "form-birthday-next",
-                "Next month",
-                "birthday:next",
-                "kit-calendar-trigger kit-calendar-arrow center-face",
-                action,
-            )
-            .render_with_content(
-                Icon::new("form-birthday-next-icon", "Next")
-                    .with_utility_classes("icon-tint")
-                    .render("/explorer-media/chevron-right.svg"),
-                true,
-            );
-
-            let mut calendar = Calendar::new(
-                "form-birthday",
-                "Birthday",
-                action.to_owned(),
-            );
-            if let Some(selected) = self.birthday {
-                calendar.select(selected);
-            }
-            let grid = calendar.render_month_grid_with(
-                &weekday_labels(ctx),
-                &[CalendarMonthSection::new(month, format!("{month_name} {year_text}"))],
-                &CalendarMonthStyle::compact(),
-                |title, day| format!("{title}, day {day}").into(),
-            );
-            // Prefix day values with `birthday:day:` or intercept date parse in handle!
-            let mut pop = Popover::new("form-birthday-popup", "Birthday calendar")
-                .with_anchor("form-birthday-open");
-            pop.open();
-            pop.render(foundation_ui_runtime::html! {
-                <Stack width="280" spacing="8" class="kit-form-calendar-pop">
-                    <Stack axis="horizontal" align="center" class="kit-calendar-nav">
-                        {prev}
-                        <Stack axis="horizontal" spacing="4">
-                            <Text id="form-birthday-month-label" class="kit-calendar-title">{month_name.into_owned()}</Text>
-                            <Text id="form-birthday-year-label" class="kit-calendar-title">{year_text}</Text>
-                        </Stack>
-                        {next}
-                    </Stack>
-                    {grid}
-                </Stack>
-            })
-        }).flatten();
-
-        foundation_ui_runtime::html! {
-            <Stack class="kit-form-picker-wrap">
-                {opener_node}
-                {popup}
-            </Stack>
-        }
+        adapt_birthday_dropdown(&mut rendered);
+        rendered
     }
 
     fn render_color<const SERVER: bool>(&self, action: &str) -> Html {
@@ -745,6 +690,100 @@ impl Gallery {
                 {popup}
             </Stack>
         }
+    }
+}
+
+fn resolve_today_or_fallback(ctx: &Ctx) -> CalendarDate {
+    resolve_today(ctx).unwrap_or_else(|_| CalendarDate::new(2026, 12, 16).expect("valid date"))
+}
+
+fn birthday_dropdown_labels(ctx: &Ctx) -> DatePickerDropdownLabels {
+    let months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(|m| {
+        let month = CalendarMonth::new(2026, m).expect("Valid month");
+        month_label(month, ctx).into()
+    });
+    let weekdays = [
+        foundation_i18n::text!(ctx, "Su").into(),
+        foundation_i18n::text!(ctx, "Mo").into(),
+        foundation_i18n::text!(ctx, "Tu").into(),
+        foundation_i18n::text!(ctx, "We").into(),
+        foundation_i18n::text!(ctx, "Th").into(),
+        foundation_i18n::text!(ctx, "Fr").into(),
+        foundation_i18n::text!(ctx, "Sa").into(),
+    ];
+    let language = ctx
+        .get::<foundation_i18n::RenderLanguage>()
+        .map(|locale| locale.language().to_owned());
+    let year_first = matches!(
+        language.as_deref(),
+        Some("ja" | "ko" | "zh-CN" | "zh-HK" | "zh-TW")
+    );
+    let rtl = language.as_deref() == Some("ar");
+
+    DatePickerDropdownLabels {
+        weekdays,
+        months,
+        previous: foundation_i18n::text!(ctx, "Previous month").into(),
+        next: foundation_i18n::text!(ctx, "Next month").into(),
+        choose_month: foundation_i18n::text!(ctx, "Choose a month").into(),
+        choose_year: foundation_i18n::text!(ctx, "Choose a year").into(),
+        time_label: foundation_i18n::text!(ctx, "Time").into(),
+        time_fields: TimeFieldLabels {
+            hour: foundation_i18n::text!(ctx, "Hours").into(),
+            minute: foundation_i18n::text!(ctx, "Minutes").into(),
+            second: foundation_i18n::text!(ctx, "Seconds").into(),
+        },
+        clear: foundation_i18n::text!(ctx, "Clear").into(),
+        year_first,
+        rtl,
+    }
+}
+
+/// Adapt the shared `DatePicker` dropdown for full-width Form layout and stable Form test IDs.
+fn adapt_birthday_dropdown(node: &mut Html) {
+    let is_birthday_open = node
+        .attributes
+        .iter()
+        .any(|(key, val)| key.name() == Some("id") && val.as_ref() == "form-birthday-open");
+
+    if let Some((_, class_value)) = node
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        if class_value.as_ref() == "kit-dp-wrap" {
+            *class_value = "kit-form-picker-wrap".into();
+        } else if is_birthday_open && class_value.as_ref().contains("kit-dp-trigger") {
+            let filtered = class_value
+                .as_ref()
+                .split_ascii_whitespace()
+                .filter(|token| *token != "kit-dp-trigger")
+                .collect::<Vec<_>>()
+                .join(" ");
+            *class_value = filtered.into();
+        }
+    }
+
+    if let Some((_, id_value)) = node
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("id"))
+    {
+        match id_value.as_ref() {
+            "form-birthday-month" => *id_value = "form-birthday-month-label".into(),
+            "form-birthday-year" => *id_value = "form-birthday-year-label".into(),
+            other => {
+                if let Some(day_suffix) = other.strip_prefix("form-birthday-calendar-") {
+                    if day_suffix.parse::<CalendarDate>().is_ok() {
+                        *id_value = format!("form-birthday-{day_suffix}").into();
+                    }
+                }
+            }
+        }
+    }
+
+    for child in &mut node.children {
+        adapt_birthday_dropdown(child);
     }
 }
 
@@ -862,6 +901,9 @@ fn handle_tap<const SERVER: bool, T>(
         let state = &mut document.panel_state.forms_samples.form;
         state.title_state.toggle();
         state.open_popup = None;
+        if let Some(picker) = &mut state.birthday_picker {
+            let _ = picker.cancel();
+        }
         return site.replace::<SERVER>(ctx, document, "Form");
     }
     if TITLES.iter().any(|(value, _)| *value == event.input_value)
@@ -879,12 +921,48 @@ fn handle_tap<const SERVER: bool, T>(
             .choose(event.input_value.clone());
         return site.replace::<SERVER>(ctx, document, "Form");
     }
+    if site.owns(document, "form-birthday-open", event) && event.input_value == DatePicker::OPEN {
+        let state = &mut document.panel_state.forms_samples.form;
+        state.title_state.close();
+        state.open_popup = None;
+        let (picker, today) = state.ensure_birthday_picker::<SERVER>(ctx.inner());
+        let _ = picker.toggle(today);
+        return site.replace::<SERVER>(ctx, document, "Form");
+    }
+    if site.owns(document, "form-birthday-cancel", event) && event.input_value == DatePicker::CANCEL
+    {
+        let state = &mut document.panel_state.forms_samples.form;
+        if let Some(picker) = &mut state.birthday_picker {
+            let _ = picker.cancel();
+        }
+        return site.replace::<SERVER>(ctx, document, "Form");
+    }
+    let nav_matches = match event.input_value.as_str() {
+        DatePicker::PREV => site.owns(document, "form-birthday-prev", event),
+        DatePicker::NEXT => site.owns(document, "form-birthday-next", event),
+        DatePicker::MONTH_VIEW => site.owns(document, "form-birthday-month-label", event),
+        DatePicker::YEAR_VIEW => site.owns(document, "form-birthday-year-label", event),
+        other if other.starts_with("pick-") => {
+            site.owns(document, &format!("form-birthday-{other}"), event)
+        }
+        _ => false,
+    };
+    if nav_matches {
+        let state = &mut document.panel_state.forms_samples.form;
+        let (picker, today) = state.ensure_birthday_picker::<SERVER>(ctx.inner());
+        if !picker.navigate(&event.input_value, today) {
+            return Err(input_error("Calendar navigation is unavailable"));
+        }
+        return site.replace::<SERVER>(ctx, document, "Form");
+    }
     if let Ok(day) = event.input_value.parse::<CalendarDate>() {
         if site.owns(document, &format!("form-birthday-{day}"), event) {
             let state = &mut document.panel_state.forms_samples.form;
-            state.birthday = Some(day);
-            state.birthday_month = Some(CalendarMonth::from_date(day));
-            state.open_popup = None;
+            let (picker, _) = state.ensure_birthday_picker::<SERVER>(ctx.inner());
+            let (accepted, _) = picker.select_in_dropdown(day);
+            if !accepted {
+                return Err(input_error("Choose an available day"));
+            }
             return site.replace::<SERVER>(ctx, document, "Form");
         }
     }
@@ -892,7 +970,7 @@ fn handle_tap<const SERVER: bool, T>(
         .panel_state
         .forms_samples
         .form
-        .handle_tap(&event.input_value, ctx.inner())?;
+        .handle_tap(&event.input_value)?;
     match update {
         Update::Replace => site.replace::<SERVER>(ctx, document, "Form"),
         Update::Refresh(names) => site.refresh::<SERVER>(ctx, document, "Form", names),

@@ -2,18 +2,18 @@
 
 use std::borrow::Cow;
 
-use foundation_context::Ctx;
 use crate::components::{
+    Button, CancelButton, Dialog, SheetTitle, TextInput,
     collections::{DataTable, Scrollbar},
     menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
     messages::SELECTABLE_DOCUMENT_CLASS,
     overlays::{Notification, Tooltip, TooltipPlacement},
     visuals::Icon,
-    Button, CancelButton, Dialog, SheetTitle, TextInput,
 };
+use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
 use super::Site;
@@ -198,9 +198,9 @@ fn activation<const SERVER: bool>() -> Cow<'static, str> {
 
 fn button<const SERVER: bool>(name: &'static str, label: Cow<'static, str>) -> Html {
     let style = if name == CONFIRM {
-        "kit-dialog-primary-btn"
+        "kit-dialog-primary-btn center-face"
     } else {
-        "kit-dialog-outline-btn"
+        "kit-dialog-outline-btn center-face"
     };
     styled_button::<SERVER>(name, label, style)
 }
@@ -223,7 +223,7 @@ fn styled_button<const SERVER: bool>(
 fn cancel<const SERVER: bool>(name: &'static str, label: Cow<'static, str>) -> Html {
     let button = CancelButton::new(name, label, activation::<SERVER>())
         .with_value(name)
-        .with_utility_classes("kit-dialog-outline-btn");
+        .with_utility_classes("kit-dialog-outline-btn center-face");
     let button = if SERVER {
         button.with_action_state()
     } else {
@@ -342,7 +342,7 @@ fn header_close<const SERVER: bool>() -> Html {
     ]);
     let button = Button::new(HEADER_CLOSE, "Close", activation::<SERVER>())
         .with_value(CLOSE)
-        .with_utility_classes("kit-dialog-close-btn skip-tab");
+        .with_utility_classes("kit-dialog-close-btn center-face skip-tab");
     let button = if SERVER {
         button.with_action_state()
     } else {
@@ -373,11 +373,16 @@ fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html
         }
     });
     let body = body::<SERVER>(example, state, ctx);
-    // Keep Restart explicit: only a CancelButton handles Escape dismissal.
-    let close = if example == Example::Restart || !state.options.keyboard {
-        button::<SERVER>(CLOSE, foundation_i18n::text!(ctx, "Later"))
+    // Use CancelButton so outside clicks and Escape dismiss every dialog variant consistently.
+    let close_label = if example == Example::Restart {
+        foundation_i18n::text!(ctx, "Later")
     } else {
-        cancel::<SERVER>(CLOSE, foundation_i18n::text!(ctx, "Cancel"))
+        foundation_i18n::text!(ctx, "Cancel")
+    };
+    let close = if state.options.keyboard {
+        cancel::<SERVER>(CLOSE, close_label)
+    } else {
+        button::<SERVER>(CLOSE, close_label)
     };
     let confirm = match example {
         Example::Restart => Some(foundation_i18n::text!(ctx, "Restart Now")),
@@ -472,7 +477,8 @@ fn options_entry<const SERVER: bool>(
 }
 
 fn render_toolbar<const SERVER: bool>(options: &Options) -> Html {
-    let trigger = styled_button::<SERVER>(OPTIONS, "Options".into(), "kit-alert-trigger");
+    let trigger =
+        styled_button::<SERVER>(OPTIONS, "Options".into(), "kit-alert-trigger center-face");
     let menu = options.open.then(|| {
         let entries = vec![
             options_entry::<SERVER>(OPT_OVERLAY, "Overlay", options.overlay, false),
@@ -570,7 +576,11 @@ fn render_focus_return<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     };
     let draft_field = draft_input.render(state.draft.clone());
 
-    let run_btn = styled_button::<SERVER>(RUN_ACTION, "Run Action".into(), "kit-dialog-outline-btn");
+    let run_btn = styled_button::<SERVER>(
+        RUN_ACTION,
+        "Run Action".into(),
+        "kit-dialog-outline-btn center-face",
+    );
     let run_tipped = Tooltip::new(
         "dialog-run-action-tip",
         "Verify actions still dispatch after a dialog closes.",
@@ -799,7 +809,9 @@ fn change<const SERVER: bool, T>(
                 _ => return Err(input_error("Use the top dialog")),
             }
         }
-        crate::stories::explorer::catalog::replace_sample_target::<SERVER>(ctx, document, "Dialog", site, SLOT)
+        crate::stories::explorer::catalog::replace_sample_target::<SERVER>(
+            ctx, document, "Dialog", site, SLOT,
+        )
     })?
 }
 

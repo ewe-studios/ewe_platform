@@ -136,32 +136,131 @@ fn row_styles(
     selection: Option<&Range<usize>>,
     start: usize,
     end: usize,
+    dark: bool,
 ) -> Vec<(Range<usize>, HighlightStyle)> {
-    let selected = selection.and_then(|range| relative_range(range, start, end));
     let mut row_highlights = Vec::new();
     for (range, style) in highlights {
-        let Some(local) = relative_range(range, start, end) else {
-            continue;
-        };
-        if let Some(hit) = selected
-            .as_ref()
-            .filter(|hit| hit.end > local.start && hit.start < local.end)
-        {
-            if local.start < hit.start {
-                row_highlights.push((local.start..hit.start, *style));
-            }
-            if hit.end < local.end {
-                row_highlights.push((hit.end..local.end, *style));
-            }
-        } else {
+        if let Some(local) = relative_range(range, start, end) {
             row_highlights.push((local, *style));
         }
     }
-    if let Some(hit) = selected {
-        row_highlights.push((hit, selection_style()));
-        row_highlights.sort_by_key(|(range, _)| range.start);
+    if let Some(hit) = selection.and_then(|range| relative_range(range, start, end)) {
+        apply_background(
+            row_highlights,
+            end.saturating_sub(start),
+            hit,
+            selection_background(dark),
+        )
+    } else {
+        row_highlights
     }
-    row_highlights
+}
+
+/// Overlay a background fill onto existing syntax highlights without erasing text colors.
+pub(super) fn apply_background(
+    highlights: Vec<(Range<usize>, HighlightStyle)>,
+    len: usize,
+    span: Range<usize>,
+    bg: gpui::Hsla,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    let span_start = span.start.min(len);
+    let span_end = span.end.min(len);
+    if span_start >= span_end {
+        return highlights;
+    }
+    let mut merged = Vec::with_capacity(highlights.len() + 3);
+    let mut covered = span_start;
+    for (range, style) in highlights {
+        let start = range.start.min(len);
+        let end = range.end.min(len);
+        if start >= end {
+            continue;
+        }
+        if end <= span_start || start >= span_end {
+            merged.push((start..end, style));
+            continue;
+        }
+        if start < span_start {
+            merged.push((start..span_start, style));
+        }
+        let ov_start = start.max(span_start);
+        let ov_end = end.min(span_end);
+        if ov_start > covered {
+            merged.push((
+                covered..ov_start,
+                HighlightStyle {
+                    background_color: Some(bg),
+                    ..Default::default()
+                },
+            ));
+        }
+        let mut tinted = style;
+        tinted.background_color = Some(bg);
+        merged.push((ov_start..ov_end, tinted));
+        covered = covered.max(ov_end);
+        if end > span_end {
+            merged.push((span_end..end, style));
+        }
+    }
+    if covered < span_end {
+        merged.push((
+            covered..span_end,
+            HighlightStyle {
+                background_color: Some(bg),
+                ..Default::default()
+            },
+        ));
+    }
+    merged.sort_by_key(|(range, _)| range.start);
+    merged
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum TokenKind {
+    Word,
+    Whitespace,
+    Punctuation,
+}
+
+fn token_kind(ch: char) -> TokenKind {
+    if ch.is_alphanumeric() || ch == '_' {
+        TokenKind::Word
+    } else if ch.is_whitespace() && !matches!(ch, '\n' | '\r') {
+        TokenKind::Whitespace
+    } else {
+        TokenKind::Punctuation
+    }
+}
+
+/// Return the word, whitespace, or punctuation span around `offset` within `text`.
+pub(super) fn word_range(text: &str, mut offset: usize) -> Range<usize> {
+    if text.is_empty() {
+        return 0..0;
+    }
+    offset = offset.min(text.len());
+    while offset > 0 && !text.is_char_boundary(offset) {
+        offset -= 1;
+    }
+    if offset == text.len() {
+        if let Some(last) = text.chars().next_back() {
+            offset -= last.len_utf8();
+        }
+    }
+    let Some(ch) = text[offset..].chars().next() else {
+        return offset..offset;
+    };
+    let kind = token_kind(ch);
+    let start = text[..offset]
+        .chars()
+        .rev()
+        .take_while(|c| token_kind(*c) == kind)
+        .fold(offset, |pos, c| pos - c.len_utf8());
+    let mut end = offset + ch.len_utf8();
+    end = text[end..]
+        .chars()
+        .take_while(|c| token_kind(*c) == kind)
+        .fold(end, |pos, c| pos + c.len_utf8());
+    start..end
 }
 
 fn cursor_overlay(
@@ -241,8 +340,21 @@ fn line_body(
                 };
                 let at = boundary(&press, event.position, line);
                 let draft = surface.editor_drafts.entry(key.clone()).or_default();
-                if event.click_count == 2 {
-                    draft.select_word(&value, start + at);
+                if event.click_count >= 3 {
+                    draft.point(&value, start, false);
+                    draft.point(&value, end, true);
+                } else if event.click_count == 2 {
+                    let word = word_range(line, at);
+                    if line[word.clone()]
+                        .chars()
+                        .next()
+                        .is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
+                    {
+                        draft.select_word(&value, start + word.start);
+                    } else {
+                        draft.point(&value, start + word.start, false);
+                        draft.point(&value, start + word.end, true);
+                    }
                 } else {
                     draft.point(&value, (start + at).min(end), event.modifiers.shift);
                 }
@@ -310,16 +422,8 @@ fn fold_gutter(
         .w(px(if decorated { 17. } else { 15. }))
         .h(px(20.));
     if let Some(folded) = fold {
-        let chevron = fold_chevron(folded, gutter_color);
-        // Show unfolded chevrons only on hover so resting lines match GPUI Kit.
-        gutter = if folded {
-            gutter.child(chevron)
-        } else {
-            gutter
-                .opacity(0.)
-                .hover(|style| style.opacity(1.))
-                .child(chevron)
-        };
+        // Always show fold markers on foldable lines so indentation blocks stay visible.
+        gutter = gutter.child(fold_chevron(folded, gutter_color));
     }
     if let Some((action, event)) =
         super::tabs_focus::find_control(surface.view.root(), &format!("editor-fold-{line}"))
@@ -432,7 +536,7 @@ impl EditorRows<'_> {
         let caret_pos = caret.unwrap_or(0);
         let end = start + source.len();
         let gutter_color = gpui::rgb(if dark { 0x0096_9AA4 } else { 0x006C_7079 });
-        let row_highlights = row_styles(&self.highlights, selection, start, end);
+        let row_highlights = row_styles(&self.highlights, selection, start, end, dark);
         let shown = if folded {
             format!("{source}  ⋯")
         } else {
@@ -512,7 +616,7 @@ pub(super) fn completion(text: &str, classes: &str, dark: bool) -> Option<AnyEle
     })
 }
 
-fn syntax(text: &str, dark: bool) -> Vec<(Range<usize>, HighlightStyle)> {
+pub(super) fn syntax(text: &str, dark: bool) -> Vec<(Range<usize>, HighlightStyle)> {
     rust_syntax(text)
         .into_iter()
         .map(|(range, token)| {
@@ -599,10 +703,7 @@ fn relative_range(range: &Range<usize>, start: usize, end: usize) -> Option<Rang
     (first < last).then(|| first - start..last - start)
 }
 
-fn selection_style() -> HighlightStyle {
-    HighlightStyle {
-        background_color: Some(gpui::rgb(0x0024_57C5).into()),
-        color: Some(gpui::white()),
-        ..Default::default()
-    }
+/// Return the translucent selection background used in GPUI Kit for light and dark themes.
+pub(super) fn selection_background(dark: bool) -> gpui::Hsla {
+    gpui::rgba(if dark { 0x1d4e_d84d } else { 0x55a0_fc4d }).into()
 }

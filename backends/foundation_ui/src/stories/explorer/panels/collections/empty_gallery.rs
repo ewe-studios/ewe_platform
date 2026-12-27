@@ -569,7 +569,7 @@ impl Gallery {
         if !self.project_query.is_empty() {
             let clear = Button::new("empty-search-clear", "Clear", act.to_owned())
                 .with_face("×")
-                .with_utility_classes("kit-empty-inline-clear");
+                .with_utility_classes("center-face kit-empty-inline-clear");
             let clear = if SERVER {
                 clear.with_action_state()
             } else {
@@ -665,7 +665,7 @@ impl Gallery {
         if !self.page_query.is_empty() {
             let clear = Button::new("empty-page-search-clear", "Clear", act.to_owned())
                 .with_face("×")
-                .with_utility_classes("kit-empty-inline-clear");
+                .with_utility_classes("center-face kit-empty-inline-clear");
             let clear = if SERVER {
                 clear.with_action_state()
             } else {
@@ -768,7 +768,7 @@ impl Gallery {
     fn render_dialog<const SERVER: bool>(kind: EmptyDialog, act: &str) -> Html {
         let close = Button::cancel("empty-dialog-close", "Close", act.to_owned())
             .with_value("dialog-close")
-            .with_utility_classes("kit-empty-btn-outline");
+            .with_utility_classes("center-face kit-empty-btn-outline");
         let close = if SERVER {
             close.with_action_state()
         } else {
@@ -896,7 +896,7 @@ fn action_button<const SERVER: bool>(
 ) -> Button {
     let button = Button::new(name, label, action.to_owned())
         .with_value(value)
-        .with_utility_classes(classes);
+        .with_utility_classes(format!("center-face {classes}"));
     if SERVER {
         button.with_action_state()
     } else {
@@ -910,7 +910,7 @@ fn link_button<const SERVER: bool>(
     action: &str,
 ) -> Button {
     let button = Button::new(name, label, action.to_owned())
-        .with_utility_classes("kit-empty-link")
+        .with_utility_classes("center-face kit-empty-link")
         .as_link(DOCS_URL);
     if SERVER {
         button.with_action_state()

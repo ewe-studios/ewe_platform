@@ -1,7 +1,7 @@
 //! Keep the menu, current choice and reports in one gallery state.
 use super::{
-    change_action, countries::COUNTRIES, input_error, replace_sample_target, ActionResult, Context,
-    Document, Html, Interaction, Site,
+    ActionResult, Context, Document, Html, Interaction, Site, change_action, countries::COUNTRIES,
+    input_error, replace_sample_target,
 };
 
 fn select_section(prefix: &str, title: &str, description: &str, body: Html) -> Html {
@@ -184,7 +184,7 @@ fn command<const SERVER: bool>(
     let class = match name {
         "select-size" => "select-size-btn",
         "select-options" => "select-size-btn select-options-btn",
-        "select-send" => "input-gallery-send",
+        "select-send" => "select-send-ghost",
         _ => "select-choice",
     };
     trigger_button::<SERVER>(name, label, class).render(enabled)
@@ -199,17 +199,13 @@ fn option(&(key, label): &(&'static str, &'static str), with_code: bool) -> Sele
     }
 }
 
-fn build_select<const SERVER: bool>(
-    index: usize,
-    size: SelectSize,
-    native_mode: bool,
-) -> Select {
+fn build_select<const SERVER: bool>(index: usize, size: SelectSize, native_mode: bool) -> Select {
     let (name, _, _, rows) = FIELDS[index];
     let actions = SelectActions::single(change_action::<SERVER>());
-    let placeholder = if index == 5 {
-        "Language"
-    } else {
-        "Please select"
+    let placeholder = match index {
+        3 | 4 => "UI",
+        5 => "Language",
+        _ => "Please select",
     };
     let mut select = if index == 0 {
         let mut select = Select::new(name, placeholder, actions, Vec::new());
@@ -255,9 +251,14 @@ fn build_select<const SERVER: bool>(
             PickerPresentation::BuiltIn
         })
         .with_searchable(matches!(index, 0 | 1 | 5))
+        .with_search_placeholder("Search…")
         .with_results_panel(NonZeroU32::new(height).expect("Menu height is positive"))
         .with_empty_label("No Data")
-        .with_menu_width(if index == 1 { 420 } else { 280 })
+        .with_menu_width(match index {
+            1 => 400,
+            7 => 140,
+            _ => 280,
+        })
         .with_trigger_width(if index == 7 { 102 } else { 280 })
         .with_label_width(if index == 7 {
             56
@@ -276,14 +277,12 @@ fn build_select<const SERVER: bool>(
 
     if index == 1 {
         select = select
-            .with_option_width(400)
+            .with_option_width(392)
             .with_trigger_icon("/explorer-media/select-search.svg", "Search");
     }
     if index == 7 {
-        select = select.with_trigger_classes(
-            "select-appearance-none",
-            "select-appearance-none-disabled",
-        );
+        select = select
+            .with_trigger_classes("select-appearance-none", "select-appearance-none-disabled");
     }
     if matches!(index, 3 | 4) {
         select = select.with_title_prefix("UI: ");
@@ -317,18 +316,22 @@ impl Gallery {
     fn example<const SERVER: bool>(&self, index: usize) -> Html {
         let (prefix, title, caption, _) = FIELDS[index];
         let mut select = build_select::<SERVER>(index, self.size, self.native_mode);
-        if index != 7 && self.states[index].selected().is_none() {
-            select = select.with_trigger_classes(
-                "select-choice select-choice-placeholder",
-                "select-choice select-choice-muted",
-            );
+        if index != 7 {
+            let enabled_class = if self.states[index].selected().is_none() {
+                "select-choice select-choice-placeholder"
+            } else {
+                "select-choice"
+            };
+            select =
+                select.with_trigger_classes(enabled_class, "select-choice select-choice-muted");
         }
         let control = select.render(&self.states[index], self.enabled(index));
         let body = match index {
             7 => {
-                let divider = Separator::new("select-region-separator", SeparatorAxis::Vertical, false)
-                    .with_utility_classes("select-region-separator")
-                    .render(None);
+                let divider =
+                    Separator::new("select-region-separator", SeparatorAxis::Vertical, false)
+                        .with_utility_classes("select-region-separator")
+                        .render(None);
                 let phone = TextInput::new("select-phone", "Your phone number")
                     .with_placeholder("Your phone number")
                     .with_change(change_action::<SERVER>())
