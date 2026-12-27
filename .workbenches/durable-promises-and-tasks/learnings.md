@@ -10,6 +10,7 @@
 | L4 | Adversarial review fixes for Story 1 Feature 01 | Story 1 | 2026-12-25 |
 | L5 | Parent-child automatic blocking and downward cancel cascade | Story 1 | 2026-12-25 |
 | L6 | Feature 02 intent-scoped naming, compact IDs, backend NameLimits, and WASM-safe benchmarks | Story 1 | 2026-12-27 |
+| L7 | Lowercase Base32 CompactId and SQL PromiseStore across SQLite engines and PostgreSQL | Story 1 | 2026-12-27 |
 
 ## L1
 
@@ -72,3 +73,12 @@ Story 1 Feature 02 (`02-intent-scoped-naming`) settled and verified these implem
 - Each `PromiseStore` backend owns and returns its `NameLimits` value struct by value (`store.name_limits()`) with no store setter (`MemoryPromiseStore`: `1,024 / 128 / 32`); `max_name_bytes` bounds `promise_name` alone (`task_name` allows `max_name_bytes + 6`).
 - `Create promise` and `Create task` follow a strict 5-step order (signature -> name syntax/limits -> lineage -> idempotent lookup returning `CreateOutcome::Existing` -> lock/deadline/persist returning `CreateOutcome::Created`); `BoundCreateOutcome<S>` on `DurablePromises` provides zero-argument `handle()` and `Waker`-backed `into_future()`.
 - `criterion` pulls `rayon` and fails `wasm-tests` if placed in unconditional `[dev-dependencies]`; placing `criterion` under `[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]` keeps all 7 WebAssembly checks green.
+
+## L7
+
+Story 1 SQL backend and naming normalization settled these lessons:
+
+- Normalizing promise names, segments, `root_scope`, and `get_by_name` lookups to lowercase eliminates case-mismatch edge cases, and switching `CompactId` to 26-character lowercase RFC 4648 Base32 (`a-z`, `2-7`, no padding) preserves all 128 bits of collision resistance with 100% URL safety and zero case-folding loss.
+- Adding `SqlDialect` (`Sqlite`, `Postgres`) to `QueryStore` and making `MigrationRunner` dialect-aware lets one `SqlPromiseStore<Q: QueryStore>` serve Turso, Rusqlite, Libsql, D1, Durable Object SQLite, and PostgreSQL with module-scoped migrations under `backends/foundation_db/src/stores/durable_promises/`.
+- Channel-backed database engines (`RusqliteStore`, `LibsqlStore`, `PostgresStore`) run queries on a dedicated worker thread with zero Tokio runtime requirement on callers, and real `transaction()` batching.
+- Testing one shared `PromiseStoreDriver` spec against real Turso, Rusqlite, Libsql, and live Kiri `postgres:16-alpine` (isolated per-test schemas) proves zero-mock conformance across all supported SQL engines.
