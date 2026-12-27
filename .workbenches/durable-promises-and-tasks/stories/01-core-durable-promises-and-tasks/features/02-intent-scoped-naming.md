@@ -56,11 +56,17 @@ Feature: Intent-scoped naming and lineage
       Then validation succeeds with depth zero, root equal to the full name, and no parent name
       And the linked task name equals task:: followed by the root name
 
-    Scenario: Bare segment named task is valid as root or child
+    Scenario: Bare segment named task is valid as a root name
       Given a backend with default NameLimits
-      When a caller validates root name task and direct child name order.task
-      Then validation succeeds for both names
-      And their derived task names equal task::task and task::order.task
+      When a caller validates the root name task
+      Then validation succeeds with depth zero and root equal to task
+      And the derived task name equals task::task
+
+    Scenario: Bare segment named task is valid as a child segment under another root
+      Given a backend with default NameLimits and a separate root named order
+      When a caller validates the direct child name order.task
+      Then validation succeeds with depth one, root equal to order, and parent equal to order
+      And the derived task name equals task::order.task
 
     Scenario: Valid direct child name parses with depth one and root as parent
       Given a valid root name and a valid child segment
