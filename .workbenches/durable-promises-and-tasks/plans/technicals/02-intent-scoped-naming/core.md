@@ -20,7 +20,7 @@ Implement Feature 02 ([02-intent-scoped-naming.md](../../../stories/01-core-dura
 ### 2. `backends/foundation_core`
 
 - `src/durable/promises/shared/naming.rs` (new module, zero `valtron`/`tokio`/`hyper` dependencies):
-  - `NameLimits`: immutable value struct (`Copy`, `Clone`, `Debug`, `PartialEq`, `Eq`) with private fields (`max_name_bytes`, `max_segment_bytes`, `max_nesting_depth`), read-only getters (`max_name_bytes()`, `max_segment_bytes()`, `max_nesting_depth()`, `max_task_name_bytes()`), `NameLimits::new(...) -> Result<Self, PromiseStoreError>` (enforcing `max_segment_bytes >= 1` and `max_name_bytes >= max_segment_bytes`), and `NameLimits::in_memory_default()` (`1_024`, `128`, `32`). No mutators.
+  - `NameLimits`: value struct (`Copy`, `Clone`, `Debug`, `PartialEq`, `Eq`) with plain public fields (`pub max_name_bytes: usize`, `pub max_segment_bytes: usize`, `pub max_nesting_depth: usize`), `NameLimits::new(...) -> Result<Self, PromiseStoreError>` (enforcing `max_segment_bytes >= 1` and `max_name_bytes >= max_segment_bytes`), `validate(&self) -> Result<(), PromiseStoreError>`, `max_task_name_bytes(&self) -> usize`, and `NameLimits::in_memory_default()` (`1_024`, `128`, `32`). Returned by value from `store.name_limits()`, with no store setter.
   - `CompactId`: deterministic BLAKE3 digest encoded via `base64::engine::general_purpose::URL_SAFE_NO_PAD` (already in `foundation_core/Cargo.toml`).
     - `CompactId::from_bytes(content: &[u8]) -> Self` (default 128-bit = 16 bytes -> 22 URL-safe Base64 chars).
     - `CompactId::from_bytes_with_len(content: &[u8], char_len: usize) -> Result<Self, PromiseStoreError>` (validates `1 <= char_len <= 128`, fills required bytes via `Blake3Hasher::hash_xof`, encodes via `URL_SAFE_NO_PAD`, slices exact `char_len` ASCII characters).
@@ -39,12 +39,14 @@ Implement Feature 02 ([02-intent-scoped-naming.md](../../../stories/01-core-dura
 - `src/durable/promises/shared/error.rs`:
   - Add typed variants: `InvalidNameLimits`, `ReservedTaskPrefix`, `InvalidPromiseName`, `InvalidSegment`, `SegmentTooLong`, `NameTooLong`, `NestingDepthExceeded`, `InvalidCompactIdLength`, `InvalidLineage`.
 - `src/durable/promises/shared/types.rs`:
-  - Add `CreateOutcome` (`Created(Promise)` | `Existing(Promise)`) with `into_promise`, `promise`, `is_created`, `is_existing`.
+  - Add `PromiseHandle` (`Clone`, `Debug`, `PartialEq`, `Eq`) carrying the promise and task summary (`id`, `unique_name`, `root_scope`, `root`, `parent`, `action_name`, `version`, `detached`, `deadline`, `status`, `task_id`, `task_status`).
+  - Add `CreateOutcome` (`Created(Promise)` | `Existing(Promise)`) with `is_created`, `is_existing`, `promise`, `into_promise`, `id`, `unique_name`, `status`, `task`, `task_id`, `handle`, `into_handle`, and `into_future(store: Arc<S>)`.
 - `src/durable/promises/shared/store.rs`:
-  - Add `fn name_limits(&self) -> NameLimits;` to `PromiseStore`.
+  - Add `fn name_limits(&self) -> NameLimits;` and `fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise>;` to `PromiseStore`.
   - Change `create_promise` and `create_task` return type to `PromiseFuture<'_, CreateOutcome>`.
 - `src/durable/promises/shared/memory.rs`:
-  - Store immutable `name_limits: NameLimits` on `MemoryPromiseStore` (default `NameLimits::in_memory_default()`, optional `with_name_limits(NameLimits)` constructor).
+  - Store `name_limits: NameLimits` on `MemoryPromiseStore` (default `NameLimits::in_memory_default()`, optional `with_name_limits(NameLimits)` constructor, no setter).
+  - Add `Waker`-based settlement waiters in `StoreState` (`HashMap<PromiseId, Vec<core::task::Waker>>`) woken on `settle_promise`, `settle_task`, `cancel`, and `expire_deadline` so `wait_settled` resolves immediately if settled or parks without busy-spinning (native + WASM safe).
   - Enforce the exact 5-step validation order in `create_promise` and `create_task`:
     1. Verify actor signature.
     2. Parse `unique_name` with `PromiseName::parse(..., self.name_limits)`.
@@ -53,7 +55,8 @@ Implement Feature 02 ([02-intent-scoped-naming.md](../../../stories/01-core-dura
     5. Verify owning task lock (for children), check deadline, persist, return `CreateOutcome::Created`.
   - Keep `get_by_name` and `get_by_id` free of `name_limits` checks (read compatibility).
 - `src/durable/promises/valtron/mod.rs`:
-  - Expose `name_limits(&self) -> NameLimits` and return `Result<CreateOutcome, PromiseStoreError>` from `create_promise` and `create_task`.
+  - Add `BoundCreateOutcome<S: PromiseStore>` wrapping `CreateOutcome` and `Arc<S>`, providing zero-argument `handle()`, `into_handle()`, `into_future()`, `is_created()`, `is_existing()`, `promise()`, `into_promise()`, `task()`, `task_id()`.
+  - Expose `name_limits(&self) -> NameLimits` and return `Result<BoundCreateOutcome<S>, PromiseStoreError>` from `create_promise` and `create_task`.
 - `backends/foundation_core/Cargo.toml` & `backends/foundation_core/benches/durable_promises.rs`:
   - Add `criterion = { workspace = true }` under `[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]`.
   - Add `[[bench]] name = "durable_promises"` with `harness = false`.

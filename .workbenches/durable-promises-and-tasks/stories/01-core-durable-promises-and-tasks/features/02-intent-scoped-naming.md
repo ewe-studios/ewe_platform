@@ -25,8 +25,8 @@ Callers can also request a custom compact-ID length within 1 to 128 bytes when n
 Joining `{label}` and `{compact_id}` with `-` validates both parts and checks the combined segment against `NameLimits::max_segment_bytes`, returning an error instead of truncating.
 Because names follow intent rather than call position, relocating or reordering named calls inside a function preserves every promise name and deterministic identifier (ID).
 
-Each `PromiseStore` backend defines and returns its own immutable `NameLimits` value struct (`max_name_bytes`, `max_segment_bytes`, `max_nesting_depth`) via `store.name_limits()`.
-`NameLimits` keeps private fields with read-only getters and exposes no mutators, so callers can inspect backend bounds but never change them.
+Each `PromiseStore` backend defines and returns its own `NameLimits` value struct (`max_name_bytes`, `max_segment_bytes`, `max_nesting_depth`) by value via `store.name_limits()`.
+The store exposes no setter to change its limits, so callers can inspect backend bounds without changing them.
 `MemoryPromiseStore` defines `max_name_bytes = 1,024`, `max_segment_bytes = 128`, and `max_nesting_depth = 32`.
 `max_name_bytes` bounds `promise_name` alone, so the derived `task_name` allows up to `max_name_bytes + 6` bytes.
 `NameLimits` validates `max_segment_bytes >= 1` and `max_name_bytes >= max_segment_bytes` at construction and rejects invalid bounds with a typed error.
@@ -246,8 +246,8 @@ Client handles, proc macros (`#[valtron::durable_task]`), and `TaskContext` help
 | Validated promise name (`PromiseName`) | Canonical nonempty UTF-8 string matching `{root_name}` or `{root_name}.{c0}(::{c_i})*`; constructed only via validated builders/parsers (no unchecked constructors); exposes `root_name`, `parent_name`, `depth`, and `task_name` (`task::{promise_name}`). | Naming module |
 | Validated segment (`NameSegment`) | Nonempty UTF-8 string (`<= max_segment_bytes`) containing no `.`, `:`, whitespace, or Unicode control/format characters; built directly or as `{label}-{compact_id}`. | Naming module |
 | Compact ID (`CompactId`) | Deterministic BLAKE3 digest encoded in URL-safe Base64 without padding; default 128-bit (22 chars), bounded in 1..=128 chars; guaranteed valid segment characters. | Naming module |
-| Backend `NameLimits` | Immutable validated value struct (`max_name_bytes`, `max_segment_bytes`, `max_nesting_depth`) with private fields, read-only getters, and no mutators; validates `max_segment_bytes >= 1` and `max_name_bytes >= max_segment_bytes`; returned by `store.name_limits()` (`MemoryPromiseStore`: 1,024 / 128 / 32). | Each `PromiseStore` backend |
-| Create outcome (`CreateOutcome`) | Distinguishes `Created(Promise)` from `Existing(Promise)` on `create_promise` and `create_task`. | `PromiseStore` |
+| Backend `NameLimits` | Validated value struct (`max_name_bytes`, `max_segment_bytes`, `max_nesting_depth`) with `max_segment_bytes >= 1` and `max_name_bytes >= max_segment_bytes`; returned by value from `store.name_limits()` with no store setter (`MemoryPromiseStore`: 1,024 / 128 / 32). | Each `PromiseStore` backend |
+| Create outcome (`CreateOutcome` / `BoundCreateOutcome`) | Distinguishes `Created(Promise)` from `Existing(Promise)` and provides `handle()` (`PromiseHandle` with promise/task summary) and `into_future()` (resolving on settlement). | `PromiseStore` / `DurablePromises` |
 
 ## Laws
 
