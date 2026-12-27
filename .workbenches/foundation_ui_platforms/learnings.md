@@ -1,5 +1,12 @@
 # Findings
 
+## Web, iOS, and Android Wave P0, P1, and P2 Parity on 27 December 2026 (23:53 +01:00)
+
+- **Web Cascading Style Sheets (`CSS`) generation and Explorer click parity**: Generating `CSS` from `NATIVE_THEME_JSON` at build time produces `2,857` classes (`1,401` `kit-*` classes) for Chromium visual checks. Web hosts emit `"click"` events, so `27` Component Explorer (`Explorer`) panel handlers must match both `"click"` and `"tap"`.
+- **Web distribution (`web/dist/`) linker boundary**: Rebuilding `web/dist/` on macOS fails without Linux `rust-lld`. Run `web/dist/` rebuilds on Linux to close the remaining `1` of `38` `acceptance -- browser:: interrupt::` check.
+- **iOS wire version and `SheetDraft` state**: Syncing Swift FlatBuffers to `eweWireVocabularyVersion = 18` and fixing `SheetDraft` in `ContainerViews.swift` passes `57/57` Swift Package Manager (`SwiftPM`) tests and `69/69` `iPhone 18 Pro` simulator tests. Live native-core sessions still require bumping `MOBILE_VOCABULARY_VERSION` (`15` to `18`) and rebuilding `EweCoreFFI.xcframework`.
+- **Android Material 3 sliders, borders, and native library**: Wiring `SliderState` and `RangeSliderState` removes Compose warnings. `Modifier.eweBorder` enables per-edge and dashed borders on Android 15 Android Virtual Device (`AVD`) `ewe_inspect_avd`. The `3` Vulkan native-library tests require cross-compiling `libfoundation_ui_native.so` (`arm64-v8a`).
+
 ## Desktop GPUI Phase Closeout on 27 December 2026 (22:34 +01:00)
 
 - **Build-time theme compilation (`CompiledNativeTheme`)**: Compiling theme rules in `foundation_theme_build` with `CalcOp` and `ThemeEvalContext` achieves `4.8` nanosecond (`ns`) lookups verified by Criterion benchmarks.

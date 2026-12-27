@@ -93,7 +93,7 @@ fn handle<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Icon")?;
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate an Icon gallery control"));
         }
         let owns_search_btn = site.owns(document, "icon-search", event);

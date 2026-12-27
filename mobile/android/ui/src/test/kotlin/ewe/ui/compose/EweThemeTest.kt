@@ -162,4 +162,84 @@ class EweThemeTest {
         assertEquals(EdgeInsets(20f, 20f, 20f, 20f), appearance.paddingInsets)
         assertEquals(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp), appearance.shape)
     }
+
+    @Test
+    fun borderSpecResolvesUniformPerEdgeAndDashedStrokes() {
+        val manifest = """
+            {
+              "divider": {
+                "border-color": ["#D4D4D4", "#404040"],
+                "border-bottom-width": ["1", "1"]
+              },
+              "dashed-card": {
+                "border-color": ["#737373", "#A3A3A3"],
+                "border-width": ["2", "2"],
+                "border-style": ["dashed", "dashed"]
+              },
+              "mixed-edges": {
+                "border-color": ["#171717", "#FAFAFA"],
+                "border-width": ["1", "1"],
+                "border-top-width": ["3", "3"],
+                "border-left-width": ["0", "0"],
+                "border-right-width": ["2", "2"],
+                "border-style": ["dashed", "dashed"]
+              },
+              "default-width": {
+                "border-color": ["#0A0A0A", "#FFFFFF"]
+              },
+              "zero-width": {
+                "border-color": ["#0A0A0A", "#FFFFFF"],
+                "border-width": ["0", "0"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+
+        val divider = NodeRecord(10u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("divider")
+        }
+        val dividerSpec = BorderSpec.fromAppearance(NodeAppearance(divider, style(theme), dark = false))
+        assertNotNull(dividerSpec)
+        assertEquals(0f, dividerSpec!!.top)
+        assertEquals(1f, dividerSpec.bottom)
+        assertEquals(0f, dividerSpec.left)
+        assertEquals(0f, dividerSpec.right)
+        assertFalse(dividerSpec.isUniform)
+        assertFalse(dividerSpec.dashed)
+
+        val dashed = NodeRecord(11u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("dashed-card")
+        }
+        val dashedSpec = BorderSpec.fromAppearance(NodeAppearance(dashed, style(theme), dark = false))
+        assertNotNull(dashedSpec)
+        assertEquals(2f, dashedSpec!!.top)
+        assertTrue(dashedSpec.isUniform)
+        assertTrue(dashedSpec.dashed)
+
+        val mixed = NodeRecord(12u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("mixed-edges")
+        }
+        val mixedSpec = BorderSpec.fromAppearance(NodeAppearance(mixed, style(theme), dark = false))
+        assertNotNull(mixedSpec)
+        assertEquals(3f, mixedSpec!!.top)
+        assertEquals(1f, mixedSpec.bottom)
+        assertEquals(0f, mixedSpec.left)
+        assertEquals(2f, mixedSpec.right)
+        assertFalse(mixedSpec.isUniform)
+        assertTrue(mixedSpec.dashed)
+
+        val defaultWidth = NodeRecord(13u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("default-width")
+        }
+        val defaultSpec = BorderSpec.fromAppearance(NodeAppearance(defaultWidth, style(theme), dark = false))
+        assertNotNull(defaultSpec)
+        assertEquals(2f, defaultSpec!!.top)
+        assertTrue(defaultSpec.isUniform)
+        assertFalse(defaultSpec.dashed)
+
+        val zeroWidth = NodeRecord(14u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("zero-width")
+        }
+        assertNull(BorderSpec.fromAppearance(NodeAppearance(zeroWidth, style(theme), dark = false)))
+    }
 }

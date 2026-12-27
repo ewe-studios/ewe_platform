@@ -103,7 +103,7 @@ pub(super) fn apply<const SERVER: bool, T>(
     doc: &mut Document,
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
-    if !matches!(site, Site::Detail) || event.event_name != "tap" {
+    if !matches!(site, Site::Detail) || !matches!(event.event_name.as_str(), "tap" | "click") {
         return None;
     }
     let (_, chosen_size) = OPTIONS

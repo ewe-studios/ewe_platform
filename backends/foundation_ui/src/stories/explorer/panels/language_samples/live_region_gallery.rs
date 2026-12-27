@@ -93,7 +93,7 @@ fn handle<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "LiveRegion")?;
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate Save or Fail Save"));
         }
         let owns_save = site.owns(document, "live-region-save", event);

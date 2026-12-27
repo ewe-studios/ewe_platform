@@ -100,7 +100,9 @@ fn apply<const SERVER: bool, F: Family, S>(
         } else {
             command
         };
-        if event.event_name != "tap" || !site.owns(document, &name(key, target), event) {
+        if !matches!(event.event_name.as_str(), "tap" | "click")
+            || !site.owns(document, &name(key, target), event)
+        {
             return Err(input_error("Activate the named sample command"));
         }
         match F::change(document, key, command)? {

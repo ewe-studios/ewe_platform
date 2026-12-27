@@ -126,12 +126,17 @@ extension View {
 }
 
 @Observable @MainActor final class SheetDraft {
-  private var values: [String: String] = [:]
+  private enum Key: Hashable {
+    case named(String)
+    case instance(ObjectIdentifier)
+  }
 
-  /// A named field keeps its draft across a named swap of its node.
-  private func key(_ field: NodeRecord) -> String {
-    if case .text(let name) = field.props[.id] { return name }
-    return "ewe-node-\(field.id)"
+  private var values: [Key: String] = [:]
+
+  /// Keep a named field draft across a named swap, and isolate unnamed node instances.
+  private func key(_ field: NodeRecord) -> Key {
+    if case .text(let name) = field.props[.id] { return .named(name) }
+    return .instance(field.identity)
   }
 
   func set(_ value: String?, for field: NodeRecord) {

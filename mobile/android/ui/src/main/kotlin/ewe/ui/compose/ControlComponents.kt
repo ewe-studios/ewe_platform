@@ -330,6 +330,7 @@ internal fun ToolbarControl(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SliderControl(
     record: NodeRecord,
@@ -344,13 +345,22 @@ internal fun SliderControl(
         record.props[PropId.SLIDER_SCALE],
     ) { SliderSpec.fromNode(record) }
     val serverValue = spec.parseValue(record)
-    var position by remember(record.id, serverValue, spec) {
-        mutableFloatStateOf(spec.position(serverValue))
+    val sliderState = remember(record.id, spec) {
+        SliderState(
+            value = spec.position(serverValue),
+            trackRange = 0f..1f,
+        )
+    }
+    LaunchedEffect(serverValue, spec) {
+        val target = spec.position(serverValue)
+        if (!sliderState.isDragging && sliderState.value != target) {
+            sliderState.value = target
+        }
     }
     Slider(
-        value = position,
+        state = sliderState,
         onValueChange = { nextPosition ->
-            position = nextPosition
+            sliderState.value = nextPosition
             val snapped = spec.valueAt(nextPosition)
             val formatted = spec.formatValue(snapped)
             if (formatted != spec.formatValue(serverValue)) {
@@ -359,10 +369,10 @@ internal fun SliderControl(
         },
         modifier = modifier,
         enabled = enabled,
-        valueRange = 0f..1f,
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RangeSliderControl(
     record: NodeRecord,
@@ -379,13 +389,28 @@ internal fun RangeSliderControl(
     ) { SliderSpec.fromNode(record) }
     val thumbs = record.children.mapNotNull(store::record)
     val (serverLower, serverUpper) = spec.parseRange(record, store)
-    var rangePosition by remember(record.id, serverLower, serverUpper, spec) {
-        mutableStateOf(spec.position(serverLower)..spec.position(serverUpper))
+    val rangeSliderState = remember(record.id, spec) {
+        RangeSliderState(
+            startValue = spec.position(serverLower),
+            endValue = spec.position(serverUpper),
+            trackRange = 0f..1f,
+        )
+    }
+    LaunchedEffect(serverLower, serverUpper, spec) {
+        val targetStart = spec.position(serverLower)
+        val targetEnd = spec.position(serverUpper)
+        if (rangeSliderState.startValue != targetStart) {
+            rangeSliderState.startValue = targetStart
+        }
+        if (rangeSliderState.endValue != targetEnd) {
+            rangeSliderState.endValue = targetEnd
+        }
     }
     RangeSlider(
-        value = rangePosition,
+        state = rangeSliderState,
         onValueChange = { nextRange ->
-            rangePosition = nextRange
+            rangeSliderState.startValue = nextRange.start
+            rangeSliderState.endValue = nextRange.endInclusive
             val nextLower = spec.valueAt(nextRange.start)
             val nextUpper = spec.valueAt(nextRange.endInclusive).coerceAtLeast(nextLower)
             if (thumbs.size >= 2) {
@@ -406,7 +431,6 @@ internal fun RangeSliderControl(
         },
         modifier = modifier,
         enabled = enabled,
-        valueRange = 0f..1f,
     )
 }
 

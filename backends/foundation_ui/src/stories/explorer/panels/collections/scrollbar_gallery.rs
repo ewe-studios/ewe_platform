@@ -188,7 +188,7 @@ fn handle<const SERVER: bool, T>(
                 "scrollbar-frame",
             );
         }
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate a Scrollbar control"));
         }
         let command = event.input_value.as_str();

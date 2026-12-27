@@ -1558,7 +1558,7 @@ fn button_match<const SERVER: bool, T>(
     site: Site,
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
-    if event.event_name != "tap" {
+    if !matches!(event.event_name.as_str(), "tap" | "click") {
         return None;
     }
     for link_id in [

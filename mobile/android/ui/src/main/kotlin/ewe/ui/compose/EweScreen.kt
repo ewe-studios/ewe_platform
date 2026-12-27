@@ -11,6 +11,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -365,9 +373,8 @@ private fun RenderContent(
     val shape = appearance.shape
     if (appearance.clipOverflow) m = m.clip(shape)
     appearance.background?.let { color -> m = m.background(color, shape) }
-    appearance.border?.let { color ->
-        val stroke = appearance.borderWidth ?: 2f
-        if (stroke > 0f) m = m.border(stroke.dp, color, shape)
+    BorderSpec.fromAppearance(appearance)?.let { borderSpec ->
+        m = m.eweBorder(borderSpec, shape)
     }
     m = when (record.kind) {
         NodeKind.INSET_LIST -> m.fillMaxWidth()
@@ -645,6 +652,97 @@ private fun RenderContent(
     } else display()
 }
 
+
+/** Resolved border color, per-edge widths in dp, and stroke style. */
+internal data class BorderSpec(
+    val color: Color,
+    val top: Float,
+    val bottom: Float,
+    val left: Float,
+    val right: Float,
+    val dashed: Boolean,
+) {
+    val hasVisibleEdge: Boolean
+        get() = top > 0f || bottom > 0f || left > 0f || right > 0f
+
+    val isUniform: Boolean
+        get() = top == bottom && top == left && top == right
+
+    companion object {
+        /** Resolve border widths and style from node appearance values. */
+        fun fromAppearance(appearance: NodeAppearance): BorderSpec? {
+            val color = appearance.border ?: return null
+            val hasPerEdge = appearance.borderTopWidth != null ||
+                appearance.borderBottomWidth != null ||
+                appearance.borderLeftWidth != null ||
+                appearance.borderRightWidth != null
+            val fallback = appearance.borderWidth ?: if (hasPerEdge) 0f else 2f
+            val spec = BorderSpec(
+                color = color,
+                top = (appearance.borderTopWidth ?: fallback).coerceAtLeast(0f),
+                bottom = (appearance.borderBottomWidth ?: fallback).coerceAtLeast(0f),
+                left = (appearance.borderLeftWidth ?: fallback).coerceAtLeast(0f),
+                right = (appearance.borderRightWidth ?: fallback).coerceAtLeast(0f),
+                dashed = appearance.borderStyle == "dashed",
+            )
+            return spec.takeIf { it.hasVisibleEdge }
+        }
+    }
+}
+
+/** Apply uniform, per-edge, solid, or dashed borders to a modifier. */
+internal fun Modifier.eweBorder(spec: BorderSpec, shape: Shape): Modifier {
+    if (!spec.hasVisibleEdge) return this
+    if (spec.isUniform && !spec.dashed) {
+        return border(spec.top.dp, spec.color, shape)
+    }
+    return drawWithContent {
+        drawContent()
+        fun dashEffect(strokePx: Float): PathEffect? {
+            if (!spec.dashed) return null
+            val dash = (strokePx * 3f).coerceAtLeast(6.dp.toPx())
+            val gap = (strokePx * 2f).coerceAtLeast(4.dp.toPx())
+            return PathEffect.dashPathEffect(floatArrayOf(dash, gap), 0f)
+        }
+        if (spec.isUniform) {
+            val strokePx = spec.top.dp.toPx()
+            if (strokePx > 0f) {
+                val half = strokePx / 2f
+                val insetWidth = (size.width - strokePx).coerceAtLeast(0f)
+                val insetHeight = (size.height - strokePx).coerceAtLeast(0f)
+                val outline = shape.createOutline(Size(insetWidth, insetHeight), layoutDirection, this)
+                translate(left = half, top = half) {
+                    drawOutline(
+                        outline = outline,
+                        color = spec.color,
+                        style = Stroke(width = strokePx, pathEffect = dashEffect(strokePx)),
+                    )
+                }
+            }
+            return@drawWithContent
+        }
+        if (spec.top > 0f) {
+            val w = spec.top.dp.toPx()
+            val y = w / 2f
+            drawLine(spec.color, Offset(0f, y), Offset(size.width, y), strokeWidth = w, pathEffect = dashEffect(w))
+        }
+        if (spec.bottom > 0f) {
+            val w = spec.bottom.dp.toPx()
+            val y = size.height - w / 2f
+            drawLine(spec.color, Offset(0f, y), Offset(size.width, y), strokeWidth = w, pathEffect = dashEffect(w))
+        }
+        if (spec.left > 0f) {
+            val w = spec.left.dp.toPx()
+            val x = w / 2f
+            drawLine(spec.color, Offset(x, 0f), Offset(x, size.height), strokeWidth = w, pathEffect = dashEffect(w))
+        }
+        if (spec.right > 0f) {
+            val w = spec.right.dp.toPx()
+            val x = size.width - w / 2f
+            drawLine(spec.color, Offset(x, 0f), Offset(x, size.height), strokeWidth = w, pathEffect = dashEffect(w))
+        }
+    }
+}
 
 @Composable
 internal fun StyledLabel(record: NodeRecord, appearance: NodeAppearance, enabled: Boolean) {

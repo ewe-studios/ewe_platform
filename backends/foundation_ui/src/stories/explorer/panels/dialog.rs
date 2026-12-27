@@ -1003,7 +1003,7 @@ fn change<const SERVER: bool, T>(
                 Ok(())
             };
         }
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate a dialog command"));
         }
         if matches!(site, Site::Preview) && site.owns(document, PREVIEW_CANCEL, event) {

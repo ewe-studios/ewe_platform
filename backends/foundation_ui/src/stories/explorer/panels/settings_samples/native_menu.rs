@@ -732,7 +732,7 @@ pub(super) fn change<const SERVER: bool, T>(
     } else {
         return None;
     };
-    if event.event_name != "tap" || !site.owns(document, owner, event) {
+    if !matches!(event.event_name.as_str(), "tap" | "click") || !site.owns(document, owner, event) {
         return None;
     }
     if let Err(err) = document

@@ -150,7 +150,7 @@ pub(super) fn change<const SERVER: bool, T>(
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
     let id = event.input_value.as_str();
-    if event.event_name != "tap"
+    if !matches!(event.event_name.as_str(), "tap" | "click")
         || !id.starts_with("dropdown-")
         || !matches!(
             Site::for_panel(document, "DropdownButton"),

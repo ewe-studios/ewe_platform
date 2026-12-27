@@ -272,7 +272,7 @@ fn change<const SERVER: bool, T>(
         let command = [OPEN, ACCESS, VIEW, EDIT, CLOSE, CANCEL, CONFIRM, RESET]
             .into_iter()
             .find(|name| site.owns(document, name, event))
-            .filter(|_| event.event_name == "tap")
+            .filter(|_| matches!(event.event_name.as_str(), "tap" | "click"))
             .ok_or_else(|| input_error("Activate a named share command"))?;
         let state = &mut document.panel_state.dialog.share;
         match command {

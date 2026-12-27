@@ -349,7 +349,7 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
         let key = collection_key(value, owns);
         let site = Site::for_panel(document, key)?;
         if key == "Pagination" {
-            if event.event_name != "tap"
+            if !matches!(event.event_name.as_str(), "tap" | "click")
                 || !owns(key, value)
                 || !document.panel_state.collections.pages.change(value)
             {
@@ -390,7 +390,7 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
                 return Ok(());
             }
         } else {
-            if event.event_name != "tap" {
+            if !matches!(event.event_name.as_str(), "tap" | "click") {
                 return Err(input_error("Choose a named row"));
             }
             let state = &mut document.panel_state.collections;

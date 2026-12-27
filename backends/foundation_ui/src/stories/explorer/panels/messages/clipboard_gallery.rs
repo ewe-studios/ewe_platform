@@ -77,7 +77,7 @@ pub(super) fn change<const SERVER: bool, T>(
     } else {
         return Err(super::input_error("Choose a clipboard action"));
     };
-    if event.event_name != "tap" || event.input_value != value {
+    if !matches!(event.event_name.as_str(), "tap" | "click") || event.input_value != value {
         return Err(super::input_error("Copy the displayed value"));
     }
     document.panel_state.messages.clipboard_gallery.copied = Some(value.to_owned());

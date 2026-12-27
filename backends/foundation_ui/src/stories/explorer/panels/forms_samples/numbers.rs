@@ -364,7 +364,9 @@ pub(super) fn change<const SERVER: bool>(
         .find(|e| e.name() == name && *e != Example::Disabled)
         .ok_or_else(|| input_error("Choose an editable number field"))?;
     if let Some(up) = direction {
-        if event != "tap" || numbers.candidate(example, up).as_deref() != Some(value) {
+        if !matches!(event, "tap" | "click")
+            || numbers.candidate(example, up).as_deref() != Some(value)
+        {
             return Err(input_error("Use the available number step"));
         }
         numbers.set(example, value);

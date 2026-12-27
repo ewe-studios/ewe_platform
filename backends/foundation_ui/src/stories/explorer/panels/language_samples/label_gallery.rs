@@ -113,7 +113,7 @@ fn handle<const SERVER: bool, T>(
             replace_sample_target::<SERVER>(ctx, document, "Label", site, "label-masked-box")?;
             return site.refresh::<SERVER>(ctx, document, "Label", &["label-mask"]);
         }
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate a Label gallery control"));
         }
         let owns_options = site.owns(document, "label-options", event);

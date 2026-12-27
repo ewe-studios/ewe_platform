@@ -1217,12 +1217,18 @@ fn change_form<const SERVER: bool, T>(
                 return speech_gallery::interact::<SERVER, _>(ctx, document, site, event);
             }
             "Rating" => {
-                if event.event_name != "tap" || field != value || !state.rating.activate(field) {
+                if !matches!(event.event_name.as_str(), "tap" | "click")
+                    || field != value
+                    || !state.rating.activate(field)
+                {
                     return Err(input_error("Choose a star or size"));
                 }
             }
             "Stepper" => {
-                if state.stepper.disabled || field != value || event.event_name != "tap" {
+                if state.stepper.disabled
+                    || field != value
+                    || !matches!(event.event_name.as_str(), "tap" | "click")
+                {
                     return Err(input_error("Choose an enabled step"));
                 }
                 let group = STEP_GROUPS

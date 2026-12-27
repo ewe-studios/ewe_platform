@@ -116,14 +116,29 @@ mod browser_visual {
     const VIEWPORT_WIDTH: u32 = 1280;
     const VIEWPORT_HEIGHT: u32 = 900;
 
-    /// Smoke set of Explorer views rendered in Light and Dark modes.
-    const SMOKE_STORIES: &[(&str, Option<&str>)] = &[
+    /// Cross-category Explorer matrix rendered in Light and Dark modes.
+    const EXPLORER_STORIES: &[(&str, Option<&str>)] = &[
         ("catalog", None),
         ("button", Some("Button")),
         ("checkbox", Some("Checkbox")),
         ("input", Some("Input")),
+        ("select", Some("Select")),
+        ("combobox", Some("Combobox")),
         ("tabs", Some("Tabs")),
         ("dialog", Some("Dialog")),
+        ("table", Some("Table")),
+        ("tree", Some("Tree")),
+        ("slider", Some("Slider")),
+        ("stepper", Some("Stepper")),
+        ("settings", Some("Settings")),
+        ("shell", Some("Shell")),
+        ("picker", Some("Picker")),
+        ("sidebar", Some("Sidebar")),
+        ("shimmer", Some("Shimmer")),
+        ("speech", Some("Speech")),
+        ("color-picker", Some("ColorPicker")),
+        ("calendar", Some("Calendar")),
+        ("hover-card", Some("HoverCard")),
     ];
 
     struct LoopbackServer {
@@ -339,7 +354,12 @@ mod browser_visual {
             window.__eweConsoleErrors = [];
             const originalError = console.error.bind(console);
             console.error = (...args) => {
-                window.__eweConsoleErrors.push(args.map((item) => String(item)).join(' '));
+                window.__eweConsoleErrors.push(args.map((item) => {
+                    if (item && typeof item === 'object') {
+                        try { return JSON.stringify(item); } catch (_) { return String(item); }
+                    }
+                    return String(item);
+                }).join(' '));
                 originalError(...args);
             };
             ",
@@ -361,7 +381,7 @@ mod browser_visual {
             "Explorer stylesheets must load from the same origin"
         );
 
-        for &(slug, panel_key) in SMOKE_STORIES {
+        for &(slug, panel_key) in EXPLORER_STORIES {
             if let Some(key) = panel_key {
                 open_panel(&page, key);
             } else {
@@ -386,6 +406,138 @@ mod browser_visual {
                 close_panel(&page);
             }
         }
+
+        drop(page);
+        browser.close().expect("Close isolated Chromium instance");
+    }
+
+    fn click_id(page: &Page<'_>, element_id: &str) {
+        let selector = format!("#{element_id}");
+        let control = page.locator(&selector);
+        control
+            .scroll_into_view()
+            .unwrap_or_else(|error| panic!("Scroll {selector} into view: {error}"));
+        control
+            .click()
+            .unwrap_or_else(|error| panic!("Click {selector}: {error}"));
+    }
+
+    fn capture_light_and_dark(page: &Page<'_>, out_dir: &Path, slug: &str) {
+        let light_path = out_dir.join(format!("{slug}-light.png"));
+        set_theme_mode(page, "light");
+        page.screenshot(&light_path)
+            .expect("Capture Light mode screenshot");
+        assert_no_console_or_page_errors(page, &format!("{slug}-light"));
+
+        let dark_path = out_dir.join(format!("{slug}-dark.png"));
+        set_theme_mode(page, "dark");
+        page.screenshot(&dark_path)
+            .expect("Capture Dark mode screenshot");
+        assert_no_console_or_page_errors(page, &format!("{slug}-dark"));
+
+        verify_light_and_dark_pngs(slug, &light_path, &dark_path);
+    }
+
+    #[test]
+    fn web_interactive_navigation_controls_and_dialog() {
+        let out_dir = captures_dir();
+        fs::create_dir_all(&out_dir).expect("Create web captures directory");
+
+        let ctx = foundation_core::env::host();
+        let app = component_explorer::server::app(ctx.clone()).expect("Build explorer HTTP app");
+        let (_server, address) = serve_loopback(app);
+        let url = format!("http://{address}");
+
+        let profile = TestBrowserProfile::create(env!("CARGO_MANIFEST_DIR"), &ctx)
+            .expect("Create isolated browser profile");
+        let config = LaunchConfig::default()
+            .ctx(ctx)
+            .headless(!web::is_headful())
+            .test_profile(profile);
+        let browser = BrowserDriver::launch(config).expect("Launch headless Chromium");
+        let page = browser.new_page().expect("Open browser page");
+        page.set_viewport(VIEWPORT_WIDTH, VIEWPORT_HEIGHT)
+            .expect("Set browser viewport");
+        page.add_init_script(
+            r"
+            window.__eweConsoleErrors = [];
+            const originalError = console.error.bind(console);
+            console.error = (...args) => {
+                window.__eweConsoleErrors.push(args.map((item) => {
+                    if (item && typeof item === 'object') {
+                        try { return JSON.stringify(item); } catch (_) { return String(item); }
+                    }
+                    return String(item);
+                }).join(' '));
+                originalError(...args);
+            };
+            ",
+        )
+        .expect("Install console error hook");
+
+        page.goto(&url).expect("Navigate to explorer loopback server");
+        wait_until_ready(&page);
+
+        // Verify navigation to Stories and opening an interactive Dialog story.
+        wait_for_text(&page, "catalog-section-title", "Components");
+        click_id(&page, "catalog-stories");
+        wait_for_text(&page, "catalog-section-title", "Stories");
+        capture_light_and_dark(&page, &out_dir, "interactive-stories-nav");
+
+        click_id(&page, "interrupt-draft");
+        wait_for_text(&page, "interrupt-status", "Task in progress");
+        click_id(&page, "interrupt-open");
+        let dialog = page.locator("#interrupt-dialog");
+        block_on_future_scoped(
+            page.wait_for_observation("interrupt dialog opens", TIMEOUT, POLL, || {
+                dialog.is_visible().map(|visible| visible.then_some(()))
+            }),
+        )
+        .expect("Open interrupt dialog");
+        capture_light_and_dark(&page, &out_dir, "interactive-dialog-open");
+        click_id(&page, "interrupt-dismiss");
+        block_on_future_scoped(
+            page.wait_for_observation("interrupt dialog closes", TIMEOUT, POLL, || {
+                dialog.is_visible().map(|visible| (!visible).then_some(()))
+            }),
+        )
+        .expect("Close interrupt dialog");
+        assert_no_console_or_page_errors(&page, "interactive-dialog-closed");
+
+        // Return to Components and verify interactive control toggle and theme switch.
+        page.goto(&url).expect("Return to explorer catalog");
+        wait_until_ready(&page);
+        wait_for_text(&page, "catalog-section-title", "Components");
+        open_panel(&page, "Checkbox");
+        click_id(&page, "checkbox-all");
+        wait_for_text(&page, "checkbox-selected-count", "Selected 2 of 2");
+        capture_light_and_dark(&page, &out_dir, "interactive-checkbox-toggled");
+        close_panel(&page);
+        assert_no_console_or_page_errors(&page, "interactive-checkbox-closed");
+
+        // Verify the Dialog component panel opens and closes via browser click in Server mode.
+        open_panel(&page, "Dialog");
+        click_id(&page, "dialog-open");
+        let panel_dialog = page.locator("#dialog-modal");
+        block_on_future_scoped(
+            page.wait_for_observation("component dialog opens", TIMEOUT, POLL, || {
+                panel_dialog
+                    .is_visible()
+                    .map(|visible| visible.then_some(()))
+            }),
+        )
+        .expect("Open Dialog component panel modal");
+        click_id(&page, "dialog-close");
+        block_on_future_scoped(
+            page.wait_for_observation("component dialog closes", TIMEOUT, POLL, || {
+                panel_dialog
+                    .is_visible()
+                    .map(|visible| (!visible).then_some(()))
+            }),
+        )
+        .expect("Close Dialog component panel modal");
+        close_panel(&page);
+        assert_no_console_or_page_errors(&page, "interactive-dialog-panel-closed");
 
         drop(page);
         browser.close().expect("Close isolated Chromium instance");

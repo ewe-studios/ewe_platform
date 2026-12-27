@@ -255,7 +255,7 @@ fn resolve_intent<'a, T>(
     {
         return Ok(Some(ListIntent::Search));
     }
-    if event.event_name != "tap" {
+    if !matches!(event.event_name.as_str(), "tap" | "click") {
         return Err(input_error("Activate a List control"));
     }
     if command == "list-search" && site.owns(document, "list-search-clear", event) {

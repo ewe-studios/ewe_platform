@@ -126,7 +126,7 @@ fn handle<const SERVER: bool, T>(
                 "theme-colors-panes",
             );
         }
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate a Theme Colors control"));
         }
         if let Some(result) = handle_toolbar_tap::<SERVER, _>(ctx, document, site, event) {

@@ -171,7 +171,7 @@ fn handle<const SERVER: bool, T>(
                 None => return Err(input_error("Edit an Empty search field")),
             }
         }
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate an Empty gallery control"));
         }
         let command = event.input_value.as_str();

@@ -1,5 +1,16 @@
 # Progress
 
+## Web, iOS, and Android Wave P0, P1, and P2 Parity on 27 December 2026 (23:53 +01:00)
+
+Wave `P0`, Wave `P1`, and Wave `P2` complete core theme, control, and visual acceptance work across Web, iOS, and Android.
+
+- **Web build-time Cascading Style Sheets (`CSS`) and visual acceptance**: Build-time `CSS` generation from `NATIVE_THEME_JSON` produces `2,857` classes and `1,401` `kit-*` classes. `tests/web_visual.rs` passes `5/5` tests. It captures `48` Chromium Portable Network Graphics (`PNG`) images (`21` views in Light and Dark plus `3` interactive states).
+- **Web acceptance and Explorer click parity**: `acceptance -- browser:: interrupt::` passes `37/38` tests. Rebuilding `web/dist/` requires Linux `rust-lld`. Twenty-seven Component Explorer (`Explorer`) panel handlers now accept Web `"click"` alongside `"tap"`. Chromium verifies `#dialog-open` to `#dialog-modal`.
+- **iOS wire sync, SwiftUI views, and simulator verification**: Synced Swift FlatBuffers set `eweWireVocabularyVersion = 18`, expand `Theme.swift`, wire `NodeKind` `28..36` SwiftUI views, and fix the `SheetDraft` bug in `ContainerViews.swift`. macOS Swift Package Manager (`SwiftPM`) passes `57/57` tests. `iPhone 18 Pro` simulator `xcodebuild test` passes `69/69` tests with zero warnings and `4` Light and Dark `PNG` captures.
+- **iOS remaining gap**: Bump `MOBILE_VOCABULARY_VERSION` from `15` to `18` and rebuild `EweCoreFFI.xcframework` for live native-core sessions.
+- **Android controls, borders, and live emulator verification**: Android registers `NodeKind` `28..36` and `PropId` `23..28`, and expands `EweTheme.kt` with `kotlinx.serialization.json`. Compose Material 3 controls use `SliderState` and `RangeSliderState` with zero warnings. `Modifier.eweBorder` adds per-edge and dashed border rendering. `:core:test` passes `25/25` and `:ui:testDebugUnitTest` passes `18/18`. Twelve Compose instrumented tests pass on Android 15 Android Virtual Device (`AVD`) `ewe_inspect_avd` with a verified `PNG` capture.
+- **Android remaining gap**: Cross-compile `libfoundation_ui_native.so` (`arm64-v8a`) to run the `3` Vulkan native-library tests.
+
 ## Desktop GPUI Phase Closeout on 27 December 2026 (22:34 +01:00)
 
 The Desktop GPUI phase is DONE on Pull Request (`PR`) `#3041`.

@@ -209,7 +209,7 @@ fn handle<const SERVER: bool, T>(
         if let Some(result) = handle_change::<SERVER, _>(ctx, document, site, event) {
             return result;
         }
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate a Layout Direction control"));
         }
         handle_tap::<SERVER, _>(ctx, document, site, event)
