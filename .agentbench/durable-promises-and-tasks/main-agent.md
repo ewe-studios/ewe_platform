@@ -171,3 +171,7 @@ Reviewed fresh-verifier report. Delegating rustfmt fix to fmt-fixer.
 ## 41 · active
 
 Feature 01 fully verified across Mac, Kiri Linux, WebAssembly, clippy, and rustfmt. Pushing final formatting commit into PR #3042 and waiting on owner for Feature 02 segment rule.
+
+## 42 · active
+
+Drafted Story 1 Feature 02 (02-intent-scoped-naming.md) and launched mandatory fresh adversarial reviewer feature02-adversary while owner reviews.

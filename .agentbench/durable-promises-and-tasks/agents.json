@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 75,
+  "revision": 77,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
   "agents": {
@@ -322,6 +322,28 @@
       "branch": "durable-promises-and-tasks",
       "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
       "harness": "antigravity"
+    },
+    "feature02-adversary": {
+      "name": "feature02-adversary",
+      "record": "workers/feature02-adversary.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run mandatory fresh adversarial review of Feature 02 (02-intent-scoped-naming.md) against GOAL.md, STORY.md, and Feature 01 for blindspots, loopholes, contradictions, and edge cases.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -349,7 +371,7 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 41,
+    "revision": 42,
     "resume_required": true,
     "pending": false,
     "history": [
