@@ -118,10 +118,7 @@ impl CompactId {
     ///
     /// Returns [`PromiseStoreError::InvalidCompactIdLength`] when `char_len` is
     /// outside `1..=128`.
-    pub fn from_bytes_with_len(
-        content: &[u8],
-        char_len: usize,
-    ) -> Result<Self, PromiseStoreError> {
+    pub fn from_bytes_with_len(content: &[u8], char_len: usize) -> Result<Self, PromiseStoreError> {
         if char_len == 0 || char_len > MAX_COMPACT_ID_LEN {
             return Err(PromiseStoreError::InvalidCompactIdLength);
         }

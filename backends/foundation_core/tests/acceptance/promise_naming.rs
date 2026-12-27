@@ -353,8 +353,8 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
         let parent_fence = parent.task.as_ref().expect("parent task").fence;
         let parent_name = PromiseName::parse(&parent.unique_name, self.limits())
             .expect("stored parent name must parse");
-        let seg = NameSegment::parse(child_segment, self.limits())
-            .expect("child segment must be valid");
+        let seg =
+            NameSegment::parse(child_segment, self.limits()).expect("child segment must be valid");
         let child_name = parent_name
             .child(seg, self.limits())
             .expect("child promise name must build");
@@ -614,9 +614,11 @@ mod memory {
     async fn relocating_named_child_calls_preserves_identical_unique_names_and_deterministic_ids() {
         let driver = MemoryNamingDriver::new();
         let limits = driver.name_limits();
-        let root =
-            PromiseName::root(NameSegment::parse("checkout-7", limits).expect("root"), limits)
-                .expect("root");
+        let root = PromiseName::root(
+            NameSegment::parse("checkout-7", limits).expect("root"),
+            limits,
+        )
+        .expect("root");
 
         let intent_charge = PaymentIntent {
             account: "acct_1".to_owned(),
@@ -839,8 +841,8 @@ mod memory {
     #[valtron_test]
     async fn nesting_depth_at_max_nesting_depth_succeeds_and_max_nesting_depth_plus_one_fails() {
         let limits = NameLimits::new(256, 32, 3).expect("valid limits");
-        let mut current = PromiseName::root(NameSegment::parse("r", limits).expect("r"), limits)
-            .expect("root");
+        let mut current =
+            PromiseName::root(NameSegment::parse("r", limits).expect("r"), limits).expect("root");
         for idx in 1..=3 {
             let seg = NameSegment::parse(&format!("c{idx}"), limits).expect("seg");
             current = current.child(seg, limits).expect("depth within limit");
@@ -1249,9 +1251,7 @@ mod memory {
     ) {
         let mut driver = MemoryNamingDriver::new();
         let mut dsl = PromiseNamingDsl::new(&mut driver);
-        let (root, root_fence) = dsl
-            .given_locked_root_task("root", ActorRole::WorkerA)
-            .await;
+        let (root, root_fence) = dsl.given_locked_root_task("root", ActorRole::WorkerA).await;
         let wrong_child = format!("{}.other::leaf", root.unique_name);
         let deadline = dsl.future_deadline();
 
@@ -1286,12 +1286,11 @@ mod memory {
     }
 
     #[valtron_test]
-    async fn creating_a_child_promise_whose_parsed_root_disagrees_with_root_scope_fails_atomically() {
+    async fn creating_a_child_promise_whose_parsed_root_disagrees_with_root_scope_fails_atomically()
+    {
         let mut driver = MemoryNamingDriver::new();
         let mut dsl = PromiseNamingDsl::new(&mut driver);
-        let (root, root_fence) = dsl
-            .given_locked_root_task("root", ActorRole::WorkerA)
-            .await;
+        let (root, root_fence) = dsl.given_locked_root_task("root", ActorRole::WorkerA).await;
         let other_root = dsl.root_alias("other_root");
         let mismatched = format!("{other_root}.child");
         let deadline = dsl.future_deadline();
@@ -1331,9 +1330,7 @@ mod memory {
     {
         let mut driver = MemoryNamingDriver::new();
         let mut dsl = PromiseNamingDsl::new(&mut driver);
-        let (root, _) = dsl
-            .given_locked_root_task("root", ActorRole::WorkerA)
-            .await;
+        let (root, _) = dsl.given_locked_root_task("root", ActorRole::WorkerA).await;
         let (_c1, _) = dsl
             .given_locked_child_task("c1", "root", ActorRole::WorkerA, ActorRole::WorkerA, "c1")
             .await;
@@ -1385,7 +1382,10 @@ mod memory {
             .await
             .expect("get_by_id")
             .expect("c2 exists");
-        assert_eq!(reloaded_c2.task.expect("c2 task").status, TaskStatus::Locked);
+        assert_eq!(
+            reloaded_c2.task.expect("c2 task").status,
+            TaskStatus::Locked
+        );
     }
 
     #[valtron_test]
@@ -1393,9 +1393,7 @@ mod memory {
     ) {
         let mut driver = MemoryNamingDriver::new();
         let mut dsl = PromiseNamingDsl::new(&mut driver);
-        let (root, root_fence) = dsl
-            .given_locked_root_task("root", ActorRole::WorkerA)
-            .await;
+        let (root, root_fence) = dsl.given_locked_root_task("root", ActorRole::WorkerA).await;
         let (_c1, _) = dsl
             .given_locked_child_task("c1", "root", ActorRole::WorkerA, ActorRole::WorkerA, "c1")
             .await;
@@ -1476,7 +1474,10 @@ mod memory {
         let waited_p = waited.expect("into_future must resolve on settlement");
         let settled_p = settled.expect("settle_promise must succeed");
         assert_eq!(waited_p.status, PromiseStatus::Resolved);
-        assert_eq!(waited_p.result.as_deref(), Some(b"resolved-value".as_slice()));
+        assert_eq!(
+            waited_p.result.as_deref(),
+            Some(b"resolved-value".as_slice())
+        );
         assert_eq!(waited_p, settled_p);
 
         // 2. Task-backed promise: inspect PromiseHandle task fields and await task settlement.
@@ -1524,11 +1525,9 @@ mod memory {
                 result: Some(b"task-done".to_vec()),
             },
         );
-        let (waited_t, settled_t) = futures_lite::future::zip(
-            bound_t.into_future(),
-            promises.settle_task(settle_task_req),
-        )
-        .await;
+        let (waited_t, settled_t) =
+            futures_lite::future::zip(bound_t.into_future(), promises.settle_task(settle_task_req))
+                .await;
         let waited_t = waited_t.expect("task into_future must resolve");
         let settled_t = settled_t.expect("settle_task must succeed");
         assert_eq!(waited_t.status, PromiseStatus::Resolved);

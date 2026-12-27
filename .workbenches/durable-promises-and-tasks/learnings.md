@@ -9,6 +9,7 @@
 | L3 | Attached documents and decoupled content-addressable storage | Goal discussion | 2026-12-25 |
 | L4 | Adversarial review fixes for Story 1 Feature 01 | Story 1 | 2026-12-25 |
 | L5 | Parent-child automatic blocking and downward cancel cascade | Story 1 | 2026-12-25 |
+| L6 | Feature 02 intent-scoped naming, compact IDs, backend NameLimits, and WASM-safe benchmarks | Story 1 | 2026-12-27 |
 
 ## L1
 
@@ -61,3 +62,13 @@ The owner simplifies blocking and cancellation around the parent-child tree (sup
 - Cancellation cascades downward to all still-pending descendants of the cancelled promise without cancelling its parent or siblings.
 - A promise carries `detached: bool` (default `false`); detached children (`detached = true`) never block their parent and are excluded from parent blocking/unblocking checks.
 - Every actor (`requester_identity` and `locked_by`) uses a cryptographic public/private key pair behind a pluggable signer/verifier trait, keeping heavy crypto crates out of `foundation_core` and making deterministic testing easy.
+
+## L6
+
+Story 1 Feature 02 (`02-intent-scoped-naming`) settled and verified these implementation lessons:
+
+- Every segment forbids empty text, `.`, any `:`, whitespace, and Unicode control or format (`Cf`) characters; matching uses exact case-sensitive UTF-8 bytes; leading `task::` fails first with `ReservedTaskPrefix`, while bare segment `"task"` is valid.
+- Compact IDs use 128-bit BLAKE3 encoded in URL-safe Base64 without padding (22 characters, bounded in 1..=128 via `Blake3Hasher::hash_xof`), joined with `-` to a user or action label (`{label}-{compact_id}`).
+- Each `PromiseStore` backend owns and returns its `NameLimits` value struct by value (`store.name_limits()`) with no store setter (`MemoryPromiseStore`: `1,024 / 128 / 32`); `max_name_bytes` bounds `promise_name` alone (`task_name` allows `max_name_bytes + 6`).
+- `Create promise` and `Create task` follow a strict 5-step order (signature -> name syntax/limits -> lineage -> idempotent lookup returning `CreateOutcome::Existing` -> lock/deadline/persist returning `CreateOutcome::Created`); `BoundCreateOutcome<S>` on `DurablePromises` provides zero-argument `handle()` and `Waker`-backed `into_future()`.
+- `criterion` pulls `rayon` and fails `wasm-tests` if placed in unconditional `[dev-dependencies]`; placing `criterion` under `[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]` keeps all 7 WebAssembly checks green.
