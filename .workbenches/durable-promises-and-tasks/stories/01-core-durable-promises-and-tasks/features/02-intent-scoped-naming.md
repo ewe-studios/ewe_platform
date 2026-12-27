@@ -14,7 +14,15 @@ Every segment (`root_name`, `child_name`, `sub_childname`) is nonempty and forbi
 A bare segment named `task` is valid because it contains no colon, and its linked task name is `task::task` or `task::{root_name}.task`.
 Name comparison uses exact 8-bit Unicode Transformation Format (UTF-8) bytes, is case-sensitive, and applies no Unicode normalization.
 
-Callers derive stable segment keys from domain intent (such as customer and transaction identifiers or map keys), never from positional call counters or list indexes.
+Callers build each segment in one of two ways:
+1. A direct user-defined segment name (such as `order-42`).
+2. A **label** (user-defined name or an action's static name, such as `charge_card`) joined with `-` to a **compact ID** (`{label}-{compact_id}`).
+
+The compact ID comes either from a supplied Universally Unique Identifier (UUID) or from a context value that implements the intent-key hashing trait.
+A compact-ID helper hashes arbitrary content bytes with BLAKE3 and encodes the digest in URL-safe Base64 (no padding, alphabet `A-Z`, `a-z`, `0-9`, `-`, `_`).
+The default compact ID uses 128 bits (22 characters), giving UUID-grade collision avoidance in 39% fewer bytes than a 36-character UUID string.
+Callers can also request a custom compact-ID length within 1 to 128 bytes when needed.
+Joining `{label}` and `{compact_id}` with `-` validates both parts and checks the combined segment against `NameLimits::max_segment_bytes`, returning an error instead of truncating.
 Because names follow intent rather than call position, relocating or reordering named calls inside a function preserves every promise name and deterministic identifier (ID).
 
 Each `PromiseStore` backend defines and returns its own immutable `NameLimits` value struct (`max_name_bytes`, `max_segment_bytes`, `max_nesting_depth`) via `store.name_limits()`.
@@ -138,17 +146,29 @@ Feature: Intent-scoped naming and lineage
       When the backend exposes tighter NameLimits on a later read
       Then get_by_name and get_by_id still return the existing stored promise
 
-  Rule: Derived intent keys enforce length and character validation automatically
+  Rule: Compact IDs and derived intent segments join label and deterministic identity without truncation
 
-    Scenario: Valid intent key derives a deterministic segment
-      Given an input carrying stable domain identity
-      When the caller derives its validated intent key within max_segment_bytes
-      Then the derived key is deterministic across repeated calls and valid as a name segment
+    Scenario: Compact ID helper hashes content into a 22-character 128-bit BLAKE3 Base64url ID
+      Given arbitrary domain content bytes
+      When a caller invokes the default compact-ID helper
+      Then the helper returns a deterministic 22-character URL-safe Base64 string with no dots, colons, padding, or whitespace
+      And distinct content bytes produce distinct compact IDs
 
-    Scenario: Over-length or invalid intent key fails automatically without truncating
-      Given an input whose raw key exceeds max_segment_bytes or contains forbidden characters
-      When the caller invokes the validated intent key derivation
-      Then derivation fails with a typed validation error and never returns a truncated key
+    Scenario: Compact ID helper rejects requested lengths outside 1 to 128 bytes
+      Given domain content bytes
+      When a caller requests a compact-ID length of zero or greater than 128
+      Then the helper rejects the request with a typed error
+
+    Scenario: Joining an action or user label with a context value or UUID builds a validated segment
+      Given a valid label such as charge_card and either a UUID or a context value implementing the intent-key trait
+      When the caller builds the intent segment within max_segment_bytes
+      Then the resulting segment equals label joined with hyphen and the deterministic compact ID
+      And repeated calls with the same label and context produce the exact same segment
+
+    Scenario: Over-length or invalid label or intent segment fails automatically without truncating
+      Given a label or raw intent key whose combined segment exceeds max_segment_bytes or contains forbidden characters
+      When the caller invokes the validated intent segment builder
+      Then building fails with a typed validation error and never returns a truncated segment
 
   Rule: Store creation enforces the 5-step validation order, lineage consistency, and Created vs Existing outcomes
 
@@ -210,7 +230,8 @@ Feature: Intent-scoped naming and lineage
 | Validate root name | Entity | Caller supplies or derives a root promise name. | Checks no leading `task::`, nonempty, `<= max_segment_bytes`, `<= max_name_bytes`, and no `.`, `:`, whitespace, or control/format characters. |
 | Append child segment | Entity | Caller builds a direct child or nested sub-child from a validated parent name and segment. | Joins with `.` at depth 0 or `::` at depth >= 1; enforces segment rules, `max_segment_bytes`, `max_name_bytes`, and `max_nesting_depth`. |
 | Parse promise name | Entity | Store or caller inspects a raw promise name string against a backend's `NameLimits`. | Checks leading `task::` first, then extracts `root_name`, `segments`, `depth`, `parent_name`, and `task_name`, or fails on any grammar or bound violation. |
-| Derive intent key | Entity | Caller derives a stable segment key from a domain input. | Calls the input's raw key source and automatically enforces nonempty, forbidden-character, and `max_segment_bytes` checks without truncating. |
+| Derive compact ID | Entity | Caller passes arbitrary content bytes (or a context value) to the compact-ID helper. | Hashes bytes with BLAKE3 and encodes in URL-safe Base64 without padding (default 128-bit / 22 chars; bounded in 1..=128). |
+| Build intent segment | Entity | Caller supplies a user or static action label plus a UUID or context value implementing the intent-key trait. | Derives the deterministic compact ID, joins `{label}-{compact_id}`, and enforces segment characters and `max_segment_bytes` without truncating. |
 | Enforce lineage on create | Behaviour | Store handles `Create promise` or `Create task`. | Executes the 5-step order: signature, name parse/limits, lineage match, idempotent lookup (`Existing`), lock/deadline/persist (`Created`). |
 
 ## Scope
@@ -223,7 +244,8 @@ Client handles, proc macros (`#[valtron::durable_task]`), and `TaskContext` help
 | Model | Data and rules | Who controls it |
 | --- | --- | --- |
 | Validated promise name (`PromiseName`) | Canonical nonempty UTF-8 string matching `{root_name}` or `{root_name}.{c0}(::{c_i})*`; constructed only via validated builders/parsers (no unchecked constructors); exposes `root_name`, `parent_name`, `depth`, and `task_name` (`task::{promise_name}`). | Naming module |
-| Validated segment (`NameSegment`) | Nonempty UTF-8 string (`<= max_segment_bytes`) containing no `.`, `:`, whitespace, or Unicode control/format characters. | Naming module |
+| Validated segment (`NameSegment`) | Nonempty UTF-8 string (`<= max_segment_bytes`) containing no `.`, `:`, whitespace, or Unicode control/format characters; built directly or as `{label}-{compact_id}`. | Naming module |
+| Compact ID (`CompactId`) | Deterministic BLAKE3 digest encoded in URL-safe Base64 without padding; default 128-bit (22 chars), bounded in 1..=128 chars; guaranteed valid segment characters. | Naming module |
 | Backend `NameLimits` | Immutable validated value struct (`max_name_bytes`, `max_segment_bytes`, `max_nesting_depth`) with private fields, read-only getters, and no mutators; validates `max_segment_bytes >= 1` and `max_name_bytes >= max_segment_bytes`; returned by `store.name_limits()` (`MemoryPromiseStore`: 1,024 / 128 / 32). | Each `PromiseStore` backend |
 | Create outcome (`CreateOutcome`) | Distinguishes `Created(Promise)` from `Existing(Promise)` on `create_promise` and `create_task`. | `PromiseStore` |
 
@@ -235,8 +257,8 @@ Client handles, proc macros (`#[valtron::durable_task]`), and `TaskContext` help
 | L2 | Bound | Every promise name has UTF-8 byte length `<= max_name_bytes` (so `task_name <= max_name_bytes + 6`) and child-segment depth `<= max_nesting_depth`; violations always return an error and never truncate. |
 | L3 | Inverse | Formatting a validated `PromiseName` and parsing it back produces the exact same `root_name`, `parent_name`, segments, `depth`, `PromiseId`, and `TaskId`. |
 | L4 | Linkage | The linked task name is always `task::{promise_name}`; `task::` is forbidden as a promise prefix, while bare segment `"task"` is allowed. |
-| L5 | Idempotence | Deriving an intent key from the same domain input always produces the exact same validated segment, independent of call position. |
-| L6 | Ordering | Validated intent-key derivation always enforces segment character and length checks before returning a key. |
+| L5 | Idempotence | Deriving a `CompactId` or `{label}-{compact_id}` segment from the same label and context or UUID always produces the exact same validated segment, independent of call position. |
+| L6 | Ordering | Intent segment building always validates label characters, `CompactId` bounds (1..=128), and combined `max_segment_bytes` before returning a `NameSegment`, never truncating. |
 | L7 | Ordering | `Create promise` and `Create task` always validate in order: (1) signature, (2) `unique_name` syntax and backend `NameLimits`, (3) lineage (`root_name == root_scope`, `parent` exists, `parent_name == parent.unique_name`), (4) idempotent lookup returning `Existing`, (5) task lock, deadline, and persist returning `Created`. |
 | L8 | Atomicity | A rejected name, limit, lock, or lineage check stores no promise or task and leaves parent state and fence unchanged. |
 | L9 | Read Compatibility | Reading an existing stored promise (`get_by_name`, `get_by_id`) succeeds even if a backend's `NameLimits` are later tightened. |
