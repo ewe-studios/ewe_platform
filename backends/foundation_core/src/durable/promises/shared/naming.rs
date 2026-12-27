@@ -5,9 +5,21 @@
 
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::types::{PromiseId, TaskId};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine as _;
 use core::fmt;
+use foundation_compact::crypto::Blake3Hasher;
 use foundation_compact::uuid::UuidV8;
 use serde::{Deserialize, Serialize};
+
+/// Reserved prefix for linked task names.
+const TASK_PREFIX: &str = "task::";
+
+/// Maximum allowed character length for a [`CompactId`].
+const MAX_COMPACT_ID_LEN: usize = 128;
+
+/// Maximum raw digest bytes needed to encode [`MAX_COMPACT_ID_LEN`] Base64 characters.
+const MAX_COMPACT_ID_DIGEST_BYTES: usize = (MAX_COMPACT_ID_LEN * 3).div_ceil(4);
 
 /// Backend-owned bounds for promise names, segments, and nesting depth.
 ///
@@ -15,7 +27,7 @@ use serde::{Deserialize, Serialize};
 /// bounds by value from `store.name_limits()`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NameLimits {
-    /// Maximum UTF-8 byte length of a full promise name.
+    /// Maximum 8-bit Unicode Transformation Format (UTF-8) byte length of a full promise name.
     pub max_name_bytes: usize,
     /// Maximum UTF-8 byte length of a single root or child segment.
     pub max_segment_bytes: usize,
@@ -48,8 +60,13 @@ impl NameLimits {
         max_segment_bytes: usize,
         max_nesting_depth: usize,
     ) -> Result<Self, PromiseStoreError> {
-        let _ = (max_name_bytes, max_segment_bytes, max_nesting_depth);
-        todo!("implemented in Step 3")
+        let limits = Self {
+            max_name_bytes,
+            max_segment_bytes,
+            max_nesting_depth,
+        };
+        limits.validate()?;
+        Ok(limits)
     }
 
     /// Checks that these limits satisfy `max_segment_bytes >= 1` and
@@ -59,13 +76,16 @@ impl NameLimits {
     ///
     /// Returns [`PromiseStoreError::InvalidNameLimits`] when any bound is invalid.
     pub fn validate(&self) -> Result<(), PromiseStoreError> {
-        todo!("implemented in Step 3")
+        if self.max_segment_bytes == 0 || self.max_name_bytes < self.max_segment_bytes {
+            return Err(PromiseStoreError::InvalidNameLimits);
+        }
+        Ok(())
     }
 
     /// Returns the maximum UTF-8 byte length of a linked task name (`task::{promise_name}`).
     #[must_use]
     pub const fn max_task_name_bytes(&self) -> usize {
-        self.max_name_bytes.saturating_add(6)
+        self.max_name_bytes.saturating_add(TASK_PREFIX.len())
     }
 }
 
@@ -75,10 +95,11 @@ impl Default for NameLimits {
     }
 }
 
-/// Deterministic URL-safe Base64 compact identifier derived from BLAKE3 or UUID bytes.
+/// Deterministic Uniform Resource Locator (URL)-safe Base64 compact identifier
+/// derived from BLAKE3 or universally unique identifier (UUID) bytes.
 ///
-/// Contains only ASCII URL-safe Base64 characters (`A-Z`, `a-z`, `0-9`, `-`, `_`)
-/// with no padding.
+/// Contains only American Standard Code for Information Interchange (ASCII)
+/// URL-safe Base64 characters (`A-Z`, `a-z`, `0-9`, `-`, `_`) with no padding.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct CompactId(String);
 
@@ -86,8 +107,9 @@ impl CompactId {
     /// Hashes `content` with BLAKE3 and encodes 128 bits into a 22-character compact identifier.
     #[must_use]
     pub fn from_bytes(content: &[u8]) -> Self {
-        let _ = content;
-        todo!("implemented in Step 3")
+        let mut digest = [0u8; 16];
+        Blake3Hasher::hash_xof(content, &mut digest);
+        Self(URL_SAFE_NO_PAD.encode(digest))
     }
 
     /// Hashes `content` with BLAKE3 extendable output and encodes an exact `char_len` identifier.
@@ -100,22 +122,27 @@ impl CompactId {
         content: &[u8],
         char_len: usize,
     ) -> Result<Self, PromiseStoreError> {
-        let _ = (content, char_len);
-        todo!("implemented in Step 3")
+        if char_len == 0 || char_len > MAX_COMPACT_ID_LEN {
+            return Err(PromiseStoreError::InvalidCompactIdLength);
+        }
+        let byte_len = (char_len * 3).div_ceil(4);
+        let mut digest = [0u8; MAX_COMPACT_ID_DIGEST_BYTES];
+        Blake3Hasher::hash_xof(content, &mut digest[..byte_len]);
+        let mut encoded = URL_SAFE_NO_PAD.encode(&digest[..byte_len]);
+        encoded.truncate(char_len);
+        Ok(Self(encoded))
     }
 
-    /// Encodes a version eight universally unique identifier (UUID) as a 22-character compact identifier.
+    /// Encodes a version eight UUID as a 22-character compact identifier.
     #[must_use]
     pub fn from_uuid(uuid: UuidV8) -> Self {
-        let _ = uuid;
-        todo!("implemented in Step 3")
+        Self::from_uuid_bytes(*uuid.as_uuid().as_bytes())
     }
 
     /// Encodes 16 raw UUID bytes as a 22-character compact identifier.
     #[must_use]
     pub fn from_uuid_bytes(bytes: [u8; 16]) -> Self {
-        let _ = bytes;
-        todo!("implemented in Step 3")
+        Self(URL_SAFE_NO_PAD.encode(bytes))
     }
 
     /// Borrows the compact identifier string.
@@ -144,7 +171,9 @@ pub trait IntentKey {
 
     /// Derives the default 22-character [`CompactId`] from this intent key.
     fn compact_id(&self) -> CompactId {
-        todo!("implemented in Step 3")
+        let mut bytes = Vec::new();
+        self.write_intent_bytes(&mut bytes);
+        CompactId::from_bytes(&bytes)
     }
 
     /// Derives a [`CompactId`] with `char_len` characters from this intent key.
@@ -154,8 +183,9 @@ pub trait IntentKey {
     /// Returns [`PromiseStoreError::InvalidCompactIdLength`] when `char_len` is
     /// outside `1..=128`.
     fn compact_id_with_len(&self, char_len: usize) -> Result<CompactId, PromiseStoreError> {
-        let _ = char_len;
-        todo!("implemented in Step 3")
+        let mut bytes = Vec::new();
+        self.write_intent_bytes(&mut bytes);
+        CompactId::from_bytes_with_len(&bytes, char_len)
     }
 
     /// Joins `label` with this key's compact identifier into a validated [`NameSegment`].
@@ -169,9 +199,47 @@ pub trait IntentKey {
         label: &str,
         limits: NameLimits,
     ) -> Result<NameSegment, PromiseStoreError> {
-        let _ = (label, limits);
-        todo!("implemented in Step 3")
+        NameSegment::from_label_and_intent(label, self, limits)
     }
+}
+
+/// Returns `true` when `ch` is a Unicode general category Format (`Cf`) character.
+const fn is_unicode_format_char(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{00AD}'
+            | '\u{0600}'..='\u{0605}'
+            | '\u{061C}'
+            | '\u{06DD}'
+            | '\u{070F}'
+            | '\u{0890}'..='\u{0891}'
+            | '\u{08E2}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{FEFF}'
+            | '\u{FFF9}'..='\u{FFFB}'
+            | '\u{110BD}'
+            | '\u{110CD}'
+            | '\u{13430}'..='\u{1343F}'
+            | '\u{1BCA0}'..='\u{1BCA3}'
+            | '\u{1D173}'..='\u{1D17A}'
+            | '\u{E0001}'
+            | '\u{E0020}'..='\u{E007F}'
+    )
+}
+
+/// Returns `true` when `raw` is nonempty and contains only allowed segment characters.
+fn has_valid_segment_chars(raw: &str) -> bool {
+    !raw.is_empty()
+        && !raw.chars().any(|ch| {
+            ch == '.'
+                || ch == ':'
+                || ch.is_whitespace()
+                || ch.is_control()
+                || is_unicode_format_char(ch)
+        })
 }
 
 /// Validated nonempty root or child segment of a [`PromiseName`].
@@ -188,8 +256,14 @@ impl NameSegment {
     /// Returns [`PromiseStoreError::InvalidNameLimits`], [`PromiseStoreError::InvalidSegment`],
     /// or [`PromiseStoreError::SegmentTooLong`] on validation failure.
     pub fn parse(raw: &str, limits: NameLimits) -> Result<Self, PromiseStoreError> {
-        let _ = (raw, limits);
-        todo!("implemented in Step 3")
+        limits.validate()?;
+        if !has_valid_segment_chars(raw) {
+            return Err(PromiseStoreError::InvalidSegment);
+        }
+        if raw.len() > limits.max_segment_bytes {
+            return Err(PromiseStoreError::SegmentTooLong);
+        }
+        Ok(Self(raw.to_owned()))
     }
 
     /// Joins `label` and `id` with `-` and validates the combined segment against `limits`.
@@ -203,8 +277,22 @@ impl NameSegment {
         id: &CompactId,
         limits: NameLimits,
     ) -> Result<Self, PromiseStoreError> {
-        let _ = (label, id, limits);
-        todo!("implemented in Step 3")
+        limits.validate()?;
+        if !has_valid_segment_chars(label) {
+            return Err(PromiseStoreError::InvalidSegment);
+        }
+        let combined_len = label
+            .len()
+            .saturating_add(1)
+            .saturating_add(id.as_str().len());
+        if combined_len > limits.max_segment_bytes {
+            return Err(PromiseStoreError::SegmentTooLong);
+        }
+        let mut combined = String::with_capacity(combined_len);
+        combined.push_str(label);
+        combined.push('-');
+        combined.push_str(id.as_str());
+        Ok(Self(combined))
     }
 
     /// Joins `label` and a 16-byte UUID with `-` and validates the combined segment.
@@ -218,8 +306,8 @@ impl NameSegment {
         uuid_bytes: [u8; 16],
         limits: NameLimits,
     ) -> Result<Self, PromiseStoreError> {
-        let _ = (label, uuid_bytes, limits);
-        todo!("implemented in Step 3")
+        let compact = CompactId::from_uuid_bytes(uuid_bytes);
+        Self::from_label_and_compact_id(label, &compact, limits)
     }
 
     /// Joins `label` and an [`IntentKey`] with `-` and validates the combined segment.
@@ -233,8 +321,12 @@ impl NameSegment {
         key: &K,
         limits: NameLimits,
     ) -> Result<Self, PromiseStoreError> {
-        let _ = (label, key, limits);
-        todo!("implemented in Step 3")
+        limits.validate()?;
+        if !has_valid_segment_chars(label) {
+            return Err(PromiseStoreError::InvalidSegment);
+        }
+        let compact = key.compact_id();
+        Self::from_label_and_compact_id(label, &compact, limits)
     }
 
     /// Borrows the validated segment string.
@@ -316,8 +408,42 @@ impl PromiseName {
     ///
     /// Returns a typed [`PromiseStoreError`] on any grammar or bound violation.
     pub fn parse(raw: &str, limits: NameLimits) -> Result<Self, PromiseStoreError> {
-        let _ = (raw, limits);
-        todo!("implemented in Step 3")
+        limits.validate()?;
+        if raw.starts_with(TASK_PREFIX) {
+            return Err(PromiseStoreError::ReservedTaskPrefix);
+        }
+        if raw.is_empty() {
+            return Err(PromiseStoreError::InvalidPromiseName);
+        }
+        if raw.len() > limits.max_name_bytes {
+            return Err(PromiseStoreError::NameTooLong);
+        }
+
+        let mut segments = Vec::new();
+        if let Some((root_raw, child_path)) = raw.split_once('.') {
+            if root_raw.is_empty() || child_path.is_empty() || child_path.contains('.') {
+                return Err(PromiseStoreError::InvalidPromiseName);
+            }
+            segments.push(NameSegment::parse(root_raw, limits)?);
+            let mut depth = 0usize;
+            for part in child_path.split("::") {
+                if part.is_empty() {
+                    return Err(PromiseStoreError::InvalidPromiseName);
+                }
+                depth = depth.saturating_add(1);
+                if depth > limits.max_nesting_depth {
+                    return Err(PromiseStoreError::NestingDepthExceeded);
+                }
+                segments.push(NameSegment::parse(part, limits)?);
+            }
+        } else {
+            segments.push(NameSegment::parse(raw, limits)?);
+        }
+
+        Ok(Self {
+            full: raw.to_owned(),
+            segments,
+        })
     }
 
     /// Builds a validated root promise name from a single [`NameSegment`].
@@ -326,8 +452,18 @@ impl PromiseName {
     ///
     /// Returns a typed [`PromiseStoreError`] when `limits` are invalid or bounds fail.
     pub fn root(segment: NameSegment, limits: NameLimits) -> Result<Self, PromiseStoreError> {
-        let _ = (segment, limits);
-        todo!("implemented in Step 3")
+        limits.validate()?;
+        if segment.as_str().len() > limits.max_segment_bytes {
+            return Err(PromiseStoreError::SegmentTooLong);
+        }
+        if segment.as_str().len() > limits.max_name_bytes {
+            return Err(PromiseStoreError::NameTooLong);
+        }
+        let full = segment.0.clone();
+        Ok(Self {
+            full,
+            segments: vec![segment],
+        })
     }
 
     /// Appends a child segment to this promise name and validates all bounds.
@@ -342,8 +478,34 @@ impl PromiseName {
         segment: NameSegment,
         limits: NameLimits,
     ) -> Result<Self, PromiseStoreError> {
-        let _ = (segment, limits);
-        todo!("implemented in Step 3")
+        limits.validate()?;
+        if segment.as_str().len() > limits.max_segment_bytes {
+            return Err(PromiseStoreError::SegmentTooLong);
+        }
+        let next_depth = self.depth().saturating_add(1);
+        if next_depth > limits.max_nesting_depth {
+            return Err(PromiseStoreError::NestingDepthExceeded);
+        }
+        let separator = if self.depth() == 0 { "." } else { "::" };
+        let next_len = self
+            .full
+            .len()
+            .saturating_add(separator.len())
+            .saturating_add(segment.as_str().len());
+        if next_len > limits.max_name_bytes {
+            return Err(PromiseStoreError::NameTooLong);
+        }
+
+        let mut full = String::with_capacity(next_len);
+        full.push_str(&self.full);
+        full.push_str(separator);
+        full.push_str(segment.as_str());
+
+        let mut segments = Vec::with_capacity(self.segments.len() + 1);
+        segments.extend(self.segments.iter().cloned());
+        segments.push(segment);
+
+        Ok(Self { full, segments })
     }
 
     /// Borrows the canonical full promise name string.
@@ -355,19 +517,23 @@ impl PromiseName {
     /// Borrows the root segment name.
     #[must_use]
     pub fn root_name(&self) -> &str {
-        todo!("implemented in Step 3")
+        self.segments.first().map_or("", NameSegment::as_str)
     }
 
     /// Borrows the immediate parent promise name, or `None` for a root promise.
     #[must_use]
     pub fn parent_name(&self) -> Option<&str> {
-        todo!("implemented in Step 3")
+        match self.segments.len() {
+            0 | 1 => None,
+            2 => Some(self.root_name()),
+            _ => self.full.rsplit_once("::").map(|(parent, _)| parent),
+        }
     }
 
     /// Returns the nesting depth (count of child segments below the root).
     #[must_use]
     pub fn depth(&self) -> usize {
-        todo!("implemented in Step 3")
+        self.segments.len().saturating_sub(1)
     }
 
     /// Borrows all validated segments starting with the root segment.
@@ -379,19 +545,19 @@ impl PromiseName {
     /// Builds the linked [`TaskName`] (`task::{promise_name}`).
     #[must_use]
     pub fn task_name(&self) -> TaskName {
-        todo!("implemented in Step 3")
+        TaskName(TaskId::task_name_for(&self.full))
     }
 
     /// Derives the deterministic [`PromiseId`] for this promise name.
     #[must_use]
     pub fn promise_id(&self) -> PromiseId {
-        todo!("implemented in Step 3")
+        PromiseId::from_unique_name(&self.full)
     }
 
     /// Derives the deterministic [`TaskId`] for this promise name.
     #[must_use]
     pub fn task_id(&self) -> TaskId {
-        todo!("implemented in Step 3")
+        TaskId::from_promise_name(&self.full)
     }
 }
 

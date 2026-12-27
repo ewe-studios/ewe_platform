@@ -59,7 +59,14 @@ fn promises_shared_core_contains_no_banned_runtime_or_global_clock_references() 
         scanned_files.insert(file_name);
     }
 
-    for required in ["mod.rs", "types.rs", "error.rs", "store.rs", "memory.rs"] {
+    for required in [
+        "mod.rs",
+        "types.rs",
+        "error.rs",
+        "naming.rs",
+        "store.rs",
+        "memory.rs",
+    ] {
         assert!(
             scanned_files.contains(required),
             "expected shared module file {required} to be scanned"
@@ -87,8 +94,8 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
             SignedRequest::sign(
                 &fixture.requester,
                 CreatePromiseRequest {
-                    unique_name: "valtron/local".to_owned(),
-                    root_scope: "valtron".to_owned(),
+                    unique_name: "valtron_local".to_owned(),
+                    root_scope: "valtron_local".to_owned(),
                     parent: None,
                     parent_fence: None,
                     detached: false,
@@ -107,7 +114,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
 
     assert_eq!(
         promises
-            .get_by_name("valtron/local")
+            .get_by_name("valtron_local")
             .await
             .expect("get_by_name"),
         Some(created_promise.clone())
@@ -143,8 +150,8 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
             SignedRequest::sign(
                 &fixture.requester,
                 CreateTaskRequest {
-                    unique_name: "valtron/task".to_owned(),
-                    root_scope: "valtron".to_owned(),
+                    unique_name: "valtron_task".to_owned(),
+                    root_scope: "valtron_task".to_owned(),
                     parent: None,
                     parent_fence: None,
                     detached: false,
@@ -287,8 +294,8 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
             SignedRequest::sign(
                 &fixture.requester,
                 CreateTaskRequest {
-                    unique_name: "valtron/cancel_me".to_owned(),
-                    root_scope: "valtron".to_owned(),
+                    unique_name: "valtron_cancel_me".to_owned(),
+                    root_scope: "valtron_cancel_me".to_owned(),
                     parent: None,
                     parent_fence: None,
                     detached: false,
@@ -331,8 +338,8 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
             SignedRequest::sign(
                 &fixture.requester,
                 CreateTaskRequest {
-                    unique_name: "valtron/timeout_me".to_owned(),
-                    root_scope: "valtron".to_owned(),
+                    unique_name: "valtron_timeout_me".to_owned(),
+                    root_scope: "valtron_timeout_me".to_owned(),
                     parent: None,
                     parent_fence: None,
                     detached: false,

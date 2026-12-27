@@ -1,13 +1,16 @@
 //! In-memory [`PromiseStore`] implementation backed by a mutex-guarded state map.
 
 use crate::durable::promises::shared::error::PromiseStoreError;
-use crate::durable::promises::shared::naming::NameLimits;
+use crate::durable::promises::shared::naming::{NameLimits, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
     Promise, PromiseConfig, PromiseId, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
 };
+use core::future::Future;
+use core::pin::Pin;
+use core::task::{Context, Poll, Waker};
 use foundation_compact::crypto::{ActorPublicKey, Blake3Hasher, SignatureVerifier};
 use foundation_compact::time::unix_millis;
 use foundation_context::sync::Mutex;
@@ -21,6 +24,48 @@ struct MemoryState {
     promises_by_id: BTreeMap<PromiseId, Promise>,
     ids_by_name: BTreeMap<String, PromiseId>,
     children_by_parent: BTreeMap<PromiseId, Vec<PromiseId>>,
+    waiters: BTreeMap<PromiseId, Vec<Waker>>,
+}
+
+impl MemoryState {
+    fn drain_waiters(&mut self, id: PromiseId, out: &mut Vec<Waker>) {
+        if let Some(wakers) = self.waiters.remove(&id) {
+            out.extend(wakers);
+        }
+    }
+}
+
+fn wake_all(wakers: Vec<Waker>) {
+    for waker in wakers {
+        waker.wake();
+    }
+}
+
+struct WaitSettledFuture<'a> {
+    store: &'a MemoryPromiseStore,
+    id: PromiseId,
+}
+
+impl Future for WaitSettledFuture<'_> {
+    type Output = Result<Promise, PromiseStoreError>;
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let mut state = match self.store.lock_state() {
+            Ok(guard) => guard,
+            Err(err) => return Poll::Ready(Err(err)),
+        };
+        let Some(promise) = state.promises_by_id.get(&self.id) else {
+            return Poll::Ready(Err(PromiseStoreError::NotFound));
+        };
+        if promise.status.is_terminal() {
+            return Poll::Ready(Ok(promise.clone()));
+        }
+        let entry = state.waiters.entry(self.id).or_default();
+        if !entry.iter().any(|existing| existing.will_wake(cx.waker())) {
+            entry.push(cx.waker().clone());
+        }
+        Poll::Pending
+    }
 }
 
 struct CreateSpec {
@@ -96,7 +141,8 @@ impl MemoryPromiseStore {
         name_limits: NameLimits,
     ) -> Result<Self, PromiseStoreError> {
         name_limits.validate()?;
-        let snapshot = self.lock_state()?.clone();
+        let mut snapshot = self.lock_state()?.clone();
+        snapshot.waiters.clear();
         Ok(Self {
             ctx: self.ctx.fork(),
             verifier: Arc::clone(&self.verifier),
@@ -187,22 +233,45 @@ impl MemoryPromiseStore {
     }
 
     fn create_inner(&self, spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
+        // Step 2: parse unique_name against backend NameLimits.
+        let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
+
         let mut state = self.lock_state()?;
         let now = self.now_ms();
         let data_hash = Blake3Hasher::hash_bytes(&spec.data);
+        let promise_id = parsed.promise_id();
 
+        // Step 3: verify lineage consistency (root_scope, parent existence, parent_name).
+        let root_id = validate_lineage_for_create(&state, &spec, &parsed, promise_id)?;
+
+        // Step 4: idempotent lookup on unique_name.
         if let Some(existing) = lookup_idempotent(&state, &spec, data_hash)? {
             return Ok(CreateOutcome::Existing(existing));
         }
 
+        // Step 5: enforce remaining limits, verify parent task lock, check deadline, and persist.
         self.validate_create_limits(&spec)?;
 
-        let promise_id = PromiseId::from_unique_name(&spec.unique_name);
+        if let Some(parent_id) = spec.parent {
+            let mut wakers = Vec::new();
+            if let Err(err) = validate_active_worker_lock(
+                &mut state,
+                parent_id,
+                &spec.actor,
+                spec.parent_fence,
+                true,
+                now,
+                &mut wakers,
+            ) {
+                drop(state);
+                wake_all(wakers);
+                return Err(err);
+            }
+        }
+
         let deadline = spec
             .deadline
             .unwrap_or_else(|| now.saturating_add(self.default_deadline_ms()));
-
-        let root_id = validate_parent_for_create(&mut state, &spec, promise_id, now)?;
 
         let (status, task) = build_initial_state(&spec, deadline, now)?;
 
@@ -281,7 +350,10 @@ impl MemoryPromiseStore {
 
         // L7: deadline expiry takes precedence over all mutations.
         if promise_status == PromiseStatus::Pending && now >= deadline {
-            expire_deadline_inner(&mut state, id, now);
+            let mut wakers = Vec::new();
+            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            drop(state);
+            wake_all(wakers);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise_status == PromiseStatus::RejectedTimeout {
@@ -354,14 +426,20 @@ impl MemoryPromiseStore {
         let now = self.now_ms();
         let id = req.payload.promise_id;
 
-        validate_active_worker_lock(
+        let mut wakers = Vec::new();
+        if let Err(err) = validate_active_worker_lock(
             &mut state,
             id,
             &req.actor,
             Some(req.payload.fence),
             true,
             now,
-        )?;
+            &mut wakers,
+        ) {
+            drop(state);
+            wake_all(wakers);
+            return Err(err);
+        }
 
         let deadline = state
             .promises_by_id
@@ -395,14 +473,20 @@ impl MemoryPromiseStore {
         let now = self.now_ms();
         let id = req.payload.promise_id;
 
-        validate_active_worker_lock(
+        let mut wakers = Vec::new();
+        if let Err(err) = validate_active_worker_lock(
             &mut state,
             id,
             &req.actor,
             Some(req.payload.fence),
             true,
             now,
-        )?;
+            &mut wakers,
+        ) {
+            drop(state);
+            wake_all(wakers);
+            return Err(err);
+        }
 
         let promise = state
             .promises_by_id
@@ -440,7 +524,10 @@ impl MemoryPromiseStore {
         };
 
         if promise_status == PromiseStatus::Pending && now >= deadline {
-            expire_deadline_inner(&mut state, id, now);
+            let mut wakers = Vec::new();
+            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            drop(state);
+            wake_all(wakers);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise_status.is_terminal() {
@@ -499,7 +586,10 @@ impl MemoryPromiseStore {
 
         // L7: overdue promises time out on any mutation.
         if now >= deadline {
-            expire_deadline_inner(&mut state, id, now);
+            let mut wakers = Vec::new();
+            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            drop(state);
+            wake_all(wakers);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -536,6 +626,11 @@ impl MemoryPromiseStore {
             }
         }
 
+        let mut wakers = Vec::new();
+        state.drain_waiters(id, &mut wakers);
+        drop(state);
+        wake_all(wakers);
+
         info!(
             promise_id = %id,
             status = ?updated.status,
@@ -555,14 +650,20 @@ impl MemoryPromiseStore {
         let now = self.now_ms();
         let id = req.payload.promise_id;
 
-        validate_active_worker_lock(
+        let mut wakers = Vec::new();
+        if let Err(err) = validate_active_worker_lock(
             &mut state,
             id,
             &req.actor,
             Some(req.payload.fence),
             false,
             now,
-        )?;
+            &mut wakers,
+        ) {
+            drop(state);
+            wake_all(wakers);
+            return Err(err);
+        }
 
         let (task_status, promise_status) = match req.payload.status {
             TaskStatus::Fulfilled => (TaskStatus::Fulfilled, PromiseStatus::Resolved),
@@ -599,6 +700,10 @@ impl MemoryPromiseStore {
                 unblock_parent_if_ready(&mut state, pid, now);
             }
         }
+
+        state.drain_waiters(id, &mut wakers);
+        drop(state);
+        wake_all(wakers);
 
         info!(
             promise_id = %id,
@@ -645,7 +750,10 @@ impl MemoryPromiseStore {
 
         // L7: overdue promises time out on any mutation.
         if now >= deadline {
-            expire_deadline_inner(&mut state, id, now);
+            let mut wakers = Vec::new();
+            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            drop(state);
+            wake_all(wakers);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -684,27 +792,8 @@ impl MemoryPromiseStore {
         }
 
         // Cascade cancellation downward to the target and all still-pending descendants.
-        let mut queue = VecDeque::new();
-        queue.push_back(id);
-        while let Some(current_id) = queue.pop_front() {
-            if let Some(children) = state.children_by_parent.get(&current_id).cloned() {
-                for child_id in children {
-                    queue.push_back(child_id);
-                }
-            }
-            if let Some(current) = state.promises_by_id.get_mut(&current_id) {
-                if current.status == PromiseStatus::Pending {
-                    current.status = PromiseStatus::RejectedCancelled;
-                    current.result.clone_from(&req.payload.result);
-                    if let Some(ref mut task) = current.task {
-                        task.status = TaskStatus::Cancelled;
-                        task.locked_by = None;
-                        task.lock_expires_at = None;
-                        task.fence = task.fence.saturating_add(1);
-                    }
-                }
-            }
-        }
+        let mut wakers = Vec::new();
+        cascade_cancel_subtree(&mut state, id, req.payload.result.as_deref(), &mut wakers);
 
         let (cancelled, parent_id, detached) = {
             let promise = state
@@ -719,6 +808,9 @@ impl MemoryPromiseStore {
                 unblock_parent_if_ready(&mut state, pid, now);
             }
         }
+
+        drop(state);
+        wake_all(wakers);
 
         info!(
             promise_id = %id,
@@ -748,15 +840,19 @@ impl MemoryPromiseStore {
             return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
         }
 
+        let mut wakers = Vec::new();
         if now >= deadline {
-            expire_deadline_inner(&mut state, id, now);
+            expire_deadline_inner(&mut state, id, now, &mut wakers);
         }
 
-        state
+        let result = state
             .promises_by_id
             .get(&id)
             .cloned()
-            .ok_or(PromiseStoreError::NotFound)
+            .ok_or(PromiseStoreError::NotFound);
+        drop(state);
+        wake_all(wakers);
+        result
     }
 }
 
@@ -791,29 +887,41 @@ fn lookup_idempotent(
     Ok(None)
 }
 
-fn validate_parent_for_create(
-    state: &mut MemoryState,
+fn validate_lineage_for_create(
+    state: &MemoryState,
     spec: &CreateSpec,
+    parsed: &PromiseName,
     promise_id: PromiseId,
-    now: u64,
 ) -> Result<Option<PromiseId>, PromiseStoreError> {
+    if parsed.root_name() != spec.root_scope {
+        return Err(PromiseStoreError::InvalidLineage);
+    }
+
     let Some(parent_id) = spec.parent else {
+        if parsed.parent_name().is_some() {
+            return Err(PromiseStoreError::InvalidLineage);
+        }
         return Ok(None);
     };
+
     if parent_id == promise_id {
         return Err(PromiseStoreError::InvalidLineage);
     }
-    let (parent_root_scope, derived_root) = {
-        let parent = state
-            .promises_by_id
-            .get(&parent_id)
-            .ok_or(PromiseStoreError::InvalidLineage)?;
-        (parent.root_scope.clone(), parent.root.unwrap_or(parent.id))
-    };
-    if parent_root_scope != spec.root_scope {
+
+    let parent = state
+        .promises_by_id
+        .get(&parent_id)
+        .ok_or(PromiseStoreError::NotFound)?;
+
+    if parent.root_scope != spec.root_scope {
         return Err(PromiseStoreError::InvalidLineage);
     }
-    let mut cursor = state.promises_by_id.get(&parent_id).and_then(|p| p.parent);
+
+    if parsed.parent_name() != Some(parent.unique_name.as_str()) {
+        return Err(PromiseStoreError::InvalidLineage);
+    }
+
+    let mut cursor = parent.parent;
     while let Some(anc_id) = cursor {
         if anc_id == promise_id {
             return Err(PromiseStoreError::InvalidLineage);
@@ -821,10 +929,7 @@ fn validate_parent_for_create(
         cursor = state.promises_by_id.get(&anc_id).and_then(|p| p.parent);
     }
 
-    // Require an active lock on the parent task (L4, L9).
-    validate_active_worker_lock(state, parent_id, &spec.actor, spec.parent_fence, true, now)?;
-
-    Ok(Some(derived_root))
+    Ok(Some(parent.root.unwrap_or(parent.id)))
 }
 
 fn build_initial_state(
@@ -896,6 +1001,7 @@ fn validate_active_worker_lock(
     expected_fence: Option<u64>,
     allow_blocked: bool,
     now: u64,
+    wakers: &mut Vec<Waker>,
 ) -> Result<(), PromiseStoreError> {
     let (promise_status, deadline, task_snapshot) = {
         let promise = state
@@ -915,7 +1021,7 @@ fn validate_active_worker_lock(
 
     // L7: deadline expiry precedes all worker writes.
     if promise_status == PromiseStatus::Pending && now >= deadline {
-        expire_deadline_inner(state, id, now);
+        expire_deadline_inner(state, id, now, wakers);
         return Err(PromiseStoreError::DeadlineExpired);
     }
     if promise_status == PromiseStatus::RejectedTimeout {
@@ -959,6 +1065,43 @@ fn validate_active_worker_lock(
     Ok(())
 }
 
+fn cascade_cancel_subtree(
+    state: &mut MemoryState,
+    root_id: PromiseId,
+    result: Option<&[u8]>,
+    wakers: &mut Vec<Waker>,
+) {
+    let mut queue = VecDeque::new();
+    queue.push_back(root_id);
+    while let Some(current_id) = queue.pop_front() {
+        if let Some(children) = state.children_by_parent.get(&current_id).cloned() {
+            for child_id in children {
+                queue.push_back(child_id);
+            }
+        }
+        let transitioned = if let Some(current) = state.promises_by_id.get_mut(&current_id) {
+            if current.status == PromiseStatus::Pending {
+                current.status = PromiseStatus::RejectedCancelled;
+                current.result = result.map(ToOwned::to_owned);
+                if let Some(ref mut task) = current.task {
+                    task.status = TaskStatus::Cancelled;
+                    task.locked_by = None;
+                    task.lock_expires_at = None;
+                    task.fence = task.fence.saturating_add(1);
+                }
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if transitioned {
+            state.drain_waiters(current_id, wakers);
+        }
+    }
+}
+
 fn expire_lease_inner(state: &mut MemoryState, id: PromiseId) {
     if let Some(promise) = state.promises_by_id.get_mut(&id) {
         if let Some(ref mut task) = promise.task {
@@ -978,7 +1121,12 @@ fn expire_lease_inner(state: &mut MemoryState, id: PromiseId) {
     }
 }
 
-fn expire_deadline_inner(state: &mut MemoryState, id: PromiseId, now: u64) {
+fn expire_deadline_inner(
+    state: &mut MemoryState,
+    id: PromiseId,
+    now: u64,
+    wakers: &mut Vec<Waker>,
+) {
     let (parent_id, detached) = {
         let Some(promise) = state.promises_by_id.get_mut(&id) else {
             return;
@@ -1000,6 +1148,8 @@ fn expire_deadline_inner(state: &mut MemoryState, id: PromiseId, now: u64) {
         );
         (promise.parent, promise.detached)
     };
+
+    state.drain_waiters(id, wakers);
 
     if !detached {
         if let Some(pid) = parent_id {
@@ -1114,10 +1264,7 @@ impl PromiseStore for MemoryPromiseStore {
     }
 
     fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
-            let _ = id;
-            todo!("implemented in Step 3")
-        })
+        Box::pin(WaitSettledFuture { store: self, id })
     }
 
     fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>> {

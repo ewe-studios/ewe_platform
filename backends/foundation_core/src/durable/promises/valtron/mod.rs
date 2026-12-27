@@ -106,7 +106,6 @@ impl<S: PromiseStore> BoundCreateOutcome<S> {
 
 impl<S: PromiseStore + 'static> BoundCreateOutcome<S> {
     /// Converts this outcome into a future that resolves when the promise settles.
-    #[must_use]
     pub fn into_future(
         self,
     ) -> Pin<Box<dyn Future<Output = Result<Promise, PromiseStoreError>> + Send>> {

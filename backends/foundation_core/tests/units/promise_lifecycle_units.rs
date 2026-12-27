@@ -277,7 +277,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         .create_promise(sign_create_promise(
             &fixture.requester,
             "this_unique_name_is_too_long",
-            "root",
+            "this_unique_name_is_too_long",
             Some(deadline),
         ))
         .await
@@ -295,14 +295,14 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         ))
         .await
         .expect_err("empty unique_name must fail");
-    assert_eq!(err, PromiseStoreError::LimitExceeded);
+    assert_eq!(err, PromiseStoreError::InvalidPromiseName);
 
     // Over-limit root_scope.
     let err = fixture
         .store
         .create_promise(sign_create_promise(
             &fixture.requester,
-            "ok_name",
+            "root_scope_too_long",
             "root_scope_too_long",
             Some(deadline),
         ))
@@ -328,7 +328,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         &fixture.requester,
         CreatePromiseRequest {
             unique_name: "ok_act".to_owned(),
-            root_scope: "root".to_owned(),
+            root_scope: "ok_act".to_owned(),
             parent: None,
             parent_fence: None,
             detached: false,
@@ -350,7 +350,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         &fixture.requester,
         CreateTaskRequest {
             unique_name: "ok_ver".to_owned(),
-            root_scope: "root".to_owned(),
+            root_scope: "ok_ver".to_owned(),
             parent: None,
             parent_fence: None,
             detached: false,
@@ -372,7 +372,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         &fixture.requester,
         CreatePromiseRequest {
             unique_name: "ok_data".to_owned(),
-            root_scope: "root".to_owned(),
+            root_scope: "ok_data".to_owned(),
             parent: None,
             parent_fence: None,
             detached: false,
@@ -396,7 +396,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         &fixture.requester,
         CreatePromiseRequest {
             unique_name: "ok_meta".to_owned(),
-            root_scope: "root".to_owned(),
+            root_scope: "ok_meta".to_owned(),
             parent: None,
             parent_fence: None,
             detached: false,
@@ -420,7 +420,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         .create_promise(sign_create_promise(
             &fixture.requester,
             "local_p",
-            "root",
+            "local_p",
             None,
         ))
         .await
@@ -468,7 +468,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
                 &fixture.requester,
                 CreateTaskRequest {
                     unique_name: "capped_task".to_owned(),
-                    root_scope: "root".to_owned(),
+                    root_scope: "capped_task".to_owned(),
                     parent: None,
                     parent_fence: None,
                     detached: false,
@@ -557,7 +557,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
         .store
         .create_task(sign_create_task(
             &fixture.requester,
-            "tree/root",
+            "tree",
             "tree",
             Some(deadline),
         ))
@@ -590,7 +590,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             SignedRequest::sign(
                 &fixture.worker_a,
                 CreateTaskRequest {
-                    unique_name: "tree/child".to_owned(),
+                    unique_name: "tree.child".to_owned(),
                     root_scope: "tree".to_owned(),
                     parent: Some(root.id),
                     parent_fence: Some(root_fence),
@@ -633,7 +633,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             SignedRequest::sign(
                 &fixture.worker_b,
                 CreateTaskRequest {
-                    unique_name: "tree/grandchild".to_owned(),
+                    unique_name: "tree.child::grandchild".to_owned(),
                     root_scope: "tree".to_owned(),
                     parent: Some(child.id),
                     parent_fence: Some(child_fence),
@@ -676,7 +676,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             SignedRequest::sign(
                 &fixture.worker_a,
                 CreatePromiseRequest {
-                    unique_name: "tree/great_grandchild".to_owned(),
+                    unique_name: "tree.child::grandchild::great_grandchild".to_owned(),
                     root_scope: "tree".to_owned(),
                     parent: Some(grandchild.id),
                     parent_fence: Some(gc_fence),
@@ -802,7 +802,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             SignedRequest::sign(
                 &fixture.worker_b,
                 CreateTaskRequest {
-                    unique_name: "tree/branch_l2".to_owned(),
+                    unique_name: "tree.child::branch_l2".to_owned(),
                     root_scope: "tree".to_owned(),
                     parent: Some(child.id),
                     parent_fence: Some(child_fence),
@@ -839,7 +839,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             SignedRequest::sign(
                 &fixture.worker_a,
                 CreateTaskRequest {
-                    unique_name: "tree/branch_l3".to_owned(),
+                    unique_name: "tree.child::branch_l2::branch_l3".to_owned(),
                     root_scope: "tree".to_owned(),
                     parent: Some(branch_l2.id),
                     parent_fence: Some(b2_locked.task.as_ref().expect("task").fence),
@@ -1047,8 +1047,8 @@ async fn lookup_and_not_found_errors_cover_all_operations() {
         .store
         .create_promise(sign_create_promise(
             &fixture.requester,
-            "present/item",
-            "present",
+            "present_item",
+            "present_item",
             Some(fixture.now_ms() + 10_000),
         ))
         .await
@@ -1065,7 +1065,7 @@ async fn lookup_and_not_found_errors_cover_all_operations() {
     assert_eq!(
         fixture
             .store
-            .get_by_name("present/item")
+            .get_by_name("present_item")
             .await
             .expect("get_by_name"),
         Some(created.clone())
@@ -1117,7 +1117,7 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
         .store
         .create_task(sign_create_task(
             &fixture.requester,
-            "blk/parent",
+            "blk",
             "blk",
             Some(deadline),
         ))
@@ -1148,7 +1148,7 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
             SignedRequest::sign(
                 &fixture.worker_a,
                 CreatePromiseRequest {
-                    unique_name: "blk/child".to_owned(),
+                    unique_name: "blk.child".to_owned(),
                     root_scope: "blk".to_owned(),
                     parent: Some(parent.id),
                     parent_fence: Some(fence_locked),
@@ -1255,7 +1255,7 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
 
             match action {
                 0 => {
-                    let name = format!("dst/p_{}", rng.u8(0..6));
+                    let name = format!("dst_p_{}", rng.u8(0..6));
                     let offset = i64::from(rng.i16(-100..5_000));
                     let deadline = if offset >= 0 {
                         now.saturating_add(u64::try_from(offset).unwrap_or(0))
@@ -1264,18 +1264,18 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                     };
                     let _ = fixture
                         .store
-                        .create_promise(sign_create_promise(actor, &name, "dst", Some(deadline)))
+                        .create_promise(sign_create_promise(actor, &name, &name, Some(deadline)))
                         .await;
                     if !names.contains(&name) {
                         names.push(name);
                     }
                 }
                 1 | 2 => {
-                    let name = format!("dst/t_{}", rng.u8(0..6));
+                    let name = format!("dst_t_{}", rng.u8(0..6));
                     let deadline = now + u64::from(rng.u16(500..8_000));
                     let _ = fixture
                         .store
-                        .create_task(sign_create_task(actor, &name, "dst", Some(deadline)))
+                        .create_task(sign_create_task(actor, &name, &name, Some(deadline)))
                         .await;
                     if !names.contains(&name) {
                         names.push(name);
@@ -1285,7 +1285,11 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                     let parent_name = names[rng.usize(0..names.len())].clone();
                     if let Ok(Some(parent)) = fixture.store.get_by_name(&parent_name).await {
                         let parent_fence = parent.task.as_ref().map(|t| t.fence);
-                        let child_name = format!("dst/c_{step}");
+                        let child_name = if parent.unique_name.contains('.') {
+                            format!("{}::c_{step}", parent.unique_name)
+                        } else {
+                            format!("{}.c_{step}", parent.unique_name)
+                        };
                         let detached = rng.bool();
                         let res = fixture
                             .store
@@ -1294,7 +1298,7 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                     actor,
                                     CreateTaskRequest {
                                         unique_name: child_name.clone(),
-                                        root_scope: "dst".to_owned(),
+                                        root_scope: parent.root_scope.clone(),
                                         parent: Some(parent.id),
                                         parent_fence,
                                         detached,
@@ -1579,6 +1583,7 @@ mod property_oracle {
         ]
     }
 
+    #[allow(clippy::too_many_lines)]
     fn op_strategy() -> impl Strategy<Value = Op> {
         prop_oneof![
             (
@@ -1708,7 +1713,7 @@ mod property_oracle {
     }
 
     fn slot_name(slot: u8) -> String {
-        format!("prop/slot_{slot}")
+        format!("prop_slot_{slot}")
     }
 
     struct OracleModel {
@@ -1963,8 +1968,8 @@ mod property_oracle {
                             let req = SignedRequest::sign(
                                 pick_actor(&fixture, actor),
                                 CreatePromiseRequest {
-                                    unique_name: name,
-                                    root_scope: "prop".to_owned(),
+                                    unique_name: name.clone(),
+                                    root_scope: name,
                                     parent: None,
                                     parent_fence: None,
                                     detached: false,
@@ -2001,8 +2006,8 @@ mod property_oracle {
                             let req = SignedRequest::sign(
                                 pick_actor(&fixture, actor),
                                 CreateTaskRequest {
-                                    unique_name: name,
-                                    root_scope: "prop".to_owned(),
+                                    unique_name: name.clone(),
+                                    root_scope: name,
                                     parent: None,
                                     parent_fence: None,
                                     detached: false,
@@ -2028,23 +2033,29 @@ mod property_oracle {
                             actor,
                             use_valid_fence,
                         } => {
-                            let parent_id = PromiseId::from_unique_name(&slot_name(parent_slot));
+                            let parent_name = slot_name(parent_slot);
+                            let parent_id = PromiseId::from_unique_name(&parent_name);
+                            let parent_record =
+                                fixture.store.get_by_id(parent_id).await.ok().flatten();
                             let parent_fence = if use_valid_fence {
-                                fixture
-                                    .store
-                                    .get_by_id(parent_id)
-                                    .await
-                                    .ok()
-                                    .flatten()
-                                    .and_then(|p| p.task.map(|t| t.fence))
+                                parent_record
+                                    .as_ref()
+                                    .and_then(|p| p.task.as_ref().map(|t| t.fence))
                             } else {
                                 Some(999)
+                            };
+                            let (child_name, root_scope) = match parent_record {
+                                Some(ref p) => (
+                                    format!("{}.c_{slot}", p.unique_name),
+                                    p.root_scope.clone(),
+                                ),
+                                None => (format!("{parent_name}.c_{slot}"), parent_name),
                             };
                             let req = SignedRequest::sign(
                                 pick_actor(&fixture, actor),
                                 CreateTaskRequest {
-                                    unique_name: slot_name(slot),
-                                    root_scope: "prop".to_owned(),
+                                    unique_name: child_name,
+                                    root_scope,
                                     parent: Some(parent_id),
                                     parent_fence,
                                     detached: false,
@@ -2067,24 +2078,30 @@ mod property_oracle {
                             is_task,
                             use_valid_fence,
                         } => {
-                            let parent_id = PromiseId::from_unique_name(&slot_name(parent_slot));
+                            let parent_name = slot_name(parent_slot);
+                            let parent_id = PromiseId::from_unique_name(&parent_name);
+                            let parent_record =
+                                fixture.store.get_by_id(parent_id).await.ok().flatten();
                             let parent_fence = if use_valid_fence {
-                                fixture
-                                    .store
-                                    .get_by_id(parent_id)
-                                    .await
-                                    .ok()
-                                    .flatten()
-                                    .and_then(|p| p.task.map(|t| t.fence))
+                                parent_record
+                                    .as_ref()
+                                    .and_then(|p| p.task.as_ref().map(|t| t.fence))
                             } else {
                                 Some(999)
+                            };
+                            let (child_name, root_scope) = match parent_record {
+                                Some(ref p) => (
+                                    format!("{}.d_{slot}", p.unique_name),
+                                    p.root_scope.clone(),
+                                ),
+                                None => (format!("{parent_name}.d_{slot}"), parent_name),
                             };
                             if is_task {
                                 let req = SignedRequest::sign(
                                     pick_actor(&fixture, actor),
                                     CreateTaskRequest {
-                                        unique_name: slot_name(slot),
-                                        root_scope: "prop".to_owned(),
+                                        unique_name: child_name,
+                                        root_scope,
                                         parent: Some(parent_id),
                                         parent_fence,
                                         detached: true,
@@ -2103,8 +2120,8 @@ mod property_oracle {
                                 let req = SignedRequest::sign(
                                     pick_actor(&fixture, actor),
                                     CreatePromiseRequest {
-                                        unique_name: slot_name(slot),
-                                        root_scope: "prop".to_owned(),
+                                        unique_name: child_name,
+                                        root_scope,
                                         parent: Some(parent_id),
                                         parent_fence,
                                         detached: true,

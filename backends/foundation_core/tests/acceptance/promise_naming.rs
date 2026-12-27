@@ -463,7 +463,7 @@ mod memory {
     }
 
     #[valtron_test]
-    async fn bare_segment_named_task_is_valid_as_root_or_child() {
+    async fn bare_segment_named_task_is_valid_as_a_root_name() {
         let driver = MemoryNamingDriver::new();
         let limits = driver.name_limits();
 
@@ -472,6 +472,12 @@ mod memory {
         assert_eq!(root_task.root_name(), "task");
         assert_eq!(root_task.parent_name(), None);
         assert_eq!(root_task.task_name().as_str(), "task::task");
+    }
+
+    #[valtron_test]
+    async fn bare_segment_named_task_is_valid_as_a_child_segment_under_another_root() {
+        let driver = MemoryNamingDriver::new();
+        let limits = driver.name_limits();
 
         let child_task =
             PromiseName::parse("order.task", limits).expect("direct child 'order.task' must parse");

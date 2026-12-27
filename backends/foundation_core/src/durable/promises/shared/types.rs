@@ -353,7 +353,6 @@ impl CreateOutcome {
     }
 
     /// Converts this outcome into a future that resolves when the promise settles.
-    #[must_use]
     pub fn into_future<S: PromiseStore + 'static>(
         self,
         store: Arc<S>,

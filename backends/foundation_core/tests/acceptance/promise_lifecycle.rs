@@ -21,10 +21,10 @@ use ewe_specs::{AliasGenerator, CachedAlias};
 use foundation_compact::crypto::{ActorPublicKey, ActorSigner, Blake3Hasher};
 use foundation_compact::rng::SysRng;
 use foundation_core::durable::promises::shared::{
-    CancelPromiseRequest, CanonicalSigningPayload, CreatePromiseRequest, CreateTaskRequest,
-    LockTaskRequest, Promise, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError,
-    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TaskId, TaskStatus,
+    CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, PromiseStatus, PromiseStore,
+    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
 };
 use std::collections::BTreeMap;
 
@@ -186,7 +186,7 @@ impl PromiseLifecycleProtocol for MemoryPromiseDriver {
                 .store
                 .create_promise(signed)
                 .await
-                .map(|outcome| outcome.into_promise())
+                .map(CreateOutcome::into_promise)
         })
     }
 
@@ -201,7 +201,7 @@ impl PromiseLifecycleProtocol for MemoryPromiseDriver {
                 .store
                 .create_task(signed)
                 .await
-                .map(|outcome| outcome.into_promise())
+                .map(CreateOutcome::into_promise)
         })
     }
 
@@ -329,6 +329,7 @@ struct PromiseLifecycleDsl<'a, D: PromiseLifecycleProtocol> {
     driver: &'a mut D,
     aliases: CachedAlias<SysRng>,
     promises: BTreeMap<String, Promise>,
+    attempted_names: BTreeMap<String, String>,
     last_result: Option<Result<Promise, PromiseStoreError>>,
     last_errors: Vec<PromiseStoreError>,
     concurrent_lock_results: Option<(
@@ -347,6 +348,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             driver,
             aliases,
             promises: BTreeMap::new(),
+            attempted_names: BTreeMap::new(),
             last_result: None,
             last_errors: Vec::new(),
             concurrent_lock_results: None,
@@ -357,11 +359,23 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
     }
 
     fn unique_name(&self, key: &str) -> String {
-        self.aliases.identity(key).name().to_owned()
+        self.aliases
+            .identity(key)
+            .name()
+            .replace(['.', ':', ' '], "_")
+    }
+
+    fn child_unique_name(&self, parent: &Promise, child_label: &str) -> String {
+        let seg = self.unique_name(child_label);
+        if parent.unique_name.contains('.') {
+            format!("{}::{seg}", parent.unique_name)
+        } else {
+            format!("{}.{seg}", parent.unique_name)
+        }
     }
 
     fn root_scope(&self, key: &str) -> String {
-        format!("root_{}", self.aliases.identity(key).name())
+        format!("root_{}", self.unique_name(key))
     }
 
     fn stored(&self, label: &str) -> &Promise {
@@ -386,7 +400,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
 
     async fn given_a_pending_taskless_promise(&mut self, label: &str) {
         let name = self.unique_name(label);
-        let root_scope = self.root_scope("primary");
+        let root_scope = name.clone();
         let deadline = self.future_deadline();
         let req = CreatePromiseRequest {
             unique_name: name,
@@ -433,7 +447,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
 
     async fn given_a_pending_task(&mut self, label: &str) {
         let name = self.unique_name(label);
-        let root_scope = self.root_scope("primary");
+        let root_scope = name.clone();
         let deadline = self.future_deadline();
         let req = CreateTaskRequest {
             unique_name: name,
@@ -508,7 +522,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
         let parent = self.stored(parent_label).clone();
         let parent_fence = parent.task.as_ref().expect("parent task").fence;
         let child_req = CreatePromiseRequest {
-            unique_name: self.unique_name(child_label),
+            unique_name: self.child_unique_name(&parent, child_label),
             root_scope: parent.root_scope.clone(),
             parent: Some(parent.id),
             parent_fence: Some(parent_fence),
@@ -552,7 +566,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
         let parent = self.stored(parent_label).clone();
         let parent_fence = parent.task.as_ref().expect("parent task").fence;
         let child2_req = CreatePromiseRequest {
-            unique_name: self.unique_name(child2_label),
+            unique_name: self.child_unique_name(&parent, child2_label),
             root_scope: parent.root_scope.clone(),
             parent: Some(parent.id),
             parent_fence: Some(parent_fence),
@@ -664,9 +678,11 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
         data: &[u8],
         deadline: Option<u64>,
     ) {
+        let name = self.unique_name(label);
+        self.attempted_names.insert(label.to_owned(), name.clone());
         let req = CreatePromiseRequest {
-            unique_name: self.unique_name(label),
-            root_scope: self.root_scope("primary"),
+            unique_name: name.clone(),
+            root_scope: name,
             parent: None,
             parent_fence: None,
             detached: false,
@@ -690,9 +706,11 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
         data: &[u8],
         deadline: Option<u64>,
     ) {
+        let name = self.unique_name(label);
+        self.attempted_names.insert(label.to_owned(), name.clone());
         let req = CreateTaskRequest {
-            unique_name: self.unique_name(label),
-            root_scope: self.root_scope("primary"),
+            unique_name: name.clone(),
+            root_scope: name,
             parent: None,
             parent_fence: None,
             detached: false,
@@ -1058,7 +1076,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             .create_promise(
                 ActorRole::WorkerB,
                 CreatePromiseRequest {
-                    unique_name: self.unique_name("spoof_child"),
+                    unique_name: self.child_unique_name(&promise, "spoof_child"),
                     root_scope: promise.root_scope.clone(),
                     parent: Some(promise.id),
                     parent_fence: Some(fence),
@@ -1118,8 +1136,11 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
         detached: bool,
     ) {
         let parent = self.stored(parent_label).clone();
+        let child_name = self.child_unique_name(&parent, child_label);
+        self.attempted_names
+            .insert(child_label.to_owned(), child_name.clone());
         let req = CreatePromiseRequest {
-            unique_name: self.unique_name(child_label),
+            unique_name: child_name,
             root_scope: parent.root_scope,
             parent: Some(parent.id),
             parent_fence: Some(fence),
@@ -1144,8 +1165,11 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
     ) {
         let parent = self.stored(parent_label).clone();
         let fence = parent.task.as_ref().expect("parent task").fence;
+        let child_name = self.child_unique_name(&parent, child_label);
+        self.attempted_names
+            .insert(child_label.to_owned(), child_name.clone());
         let req = CreatePromiseRequest {
-            unique_name: self.unique_name(child_label),
+            unique_name: child_name,
             root_scope: parent.root_scope,
             parent: Some(parent.id),
             parent_fence: Some(fence),
@@ -1173,7 +1197,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             .create_promise(
                 ActorRole::WorkerA,
                 CreatePromiseRequest {
-                    unique_name: self.unique_name("cross_root_child"),
+                    unique_name: self.child_unique_name(&parent, "cross_root_child"),
                     root_scope: self.root_scope("other_root"),
                     parent: Some(parent.id),
                     parent_fence: Some(fence),
@@ -1196,8 +1220,8 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             .create_promise(
                 ActorRole::WorkerA,
                 CreatePromiseRequest {
-                    unique_name: self_parent_name,
-                    root_scope: parent.root_scope,
+                    unique_name: self_parent_name.clone(),
+                    root_scope: self_parent_name,
                     parent: Some(self_parent_id),
                     parent_fence: Some(fence),
                     detached: false,
@@ -1409,7 +1433,11 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
     }
 
     async fn then_no_promise_is_stored_for(&self, label: &str) {
-        let name = self.unique_name(label);
+        let name = self
+            .attempted_names
+            .get(label)
+            .cloned()
+            .unwrap_or_else(|| self.unique_name(label));
         let stored = self
             .driver
             .get_by_name(&name)
