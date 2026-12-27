@@ -83,6 +83,7 @@ async-lock = "3"
 turso = { version = "0.8.3", optional = true, default-features = false }
 libsql_backend = { workspace = true, optional = true }
 rusqlite = { workspace = true, optional = true, features = ["bundled"] }
+postgres = { version = "0.19", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"  # flock for FileStateStore::set_if_version
@@ -124,6 +125,8 @@ rusqlite-browser = [
   "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "foundation_context/wasm-bindgen",
 ]
 rusqlite-worker = ["rusqlite", "dep:sqlite-wasm-rs", "dep:sqlite-wasm-vfs"]
+# Native PostgreSQL backend (non-wasm only; not enabled by default).
+postgres = ["dep:postgres", "dep:async-channel"]
 # Use the local backend without libsql network support.
 libsql-local = ["dep:libsql_backend", "libsql_backend/core"]
 # Preserve the full backend for callers that use embedded replicas.

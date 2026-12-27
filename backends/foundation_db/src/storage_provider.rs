@@ -36,7 +36,7 @@ use crate::core::errors::StorageError;
 use crate::core::errors::StorageResult;
 use crate::core::storage_provider::{
     AsyncListStream, AsyncQueryStream, BlobListStream, BlobPutCondition, BlobRange, BlobStore,
-    BlobStream, DataValue, KeyValueStore, QueryStore, RateLimiterStore,
+    BlobStream, DataValue, KeyValueStore, QueryStore, RateLimiterStore, SqlDialect,
 };
 
 /// The [`Ctx`] a SQL backend reads its clock from, with a `Debug` impl.
@@ -530,6 +530,20 @@ impl KeyValueStore for StorageProvider {
 
 #[async_trait::async_trait]
 impl QueryStore for StorageProvider {
+    fn dialect(&self) -> SqlDialect {
+        match &self.inner {
+            #[cfg(all(feature = "turso", not(target_family = "wasm")))]
+            StorageProviderInner::Turso(storage) => storage.dialect(),
+            #[cfg(all(feature = "libsql-local", not(target_family = "wasm")))]
+            StorageProviderInner::Libsql(storage) => storage.dialect(),
+            #[cfg(all(feature = "d1", not(target_family = "wasm")))]
+            StorageProviderInner::D1(storage) => storage.dialect(),
+            #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
+            StorageProviderInner::D1Wasm(storage) => storage.dialect(),
+            _ => SqlDialect::Sqlite,
+        }
+    }
+
     async fn query(&self, _sql: &str, _params: &[DataValue]) -> StorageResult<AsyncQueryStream> {
         match &self.inner {
             #[cfg(all(feature = "turso", not(target_family = "wasm")))]

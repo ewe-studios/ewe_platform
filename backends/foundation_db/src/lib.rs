@@ -84,7 +84,7 @@ pub use storage_provider::{BackendCtx, StorageBackend, StorageProvider};
 pub use core::storage_provider::{
     AsyncListStream, AsyncQueryStream, AsyncStorageItemStream, BlobStore, DataValue, Document,
     DocumentStore, FromDataValue, KeyValueStore, PromotableDocument, QueryStore, RateLimiterStore,
-    SqlRow,
+    SqlDialect, SqlRow,
 };
 
 // Native and WASI re-exports

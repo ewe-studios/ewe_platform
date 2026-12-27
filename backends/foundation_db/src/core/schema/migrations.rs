@@ -27,7 +27,7 @@ use futures_lite::StreamExt;
 use sha2::{Digest, Sha256};
 
 use crate::core::errors::{StorageError, StorageResult};
-use crate::core::storage_provider::{DataValue, QueryStore};
+use crate::core::storage_provider::{parse_dollar_tag, DataValue, QueryStore, SqlDialect};
 
 /// Re-exported so a caller writes `foundation_db::embed_migrations!`.
 pub use foundation_macros::{embed_migration_layout, embed_migrations};
@@ -1120,10 +1120,11 @@ impl MigrationRunner {
         migration: &PlannedMigration,
     ) -> StorageResult<()> {
         let applied_at = unix_seconds(self.config.clock.wall_now());
-        let insert = format!(
+        let dialect = store.dialect();
+        let insert = dialect.rewrite_placeholders(&format!(
             "INSERT INTO {} (group_name, number, name, checksum, applied_at) VALUES (?, ?, ?, ?, ?)",
             self.table_identifier()?
-        );
+        ));
         let params = vec![
             DataValue::Text(migration.group.clone()),
             DataValue::Integer(number_to_i64(migration.number)?),
@@ -1162,6 +1163,9 @@ impl MigrationRunner {
         self.ensure_record_table(store).await?;
         let applied = self.read_applied(store).await?;
         let table = self.table_identifier()?;
+        let update_sql = store.dialect().rewrite_placeholders(&format!(
+            "UPDATE {table} SET checksum = ? WHERE group_name = ? AND number = ?"
+        ));
         let mut updated = 0usize;
         for migration in &plan {
             let Some(rows) = applied.get(&migration.group) else {
@@ -1175,7 +1179,7 @@ impl MigrationRunner {
             }
             store
                 .execute(
-                    &format!("UPDATE {table} SET checksum = ? WHERE group_name = ? AND number = ?"),
+                    &update_sql,
                     &[
                         DataValue::Text(migration.checksum.clone()),
                         DataValue::Text(migration.group.clone()),
@@ -1217,15 +1221,31 @@ impl MigrationRunner {
 
     async fn table_shape(&self, store: &dyn QueryStore) -> StorageResult<TableShape> {
         let table = self.table_identifier()?;
-        let mut rows = store
-            .query(&format!("PRAGMA table_info('{table}')"), &[])
-            .await?;
         let mut columns = Vec::new();
-        while let Some(row) = rows.next().await {
-            let row = row?;
-            columns.push(row.get::<String>(1)?);
+        match store.dialect() {
+            SqlDialect::Sqlite => {
+                let mut rows = store
+                    .query(&format!("PRAGMA table_info('{table}')"), &[])
+                    .await?;
+                while let Some(row) = rows.next().await {
+                    let row = row?;
+                    columns.push(row.get::<String>(1)?);
+                }
+            }
+            SqlDialect::Postgres => {
+                let mut rows = store
+                    .query(
+                        "SELECT column_name::text FROM information_schema.columns \
+                         WHERE table_schema = current_schema() AND table_name = $1",
+                        &[DataValue::Text(table.clone())],
+                    )
+                    .await?;
+                while let Some(row) = rows.next().await {
+                    let row = row?;
+                    columns.push(row.get::<String>(0)?);
+                }
+            }
         }
-        drop(rows);
         if columns.is_empty() {
             return Ok(TableShape::Missing);
         }
@@ -1246,6 +1266,7 @@ impl MigrationRunner {
         &self,
         store: &dyn QueryStore,
     ) -> Result<Option<(String, u64)>, MigrationError> {
+        let dialect = store.dialect();
         let table = self.table_identifier()?;
         let next = format!("{table}_next");
         let mut rows = store.query(&format!("SELECT id FROM {table}"), &[]).await?;
@@ -1259,6 +1280,10 @@ impl MigrationRunner {
         let has_core = old_ids.iter().any(|id| id.starts_with("001_"));
         let has_023 = old_ids.iter().any(|id| id.starts_with("023_"));
         let repair_023 = has_core && !has_023;
+        let pos_expr = match dialect {
+            SqlDialect::Sqlite => "instr(id, '_')",
+            SqlDialect::Postgres => "strpos(id, '_')",
+        };
 
         let mut statements: Vec<(String, Vec<DataValue>)> = vec![
             (format!("DROP TABLE IF EXISTS {next}"), Vec::new()),
@@ -1266,7 +1291,7 @@ impl MigrationRunner {
             (
                 format!(
                     "INSERT INTO {next} (group_name, number, name, checksum, applied_at) \
-                     SELECT '{DB_CORE_GROUP}', CAST(substr(id, 1, instr(id, '_') - 1) AS INTEGER), \
+                     SELECT '{DB_CORE_GROUP}', CAST(substr(id, 1, {pos_expr} - 1) AS BIGINT), \
                      name, '', applied_at FROM {table}"
                 ),
                 Vec::new(),
@@ -1288,10 +1313,10 @@ impl MigrationRunner {
                 statements.push((statement, Vec::new()));
             }
             statements.push((
-                format!(
+                dialect.rewrite_placeholders(&format!(
                     "INSERT INTO {table} (group_name, number, name, checksum, applied_at) \
                      VALUES (?, ?, ?, ?, ?)"
-                ),
+                )),
                 vec![
                     DataValue::Text(DB_CORE_GROUP.to_string()),
                     DataValue::Integer(23),
@@ -1380,11 +1405,11 @@ struct AppliedRow {
 fn create_table_sql(table: &str) -> String {
     format!(
         "CREATE TABLE IF NOT EXISTS {table} (
-            group_name TEXT    NOT NULL,
-            number     INTEGER NOT NULL,
-            name       TEXT    NOT NULL,
-            checksum   TEXT    NOT NULL,
-            applied_at INTEGER NOT NULL,
+            group_name TEXT   NOT NULL,
+            number     BIGINT NOT NULL,
+            name       TEXT   NOT NULL,
+            checksum   TEXT   NOT NULL,
+            applied_at BIGINT NOT NULL,
             PRIMARY KEY (group_name, number)
         )"
     )
@@ -1500,21 +1525,26 @@ fn number_to_i64(number: u64) -> StorageResult<i64> {
 /// Whether a storage error is a unique or primary-key conflict.
 fn is_unique_violation(error: &StorageError) -> bool {
     let message = error.to_string().to_ascii_lowercase();
-    message.contains("unique constraint") || message.contains("primary key")
+    message.contains("unique constraint")
+        || message.contains("primary key")
+        || message.contains("duplicate key value violates unique constraint")
 }
 
 /// Split Structured Query Language (SQL) text into single statements.
 ///
-/// The split keeps a semicolon inside a quoted string or a comment as data. A
-/// `CREATE TRIGGER` body with an inner semicolon is not supported.
-fn split_sql(sql: &str) -> Vec<String> {
-    enum State {
+/// The split keeps a semicolon inside a quoted string, a dollar-quoted block,
+/// or a comment as data. A `CREATE TRIGGER` body with an inner semicolon is not
+/// supported.
+#[must_use]
+pub fn split_sql(sql: &str) -> Vec<String> {
+    enum State<'a> {
         Normal,
         Single,
         Double,
         Backtick,
         LineComment,
         BlockComment,
+        DollarQuote(&'a [u8]),
     }
 
     let bytes = sql.as_bytes();
@@ -1529,6 +1559,13 @@ fn split_sql(sql: &str) -> Vec<String> {
                 b'\'' => state = State::Single,
                 b'"' => state = State::Double,
                 b'`' => state = State::Backtick,
+                b'$' => {
+                    if let Some(tag) = parse_dollar_tag(bytes, index) {
+                        state = State::DollarQuote(tag);
+                        index += tag.len();
+                        continue;
+                    }
+                }
                 b'-' if bytes.get(index + 1) == Some(&b'-') => {
                     state = State::LineComment;
                     index += 1;
@@ -1582,6 +1619,13 @@ fn split_sql(sql: &str) -> Vec<String> {
                 if byte == b'*' && bytes.get(index + 1) == Some(&b'/') {
                     state = State::Normal;
                     index += 1;
+                }
+            }
+            State::DollarQuote(tag) => {
+                if bytes[index..].starts_with(tag) {
+                    index += tag.len();
+                    state = State::Normal;
+                    continue;
                 }
             }
         }
