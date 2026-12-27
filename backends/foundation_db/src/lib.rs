@@ -30,6 +30,9 @@ extern crate libsql_backend as libsql;
 // Shared — always compiled
 pub mod core;
 
+// Purpose-scoped storage backends organized by shared logic, dialect, and engine
+pub mod stores;
+
 // Central storage provider (wraps all backends)
 pub mod storage_provider;
 
@@ -86,6 +89,7 @@ pub use core::storage_provider::{
     DocumentStore, FromDataValue, KeyValueStore, PromotableDocument, QueryStore, RateLimiterStore,
     SqlDialect, SqlRow,
 };
+pub use stores::durable_promises::SqlPromiseStore;
 
 // Native and WASI re-exports
 #[cfg(json_file_backend)]
