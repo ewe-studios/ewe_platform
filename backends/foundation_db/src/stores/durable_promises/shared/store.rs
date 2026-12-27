@@ -640,9 +640,11 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         Ok(promise)
     }
 
-    async fn create_inner(&self, spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
-        // Step 2: parse unique_name against backend NameLimits.
+    async fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
+        // Step 2: parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
+        parsed.as_str().clone_into(&mut spec.unique_name);
+        spec.root_scope = spec.root_scope.to_lowercase();
 
         let guard = self.write_lock.lock().await;
         let now = self.now_ms();
@@ -654,7 +656,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             .validate_lineage_for_create(&spec, &parsed, promise_id)
             .await?;
 
-        // Step 4: idempotent lookup on unique_name.
+        // Step 4: idempotent lookup on canonical lowercase unique_name.
         if let Some(existing) = self.fetch_promise_by_name(&spec.unique_name).await? {
             let matches = existing.action_name == spec.action_name
                 && existing.version == spec.version
@@ -1494,7 +1496,10 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
     }
 
     fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>> {
-        Box::pin(async move { self.fetch_promise_by_name(unique_name).await })
+        Box::pin(async move {
+            let normalized = unique_name.to_lowercase();
+            self.fetch_promise_by_name(&normalized).await
+        })
     }
 
     fn get_by_id(&self, id: PromiseId) -> PromiseFuture<'_, Option<Promise>> {

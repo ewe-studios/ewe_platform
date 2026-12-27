@@ -1,0 +1,2735 @@
+//! Shared driver-based integration specification for [`SqlPromiseStore`].
+//!
+//! One specification runs against real Turso, Rusqlite, Libsql, and PostgreSQL
+//! engines through the [`PromiseStoreDriver`] trait.
+
+// A `#[valtron_test]` body that awaits `TursoStorage` futures nests past the
+// default recursion limit (128). Raise the limit for this test target.
+#![recursion_limit = "256"]
+#![allow(clippy::disallowed_methods)]
+
+use core::future::Future;
+use core::pin::Pin;
+use core::task::{Context, Poll, Waker};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::task::Wake;
+use std::time::Duration;
+
+use foundation_compact::crypto::{
+    ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
+};
+use foundation_compact::time::unix_millis;
+use foundation_compact::uuid::UuidV8;
+use foundation_context::{Clock, Ctx};
+use foundation_core::durable::promises::shared::{
+    CancelPromiseRequest, CompactId, CreatePromiseRequest, CreateTaskRequest, IntentKey,
+    LockTaskRequest, NameLimits, NameSegment, Promise, PromiseConfig, PromiseId, PromiseName,
+    PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
+};
+use foundation_core::durable::promises::valtron::DurablePromises;
+use foundation_core::valtron::{valtron_test, SimulatedClock};
+use foundation_db::{QueryStore, SqlPromiseStore};
+
+/// Initial simulated wall-clock time (2026-01-01T00:00:00Z in seconds).
+const INITIAL_WALL_SECS: u64 = 1_767_225_600;
+
+// =========================================================================
+// Deterministic Test Signer, Verifier, Waker, and Intent Key
+// =========================================================================
+
+#[derive(Clone, Debug)]
+struct TestActorSigner {
+    public_key: ActorPublicKey,
+    secret_key: [u8; 32],
+}
+
+impl TestActorSigner {
+    fn from_name(actor_name: &str) -> Self {
+        let secret_key = Blake3Hasher::hash_bytes(format!("test-secret::{actor_name}").as_bytes());
+        let public_bytes =
+            Blake3Hasher::hash_bytes(format!("test-public::{actor_name}").as_bytes());
+        Self {
+            public_key: ActorPublicKey::new(public_bytes.to_vec()),
+            secret_key,
+        }
+    }
+
+    fn mac(secret_key: [u8; 32], message: &[u8]) -> [u8; 32] {
+        let mut combined = Vec::with_capacity(32 + message.len());
+        combined.extend_from_slice(&secret_key);
+        combined.extend_from_slice(message);
+        Blake3Hasher::hash_bytes(&combined)
+    }
+}
+
+impl ActorSigner for TestActorSigner {
+    fn public_key(&self) -> &ActorPublicKey {
+        &self.public_key
+    }
+
+    fn sign(&self, message: &[u8]) -> Result<RequestSignature, SigningError> {
+        let mac = Self::mac(self.secret_key, message);
+        Ok(RequestSignature::new(mac.to_vec()))
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct TestSignatureVerifier {
+    keys: Arc<Mutex<BTreeMap<Vec<u8>, [u8; 32]>>>,
+}
+
+impl TestSignatureVerifier {
+    fn new() -> Self {
+        Self::default()
+    }
+
+    fn register(&self, signer: &TestActorSigner) {
+        let mut guard = self.keys.lock().expect("verifier lock poisoned");
+        guard.insert(signer.public_key().as_bytes().to_vec(), signer.secret_key);
+    }
+}
+
+impl SignatureVerifier for TestSignatureVerifier {
+    fn verify(
+        &self,
+        public_key: &ActorPublicKey,
+        message: &[u8],
+        signature: &RequestSignature,
+    ) -> Result<(), SigningError> {
+        let secret_key = {
+            let guard = self.keys.lock().expect("verifier lock poisoned");
+            *guard
+                .get(public_key.as_bytes())
+                .ok_or(SigningError::InvalidKey)?
+        };
+        let expected = TestActorSigner::mac(secret_key, message);
+        if signature.as_bytes() == expected {
+            Ok(())
+        } else {
+            Err(SigningError::InvalidSignature)
+        }
+    }
+}
+
+struct CountingWaker {
+    wakes: AtomicUsize,
+    signal: (Mutex<usize>, std::sync::Condvar),
+}
+
+impl CountingWaker {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            wakes: AtomicUsize::new(0),
+            signal: (Mutex::new(0), std::sync::Condvar::new()),
+        })
+    }
+
+    fn count(&self) -> usize {
+        self.wakes.load(Ordering::SeqCst)
+    }
+
+    fn wait_for_change(&self, seen: usize, timeout: Duration) -> bool {
+        let (lock, cvar) = &self.signal;
+        let guard = lock.lock().expect("waker mutex poisoned");
+        if *guard != seen {
+            return true;
+        }
+        let (guard, _) = cvar
+            .wait_timeout(guard, timeout)
+            .expect("waker condvar poisoned");
+        *guard != seen
+    }
+
+    fn bump(&self) {
+        let next = self.wakes.fetch_add(1, Ordering::SeqCst) + 1;
+        let (lock, cvar) = &self.signal;
+        if let Ok(mut guard) = lock.lock() {
+            *guard = next;
+            cvar.notify_all();
+        }
+    }
+}
+
+impl Wake for CountingWaker {
+    fn wake(self: Arc<Self>) {
+        self.bump();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.bump();
+    }
+}
+
+/// Polls a pending promise future until its initial database read finishes
+/// and the future parks on the store waiter list.
+fn park_until_waiting<F: Future + Unpin>(fut: &mut F, counter: &Arc<CountingWaker>) -> usize {
+    let waker = Waker::from(Arc::clone(counter));
+    loop {
+        let seen = counter.count();
+        assert!(
+            matches!(poll_once(fut, &waker), Poll::Pending),
+            "expected future to remain Poll::Pending before settlement"
+        );
+        // Channel-backed engines (Rusqlite, Libsql, PostgreSQL) wake once the
+        // initial SELECT completes on the database thread. Re-poll until the
+        // future parks inside WaitForSeq with no pending query wake.
+        if !counter.wait_for_change(seen, Duration::from_millis(25)) {
+            return counter.count();
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct SampleIntent {
+    namespace: String,
+    key: u64,
+}
+
+impl IntentKey for SampleIntent {
+    fn write_intent_bytes(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(self.namespace.as_bytes());
+        out.push(0);
+        out.extend_from_slice(&self.key.to_be_bytes());
+    }
+}
+
+// =========================================================================
+// Shared Driver Abstraction
+// =========================================================================
+
+type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+type OpenFuture<Q, G> = BoxFuture<'static, Option<(SqlPromiseStore<Q>, G)>>;
+
+/// Holds one live engine instance and its test actors and clock.
+struct DriverContext<D: PromiseStoreDriver> {
+    store: Arc<SqlPromiseStore<D::Query>>,
+    ctx: Ctx,
+    clock: Arc<SimulatedClock>,
+    requester: TestActorSigner,
+    worker_a: TestActorSigner,
+    worker_b: TestActorSigner,
+    unrelated: TestActorSigner,
+    guard: D::Guard,
+}
+
+impl<D: PromiseStoreDriver> DriverContext<D> {
+    fn now_ms(&self) -> u64 {
+        u64::try_from(unix_millis(self.clock.wall_now())).unwrap_or(0)
+    }
+
+    fn advance_ms(&self, delta_ms: u64) {
+        self.clock.advance_wall(Duration::from_millis(delta_ms));
+    }
+
+    async fn cleanup(self) {
+        D::cleanup(self.store.query_store(), self.guard).await;
+    }
+}
+
+/// Real database driver that runs the shared promise store specification.
+trait PromiseStoreDriver: Sized + Send + Sync + 'static {
+    type Query: QueryStore + 'static;
+    type Guard: Send + 'static;
+
+    /// Returns a short display name for this database engine.
+    fn name() -> &'static str;
+
+    /// Opens a fresh isolated database without running migrations.
+    ///
+    /// Returns `None` only when an optional external engine is not configured.
+    fn open_unmigrated(
+        ctx: Ctx,
+        verifier: Arc<dyn SignatureVerifier>,
+        config: PromiseConfig,
+    ) -> OpenFuture<Self::Query, Self::Guard>;
+
+    /// Releases any external resources such as a temporary PostgreSQL schema.
+    fn cleanup(_query_store: &Arc<Self::Query>, _guard: Self::Guard) -> BoxFuture<'static, ()> {
+        Box::pin(async {})
+    }
+}
+
+async fn setup_driver<D: PromiseStoreDriver>(migrate: bool) -> Option<DriverContext<D>> {
+    let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+    clock.advance_wall(Duration::from_secs(INITIAL_WALL_SECS));
+    let ctx = Ctx::fixed(clock.clone());
+
+    let requester = TestActorSigner::from_name("requester");
+    let worker_a = TestActorSigner::from_name("worker_a");
+    let worker_b = TestActorSigner::from_name("worker_b");
+    let unrelated = TestActorSigner::from_name("unrelated");
+
+    let verifier = Arc::new(TestSignatureVerifier::new());
+    verifier.register(&requester);
+    verifier.register(&worker_a);
+    verifier.register(&worker_b);
+    verifier.register(&unrelated);
+
+    let (store, guard) = D::open_unmigrated(ctx.fork(), verifier, PromiseConfig::default()).await?;
+
+    if migrate {
+        store
+            .migrate()
+            .await
+            .unwrap_or_else(|err| panic!("{} initial migrate failed: {err}", D::name()));
+    }
+
+    Some(DriverContext {
+        store: Arc::new(store),
+        ctx,
+        clock,
+        requester,
+        worker_a,
+        worker_b,
+        unrelated,
+        guard,
+    })
+}
+
+// =========================================================================
+// Signed Request Builders
+// =========================================================================
+
+fn sign_root_promise(
+    signer: &TestActorSigner,
+    name: &str,
+    data: &[u8],
+    deadline: Option<u64>,
+) -> SignedRequest<CreatePromiseRequest> {
+    SignedRequest::sign(
+        signer,
+        CreatePromiseRequest {
+            unique_name: name.to_owned(),
+            root_scope: name.to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: data.to_vec(),
+            metadata: BTreeMap::new(),
+            deadline,
+        },
+    )
+    .expect("sign root promise")
+}
+
+fn sign_root_task(
+    signer: &TestActorSigner,
+    name: &str,
+    data: &[u8],
+    deadline: Option<u64>,
+) -> SignedRequest<CreateTaskRequest> {
+    SignedRequest::sign(
+        signer,
+        CreateTaskRequest {
+            unique_name: name.to_owned(),
+            root_scope: name.to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_task".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: data.to_vec(),
+            metadata: BTreeMap::new(),
+            deadline,
+        },
+    )
+    .expect("sign root task")
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sign_child_task(
+    signer: &TestActorSigner,
+    unique_name: &str,
+    root_scope: &str,
+    parent: PromiseId,
+    parent_fence: u64,
+    detached: bool,
+    data: &[u8],
+    deadline: u64,
+) -> SignedRequest<CreateTaskRequest> {
+    SignedRequest::sign(
+        signer,
+        CreateTaskRequest {
+            unique_name: unique_name.to_owned(),
+            root_scope: root_scope.to_owned(),
+            parent: Some(parent),
+            parent_fence: Some(parent_fence),
+            detached,
+            action_name: "child_task".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: data.to_vec(),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+        },
+    )
+    .expect("sign child task")
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sign_child_promise(
+    signer: &TestActorSigner,
+    unique_name: &str,
+    root_scope: &str,
+    parent: PromiseId,
+    parent_fence: u64,
+    detached: bool,
+    data: &[u8],
+    deadline: u64,
+) -> SignedRequest<CreatePromiseRequest> {
+    SignedRequest::sign(
+        signer,
+        CreatePromiseRequest {
+            unique_name: unique_name.to_owned(),
+            root_scope: root_scope.to_owned(),
+            parent: Some(parent),
+            parent_fence: Some(parent_fence),
+            detached,
+            action_name: "child_promise".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: data.to_vec(),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+        },
+    )
+    .expect("sign child promise")
+}
+
+fn sign_lock(
+    worker: &TestActorSigner,
+    promise_id: PromiseId,
+    lease_duration_ms: i64,
+) -> SignedRequest<LockTaskRequest> {
+    SignedRequest::sign(
+        worker,
+        LockTaskRequest {
+            promise_id,
+            lease_duration_ms,
+        },
+    )
+    .expect("sign lock")
+}
+
+// =========================================================================
+// Conformance Invariant Oracle (WF1-WF6, CS1-CS4, MT1-MT5)
+// =========================================================================
+
+struct ConformanceOracle {
+    known_names: Vec<String>,
+    known_name_set: BTreeSet<String>,
+    initial_records: BTreeMap<PromiseId, Promise>,
+    terminal_records: BTreeMap<PromiseId, Promise>,
+    prev_snapshot: BTreeMap<PromiseId, Promise>,
+}
+
+impl ConformanceOracle {
+    fn new() -> Self {
+        Self {
+            known_names: Vec::new(),
+            known_name_set: BTreeSet::new(),
+            initial_records: BTreeMap::new(),
+            terminal_records: BTreeMap::new(),
+            prev_snapshot: BTreeMap::new(),
+        }
+    }
+
+    fn record_known(&mut self, promise: &Promise) {
+        if self.known_name_set.insert(promise.unique_name.clone()) {
+            self.known_names.push(promise.unique_name.clone());
+        }
+        self.initial_records
+            .entry(promise.id)
+            .or_insert_with(|| promise.clone());
+    }
+
+    async fn read_snapshot<S: PromiseStore>(&self, store: &S) -> BTreeMap<PromiseId, Promise> {
+        let mut snap = BTreeMap::new();
+        for name in &self.known_names {
+            let by_name = store
+                .get_by_name(name)
+                .await
+                .expect("get_by_name")
+                .expect("MT1: created promise must never disappear");
+            let by_id = store
+                .get_by_id(by_name.id)
+                .await
+                .expect("get_by_id")
+                .expect("MT1: created promise must remain readable by id");
+            assert_eq!(by_name, by_id, "MT1: get_by_name must match get_by_id");
+            snap.insert(by_name.id, by_name);
+        }
+        snap
+    }
+
+    #[allow(clippy::too_many_lines)]
+    async fn check_step<S: PromiseStore>(
+        &mut self,
+        store: &S,
+        pure_error: bool,
+        cancelled_target: Option<PromiseId>,
+        strict_fence_bump_id: Option<PromiseId>,
+    ) {
+        let snap = self.read_snapshot(store).await;
+
+        // MT5: pure rejection errors leave every stored record unchanged.
+        if pure_error {
+            assert_eq!(
+                snap, self.prev_snapshot,
+                "MT5: rejected request must not mutate store state"
+            );
+        }
+
+        let mut children_by_parent: BTreeMap<PromiseId, Vec<PromiseId>> = BTreeMap::new();
+        for promise in snap.values() {
+            if let Some(pid) = promise.parent {
+                children_by_parent.entry(pid).or_default().push(promise.id);
+            }
+        }
+
+        // CS4: cancel turns pending descendants into RejectedCancelled and keeps terminal ones.
+        if let Some(target_id) = cancelled_target {
+            let mut stack = vec![target_id];
+            while let Some(cur) = stack.pop() {
+                if let Some(prev) = self.prev_snapshot.get(&cur) {
+                    let now_p = snap.get(&cur).expect("descendant exists");
+                    if prev.status == PromiseStatus::Pending {
+                        assert_eq!(
+                            now_p.status,
+                            PromiseStatus::RejectedCancelled,
+                            "CS4: pending descendant must become RejectedCancelled"
+                        );
+                        if let Some(ref task) = now_p.task {
+                            assert_eq!(
+                                task.status,
+                                TaskStatus::Cancelled,
+                                "CS4: cancelled descendant task must be Cancelled"
+                            );
+                            assert!(task.locked_by.is_none());
+                            assert!(task.lock_expires_at.is_none());
+                        }
+                    } else {
+                        assert_eq!(
+                            now_p, prev,
+                            "CS4: already-settled descendant must keep prior terminal state"
+                        );
+                    }
+                }
+                if let Some(kids) = children_by_parent.get(&cur) {
+                    stack.extend(kids.iter().copied());
+                }
+            }
+        }
+
+        let read_limits = NameLimits::in_memory_default();
+
+        for promise in snap.values() {
+            // WF5: unique_name parses cleanly and matches deterministic identifiers.
+            let parsed = PromiseName::parse(&promise.unique_name, read_limits)
+                .expect("WF5: stored unique_name must parse");
+            assert_eq!(parsed.promise_id(), promise.id, "WF5: deterministic id");
+            if let Some(ref task) = promise.task {
+                assert_eq!(parsed.task_id(), task.id, "WF5: deterministic task id");
+                assert_eq!(parsed.task_name().as_str(), task.task_name);
+            }
+
+            // WF6 and CS3: root, parent, and root_scope lineage consistency.
+            assert_eq!(
+                parsed.root_name(),
+                promise.root_scope,
+                "CS3: parsed root_name must equal root_scope"
+            );
+            match promise.parent {
+                None => {
+                    assert_eq!(promise.root, None, "WF6: root has root == None");
+                    assert_eq!(parsed.depth(), 0, "WF6: root has depth 0");
+                }
+                Some(parent_id) => {
+                    assert!(parsed.depth() >= 1, "WF6: child has depth >= 1");
+                    let parent = snap.get(&parent_id).expect("WF6: parent exists");
+                    let expected_root = parent.root.unwrap_or(parent.id);
+                    assert_eq!(
+                        promise.root,
+                        Some(expected_root),
+                        "CS3: child root must match top ancestor"
+                    );
+                    assert_eq!(
+                        parsed.parent_name(),
+                        Some(parent.unique_name.as_str()),
+                        "CS3: parsed parent_name must equal parent unique_name"
+                    );
+                }
+            }
+
+            // MT2: immutable fields never change after creation.
+            if let Some(init) = self.initial_records.get(&promise.id) {
+                assert_eq!(promise.id, init.id, "MT2: id immutable");
+                assert_eq!(
+                    promise.unique_name, init.unique_name,
+                    "MT2: unique_name immutable"
+                );
+                assert_eq!(
+                    promise.root_scope, init.root_scope,
+                    "MT2: root_scope immutable"
+                );
+                assert_eq!(promise.root, init.root, "MT2: root immutable");
+                assert_eq!(promise.parent, init.parent, "MT2: parent immutable");
+                assert_eq!(
+                    promise.action_name, init.action_name,
+                    "MT2: action_name immutable"
+                );
+                assert_eq!(promise.version, init.version, "MT2: version immutable");
+                assert_eq!(promise.data, init.data, "MT2: data immutable");
+                assert_eq!(
+                    promise.data_hash, init.data_hash,
+                    "MT2: data_hash immutable"
+                );
+                assert_eq!(
+                    promise.requester_identity, init.requester_identity,
+                    "MT2: requester_identity immutable"
+                );
+                assert_eq!(promise.detached, init.detached, "MT2: detached immutable");
+                assert_eq!(promise.deadline, init.deadline, "MT2: deadline immutable");
+            }
+
+            // MT3: terminal settlement is permanent.
+            if let Some(prev_term) = self.terminal_records.get(&promise.id) {
+                assert_eq!(
+                    promise.status, prev_term.status,
+                    "MT3: terminal status immutable"
+                );
+                assert_eq!(
+                    promise.result, prev_term.result,
+                    "MT3: terminal result immutable"
+                );
+                assert_eq!(
+                    promise.task.as_ref().map(|t| t.status),
+                    prev_term.task.as_ref().map(|t| t.status),
+                    "MT3: terminal task status immutable"
+                );
+            } else if promise.status.is_terminal() {
+                self.terminal_records.insert(promise.id, promise.clone());
+            }
+
+            if let Some(ref task) = promise.task {
+                // WF1, WF2, WF3: lock pair and lease cap.
+                match task.status {
+                    TaskStatus::Locked => {
+                        assert!(task.locked_by.is_some(), "WF1: Locked requires locked_by");
+                        let exp = task
+                            .lock_expires_at
+                            .expect("WF1: Locked requires lock_expires_at");
+                        assert!(exp <= promise.deadline, "WF3: lock_expires_at <= deadline");
+                    }
+                    TaskStatus::Blocked => {
+                        assert_eq!(
+                            task.locked_by.is_some(),
+                            task.lock_expires_at.is_some(),
+                            "WF2: Blocked lock pair must match"
+                        );
+                        if let Some(exp) = task.lock_expires_at {
+                            assert!(exp <= promise.deadline, "WF3: Blocked lease <= deadline");
+                        }
+                    }
+                    _ => {
+                        assert!(task.locked_by.is_none(), "WF1: non-locked locked_by None");
+                        assert!(
+                            task.lock_expires_at.is_none(),
+                            "WF1: non-locked lock_expires_at None"
+                        );
+                    }
+                }
+
+                // WF4: promise-task status coupling.
+                match promise.status {
+                    PromiseStatus::Pending => assert!(!task.status.is_terminal(), "WF4"),
+                    PromiseStatus::Resolved => {
+                        assert_eq!(task.status, TaskStatus::Fulfilled, "WF4");
+                    }
+                    PromiseStatus::RejectedFailed => {
+                        assert_eq!(task.status, TaskStatus::Failed, "WF4");
+                    }
+                    PromiseStatus::RejectedTimeout => {
+                        assert_eq!(task.status, TaskStatus::Expired, "WF4");
+                    }
+                    PromiseStatus::RejectedCancelled => {
+                        assert_eq!(task.status, TaskStatus::Cancelled, "WF4");
+                    }
+                }
+
+                // CS1 and CS2: Blocked iff at least one direct non-detached pending child exists.
+                if promise.status == PromiseStatus::Pending {
+                    let has_blocking_child =
+                        children_by_parent.get(&promise.id).is_some_and(|kids| {
+                            kids.iter().any(|kid_id| {
+                                snap.get(kid_id).is_some_and(|kid| {
+                                    !kid.detached && kid.status == PromiseStatus::Pending
+                                })
+                            })
+                        });
+                    assert_eq!(
+                        task.status == TaskStatus::Blocked,
+                        has_blocking_child,
+                        "CS1/CS2: Blocked must match non-detached pending children"
+                    );
+                }
+
+                // MT4: monotonic task fence.
+                if let Some(prev_task) = self
+                    .prev_snapshot
+                    .get(&promise.id)
+                    .and_then(|prev_p| prev_p.task.as_ref())
+                {
+                    assert!(
+                        task.fence >= prev_task.fence,
+                        "MT4: fence must never decrease"
+                    );
+                    if strict_fence_bump_id == Some(promise.id) {
+                        assert!(
+                            task.fence > prev_task.fence,
+                            "MT4: fence must strictly increase on lock/release/expiry/cancel"
+                        );
+                    }
+                }
+            }
+        }
+
+        self.prev_snapshot = snap;
+    }
+}
+
+// =========================================================================
+// Shared Specification Tests (1 Spec, All Real Engines)
+// =========================================================================
+
+fn poll_once<F: Future + Unpin>(fut: &mut F, waker: &Waker) -> Poll<F::Output> {
+    let mut cx = Context::from_waker(waker);
+    Pin::new(fut).poll(&mut cx)
+}
+
+async fn spec_migrations_idempotency<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(false).await else {
+        return;
+    };
+
+    let first = fx.store.migrate().await.expect("first migrate");
+    assert_eq!(first.applied.len(), 1, "first run must apply 1 migration");
+    assert!(
+        first.unknown_groups.is_empty(),
+        "first run must report 0 unknown groups"
+    );
+
+    let second = fx.store.migrate().await.expect("second migrate");
+    assert!(
+        second.applied.is_empty(),
+        "second run must apply 0 new migrations"
+    );
+    assert!(
+        second.unknown_groups.is_empty(),
+        "second run must report 0 unknown groups"
+    );
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let durable = DurablePromises::new(Arc::clone(&fx.store), fx.ctx.fork());
+    let deadline = fx.now_ms() + 10_000;
+
+    // 1. Created vs Existing, PromiseHandle, and immediate Poll::Ready on already-settled promise.
+    let req_imm = sign_root_promise(&fx.requester, "fut_immediate", b"imm", Some(deadline));
+    let created = durable
+        .create_promise(req_imm.clone())
+        .await
+        .expect("create");
+    assert!(created.is_created());
+    let handle = created.handle();
+    assert_eq!(handle.id, created.id());
+    assert_eq!(handle.unique_name, "fut_immediate");
+    assert_eq!(handle.status, PromiseStatus::Pending);
+    assert_eq!(handle.task_id, None);
+
+    durable
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: created.id(),
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"ready".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle");
+
+    let existing_bound = durable
+        .create_promise(req_imm.clone())
+        .await
+        .expect("replay");
+    assert!(existing_bound.is_existing());
+    assert_eq!(existing_bound.handle().status, PromiseStatus::Resolved);
+    let settled_bound = existing_bound
+        .into_future()
+        .await
+        .expect("already-settled bound future must resolve");
+    assert_eq!(settled_bound.status, PromiseStatus::Resolved);
+
+    let existing_raw = fx.store.create_promise(req_imm).await.expect("raw replay");
+    let settled_raw = existing_raw
+        .into_future(Arc::clone(&fx.store))
+        .await
+        .expect("already-settled raw future must resolve");
+    assert_eq!(settled_raw.status, PromiseStatus::Resolved);
+
+    // 2. Waker wakeup on settle_promise (Resolved).
+    let out_resolve = durable
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "fut_resolve",
+            b"1",
+            Some(deadline),
+        ))
+        .await
+        .expect("create");
+    let resolve_id = out_resolve.id();
+    let mut fut = out_resolve.into_future();
+    let wake_count = CountingWaker::new();
+    let before_wakes = park_until_waiting(&mut fut, &wake_count);
+
+    durable
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: resolve_id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"ok".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle");
+    assert!(
+        wake_count.count() > before_wakes,
+        "settle_promise must wake registered Waker"
+    );
+    let resolved = fut.await.expect("resolved after wake");
+    assert_eq!(resolved.status, PromiseStatus::Resolved);
+
+    // 3. Waker wakeup on settle_task (Failed).
+    let out_fail = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "fut_fail_task",
+            b"2",
+            Some(deadline),
+        ))
+        .await
+        .expect("create");
+    assert!(out_fail.task_id().is_some());
+    assert_eq!(out_fail.handle().task_id, out_fail.task_id());
+    let fail_id = out_fail.id();
+    let mut fut = out_fail.into_future(Arc::clone(&fx.store));
+    let wake_count = CountingWaker::new();
+    let before_wakes = park_until_waiting(&mut fut, &wake_count);
+
+    let locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, fail_id, 5_000))
+        .await
+        .expect("lock");
+    fx.store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: fail_id,
+                    fence: locked.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(b"err".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle_task");
+    assert!(
+        wake_count.count() > before_wakes,
+        "settle_task must wake registered Waker"
+    );
+    let failed = fut.await.expect("failed after wake");
+    assert_eq!(failed.status, PromiseStatus::RejectedFailed);
+
+    // 4. Waker wakeup on cancel.
+    let out_cancel = durable
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "fut_cancel",
+            b"3",
+            Some(deadline),
+        ))
+        .await
+        .expect("create");
+    let cancel_id = out_cancel.id();
+    let mut fut = out_cancel.into_future();
+    let wake_count = CountingWaker::new();
+    let before_wakes = park_until_waiting(&mut fut, &wake_count);
+
+    durable
+        .cancel(
+            SignedRequest::sign(
+                &fx.requester,
+                CancelPromiseRequest {
+                    promise_id: cancel_id,
+                    fence: None,
+                    result: Some(b"cancelled".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("cancel");
+    assert!(
+        wake_count.count() > before_wakes,
+        "cancel must wake registered Waker"
+    );
+    let cancelled = fut.await.expect("cancelled after wake");
+    assert_eq!(cancelled.status, PromiseStatus::RejectedCancelled);
+
+    // 5. Task lifecycle: lock, renew, release, re-lock, parent-child block/unblock, fulfill.
+    let task_root = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "lifecycle_root",
+            b"root",
+            Some(deadline),
+        ))
+        .await
+        .expect("create task_root")
+        .into_promise();
+    let locked_1 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, task_root.id, 2_000))
+        .await
+        .expect("lock 1");
+    let f1 = locked_1.task.as_ref().expect("task").fence;
+    assert_eq!(f1, 1);
+
+    let renewed = fx
+        .store
+        .renew_lease(
+            SignedRequest::sign(
+                &fx.worker_a,
+                RenewLeaseRequest {
+                    promise_id: task_root.id,
+                    fence: f1,
+                    lease_duration_ms: 3_000,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("renew");
+    assert_eq!(renewed.task.as_ref().expect("task").fence, f1);
+
+    let released = fx
+        .store
+        .release_lock(
+            SignedRequest::sign(
+                &fx.worker_a,
+                ReleaseLockRequest {
+                    promise_id: task_root.id,
+                    fence: f1,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("release");
+    let f2 = released.task.as_ref().expect("task").fence;
+    assert_eq!(
+        released.task.as_ref().expect("task").status,
+        TaskStatus::Unlocked
+    );
+    assert_eq!(f2, f1 + 1);
+
+    let locked_2 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_b, task_root.id, 4_000))
+        .await
+        .expect("lock 2");
+    let f3 = locked_2.task.as_ref().expect("task").fence;
+    assert_eq!(f3, f2 + 1);
+
+    let child = fx
+        .store
+        .create_promise(sign_child_promise(
+            &fx.worker_b,
+            "lifecycle_root.step1",
+            "lifecycle_root",
+            task_root.id,
+            f3,
+            false,
+            b"step1",
+            deadline,
+        ))
+        .await
+        .expect("create child")
+        .into_promise();
+    let blocked = fx
+        .store
+        .get_by_id(task_root.id)
+        .await
+        .expect("get")
+        .expect("root");
+    assert_eq!(
+        blocked.task.as_ref().expect("task").status,
+        TaskStatus::Blocked
+    );
+
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.worker_b,
+                SettlePromiseRequest {
+                    promise_id: child.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"done".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle child");
+
+    let fulfilled = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_b,
+                SettleTaskRequest {
+                    promise_id: task_root.id,
+                    fence: f3,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Fulfilled,
+                    result: Some(b"root-done".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("fulfill root");
+    assert_eq!(fulfilled.status, PromiseStatus::Resolved);
+    assert_eq!(
+        fulfilled.task.as_ref().expect("task").status,
+        TaskStatus::Fulfilled
+    );
+
+    // 6. Waker wakeup on expire_deadline.
+    let out_timeout = durable
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "fut_timeout",
+            b"4",
+            Some(deadline),
+        ))
+        .await
+        .expect("create");
+    let timeout_id = out_timeout.id();
+    let mut fut = out_timeout.into_future();
+    let wake_count = CountingWaker::new();
+    let before_wakes = park_until_waiting(&mut fut, &wake_count);
+
+    fx.advance_ms(10_000);
+    durable
+        .expire_deadline(timeout_id)
+        .await
+        .expect("expire_deadline");
+    assert!(
+        wake_count.count() > before_wakes,
+        "expire_deadline must wake registered Waker"
+    );
+    let timed_out = fut.await.expect("timed out after wake");
+    assert_eq!(timed_out.status, PromiseStatus::RejectedTimeout);
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 20_000;
+
+    // 1. NameLimits bounds validation.
+    assert_eq!(
+        NameLimits::new(128, 0, 4).expect_err("zero segment"),
+        PromiseStoreError::InvalidNameLimits
+    );
+    assert_eq!(
+        NameLimits::new(16, 32, 4).expect_err("name < segment"),
+        PromiseStoreError::InvalidNameLimits
+    );
+
+    // 2. 26-char lowercase Base32 CompactId and IntentKey bounds.
+    assert_eq!(
+        CompactId::from_bytes_with_len(b"abc", 0).expect_err("len 0"),
+        PromiseStoreError::InvalidCompactIdLength
+    );
+    assert_eq!(
+        CompactId::from_bytes_with_len(b"abc", 129).expect_err("len 129"),
+        PromiseStoreError::InvalidCompactIdLength
+    );
+    let uuid = UuidV8::from_blake3_seed(b"sql-driver-uuid-seed");
+    let cid = CompactId::from_uuid(uuid);
+    assert_eq!(cid.as_str().len(), 26);
+    assert!(cid
+        .as_str()
+        .bytes()
+        .all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7')));
+    let limits = fx.store.name_limits();
+    let intent = SampleIntent {
+        namespace: "billing".to_owned(),
+        key: 42,
+    };
+    let seg_1 = intent.to_segment("Charge", limits).expect("intent seg");
+    let seg_2 = NameSegment::from_label_and_intent("charge", &intent, limits).expect("intent 2");
+    assert_eq!(seg_1, seg_2);
+    assert!(seg_1.as_str().starts_with("charge-"));
+
+    // 3. 5-step validation order: Step 1 (InvalidSignature) precedes Step 2 (ReservedTaskPrefix).
+    let mut bad_sig = sign_root_promise(&fx.requester, "task::bad..name", b"x", Some(deadline));
+    bad_sig.signature = RequestSignature::new(vec![0u8; 32]);
+    assert_eq!(
+        fx.store
+            .create_promise(bad_sig)
+            .await
+            .expect_err("invalid signature must fail first"),
+        PromiseStoreError::InvalidSignature
+    );
+
+    // Step 2 (ReservedTaskPrefix) precedes Step 3 (InvalidLineage).
+    let bad_prefix_and_lineage = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "TASK::Order-1".to_owned(),
+            root_scope: "wrong_root".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: b"x".to_vec(),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+        },
+    )
+    .expect("sign");
+    assert_eq!(
+        fx.store
+            .create_promise(bad_prefix_and_lineage)
+            .await
+            .expect_err("reserved prefix must fail before lineage"),
+        PromiseStoreError::ReservedTaskPrefix
+    );
+
+    // Step 3 (InvalidLineage): mismatched root_scope or child syntax without parent.
+    let bad_root_scope = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "order-1".to_owned(),
+            root_scope: "other-root".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: b"x".to_vec(),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+        },
+    )
+    .expect("sign");
+    assert_eq!(
+        fx.store
+            .create_promise(bad_root_scope)
+            .await
+            .expect_err("mismatched root_scope must fail"),
+        PromiseStoreError::InvalidLineage
+    );
+
+    let child_without_parent = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "order-1.step-a".to_owned(),
+            root_scope: "order-1".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: b"x".to_vec(),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+        },
+    )
+    .expect("sign");
+    assert_eq!(
+        fx.store
+            .create_promise(child_without_parent)
+            .await
+            .expect_err("child name without parent must fail"),
+        PromiseStoreError::InvalidLineage
+    );
+
+    // 4. Lowercase normalization: Order-1 == order-1 across create, replay, and get_by_name.
+    let created_mixed = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "Order-1",
+            b"payload",
+            Some(deadline),
+        ))
+        .await
+        .expect("create Order-1");
+    assert!(created_mixed.is_created());
+    assert_eq!(created_mixed.unique_name(), "order-1");
+    assert_eq!(created_mixed.promise().root_scope, "order-1");
+    assert_eq!(
+        created_mixed.task().expect("task").task_name,
+        "task::order-1"
+    );
+
+    let replay_lower = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "order-1",
+            b"payload",
+            Some(deadline),
+        ))
+        .await
+        .expect("replay order-1");
+    assert!(replay_lower.is_existing());
+    assert_eq!(replay_lower.id(), created_mixed.id());
+
+    for query_name in ["Order-1", "ORDER-1", "order-1"] {
+        let fetched = fx
+            .store
+            .get_by_name(query_name)
+            .await
+            .expect("get_by_name")
+            .expect("must find normalized promise");
+        assert_eq!(fetched.id, created_mixed.id());
+        assert_eq!(fetched.unique_name, "order-1");
+    }
+
+    // Mixed-case child under mixed-case root normalizes cleanly.
+    let locked_root = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, created_mixed.id(), 5_000))
+        .await
+        .expect("lock Order-1");
+    let root_fence = locked_root.task.as_ref().expect("task").fence;
+    let child_mixed = fx
+        .store
+        .create_promise(sign_child_promise(
+            &fx.worker_a,
+            "Order-1.Step_A",
+            "ORDER-1",
+            created_mixed.id(),
+            root_fence,
+            false,
+            b"step-a",
+            deadline,
+        ))
+        .await
+        .expect("create mixed-case child");
+    assert_eq!(child_mixed.unique_name(), "order-1.step_a");
+    assert_eq!(child_mixed.promise().root_scope, "order-1");
+    assert!(fx
+        .store
+        .get_by_name("ORDER-1.STEP_A")
+        .await
+        .expect("get child")
+        .is_some());
+
+    // 5. Read compatibility after tightened NameLimits.
+    let long_root = "very_long_root_name_stored_under_default_limits";
+    let stored = fx
+        .store
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            long_root,
+            b"compat",
+            Some(deadline),
+        ))
+        .await
+        .expect("store long root")
+        .into_promise();
+
+    let tightened = fx
+        .store
+        .clone_with_name_limits(NameLimits::new(16, 8, 2).expect("tight"))
+        .expect("clone_with_name_limits");
+    assert_eq!(tightened.name_limits().max_name_bytes, 16);
+
+    let by_name = tightened
+        .get_by_name(long_root)
+        .await
+        .expect("get_by_name")
+        .expect("existing");
+    let by_id = tightened
+        .get_by_id(stored.id)
+        .await
+        .expect("get_by_id")
+        .expect("existing");
+    assert_eq!(by_name, stored);
+    assert_eq!(by_id, stored);
+
+    let err = tightened
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "another_too_long_name_for_tight_store",
+            b"new",
+            Some(deadline),
+        ))
+        .await
+        .expect_err("over-limit write must fail");
+    assert_eq!(err, PromiseStoreError::NameTooLong);
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_edge_case_1_exact_boundary_ticks<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let start = fx.now_ms();
+    let deadline = start + 1_000;
+
+    let p_ok = fx
+        .store
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "tick_deadline_ok",
+            b"ok",
+            Some(deadline),
+        ))
+        .await
+        .expect("create p_ok")
+        .into_promise();
+
+    let p_exp = fx
+        .store
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "tick_deadline_exp",
+            b"exp",
+            Some(deadline),
+        ))
+        .await
+        .expect("create p_exp")
+        .into_promise();
+
+    // Advance to deadline - 1: mutation succeeds.
+    fx.advance_ms(999);
+    assert_eq!(fx.now_ms(), deadline - 1);
+    let settled = fx
+        .store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_ok.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"in-time".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle at deadline - 1 must succeed");
+    assert_eq!(settled.status, PromiseStatus::Resolved);
+
+    // Advance 1 ms to exact deadline: mutation fails with DeadlineExpired.
+    fx.advance_ms(1);
+    assert_eq!(fx.now_ms(), deadline);
+    let err = fx
+        .store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_exp.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"too-late".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect_err("settle at exact deadline must fail");
+    assert_eq!(err, PromiseStoreError::DeadlineExpired);
+    let expired_record = fx
+        .store
+        .get_by_id(p_exp.id)
+        .await
+        .expect("get")
+        .expect("record");
+    assert_eq!(expired_record.status, PromiseStatus::RejectedTimeout);
+
+    // Task lease boundary: lock_expires_at - 1 succeeds, lock_expires_at expires.
+    let task_now = fx.now_ms();
+    let task_deadline = task_now + 10_000;
+    let task_p = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "tick_lease",
+            b"lease",
+            Some(task_deadline),
+        ))
+        .await
+        .expect("create task")
+        .into_promise();
+
+    let locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, task_p.id, 500))
+        .await
+        .expect("lock");
+    let fence1 = locked.task.as_ref().expect("task").fence;
+    let first_expiry = locked
+        .task
+        .as_ref()
+        .expect("task")
+        .lock_expires_at
+        .expect("expiry");
+    assert_eq!(first_expiry, task_now + 500);
+
+    // At lock_expires_at - 1: renew_lease succeeds with unchanged fence.
+    fx.advance_ms(499);
+    assert_eq!(fx.now_ms(), first_expiry - 1);
+    let renewed = fx
+        .store
+        .renew_lease(
+            SignedRequest::sign(
+                &fx.worker_a,
+                RenewLeaseRequest {
+                    promise_id: task_p.id,
+                    fence: fence1,
+                    lease_duration_ms: 500,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("renew at lock_expires_at - 1 must succeed");
+    let renewed_task = renewed.task.as_ref().expect("task");
+    assert_eq!(renewed_task.fence, fence1);
+    let second_expiry = renewed_task.lock_expires_at.expect("second expiry");
+    assert_eq!(second_expiry, fx.now_ms() + 500);
+
+    // At exact lock_expires_at: settle_task fails with LeaseExpired and increments fence.
+    fx.advance_ms(500);
+    assert_eq!(fx.now_ms(), second_expiry);
+    let err = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: task_p.id,
+                    fence: fence1,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Fulfilled,
+                    result: Some(b"late".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect_err("settle at exact lock_expires_at must fail");
+    assert_eq!(err, PromiseStoreError::LeaseExpired);
+
+    let after_exp = fx
+        .store
+        .get_by_id(task_p.id)
+        .await
+        .expect("get")
+        .expect("record");
+    let after_task = after_exp.task.as_ref().expect("task");
+    assert_eq!(after_task.status, TaskStatus::Unlocked);
+    assert_eq!(after_task.locked_by, None);
+    assert_eq!(after_task.lock_expires_at, None);
+    assert_eq!(after_task.fence, fence1 + 1);
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_edge_case_2_blocked_dual_unblock_paths<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 20_000;
+
+    // Path A: child settles before lock_expires_at -> parent returns to Locked with same fence.
+    let parent_a = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "path_a",
+            b"a",
+            Some(deadline),
+        ))
+        .await
+        .expect("create parent_a")
+        .into_promise();
+    let locked_a = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, parent_a.id, 1_000))
+        .await
+        .expect("lock parent_a");
+    let fence_a = locked_a.task.as_ref().expect("task").fence;
+
+    let child_a = fx
+        .store
+        .create_promise(sign_child_promise(
+            &fx.worker_a,
+            "path_a.c1",
+            "path_a",
+            parent_a.id,
+            fence_a,
+            false,
+            b"c1",
+            deadline,
+        ))
+        .await
+        .expect("create child_a")
+        .into_promise();
+
+    let blocked_a = fx
+        .store
+        .get_by_id(parent_a.id)
+        .await
+        .expect("get")
+        .expect("parent_a");
+    assert_eq!(
+        blocked_a.task.as_ref().expect("task").status,
+        TaskStatus::Blocked
+    );
+
+    fx.advance_ms(999);
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettlePromiseRequest {
+                    promise_id: child_a.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"done".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle child_a");
+
+    let unblocked_a = fx
+        .store
+        .get_by_id(parent_a.id)
+        .await
+        .expect("get")
+        .expect("parent_a");
+    let task_a = unblocked_a.task.as_ref().expect("task");
+    assert_eq!(task_a.status, TaskStatus::Locked);
+    assert_eq!(task_a.locked_by.as_ref(), Some(fx.worker_a.public_key()));
+    assert_eq!(task_a.fence, fence_a);
+
+    // Path B: lease expires while Blocked -> fence + 1; child settles -> Pending with fence + 2.
+    let parent_b = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "path_b",
+            b"b",
+            Some(deadline),
+        ))
+        .await
+        .expect("create parent_b")
+        .into_promise();
+    let locked_b = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, parent_b.id, 500))
+        .await
+        .expect("lock parent_b");
+    let fence_b = locked_b.task.as_ref().expect("task").fence;
+
+    let child_b = fx
+        .store
+        .create_promise(sign_child_promise(
+            &fx.worker_a,
+            "path_b.c1",
+            "path_b",
+            parent_b.id,
+            fence_b,
+            false,
+            b"c1",
+            deadline,
+        ))
+        .await
+        .expect("create child_b")
+        .into_promise();
+
+    fx.advance_ms(500);
+    let after_exp_b = fx
+        .store
+        .expire_lease(parent_b.id)
+        .await
+        .expect("expire_lease while blocked");
+    let task_b_exp = after_exp_b.task.as_ref().expect("task");
+    assert_eq!(task_b_exp.status, TaskStatus::Blocked);
+    assert_eq!(task_b_exp.locked_by, None);
+    assert_eq!(task_b_exp.lock_expires_at, None);
+    assert_eq!(task_b_exp.fence, fence_b + 1);
+
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettlePromiseRequest {
+                    promise_id: child_b.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"done".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle child_b");
+
+    let unblocked_b = fx
+        .store
+        .get_by_id(parent_b.id)
+        .await
+        .expect("get")
+        .expect("parent_b");
+    let task_b_final = unblocked_b.task.as_ref().expect("task");
+    assert_eq!(task_b_final.status, TaskStatus::Pending);
+    assert_eq!(task_b_final.locked_by, None);
+    assert_eq!(task_b_final.lock_expires_at, None);
+    assert_eq!(task_b_final.fence, fence_b + 2);
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_edge_case_3_stale_worker_fencing_all_mutators<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 30_000;
+
+    let root = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "race_root",
+            b"race",
+            Some(deadline),
+        ))
+        .await
+        .expect("create root")
+        .into_promise();
+
+    let locked_a = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, root.id, 500))
+        .await
+        .expect("worker_a lock");
+    let stale_fence = locked_a.task.as_ref().expect("task").fence;
+
+    fx.advance_ms(500);
+    let locked_b = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_b, root.id, 5_000))
+        .await
+        .expect("worker_b lock");
+    let b_fence = locked_b.task.as_ref().expect("task").fence;
+    assert!(b_fence > stale_fence);
+
+    // 1. Stale create_promise fails.
+    let err = fx
+        .store
+        .create_promise(sign_child_promise(
+            &fx.worker_a,
+            "race_root.stale_p",
+            "race_root",
+            root.id,
+            stale_fence,
+            false,
+            b"p",
+            deadline,
+        ))
+        .await
+        .expect_err("stale create_promise must fail");
+    assert!(matches!(
+        err,
+        PromiseStoreError::NotOwner | PromiseStoreError::FenceMismatch
+    ));
+    assert!(fx
+        .store
+        .get_by_name("race_root.stale_p")
+        .await
+        .expect("get")
+        .is_none());
+
+    // 2. Stale create_task fails.
+    let err = fx
+        .store
+        .create_task(sign_child_task(
+            &fx.worker_a,
+            "race_root.stale_t",
+            "race_root",
+            root.id,
+            stale_fence,
+            false,
+            b"t",
+            deadline,
+        ))
+        .await
+        .expect_err("stale create_task must fail");
+    assert!(matches!(
+        err,
+        PromiseStoreError::NotOwner | PromiseStoreError::FenceMismatch
+    ));
+    assert!(fx
+        .store
+        .get_by_name("race_root.stale_t")
+        .await
+        .expect("get")
+        .is_none());
+
+    // 3. Stale renew_lease fails.
+    let err = fx
+        .store
+        .renew_lease(
+            SignedRequest::sign(
+                &fx.worker_a,
+                RenewLeaseRequest {
+                    promise_id: root.id,
+                    fence: stale_fence,
+                    lease_duration_ms: 5_000,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect_err("stale renew_lease must fail");
+    assert!(matches!(
+        err,
+        PromiseStoreError::NotOwner | PromiseStoreError::FenceMismatch
+    ));
+
+    // 4. Stale release_lock fails.
+    let err = fx
+        .store
+        .release_lock(
+            SignedRequest::sign(
+                &fx.worker_a,
+                ReleaseLockRequest {
+                    promise_id: root.id,
+                    fence: stale_fence,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect_err("stale release_lock must fail");
+    assert!(matches!(
+        err,
+        PromiseStoreError::NotOwner | PromiseStoreError::FenceMismatch
+    ));
+
+    // 5. Stale settle_task fails.
+    let err = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: root.id,
+                    fence: stale_fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Fulfilled,
+                    result: Some(b"stale".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect_err("stale settle_task must fail");
+    assert!(matches!(
+        err,
+        PromiseStoreError::NotOwner | PromiseStoreError::FenceMismatch
+    ));
+
+    // 6. Stale cancel fails.
+    let err = fx
+        .store
+        .cancel(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CancelPromiseRequest {
+                    promise_id: root.id,
+                    fence: Some(stale_fence),
+                    result: Some(b"stale-cancel".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect_err("stale cancel must fail");
+    assert!(matches!(
+        err,
+        PromiseStoreError::UnauthorizedCancel
+            | PromiseStoreError::NotOwner
+            | PromiseStoreError::FenceMismatch
+    ));
+
+    let current = fx
+        .store
+        .get_by_id(root.id)
+        .await
+        .expect("get")
+        .expect("root");
+    assert_eq!(current, locked_b);
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 10_000;
+
+    let req_p = sign_root_promise(&fx.requester, "idem_p", b"payload-1", Some(deadline));
+    let created_p = fx
+        .store
+        .create_promise(req_p.clone())
+        .await
+        .expect("create_promise");
+    assert!(created_p.is_created());
+    let settled_p = fx
+        .store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: created_p.id(),
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"settled-val".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle_promise");
+
+    let replay_p = fx
+        .store
+        .create_promise(req_p)
+        .await
+        .expect("replay after settle");
+    assert!(replay_p.is_existing());
+    assert_eq!(replay_p.promise(), &settled_p);
+
+    // Mismatched data_hash fails with ParameterConflict.
+    let diff_data = sign_root_promise(&fx.requester, "idem_p", b"payload-2", Some(deadline));
+    assert_eq!(
+        fx.store
+            .create_promise(diff_data)
+            .await
+            .expect_err("data mismatch must conflict"),
+        PromiseStoreError::ParameterConflict
+    );
+
+    // Mismatched action_name fails with ParameterConflict.
+    let diff_action = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "idem_p".to_owned(),
+            root_scope: "idem_p".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "other_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: b"payload-1".to_vec(),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+        },
+    )
+    .expect("sign");
+    assert_eq!(
+        fx.store
+            .create_promise(diff_action)
+            .await
+            .expect_err("action mismatch must conflict"),
+        PromiseStoreError::ParameterConflict
+    );
+
+    // Mismatched version fails with ParameterConflict.
+    let diff_version = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "idem_p".to_owned(),
+            root_scope: "idem_p".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("2.0.0".to_owned()),
+            data: b"payload-1".to_vec(),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+        },
+    )
+    .expect("sign");
+    assert_eq!(
+        fx.store
+            .create_promise(diff_version)
+            .await
+            .expect_err("version mismatch must conflict"),
+        PromiseStoreError::ParameterConflict
+    );
+
+    // Mismatched task shape fails with ParameterConflict.
+    let wrong_shape = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "idem_p".to_owned(),
+            root_scope: "idem_p".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: b"payload-1".to_vec(),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+        },
+    )
+    .expect("sign");
+    assert_eq!(
+        fx.store
+            .create_task(wrong_shape)
+            .await
+            .expect_err("task shape mismatch must conflict"),
+        PromiseStoreError::ParameterConflict
+    );
+
+    // Task-backed promise replay after settlement.
+    let req_t = sign_root_task(&fx.requester, "idem_t", b"task-data", Some(deadline));
+    let created_t = fx
+        .store
+        .create_task(req_t.clone())
+        .await
+        .expect("create_task");
+    assert!(created_t.is_created());
+    let locked_t = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, created_t.id(), 5_000))
+        .await
+        .expect("lock_task");
+    let settled_t = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: created_t.id(),
+                    fence: locked_t.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(b"boom".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle_task");
+
+    let replay_t = fx
+        .store
+        .create_task(req_t)
+        .await
+        .expect("replay task after settle");
+    assert!(replay_t.is_existing());
+    assert_eq!(replay_t.promise(), &settled_t);
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_edge_case_5_deep_mixed_cancel_cascade<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 60_000;
+
+    let root = fx
+        .store
+        .create_task(sign_root_task(&fx.requester, "R", b"r", Some(deadline)))
+        .await
+        .expect("create R")
+        .into_promise();
+    let root_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, root.id, 30_000))
+        .await
+        .expect("lock R");
+    let root_fence = root_locked.task.as_ref().expect("task").fence;
+
+    let c1 = fx
+        .store
+        .create_task(sign_child_task(
+            &fx.worker_a,
+            "R.c1",
+            "R",
+            root.id,
+            root_fence,
+            false,
+            b"c1",
+            deadline,
+        ))
+        .await
+        .expect("create c1")
+        .into_promise();
+    let c1_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_b, c1.id, 30_000))
+        .await
+        .expect("lock c1");
+    let c1_fence = c1_locked.task.as_ref().expect("task").fence;
+
+    let c1_done = fx
+        .store
+        .create_promise(sign_child_promise(
+            &fx.worker_b,
+            "R.c1::done",
+            "R",
+            c1.id,
+            c1_fence,
+            false,
+            b"done",
+            deadline,
+        ))
+        .await
+        .expect("create c1::done")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.worker_b,
+                SettlePromiseRequest {
+                    promise_id: c1_done.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(b"kept-result".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("resolve c1::done");
+
+    let c1_detached = fx
+        .store
+        .create_task(sign_child_task(
+            &fx.worker_b,
+            "R.c1::detached",
+            "R",
+            c1.id,
+            c1_fence,
+            true,
+            b"det",
+            deadline,
+        ))
+        .await
+        .expect("create c1::detached")
+        .into_promise();
+
+    let c2 = fx
+        .store
+        .create_task(sign_child_task(
+            &fx.worker_b,
+            "R.c1::c2",
+            "R",
+            c1.id,
+            c1_fence,
+            false,
+            b"c2",
+            deadline,
+        ))
+        .await
+        .expect("create c2")
+        .into_promise();
+    let c2_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, c2.id, 30_000))
+        .await
+        .expect("lock c2");
+    let c2_fence = c2_locked.task.as_ref().expect("task").fence;
+
+    let c3 = fx
+        .store
+        .create_task(sign_child_task(
+            &fx.worker_a,
+            "R.c1::c2::c3",
+            "R",
+            c2.id,
+            c2_fence,
+            false,
+            b"c3",
+            deadline,
+        ))
+        .await
+        .expect("create c3")
+        .into_promise();
+
+    let cancelled_c1 = fx
+        .store
+        .cancel(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CancelPromiseRequest {
+                    promise_id: c1.id,
+                    fence: None,
+                    result: Some(b"cancel-c1".to_vec()),
+                },
+            )
+            .expect("sign cancel"),
+        )
+        .await
+        .expect("cancel c1");
+    assert_eq!(cancelled_c1.status, PromiseStatus::RejectedCancelled);
+
+    for id in [c1.id, c2.id, c3.id, c1_detached.id] {
+        let rec = fx.store.get_by_id(id).await.expect("get").expect("record");
+        assert_eq!(rec.status, PromiseStatus::RejectedCancelled);
+        let task = rec.task.expect("task");
+        assert_eq!(task.status, TaskStatus::Cancelled);
+        assert_eq!(task.locked_by, None);
+        assert_eq!(task.lock_expires_at, None);
+    }
+
+    let done_after = fx
+        .store
+        .get_by_id(c1_done.id)
+        .await
+        .expect("get")
+        .expect("done");
+    assert_eq!(done_after.status, PromiseStatus::Resolved);
+    assert_eq!(
+        done_after.result.as_deref(),
+        Some(b"kept-result".as_slice())
+    );
+
+    let root_after = fx
+        .store
+        .get_by_id(root.id)
+        .await
+        .expect("get")
+        .expect("root");
+    assert_eq!(root_after.status, PromiseStatus::Pending);
+    let root_task = root_after.task.expect("root task");
+    assert_eq!(root_task.status, TaskStatus::Locked);
+    assert_eq!(root_task.locked_by.as_ref(), Some(fx.worker_a.public_key()));
+
+    fx.cleanup().await;
+}
+
+async fn spec_edge_case_7_unicode_and_naming_boundaries<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let limits = fx.store.name_limits();
+    let deadline = fx.now_ms() + 10_000;
+
+    // Leading task:: fails first with ReservedTaskPrefix even if mixed case or malformed.
+    for raw in [
+        "task::order",
+        "TASK::order",
+        "Task::Order",
+        "task::",
+        "task::bad..name",
+        "task::a:b",
+    ] {
+        assert_eq!(
+            fx.store
+                .create_promise(sign_root_promise(&fx.requester, raw, b"x", Some(deadline)))
+                .await
+                .expect_err("task:: prefix must fail"),
+            PromiseStoreError::ReservedTaskPrefix,
+            "raw={raw}"
+        );
+    }
+
+    // U+0130 expands from 2 bytes uppercase to 3 bytes lowercase.
+    let two_byte_store = fx
+        .store
+        .clone_with_name_limits(NameLimits::new(2, 2, 1).expect("2-byte limits"))
+        .expect("clone_with_name_limits");
+    assert_eq!(
+        two_byte_store
+            .create_promise(sign_root_promise(
+                &fx.requester,
+                "\u{0130}",
+                b"x",
+                Some(deadline)
+            ))
+            .await
+            .expect_err("expanded UTF-8 bytes must exceed limit"),
+        PromiseStoreError::NameTooLong
+    );
+
+    // Bare "task" is valid as root and child.
+    let bare = fx
+        .store
+        .create_task(sign_root_task(&fx.requester, "task", b"b", Some(deadline)))
+        .await
+        .expect("bare task root")
+        .into_promise();
+    assert_eq!(bare.unique_name, "task");
+    assert_eq!(bare.task.as_ref().expect("task").task_name, "task::task");
+
+    // Malformed punctuation and forbidden Unicode control/format/whitespace characters fail.
+    for (bad, expected) in [
+        ("order.a:b", PromiseStoreError::InvalidSegment),
+        ("order.a:::b", PromiseStoreError::InvalidSegment),
+        ("order.a.b", PromiseStoreError::InvalidPromiseName),
+        ("order.a::", PromiseStoreError::InvalidPromiseName),
+        ("order.::a", PromiseStoreError::InvalidPromiseName),
+    ] {
+        assert_eq!(
+            PromiseName::parse(bad, limits).expect_err("malformed name"),
+            expected,
+            "bad={bad}"
+        );
+    }
+
+    for ch in [
+        '\u{200D}', '\u{202E}', '\u{00AD}', '\u{FEFF}', '\u{0007}', ' ', '\t', '\n', '\u{00A0}',
+    ] {
+        let bad = format!("seg{ch}x");
+        assert_eq!(
+            fx.store
+                .create_promise(sign_root_promise(&fx.requester, &bad, b"x", Some(deadline)))
+                .await
+                .expect_err("forbidden char must fail"),
+            PromiseStoreError::InvalidSegment,
+            "char={ch:?}"
+        );
+    }
+
+    // Exact tight bounds vs +1.
+    let tight = NameLimits::new(32, 8, 3).expect("tight");
+    let exact = PromiseName::parse("aaaaaaaa.bbbbbbbb::cccccc::ddddd", tight).expect("exact 32");
+    assert_eq!(exact.as_str().len(), 32);
+    assert_eq!(exact.task_name().len(), 38);
+    assert_eq!(exact.depth(), 3);
+    assert_eq!(
+        PromiseName::parse("aaaaaaaa.bbbbbbbb::ccccccc::ddddd", tight).expect_err("33 bytes"),
+        PromiseStoreError::NameTooLong
+    );
+    assert_eq!(
+        PromiseName::parse("a.b::c::d::e", tight).expect_err("depth 4"),
+        PromiseStoreError::NestingDepthExceeded
+    );
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_conformance_invariants_trace<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let mut oracle = ConformanceOracle::new();
+    let deadline = fx.now_ms() + 10_000;
+
+    // Step 1: create root task and check WF1-WF6, CS1-CS4, MT1-MT5.
+    let root = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "Oracle-Root",
+            b"root",
+            Some(deadline),
+        ))
+        .await
+        .expect("create root")
+        .into_promise();
+    oracle.record_known(&root);
+    oracle
+        .check_step(fx.store.as_ref(), false, None, None)
+        .await;
+
+    // Step 2: lock root task (strict fence bump MT4).
+    let locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, root.id, 1_000))
+        .await
+        .expect("lock root");
+    let fence1 = locked.task.as_ref().expect("task").fence;
+    oracle
+        .check_step(fx.store.as_ref(), false, None, Some(root.id))
+        .await;
+
+    // Step 3: pure rejection (unauthorized cancel by unrelated actor) must not mutate (MT5).
+    let err = fx
+        .store
+        .cancel(
+            SignedRequest::sign(
+                &fx.unrelated,
+                CancelPromiseRequest {
+                    promise_id: root.id,
+                    fence: None,
+                    result: None,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect_err("unrelated cancel must fail");
+    assert_eq!(err, PromiseStoreError::UnauthorizedCancel);
+    oracle.check_step(fx.store.as_ref(), true, None, None).await;
+
+    // Step 4: create non-detached child task (blocks root: CS1) and detached child promise.
+    let child_t = fx
+        .store
+        .create_task(sign_child_task(
+            &fx.worker_a,
+            "Oracle-Root.Child_1",
+            "oracle-root",
+            root.id,
+            fence1,
+            false,
+            b"c1",
+            deadline,
+        ))
+        .await
+        .expect("create child_t")
+        .into_promise();
+    oracle.record_known(&child_t);
+    oracle
+        .check_step(fx.store.as_ref(), false, None, None)
+        .await;
+
+    let child_det = fx
+        .store
+        .create_promise(sign_child_promise(
+            &fx.worker_a,
+            "Oracle-Root.Detached_1",
+            "oracle-root",
+            root.id,
+            fence1,
+            true,
+            b"det",
+            deadline,
+        ))
+        .await
+        .expect("create child_det")
+        .into_promise();
+    oracle.record_known(&child_det);
+    oracle
+        .check_step(fx.store.as_ref(), false, None, None)
+        .await;
+
+    // Step 5: lock child_t and create grandchild, then cancel child_t (CS4 + CS2 unblock root).
+    let locked_child = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_b, child_t.id, 2_000))
+        .await
+        .expect("lock child_t");
+    let child_fence = locked_child.task.as_ref().expect("task").fence;
+    oracle
+        .check_step(fx.store.as_ref(), false, None, Some(child_t.id))
+        .await;
+
+    let grandchild = fx
+        .store
+        .create_promise(sign_child_promise(
+            &fx.worker_b,
+            "oracle-root.child_1::grand",
+            "oracle-root",
+            child_t.id,
+            child_fence,
+            false,
+            b"g",
+            deadline,
+        ))
+        .await
+        .expect("create grandchild")
+        .into_promise();
+    oracle.record_known(&grandchild);
+    oracle
+        .check_step(fx.store.as_ref(), false, None, None)
+        .await;
+
+    fx.store
+        .cancel(
+            SignedRequest::sign(
+                &fx.requester,
+                CancelPromiseRequest {
+                    promise_id: child_t.id,
+                    fence: None,
+                    result: Some(b"abort".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("cancel child_t");
+    oracle
+        .check_step(fx.store.as_ref(), false, Some(child_t.id), Some(child_t.id))
+        .await;
+
+    // Step 6: settle root task (MT3 terminal permanence) and verify duplicate settle fails (MT5).
+    fx.store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: root.id,
+                    fence: fence1,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Fulfilled,
+                    result: Some(b"complete".to_vec()),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle root");
+    oracle
+        .check_step(fx.store.as_ref(), false, None, None)
+        .await;
+
+    let dup_err = fx
+        .store
+        .cancel(
+            SignedRequest::sign(
+                &fx.requester,
+                CancelPromiseRequest {
+                    promise_id: root.id,
+                    fence: None,
+                    result: None,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect_err("cancel settled root must fail");
+    assert!(matches!(dup_err, PromiseStoreError::AlreadySettled(_)));
+    oracle.check_step(fx.store.as_ref(), true, None, None).await;
+
+    // Step 7: advance past deadline and expire detached child.
+    fx.advance_ms(10_000);
+    fx.store
+        .expire_deadline(child_det.id)
+        .await
+        .expect("expire detached child");
+    oracle
+        .check_step(fx.store.as_ref(), false, None, None)
+        .await;
+
+    fx.cleanup().await;
+}
+
+// =========================================================================
+// Suite Instantiation Macro
+// =========================================================================
+
+macro_rules! define_driver_suite {
+    ($mod_name:ident, $driver:ty) => {
+        mod $mod_name {
+            use super::*;
+
+            #[valtron_test]
+            async fn migrations_idempotency() {
+                spec_migrations_idempotency::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn full_lifecycle_and_wakeups() {
+                spec_full_lifecycle_and_wakeups::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn naming_lineage_and_limits() {
+                spec_naming_lineage_and_limits::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn edge_case_1_exact_boundary_ticks() {
+                spec_edge_case_1_exact_boundary_ticks::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn edge_case_2_blocked_dual_unblock_paths() {
+                spec_edge_case_2_blocked_dual_unblock_paths::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn edge_case_3_stale_worker_fencing_all_mutators() {
+                spec_edge_case_3_stale_worker_fencing_all_mutators::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn edge_case_4_idempotent_replay_after_settlement() {
+                spec_edge_case_4_idempotent_replay_after_settlement::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn edge_case_5_deep_mixed_cancel_cascade() {
+                spec_edge_case_5_deep_mixed_cancel_cascade::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn edge_case_7_unicode_and_naming_boundaries() {
+                spec_edge_case_7_unicode_and_naming_boundaries::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn conformance_invariants_trace() {
+                spec_conformance_invariants_trace::<$driver>().await;
+            }
+        }
+    };
+}
+
+// =========================================================================
+// Driver 1: Turso (in-memory SQLite)
+// =========================================================================
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "turso"))]
+struct TursoPromiseDriver;
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "turso"))]
+impl PromiseStoreDriver for TursoPromiseDriver {
+    type Query = foundation_db::TursoStorage;
+    type Guard = ();
+
+    fn name() -> &'static str {
+        "turso"
+    }
+
+    fn open_unmigrated(
+        ctx: Ctx,
+        verifier: Arc<dyn SignatureVerifier>,
+        config: PromiseConfig,
+    ) -> OpenFuture<Self::Query, Self::Guard> {
+        Box::pin(async move {
+            let query_store = Arc::new(
+                foundation_db::TursoStorage::new(":memory:", ctx.fork())
+                    .await
+                    .expect("open in-memory TursoStorage"),
+            );
+            let store = foundation_db::stores::durable_promises::new_turso_promise_store(
+                query_store,
+                ctx,
+                verifier,
+                config,
+            )
+            .expect("build TursoPromiseStore");
+            Some((store, ()))
+        })
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "turso"))]
+define_driver_suite!(turso_driver_tests, TursoPromiseDriver);
+
+// =========================================================================
+// Driver 2: Rusqlite (in-memory SQLite)
+// =========================================================================
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "rusqlite"))]
+struct RusqlitePromiseDriver;
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "rusqlite"))]
+impl PromiseStoreDriver for RusqlitePromiseDriver {
+    type Query = foundation_db::RusqliteStore;
+    type Guard = ();
+
+    fn name() -> &'static str {
+        "rusqlite"
+    }
+
+    fn open_unmigrated(
+        ctx: Ctx,
+        verifier: Arc<dyn SignatureVerifier>,
+        config: PromiseConfig,
+    ) -> OpenFuture<Self::Query, Self::Guard> {
+        Box::pin(async move {
+            let query_store = Arc::new(
+                foundation_db::RusqliteStore::open(
+                    foundation_db::RusqliteConfig::memory(),
+                    ctx.fork(),
+                )
+                .await
+                .expect("open in-memory RusqliteStore"),
+            );
+            let store = foundation_db::stores::durable_promises::new_rusqlite_promise_store(
+                query_store,
+                ctx,
+                verifier,
+                config,
+            )
+            .expect("build RusqlitePromiseStore");
+            Some((store, ()))
+        })
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "rusqlite"))]
+define_driver_suite!(rusqlite_driver_tests, RusqlitePromiseDriver);
+
+// =========================================================================
+// Driver 3: Libsql (local SQLite temp file)
+// =========================================================================
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "libsql-local"))]
+struct LibsqlPromiseDriver;
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "libsql-local"))]
+impl PromiseStoreDriver for LibsqlPromiseDriver {
+    type Query = foundation_db::LibsqlStore;
+    type Guard = tempfile::TempDir;
+
+    fn name() -> &'static str {
+        "libsql"
+    }
+
+    fn open_unmigrated(
+        ctx: Ctx,
+        verifier: Arc<dyn SignatureVerifier>,
+        config: PromiseConfig,
+    ) -> OpenFuture<Self::Query, Self::Guard> {
+        Box::pin(async move {
+            let temp_dir = tempfile::TempDir::new().expect("create temp dir for LibsqlStore");
+            let db_path = temp_dir.path().join("promises.db");
+            let url = db_path.to_str().expect("UTF-8 temp path");
+            let query_store = Arc::new(
+                foundation_db::LibsqlStore::new_kv(url, None, ctx.fork())
+                    .await
+                    .expect("open local LibsqlStore"),
+            );
+            let store = foundation_db::stores::durable_promises::new_libsql_promise_store(
+                query_store,
+                ctx,
+                verifier,
+                config,
+            )
+            .expect("build LibsqlPromiseStore");
+            Some((store, temp_dir))
+        })
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "libsql-local"))]
+define_driver_suite!(libsql_driver_tests, LibsqlPromiseDriver);
+
+// =========================================================================
+// Driver 4: PostgreSQL (live database via POSTGRES_TEST_URL)
+// =========================================================================
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
+static PG_SCHEMA_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
+struct PostgresPromiseDriver;
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
+impl PromiseStoreDriver for PostgresPromiseDriver {
+    type Query = foundation_db::PostgresStore;
+    type Guard = String;
+
+    fn name() -> &'static str {
+        "postgres"
+    }
+
+    fn open_unmigrated(
+        ctx: Ctx,
+        verifier: Arc<dyn SignatureVerifier>,
+        config: PromiseConfig,
+    ) -> OpenFuture<Self::Query, Self::Guard> {
+        Box::pin(async move {
+            let Ok(url) = std::env::var("POSTGRES_TEST_URL") else {
+                return None;
+            };
+            let seq = PG_SCHEMA_SEQ.fetch_add(1, Ordering::SeqCst);
+            let schema = format!("promise_spec_{}_{}", std::process::id(), seq);
+            let query_store = Arc::new(
+                foundation_db::PostgresStore::connect(&url)
+                    .expect("connect to live PostgreSQL via POSTGRES_TEST_URL"),
+            );
+            query_store
+                .execute_batch(&format!(
+                    "CREATE SCHEMA {schema}; SET search_path TO {schema};"
+                ))
+                .await
+                .expect("create isolated PostgreSQL test schema");
+            let store = foundation_db::stores::durable_promises::new_postgres_promise_store(
+                query_store,
+                ctx,
+                verifier,
+                config,
+            )
+            .expect("build PostgresPromiseStore");
+            Some((store, schema))
+        })
+    }
+
+    fn cleanup(query_store: &Arc<Self::Query>, schema: Self::Guard) -> BoxFuture<'static, ()> {
+        let query_store = Arc::clone(query_store);
+        Box::pin(async move {
+            let _ = query_store
+                .execute_batch(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE;"))
+                .await;
+        })
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
+define_driver_suite!(postgres_driver_tests, PostgresPromiseDriver);
