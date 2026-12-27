@@ -80,6 +80,7 @@ serial_test = { workspace = true }
 # rusty-fork and wait-timeout, which do not build for wasm32; keeping the
 # dependency native means the wasm `--tests` check never sees them.
 proptest = { workspace = true }
+criterion = { workspace = true }
 # The external reference Durable Streams client needs tokio in the cross-run
 # test. No shipped code uses it.
 tokio = { version = "1.53.1", features = ["macros", "rt"] }
@@ -163,8 +164,18 @@ path = "tests/units/promise_lifecycle_units.rs"
 required-features = ["valtron", "test-clock"]
 
 [[test]]
+name = "promise_naming_units"
+path = "tests/units/promise_naming_units.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
 name = "promise_architecture"
 path = "tests/integration/promise_architecture.rs"
+required-features = ["valtron", "test-clock"]
+
+[[bench]]
+name = "durable_promises"
+harness = false
 required-features = ["valtron", "test-clock"]
 
 [build-dependencies]
