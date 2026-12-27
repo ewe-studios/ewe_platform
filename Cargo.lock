@@ -6899,6 +6899,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "concurrent-queue",
+ "criterion 0.5.1",
  "derive_more",
  "ewe_specs",
  "fastrand",
