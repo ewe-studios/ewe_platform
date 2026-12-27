@@ -20,6 +20,13 @@ pub const SYSTEM_NOTIFICATION_TITLE_CLASS: &str = "system-notification-title";
 /// Semantic class placed on the child text node that carries the notification body.
 pub const SYSTEM_NOTIFICATION_BODY_CLASS: &str = "system-notification-body";
 
+/// Semantic class placed on buttons that request operating system notification permission.
+pub const SYSTEM_NOTIFICATION_PERMISSION_BUTTON_CLASS: &str =
+    "system-notification-request-permission";
+
+/// Semantic class placed on buttons that send a live operating system notification.
+pub const SYSTEM_NOTIFICATION_SEND_BUTTON_CLASS: &str = "system-notification-send";
+
 /// Default timeout for waiting on an asynchronous operating system permission callback.
 ///
 /// Thirty seconds gives the user time to respond to a system permission dialog without
@@ -164,9 +171,7 @@ impl RecordingNotificationBackend {
     /// Return how many times `authorization_status` ran.
     #[must_use]
     pub fn status_checks(&self) -> usize {
-        self.state
-            .lock()
-            .map_or(0, |guard| guard.status_checks)
+        self.state.lock().map_or(0, |guard| guard.status_checks)
     }
 
     /// Return how many times `request_authorization` ran.
@@ -296,6 +301,19 @@ impl SystemNotificationController {
             .collect()
     }
 
+    /// Request operating system notification authorization directly and cache the outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the operating system permission prompt fails.
+    pub fn request_permission(
+        &mut self,
+    ) -> Result<NotificationAuthorization, SystemNotificationError> {
+        let status = self.backend.request_authorization()?;
+        self.cached_authorization = Some(status);
+        Ok(status)
+    }
+
     /// Check permission, prompt once if undetermined, and deliver one notification.
     ///
     /// # Errors
@@ -422,7 +440,11 @@ impl SystemNotificationBackend for PlatformNotificationBackend {
         } else {
             let stderr = String::from_utf8_lossy(&output.stderr);
             Err(SystemNotificationError::Delivery {
-                detail: format!("notify-send exited with {}: {}", output.status, stderr.trim()),
+                detail: format!(
+                    "notify-send exited with {}: {}",
+                    output.status,
+                    stderr.trim()
+                ),
             })
         }
     }
@@ -492,10 +514,10 @@ impl SystemNotificationBackend for PlatformNotificationBackend {
 #[cfg(target_os = "macos")]
 mod macos {
     use std::{
-        ffi::{c_char, c_void, CStr, CString},
+        ffi::{CStr, CString, c_char, c_void},
         process::Command,
         ptr,
-        sync::{mpsc, Arc, Mutex},
+        sync::{Arc, Mutex, mpsc},
         time::Duration,
     };
 
@@ -504,9 +526,7 @@ mod macos {
         runtime::{AnyClass, AnyObject, Bool},
     };
 
-    use super::{
-        NotificationAuthorization, SystemNotificationError, SystemNotificationRequest,
-    };
+    use super::{NotificationAuthorization, SystemNotificationError, SystemNotificationRequest};
 
     const BLOCK_HAS_COPY_DISPOSE: i32 = 1 << 25;
     const UN_AUTH_OPTION_BADGE: usize = 1 << 0;
@@ -590,11 +610,7 @@ mod macos {
         }
     }
 
-    unsafe extern "C" fn invoke_grant(
-        block: *mut c_void,
-        granted: Bool,
-        error: *mut AnyObject,
-    ) {
+    unsafe extern "C" fn invoke_grant(block: *mut c_void, granted: Bool, error: *mut AnyObject) {
         // SAFETY: Objective-C passes the block pointer, a BOOL, and an optional NSError.
         let block = unsafe { &*(block.cast::<BlockLiteral<GrantInvoke, GrantSender>>()) };
         let outcome = if !error.is_null() {
@@ -653,7 +669,11 @@ mod macos {
             return None;
         }
         // SAFETY: ptr is a valid NUL-terminated C string returned by NSString.
-        Some(unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned())
+        Some(
+            unsafe { CStr::from_ptr(ptr) }
+                .to_string_lossy()
+                .into_owned(),
+        )
     }
 
     fn ns_error_description(error: *mut AnyObject) -> String {

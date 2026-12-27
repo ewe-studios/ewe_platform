@@ -56,6 +56,13 @@ impl Labels {
                 lines,
             });
         }
+        #[cfg_attr(
+            not(feature = "desktop-headless-tests"),
+            expect(
+                clippy::unnecessary_lazy_evaluations,
+                reason = "Headless tests allocate plot name and clone painted_plots inside closure"
+            )
+        )]
         (!items.is_empty()).then(|| Self {
             items,
             #[cfg(feature = "desktop-headless-tests")]
@@ -150,6 +157,7 @@ impl Labels {
                     line.paint(origin, line.font_size, TextAlign::Left, None, window, cx)
                 {
                     tracing::warn!(stage=%item.id,%error,"Cannot paint flow label");
+                    #[cfg(feature = "desktop-headless-tests")]
                     continue;
                 }
                 #[cfg(feature = "desktop-headless-tests")]

@@ -302,6 +302,7 @@ Use the [mapping check](checks/story-coverage/check.md) to compare the source na
 | Gallery | `NumberInput` | [NumberInput](stories/31-number-input/STORY.md) |
 | Gallery | `OtpInput` | [OtpInput](stories/32-otp-input/STORY.md) |
 | Gallery | `Pagination` | [Pagination](stories/14-pagination/STORY.md) |
+| Gallery | `Picker` | Native picker and system interactions |
 | Gallery | `Popover` | [Popover](stories/85-popover/STORY.md) |
 | Gallery | `Progress` | [Progress](stories/86-progress/STORY.md) |
 | Gallery | `Questionnaire` | [Questionnaire](stories/36-questionnaire/STORY.md) |

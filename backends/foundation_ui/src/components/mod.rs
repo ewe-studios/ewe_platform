@@ -74,7 +74,8 @@ pub use slider::{RangeSlider, Slider};
 
 pub mod pickers;
 pub use pickers::{
-    ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, DropdownMode, PickerPresentation,
+    ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, DropdownMode, NativePicker,
+    NativePickerKind, PickerPresentation,
 };
 
 mod speech;

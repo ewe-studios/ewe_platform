@@ -48830,5 +48830,165 @@
       "3",
       "3"
     ]
+  },
+  "kit-picker-page": {
+    "width": [
+      "100%",
+      "100%"
+    ],
+    "padding": [
+      "4",
+      "4"
+    ]
+  },
+  "kit-picker-preview": {
+    "padding": [
+      "8",
+      "8"
+    ]
+  },
+  "kit-picker-card": {
+    "width": [
+      "100%",
+      "100%"
+    ],
+    "padding": [
+      "16",
+      "16"
+    ],
+    "border-width": [
+      "1",
+      "1"
+    ],
+    "border-color": [
+      "#e5e5e5",
+      "#2e2e32"
+    ],
+    "border-radius": [
+      "10",
+      "10"
+    ],
+    "background": [
+      "#ffffff",
+      "#18181b"
+    ]
+  },
+  "kit-picker-card-title": {
+    "font-size": [
+      "14",
+      "14"
+    ],
+    "font-weight": [
+      "600",
+      "600"
+    ],
+    "color": [
+      "#171717",
+      "#fafafa"
+    ]
+  },
+  "kit-picker-card-desc": {
+    "font-size": [
+      "12",
+      "12"
+    ],
+    "color": [
+      "#52525b",
+      "#a1a1aa"
+    ]
+  },
+  "kit-picker-trigger": {
+    "padding-x": [
+      "12",
+      "12"
+    ],
+    "padding-y": [
+      "6",
+      "6"
+    ],
+    "border-width": [
+      "1",
+      "1"
+    ],
+    "border-color": [
+      "#d4d4d8",
+      "#3f3f46"
+    ],
+    "border-radius": [
+      "6",
+      "6"
+    ],
+    "background": [
+      "#f4f4f5",
+      "#27272a"
+    ],
+    "color": [
+      "#18181b",
+      "#fafafa"
+    ],
+    "font-size": [
+      "13",
+      "13"
+    ]
+  },
+  "kit-picker-value": {
+    "font-size": [
+      "12",
+      "12"
+    ],
+    "color": [
+      "#3f3f46",
+      "#d4d4d8"
+    ]
+  },
+  "kit-picker-font-sample": {
+    "font-size": [
+      "14",
+      "14"
+    ],
+    "font-weight": [
+      "500",
+      "500"
+    ],
+    "color": [
+      "#171717",
+      "#fafafa"
+    ]
+  },
+  "kit-picker-swatch": {
+    "width": [
+      "24",
+      "24"
+    ],
+    "height": [
+      "24",
+      "24"
+    ],
+    "border-width": [
+      "1",
+      "1"
+    ],
+    "border-color": [
+      "#d4d4d8",
+      "#3f3f46"
+    ],
+    "border-radius": [
+      "6",
+      "6"
+    ]
+  },
+  "kit-picker-image-preview": {
+    "width": [
+      "120",
+      "120"
+    ],
+    "height": [
+      "80",
+      "80"
+    ],
+    "border-radius": [
+      "6",
+      "6"
+    ]
   }
 }

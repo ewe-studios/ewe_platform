@@ -1,5 +1,14 @@
 # Findings
 
+## Desktop GPUI Phase Closeout on 27 December 2026 (22:34 +01:00)
+
+- **Build-time theme compilation (`CompiledNativeTheme`)**: Compiling theme rules in `foundation_theme_build` with `CalcOp` and `ThemeEvalContext` achieves `4.8` nanosecond (`ns`) lookups verified by Criterion benchmarks.
+- **Profile optimization and parallel Continuous Integration (`CI`)**: Applying `uat` optimization across six crates cuts test runtime by `50%` to `62%`. Splitting `desktop-headless-linux` and `desktop-linux` (`x11` and `wayland`) keeps `CI` runs parallel.
+- **Idle Central Processing Unit (`CPU`) vs Resident Set Size (`RSS`) (`#2971`)**: Gating idle redraw work drops desktop idle `CPU` from `99%` to `0.14%`. Gallery virtualization remains separate to lower `RSS` memory use.
+- **Permanent control-alignment guards**: Fixing layout alignment in `button.rs` and `text_input.rs` and locking four regression tests in `desktop_control_alignment_tests` prevents drift across galleries.
+- **Native macOS integrations and owner exceptions**: True macOS `NSMenu` (`NativeMenu`), macOS overlay `Scrollbar`, `NativePicker`, System Notifications (`Picker`), and `60` Frames Per Second (`FPS`) `Speech` waveforms require platform-native host hooks. `Avatar` and `Badge` portrait rendering uses an owner-approved exception.
+- **Cross-platform handoff**: With Desktop GPUI complete, the next phase targets Web (WebAssembly (`WASM`) and browser), iOS (`mobile/ios`), and Android (`mobile/android`) through Wave `P0`, Wave `P1`, and Wave `P2`.
+
 ## Wave 10 Native Renderer Fixes and Golden Audit on 26 December 2026 (06:40 +01:00)
 
 - **OpenType `tabular-nums` (`tnum`) via GPUI `FontFeatures` (`style.rs`)**: Passing `FontFeatureTag::expect_valid(*b"tnum")` with value `1` aligns fixed-width numerals across `38-date-picker` (`0.994` Structural Similarity Index Measure (`SSIM`), `1.0%` Pixel Difference Percentage (`DiffPct`)) and `37-calendar` (`2.9%` Light, `3.0%` Dark).

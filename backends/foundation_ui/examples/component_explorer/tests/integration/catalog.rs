@@ -51,7 +51,10 @@ async fn ios_catalog_keeps_one_lazy_viewport_during_search() {
     input.node_id = u32::try_from(search["id"].as_u64().unwrap()).unwrap();
     input.event_name = "change".into();
     for (query, expected) in [
-        ("Avatar", &[String::from("Avatar"), String::from("Empty")][..]),
+        (
+            "Avatar",
+            &[String::from("Avatar"), String::from("Empty")][..],
+        ),
         ("", &all_cards),
     ] {
         input.value = query.into();
@@ -144,7 +147,7 @@ fn explorer_reference_keys_follow_the_approved_order() {
         .filter(|line| !line.starts_with('#'))
         .flat_map(|line| line.split(", "))
         .collect::<Vec<_>>();
-    assert_eq!(expected.len(), 84);
+    assert_eq!(expected.len(), 85);
     assert_eq!(
         expected.iter().copied().collect::<BTreeSet<_>>().len(),
         expected.len(),
@@ -232,7 +235,7 @@ fn assert_gallery_registration(source_map: &str, cards: &[String]) {
         missing.is_empty() && unassigned.is_empty(),
         "Missing Explorer cards {missing:?}. Explorer cards without Gallery assignments {unassigned:?}."
     );
-    assert_eq!(assigned.len(), 83);
+    assert_eq!(assigned.len(), 84);
 }
 
 #[valtron_test]
@@ -282,6 +285,7 @@ async fn settings_and_forms_cards_open_exact_details_and_keep_the_filter() {
                 "InputGroup",
                 "NumberInput",
                 "OtpInput",
+                "Picker",
                 "Questionnaire",
                 "Rating",
                 "Speech",
@@ -294,9 +298,11 @@ async fn settings_and_forms_cards_open_exact_details_and_keep_the_filter() {
         tap(&core, &mut store, "gallery-category").await;
         tap(&core, &mut store, &format!("category-{category}")).await;
         for key in expected {
-            assert!(active_component_cards(&store)
-                .iter()
-                .any(|active| active == key));
+            assert!(
+                active_component_cards(&store)
+                    .iter()
+                    .any(|active| active == key)
+            );
             assert_eq!(
                 named(&store, &format!("gallery-preview-{key}"))["kind"],
                 "STACK"

@@ -1,5 +1,15 @@
 # Progress
 
+## Desktop GPUI Phase Closeout on 27 December 2026 (22:34 +01:00)
+
+The Desktop GPUI phase is DONE on Pull Request (`PR`) `#3041`.
+
+- **Build-time theme compiler and Continuous Integration (`CI`) speedups**: `foundation_theme_build` compiles `CompiledNativeTheme` with `CalcOp` and `ThemeEvalContext` for `4.8` nanosecond (`ns`) lookups. Criterion benchmarks verify lookup latency. Six-crate `uat` profile optimization reduces test runtime by `50%` to `62%`. Parallel `CI` splits desktop jobs into `desktop-headless-linux` and `desktop-linux` (`x11` and `wayland`).
+- **Idle Central Processing Unit (`CPU`) reduction (`#2971`)**: Idle `CPU` use drops from `99%` to `0.14%`. This result meets the `#2971` `CPU` goal. Gallery virtualization for Resident Set Size (`RSS`) memory reduction remains tracked.
+- **Systemic control alignment fixes**: `button.rs` and `text_input.rs` fix systemic desktop control alignment. Four permanent regression tests in `desktop_control_alignment_tests` guard this behavior.
+- **Full desktop component parity**: Parity fixes cover `Scrollbar` (macOS overlay), `DescriptionList`, `Dialog` (all popups), `Editor`, `Diff`, `EditorDiff`, `Empty` (`ewe_platform` links), and `Form`. Fixes also cover `GridLayout`, `GroupBox`, `InputGroup`, `NativeMenu` (true macOS `NSMenu`), and `Select` (`Menu width` and `Variable item height`). Further fixes cover `Shell` (with native motion), `Shimmer` (12-layer `ShimmerGlyphs` and `ClassicGradient`), `Sidebar`, `Settings`, `RevealTabFocus`, and `Speech` (Dark mode and `60` Frames Per Second (`FPS`) waveforms). Fixes conclude with `Tag` (with left-menu), `Stepper`, `Avatar` and `Badge` portraits (owner-approved exception), and the `NativePicker` and System Notifications showcase (`Picker`).
+- **Next phase**: Start Web (WebAssembly (`WASM`) and browser), iOS (`mobile/ios`), and Android (`mobile/android`) across Wave `P0`, Wave `P1`, and Wave `P2`.
+
 ## Wave 10 Native Renderer Fixes and Golden Audit on 26 December 2026 (06:40 +01:00)
 
 This verified batch completes Wave 10 native desktop renderer fixes (`W10-A`), Component Explorer (`Explorer`) updates, and `golden-audit-wave10.md` on Pull Request (`PR`) `#3041`.

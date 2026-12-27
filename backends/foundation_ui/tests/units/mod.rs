@@ -28,6 +28,8 @@ mod input;
 #[cfg(feature = "components")]
 mod menus;
 #[cfg(feature = "components")]
+mod native_picker;
+#[cfg(feature = "components")]
 mod navigation_c2;
 #[cfg(feature = "components")]
 mod overlays;

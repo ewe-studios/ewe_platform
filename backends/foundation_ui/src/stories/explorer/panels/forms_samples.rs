@@ -7,6 +7,7 @@ mod form_gallery;
 mod input_group_gallery;
 mod numbers;
 mod otp_input_gallery;
+mod picker_gallery;
 mod questionnaire_gallery;
 mod speech_gallery;
 mod stars;
@@ -58,6 +59,7 @@ pub(super) struct State {
     input_group: input_group_gallery::Gallery,
     number: numbers::Numbers,
     otp_input: otp_input_gallery::Gallery,
+    picker_gallery: picker_gallery::Gallery,
     questionnaire_gallery: Option<questionnaire_gallery::Gallery>,
     rating: stars::Stars,
     speech_gallery: speech_gallery::Gallery,
@@ -286,6 +288,7 @@ impl Family for Commands {
             ("InputGroup", "reset") => state.input_group.reset(),
             ("NumberInput", "reset") => state.number = State::default().number,
             ("OtpInput", "reset") => state.otp_input.reset(),
+            ("Picker", "reset") => state.picker_gallery.reset(),
             ("Questionnaire", "reset") => state.questionnaire_gallery = None,
             ("Rating", "reset") => state.rating = State::default().rating,
             ("Stepper", "reset") => state.stepper = StepperSample::default(),
@@ -675,6 +678,7 @@ fn render<const SERVER: bool>(
         "InputGroup" => return state.input_group.render::<SERVER>(site),
         "NumberInput" => entry_control::<SERVER>(state, ctx, site, key, &action),
         "OtpInput" => return state.otp_input.render::<SERVER>(site),
+        "Picker" => state.picker_gallery.render::<SERVER>(site),
         "Questionnaire" => {
             if let Some(gallery) = state.questionnaire_gallery.as_ref() {
                 gallery.render::<SERVER>(site)
@@ -701,6 +705,7 @@ fn render<const SERVER: bool>(
             "Calendar"
                 | "DatePicker"
                 | "NumberInput"
+                | "Picker"
                 | "Rating"
                 | "Questionnaire"
                 | "Speech"
@@ -816,6 +821,7 @@ fn locate<T>(
                 {
                     Some("questionnaire")
                 }
+                "Picker" if picker_gallery::Gallery::owns(site, document, event) => Some("picker"),
                 "Speech" if speech_gallery::Gallery::owns(site, document, event) => Some("speech"),
                 "TimeField" if time_field_gallery::Gallery::owns(site, document, event) => {
                     Some("time-field")
@@ -981,6 +987,17 @@ fn description_otp(ctx: &Ctx) -> Cow<'static, str> {
     )
 }
 
+fn title_picker(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(ctx, "Picker")
+}
+
+fn description_picker(ctx: &Ctx) -> Cow<'static, str> {
+    foundation_i18n::text!(
+        ctx,
+        "Native operating system file, folder, save, image, color, font, menu, and notification controls."
+    )
+}
+
 fn title_questionnaire(ctx: &Ctx) -> Cow<'static, str> {
     foundation_i18n::text!(ctx, "Questionnaire")
 }
@@ -1097,6 +1114,14 @@ pub(super) const PANELS: &[Panel] = &[
         [render::<false>, render::<true>],
     ),
     Panel::new(
+        "Picker",
+        title_picker,
+        description_picker,
+        "",
+        Category::Forms,
+        [render::<false>, render::<true>],
+    ),
+    Panel::new(
         "Questionnaire",
         title_questionnaire,
         description_questionnaire,
@@ -1181,6 +1206,9 @@ fn change_form<const SERVER: bool, T>(
                     &event.event_name,
                     value,
                 );
+            }
+            "Picker" => {
+                return picker_gallery::interact::<SERVER, _>(ctx, document, site, event);
             }
             "Questionnaire" => {
                 return questionnaire_gallery::interact::<SERVER, _>(ctx, document, site, event);

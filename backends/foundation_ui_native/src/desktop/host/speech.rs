@@ -12,7 +12,7 @@ use foundation_theme::compiled::KnownProp;
 use foundation_ui_wire::drawing::{Drawing, DrawingCommand};
 use gpui::{
     AnyElement, App, Bounds, ContentMask, Context, Div, Hsla, IntoElement, ParentElement, Path,
-    PathBuilder, Pixels, Point, Rgba, Stateful, Styled, Window, canvas, linear_color_stop,
+    PathBuilder, Pixels, Point, Stateful, Styled, Window, canvas, linear_color_stop,
     linear_gradient, point, px, size,
 };
 
@@ -497,7 +497,7 @@ fn record_animated_flag(
     reason = "Normalized RGBA channels in 0.0..=1.0 fit in u8"
 )]
 fn hsla_to_u32(color: Hsla) -> u32 {
-    let rgba = Rgba::from(color);
+    let rgba = gpui::Rgba::from(color);
     let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u32;
     (byte(rgba.r) << 24) | (byte(rgba.g) << 16) | (byte(rgba.b) << 8) | byte(rgba.a)
 }

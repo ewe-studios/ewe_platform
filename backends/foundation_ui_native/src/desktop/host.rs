@@ -1208,6 +1208,228 @@ impl Surface {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.try_intercept_native_picker(&reference, &event, window, cx) {
+            return;
+        }
+        if self.try_intercept_system_notification_button(&reference, &event, window, cx) {
+            return;
+        }
+        self.activate_direct(reference, event, window, cx);
+    }
+
+    fn try_intercept_native_picker(
+        &mut self,
+        reference: &str,
+        event: &EventInput,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if event.event_name != "tap" || self.pending || !self.is_mounted() {
+            return false;
+        }
+        let Some(node) = find_node_id(self.view.root(), event.node_id) else {
+            return false;
+        };
+        let anchor = node.name().unwrap_or("native-picker").to_owned();
+        let raw_value = node
+            .value()
+            .filter(|val| !val.is_empty() && *val != anchor.as_str());
+        let (tx, rx) = futures_channel::oneshot::channel::<Option<String>>();
+
+        let claimed =
+            if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_OPEN_FILE_CLASS) {
+                self.native_picker_backend.present_open_file(
+                    &anchor,
+                    &[],
+                    Box::new(move |selection| {
+                        let _ = tx.send(selection);
+                    }),
+                )
+            } else if super::keyboard::has_class(
+                node,
+                native_picker::NATIVE_PICKER_OPEN_FILES_CLASS,
+            ) {
+                self.native_picker_backend.present_open_files(
+                    &anchor,
+                    &[],
+                    Box::new(move |paths| {
+                        let joined = (!paths.is_empty()).then(|| paths.join("\n"));
+                        let _ = tx.send(joined);
+                    }),
+                )
+            } else if super::keyboard::has_class(
+                node,
+                native_picker::NATIVE_PICKER_OPEN_FOLDER_CLASS,
+            ) {
+                self.native_picker_backend.present_open_folder(
+                    &anchor,
+                    Box::new(move |selection| {
+                        let _ = tx.send(selection);
+                    }),
+                )
+            } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_SAVE_FILE_CLASS)
+            {
+                self.native_picker_backend.present_save_file(
+                    &anchor,
+                    raw_value,
+                    Box::new(move |selection| {
+                        let _ = tx.send(selection);
+                    }),
+                )
+            } else if super::keyboard::has_class(
+                node,
+                native_picker::NATIVE_PICKER_OPEN_IMAGE_CLASS,
+            ) {
+                self.native_picker_backend.present_open_image(
+                    &anchor,
+                    Box::new(move |selection| {
+                        let _ = tx.send(selection);
+                    }),
+                )
+            } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_COLOR_CLASS) {
+                self.native_picker_backend.present_color_panel(
+                    &anchor,
+                    raw_value,
+                    Box::new(move |selection| {
+                        let _ = tx.send(selection);
+                    }),
+                )
+            } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_FONT_CLASS) {
+                self.native_picker_backend.present_font_panel(
+                    &anchor,
+                    raw_value,
+                    Box::new(move |selection| {
+                        let _ = tx.send(selection);
+                    }),
+                )
+            } else {
+                return false;
+            };
+
+        if !claimed {
+            tracing::debug!(
+                anchor = %anchor,
+                "Native picker backend declined dialog trigger; falling back to default action"
+            );
+            return false;
+        }
+
+        let reference_owned = reference.to_owned();
+        let base_event = event.clone();
+        tracing::debug!(
+            anchor = %anchor,
+            "Native picker backend claimed dialog trigger"
+        );
+        cx.spawn_in(window, async move |surface, cx| {
+            let Ok(Some(selected)) = rx.await else {
+                tracing::debug!(anchor = %anchor, "Native picker dialog dismissed without selection");
+                return;
+            };
+            let _closed_surface = surface.update_in(cx, |surface, window, cx| {
+                if !surface.is_mounted() {
+                    return;
+                }
+                let mut delivered = base_event;
+                delivered.value = selected;
+                surface.activate_direct(reference_owned, delivered, window, cx);
+            });
+        })
+        .detach();
+        true
+    }
+
+    fn try_intercept_system_notification_button(
+        &mut self,
+        reference: &str,
+        event: &EventInput,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if event.event_name != "tap" || self.pending || !self.is_mounted() {
+            return false;
+        }
+        let Some(node) = find_node_id(self.view.root(), event.node_id) else {
+            return false;
+        };
+        let is_permission = super::keyboard::has_class(
+            node,
+            system_notifications::SYSTEM_NOTIFICATION_PERMISSION_BUTTON_CLASS,
+        );
+        let is_send = super::keyboard::has_class(
+            node,
+            system_notifications::SYSTEM_NOTIFICATION_SEND_BUTTON_CLASS,
+        );
+        if !is_permission && !is_send {
+            return false;
+        }
+        let controller = Arc::clone(&self.system_notifications);
+        let reference_owned = reference.to_owned();
+        let base_event = event.clone();
+        let node_name = node.name().unwrap_or("system-notification").to_owned();
+        let raw_payload = node.value().unwrap_or_default().to_owned();
+
+        cx.spawn_in(window, async move |surface, cx| {
+            let result_value = cx
+                .background_executor()
+                .spawn(async move {
+                    let Ok(mut guard) = controller.lock() else {
+                        return "error:Notification controller lock failed".to_owned();
+                    };
+                    if is_permission {
+                        match guard.request_permission() {
+                            Ok(system_notifications::NotificationAuthorization::Authorized) => {
+                                "permission:authorized".to_owned()
+                            }
+                            Ok(system_notifications::NotificationAuthorization::Denied) => {
+                                "permission:denied".to_owned()
+                            }
+                            Ok(system_notifications::NotificationAuthorization::NotDetermined) => {
+                                "permission:not-determined".to_owned()
+                            }
+                            Err(error) => format!("permission:error:{error}"),
+                        }
+                    } else {
+                        let (title, body) = raw_payload.split_once('|').map_or(
+                            ("Foundation UI", "Live native system notification."),
+                            |(t, b)| (t, b),
+                        );
+                        let request = system_notifications::SystemNotificationRequest {
+                            id: format!("{node_name}-live"),
+                            title: title.to_owned(),
+                            body: body.to_owned(),
+                        };
+                        match guard.dispatch(&request) {
+                            Ok(system_notifications::NotificationDeliveryOutcome::Delivered) => {
+                                "delivery:delivered".to_owned()
+                            }
+                            Ok(system_notifications::NotificationDeliveryOutcome::Denied) => {
+                                "delivery:denied".to_owned()
+                            }
+                            Err(error) => format!("delivery:error:{error}"),
+                        }
+                    }
+                })
+                .await;
+            let _closed_surface = surface.update_in(cx, |surface, window, cx| {
+                if !surface.is_mounted() {
+                    return;
+                }
+                let mut delivered = base_event;
+                delivered.value = result_value;
+                surface.activate_direct(reference_owned, delivered, window, cx);
+            });
+        })
+        .detach();
+        true
+    }
+
+    fn activate_direct(
+        &mut self,
+        reference: String,
+        event: EventInput,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.reload_requested(&event, cx) {
             return;
         }
@@ -1429,6 +1651,13 @@ impl Surface {
         .then_some(id)
     }
 
+    #[cfg_attr(
+        not(feature = "desktop-headless-tests"),
+        expect(
+            clippy::unused_self,
+            reason = "Headless tests read self.forced_dark before querying window appearance"
+        )
+    )]
     fn base_dark(&self, window: &Window) -> bool {
         #[cfg(feature = "desktop-headless-tests")]
         if let Some(dark) = self.forced_dark {

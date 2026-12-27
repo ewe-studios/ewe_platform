@@ -88,6 +88,13 @@ impl Feedback {
             .map_or_else(|| node.image_source(), |mark| Some(mark.source.as_str()))
     }
 
+    #[cfg_attr(
+        not(feature = "desktop-headless-tests"),
+        expect(
+            clippy::needless_bool,
+            reason = "Headless tests increment request counter before returning true"
+        )
+    )]
     pub(super) fn allow(&mut self, action: Option<&CopyAction>, cx: &App) -> bool {
         let Some(action) = action else {
             return true;

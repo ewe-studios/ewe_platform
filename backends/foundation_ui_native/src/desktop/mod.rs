@@ -49,7 +49,10 @@ pub use host::{VisualAppearance, VisualDesktop, VisualDesktopOptions};
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use native_picker::{
-    FallbackNativePickerBackend, NATIVE_DROPDOWN_CLASS, NATIVE_PICKER_CLASS, NativeMenuRequest,
+    FallbackNativePickerBackend, IMAGE_FILE_EXTENSIONS, NATIVE_DROPDOWN_CLASS, NATIVE_PICKER_CLASS,
+    NATIVE_PICKER_COLOR_CLASS, NATIVE_PICKER_FONT_CLASS, NATIVE_PICKER_OPEN_FILE_CLASS,
+    NATIVE_PICKER_OPEN_FILES_CLASS, NATIVE_PICKER_OPEN_FOLDER_CLASS,
+    NATIVE_PICKER_OPEN_IMAGE_CLASS, NATIVE_PICKER_SAVE_FILE_CLASS, NativeMenuRequest,
     NativePickerBackend, NativePickerOutcome,
 };
 
@@ -63,9 +66,10 @@ pub use stream::DesktopStreams;
 pub use system_notifications::{
     NotificationAuthorization, NotificationDeliveryOutcome, PlatformNotificationBackend,
     RecordingNotificationBackend, SYSTEM_NOTIFICATION_BODY_CLASS,
-    SYSTEM_NOTIFICATION_REQUEST_CLASS, SYSTEM_NOTIFICATION_TITLE_CLASS, SystemNotificationBackend,
-    SystemNotificationConfig, SystemNotificationController, SystemNotificationError,
-    SystemNotificationRequest,
+    SYSTEM_NOTIFICATION_PERMISSION_BUTTON_CLASS, SYSTEM_NOTIFICATION_REQUEST_CLASS,
+    SYSTEM_NOTIFICATION_SEND_BUTTON_CLASS, SYSTEM_NOTIFICATION_TITLE_CLASS,
+    SystemNotificationBackend, SystemNotificationConfig, SystemNotificationController,
+    SystemNotificationError, SystemNotificationRequest,
 };
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
