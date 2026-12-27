@@ -671,8 +671,8 @@ impl Combobox {
             "dismiss" => state.close(),
             "confirm" if rows.is_empty() => return true,
             "query-clear" => state.clear_query(),
-            "up" => state.move_up(rows.len()),
-            "down" => state.move_down(rows.len()),
+            "up" => self.move_cursor(state, &rows, false),
+            "down" => self.move_cursor(state, &rows, true),
             _ => {
                 let index = if action == "confirm" {
                     Some(state.cursor)
@@ -686,6 +686,25 @@ impl Combobox {
             }
         }
         true
+    }
+
+    fn move_cursor(&self, state: &mut ComboboxState, rows: &[usize], forward: bool) {
+        let len = rows.len();
+        if len == 0 {
+            return;
+        }
+        let start = state.cursor.min(len - 1);
+        for step in 1..=len {
+            let candidate = if forward {
+                (start + step) % len
+            } else {
+                (start + len - step) % len
+            };
+            if !self.is_option_disabled(state, rows[candidate]) {
+                state.cursor = candidate;
+                return;
+            }
+        }
     }
 
     /// Render the combobox root, trigger button, and open popup list.
@@ -767,7 +786,9 @@ impl Combobox {
         let base = self.name.as_ref();
         let empty = labels.is_empty();
         match &self.trigger_mode {
-            ComboboxTriggerMode::Count { noun } => self.render_trigger_count(labels.len(), noun),
+            ComboboxTriggerMode::Count { noun } if !empty => {
+                self.render_trigger_count(labels.len(), noun)
+            }
             ComboboxTriggerMode::Overflow { max_visible } if !empty => {
                 self.render_trigger_overflow(labels, *max_visible)
             }
@@ -816,11 +837,12 @@ impl Combobox {
 
     fn render_trigger_count(&self, count: usize, noun: &HtmlText) -> Vec<Html> {
         let base = self.name.as_ref();
-        let num = named_text(
-            format!("{base}-number"),
-            count.to_string(),
-            "kit-combo-number",
-        );
+        let count_text = if count > 99 {
+            "99+".to_owned()
+        } else {
+            count.to_string()
+        };
+        let num = named_text(format!("{base}-number"), count_text, "kit-combo-number");
         let mut circle = Html::view_element(
             "Stack",
             vec![
@@ -868,26 +890,31 @@ impl Combobox {
             self.icons.clear.clone(),
             12,
         );
-        let mut items = vec![
-            named_text(
-                format!("{base}-label"),
-                labels[0].to_owned(),
-                "kit-combo-chip",
-            ),
-            picker_button(
-                close_id,
-                self.remove_selection_label.clone(),
-                self.action.clone(),
-                "kit-combo-small-action center-face",
-                self.attach_state,
-            )
-            .render_with_content(close_icon, self.enabled),
-        ];
+        let chip = horizontal_row(
+            vec![
+                named_text(
+                    format!("{base}-label"),
+                    labels[0].to_owned(),
+                    "kit-combo-label",
+                ),
+                picker_button(
+                    close_id,
+                    self.remove_selection_label.clone(),
+                    self.action.clone(),
+                    "kit-combo-small-action center-face",
+                    self.attach_state,
+                )
+                .render_with_content(close_icon, self.enabled),
+            ],
+            "kit-combo-chip",
+            "4",
+        );
+        let mut items = vec![chip];
         if labels.len() > 1 {
             items.push(named_text(
                 format!("{base}-more"),
                 format!("+{}", labels.len() - 1),
-                "kit-combo-chip",
+                "kit-combo-muted",
             ));
         }
         items
@@ -977,7 +1004,7 @@ impl Combobox {
         popup.open();
         with_class(
             popup.render(content).expect("Open combobox popup"),
-            "kit-combo-popup popup-dropdown dismiss-on-trigger",
+            "kit-combo-popup popup-p-0 popup-dropdown dismiss-on-trigger",
         )
     }
 

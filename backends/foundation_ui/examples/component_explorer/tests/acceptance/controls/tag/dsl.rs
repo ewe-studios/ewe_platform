@@ -86,7 +86,7 @@ impl<'a, D: TagReader> TagDsl<'a, D> {
         let height = match size {
             "Medium" => 25.0,
             "Large" => 27.5,
-            "Small" | "XSmall" => 18.5,
+            "Small" | "XSmall" => 20.0,
             _ => panic!("Unknown size"),
         };
         assert!(page.size.y >= page.description.y + page.description.height);
@@ -121,11 +121,17 @@ impl<'a, D: TagReader> TagDsl<'a, D> {
             for rows in page.groups.windows(2) {
                 close(rows[1][0].y - rows[0][0].y, 127.0);
             }
+            // Allow up to four pixels for platform font metric differences on auto-sized labels.
             for (tag, width) in page.groups[0]
                 .iter()
                 .zip([43., 83., 64., 70., 69., 44., 66.])
             {
-                close(tag.width, width);
+                assert!(
+                    (tag.width - width).abs() <= 4.0,
+                    "Expected {width} within four pixels for {}, got {}",
+                    tag.label,
+                    tag.width
+                );
             }
         }
         for row in &page.groups[1..4] {

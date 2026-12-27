@@ -1606,7 +1606,7 @@ impl OtpInput {
             false,
         );
         if self.enabled {
-            let mut input_classes = String::from("kit-otp-hidden-input");
+            let mut input_classes = String::from("otp-hidden-input kit-otp-hidden-input");
             if focus_input {
                 input_classes.push(' ');
                 input_classes.push_str(FOCUS_ON_UPDATE_CLASS);

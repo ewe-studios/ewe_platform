@@ -1421,7 +1421,7 @@ impl Surface {
         (node.is_text_field()
             && node.is_enabled()
             && node.otp_length().is_none()
-            && !super::keyboard::has_class(node, "kit-otp-hidden-input"))
+            && !super::keyboard::has_class(node, "otp-hidden-input"))
         .then_some(id)
     }
 
@@ -2129,7 +2129,7 @@ impl Surface {
                 if id != old_id || replaces_surface {
                     let draft = self.inputs.remove(&old_id);
                     self.inputs.remove(&id);
-                    if !super::keyboard::has_class(node, "kit-otp-hidden-input")
+                    if !super::keyboard::has_class(node, "otp-hidden-input")
                         && self.submitted_input != Some(old_id)
                         && old_value.as_deref() == node.value()
                     {
@@ -3211,9 +3211,7 @@ fn popup_placement<'a>(
         overlay.p_3().overflow_hidden()
     } else if super::keyboard::has_class(popup, "picker-popover") {
         overlay.p_3()
-    } else if super::keyboard::has_class(popup, "kit-combo-popup")
-        || super::keyboard::has_class(popup, "popup-p-0")
-    {
+    } else if super::keyboard::has_class(popup, "popup-p-0") {
         overlay.p_0()
     } else if super::keyboard::has_class(popup, "popup-dropdown") {
         overlay.p_1()

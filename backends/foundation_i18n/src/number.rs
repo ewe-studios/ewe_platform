@@ -142,7 +142,11 @@ impl NumberFormat {
     /// Formats a whole number with the primary grouping separator and locale digits.
     #[must_use]
     pub fn format_u64(self, value: u64) -> String {
-        format_digits(value, self.zero_digit, self.grouping_separators.first().copied())
+        format_digits(
+            value,
+            self.zero_digit,
+            self.grouping_separators.first().copied(),
+        )
     }
 
     /// Formats a whole number with locale digits and no grouping separators.
@@ -170,8 +174,7 @@ impl NumberFormat {
 }
 
 fn locale_digit(zero_digit: char, digit: u8) -> char {
-    char::from_u32(u32::from(zero_digit) + u32::from(digit))
-        .unwrap_or(char::from(b'0' + digit))
+    char::from_u32(u32::from(zero_digit) + u32::from(digit)).unwrap_or(char::from(b'0' + digit))
 }
 
 fn format_digits(mut value: u64, zero_digit: char, separator: Option<char>) -> String {

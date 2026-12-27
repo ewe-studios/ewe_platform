@@ -289,7 +289,12 @@ impl<T> PresenceEntry<T> {
         (self.from + (self.target - self.from) * eased, false)
     }
 
-    fn update(&mut self, present: bool, now: Instant, reduce_motion: bool) -> (PresenceSample, bool) {
+    fn update(
+        &mut self,
+        present: bool,
+        now: Instant,
+        reduce_motion: bool,
+    ) -> (PresenceSample, bool) {
         let target = if present { 1.0 } else { 0.0 };
         let instant = reduce_motion
             || (present && self.enter_duration.is_zero())
@@ -370,7 +375,7 @@ struct MotionState {
 impl Default for MotionState {
     fn default() -> Self {
         Self {
-            now: MonotonicClock::new().now(),
+            now: MonotonicClock::default().now(),
             reduce_motion: false,
             needs_frame: false,
             has_rendered_frame: false,
@@ -584,7 +589,9 @@ impl MotionRuntime {
             return target;
         }
 
-        let dt = now.saturating_duration_since(entry.updated_at).as_secs_f32();
+        let dt = now
+            .saturating_duration_since(entry.updated_at)
+            .as_secs_f32();
         let (stepped, settled) = policy.step(entry.state, entry.target, dt);
         entry.updated_at = now;
         entry.target = target;
@@ -604,7 +611,15 @@ impl MotionRuntime {
     /// Reconcile active modals and return progress for active keys plus retained closing modals.
     pub(crate) fn reconcile_modals(
         &self,
-        active: &[(String, DesktopNode, DesktopDirection, Duration, Easing, Duration, Easing)],
+        active: &[(
+            String,
+            DesktopNode,
+            DesktopDirection,
+            Duration,
+            Easing,
+            Duration,
+            Easing,
+        )],
     ) -> (BTreeMap<String, f32>, Vec<RetainedModal>) {
         let mut state = self.state.borrow_mut();
         let now = state.now;
@@ -616,30 +631,27 @@ impl MotionRuntime {
         let initial_mount = !state.has_rendered_frame;
         for (key, node, direction, enter_dur, enter_ease, exit_dur, exit_ease) in active {
             active_keys.insert(key.clone());
-            let entry = state
-                .modal_presences
-                .entry(key.clone())
-                .or_insert_with(|| {
-                    let start = if initial_mount { 1.0 } else { 0.0 };
-                    PresenceEntry {
-                        from: start,
-                        target: 1.0,
-                        started_at: now,
-                        duration: if initial_mount {
-                            Duration::ZERO
-                        } else {
-                            *enter_dur
-                        },
-                        reversing_factor: 1.0,
-                        enter_duration: *enter_dur,
-                        exit_duration: *exit_dur,
-                        enter_easing: *enter_ease,
-                        exit_easing: *exit_ease,
-                        active_easing: *enter_ease,
-                        progress: start,
-                        retained: Some((node.clone(), *direction)),
-                    }
-                });
+            let entry = state.modal_presences.entry(key.clone()).or_insert_with(|| {
+                let start = if initial_mount { 1.0 } else { 0.0 };
+                PresenceEntry {
+                    from: start,
+                    target: 1.0,
+                    started_at: now,
+                    duration: if initial_mount {
+                        Duration::ZERO
+                    } else {
+                        *enter_dur
+                    },
+                    reversing_factor: 1.0,
+                    enter_duration: *enter_dur,
+                    exit_duration: *exit_dur,
+                    enter_easing: *enter_ease,
+                    exit_easing: *exit_ease,
+                    active_easing: *enter_ease,
+                    progress: start,
+                    retained: Some((node.clone(), *direction)),
+                }
+            });
             entry.enter_duration = *enter_dur;
             entry.exit_duration = *exit_dur;
             entry.enter_easing = *enter_ease;

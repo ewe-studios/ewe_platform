@@ -961,7 +961,7 @@ impl DatePicker {
 
         let text_class = if has_value {
             if self.time.is_some() {
-                "kit-dp-text kit-dp-tabular"
+                "kit-dp-text kit-dp-tabular tabular-nums"
             } else {
                 "kit-dp-text"
             }

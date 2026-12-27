@@ -6,7 +6,7 @@ use derive_more::{Display, Error};
 use foundation_context::{Clock, MonotonicClock};
 #[cfg(any(feature = "visual-inspect", feature = "inspection-driver"))]
 use foundation_inspect::perf::{
-    evaluate_performance, PerfPlatform, PerfVerdict, PerformanceLimits, PerformanceSample,
+    PerfPlatform, PerfVerdict, PerformanceLimits, PerformanceSample, evaluate_performance,
 };
 use tracing::{debug, error, info, instrument, warn};
 
@@ -88,7 +88,7 @@ impl SystemMetricsClock {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            clock: MonotonicClock::new(),
+            clock: MonotonicClock::default(),
         }
     }
 }
@@ -239,10 +239,14 @@ impl StackSampler for MacOsStackSampler {
     }
 
     #[cfg(not(target_os = "macos"))]
-    #[instrument(name = "desktop.stack_sample.capture", skip(self, _config), fields(pid = _pid))]
+    #[instrument(
+        name = "desktop.stack_sample.capture",
+        skip(self, _config),
+        fields(pid)
+    )]
     fn capture_stack_sample(
         &self,
-        _pid: u32,
+        pid: u32,
         _config: &StackSampleConfig,
     ) -> Result<String, TelemetryError> {
         warn!("macOS stack sampler is unavailable on this platform");
@@ -602,9 +606,9 @@ mod os_metrics {
         unsafe_code,
         reason = "macOS process RSS and CPU time require Darwin libSystem C ABI calls"
     )]
-    pub(super) fn read_current_process_metrics() -> Result<ProcessMetricsSnapshot, ProcessMetricsError>
-    {
-        use std::mem::{size_of, MaybeUninit};
+    pub(super) fn read_current_process_metrics()
+    -> Result<ProcessMetricsSnapshot, ProcessMetricsError> {
+        use std::mem::{MaybeUninit, size_of};
         use std::time::Duration;
 
         const RUSAGE_SELF: i32 = 0;
@@ -718,8 +722,8 @@ mod os_metrics {
         unsafe_code,
         reason = "Linux sysconf(_SC_CLK_TCK) converts /proc/self/stat ticks to seconds"
     )]
-    pub(super) fn read_current_process_metrics() -> Result<ProcessMetricsSnapshot, ProcessMetricsError>
-    {
+    pub(super) fn read_current_process_metrics()
+    -> Result<ProcessMetricsSnapshot, ProcessMetricsError> {
         use std::fs;
         use std::time::Duration;
 
@@ -750,12 +754,11 @@ mod os_metrics {
                 detail: format!("read /proc/self/stat: {error}"),
             }
         })?;
-        let after_comm = stat
-            .rsplit_once(')')
-            .map(|(_, rest)| rest)
-            .ok_or_else(|| ProcessMetricsError::ReadFailed {
+        let after_comm = stat.rsplit_once(')').map(|(_, rest)| rest).ok_or_else(|| {
+            ProcessMetricsError::ReadFailed {
                 detail: "malformed /proc/self/stat".into(),
-            })?;
+            }
+        })?;
         let fields: Vec<&str> = after_comm.split_whitespace().collect();
         let utime = fields
             .get(11)
@@ -772,11 +775,13 @@ mod os_metrics {
 
         // SAFETY: `sysconf(_SC_CLK_TCK)` is a thread-safe POSIX query with no pointer arguments.
         let ticks_per_sec_raw = unsafe { sysconf(SC_CLK_TCK) };
-        let ticks_per_sec = u64::try_from(ticks_per_sec_raw).ok().filter(|v| *v > 0).unwrap_or(100);
+        let ticks_per_sec = u64::try_from(ticks_per_sec_raw)
+            .ok()
+            .filter(|v| *v > 0)
+            .unwrap_or(100);
         let total_ticks = utime.saturating_add(stime);
-        let nanos = u128::from(total_ticks)
-            .saturating_mul(1_000_000_000)
-            / u128::from(ticks_per_sec);
+        let nanos =
+            u128::from(total_ticks).saturating_mul(1_000_000_000) / u128::from(ticks_per_sec);
         let cpu_time = Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX));
 
         Ok(ProcessMetricsSnapshot {
@@ -790,10 +795,10 @@ mod os_metrics {
         unsafe_code,
         reason = "Windows process RSS and CPU time require kernel32 Win32 API calls"
     )]
-    pub(super) fn read_current_process_metrics() -> Result<ProcessMetricsSnapshot, ProcessMetricsError>
-    {
+    pub(super) fn read_current_process_metrics()
+    -> Result<ProcessMetricsSnapshot, ProcessMetricsError> {
         use std::ffi::c_void;
-        use std::mem::{size_of, MaybeUninit};
+        use std::mem::{MaybeUninit, size_of};
         use std::time::Duration;
 
         #[repr(C)]
@@ -886,8 +891,8 @@ mod os_metrics {
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-    pub(super) fn read_current_process_metrics() -> Result<ProcessMetricsSnapshot, ProcessMetricsError>
-    {
+    pub(super) fn read_current_process_metrics()
+    -> Result<ProcessMetricsSnapshot, ProcessMetricsError> {
         Err(ProcessMetricsError::Unsupported)
     }
 }

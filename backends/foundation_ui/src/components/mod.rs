@@ -79,6 +79,11 @@ pub use pickers::{
 
 mod speech;
 pub use speech::{
-    Speech, SpeechButton, SpeechButtonLabels, SpeechIndicator, SpeechInput, SpeechWaveform,
-    SpeechWaveformKind, SPEECH_MIC_ICON, SPEECH_STOP_ICON,
+    SPEECH_MIC_ICON, SPEECH_STOP_ICON, Speech, SpeechButton, SpeechButtonLabels, SpeechIndicator,
+    SpeechInput, SpeechWaveform, SpeechWaveformKind,
+};
+
+pub mod settings;
+pub use settings::{
+    SettingsGroup, SettingsItem, SettingsItemLayout, SettingsPage, SettingsSidebar,
 };

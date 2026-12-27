@@ -39,6 +39,8 @@ mod pickers;
 mod primitives;
 #[cfg(feature = "components")]
 mod select_input_editor;
+#[cfg(feature = "components")]
+mod settings;
 #[cfg(feature = "stories")]
 mod stories;
 #[cfg(feature = "components")]

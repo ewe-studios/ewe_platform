@@ -93,16 +93,7 @@ fn rejects_empty_invalid_and_out_of_range_inputs() {
         );
     }
     for invalid in [
-        "4 photos",
-        "-5",
-        "+5",
-        "12.5",
-        "12,34",
-        "1,,234",
-        "1234,567",
-        "1,234,",
-        ",234",
-        "١٢٥٠",
+        "4 photos", "-5", "+5", "12.5", "12,34", "1,,234", "1234,567", "1,234,", ",234", "١٢٥٠",
     ] {
         assert_eq!(
             english.parse_u64(invalid, 1..=2_000),
@@ -128,11 +119,20 @@ fn rejects_empty_invalid_and_out_of_range_inputs() {
     }
 
     let german = NumberFormat::for_locale("de");
-    assert_eq!(german.parse_u64("1,250", 1..=2_000), Err(NumberError::Invalid));
-    assert_eq!(german.parse_u64("1.25", 1..=2_000), Err(NumberError::Invalid));
+    assert_eq!(
+        german.parse_u64("1,250", 1..=2_000),
+        Err(NumberError::Invalid)
+    );
+    assert_eq!(
+        german.parse_u64("1.25", 1..=2_000),
+        Err(NumberError::Invalid)
+    );
 
     let arabic = NumberFormat::for_locale("ar");
-    assert_eq!(arabic.parse_u64("۱٬۲۵۰", 1..=2_000), Err(NumberError::Invalid));
+    assert_eq!(
+        arabic.parse_u64("۱٬۲۵۰", 1..=2_000),
+        Err(NumberError::Invalid)
+    );
 }
 
 #[test]

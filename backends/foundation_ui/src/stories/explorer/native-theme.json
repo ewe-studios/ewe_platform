@@ -27553,6 +27553,12 @@
       "true"
     ]
   },
+  "otp-hidden-input": {
+    "visually-hidden": [
+      "true",
+      "true"
+    ]
+  },
   "kit-otp-groups": {
     "align-items": [
       "center",

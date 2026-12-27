@@ -4,10 +4,10 @@
 //! static perfect hash table (`StaticNativeTheme`) wrapped in a
 //! `CompiledNativeTheme::Static` constant.
 
-use foundation_theme::NativeStyleValues;
 use foundation_theme::compiled::{
-    CalcOp, CompiledProp, PropKey, StyleValue, compile_prop, sort_compiled_props,
+    compile_prop, sort_compiled_props, CalcOp, CompiledProp, PropKey, StyleValue,
 };
+use foundation_theme::NativeStyleValues;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;

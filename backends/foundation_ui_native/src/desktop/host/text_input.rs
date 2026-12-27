@@ -575,8 +575,7 @@ fn input_caret(
     layout: Option<&gpui::TextLayout>,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
-    if !node.is_enabled() || node.otp_length().is_some() || has_class(node, "kit-otp-hidden-input")
-    {
+    if !node.is_enabled() || node.otp_length().is_some() || has_class(node, "otp-hidden-input") {
         return None;
     }
     let id = node.id();

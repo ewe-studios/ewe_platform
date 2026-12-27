@@ -248,29 +248,27 @@ pub fn font_families(value: &str) -> impl Iterator<Item = FamilyName<'_>> {
     let mut rest = value;
     core::iter::from_fn(
         #[inline(always)]
-        move || {
-            loop {
-                rest = trim_family_start(rest);
-                if rest.is_empty() {
-                    return None;
-                }
-                let (family, quoted) = if let Some(quote @ ('"' | '\'')) = rest.chars().next() {
-                    let body = &rest[1..];
-                    let end = body.find(quote).unwrap_or(body.len());
-                    let after = body.get(end + 1..).unwrap_or("");
-                    rest = after.find(',').map_or("", |index| &after[index + 1..]);
-                    (trim_family_start(trim_family_end(&body[..end])), true)
-                } else {
-                    let end = rest.find(',').unwrap_or(rest.len());
-                    let name = trim_family_end(&rest[..end]);
-                    rest = rest.get(end + 1..).unwrap_or("");
-                    (name, false)
-                };
-                if family.is_empty() {
-                    continue;
-                }
-                return Some(classify_family(family, quoted));
+        move || loop {
+            rest = trim_family_start(rest);
+            if rest.is_empty() {
+                return None;
             }
+            let (family, quoted) = if let Some(quote @ ('"' | '\'')) = rest.chars().next() {
+                let body = &rest[1..];
+                let end = body.find(quote).unwrap_or(body.len());
+                let after = body.get(end + 1..).unwrap_or("");
+                rest = after.find(',').map_or("", |index| &after[index + 1..]);
+                (trim_family_start(trim_family_end(&body[..end])), true)
+            } else {
+                let end = rest.find(',').unwrap_or(rest.len());
+                let name = trim_family_end(&rest[..end]);
+                rest = rest.get(end + 1..).unwrap_or("");
+                (name, false)
+            };
+            if family.is_empty() {
+                continue;
+            }
+            return Some(classify_family(family, quoted));
         },
     )
 }

@@ -505,7 +505,7 @@ pub fn apply<E: Styled>(
     let eval_ctx = viewport.eval_context();
 
     for class in node.classes().split_whitespace() {
-        if matches!(class, "kit-dp-tabular" | "tabular-nums") {
+        if class == "tabular-nums" {
             element = element.font_features(tabular_nums_features());
         }
         let Some(properties) = theme.class(class) else {
