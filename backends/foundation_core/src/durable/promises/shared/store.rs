@@ -1,10 +1,11 @@
 //! Runtime-neutral async storage trait for durable promises and tasks.
 
 use crate::durable::promises::shared::error::PromiseStoreError;
+use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
-    CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
-    PromiseId, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
+    Promise, PromiseId, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -15,14 +16,23 @@ pub type PromiseFuture<'a, T> =
 
 /// Async persistence and state-transition boundary for durable promises and tasks.
 pub trait PromiseStore: Send + Sync {
+    /// Returns this backend's immutable [`NameLimits`] by value.
+    fn name_limits(&self) -> NameLimits;
+
     /// Creates a taskless promise idempotently by `unique_name`.
     fn create_promise(
         &self,
         req: SignedRequest<CreatePromiseRequest>,
-    ) -> PromiseFuture<'_, Promise>;
+    ) -> PromiseFuture<'_, CreateOutcome>;
 
     /// Atomically creates a promise and linked task idempotently by `unique_name`.
-    fn create_task(&self, req: SignedRequest<CreateTaskRequest>) -> PromiseFuture<'_, Promise>;
+    fn create_task(
+        &self,
+        req: SignedRequest<CreateTaskRequest>,
+    ) -> PromiseFuture<'_, CreateOutcome>;
+
+    /// Waits until the promise identified by `id` reaches a terminal status.
+    fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise>;
 
     /// Reads a promise by `unique_name`.
     fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>>;

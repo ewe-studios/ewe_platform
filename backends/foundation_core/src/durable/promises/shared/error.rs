@@ -70,6 +70,38 @@ pub enum PromiseStoreError {
     #[display("invalid parent-child lineage")]
     InvalidLineage,
 
+    /// Backend name limits violate `max_segment_bytes >= 1` or `max_name_bytes >= max_segment_bytes`.
+    #[display("invalid name limits")]
+    InvalidNameLimits,
+
+    /// Promise name starts with the reserved `task::` prefix.
+    #[display("promise name must not start with reserved task:: prefix")]
+    ReservedTaskPrefix,
+
+    /// Raw promise name violates root, direct-child, or nested sub-child syntax.
+    #[display("invalid promise name syntax")]
+    InvalidPromiseName,
+
+    /// Segment is empty or contains a forbidden character.
+    #[display("invalid promise name segment")]
+    InvalidSegment,
+
+    /// Segment UTF-8 byte length exceeds `NameLimits::max_segment_bytes`.
+    #[display("segment exceeds maximum byte length")]
+    SegmentTooLong,
+
+    /// Promise name UTF-8 byte length exceeds `NameLimits::max_name_bytes`.
+    #[display("promise name exceeds maximum byte length")]
+    NameTooLong,
+
+    /// Child nesting depth exceeds `NameLimits::max_nesting_depth`.
+    #[display("promise nesting depth exceeds maximum")]
+    NestingDepthExceeded,
+
+    /// Requested compact identifier length is outside `1..=128`.
+    #[display("compact identifier length must be between 1 and 128")]
+    InvalidCompactIdLength,
+
     /// Client supplied a forbidden or non-terminal settlement status.
     #[display("invalid settlement status")]
     InvalidSettlementStatus,

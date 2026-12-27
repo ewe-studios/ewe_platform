@@ -102,7 +102,8 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
             .expect("sign"),
         )
         .await
-        .expect("create_promise");
+        .expect("create_promise")
+        .into_promise();
 
     assert_eq!(
         promises
@@ -157,7 +158,8 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
             .expect("sign"),
         )
         .await
-        .expect("create_task");
+        .expect("create_task")
+        .into_promise();
 
     let locked = promises
         .lock_task(
@@ -300,7 +302,8 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
             .expect("sign"),
         )
         .await
-        .expect("create cancel_target");
+        .expect("create cancel_target")
+        .into_promise();
 
     let cancelled = promises
         .cancel(
@@ -343,7 +346,8 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
             .expect("sign"),
         )
         .await
-        .expect("create timeout_target");
+        .expect("create timeout_target")
+        .into_promise();
 
     fixture.advance_ms(3_000);
     let timed_out = promises

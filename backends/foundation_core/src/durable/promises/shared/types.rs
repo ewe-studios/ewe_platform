@@ -1,7 +1,10 @@
 //! Core data models, configuration, and signed request payloads for durable promises and tasks.
 
 use crate::durable::promises::shared::error::PromiseStoreError;
+use crate::durable::promises::shared::store::PromiseStore;
 use core::fmt;
+use core::future::Future;
+use core::pin::Pin;
 use core::time::Duration;
 use foundation_compact::crypto::{
     ActorPublicKey, ActorSigner, RequestSignature, SignatureVerifier, SigningError,
@@ -9,6 +12,7 @@ use foundation_compact::crypto::{
 use foundation_compact::uuid::UuidV8;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Deterministic version eight universally unique identifier (UUID) for a [`Promise`].
 ///
@@ -216,6 +220,147 @@ pub struct Promise {
     pub status: PromiseStatus,
     /// Optional linked task when created by `create_task`.
     pub task: Option<Task>,
+}
+
+/// Summary handle for a created or existing [`Promise`] and its optional [`Task`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromiseHandle {
+    /// Deterministic identifier seeded from `unique_name`.
+    pub id: PromiseId,
+    /// Intent-scoped unique name.
+    pub unique_name: String,
+    /// Root workflow scope.
+    pub root_scope: String,
+    /// Optional root promise identifier for non-root descendants.
+    pub root: Option<PromiseId>,
+    /// Optional direct parent promise identifier.
+    pub parent: Option<PromiseId>,
+    /// Action or function name.
+    pub action_name: String,
+    /// Immutable action version string.
+    pub version: String,
+    /// When `true`, this child never blocks its parent task.
+    pub detached: bool,
+    /// Expiration timestamp in UTC unix milliseconds.
+    pub deadline: u64,
+    /// Current promise lifecycle status.
+    pub status: PromiseStatus,
+    /// Optional linked task identifier.
+    pub task_id: Option<TaskId>,
+    /// Optional linked task lifecycle status.
+    pub task_status: Option<TaskStatus>,
+}
+
+impl PromiseHandle {
+    /// Builds a [`PromiseHandle`] summary from a [`Promise`].
+    #[must_use]
+    pub fn from_promise(promise: &Promise) -> Self {
+        Self {
+            id: promise.id,
+            unique_name: promise.unique_name.clone(),
+            root_scope: promise.root_scope.clone(),
+            root: promise.root,
+            parent: promise.parent,
+            action_name: promise.action_name.clone(),
+            version: promise.version.clone(),
+            detached: promise.detached,
+            deadline: promise.deadline,
+            status: promise.status,
+            task_id: promise.task.as_ref().map(|task| task.id),
+            task_status: promise.task.as_ref().map(|task| task.status),
+        }
+    }
+}
+
+/// Result of `create_promise` or `create_task` distinguishing new creation from idempotent replay.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CreateOutcome {
+    /// Store persisted a new promise record.
+    Created(Promise),
+    /// Store returned an existing matching promise record unchanged.
+    Existing(Promise),
+}
+
+impl CreateOutcome {
+    /// Returns `true` when this outcome created a new record.
+    #[must_use]
+    pub const fn is_created(&self) -> bool {
+        matches!(self, Self::Created(_))
+    }
+
+    /// Returns `true` when this outcome matched an existing record.
+    #[must_use]
+    pub const fn is_existing(&self) -> bool {
+        matches!(self, Self::Existing(_))
+    }
+
+    /// Borrows the inner [`Promise`].
+    #[must_use]
+    pub const fn promise(&self) -> &Promise {
+        match self {
+            Self::Created(promise) | Self::Existing(promise) => promise,
+        }
+    }
+
+    /// Consumes this outcome and returns the inner [`Promise`].
+    #[must_use]
+    pub fn into_promise(self) -> Promise {
+        match self {
+            Self::Created(promise) | Self::Existing(promise) => promise,
+        }
+    }
+
+    /// Returns the deterministic [`PromiseId`].
+    #[must_use]
+    pub const fn id(&self) -> PromiseId {
+        self.promise().id
+    }
+
+    /// Borrows the promise's `unique_name`.
+    #[must_use]
+    pub fn unique_name(&self) -> &str {
+        &self.promise().unique_name
+    }
+
+    /// Returns the promise's current [`PromiseStatus`].
+    #[must_use]
+    pub const fn status(&self) -> PromiseStatus {
+        self.promise().status
+    }
+
+    /// Borrows the optional linked [`Task`].
+    #[must_use]
+    pub const fn task(&self) -> Option<&Task> {
+        self.promise().task.as_ref()
+    }
+
+    /// Returns the optional linked [`TaskId`].
+    #[must_use]
+    pub fn task_id(&self) -> Option<TaskId> {
+        self.promise().task.as_ref().map(|task| task.id)
+    }
+
+    /// Builds a [`PromiseHandle`] summary from this outcome.
+    #[must_use]
+    pub fn handle(&self) -> PromiseHandle {
+        PromiseHandle::from_promise(self.promise())
+    }
+
+    /// Consumes this outcome and returns a [`PromiseHandle`] summary.
+    #[must_use]
+    pub fn into_handle(self) -> PromiseHandle {
+        PromiseHandle::from_promise(&self.into_promise())
+    }
+
+    /// Converts this outcome into a future that resolves when the promise settles.
+    #[must_use]
+    pub fn into_future<S: PromiseStore + 'static>(
+        self,
+        store: Arc<S>,
+    ) -> Pin<Box<dyn Future<Output = Result<Promise, PromiseStoreError>> + Send>> {
+        let id = self.id();
+        Box::pin(async move { store.wait_settled(id).await })
+    }
 }
 
 /// Configurable defaults and size limits for durable promises and tasks.

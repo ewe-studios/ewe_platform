@@ -424,7 +424,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             None,
         ))
         .await
-        .expect("create_promise");
+        .expect("create_promise")
+        .into_promise();
     assert_eq!(created.version, "9.9.9");
     assert_eq!(created.deadline, now + 60_000);
 
@@ -481,7 +482,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             .expect("sign"),
         )
         .await
-        .expect("create_task");
+        .expect("create_task")
+        .into_promise();
 
     let lock_now = fixture.now_ms();
     let locked = fixture
@@ -560,7 +562,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             Some(deadline),
         ))
         .await
-        .expect("create root");
+        .expect("create root")
+        .into_promise();
     assert_eq!(root.root, None);
     assert_eq!(root.parent, None);
 
@@ -602,7 +605,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             .expect("sign"),
         )
         .await
-        .expect("create child");
+        .expect("create child")
+        .into_promise();
     assert_eq!(child.root, Some(root.id));
     assert_eq!(child.parent, Some(root.id));
 
@@ -644,7 +648,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             .expect("sign"),
         )
         .await
-        .expect("create grandchild");
+        .expect("create grandchild")
+        .into_promise();
     assert_eq!(grandchild.root, Some(root.id));
     assert_eq!(grandchild.parent, Some(child.id));
 
@@ -686,7 +691,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             .expect("sign"),
         )
         .await
-        .expect("create great_grandchild");
+        .expect("create great_grandchild")
+        .into_promise();
     assert_eq!(great_grandchild.root, Some(root.id));
     assert_eq!(great_grandchild.parent, Some(grandchild.id));
 
@@ -811,7 +817,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             .expect("sign"),
         )
         .await
-        .expect("create branch_l2");
+        .expect("create branch_l2")
+        .into_promise();
     let b2_locked = fixture
         .store
         .lock_task(
@@ -847,7 +854,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             .expect("sign"),
         )
         .await
-        .expect("create branch_l3");
+        .expect("create branch_l3")
+        .into_promise();
     assert_eq!(branch_l3.root, Some(root.id));
 
     // Root requester cancels root: cascades to child, branch_l2, and branch_l3;
@@ -1044,7 +1052,8 @@ async fn lookup_and_not_found_errors_cover_all_operations() {
             Some(fixture.now_ms() + 10_000),
         ))
         .await
-        .expect("create_promise");
+        .expect("create_promise")
+        .into_promise();
     assert_eq!(
         fixture
             .store
@@ -1113,7 +1122,8 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
             Some(deadline),
         ))
         .await
-        .expect("create parent");
+        .expect("create parent")
+        .into_promise();
 
     let locked = fixture
         .store
@@ -1153,7 +1163,8 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
             .expect("sign"),
         )
         .await
-        .expect("create child");
+        .expect("create child")
+        .into_promise();
 
     // Parent is now Blocked while still locked by worker_a.
     let blocked = fixture
@@ -1970,7 +1981,7 @@ mod property_oracle {
                             )
                             .expect("sign");
                             if let Ok(p) = fixture.store.create_promise(req).await {
-                                model.record_created(&p, false);
+                                model.record_created(p.promise(), false);
                             }
                         }
                         Op::CreateTask {
@@ -2008,7 +2019,7 @@ mod property_oracle {
                             )
                             .expect("sign");
                             if let Ok(p) = fixture.store.create_task(req).await {
-                                model.record_created(&p, true);
+                                model.record_created(p.promise(), true);
                             }
                         }
                         Op::CreateChildTask {
@@ -2046,7 +2057,7 @@ mod property_oracle {
                             )
                             .expect("sign");
                             if let Ok(p) = fixture.store.create_task(req).await {
-                                model.record_created(&p, true);
+                                model.record_created(p.promise(), true);
                             }
                         }
                         Op::CreateDetachedChild {
@@ -2086,7 +2097,7 @@ mod property_oracle {
                                 )
                                 .expect("sign");
                                 if let Ok(p) = fixture.store.create_task(req).await {
-                                    model.record_created(&p, true);
+                                    model.record_created(p.promise(), true);
                                 }
                             } else {
                                 let req = SignedRequest::sign(
@@ -2106,7 +2117,7 @@ mod property_oracle {
                                 )
                                 .expect("sign");
                                 if let Ok(p) = fixture.store.create_promise(req).await {
-                                    model.record_created(&p, false);
+                                    model.record_created(p.promise(), false);
                                 }
                             }
                         }

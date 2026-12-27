@@ -181,7 +181,13 @@ impl PromiseLifecycleProtocol for MemoryPromiseDriver {
         req: CreatePromiseRequest,
     ) -> BoxFuture<'_, Result<Promise, PromiseStoreError>> {
         let signed = self.sign(actor, req);
-        Box::pin(async move { self.fixture.store.create_promise(signed).await })
+        Box::pin(async move {
+            self.fixture
+                .store
+                .create_promise(signed)
+                .await
+                .map(|outcome| outcome.into_promise())
+        })
     }
 
     fn create_task(
@@ -190,7 +196,13 @@ impl PromiseLifecycleProtocol for MemoryPromiseDriver {
         req: CreateTaskRequest,
     ) -> BoxFuture<'_, Result<Promise, PromiseStoreError>> {
         let signed = self.sign(actor, req);
-        Box::pin(async move { self.fixture.store.create_task(signed).await })
+        Box::pin(async move {
+            self.fixture
+                .store
+                .create_task(signed)
+                .await
+                .map(|outcome| outcome.into_promise())
+        })
     }
 
     fn get_by_name<'a>(

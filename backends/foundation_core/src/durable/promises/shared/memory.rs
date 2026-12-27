@@ -1,10 +1,11 @@
 //! In-memory [`PromiseStore`] implementation backed by a mutex-guarded state map.
 
 use crate::durable::promises::shared::error::PromiseStoreError;
+use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
-    PromiseConfig, PromiseId, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
+    Promise, PromiseConfig, PromiseId, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
 };
 use foundation_compact::crypto::{ActorPublicKey, Blake3Hasher, SignatureVerifier};
@@ -15,7 +16,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use tracing::{debug, info, warn};
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct MemoryState {
     promises_by_id: BTreeMap<PromiseId, Promise>,
     ids_by_name: BTreeMap<String, PromiseId>,
@@ -44,6 +45,7 @@ pub struct MemoryPromiseStore {
     ctx: Ctx,
     verifier: Arc<dyn SignatureVerifier>,
     config: PromiseConfig,
+    name_limits: NameLimits,
     state: Mutex<MemoryState>,
 }
 
@@ -55,8 +57,53 @@ impl MemoryPromiseStore {
             ctx: ctx.fork(),
             verifier,
             config,
+            name_limits: NameLimits::in_memory_default(),
             state: Mutex::new(MemoryState::default()),
         }
+    }
+
+    /// Builds a new empty in-memory promise store with custom [`NameLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidNameLimits`] when `name_limits` is invalid.
+    pub fn with_name_limits(
+        ctx: &Ctx,
+        verifier: Arc<dyn SignatureVerifier>,
+        config: PromiseConfig,
+        name_limits: NameLimits,
+    ) -> Result<Self, PromiseStoreError> {
+        name_limits.validate()?;
+        Ok(Self {
+            ctx: ctx.fork(),
+            verifier,
+            config,
+            name_limits,
+            state: Mutex::new(MemoryState::default()),
+        })
+    }
+
+    /// Clones stored records into a new store instance with different [`NameLimits`].
+    ///
+    /// Models restarting a backend with tighter limits without mutating this store.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidNameLimits`] when `name_limits` is invalid,
+    /// or [`PromiseStoreError::Storage`] when the state lock is poisoned.
+    pub fn clone_with_name_limits(
+        &self,
+        name_limits: NameLimits,
+    ) -> Result<Self, PromiseStoreError> {
+        name_limits.validate()?;
+        let snapshot = self.lock_state()?.clone();
+        Ok(Self {
+            ctx: self.ctx.fork(),
+            verifier: Arc::clone(&self.verifier),
+            config: self.config.clone(),
+            name_limits,
+            state: Mutex::new(snapshot),
+        })
     }
 
     /// Returns the active store configuration.
@@ -139,13 +186,13 @@ impl MemoryPromiseStore {
         Ok(now.saturating_add(effective_ms).min(deadline))
     }
 
-    fn create_inner(&self, spec: CreateSpec) -> Result<Promise, PromiseStoreError> {
+    fn create_inner(&self, spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
         let mut state = self.lock_state()?;
         let now = self.now_ms();
         let data_hash = Blake3Hasher::hash_bytes(&spec.data);
 
         if let Some(existing) = lookup_idempotent(&state, &spec, data_hash)? {
-            return Ok(existing);
+            return Ok(CreateOutcome::Existing(existing));
         }
 
         self.validate_create_limits(&spec)?;
@@ -198,7 +245,7 @@ impl MemoryPromiseStore {
             status = ?promise.status,
             "created durable promise"
         );
-        Ok(promise)
+        Ok(CreateOutcome::Created(promise))
     }
 
     fn lock_task_inner(
@@ -1012,10 +1059,14 @@ fn unblock_parent_if_ready(state: &mut MemoryState, parent_id: PromiseId, now: u
 }
 
 impl PromiseStore for MemoryPromiseStore {
+    fn name_limits(&self) -> NameLimits {
+        self.name_limits
+    }
+
     fn create_promise(
         &self,
         req: SignedRequest<CreatePromiseRequest>,
-    ) -> PromiseFuture<'_, Promise> {
+    ) -> PromiseFuture<'_, CreateOutcome> {
         Box::pin(async move {
             req.verify(self.verifier.as_ref())?;
             let version = req
@@ -1039,7 +1090,10 @@ impl PromiseStore for MemoryPromiseStore {
         })
     }
 
-    fn create_task(&self, req: SignedRequest<CreateTaskRequest>) -> PromiseFuture<'_, Promise> {
+    fn create_task(
+        &self,
+        req: SignedRequest<CreateTaskRequest>,
+    ) -> PromiseFuture<'_, CreateOutcome> {
         Box::pin(async move {
             req.verify(self.verifier.as_ref())?;
             self.create_inner(CreateSpec {
@@ -1056,6 +1110,13 @@ impl PromiseStore for MemoryPromiseStore {
                 deadline: req.payload.deadline,
                 is_task: true,
             })
+        })
+    }
+
+    fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move {
+            let _ = id;
+            todo!("implemented in Step 3")
         })
     }
 

@@ -5,15 +5,17 @@
 
 pub mod error;
 pub mod memory;
+pub mod naming;
 pub mod store;
 pub mod types;
 
 pub use error::PromiseStoreError;
 pub use memory::MemoryPromiseStore;
+pub use naming::{CompactId, IntentKey, NameLimits, NameSegment, PromiseName, TaskName};
 pub use store::{PromiseFuture, PromiseStore};
 pub use types::{
-    CancelPromiseRequest, CanonicalSigningPayload, CreatePromiseRequest, CreateTaskRequest,
-    LockTaskRequest, Promise, PromiseConfig, PromiseId, PromiseStatus, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
-    TaskStatus,
+    CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseConfig, PromiseHandle, PromiseId,
+    PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, Task, TaskId, TaskStatus,
 };

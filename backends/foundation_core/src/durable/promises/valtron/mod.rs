@@ -4,12 +4,115 @@
 //! Valtron dependency. This module pairs a [`PromiseStore`] with a Valtron [`Ctx`].
 
 use crate::durable::promises::shared::{
-    CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
-    PromiseId, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
+    NameLimits, Promise, PromiseHandle, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError,
+    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    Task, TaskId,
 };
 use crate::valtron::Ctx;
+use core::future::Future;
+use core::pin::Pin;
 use std::sync::Arc;
+
+/// Store-bound create outcome returned by [`DurablePromises`].
+///
+/// Wraps [`CreateOutcome`] together with its [`PromiseStore`] handle so callers
+/// can await settlement with zero arguments via [`Self::into_future`].
+#[derive(Clone)]
+pub struct BoundCreateOutcome<S: PromiseStore> {
+    outcome: CreateOutcome,
+    store: Arc<S>,
+}
+
+impl<S: PromiseStore> BoundCreateOutcome<S> {
+    /// Returns `true` when this outcome created a new record.
+    #[must_use]
+    pub const fn is_created(&self) -> bool {
+        self.outcome.is_created()
+    }
+
+    /// Returns `true` when this outcome matched an existing record.
+    #[must_use]
+    pub const fn is_existing(&self) -> bool {
+        self.outcome.is_existing()
+    }
+
+    /// Borrows the inner [`Promise`].
+    #[must_use]
+    pub const fn promise(&self) -> &Promise {
+        self.outcome.promise()
+    }
+
+    /// Consumes this outcome and returns the inner [`Promise`].
+    #[must_use]
+    pub fn into_promise(self) -> Promise {
+        self.outcome.into_promise()
+    }
+
+    /// Returns the deterministic [`PromiseId`].
+    #[must_use]
+    pub const fn id(&self) -> PromiseId {
+        self.outcome.id()
+    }
+
+    /// Borrows the promise's `unique_name`.
+    #[must_use]
+    pub fn unique_name(&self) -> &str {
+        self.outcome.unique_name()
+    }
+
+    /// Returns the promise's current [`PromiseStatus`].
+    #[must_use]
+    pub const fn status(&self) -> PromiseStatus {
+        self.outcome.status()
+    }
+
+    /// Borrows the optional linked [`Task`].
+    #[must_use]
+    pub const fn task(&self) -> Option<&Task> {
+        self.outcome.task()
+    }
+
+    /// Returns the optional linked [`TaskId`].
+    #[must_use]
+    pub fn task_id(&self) -> Option<TaskId> {
+        self.outcome.task_id()
+    }
+
+    /// Builds a [`PromiseHandle`] summary from this outcome.
+    #[must_use]
+    pub fn handle(&self) -> PromiseHandle {
+        self.outcome.handle()
+    }
+
+    /// Consumes this outcome and returns a [`PromiseHandle`] summary.
+    #[must_use]
+    pub fn into_handle(self) -> PromiseHandle {
+        self.outcome.into_handle()
+    }
+
+    /// Borrows the underlying [`CreateOutcome`].
+    #[must_use]
+    pub const fn outcome(&self) -> &CreateOutcome {
+        &self.outcome
+    }
+
+    /// Consumes this wrapper and returns the underlying [`CreateOutcome`].
+    #[must_use]
+    pub fn into_outcome(self) -> CreateOutcome {
+        self.outcome
+    }
+}
+
+impl<S: PromiseStore + 'static> BoundCreateOutcome<S> {
+    /// Converts this outcome into a future that resolves when the promise settles.
+    #[must_use]
+    pub fn into_future(
+        self,
+    ) -> Pin<Box<dyn Future<Output = Result<Promise, PromiseStoreError>> + Send>> {
+        self.outcome.into_future(self.store)
+    }
+}
 
 /// Valtron-integrated handle over any [`PromiseStore`].
 #[derive(Clone)]
@@ -37,6 +140,12 @@ impl<S: PromiseStore> DurablePromises<S> {
         &self.ctx
     }
 
+    /// Returns the underlying backend's immutable [`NameLimits`] by value.
+    #[must_use]
+    pub fn name_limits(&self) -> NameLimits {
+        self.store.name_limits()
+    }
+
     /// Creates a taskless promise idempotently by `unique_name`.
     ///
     /// # Errors
@@ -45,8 +154,12 @@ impl<S: PromiseStore> DurablePromises<S> {
     pub async fn create_promise(
         &self,
         req: SignedRequest<CreatePromiseRequest>,
-    ) -> Result<Promise, PromiseStoreError> {
-        self.store.create_promise(req).await
+    ) -> Result<BoundCreateOutcome<S>, PromiseStoreError> {
+        let outcome = self.store.create_promise(req).await?;
+        Ok(BoundCreateOutcome {
+            outcome,
+            store: Arc::clone(&self.store),
+        })
     }
 
     /// Atomically creates a promise and linked task idempotently by `unique_name`.
@@ -57,8 +170,21 @@ impl<S: PromiseStore> DurablePromises<S> {
     pub async fn create_task(
         &self,
         req: SignedRequest<CreateTaskRequest>,
-    ) -> Result<Promise, PromiseStoreError> {
-        self.store.create_task(req).await
+    ) -> Result<BoundCreateOutcome<S>, PromiseStoreError> {
+        let outcome = self.store.create_task(req).await?;
+        Ok(BoundCreateOutcome {
+            outcome,
+            store: Arc::clone(&self.store),
+        })
+    }
+
+    /// Waits until the promise identified by `id` reaches a terminal status.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError`] when the promise does not exist or storage fails.
+    pub async fn wait_settled(&self, id: PromiseId) -> Result<Promise, PromiseStoreError> {
+        self.store.wait_settled(id).await
     }
 
     /// Reads a promise by `unique_name`.
