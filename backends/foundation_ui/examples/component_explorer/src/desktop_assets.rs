@@ -83,6 +83,16 @@ pub fn launch_assets() -> LaunchAssets {
         "Marker/documentation-link",
         "https://gpui-kit.com/",
     )
+    .with_external_link(
+        "empty-learn-more",
+        "https://github.com/ewe-studios/ewe_platform",
+        "https://github.com/ewe-studios/ewe_platform",
+    )
+    .with_external_link(
+        "empty-read-docs",
+        "https://github.com/ewe-studios/ewe_platform",
+        "https://github.com/ewe-studios/ewe_platform",
+    )
 }
 
 /// Return the Explorer native theme backed by the build-time compiled table.

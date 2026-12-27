@@ -1,10 +1,10 @@
 //! Render the five `GroupBox` Kit parity examples with independent named state.
 
-use super::{button, gesture_action, ActionError, ErrorTrace, Html};
+use super::{ActionError, ErrorTrace, Html, button, gesture_action};
 use crate::{
     components::{
+        Checkbox, Radio, RadioGroup, RadioSize, Switch, SwitchColor, SwitchSize,
         navigation::{GroupBox, GroupBoxVariant},
-        Checkbox, Radio, RadioGroup, Switch, SwitchColor, SwitchSize,
     },
     shared::ui_base::{CheckState, SwitchState},
 };
@@ -201,6 +201,8 @@ impl Gallery {
                 super::sample_actions::value("GroupBox", &cmd),
                 super::sample_actions::action::<SERVER, super::Navigation>(),
             )
+            .with_size(RadioSize::Medium)
+            .with_utility_classes("kit-gb-radio")
             .with_property_updates();
             let radio = if SERVER {
                 radio.with_action_state()

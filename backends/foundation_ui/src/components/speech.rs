@@ -9,15 +9,15 @@ use alloc::{
 };
 
 use foundation_ui_traits::{
-    drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark},
     Html, HtmlText,
+    drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark},
 };
 
 use crate::shared::speech::{SpeechDictationState, SpeechPhase, SpeechState};
 
 use super::{
-    overlays::{Spinner, SpinnerSize},
     Button, TextInput,
+    overlays::{Spinner, SpinnerSize, Tooltip},
 };
 
 /// Default alpha mask for opaque drawing marks tinted by `drawing-color`.
@@ -253,7 +253,14 @@ fn level_at(levels: &[f32], index: usize, count: usize) -> f32 {
     levels.get(mapped).copied().unwrap_or(0.35).clamp(0.15, 1.0)
 }
 
-fn rect_mark(name: String, left: f32, top: f32, right: f32, bottom: f32, color: u32) -> DrawingMark {
+fn rect_mark(
+    name: String,
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+    color: u32,
+) -> DrawingMark {
     DrawingMark {
         name,
         commands: vec![
@@ -306,11 +313,16 @@ impl SpeechIndicator {
         match phase {
             SpeechPhase::Idle => {
                 let class = if enabled {
-                    "speech-mic-icon"
+                    "speech-mic-icon icon-tint"
                 } else {
-                    "speech-mic-icon speech-mic-icon-disabled"
+                    "speech-mic-icon speech-mic-icon-disabled icon-tint"
                 };
-                Button::icon_asset(format!("{}-mic", self.name), self.mic_icon.clone(), 16, class)
+                Button::icon_asset(
+                    format!("{}-mic", self.name),
+                    self.mic_icon.clone(),
+                    12,
+                    class,
+                )
             }
             SpeechPhase::Listening => {
                 let bars_count = INDICATOR_WEIGHTS.len();
@@ -333,15 +345,15 @@ impl SpeechIndicator {
                 let active = render_drawing(
                     format!("{}-bars", self.name),
                     String::from("speech-stop-bars"),
-                    "14",
-                    "14",
+                    "20",
+                    "20",
                     bars,
                 );
                 let square = Button::icon_asset(
                     format!("{}-square", self.name),
                     self.stop_icon.clone(),
-                    14,
-                    "speech-stop-square",
+                    12,
+                    "speech-stop-square icon-tint",
                 );
                 let mut stack = Html::view_element(
                     "Stack",
@@ -440,12 +452,9 @@ impl SpeechButton {
                 false,
                 "speech-mic-btn speech-mic-btn-disabled",
             ),
-            (true, SpeechPhase::Idle) => (
-                self.labels.dictate.clone(),
-                "start",
-                true,
-                "speech-mic-btn",
-            ),
+            (true, SpeechPhase::Idle) => {
+                (self.labels.dictate.clone(), "start", true, "speech-mic-btn")
+            }
             (true, SpeechPhase::Listening) => (
                 self.labels.stop.clone(),
                 "stop",
@@ -463,15 +472,26 @@ impl SpeechButton {
             Some(extra) if !extra.is_empty() => format!("{state_class} {extra}"),
             _ => String::from(state_class),
         };
+        let tooltip_label = label.clone();
         let mut button = Button::new(self.name.clone(), label, self.action.clone())
             .with_value(value)
             .with_utility_classes(classes);
         if self.attach_state {
             button = button.with_action_state();
         }
-        let indicator = SpeechIndicator::new(format!("{}-indicator", self.name))
-            .render(phase, levels, enabled);
-        button.render_with_content(indicator, active)
+        let indicator =
+            SpeechIndicator::new(format!("{}-indicator", self.name)).render(phase, levels, enabled);
+        let rendered = button.render_with_content(indicator, active);
+        // Use a dedicated tooltip anchor so the stop button keeps its own hover listener.
+        let mut anchor = Html::view_element(
+            "Stack",
+            vec![("id".into(), format!("{}-tip-anchor", self.name).into())],
+            false,
+        );
+        anchor.children.push(rendered);
+        Tooltip::new(format!("{}-tooltip", self.name), tooltip_label)
+            .with_desktop_trigger()
+            .render(Some(anchor))
     }
 }
 
@@ -553,8 +573,11 @@ impl SpeechInput {
         let mut suffix_children = Vec::new();
         if phase == SpeechPhase::Listening {
             suffix_children.push(
-                SpeechWaveform::new(format!("{}-suffix-wave", self.name), SpeechWaveformKind::Compact)
-                    .render(levels),
+                SpeechWaveform::new(
+                    format!("{}-suffix-wave", self.name),
+                    SpeechWaveformKind::Compact,
+                )
+                .render(levels),
             );
         }
         suffix_children.push(mic_html);
@@ -587,8 +610,11 @@ impl SpeechInput {
         let mut children = vec![row];
         if phase == SpeechPhase::Listening {
             children.push(
-                SpeechWaveform::new(format!("{}-liquid-wave", self.name), SpeechWaveformKind::Liquid)
-                    .render(levels),
+                SpeechWaveform::new(
+                    format!("{}-liquid-wave", self.name),
+                    SpeechWaveformKind::Liquid,
+                )
+                .render(levels),
             );
         }
         let partial = state.partial_transcript().trim();

@@ -78,10 +78,10 @@ impl SelectSize {
     #[must_use]
     pub const fn option_class(self) -> &'static str {
         match self {
-            Self::XSmall => "select-option-xs",
-            Self::Small => "select-option-sm",
-            Self::Medium => "select-option-md",
-            Self::Large => "select-option-lg",
+            Self::XSmall => "select-option-xs radio-size-xsmall",
+            Self::Small => "select-option-sm radio-size-small",
+            Self::Medium => "select-option-md radio-size-small",
+            Self::Large => "select-option-lg radio-size-medium",
         }
     }
 }
@@ -155,6 +155,7 @@ pub struct SelectOption {
     value: Cow<'static, str>,
     label: HtmlText,
     trigger_label: Option<HtmlText>,
+    description: Option<HtmlText>,
     enabled: bool,
 }
 
@@ -166,6 +167,7 @@ impl SelectOption {
             value: value.into(),
             label: label.into(),
             trigger_label: None,
+            description: None,
             enabled: true,
         }
     }
@@ -184,6 +186,13 @@ impl SelectOption {
         self
     }
 
+    /// Add secondary detail text shown below the option label in the popup.
+    #[must_use]
+    pub fn with_description(mut self, description: impl Into<HtmlText>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
     /// Return the stable option value.
     #[must_use]
     pub fn value(&self) -> &str {
@@ -194,6 +203,12 @@ impl SelectOption {
     #[must_use]
     pub fn label(&self) -> &str {
         self.label.as_ref()
+    }
+
+    /// Return the optional secondary description text.
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        self.description.as_deref()
     }
 
     /// Return true when this option is enabled.
@@ -399,6 +414,13 @@ impl SelectState {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum SelectRowSizing {
+    #[default]
+    Fixed,
+    Variable,
+}
+
 /// Configurable dropdown selector with optional search, groups, prefix titles, and sizing.
 #[derive(Clone, Debug)]
 pub struct Select {
@@ -408,6 +430,7 @@ pub struct Select {
     options: Vec<SelectOption>,
     groups: Vec<SelectGroup>,
     searchable: bool,
+    row_sizing: SelectRowSizing,
     search_placeholder: HtmlText,
     search_icon: Cow<'static, str>,
     empty_label: HtmlText,
@@ -424,6 +447,7 @@ pub struct Select {
     max_title_chars: Option<usize>,
     trigger_icon: Option<Cow<'static, str>>,
     trigger_icon_label: HtmlText,
+    trigger_icon_size: Option<u8>,
     plain_trigger_when_selected: bool,
     trigger_class: Cow<'static, str>,
     disabled_trigger_class: Cow<'static, str>,
@@ -449,8 +473,9 @@ impl Select {
             options,
             groups: Vec::new(),
             searchable: false,
+            row_sizing: SelectRowSizing::Fixed,
             search_placeholder: HtmlText::from("Search…"),
-            search_icon: Cow::Borrowed("/explorer-media/search.svg"),
+            search_icon: Cow::Borrowed("/explorer-media/select-search.svg"),
             empty_label: HtmlText::from("No Data"),
             popup_label: HtmlText::from("Options"),
             size: SelectSize::Medium,
@@ -465,6 +490,7 @@ impl Select {
             max_title_chars: None,
             trigger_icon: Some(Cow::Borrowed("/explorer-media/chevron-down.svg")),
             trigger_icon_label: HtmlText::from("ChevronDown"),
+            trigger_icon_size: None,
             plain_trigger_when_selected: false,
             trigger_class: Cow::Borrowed("select-choice"),
             disabled_trigger_class: Cow::Borrowed("select-choice select-choice-muted"),
@@ -512,6 +538,17 @@ impl Select {
     #[must_use]
     pub const fn with_searchable(mut self, searchable: bool) -> Self {
         self.searchable = searchable;
+        self
+    }
+
+    /// Size each option row to its own content so multi-line details wrap cleanly.
+    #[must_use]
+    pub const fn with_variable_item_height(mut self, variable: bool) -> Self {
+        self.row_sizing = if variable {
+            SelectRowSizing::Variable
+        } else {
+            SelectRowSizing::Fixed
+        };
         self
     }
 
@@ -623,6 +660,8 @@ impl Select {
     ) -> Self {
         self.trigger_icon = Some(asset.into());
         self.trigger_icon_label = label.into();
+        // Custom trigger icons match gpui-kit's xsmall (12px) icon sizing.
+        self.trigger_icon_size = Some(12);
         self
     }
 
@@ -630,6 +669,7 @@ impl Select {
     #[must_use]
     pub fn without_trigger_icon(mut self) -> Self {
         self.trigger_icon = None;
+        self.trigger_icon_size = None;
         self
     }
 
@@ -828,7 +868,7 @@ impl Select {
         };
 
         let face_title = self.formatted_title(selected);
-        let mut label_attrs = Vec::new();
+        let mut label_attrs = vec![("class".into(), "select-trigger-label".into())];
         if let Some(label_width) = self.label_width {
             label_attrs.push(("width".into(), label_width.to_string().into()));
         }
@@ -864,7 +904,8 @@ impl Select {
                 format!("{}-icon", self.name),
                 "icon-tint input-gallery-description",
                 icon_asset.clone(),
-                self.size.icon_size(),
+                self.trigger_icon_size
+                    .unwrap_or_else(|| self.size.icon_size()),
             );
             face.children.push(icon);
         }
@@ -1088,6 +1129,9 @@ impl Select {
                     "kit-alert-choice select-option {}",
                     self.size.option_class()
                 );
+                if matches!(self.row_sizing, SelectRowSizing::Variable) {
+                    classes.push_str(" select-option-variable");
+                }
                 if is_selected {
                     classes.push_str(" select-option-selected");
                 }
@@ -1102,6 +1146,9 @@ impl Select {
                 )
                 .with_utility_classes(classes)
                 .with_property_updates();
+                if let Some(description) = &option.description {
+                    radio_builder = radio_builder.with_description(description.clone());
+                }
                 if self.attach_state {
                     radio_builder = radio_builder.with_action_state();
                 }

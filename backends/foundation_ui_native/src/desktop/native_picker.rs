@@ -291,7 +291,9 @@ mod macos {
         }
         // SAFETY: present_dropdown allocates PendingDropdown with Box::into_raw.
         let pending = unsafe { Box::from_raw(context.cast::<PendingDropdown>()) };
-        let outcome = show_ns_menu(&pending.anchor, pending.origin, &pending.items);
+        let outcome = objc2::rc::autoreleasepool(|_| {
+            show_ns_menu(&pending.anchor, pending.origin, &pending.items)
+        });
         (pending.callback)(outcome);
     }
 
@@ -376,7 +378,7 @@ mod macos {
                     let Some(ns_title) = ns_string(title) else {
                         continue;
                     };
-                    let action_sel = if command.is_some() {
+                    let action_sel = if command.is_some() && !*disabled {
                         Some(sel!(selectItem:))
                     } else {
                         None
@@ -394,7 +396,7 @@ mod macos {
                     if entry.is_null() {
                         continue;
                     }
-                    if let Some(cmd) = command {
+                    if let Some(cmd) = command.as_ref().filter(|_| !*disabled) {
                         let tag = isize::try_from(commands.len()).unwrap_or(-1);
                         commands.push(cmd.clone());
                         // SAFETY: Attach target and command index tag to NSMenuItem.
@@ -451,6 +453,59 @@ mod macos {
         Some(menu)
     }
 
+    fn cursor_location_in_view(
+        window: *mut AnyObject,
+        content_view: *mut AnyObject,
+    ) -> Option<CGPoint> {
+        let event_cls = AnyClass::get(c"NSEvent")?;
+        // SAFETY: +[NSEvent mouseLocation] returns the cursor position in screen coordinates.
+        let screen_pt: CGPoint = unsafe { msg_send![event_cls, mouseLocation] };
+        // SAFETY: -[NSWindow convertPointFromScreen:] converts screen coordinates to window space.
+        let window_pt: CGPoint = unsafe { msg_send![window, convertPointFromScreen: screen_pt] };
+        // SAFETY: -[NSView convertPoint:fromView:] with nil converts window coordinates to view space.
+        let view_pt: CGPoint = unsafe {
+            msg_send![
+                content_view,
+                convertPoint: window_pt,
+                fromView: ptr::null_mut::<AnyObject>()
+            ]
+        };
+        Some(view_pt)
+    }
+
+    fn resolve_menu_location(
+        window: *mut AnyObject,
+        content_view: *mut AnyObject,
+        origin: (f32, f32),
+    ) -> CGPoint {
+        // When no explicit window origin was captured (such as a left-click dropdown trigger),
+        // pop the native menu at the current cursor position in the content view.
+        if origin.0 == 0.0 && origin.1 == 0.0 {
+            if let Some(cursor) = cursor_location_in_view(window, content_view) {
+                return CGPoint {
+                    x: cursor.x + 2.0,
+                    y: cursor.y,
+                };
+            }
+        }
+        // SAFETY: Read NSView coordinate orientation and bounds.
+        let is_flipped: Bool = unsafe { msg_send![content_view, isFlipped] };
+        let bounds: CGRect = unsafe { msg_send![content_view, bounds] };
+        // Nudge x slightly right so the cursor does not land on the first menu item.
+        let x = f64::from(origin.0) + 4.0;
+        if is_flipped.as_bool() {
+            CGPoint {
+                x,
+                y: f64::from(origin.1),
+            }
+        } else {
+            CGPoint {
+                x,
+                y: (bounds.size.height - f64::from(origin.1)).max(0.0),
+            }
+        }
+    }
+
     fn show_ns_menu(
         anchor: &str,
         origin: (f32, f32),
@@ -499,20 +554,7 @@ mod macos {
             return NativePickerOutcome::Fallback;
         };
 
-        // SAFETY: Read NSView coordinate orientation and bounds.
-        let is_flipped: Bool = unsafe { msg_send![content_view, isFlipped] };
-        let bounds: CGRect = unsafe { msg_send![content_view, bounds] };
-        let location = if is_flipped.as_bool() {
-            CGPoint {
-                x: f64::from(origin.0),
-                y: f64::from(origin.1),
-            }
-        } else {
-            CGPoint {
-                x: f64::from(origin.0),
-                y: (bounds.size.height - f64::from(origin.1)).max(0.0),
-            }
-        };
+        let location = resolve_menu_location(window, content_view, origin);
 
         SELECTED_TAG.with(|slot| slot.set(None));
         // SAFETY: popUpMenuPositioningItem:atLocation:inView: runs on the main thread
@@ -533,12 +575,12 @@ mod macos {
             let (): () = msg_send![target, release];
         }
 
-        if selected.as_bool() {
-            if let Some(index) = selected_tag.and_then(|tag| usize::try_from(tag).ok()) {
-                if let Some(command) = commands.get(index).cloned() {
-                    return NativePickerOutcome::Selected(command);
-                }
+        if let Some(index) = selected_tag.and_then(|tag| usize::try_from(tag).ok()) {
+            if let Some(command) = commands.get(index).cloned() {
+                return NativePickerOutcome::Selected(command);
             }
+        }
+        if selected.as_bool() {
             return NativePickerOutcome::Handled;
         }
         NativePickerOutcome::Dismissed

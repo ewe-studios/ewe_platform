@@ -1,11 +1,13 @@
 //! Showcase `NativeMenu` with Kit builder, reusable menu items, and dropdown examples.
 
 use crate::components::{
-    menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement, NativeMenu},
     Button,
+    menus::{
+        Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement, NativeMenu,
+    },
 };
 
-use super::{change_action, input_error, ActionResult, Context, Document, Html, Interaction, Site};
+use super::{ActionResult, Context, Document, Html, Interaction, Site, change_action, input_error};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TriggerKind {
@@ -225,6 +227,40 @@ fn find_branch(entries: &[SpecEntry], slug: &str) -> Option<&'static [SpecEntry]
     None
 }
 
+fn find_entry_recursive(
+    entries: &[SpecEntry],
+    slug: &str,
+    depth: usize,
+) -> Option<(usize, SpecEntry)> {
+    for entry in entries {
+        match entry {
+            SpecEntry::Command { slug: item, .. } if *item == slug => {
+                return Some((depth, entry.clone()));
+            }
+            SpecEntry::Submenu {
+                slug: item,
+                children,
+                ..
+            } => {
+                if *item == slug {
+                    return Some((depth, entry.clone()));
+                }
+                if let Some(found) = find_entry_recursive(children, slug, depth + 1) {
+                    return Some(found);
+                }
+            }
+            SpecEntry::Command { .. } | SpecEntry::Separator => {}
+        }
+    }
+    None
+}
+
+fn strip_item_prefix(input: &str) -> Option<&str> {
+    input
+        .strip_prefix("nm-item-")
+        .or_else(|| input.strip_prefix("nm-native-"))
+}
+
 fn command_button<const SERVER: bool>(id: &str, label: &str, classes: &str) -> Button {
     let button = Button::new(id.to_owned(), label.to_owned(), change_action::<SERVER>())
         .with_value(id.to_owned())
@@ -275,6 +311,153 @@ fn context_area<const SERVER: bool>(id: &str, label_id: &str) -> Html {
     .render_with_content(box_body, true);
     foundation_ui_runtime::html! {
         <Stack class="kit-menu-column" spacing="0">{area}</Stack>
+    }
+}
+
+fn has_html_id(node: &Html, expected: &str) -> bool {
+    node.attributes
+        .iter()
+        .any(|(key, value)| key.name() == Some("id") && value.as_ref() == expected)
+}
+
+fn contains_html_id(node: &Html, expected: &str) -> bool {
+    has_html_id(node, expected)
+        || node
+            .children
+            .iter()
+            .any(|child| contains_html_id(child, expected))
+}
+
+fn mark_checked_by_id(node: &mut Html, expected: &str) {
+    if has_html_id(node, expected) {
+        if !node
+            .attributes
+            .iter()
+            .any(|(key, _)| key.name() == Some("checked"))
+        {
+            node.attributes.push(("checked".into(), "true".into()));
+        }
+        return;
+    }
+    for child in &mut node.children {
+        mark_checked_by_id(child, expected);
+    }
+}
+
+fn build_hidden_submenu_entries<const SERVER: bool>(
+    slug: &str,
+    label: &'static str,
+    children: &[SpecEntry],
+) -> Html {
+    fn native_entries<const SERVER: bool>(entries: &[SpecEntry]) -> Vec<MenuEntry> {
+        entries
+            .iter()
+            .map(|entry| match entry {
+                SpecEntry::Separator => MenuEntry::Separator,
+                SpecEntry::Command {
+                    slug,
+                    label,
+                    enabled,
+                    link,
+                    checked,
+                    ..
+                } => {
+                    let id = format!("nm-native-{slug}");
+                    let mut cmd =
+                        MenuCommand::new(id.clone(), *label, change_action::<SERVER>(), id)
+                            .with_enabled(*enabled)
+                            .with_link(*link)
+                            .with_checked(*checked);
+                    if SERVER {
+                        cmd = cmd.with_action_state();
+                    }
+                    MenuEntry::Command(cmd)
+                }
+                SpecEntry::Submenu {
+                    slug,
+                    label,
+                    children,
+                } => {
+                    let trigger =
+                        command_button::<SERVER>(&format!("nm-native-{slug}"), label, "menu-item");
+                    MenuEntry::Submenu(
+                        Menu::new(
+                            format!("nm-menu-{slug}"),
+                            *label,
+                            trigger,
+                            native_entries::<SERVER>(children),
+                        ),
+                        false,
+                    )
+                }
+            })
+            .collect()
+    }
+
+    let rendered = NativeMenu::new(Menu::new(
+        format!("nm-menu-{slug}"),
+        label,
+        Button::passive(format!("nm-native-{slug}-passive"), label),
+        native_entries::<SERVER>(children),
+    ))
+    .render(false);
+    // Extract the hidden `menu-entries` popover child for native OS submenu projection.
+    rendered
+        .children
+        .into_iter()
+        .nth(1)
+        .unwrap_or_else(|| Html::view_element("Stack", Vec::new(), false))
+}
+
+fn attach_native_metadata<const SERVER: bool>(popup: &mut Html, entries: &[SpecEntry]) {
+    // Set `checked="true"` on checked rich menu items so `DesktopView::native_dropdown_request`
+    // projects their checked state into native `NSMenuItem` checkmarks.
+    for entry in entries {
+        if let SpecEntry::Command {
+            slug,
+            checked: true,
+            ..
+        } = entry
+        {
+            mark_checked_by_id(popup, &format!("nm-item-{slug}"));
+        }
+    }
+    // Wrap submenu trigger rows in a `menu` stack with hidden `menu-entries` so native OS menus
+    // project full nested submenus while the fallback overlay keeps the original row layout.
+    let Some(list) = popup.children.first_mut() else {
+        return;
+    };
+    for entry in entries {
+        let SpecEntry::Submenu {
+            slug,
+            label,
+            children,
+        } = entry
+        else {
+            continue;
+        };
+        let target_id = format!("nm-item-{slug}");
+        let Some(pos) = list
+            .children
+            .iter()
+            .position(|child| contains_html_id(child, &target_id))
+        else {
+            continue;
+        };
+        let trigger_row = list.children.remove(pos);
+        let hidden_entries = build_hidden_submenu_entries::<SERVER>(slug, label, children);
+        let mut wrapper = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("nm-menu-{slug}").into()),
+                ("a11y_label".into(), (*label).into()),
+                ("class".into(), "menu".into()),
+            ],
+            false,
+        );
+        wrapper.children.push(trigger_row);
+        wrapper.children.push(hidden_entries);
+        list.children.insert(pos, wrapper);
     }
 }
 
@@ -329,14 +512,10 @@ impl Gallery {
                     checked,
                 } => {
                     let id = format!("nm-item-{slug}");
-                    let mut cmd = MenuCommand::new(
-                        id.clone(),
-                        *label,
-                        change_action::<SERVER>(),
-                        id,
-                    )
-                    .with_enabled(*enabled)
-                    .with_link(*link);
+                    let mut cmd =
+                        MenuCommand::new(id.clone(), *label, change_action::<SERVER>(), id)
+                            .with_enabled(*enabled)
+                            .with_link(*link);
                     if *checked {
                         cmd = cmd.with_checked(true);
                     }
@@ -348,105 +527,23 @@ impl Gallery {
                     }
                     MenuEntry::Command(cmd)
                 }
-                SpecEntry::Submenu {
-                    slug,
-                    label,
-                    children,
-                } => {
+                SpecEntry::Submenu { slug, label, .. } => {
                     let id = format!("nm-item-{slug}");
-                    let mut cmd = MenuCommand::new(
-                        id.clone(),
-                        *label,
-                        change_action::<SERVER>(),
-                        id,
-                    )
-                    .with_submenu_indicator(true);
+                    let mut cmd =
+                        MenuCommand::new(id.clone(), *label, change_action::<SERVER>(), id)
+                            .with_submenu_indicator(true);
                     if SERVER {
                         cmd = cmd.with_action_state();
                     }
-                    let _nested = Self::to_menu_entries::<SERVER>(children);
                     MenuEntry::Command(cmd)
                 }
             })
             .collect()
     }
 
-    fn build_native_definition<const SERVER: bool>(&self, kind: TriggerKind) -> NativeMenu {
-        fn build_entries<const SERVER: bool>(entries: &[SpecEntry]) -> Vec<MenuEntry> {
-            entries
-                .iter()
-                .map(|entry| match entry {
-                    SpecEntry::Separator => MenuEntry::Separator,
-                    SpecEntry::Command {
-                        slug,
-                        label,
-                        icon,
-                        enabled,
-                        link,
-                        checked,
-                    } => {
-                        let id = format!("nm-def-{slug}");
-                        let mut cmd = MenuCommand::new(
-                            id.clone(),
-                            *label,
-                            change_action::<SERVER>(),
-                            format!("nm-item-{slug}"),
-                        )
-                        .with_enabled(*enabled)
-                        .with_link(*link)
-                        .with_checked(*checked);
-                        if let Some(asset) = icon {
-                            cmd = cmd.with_icon(format!("/explorer-media/{asset}.svg"), 14);
-                        }
-                        if SERVER {
-                            cmd = cmd.with_action_state();
-                        }
-                        MenuEntry::Command(cmd)
-                    }
-                    SpecEntry::Submenu {
-                        slug,
-                        label,
-                        children,
-                    } => {
-                        let trigger = command_button::<SERVER>(
-                            &format!("nm-def-{slug}"),
-                            label,
-                        "menu-item",
-                        );
-                        MenuEntry::Submenu(
-                            Menu::new(
-                                format!("nm-def-menu-{slug}"),
-                                *label,
-                                trigger,
-                                build_entries::<SERVER>(children),
-                            ),
-                            false,
-                        )
-                    }
-                })
-                .collect()
-        }
-
-        let trigger_id = match kind {
-            TriggerKind::Builder => "nm-builder-trigger",
-            TriggerKind::MenuItems => "nm-items-trigger",
-            TriggerKind::Dropdown => "nm-dropdown-trigger",
-        };
-        let label = match kind {
-            TriggerKind::Builder | TriggerKind::MenuItems => "Right-click here",
-            TriggerKind::Dropdown => "Open Menu",
-        };
-        let entries = build_entries::<SERVER>(&self.root_entries(kind));
-        NativeMenu::new(Menu::new(
-            format!("{trigger_id}-native"),
-            label,
-            Button::passive(format!("{trigger_id}-passive"), label),
-            entries,
-        ))
-    }
-
     fn render_popup<const SERVER: bool>(&self, kind: TriggerKind, level: usize) -> Html {
-        let entries = Self::to_menu_entries::<SERVER>(&self.level_entries(kind, level));
+        let spec_entries = self.level_entries(kind, level);
+        let entries = Self::to_menu_entries::<SERVER>(&spec_entries);
         let id = if level == 0 {
             "nm-popup".to_owned()
         } else {
@@ -465,7 +562,7 @@ impl Gallery {
             (
                 trigger.to_owned(),
                 placement,
-                "kit-menu-popup menu-root kit-menu-edit-panel",
+                "kit-menu-popup menu-root kit-menu-edit-panel native-dropdown",
             )
         } else {
             let parent = self.submenus[level - 1];
@@ -485,15 +582,15 @@ impl Gallery {
         if kind != TriggerKind::MenuItems {
             popup = popup.with_check_side(MenuCheckSide::Left);
         }
-        popup.render_popup()
+        let mut rendered = popup.render_popup();
+        if level == 0 {
+            attach_native_metadata::<SERVER>(&mut rendered, &spec_entries);
+        }
+        rendered
     }
 
     /// Render the three Kit `NativeMenu` sections and any active popup levels.
     pub(super) fn render<const SERVER: bool>(&self) -> Html {
-        let _builder_native = self.build_native_definition::<SERVER>(TriggerKind::Builder);
-        let _items_native = self.build_native_definition::<SERVER>(TriggerKind::MenuItems);
-        let _dropdown_native = self.build_native_definition::<SERVER>(TriggerKind::Dropdown);
-
         let builder = section(
             "builder",
             "Builder API",
@@ -537,39 +634,49 @@ impl Gallery {
         }
     }
 
-    fn apply(&mut self, input: &str) -> Result<(), foundation_errstacks::ErrorTrace<foundation_ui_runtime::action::ActionError>> {
+    fn apply(
+        &mut self,
+        input: &str,
+    ) -> Result<(), foundation_errstacks::ErrorTrace<foundation_ui_runtime::action::ActionError>>
+    {
         match input {
             "nm-builder-trigger" => {
-                self.open = Some(TriggerKind::Builder);
+                let close = self.open == Some(TriggerKind::Builder);
                 self.submenus.clear();
+                self.open = (!close).then_some(TriggerKind::Builder);
             }
             "nm-items-trigger" => {
-                self.open = Some(TriggerKind::MenuItems);
+                let close = self.open == Some(TriggerKind::MenuItems);
                 self.submenus.clear();
+                self.open = (!close).then_some(TriggerKind::MenuItems);
             }
             "nm-dropdown-trigger" => {
                 let close = self.open == Some(TriggerKind::Dropdown);
                 self.submenus.clear();
                 self.open = (!close).then_some(TriggerKind::Dropdown);
             }
-            "nm-dropdown-trigger:escape" => {
+            "nm-builder-trigger:escape"
+            | "nm-items-trigger:escape"
+            | "nm-dropdown-trigger:escape" => {
                 if self.submenus.pop().is_none() {
                     self.open = None;
                 }
             }
-            "nm-dropdown-trigger:outside" => {
+            "nm-builder-trigger:outside"
+            | "nm-items-trigger:outside"
+            | "nm-dropdown-trigger:outside" => {
                 self.open = None;
                 self.submenus.clear();
             }
             _ => {
-                let Some(slug) = input.strip_prefix("nm-item-") else {
+                let Some(slug) = strip_item_prefix(input) else {
                     return Err(input_error("Choose a native menu item"));
                 };
                 let Some(kind) = self.open else {
                     return Err(input_error("Open a native menu first"));
                 };
                 let root = self.root_entries(kind);
-                let Some((depth, entry)) = find_entry_in_path(&root, &self.submenus, slug) else {
+                let Some((depth, entry)) = find_entry_recursive(&root, slug, 0) else {
                     return Err(input_error("Choose an enabled native menu item"));
                 };
                 match entry {
@@ -597,33 +704,6 @@ impl Gallery {
     }
 }
 
-fn find_entry_in_path(
-    root: &[SpecEntry],
-    submenus: &[&'static str],
-    slug: &str,
-) -> Option<(usize, SpecEntry)> {
-    let mut candidates: Vec<(usize, &[SpecEntry])> = vec![(0, root)];
-    for (idx, branch) in submenus.iter().enumerate() {
-        if let Some(children) = find_branch(root, branch) {
-            candidates.push((idx + 1, children));
-        }
-    }
-    for (depth, list) in candidates.into_iter().rev() {
-        for entry in list {
-            match entry {
-                SpecEntry::Command { slug: item, .. }
-                | SpecEntry::Submenu { slug: item, .. }
-                    if *item == slug =>
-                {
-                    return Some((depth, entry.clone()));
-                }
-                _ => {}
-            }
-        }
-    }
-    None
-}
-
 /// Dispatch Explorer events for the `NativeMenu` gallery panel.
 pub(super) fn change<const SERVER: bool, T>(
     ctx: &Context,
@@ -637,8 +717,16 @@ pub(super) fn change<const SERVER: bool, T>(
         return None;
     }
     let input = event.input_value.as_str();
-    let owner = if input == "nm-dropdown-trigger:escape" || input == "nm-dropdown-trigger:outside" {
-        "nm-dropdown-trigger"
+    let owner = if let Some(trigger) = input
+        .strip_suffix(":escape")
+        .or_else(|| input.strip_suffix(":outside"))
+        .filter(|prefix| {
+            matches!(
+                *prefix,
+                "nm-builder-trigger" | "nm-items-trigger" | "nm-dropdown-trigger"
+            )
+        }) {
+        trigger
     } else if input.starts_with("nm-") {
         input
     } else {
@@ -647,7 +735,12 @@ pub(super) fn change<const SERVER: bool, T>(
     if event.event_name != "tap" || !site.owns(document, owner, event) {
         return None;
     }
-    if let Err(err) = document.panel_state.settings_samples.native_menu.apply(input) {
+    if let Err(err) = document
+        .panel_state
+        .settings_samples
+        .native_menu
+        .apply(input)
+    {
         return Some(Err(err));
     }
     Some(site.replace::<SERVER>(ctx, document, "NativeMenu"))

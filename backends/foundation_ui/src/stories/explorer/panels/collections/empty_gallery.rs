@@ -27,7 +27,7 @@ use crate::{
 
 use super::Samples;
 const PROJECTS: [&str; 3] = ["Design system", "Website", "Mobile app"];
-const DOCS_URL: &str = "https://gpui-kit.com/docs/getting-started";
+const DOCS_URL: &str = "https://github.com/ewe-studios/ewe_platform";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum EmptyDialog {

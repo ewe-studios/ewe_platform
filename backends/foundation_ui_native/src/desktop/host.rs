@@ -60,6 +60,7 @@ mod scrollbar;
 mod search;
 mod selectable_text;
 mod slider;
+mod speech;
 mod tabs_focus;
 mod text_input;
 mod toast_stack;
@@ -882,6 +883,7 @@ struct Surface {
     clipboard: clipboard::Feedback,
     disclosures: disclosure::Disclosures,
     shell_motions: decorations::ShellMotions,
+    speech_motion: speech::SpeechMotionState,
     motion: Rc<motion::MotionRuntime>,
     tab_indicator_bounds: Rc<std::cell::RefCell<BTreeMap<String, (f32, f32)>>>,
     viewport_anchors: Vec<viewport::Anchor>,
@@ -1012,6 +1014,7 @@ impl Surface {
             clipboard: clipboard::Feedback::default(),
             disclosures: disclosure::Disclosures::default(),
             shell_motions: decorations::ShellMotions::default(),
+            speech_motion: speech::SpeechMotionState::default(),
             motion: Rc::default(),
             tab_indicator_bounds: Rc::default(),
             viewport_anchors: Vec::new(),
@@ -2293,6 +2296,7 @@ impl Surface {
         self.clipboard.expire(cx);
         self.disclosures.update(self.view.root(), window, cx);
         self.shell_motions.update(self.view.root(), window, cx);
+        self.speech_motion.update(self.view.root(), window, cx);
         self.carousel_tracks
             .update(self.view.root(), self.pending, window, cx);
         // Keep the window preference when a route has no appearance control.
@@ -3429,6 +3433,9 @@ fn render_container_node<'a>(
             cx,
         ));
     }
+    if node.drawing().is_some() && speech::is_speech_surface(node) {
+        return Some(speech::render(view, node, surface, viewport.dark, cx));
+    }
     if let Some(drawing) = node.drawing() {
         return Some(drawing::render(
             view,
@@ -3620,7 +3627,9 @@ fn render_text_node(
             .text_sm()
             .text_color(gpui::rgb(if dark { 0x00c6_d0e4 } else { 0x0049_5975 }));
     }
-    if super::keyboard::has_class(node, "avatar-fallback") {
+    if super::keyboard::has_class(node, "avatar-fallback")
+        || super::keyboard::has_class(node, "tag")
+    {
         label = label.flex().items_center().justify_center();
     }
     if super::keyboard::has_class(node, "spinner") {

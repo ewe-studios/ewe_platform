@@ -86,7 +86,7 @@ impl<'a, D: TagReader> TagDsl<'a, D> {
         let height = match size {
             "Medium" => 25.0,
             "Large" => 27.5,
-            "Small" | "XSmall" => 20.0,
+            "Small" | "XSmall" => 18.5,
             _ => panic!("Unknown size"),
         };
         assert!(page.size.y >= page.description.y + page.description.height);

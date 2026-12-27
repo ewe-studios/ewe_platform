@@ -69,6 +69,41 @@ const REGIONS: Rows = &[
     ("jp", "JP"),
     ("kr", "KR"),
 ];
+type DetailedRows = &'static [(&'static str, &'static str, Option<&'static str>)];
+const SAVE_LOCATIONS: DetailedRows = &[
+    ("ask", "Ask every time", None),
+    ("computer", "This computer", Some("Documents/Exports")),
+    ("server", "Home server", Some("38 GB used of 50 GB (76%)")),
+    ("usb", "USB drive", Some("Not connected")),
+];
+const UPDATE_CHANNELS: DetailedRows = &[
+    ("stable", "Stable", Some("Tested releases, once a month.")),
+    (
+        "beta",
+        "Beta",
+        Some("New features two weeks early, with fixes along the way."),
+    ),
+    (
+        "nightly",
+        "Nightly",
+        Some("Last night's build. Expect rough edges, and back up your projects first."),
+    ),
+    ("pinned", "Pinned", Some("Stay on this version.")),
+];
+const VARIABLE_FIELDS: [(&str, &str, &str, DetailedRows); 2] = [
+    (
+        "var-select-location",
+        "Variable item height",
+        "Size each option to its own content.",
+        SAVE_LOCATIONS,
+    ),
+    (
+        "var-select-channel",
+        "Variable item height with long text",
+        "Text too long for the menu wraps, and its option grows.",
+        UPDATE_CHANNELS,
+    ),
+];
 const FIELDS: [(&str, &str, &str, Rows); 8] = [
     (
         "select-country",
@@ -130,6 +165,7 @@ enum MenuPopup {
 #[derive(Debug)]
 pub(super) struct Gallery {
     states: [SelectState; 8],
+    variable_states: [SelectState; 2],
     menu_open: Option<MenuPopup>,
     phone: String,
     disabled: bool,
@@ -150,6 +186,10 @@ impl Default for Gallery {
                 SelectState::new(),
                 SelectState::new(),
                 SelectState::with_selected("cn"),
+            ],
+            variable_states: [
+                SelectState::with_selected("ask"),
+                SelectState::with_selected("stable"),
             ],
             menu_open: None,
             phone: String::new(),
@@ -242,7 +282,13 @@ fn build_select<const SERVER: bool>(index: usize, size: SelectSize, native_mode:
         )
     };
 
-    let height = if index == 4 { 96 } else { 240 };
+    let height = match index {
+        1 => 228,
+        4 | 6 => 96,
+        5 => 136,
+        7 => 168,
+        _ => 240,
+    };
     select = select
         .with_size(size)
         .with_presentation(if native_mode {
@@ -259,14 +305,8 @@ fn build_select<const SERVER: bool>(index: usize, size: SelectSize, native_mode:
             7 => 140,
             _ => 280,
         })
-        .with_trigger_width(if index == 7 { 102 } else { 280 })
-        .with_label_width(if index == 7 {
-            56
-        } else if index == 1 {
-            242
-        } else {
-            234
-        })
+        .with_trigger_width(if index == 7 { 80 } else { 280 })
+        .with_label_width(if index == 7 { 36 } else { 234 })
         .with_max_title_chars(34)
         .with_dismiss_button(SelectDismissButton::new(
             "select-dismiss",
@@ -292,6 +332,44 @@ fn build_select<const SERVER: bool>(index: usize, size: SelectSize, native_mode:
     select
 }
 
+fn build_variable_select<const SERVER: bool>(
+    index: usize,
+    size: SelectSize,
+    native_mode: bool,
+) -> Select {
+    let (name, _, _, rows) = VARIABLE_FIELDS[index];
+    let actions = SelectActions::single(change_action::<SERVER>());
+    let options = rows
+        .iter()
+        .map(|&(key, label, detail)| {
+            let entry = SelectOption::new(key, label);
+            match detail {
+                Some(description) => entry.with_description(description),
+                None => entry,
+            }
+        })
+        .collect();
+    Select::new(name, "Please select", actions, options)
+        .with_size(size)
+        .with_presentation(if native_mode {
+            PickerPresentation::Native
+        } else {
+            PickerPresentation::BuiltIn
+        })
+        .with_variable_item_height(true)
+        .with_results_panel(NonZeroU32::new(220).expect("Menu height is positive"))
+        .with_menu_width(280)
+        .with_trigger_width(280)
+        .with_label_width(234)
+        .with_max_title_chars(34)
+        .with_dismiss_button(SelectDismissButton::new(
+            "select-dismiss",
+            "Close",
+            "select-dismiss",
+        ))
+        .with_action_state(SERVER)
+}
+
 impl Gallery {
     fn enabled(&self, index: usize) -> bool {
         index == 7 || (index != 2 && !self.disabled)
@@ -311,6 +389,22 @@ impl Gallery {
         for state in &mut self.states {
             state.close();
         }
+        for state in &mut self.variable_states {
+            state.close();
+        }
+    }
+
+    fn variable_example<const SERVER: bool>(&self, index: usize) -> Html {
+        let (prefix, title, caption, _) = VARIABLE_FIELDS[index];
+        let mut select = build_variable_select::<SERVER>(index, self.size, self.native_mode);
+        let enabled_class = if self.variable_states[index].selected().is_none() {
+            "select-choice select-choice-placeholder"
+        } else {
+            "select-choice"
+        };
+        select = select.with_trigger_classes(enabled_class, "select-choice select-choice-muted");
+        let control = select.render(&self.variable_states[index], !self.disabled);
+        select_section(prefix, title, caption, control)
     }
 
     fn example<const SERVER: bool>(&self, index: usize) -> Html {
@@ -448,9 +542,14 @@ impl Gallery {
         .with_popup_classes("kit-menu-popup kit-alert-menu")
         .render(self.menu_open == Some(MenuPopup::Options));
 
-        let fields = (0..FIELDS.len())
-            .map(|i| self.example::<SERVER>(i))
-            .collect::<Vec<_>>();
+        let mut fields = Vec::with_capacity(FIELDS.len() + VARIABLE_FIELDS.len());
+        for i in 0..FIELDS.len() {
+            fields.push(self.example::<SERVER>(i));
+            if i == 4 {
+                fields.push(self.variable_example::<SERVER>(0));
+                fields.push(self.variable_example::<SERVER>(1));
+            }
+        }
         let reports = self.reports();
         foundation_ui_runtime::html! {
             <Stack spacing="15">
@@ -462,7 +561,8 @@ impl Gallery {
 
     fn activate(&mut self, target: &str) -> bool {
         let previous_menu = self.menu_open;
-        let any_field_open = self.states.iter().any(SelectState::is_open);
+        let any_field_open = self.states.iter().any(SelectState::is_open)
+            || self.variable_states.iter().any(SelectState::is_open);
         let mut next_menu = None;
         match target {
             "select-dismiss" if any_field_open => {}
@@ -556,6 +656,34 @@ pub(super) fn change<const SERVER: bool, T>(
             return site.replace::<SERVER>(ctx, document, "Select");
         }
     }
+    for (index, (name, _, _, rows)) in VARIABLE_FIELDS.iter().enumerate() {
+        let current = &document.panel_state.settings_samples.select;
+        if current.disabled {
+            continue;
+        }
+        let open = current.variable_states[index].is_open();
+        if event.event_name == "tap" && owns(&format!("{name}-trigger")) {
+            let state = &mut document.panel_state.settings_samples.select;
+            state.close_all();
+            if !open {
+                state.variable_states[index].open();
+            }
+            return site.replace::<SERVER>(ctx, document, "Select");
+        }
+        if !open {
+            continue;
+        }
+        if matches!(event.event_name.as_str(), "tap" | "change") && owns(&format!("{name}-{input}"))
+        {
+            let &(key, _, _) = rows
+                .iter()
+                .find(|(key, _, _)| key.eq_ignore_ascii_case(input))
+                .ok_or_else(|| input_error("Choose a visible option"))?;
+            let state = &mut document.panel_state.settings_samples.select;
+            state.variable_states[index].choose(key);
+            return site.replace::<SERVER>(ctx, document, "Select");
+        }
+    }
     if event.event_name == "tap"
         && owns(input)
         && document.panel_state.settings_samples.select.activate(input)
@@ -576,5 +704,8 @@ pub(super) fn owns<T>(document: &Document, event: &Interaction<T>) -> bool {
             named(&format!("{base}-trigger"))
                 || named(&format!("{base}-query"))
                 || named(&format!("{base}-{}", event.input_value))
+        })
+        || VARIABLE_FIELDS.iter().any(|(base, _, _, _)| {
+            named(&format!("{base}-trigger")) || named(&format!("{base}-{}", event.input_value))
         })
 }

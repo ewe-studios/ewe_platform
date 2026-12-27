@@ -2,19 +2,21 @@
 
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
-    action::{ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
 use super::{Site, Update};
 use crate::{
     components::{
+        Button, FormField, InputGroup, Kbd, TextInput, TextInputSize, Textarea,
         fields::FOCUS_ON_UPDATE_CLASS,
         messages::CLIPBOARD_VALUE_CLASS,
         navigation::GroupBox,
         overlays::{Popover, Spinner, SpinnerSize, Tooltip, TooltipPlacement},
         visuals::Icon,
-        Button, FormField, InputGroup, Kbd, TextInput, TextInputSize, Textarea,
     },
     stories::explorer::document::{input_error, with_state},
 };
@@ -456,13 +458,17 @@ impl Gallery {
             section(
                 "input-group-autogrow",
                 "Auto-growing textarea",
-                Some("The textarea keeps its own typography; the footer holds a primary submit action."),
+                Some(
+                    "The textarea keeps its own typography; the footer holds a primary submit action.",
+                ),
                 self.render_autogrow::<SERVER>(action),
             ),
             section(
                 "input-group-form",
                 "Form composition",
-                Some("Use Field and GroupBox to keep labels, descriptions, and the save action together."),
+                Some(
+                    "Use Field and GroupBox to keep labels, descriptions, and the save action together.",
+                ),
                 self.render_form_composition::<SERVER>(action),
             ),
             section(
@@ -668,7 +674,10 @@ impl Gallery {
         )
         .with_size(TextInputSize::Medium)
         .with_utility_classes("kit-ig-frame")
-        .with_inline_start(InputGroup::addon_text("input-group-text-prefix", "https://"))
+        .with_inline_start(InputGroup::addon_text(
+            "input-group-text-prefix",
+            "https://",
+        ))
         .with_inline_end(InputGroup::addon_text("input-group-text-suffix", ".com"))
         .render_frame(self.text_domain.clone(), true);
 
@@ -679,7 +688,10 @@ impl Gallery {
         )
         .with_size(TextInputSize::Medium)
         .with_utility_classes("kit-ig-frame")
-        .with_inline_end(InputGroup::addon_text("input-group-text-company", "@company.com"))
+        .with_inline_end(InputGroup::addon_text(
+            "input-group-text-company",
+            "@company.com",
+        ))
         .render_frame(self.text_work.clone(), true);
 
         column(vec![row1, row2, row3, row4])
@@ -694,13 +706,9 @@ impl Gallery {
         let copy_icon = Icon::new("input-group-buttons-copy-icon", "Copy URL")
             .with_utility_classes("icon-tint kit-ig-btn-icon")
             .render(copy_asset);
-        let mut copy_btn = Button::new(
-            "input-group-buttons-copy",
-            "Copy URL",
-            action.to_owned(),
-        )
-        .with_value("https://gpui-kit.com")
-        .with_utility_classes(format!("kit-ig-icon-btn {CLIPBOARD_VALUE_CLASS}"));
+        let mut copy_btn = Button::new("input-group-buttons-copy", "Copy URL", action.to_owned())
+            .with_value("https://gpui-kit.com")
+            .with_utility_classes(format!("kit-ig-icon-btn {CLIPBOARD_VALUE_CLASS}"));
         if SERVER {
             copy_btn = copy_btn.with_action_state();
         }
@@ -804,53 +812,63 @@ impl Gallery {
     }
 
     fn render_file_menu_row<const SERVER: bool>(&self, action: &str) -> Html {
-        let file_btn = icon_button::<SERVER>(
+        let file_btn = text_button::<SERVER>(
             "input-group-menu-file-trigger",
             "More",
             "menu:file:toggle",
-            "/explorer-media/ellipsis.svg",
-            "kit-ig-icon-btn",
+            "kit-ig-compact-btn kit-ig-menu-trigger",
             action,
-        );
-        let file_menu = (self.open_menu == Some(MenuKind::Filename)).then(|| {
-            let mut copy_btn = Button::new(
-                "input-group-menu-file-copy",
-                "Copy filename",
-                action.to_owned(),
-            )
-            .with_value(self.menu_filename.clone())
-            .with_utility_classes(format!("menu-item {CLIPBOARD_VALUE_CLASS}"));
-            if SERVER {
-                copy_btn = copy_btn.with_action_state();
-            }
-            let reset_btn = text_button::<SERVER>(
-                "input-group-menu-file-reset",
-                "Reset filename",
-                "menu:file:reset",
-                "menu-item",
-                action,
-            )
-            .render(true);
-            let clear_btn = text_button::<SERVER>(
-                "input-group-menu-file-clear",
-                "Clear filename",
-                "menu:file:clear",
-                "menu-item",
-                action,
-            )
-            .render(true);
-            let mut popup = Popover::new("input-group-menu-file-popup", "Filename actions")
-                .with_anchor("input-group-menu-file-trigger");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="150" spacing="2">
-                    {copy_btn.render(true)}{reset_btn}{clear_btn}
-                </Stack>
+        )
+        .render(true);
+        let file_menu = (self.open_menu == Some(MenuKind::Filename))
+            .then(|| {
+                let mut copy_btn = Button::new(
+                    "input-group-menu-file-copy",
+                    "Copy filename",
+                    action.to_owned(),
+                )
+                .with_value(self.menu_filename.clone())
+                .with_utility_classes(format!(
+                    "menu-item kit-menu-row kit-ig-menu-item {CLIPBOARD_VALUE_CLASS}"
+                ));
+                if SERVER {
+                    copy_btn = copy_btn.with_action_state();
+                }
+                let reset_btn = text_button::<SERVER>(
+                    "input-group-menu-file-reset",
+                    "Reset filename",
+                    "menu:file:reset",
+                    "menu-item kit-menu-row kit-ig-menu-item",
+                    action,
+                )
+                .render(true);
+                let clear_btn = text_button::<SERVER>(
+                    "input-group-menu-file-clear",
+                    "Clear filename",
+                    "menu:file:clear",
+                    "menu-item kit-menu-row kit-ig-menu-item",
+                    action,
+                )
+                .render(true);
+                let mut popup = Popover::new("input-group-menu-file-popup", "Filename actions")
+                    .with_anchor("input-group-menu-file-trigger")
+                    .with_overlay_closable(true)
+                    .with_escape_dismiss(true)
+                    .with_utility_classes(
+                        "kit-menu-popup kit-ig-menu-popup popup-dropdown popup-gap-4",
+                    );
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="148" spacing="2" class="kit-ig-menu-list">
+                        {copy_btn.render(true)}{reset_btn}{clear_btn}
+                    </Stack>
+                })
             })
-        }).flatten();
+            .flatten();
         InputGroup::new(
             "input-group-menu-filename-group",
-            input::<SERVER>("input-group-menu-filename", "Filename", action),
+            input::<SERVER>("input-group-menu-filename", "Filename", action)
+                .with_placeholder("Enter file name"),
         )
         .with_size(TextInputSize::Medium)
         .with_utility_classes("kit-ig-frame")
@@ -865,29 +883,36 @@ impl Gallery {
             "menu:scope:toggle",
             action,
         );
-        let scope_menu = (self.open_menu == Some(MenuKind::Scope)).then(|| {
-            let items = SCOPES
-                .into_iter()
-                .enumerate()
-                .map(|(index, label)| {
-                    text_button::<SERVER>(
-                        &format!("input-group-menu-scope-{index}"),
-                        label,
-                        &format!("menu:scope:{label}"),
-                        "menu-item",
-                        action,
-                    )
-                    .with_selected(self.menu_scope == label)
-                    .render(true)
+        let scope_menu = (self.open_menu == Some(MenuKind::Scope))
+            .then(|| {
+                let items = SCOPES
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, label)| {
+                        text_button::<SERVER>(
+                            &format!("input-group-menu-scope-{index}"),
+                            label,
+                            &format!("menu:scope:{label}"),
+                            "menu-item kit-menu-row kit-menu-checkable kit-ig-menu-item",
+                            action,
+                        )
+                        .with_selected(self.menu_scope == label)
+                        .render(true)
+                    })
+                    .collect::<Vec<_>>();
+                let mut popup = Popover::new("input-group-menu-scope-popup", "Search scope")
+                    .with_anchor("input-group-menu-scope-trigger")
+                    .with_overlay_closable(true)
+                    .with_escape_dismiss(true)
+                    .with_utility_classes(
+                        "kit-menu-popup kit-ig-menu-popup popup-dropdown popup-gap-4",
+                    );
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="148" spacing="2" class="kit-ig-menu-list">{items}</Stack>
                 })
-                .collect::<Vec<_>>();
-            let mut popup = Popover::new("input-group-menu-scope-popup", "Search scope")
-                .with_anchor("input-group-menu-scope-trigger");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="150" spacing="2">{items}</Stack>
             })
-        }).flatten();
+            .flatten();
         InputGroup::new(
             "input-group-menu-search-group",
             input::<SERVER>("input-group-menu-search", "Search query", action)
@@ -906,29 +931,36 @@ impl Gallery {
             "menu:country:toggle",
             action,
         );
-        let country_menu = (self.open_menu == Some(MenuKind::Country)).then(|| {
-            let items = COUNTRIES
-                .into_iter()
-                .enumerate()
-                .map(|(index, label)| {
-                    text_button::<SERVER>(
-                        &format!("input-group-menu-country-{index}"),
-                        label,
-                        &format!("menu:country:{label}"),
-                        "menu-item",
-                        action,
-                    )
-                    .with_selected(self.menu_country == label)
-                    .render(true)
+        let country_menu = (self.open_menu == Some(MenuKind::Country))
+            .then(|| {
+                let items = COUNTRIES
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, label)| {
+                        text_button::<SERVER>(
+                            &format!("input-group-menu-country-{index}"),
+                            label,
+                            &format!("menu:country:{label}"),
+                            "menu-item kit-menu-row kit-menu-checkable kit-ig-menu-item",
+                            action,
+                        )
+                        .with_selected(self.menu_country == label)
+                        .render(true)
+                    })
+                    .collect::<Vec<_>>();
+                let mut popup = Popover::new("input-group-menu-country-popup", "Country code")
+                    .with_anchor("input-group-menu-country-trigger")
+                    .with_overlay_closable(true)
+                    .with_escape_dismiss(true)
+                    .with_utility_classes(
+                        "kit-menu-popup kit-ig-menu-popup-country popup-dropdown popup-gap-4",
+                    );
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="120" spacing="2" class="kit-ig-menu-list">{items}</Stack>
                 })
-                .collect::<Vec<_>>();
-            let mut popup = Popover::new("input-group-menu-country-popup", "Country code")
-                .with_anchor("input-group-menu-country-trigger");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="96" spacing="2">{items}</Stack>
             })
-        }).flatten();
+            .flatten();
         InputGroup::new(
             "input-group-menu-phone-group",
             input::<SERVER>("input-group-menu-phone", "Phone number", action)
@@ -936,7 +968,9 @@ impl Gallery {
         )
         .with_size(TextInputSize::Medium)
         .with_utility_classes("kit-ig-frame")
-        .with_inline_start(foundation_ui_runtime::html! { <Stack>{country_btn}{country_menu}</Stack> })
+        .with_inline_start(
+            foundation_ui_runtime::html! { <Stack>{country_btn}{country_menu}</Stack> },
+        )
         .render_frame(self.menu_phone.clone(), true)
     }
 
@@ -970,7 +1004,10 @@ impl Gallery {
         .with_size(TextInputSize::Medium)
         .with_utility_classes("kit-ig-frame")
         .with_inline_start(foundation_ui_runtime::html! { <Stack>{info_btn}{popup}</Stack> })
-        .with_inline_start(InputGroup::addon_text("input-group-popover-prefix", "https://"))
+        .with_inline_start(InputGroup::addon_text(
+            "input-group-popover-prefix",
+            "https://",
+        ))
         .render_frame(self.popover_host.clone(), true);
         column(vec![group])
     }
@@ -1123,7 +1160,10 @@ impl Gallery {
         .with_size(TextInputSize::Medium)
         .with_utility_classes("kit-ig-frame")
         .with_inline_start(spinner)
-        .with_inline_end(InputGroup::addon_text("input-group-loading-status", "Please wait…"))
+        .with_inline_end(InputGroup::addon_text(
+            "input-group-loading-status",
+            "Please wait…",
+        ))
         .render_frame("Searching…", true);
 
         let mut items = vec![row1];
@@ -1167,7 +1207,10 @@ impl Gallery {
         )
         .with_size(TextInputSize::Medium)
         .with_utility_classes("kit-ig-frame")
-        .with_inline_end(InputGroup::addon_text("input-group-spinner-3-status", "Saving…"))
+        .with_inline_end(InputGroup::addon_text(
+            "input-group-spinner-3-status",
+            "Saving…",
+        ))
         .with_inline_end(
             Spinner::new("input-group-spinner-3-icon", "Saving")
                 .with_size(SpinnerSize::Small)
@@ -1238,7 +1281,10 @@ impl Gallery {
 
         let disabled_invalid_group = InputGroup::new(
             "input-group-disabled-invalid-group",
-            TextInput::new("input-group-disabled-invalid-input", "Disabled invalid input"),
+            TextInput::new(
+                "input-group-disabled-invalid-input",
+                "Disabled invalid input",
+            ),
         )
         .with_size(TextInputSize::Medium)
         .with_invalid(true)
@@ -1340,13 +1386,9 @@ impl Gallery {
         let copy_icon = Icon::new("input-group-script-copy-icon", "Copy script")
             .with_utility_classes("icon-tint kit-ig-btn-icon")
             .render("/explorer-media/copy.svg");
-        let mut copy_btn = Button::new(
-            "input-group-script-copy",
-            "Copy script",
-            action.to_owned(),
-        )
-        .with_value(self.script_text.clone())
-        .with_utility_classes(format!("kit-ig-icon-btn {CLIPBOARD_VALUE_CLASS}"));
+        let mut copy_btn = Button::new("input-group-script-copy", "Copy script", action.to_owned())
+            .with_value(self.script_text.clone())
+            .with_utility_classes(format!("kit-ig-icon-btn {CLIPBOARD_VALUE_CLASS}"));
         if SERVER {
             copy_btn = copy_btn.with_action_state();
         }
@@ -1450,13 +1492,10 @@ impl Gallery {
                 <Text class="kit-ig-primary-btn-text">{"Submit"}</Text>
             </Stack>
         };
-        let mut submit_btn = Button::new(
-            "input-group-autogrow-submit",
-            "Submit",
-            action.to_owned(),
-        )
-        .with_value("autogrow:submit")
-        .with_utility_classes("kit-ig-primary-btn");
+        let mut submit_btn =
+            Button::new("input-group-autogrow-submit", "Submit", action.to_owned())
+                .with_value("autogrow:submit")
+                .with_utility_classes("kit-ig-primary-btn");
         if SERVER {
             submit_btn = submit_btn.with_action_state();
         }
@@ -1470,10 +1509,14 @@ impl Gallery {
         };
         let group = InputGroup::textarea(
             "input-group-autogrow-group",
-            textarea::<SERVER>("input-group-autogrow-editor", "Auto-growing textarea", action)
-                .with_placeholder("An automatically growing textarea...")
-                .with_auto_grow(1, 8)
-                .with_utility_classes("kit-ig-mono-ta"),
+            textarea::<SERVER>(
+                "input-group-autogrow-editor",
+                "Auto-growing textarea",
+                action,
+            )
+            .with_placeholder("An automatically growing textarea...")
+            .with_auto_grow(1, 8)
+            .with_utility_classes("kit-ig-mono-ta"),
         )
         .with_utility_classes("kit-ig-frame kit-ig-ta-frame")
         .with_block_end(footer)
@@ -1497,8 +1540,8 @@ impl Gallery {
         .with_size(TextInputSize::Medium)
         .with_utility_classes("kit-ig-frame")
         .render_frame(self.contact_name.clone(), true);
-        let name_field = FormField::new("input-group-contact-name-field", "Display name")
-            .render(name_group);
+        let name_field =
+            FormField::new("input-group-contact-name-field", "Display name").render(name_group);
 
         let email_group = InputGroup::new(
             "input-group-contact-email-group",
@@ -1530,12 +1573,9 @@ impl Gallery {
             <Stack align="end" class="kit-ig-contact-footer">{save_btn}</Stack>
         };
 
-        let box_node = GroupBox::new(
-            "input-group-contact-box",
-            Some("Contact details".into()),
-        )
-        .with_style("group-box kit-ig-group-box")
-        .render(vec![name_field, email_field], Some(footer));
+        let box_node = GroupBox::new("input-group-contact-box", Some("Contact details".into()))
+            .with_style("group-box kit-ig-group-box")
+            .render(vec![name_field, email_field], Some(footer));
 
         let mut items = vec![box_node];
         if let Some(saved) = &self.contact_saved {
@@ -1699,11 +1739,7 @@ fn text_button<const SERVER: bool>(
     let btn = Button::new(id.to_owned(), label.to_owned(), action.to_owned())
         .with_value(value.to_owned())
         .with_utility_classes(classes.to_owned());
-    if SERVER {
-        btn.with_action_state()
-    } else {
-        btn
-    }
+    if SERVER { btn.with_action_state() } else { btn }
 }
 
 fn icon_button<const SERVER: bool>(
@@ -1726,7 +1762,7 @@ fn icon_button<const SERVER: bool>(
 
 fn caret_trigger<const SERVER: bool>(id: &str, label: &str, value: &str, action: &str) -> Html {
     let mut caret = Icon::new(format!("{id}-caret"), "ChevronDown")
-        .with_utility_classes("icon-tint kit-ig-btn-icon")
+        .with_utility_classes("icon-tint kit-ig-btn-icon kit-ig-menu-caret")
         .render("/explorer-media/chevron-down.svg");
     caret.attributes.extend([
         ("width".into(), "12".into()),
@@ -1735,12 +1771,18 @@ fn caret_trigger<const SERVER: bool>(id: &str, label: &str, value: &str, action:
     let text = label.to_owned();
     let face = foundation_ui_runtime::html! {
         <Stack axis="horizontal" align="center" spacing="4">
-            <Text id={format!("{id}-label")} class="kit-ig-addon-label">{text}</Text>
+            <Text id={format!("{id}-label")} class="kit-ig-addon-label kit-ig-menu-trigger-label">{text}</Text>
             {caret}
         </Stack>
     };
-    text_button::<SERVER>(id, label, value, "kit-ig-menu-trigger", action)
-        .render_with_content(face, true)
+    text_button::<SERVER>(
+        id,
+        label,
+        value,
+        "kit-ig-compact-btn kit-ig-menu-trigger",
+        action,
+    )
+    .render_with_content(face, true)
 }
 
 fn column(items: Vec<Html>) -> Html {
@@ -1836,8 +1878,11 @@ fn handle<const SERVER: bool, T>(
 
         if site.owns(document, "input-group-shortcut-search", event) {
             if event.event_name == "submit" {
-                document.panel_state.forms_samples.input_group.submitted_search =
-                    Some(event.input_value.clone());
+                document
+                    .panel_state
+                    .forms_samples
+                    .input_group
+                    .submitted_search = Some(event.input_value.clone());
                 return site.replace::<SERVER>(ctx, document, "InputGroup");
             }
             if event.event_name == "change" {

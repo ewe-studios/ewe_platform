@@ -638,7 +638,7 @@ fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action:
     foundation_ui_runtime::html! {
         <Stack class="kit-stepper-page" spacing="12">
             <Stack class="example-toolbar" axis="horizontal" spacing="8">{size_menu}{options_menu}</Stack>
-            <Stack class="kit-stepper-page" spacing="36">
+            <Stack class="kit-stepper-page" spacing="16">
                 {primary_sec}
                 {icons_sec}
                 {vertical_sec}

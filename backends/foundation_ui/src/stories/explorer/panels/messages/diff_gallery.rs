@@ -1433,12 +1433,13 @@ impl Gallery {
             }
         });
         let code = self.render_source_text(&code_id, &code_class, text, inline, side);
-        let add_comment = (active_line > 0).then(|| {
+        let add_comment = (self.example == Example::PullRequest && active_line > 0).then(|| {
             Self::render_hover_comment_button::<SERVER>(
                 file_idx,
                 target_side,
                 active_line,
                 at_selection_end,
+                "kit-diff-add-unified",
             )
         });
         let row_id = format!("diff-row-{file_idx}-{hunk_idx}-{row_idx}-{target_side}");
@@ -1450,10 +1451,10 @@ impl Gallery {
                 <Stack width="8"/>
                 {new_node}
                 {warning_slot}
-                {add_comment}
                 {ind}
                 {current_mark}
                 {code}
+                {add_comment}
             </Stack>
         };
         if !self.wrap_long_lines {
@@ -1536,31 +1537,26 @@ impl Gallery {
         let warning_btn = is_warning.then(Self::render_warning_button::<SERVER>);
         let old_ind = self.render_indicator(left.and_then(|(s, _)| s));
         let new_ind = self.render_indicator(right.and_then(|(s, _)| s));
-        let old_comment = old_num.map(|line| {
-            let at_end = self.is_selection_end(file_idx, Side::Old, line);
-            Self::render_hover_comment_button::<SERVER>(file_idx, "old", line, at_end)
-        });
-        let new_comment = new_num.map(|line| {
-            let at_end = self.is_selection_end(file_idx, Side::New, line);
-            Self::render_hover_comment_button::<SERVER>(file_idx, "new", line, at_end)
-        });
+        let old_comment = self.split_comment_button::<SERVER>(file_idx, Side::Old, old_num, false);
+        let new_comment =
+            self.split_comment_button::<SERVER>(file_idx, Side::New, new_num, is_warning);
         let row_id = format!("diff-split-{file_idx}-{hunk_idx}-{row_idx}");
         let mut row = foundation_ui_runtime::html! {
             <Stack id={row_id} axis="horizontal" width="100%" spacing="1">
                 <Stack id={format!("diff-split-left-{file_idx}-{hunk_idx}-{row_idx}")} class={format!("example-notice-body {old_bg} {hover}")} axis="horizontal" align="center" spacing="4">
                     {old_gutter}
-                    {old_comment}
                     {old_ind}
                     {left_mark}
                     {left_node}
+                    {old_comment}
                 </Stack>
                 <Stack id={format!("diff-split-right-{file_idx}-{hunk_idx}-{row_idx}")} class={format!("example-notice-body {new_bg} {hover}")} axis="horizontal" align="center" spacing="4">
                     {new_gutter}
                     {warning_btn}
-                    {new_comment}
                     {new_ind}
                     {right_mark}
                     {right_node}
+                    {new_comment}
                 </Stack>
             </Stack>
         };
@@ -1629,37 +1625,59 @@ impl Gallery {
         )
     }
 
+    fn split_comment_button<const SERVER: bool>(
+        &self,
+        file_idx: usize,
+        side: Side,
+        num: Option<usize>,
+        is_warning: bool,
+    ) -> Option<Html> {
+        let line = (self.example == Example::PullRequest)
+            .then_some(num)
+            .flatten()?;
+        let side_name = if side == Side::Old { "old" } else { "new" };
+        let placement = if is_warning {
+            "kit-diff-add-split-warn"
+        } else {
+            "kit-diff-add-split"
+        };
+        let at_end = self.is_selection_end(file_idx, side, line);
+        Some(Self::render_hover_comment_button::<SERVER>(
+            file_idx, side_name, line, at_end, placement,
+        ))
+    }
+
     fn render_hover_comment_button<const SERVER: bool>(
         file_idx: usize,
         side: &str,
         line: usize,
         always_visible: bool,
+        placement_class: &str,
     ) -> Html {
         let mut icon = Icon::new(
             format!("diff-add-comment-{file_idx}-{side}-{line}-icon"),
             "",
         )
-        .with_utility_classes("icon-tint color-ink-fafafaFF-171717FF")
+        .with_utility_classes("icon-tint kit-diff-add-icon")
         .render("/explorer-media/plus.svg");
         icon.attributes.extend([
-            ("width".into(), "11".into()),
-            ("height".into(), "11".into()),
+            ("width".into(), "12".into()),
+            ("height".into(), "12".into()),
         ]);
         let button = sample_actions::button::<SERVER, Samples<SERVER>>(
             "Diff",
             &format!("add-comment-{file_idx}-{side}-{line}"),
             format!("Add comment on line {line}"),
         )
-        .with_utility_classes(
-            "co-action co-square button-inline-medium color-fill-171717FF-fafafaFF",
-        )
+        .with_utility_classes("kit-diff-add-btn")
         .render_with_content(icon, true);
-        if always_visible {
-            button
+        let wrapper_class = if always_visible {
+            placement_class.to_owned()
         } else {
-            foundation_ui_runtime::html! {
-                <Stack class="hover-only">{button}</Stack>
-            }
+            format!("hover-only {placement_class}")
+        };
+        foundation_ui_runtime::html! {
+            <Stack class={wrapper_class}>{button}</Stack>
         }
     }
 

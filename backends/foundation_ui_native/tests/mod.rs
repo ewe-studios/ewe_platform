@@ -34,6 +34,12 @@ mod desktop_settings_forms_tests;
 mod desktop_shell_motion_tests;
 #[cfg(all(
     feature = "desktop",
+    feature = "desktop-headless-tests",
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
+mod desktop_speech_tests;
+#[cfg(all(
+    feature = "desktop",
     any(target_os = "macos", target_os = "linux", target_os = "windows")
 ))]
 mod desktop_system_notifications_tests;

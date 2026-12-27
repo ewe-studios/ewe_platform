@@ -53,7 +53,6 @@ struct Pane {
     width: Rc<Cell<Pixels>>,
     folds: Vec<Fold>,
     hidden: BTreeSet<usize>,
-    comments: BTreeSet<usize>,
     find: Option<Search>,
     viewport: Option<ScrollKey>,
 }
@@ -411,16 +410,12 @@ impl Slot {
     }
 
     fn decorate_cell(
-        &self,
         view: Stateful<Div>,
-        line: usize,
         pane: &Pane,
         is_active: bool,
         dark: bool,
-        cx: &Context<Surface>,
     ) -> Stateful<Div> {
-        let has_comment = pane.comments.contains(&line);
-        let mut cell = view.relative().group("editor-diff-row");
+        let mut cell = view.relative();
         if pane.find.is_some() {
             cell = cell.top(px(28.));
         }
@@ -432,50 +427,7 @@ impl Slot {
                 0x0000_000b
             })));
         }
-        let plus_target = self.pane.clone();
-        let button_fill = gpui::rgb(if dark { 0x00fa_fafa } else { 0x0017_1717 });
-        let glyph_ink = gpui::rgb(if dark { 0x0017_1717 } else { 0x00fa_fafa });
-        let mut plus = div()
-            .id(("editor-diff-add", line))
-            .absolute()
-            .left(px(2.))
-            .top(px(2.))
-            .size(px(16.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(4.))
-            .bg(button_fill)
-            .cursor_pointer()
-            .role(Role::Button)
-            .aria_label(format!("Add comment on line {}", line + 1))
-            .child(plus_glyph(glyph_ink))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
-                    let code_id = {
-                        let mut pane = plus_target.borrow_mut();
-                        let range = pane.range(line);
-                        pane.point(range.start, false);
-                        pane.point(range.end, true);
-                        if !pane.comments.remove(&line) {
-                            pane.comments.insert(line);
-                        }
-                        pane.code_ids.get(&line).copied()
-                    };
-                    if let Some(code_id) = code_id {
-                        surface.focus_node(code_id, window, cx);
-                    }
-                    cx.notify();
-                    cx.stop_propagation();
-                }),
-            );
-        if !has_comment {
-            plus = plus
-                .opacity(0.)
-                .group_hover("editor-diff-row", |style| style.opacity(1.));
-        }
-        cell.child(plus)
+        cell
     }
 
     fn decorate_gutter(
@@ -525,9 +477,7 @@ impl Slot {
         let active_line = pane.active_line();
         match self.part {
             Part::Cell(line) if pane.folded(line) => view.invisible(),
-            Part::Cell(line) => {
-                self.decorate_cell(view, line, &pane, active_line == Some(line), dark, cx)
-            }
+            Part::Cell(line) => Self::decorate_cell(view, &pane, active_line == Some(line), dark),
             Part::Gutter(line) => {
                 self.decorate_gutter(view, line, active_line == Some(line), dark, cx)
             }
@@ -782,28 +732,6 @@ impl Pane {
         let styled = StyledText::new(source.to_owned()).with_highlights(highlights);
         (source, styled)
     }
-}
-
-/// Paint a crisp vector plus icon inside the hover gutter button.
-fn plus_glyph(color: gpui::Rgba) -> AnyElement {
-    canvas(
-        |_, _, _| (),
-        move |bounds, (), window, _| {
-            let cx = bounds.origin.x + bounds.size.width / 2.;
-            let cy = bounds.origin.y + bounds.size.height / 2.;
-            let mut path = gpui::PathBuilder::stroke(px(1.4));
-            path.move_to(gpui::point(cx - px(3.5), cy));
-            path.line_to(gpui::point(cx + px(3.5), cy));
-            path.move_to(gpui::point(cx, cy - px(3.5)));
-            path.line_to(gpui::point(cx, cy + px(3.5)));
-            match path.build() {
-                Ok(built) => window.paint_path(built, color),
-                Err(error) => tracing::warn!(%error, "Cannot draw plus glyph"),
-            }
-        },
-    )
-    .size(px(10.))
-    .into_any_element()
 }
 
 fn position(
