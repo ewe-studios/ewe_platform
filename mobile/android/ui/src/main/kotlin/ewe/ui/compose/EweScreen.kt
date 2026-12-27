@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -103,8 +104,11 @@ internal val NodeRecord.renderIdentity: Any
     get() {
         val name = props[PropId.ID]?.label
         return if (name != null &&
-            (kind == NodeKind.TEXT_INPUT || kind == NodeKind.SEARCH_INPUT || kind == NodeKind.TOGGLE ||
-                kind == NodeKind.CHECKBOX ||
+            (kind == NodeKind.TEXT_INPUT || kind == NodeKind.SEARCH_INPUT || kind == NodeKind.TEXTAREA ||
+                kind == NodeKind.TOGGLE || kind == NodeKind.CHECKBOX || kind == NodeKind.RADIO ||
+                kind == NodeKind.TOGGLE_BUTTON || kind == NodeKind.SLIDER || kind == NodeKind.RANGE_SLIDER ||
+                kind == NodeKind.SELECT || kind == NodeKind.COMBOBOX || kind == NodeKind.COMMAND ||
+                kind == NodeKind.TOOLBAR ||
                 kind == NodeKind.BUTTON || kind == NodeKind.STACK || kind == NodeKind.SCROLL)
         ) {
             kind to name
@@ -229,7 +233,7 @@ private fun Modifier.commandSpeech(name: String, language: String?, label: Strin
 }
 
 @Composable
-private fun Modifier.commandFocus(record: NodeRecord, name: String?, enabled: Boolean): Modifier {
+internal fun Modifier.commandFocus(record: NodeRecord, name: String?, enabled: Boolean): Modifier {
     val owner = LocalCommandFocus.current
     if (record.kind != NodeKind.BUTTON || name == null || !enabled) {
         return onFocusChanged { if (it.isFocused) owner.remember(null, null) }
@@ -290,19 +294,55 @@ private fun RenderContent(
     val formInputs = FormInputs.current
     val dark = isSystemInDarkTheme()
     val appearance = NodeAppearance(record, style, dark)
-    var m =
-        modifier
-            .limitSize(appearance.maxWidth, appearance.maxHeight)
-            .sizeProp(record.props[PropId.WIDTH], true)
-            .sizeProp(record.props[PropId.HEIGHT], false)
+    var m = modifier
+    if (appearance.marginInsets.isNonZero) {
+        m = m.padding(
+            start = appearance.marginInsets.start.coerceAtLeast(0f).dp,
+            top = appearance.marginInsets.top.coerceAtLeast(0f).dp,
+            end = appearance.marginInsets.end.coerceAtLeast(0f).dp,
+            bottom = appearance.marginInsets.bottom.coerceAtLeast(0f).dp,
+        )
+        val offsetX = appearance.marginInsets.start.coerceAtMost(0f)
+        val offsetY = appearance.marginInsets.top.coerceAtMost(0f)
+        if (offsetX != 0f || offsetY != 0f) {
+            m = m.offset(x = offsetX.dp, y = offsetY.dp)
+        }
+    }
+    m = m
+        .limitSize(appearance.maxWidth, appearance.maxHeight)
+        .sizeProp(record.props[PropId.WIDTH], true)
+        .sizeProp(record.props[PropId.HEIGHT], false)
+    if (record.props[PropId.WIDTH] == null) {
+        when {
+            appearance.fillWidth -> m = m.fillMaxWidth()
+            appearance.widthPercent != null -> m = m.fillMaxWidth(appearance.widthPercent)
+            appearance.width != null -> {
+                EweTheme.length(appearance.width)?.let { m = m.width(it.dp) }
+                    ?: EweTheme.fraction(appearance.width)?.let { m = m.fillMaxWidth(it) }
+            }
+        }
+    }
+    if (record.props[PropId.HEIGHT] == null) {
+        when {
+            appearance.fillHeight -> m = m.fillMaxHeight()
+            appearance.height != null -> {
+                EweTheme.length(appearance.height)?.let { m = m.height(it.dp) }
+                    ?: EweTheme.fraction(appearance.height)?.let { m = m.fillMaxHeight(it) }
+            }
+        }
+    }
+    appearance.minWidth?.let { if (it > 0f) m = m.widthIn(min = it.dp) }
+    appearance.minHeight?.let { if (it > 0f) m = m.heightIn(min = it.dp) }
     val name = record.props[PropId.ID]?.label
     if (record.kind == NodeKind.BUTTON || record.kind == NodeKind.TEXT_INPUT ||
-        record.kind == NodeKind.SEARCH_INPUT || record.kind == NodeKind.TOGGLE
+        record.kind == NodeKind.SEARCH_INPUT || record.kind == NodeKind.TEXTAREA ||
+        record.kind == NodeKind.TOGGLE || record.kind == NodeKind.TOGGLE_BUTTON ||
+        record.kind == NodeKind.SLIDER
     ) {
         m = m.commandFocus(record, name, enabled)
     }
     val label = record.props[PropId.A11Y_LABEL]?.label
-    if (record.kind != NodeKind.TOGGLE && record.kind != NodeKind.CHECKBOX) {
+    if (record.kind != NodeKind.TOGGLE && record.kind != NodeKind.CHECKBOX && record.kind != NodeKind.RADIO) {
         if (name != null) m = m.testTag(name).semantics { testTagsAsResourceId = true }
         // A duplicate plain description hides the language span on the spoken button text.
         val localizedTextNamesButton = record.kind == NodeKind.BUTTON && record.children.isEmpty() &&
@@ -311,23 +351,33 @@ private fun RenderContent(
             m = m.semantics { contentDescription = label }
         }
     }
-    if (record.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("animate-pulse") == true) {
+    if (appearance.visuallyHidden) {
+        m = m.alpha(0f)
+    } else if (record.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("animate-pulse") == true) {
         val opacity = if (ValueAnimator.areAnimatorsEnabled()) {
             val transition = rememberInfiniteTransition(label = "Pulse")
             transition.animateFloat(0.7f, 0.5f, infiniteRepeatable(tween(2000), RepeatMode.Reverse), label = "Opacity").value
         } else 0.7f
         m = m.alpha(opacity)
+    } else {
+        appearance.opacity?.let { m = m.alpha(it) }
     }
-    val shape = appearance.radius?.let { RoundedCornerShape(it.dp) } ?: RectangleShape
+    val shape = appearance.shape
+    if (appearance.clipOverflow) m = m.clip(shape)
     appearance.background?.let { color -> m = m.background(color, shape) }
-    appearance.border?.let { color -> m = m.border(2.dp, color, shape) }
+    appearance.border?.let { color ->
+        val stroke = appearance.borderWidth ?: 2f
+        if (stroke > 0f) m = m.border(stroke.dp, color, shape)
+    }
     m = when (record.kind) {
         NodeKind.INSET_LIST -> m.fillMaxWidth()
         NodeKind.SEGMENTED_CONTROL -> m.selectableGroup()
         NodeKind.CHECKLIST_ROW -> m.fillMaxWidth().padding(vertical = 4.dp)
         else -> m
     }
-    m = m.padding(appearance.padding.coerceAtLeast(0f).dp)
+    if (appearance.paddingInsets.isNonZero) {
+        m = m.padding(appearance.paddingInsets.toPaddingValues())
+    }
     bindings.forEach { m = m.then(it.modifier(record)) }
     val content: @Composable () -> Unit = {
         val web = record.webView
@@ -338,8 +388,25 @@ private fun RenderContent(
                 }
             }
         }
-        val gap = record.length(PropId.SPACING).dp
+        val gap = ((record.props[PropId.SPACING] as? Property.Length)?.number ?: appearance.gap ?: 0f)
+            .coerceAtLeast(0f).dp
         val spacing = Arrangement.spacedBy(gap)
+        val horizontalArrangement: Arrangement.Horizontal = when (appearance.justifyContent) {
+            "center" -> Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
+            "end" -> Arrangement.spacedBy(gap, Alignment.End)
+            "space-between" -> Arrangement.SpaceBetween
+            "space-around" -> Arrangement.SpaceAround
+            "space-evenly" -> Arrangement.SpaceEvenly
+            else -> spacing
+        }
+        val verticalArrangement: Arrangement.Vertical = when (appearance.justifyContent) {
+            "center" -> Arrangement.spacedBy(gap, Alignment.CenterVertically)
+            "end" -> Arrangement.spacedBy(gap, Alignment.Bottom)
+            "space-between" -> Arrangement.SpaceBetween
+            "space-around" -> Arrangement.SpaceAround
+            "space-evenly" -> Arrangement.SpaceEvenly
+            else -> spacing
+        }
         if (web != null) style.webView(web, m)
         else
             when (record.kind) {
@@ -367,14 +434,18 @@ private fun RenderContent(
                         SegmentedControl(nodes, bridge, style, dark, m)
                     } else if (record.kind == NodeKind.CHECKLIST_ROW) {
                         ChecklistRow(record, nodes, bridge, m) { RenderNode(store, bridge, it.id, style) }
-                    } else if (record.props[PropId.AXIS]?.label == "Horizontal") {
+                    } else if (record.props[PropId.AXIS]?.label == "Horizontal" ||
+                        appearance.layout == "horizontal" ||
+                        appearance.flexDirection == "row" ||
+                        appearance.flexDirection == "row-reverse"
+                    ) {
+                        val crossAlign = align ?: appearance.alignItems
                         Row(
                             m,
-                            horizontalArrangement =
-                                if (appearance.centered) Arrangement.spacedBy(gap, Alignment.CenterHorizontally) else spacing,
-                            verticalAlignment = when (align) {
-                                "Center" -> Alignment.CenterVertically
-                                "End" -> Alignment.Bottom
+                            horizontalArrangement = horizontalArrangement,
+                            verticalAlignment = when (crossAlign?.lowercase()) {
+                                "center" -> Alignment.CenterVertically
+                                "end" -> Alignment.Bottom
                                 else -> Alignment.Top
                             },
                         ) { NamedForm(record) { children() } }
@@ -384,7 +455,7 @@ private fun RenderContent(
                         InlineSheetLayout(
                             m,
                             leading = {
-                                Column(verticalArrangement = spacing) {
+                                Column(verticalArrangement = verticalArrangement) {
                                     record.children.dropLast(1).forEach { child ->
                                         key(store.record(child)?.renderIdentity ?: child) {
                                             RenderNode(store, bridge, child, style)
@@ -394,20 +465,21 @@ private fun RenderContent(
                             },
                             sheet = { key(sheetId) { RenderNode(store, bridge, sheetId, style) } },
                         )
-                    } else
+                    } else {
+                        val crossAlign = align ?: appearance.alignItems
                         Column(
                             m,
-                            verticalArrangement =
-                                if (appearance.centered) Arrangement.spacedBy(gap, Alignment.CenterVertically) else spacing,
+                            verticalArrangement = verticalArrangement,
                             horizontalAlignment =
-                                when (align) {
-                                    "Center" -> Alignment.CenterHorizontally
-                                    "End" -> Alignment.End
+                                when (crossAlign?.lowercase()) {
+                                    "center" -> Alignment.CenterHorizontally
+                                    "end" -> Alignment.End
                                     else -> Alignment.Start
                                 },
                         ) {
                             NamedForm(record) { children() }
                         }
+                    }
                 }
                 NodeKind.TEXT -> ControlText(record, m, appearance, MaterialTheme.typography.bodyMedium,
                     if (parent?.kind == NodeKind.CHECKLIST_ROW && parent.flag(PropId.CHECKED)) TextDecoration.LineThrough else null)
@@ -510,6 +582,24 @@ private fun RenderContent(
                         if (title != null) Text(title, Modifier.clearAndSetSemantics {})
                     }
                 }
+                NodeKind.RADIO ->
+                    RadioControl(record, bridge, appearance, enabled, name, label, m, children)
+                NodeKind.TOGGLE_BUTTON ->
+                    ToggleButtonControl(record, bridge, appearance, enabled, m, children)
+                NodeKind.TEXTAREA ->
+                    TextAreaControl(record, bridge, formInputs, enabled, m)
+                NodeKind.TOOLBAR ->
+                    ToolbarControl(record, appearance, spacing, m, children)
+                NodeKind.SLIDER ->
+                    SliderControl(record, bridge, enabled, m)
+                NodeKind.SELECT ->
+                    SelectControl(record, bridge, enabled, verticalArrangement, m, children)
+                NodeKind.COMBOBOX ->
+                    ComboboxControl(record, bridge, formInputs, enabled, verticalArrangement, m, children)
+                NodeKind.COMMAND ->
+                    CommandControl(record, bridge, appearance, enabled, verticalArrangement, m, children)
+                NodeKind.RANGE_SLIDER ->
+                    RangeSliderControl(record, store, bridge, enabled, m)
                 NodeKind.LIST, NodeKind.INSET_LIST ->
                     InsetList(record.children, m, spacing, scroll) { RenderNode(store, bridge, it, style) }
                 NodeKind.SCROLL ->
@@ -570,6 +660,10 @@ internal fun StyledLabel(record: NodeRecord, appearance: NodeAppearance, enabled
         color = if (enabled) appearance.foreground ?: Color.Unspecified else Color.Unspecified,
         style = appearance.font ?: LocalTextStyle.current,
         fontSize = appearance.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+        fontWeight = appearance.fontWeight,
+        fontFamily = appearance.fontFamily,
+        letterSpacing = appearance.letterSpacing?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
         lineHeight = appearance.lineHeight?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+        textAlign = appearance.textAlign,
     )
 }

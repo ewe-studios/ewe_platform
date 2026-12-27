@@ -1,24 +1,120 @@
 package ewe.ui.compose
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ewe.ui.EventId
 import ewe.ui.NodeKind
 import ewe.ui.PropId
 import ewe.ui.runtime.EventBridge
 import ewe.ui.runtime.NodeRecord
+import ewe.ui.runtime.NodeStore
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.round
+
+/** Validated slider bounds, step size, and scale mapping. */
+internal data class SliderSpec(
+    val min: Float,
+    val max: Float,
+    val step: Float,
+    val logarithmic: Boolean,
+) {
+    companion object {
+        fun fromNode(record: NodeRecord): SliderSpec {
+            val min = record.props[PropId.RANGE_MIN]?.label?.toFloatOrNull()
+                ?.takeIf { it.isFinite() } ?: 0f
+            val max = record.props[PropId.RANGE_MAX]?.label?.toFloatOrNull()
+                ?.takeIf { it.isFinite() }?.coerceAtLeast(min) ?: maxOf(min, 100f)
+            val step = record.props[PropId.RANGE_STEP]?.label?.toFloatOrNull()
+                ?.takeIf { it.isFinite() && it > 0f } ?: 1f
+            val scale = record.props[PropId.SLIDER_SCALE]?.label?.lowercase()
+            val logarithmic = (scale == "log" || scale == "logarithmic") && min > 0f && max > min
+            return SliderSpec(min, max, step, logarithmic)
+        }
+    }
+
+    /** Snap one raw numeric value to the closest valid step in range. */
+    fun snap(raw: Float): Float {
+        if (max <= min) return min
+        val clamped = raw.coerceIn(min, max)
+        val stepsFromMin = round((clamped - min) / step)
+        return (min + stepsFromMin * step).coerceIn(min, max)
+    }
+
+    /** Convert one domain value into a normalized track position in 0..1. */
+    fun position(value: Float): Float {
+        if (max <= min) return 0f
+        val snapped = snap(value)
+        return if (logarithmic) {
+            ((ln(snapped.toDouble()) - ln(min.toDouble())) /
+                (ln(max.toDouble()) - ln(min.toDouble()))).toFloat().coerceIn(0f, 1f)
+        } else {
+            ((snapped - min) / (max - min)).coerceIn(0f, 1f)
+        }
+    }
+
+    /** Convert one normalized track position in 0..1 into a snapped domain value. */
+    fun valueAt(position: Float): Float {
+        if (max <= min) return min
+        val clamped = position.coerceIn(0f, 1f)
+        val raw = if (logarithmic) {
+            (min * (max / min).toDouble().pow(clamped.toDouble())).toFloat()
+        } else {
+            min + clamped * (max - min)
+        }
+        return snap(raw)
+    }
+
+    /** Format a snapped value for wire event dispatch. */
+    fun formatValue(value: Float): String {
+        val snapped = snap(value)
+        return if (snapped % 1f == 0f) snapped.toLong().toString() else snapped.toString()
+    }
+
+    /** Read the current snapped value from a slider node. */
+    fun parseValue(record: NodeRecord): Float =
+        snap(record.props[PropId.VALUE]?.label?.toFloatOrNull() ?: min)
+
+    /** Read the current lower and upper bounds for a range slider node. */
+    fun parseRange(record: NodeRecord, store: NodeStore): Pair<Float, Float> {
+        val thumbs = record.children.mapNotNull(store::record)
+        if (thumbs.size >= 2) {
+            val lower = parseValue(thumbs[0])
+            val upper = parseValue(thumbs[1]).coerceAtLeast(lower)
+            return lower to upper
+        }
+        val text = record.props[PropId.VALUE]?.label.orEmpty()
+        val parts = text.split(",", "..").mapNotNull { it.trim().toFloatOrNull() }
+        if (parts.size >= 2) {
+            val lower = snap(parts[0])
+            val upper = snap(parts[1]).coerceAtLeast(lower)
+            return lower to upper
+        }
+        return min to max
+    }
+}
 
 @Composable
 internal fun SegmentedControl(
@@ -110,6 +206,341 @@ internal fun SubmitButton(onTap: () -> Unit, modifier: Modifier, enabled: Boolea
     Button(onTap, modifier, enabled) { label() }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun RadioControl(
+    record: NodeRecord,
+    bridge: EventBridge,
+    appearance: NodeAppearance,
+    enabled: Boolean,
+    name: String?,
+    label: String?,
+    modifier: Modifier,
+    children: @Composable () -> Unit,
+) {
+    val title = record.text
+    val description = label ?: title
+    var semanticsModifier: Modifier = Modifier.commandFocus(record, name, enabled)
+    if (name != null) {
+        semanticsModifier = semanticsModifier.testTag(name).semantics { testTagsAsResourceId = true }
+    }
+    if (description != null) {
+        semanticsModifier = semanticsModifier.semantics { contentDescription = description }
+    }
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(
+            selected = record.flag(PropId.CHECKED),
+            onClick = { bridge.send(EventId.TAP, record.id, record.props[PropId.VALUE]?.label.orEmpty()) },
+            modifier = semanticsModifier,
+            enabled = enabled,
+        )
+        if (!title.isNullOrEmpty()) {
+            ControlText(record, Modifier.clearAndSetSemantics {}, appearance, MaterialTheme.typography.bodyMedium)
+        }
+        children()
+    }
+}
+
+@Composable
+internal fun ToggleButtonControl(
+    record: NodeRecord,
+    bridge: EventBridge,
+    appearance: NodeAppearance,
+    enabled: Boolean,
+    modifier: Modifier,
+    children: @Composable () -> Unit,
+) {
+    val pressed = record.flag(PropId.CHECKED)
+    FilterChip(
+        selected = pressed,
+        onClick = { bridge.send(EventId.CHANGE, record.id, checked = !pressed) },
+        label = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                children()
+                if (!record.text.isNullOrEmpty()) {
+                    StyledLabel(record, appearance, enabled)
+                }
+            }
+        },
+        modifier = modifier,
+        enabled = enabled,
+    )
+}
+
+@Composable
+internal fun TextAreaControl(
+    record: NodeRecord,
+    bridge: EventBridge,
+    formInputs: SheetInputs?,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    val name = record.props[PropId.ID]?.label
+    val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
+    var value by remember(record, serverValue) {
+        mutableStateOf(formInputs?.draft(name) ?: serverValue)
+    }
+    DisposableEffect(formInputs, record, serverValue) {
+        formInputs?.fields?.set(record) { value }
+        onDispose { formInputs?.fields?.remove(record) }
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = {
+            value = it
+            formInputs?.setDraft(name, it)
+            bridge.send(EventId.CHANGE, record.id, it)
+        },
+        modifier = modifier,
+        enabled = enabled,
+        singleLine = false,
+        minLines = 3,
+        placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
+    )
+}
+
+@Composable
+internal fun ToolbarControl(
+    record: NodeRecord,
+    appearance: NodeAppearance,
+    spacing: Arrangement.HorizontalOrVertical,
+    modifier: Modifier,
+    children: @Composable () -> Unit,
+) {
+    val vertical = record.props[PropId.AXIS]?.label == "Vertical" || appearance.layout == "vertical"
+    Surface(modifier = modifier, shape = appearance.shape, tonalElevation = 1.dp) {
+        if (vertical) {
+            Column(
+                verticalArrangement = spacing,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { children() }
+        } else {
+            Row(
+                horizontalArrangement = spacing,
+                verticalAlignment = Alignment.CenterVertically,
+            ) { children() }
+        }
+    }
+}
+
+@Composable
+internal fun SliderControl(
+    record: NodeRecord,
+    bridge: EventBridge,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    val spec = remember(
+        record.props[PropId.RANGE_MIN],
+        record.props[PropId.RANGE_MAX],
+        record.props[PropId.RANGE_STEP],
+        record.props[PropId.SLIDER_SCALE],
+    ) { SliderSpec.fromNode(record) }
+    val serverValue = spec.parseValue(record)
+    var position by remember(record.id, serverValue, spec) {
+        mutableFloatStateOf(spec.position(serverValue))
+    }
+    Slider(
+        value = position,
+        onValueChange = { nextPosition ->
+            position = nextPosition
+            val snapped = spec.valueAt(nextPosition)
+            val formatted = spec.formatValue(snapped)
+            if (formatted != spec.formatValue(serverValue)) {
+                bridge.send(EventId.CHANGE, record.id, formatted)
+            }
+        },
+        modifier = modifier,
+        enabled = enabled,
+        valueRange = 0f..1f,
+    )
+}
+
+@Composable
+internal fun RangeSliderControl(
+    record: NodeRecord,
+    store: NodeStore,
+    bridge: EventBridge,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    val spec = remember(
+        record.props[PropId.RANGE_MIN],
+        record.props[PropId.RANGE_MAX],
+        record.props[PropId.RANGE_STEP],
+        record.props[PropId.SLIDER_SCALE],
+    ) { SliderSpec.fromNode(record) }
+    val thumbs = record.children.mapNotNull(store::record)
+    val (serverLower, serverUpper) = spec.parseRange(record, store)
+    var rangePosition by remember(record.id, serverLower, serverUpper, spec) {
+        mutableStateOf(spec.position(serverLower)..spec.position(serverUpper))
+    }
+    RangeSlider(
+        value = rangePosition,
+        onValueChange = { nextRange ->
+            rangePosition = nextRange
+            val nextLower = spec.valueAt(nextRange.start)
+            val nextUpper = spec.valueAt(nextRange.endInclusive).coerceAtLeast(nextLower)
+            if (thumbs.size >= 2) {
+                val lowerText = spec.formatValue(nextLower)
+                if (lowerText != spec.formatValue(serverLower)) {
+                    bridge.send(EventId.CHANGE, thumbs[0].id, lowerText)
+                }
+                val upperText = spec.formatValue(nextUpper)
+                if (upperText != spec.formatValue(serverUpper)) {
+                    bridge.send(EventId.CHANGE, thumbs[1].id, upperText)
+                }
+            } else {
+                val combined = "${spec.formatValue(nextLower)},${spec.formatValue(nextUpper)}"
+                if (combined != "${spec.formatValue(serverLower)},${spec.formatValue(serverUpper)}") {
+                    bridge.send(EventId.CHANGE, record.id, combined)
+                }
+            }
+        },
+        modifier = modifier,
+        enabled = enabled,
+        valueRange = 0f..1f,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SelectControl(
+    record: NodeRecord,
+    bridge: EventBridge,
+    enabled: Boolean,
+    spacing: Arrangement.Vertical,
+    modifier: Modifier,
+    children: @Composable () -> Unit,
+) {
+    val expanded = record.flag(PropId.EXPANDED)
+    val currentValue = record.props[PropId.VALUE]?.label.orEmpty()
+    val stateModifier = modifier.semantics {
+        stateDescription = if (expanded) "Expanded" else "Collapsed"
+    }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = {
+            if (enabled) bridge.send(EventId.TAP, record.id, currentValue)
+        },
+        modifier = stateModifier,
+    ) {
+        if (record.children.isEmpty()) {
+            OutlinedTextField(
+                value = currentValue,
+                onValueChange = {},
+                readOnly = true,
+                enabled = enabled,
+                singleLine = true,
+                placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            )
+        } else {
+            Column(verticalArrangement = spacing) { children() }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ComboboxControl(
+    record: NodeRecord,
+    bridge: EventBridge,
+    formInputs: SheetInputs?,
+    enabled: Boolean,
+    spacing: Arrangement.Vertical,
+    modifier: Modifier,
+    children: @Composable () -> Unit,
+) {
+    val expanded = record.flag(PropId.EXPANDED)
+    val name = record.props[PropId.ID]?.label
+    val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
+    val stateModifier = modifier.semantics {
+        stateDescription = if (expanded) "Expanded" else "Collapsed"
+    }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = {
+            if (enabled) bridge.send(EventId.TAP, record.id, serverValue)
+        },
+        modifier = stateModifier,
+    ) {
+        if (record.children.isEmpty()) {
+            var value by remember(record, serverValue) {
+                mutableStateOf(formInputs?.draft(name) ?: serverValue)
+            }
+            DisposableEffect(formInputs, record, serverValue) {
+                formInputs?.fields?.set(record) { value }
+                onDispose { formInputs?.fields?.remove(record) }
+            }
+            OutlinedTextField(
+                value = value,
+                onValueChange = {
+                    value = it
+                    formInputs?.setDraft(name, it)
+                    bridge.send(EventId.CHANGE, record.id, it)
+                },
+                enabled = enabled,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { bridge.send(EventId.SUBMIT, record.id, value) }),
+                placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            )
+        } else {
+            Column(verticalArrangement = spacing) {
+                NamedForm(record) { children() }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CommandControl(
+    record: NodeRecord,
+    bridge: EventBridge,
+    appearance: NodeAppearance,
+    enabled: Boolean,
+    spacing: Arrangement.Vertical,
+    modifier: Modifier,
+    children: @Composable () -> Unit,
+) {
+    val expanded = record.flag(PropId.EXPANDED)
+    val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
+    Surface(
+        modifier = modifier.semantics {
+            stateDescription = if (expanded) "Expanded" else "Collapsed"
+        },
+        shape = appearance.shape,
+        tonalElevation = 2.dp,
+    ) {
+        if (record.children.isEmpty()) {
+            var query by remember(record, serverValue) { mutableStateOf(serverValue) }
+            OutlinedTextField(
+                value = query,
+                onValueChange = {
+                    query = it
+                    bridge.send(EventId.CHANGE, record.id, it)
+                },
+                enabled = enabled,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { bridge.send(EventId.SUBMIT, record.id, query) }),
+                placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
+            )
+        } else {
+            Column(verticalArrangement = spacing) { children() }
+        }
+    }
+}
+
 @Composable
 internal fun ControlText(
     node: NodeRecord,
@@ -118,12 +549,20 @@ internal fun ControlText(
     defaultStyle: TextStyle,
     decoration: TextDecoration? = null,
 ) {
+    val resolvedDecoration = decoration ?: if (appearance.underline == true) TextDecoration.Underline else null
     Text(
-        node.text.orEmpty(), modifier,
+        node.text.orEmpty(),
+        modifier,
         color = appearance.foreground ?: MaterialTheme.colorScheme.onSurface,
         fontSize = appearance.fontSize?.sp ?: TextUnit.Unspecified,
+        fontWeight = appearance.fontWeight,
+        fontFamily = appearance.fontFamily,
+        letterSpacing = appearance.letterSpacing?.sp ?: TextUnit.Unspecified,
         lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
-        textDecoration = decoration,
+        textAlign = appearance.textAlign,
+        textDecoration = resolvedDecoration,
+        overflow = appearance.textOverflow ?: TextOverflow.Clip,
+        maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis) 1 else Int.MAX_VALUE,
         style = appearance.font ?: defaultStyle,
     )
 }

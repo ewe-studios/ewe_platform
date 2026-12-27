@@ -44,6 +44,7 @@ import SwiftUI
     let n: NodeRecord
     @State var input = ""
     @Environment(\.eweSheetDraft) private var sheetDraft
+    @Environment(\.colorScheme) private var colorScheme
     var body: some View {
       rendered.modifier(NodeLanguage(node: n))
     }
@@ -59,18 +60,26 @@ import SwiftUI
       return AnyView(ordinary)
     }
     private var ordinary: some View {
+      let classes = n.props[.utilityClasses]?.description ?? ""
+      let resolved = screen.theme.resolve(classes, dark: colorScheme == .dark)
+      let spacing = n.points(.spacing) ?? resolved.gap
+      let horizontalAlign = n.horizontalAlignment(fallback: resolved.alignItems)
+      let verticalAlign = n.verticalAlignment(fallback: resolved.alignItems)
       let content: AnyView
       switch n.kind {
       case .stack, .segmentedControl:
+        let isHorizontal =
+          n.props[.axis] == .axis("Horizontal")
+          || (n.props[.axis] == nil && resolved.layout == .horizontal)
         let stack: AnyView
-        if n.props[.axis] == .axis("Horizontal") {
+        if isHorizontal {
           stack = AnyView(
-            HStack(alignment: n.verticalAlignment, spacing: n.points(.spacing)) {
+            HStack(alignment: verticalAlign, spacing: spacing) {
               screen.children(n)
             })
         } else {
           stack = AnyView(
-            EweColumn(nodes: screen.records(n), alignment: n.horizontalAlignment, spacing: n.points(.spacing)) { child in
+            EweColumn(nodes: screen.records(n), alignment: horizontalAlign, spacing: spacing) { child in
               RecordView(screen: screen, n: child)
             })
         }
@@ -78,6 +87,21 @@ import SwiftUI
           content = AnyView(EweForm { stack })
         } else {
           content = stack
+        }
+      case .toolbar:
+        let isVertical =
+          n.props[.axis] == .axis("Vertical")
+          || (n.props[.axis] == nil && resolved.layout == .vertical)
+        if isVertical {
+          content = AnyView(
+            VStack(alignment: horizontalAlign, spacing: spacing ?? 8) {
+              screen.children(n)
+            })
+        } else {
+          content = AnyView(
+            HStack(alignment: verticalAlign, spacing: spacing ?? 8) {
+              screen.children(n)
+            })
         }
       case .overlay: content = AnyView(ZStack(alignment: .bottom) { screen.children(n) })
       case .modal:
@@ -90,7 +114,7 @@ import SwiftUI
       case .list:
         content = AnyView(
           ScrollView {
-            LazyVStack(alignment: n.horizontalAlignment, spacing: n.points(.spacing)) {
+            LazyVStack(alignment: horizontalAlign, spacing: spacing) {
               screen.children(n)
             }
           })
@@ -157,6 +181,76 @@ import SwiftUI
           EweCheckbox(node: n) { checked in
             screen.bridge.send(.change, node: n.id, checked: checked)
           })
+      case .radio:
+        content = AnyView(
+          EweRadio(node: n, children: { screen.children(n) }) {
+            let value = n.props[.value]?.description ?? ""
+            if n.actions[.tap] != nil {
+              screen.bridge.send(.tap, node: n.id, value: value, checked: true)
+            } else {
+              screen.bridge.send(.change, node: n.id, value: value, checked: true)
+            }
+          })
+      case .toggleButton:
+        content = AnyView(
+          EweToggleButton(node: n, children: { screen.children(n) }) { next in
+            if n.actions[.change] != nil {
+              screen.bridge.send(.change, node: n.id, checked: next)
+            } else {
+              screen.bridge.send(.tap, node: n.id, value: String(next), checked: next)
+            }
+          })
+      case .textarea:
+        content = AnyView(EweTextarea(node: n, bridge: screen.bridge))
+      case .slider:
+        content = AnyView(
+          EweSlider(node: n) { value in
+            screen.bridge.send(.change, node: n.id, value: value)
+          })
+      case .select:
+        content = AnyView(
+          EweSelect(
+            node: n,
+            optionNodes: screen.records(n),
+            spacing: spacing,
+            alignment: horizontalAlign,
+            onSelect: { value in screen.bridge.send(.change, node: n.id, value: value) }
+          ) {
+            screen.children(n)
+          })
+      case .combobox:
+        content = AnyView(
+          EweCombobox(
+            node: n,
+            hasChildren: !screen.records(n).isEmpty,
+            spacing: spacing,
+            alignment: horizontalAlign,
+            bridge: screen.bridge
+          ) {
+            screen.children(n)
+          })
+      case .command:
+        let isHorizontal =
+          n.props[.axis] == .axis("Horizontal")
+          || (n.props[.axis] == nil && resolved.layout == .horizontal)
+        if isHorizontal {
+          content = AnyView(
+            HStack(alignment: verticalAlign, spacing: spacing) {
+              screen.children(n)
+            }
+            .accessibilityValue(n.props[.value]?.description ?? ""))
+        } else {
+          content = AnyView(
+            VStack(alignment: horizontalAlign, spacing: spacing) {
+              screen.children(n)
+            }
+            .accessibilityValue(n.props[.value]?.description ?? ""))
+        }
+      case .rangeSlider:
+        content = AnyView(
+          EweRangeSlider(node: n, endpoints: screen.records(n)) { endpointId, value in
+            screen.bridge.send(.change, node: endpointId, value: value)
+          })
       case .spacer: content = AnyView(Spacer())
       default:
         content = AnyView(
@@ -165,7 +259,8 @@ import SwiftUI
       }
       let identified: AnyView
       switch n.kind {
-      case .list, .stack, .overlay, .scroll, .bottomSheet:
+      case .list, .stack, .overlay, .scroll, .bottomSheet, .toolbar, .select, .combobox, .command,
+        .rangeSlider:
         identified = AnyView(content.accessibilityElement(children: .contain))
       default: identified = content
       }
@@ -224,38 +319,79 @@ import SwiftUI
 
 @MainActor struct NodeSize: ViewModifier {
   let node: NodeRecord
-  var limitWidth = false
-  var limitHeight = false
+  var style = ResolvedStyle()
 
   func body(content: Content) -> some View {
-    let width = node.points(.width)
-    let height = node.points(.height)
+    let limitWidth = style.maxWidth == .percent(100)
+    let limitHeight = style.maxHeight == .percent(100)
+    let propWidth = node.points(.width)
+    let propHeight = node.points(.height)
+    let styleWidth: CGFloat? = if case .points(let pts) = style.width { pts } else { nil }
+    let styleHeight: CGFloat? = if case .points(let pts) = style.height { pts } else { nil }
+    let width = propWidth ?? styleWidth
+    let height = propHeight ?? styleHeight
+
     var view = AnyView(content.frame(
       width: limitWidth ? nil : width, height: limitHeight ? nil : height))
+
     if limitWidth, let width {
       view = AnyView(view.frame(minWidth: 0, idealWidth: width, maxWidth: width))
     }
     if limitHeight, let height {
       view = AnyView(view.frame(minHeight: 0, idealHeight: height, maxHeight: height))
     }
+
+    let maxWidthPoints: CGFloat? = if case .points(let pts) = style.maxWidth { pts } else { nil }
+    let maxHeightPoints: CGFloat? = if case .points(let pts) = style.maxHeight { pts } else { nil }
+    let resolvedMaxWidth: CGFloat? =
+      maxWidthPoints ?? ((style.fillWidth || (style.flexGrow ?? 0) > 0) ? .infinity : nil)
+    let resolvedMaxHeight: CGFloat? = maxHeightPoints ?? (style.fillHeight ? .infinity : nil)
+
+    if style.minWidth != nil || style.minHeight != nil || style.flexBasis != nil
+      || resolvedMaxWidth != nil || resolvedMaxHeight != nil
+    {
+      view = AnyView(
+        view.frame(
+          minWidth: style.minWidth,
+          idealWidth: style.flexBasis,
+          maxWidth: resolvedMaxWidth,
+          minHeight: style.minHeight,
+          maxHeight: resolvedMaxHeight
+        ))
+    }
+
     // A full-size child fills the space its parent proposes.
     if case .length(let value, "%") = node.props[.width] {
-      if value == 100 {
-        view = AnyView(view.frame(maxWidth: .infinity))
-      } else {
-        view = AnyView(
-          view.containerRelativeFrame(.horizontal) { size, _ in max(0, size * CGFloat(value) / 100) })
-      }
+      view = applyPercentWidth(CGFloat(value), to: view)
+    } else if propWidth == nil, case .percent(let value) = style.width {
+      view = applyPercentWidth(value, to: view)
     }
     if case .length(let value, "%") = node.props[.height] {
-      if value == 100 {
-        view = AnyView(view.frame(maxHeight: .infinity))
-      } else {
-        view = AnyView(
-          view.containerRelativeFrame(.vertical) { size, _ in max(0, size * CGFloat(value) / 100) })
-      }
+      view = applyPercentHeight(CGFloat(value), to: view)
+    } else if propHeight == nil, case .percent(let value) = style.height {
+      view = applyPercentHeight(value, to: view)
+    }
+    if case .percent(let value) = style.maxHeight, value < 100 {
+      view = AnyView(
+        view.containerRelativeFrame(.vertical) { size, _ in max(0, size * value / 100) })
     }
     return view
+  }
+
+  private func applyPercentWidth(_ value: CGFloat, to view: AnyView) -> AnyView {
+    if value == 100 {
+      return AnyView(view.frame(maxWidth: .infinity))
+    }
+    return AnyView(
+      view.containerRelativeFrame(.horizontal) { size, _ in max(0, size * value / 100) })
+  }
+
+  private func applyPercentHeight(_ value: CGFloat, to view: AnyView) -> AnyView {
+    if value == 100 {
+      return AnyView(view.frame(maxHeight: .infinity))
+    }
+    return AnyView(
+      view.containerRelativeFrame(.vertical) { size, _ in max(0, size * value / 100) })
   }
 }
 /// Apply explicit frame settings to this subtree. Unspecified values continue to inherit.
@@ -337,25 +473,41 @@ extension NodeRecord {
 
   /// Keep a named control mounted when a swap changes its properties.
   var renderIdentity: RenderIdentity {
-    if [.textInput, .searchInput, .toggle, .checkbox, .button, .stack, .scroll].contains(kind),
+    if [
+      .textInput, .searchInput, .toggle, .checkbox, .button, .stack, .scroll,
+      .radio, .toggleButton, .textarea, .toolbar, .slider, .select, .combobox,
+      .command, .rangeSlider,
+    ].contains(kind),
       case .text(let name) = props[.id] {
       return .namedControl(kind, name)
     }
     return .instance(identity)
   }
 
-  fileprivate var horizontalAlignment: HorizontalAlignment {
+  fileprivate func horizontalAlignment(fallback: ThemeAlign? = nil) -> HorizontalAlignment {
     switch props[.align] {
-    case .alignment("Start"): .leading
-    case .alignment("End"): .trailing
-    default: .center
+    case .alignment("Start"): return .leading
+    case .alignment("End"): return .trailing
+    case .alignment("Center"): return .center
+    default: break
+    }
+    switch fallback {
+    case .start: return .leading
+    case .end: return .trailing
+    case .center, .stretch, nil: return .center
     }
   }
-  fileprivate var verticalAlignment: VerticalAlignment {
+  fileprivate func verticalAlignment(fallback: ThemeAlign? = nil) -> VerticalAlignment {
     switch props[.align] {
-    case .alignment("Start"): .top
-    case .alignment("End"): .bottom
-    default: .center
+    case .alignment("Start"): return .top
+    case .alignment("End"): return .bottom
+    case .alignment("Center"): return .center
+    default: break
+    }
+    switch fallback {
+    case .start: return .top
+    case .end: return .bottom
+    case .center, .stretch, nil: return .center
     }
   }
   var identity: ObjectIdentifier { ObjectIdentifier(self) }
