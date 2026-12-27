@@ -126,6 +126,14 @@ impl Blake3Hasher {
     pub fn hash_bytes(input: &[u8]) -> [u8; 32] {
         *blake3::hash(input).as_bytes()
     }
+
+    /// Fills `out` with variable-length BLAKE3 extensible-output function (XOF) bytes from `input`.
+    pub fn hash_xof(input: &[u8], out: &mut [u8]) {
+        blake3::Hasher::new()
+            .update(input)
+            .finalize_xof()
+            .fill(out);
+    }
 }
 
 #[cfg(feature = "crypto-blake3")]

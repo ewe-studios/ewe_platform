@@ -83,6 +83,36 @@ fn blake3_hasher_matches_standard_vectors() {
     assert_eq!(hasher.hash(b"abc"), abc_expected);
 }
 
+#[cfg(feature = "crypto-blake3")]
+#[test]
+fn blake3_hash_xof_is_deterministic_and_matches_32_byte_digest() {
+    use foundation_compact::crypto::Blake3Hasher;
+
+    let input = b"durable-promise-xof-seed";
+    let mut first_16 = [0_u8; 16];
+    let mut second_16 = [0_u8; 16];
+    Blake3Hasher::hash_xof(input, &mut first_16);
+    Blake3Hasher::hash_xof(input, &mut second_16);
+    assert_eq!(first_16, second_16);
+    assert_ne!(first_16, [0_u8; 16]);
+
+    let mut out_32 = [0_u8; 32];
+    Blake3Hasher::hash_xof(input, &mut out_32);
+    assert_eq!(out_32, Blake3Hasher::hash_bytes(input));
+
+    let mut out_96 = [0_u8; 96];
+    Blake3Hasher::hash_xof(input, &mut out_96);
+    assert_ne!(out_96, [0_u8; 96]);
+    assert_eq!(&out_96[..16], &first_16);
+    assert_eq!(&out_96[..32], &out_32);
+    assert_ne!(&out_96[..32], &out_96[32..64]);
+    assert_ne!(&out_96[32..64], &out_96[64..96]);
+
+    let mut other_16 = [0_u8; 16];
+    Blake3Hasher::hash_xof(b"durable-promise-xof-other", &mut other_16);
+    assert_ne!(first_16, other_16);
+}
+
 #[cfg(feature = "crypto-sha2")]
 #[test]
 fn sha256_hasher_matches_standard_vectors() {
