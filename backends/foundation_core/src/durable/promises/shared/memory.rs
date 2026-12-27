@@ -232,9 +232,11 @@ impl MemoryPromiseStore {
         Ok(now.saturating_add(effective_ms).min(deadline))
     }
 
-    fn create_inner(&self, spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
-        // Step 2: parse unique_name against backend NameLimits.
+    fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
+        // Step 2: parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
+        parsed.as_str().clone_into(&mut spec.unique_name);
+        spec.root_scope = spec.root_scope.to_lowercase();
 
         let mut state = self.lock_state()?;
         let now = self.now_ms();
@@ -244,7 +246,7 @@ impl MemoryPromiseStore {
         // Step 3: verify lineage consistency (root_scope, parent existence, parent_name).
         let root_id = validate_lineage_for_create(&state, &spec, &parsed, promise_id)?;
 
-        // Step 4: idempotent lookup on unique_name.
+        // Step 4: idempotent lookup on canonical lowercase unique_name.
         if let Some(existing) = lookup_idempotent(&state, &spec, data_hash)? {
             return Ok(CreateOutcome::Existing(existing));
         }
@@ -277,8 +279,8 @@ impl MemoryPromiseStore {
 
         let promise = Promise {
             id: promise_id,
-            unique_name: spec.unique_name.clone(),
-            root_scope: spec.root_scope,
+            unique_name: parsed.as_str().to_owned(),
+            root_scope: parsed.root_name().to_owned(),
             root: root_id,
             parent: spec.parent,
             detached: spec.detached,
@@ -1269,10 +1271,11 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>> {
         Box::pin(async move {
+            let normalized = unique_name.to_lowercase();
             let state = self.lock_state()?;
             let found = state
                 .ids_by_name
-                .get(unique_name)
+                .get(&normalized)
                 .and_then(|id| state.promises_by_id.get(id))
                 .cloned();
             Ok(found)

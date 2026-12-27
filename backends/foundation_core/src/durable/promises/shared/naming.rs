@@ -5,8 +5,6 @@
 
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::types::{PromiseId, TaskId};
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine as _;
 use core::fmt;
 use foundation_compact::crypto::Blake3Hasher;
 use foundation_compact::uuid::UuidV8;
@@ -15,11 +13,42 @@ use serde::{Deserialize, Serialize};
 /// Reserved prefix for linked task names.
 const TASK_PREFIX: &str = "task::";
 
+/// Request for Comments (RFC) 4648 lowercase Base32 alphabet with no padding.
+const BASE32_LOWER_ALPHABET: &[u8; 32] = b"abcdefghijklmnopqrstuvwxyz234567";
+
+/// Default character count for a 128-bit [`CompactId`] in lowercase Base32.
+pub const DEFAULT_COMPACT_ID_CHARS: usize = 26;
+
 /// Maximum allowed character length for a [`CompactId`].
 const MAX_COMPACT_ID_LEN: usize = 128;
 
-/// Maximum raw digest bytes needed to encode [`MAX_COMPACT_ID_LEN`] Base64 characters.
-const MAX_COMPACT_ID_DIGEST_BYTES: usize = (MAX_COMPACT_ID_LEN * 3).div_ceil(4);
+/// Maximum raw digest bytes needed to encode [`MAX_COMPACT_ID_LEN`] Base32 characters.
+const MAX_COMPACT_ID_DIGEST_BYTES: usize = (MAX_COMPACT_ID_LEN * 5).div_ceil(8);
+
+/// Encodes `bytes` into lowercase RFC 4648 Base32 with no padding.
+fn encode_base32_lower(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity((bytes.len() * 8).div_ceil(5));
+    let mut buffer: u16 = 0;
+    let mut bits_in_buffer: u8 = 0;
+
+    for &byte in bytes {
+        buffer = (buffer << 8) | u16::from(byte);
+        bits_in_buffer += 8;
+        while bits_in_buffer >= 5 {
+            bits_in_buffer -= 5;
+            let idx = usize::from((buffer >> bits_in_buffer) & 0x1F);
+            out.push(char::from(BASE32_LOWER_ALPHABET[idx]));
+        }
+        buffer &= (1u16 << bits_in_buffer) - 1;
+    }
+
+    if bits_in_buffer > 0 {
+        let idx = usize::from((buffer << (5 - bits_in_buffer)) & 0x1F);
+        out.push(char::from(BASE32_LOWER_ALPHABET[idx]));
+    }
+
+    out
+}
 
 /// Backend-owned bounds for promise names, segments, and nesting depth.
 ///
@@ -95,21 +124,21 @@ impl Default for NameLimits {
     }
 }
 
-/// Deterministic Uniform Resource Locator (URL)-safe Base64 compact identifier
-/// derived from BLAKE3 or universally unique identifier (UUID) bytes.
+/// Deterministic lowercase Base32 compact identifier derived from BLAKE3 or
+/// universally unique identifier (UUID) bytes.
 ///
 /// Contains only American Standard Code for Information Interchange (ASCII)
-/// URL-safe Base64 characters (`A-Z`, `a-z`, `0-9`, `-`, `_`) with no padding.
+/// lowercase RFC 4648 Base32 characters (`a-z`, `2-7`) with no padding.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct CompactId(String);
 
 impl CompactId {
-    /// Hashes `content` with BLAKE3 and encodes 128 bits into a 22-character compact identifier.
+    /// Hashes `content` with BLAKE3 and encodes 128 bits into a 26-character compact identifier.
     #[must_use]
     pub fn from_bytes(content: &[u8]) -> Self {
         let mut digest = [0u8; 16];
         Blake3Hasher::hash_xof(content, &mut digest);
-        Self(URL_SAFE_NO_PAD.encode(digest))
+        Self(encode_base32_lower(&digest))
     }
 
     /// Hashes `content` with BLAKE3 extendable output and encodes an exact `char_len` identifier.
@@ -122,24 +151,24 @@ impl CompactId {
         if char_len == 0 || char_len > MAX_COMPACT_ID_LEN {
             return Err(PromiseStoreError::InvalidCompactIdLength);
         }
-        let byte_len = (char_len * 3).div_ceil(4);
+        let raw_bytes = (char_len * 5).div_ceil(8);
         let mut digest = [0u8; MAX_COMPACT_ID_DIGEST_BYTES];
-        Blake3Hasher::hash_xof(content, &mut digest[..byte_len]);
-        let mut encoded = URL_SAFE_NO_PAD.encode(&digest[..byte_len]);
+        Blake3Hasher::hash_xof(content, &mut digest[..raw_bytes]);
+        let mut encoded = encode_base32_lower(&digest[..raw_bytes]);
         encoded.truncate(char_len);
         Ok(Self(encoded))
     }
 
-    /// Encodes a version eight UUID as a 22-character compact identifier.
+    /// Encodes a version eight UUID as a 26-character lowercase Base32 compact identifier.
     #[must_use]
     pub fn from_uuid(uuid: UuidV8) -> Self {
         Self::from_uuid_bytes(*uuid.as_uuid().as_bytes())
     }
 
-    /// Encodes 16 raw UUID bytes as a 22-character compact identifier.
+    /// Encodes 16 raw UUID bytes as a 26-character lowercase Base32 compact identifier.
     #[must_use]
     pub fn from_uuid_bytes(bytes: [u8; 16]) -> Self {
-        Self(URL_SAFE_NO_PAD.encode(bytes))
+        Self(encode_base32_lower(&bytes))
     }
 
     /// Borrows the compact identifier string.
@@ -166,7 +195,7 @@ pub trait IntentKey {
     /// Appends canonical intent bytes for this value into `out`.
     fn write_intent_bytes(&self, out: &mut Vec<u8>);
 
-    /// Derives the default 22-character [`CompactId`] from this intent key.
+    /// Derives the default 26-character [`CompactId`] from this intent key.
     fn compact_id(&self) -> CompactId {
         let mut bytes = Vec::new();
         self.write_intent_bytes(&mut bytes);
@@ -246,7 +275,7 @@ fn has_valid_segment_chars(raw: &str) -> bool {
 pub struct NameSegment(String);
 
 impl NameSegment {
-    /// Parses and validates a raw segment string against `limits`.
+    /// Normalizes `raw` to lowercase and validates it against `limits`.
     ///
     /// # Errors
     ///
@@ -254,16 +283,17 @@ impl NameSegment {
     /// or [`PromiseStoreError::SegmentTooLong`] on validation failure.
     pub fn parse(raw: &str, limits: NameLimits) -> Result<Self, PromiseStoreError> {
         limits.validate()?;
-        if !has_valid_segment_chars(raw) {
+        let normalized = raw.to_lowercase();
+        if !has_valid_segment_chars(&normalized) {
             return Err(PromiseStoreError::InvalidSegment);
         }
-        if raw.len() > limits.max_segment_bytes {
+        if normalized.len() > limits.max_segment_bytes {
             return Err(PromiseStoreError::SegmentTooLong);
         }
-        Ok(Self(raw.to_owned()))
+        Ok(Self(normalized))
     }
 
-    /// Joins `label` and `id` with `-` and validates the combined segment against `limits`.
+    /// Normalizes `label` to lowercase, joins it with `id` using `-`, and validates against `limits`.
     ///
     /// # Errors
     ///
@@ -275,10 +305,11 @@ impl NameSegment {
         limits: NameLimits,
     ) -> Result<Self, PromiseStoreError> {
         limits.validate()?;
-        if !has_valid_segment_chars(label) {
+        let normalized_label = label.to_lowercase();
+        if !has_valid_segment_chars(&normalized_label) {
             return Err(PromiseStoreError::InvalidSegment);
         }
-        let combined_len = label
+        let combined_len = normalized_label
             .len()
             .saturating_add(1)
             .saturating_add(id.as_str().len());
@@ -286,7 +317,7 @@ impl NameSegment {
             return Err(PromiseStoreError::SegmentTooLong);
         }
         let mut combined = String::with_capacity(combined_len);
-        combined.push_str(label);
+        combined.push_str(&normalized_label);
         combined.push('-');
         combined.push_str(id.as_str());
         Ok(Self(combined))
@@ -396,9 +427,9 @@ pub struct PromiseName {
 }
 
 impl PromiseName {
-    /// Parses and validates a raw promise name string against `limits`.
+    /// Normalizes `raw` to lowercase and validates it against `limits`.
     ///
-    /// Checks a leading `task::` prefix first and rejects it with
+    /// Checks a leading `task::` prefix after lowercasing and rejects it with
     /// [`PromiseStoreError::ReservedTaskPrefix`].
     ///
     /// # Errors
@@ -406,18 +437,19 @@ impl PromiseName {
     /// Returns a typed [`PromiseStoreError`] on any grammar or bound violation.
     pub fn parse(raw: &str, limits: NameLimits) -> Result<Self, PromiseStoreError> {
         limits.validate()?;
-        if raw.starts_with(TASK_PREFIX) {
+        let normalized = raw.to_lowercase();
+        if normalized.starts_with(TASK_PREFIX) {
             return Err(PromiseStoreError::ReservedTaskPrefix);
         }
-        if raw.is_empty() {
+        if normalized.is_empty() {
             return Err(PromiseStoreError::InvalidPromiseName);
         }
-        if raw.len() > limits.max_name_bytes {
+        if normalized.len() > limits.max_name_bytes {
             return Err(PromiseStoreError::NameTooLong);
         }
 
         let mut segments = Vec::new();
-        if let Some((root_raw, child_path)) = raw.split_once('.') {
+        if let Some((root_raw, child_path)) = normalized.split_once('.') {
             if root_raw.is_empty() || child_path.is_empty() || child_path.contains('.') {
                 return Err(PromiseStoreError::InvalidPromiseName);
             }
@@ -434,11 +466,11 @@ impl PromiseName {
                 segments.push(NameSegment::parse(part, limits)?);
             }
         } else {
-            segments.push(NameSegment::parse(raw, limits)?);
+            segments.push(NameSegment::parse(&normalized, limits)?);
         }
 
         Ok(Self {
-            full: raw.to_owned(),
+            full: normalized,
             segments,
         })
     }

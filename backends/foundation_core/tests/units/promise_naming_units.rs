@@ -1321,14 +1321,47 @@ async fn edge_case_6_create_outcome_and_bound_outcome_future_wakeups() {
 async fn edge_case_7_naming_unicode_and_tightened_limits_boundaries() {
     let default_limits = NameLimits::in_memory_default();
 
-    // Leading task:: fails first with ReservedTaskPrefix even if also malformed.
-    for raw in ["task::order", "task::", "task::bad..name", "task::a:b"] {
+    // Leading task:: fails first with ReservedTaskPrefix even if uppercase or malformed.
+    for raw in [
+        "task::order",
+        "TASK::order",
+        "Task::Order",
+        "task::",
+        "task::bad..name",
+        "task::a:b",
+    ] {
         assert_eq!(
             PromiseName::parse(raw, default_limits).expect_err("task:: prefix must fail"),
             PromiseStoreError::ReservedTaskPrefix,
             "raw={raw}"
         );
     }
+
+    // Lowercase normalization checks bounds against normalized UTF-8 bytes.
+    assert_eq!(
+        NameSegment::parse("Order-1", default_limits)
+            .expect("Order-1 segment")
+            .as_str(),
+        "order-1"
+    );
+    let normalized_name =
+        PromiseName::parse("Order-1.Step_A::Sub_B", default_limits).expect("mixed-case name");
+    assert_eq!(normalized_name.as_str(), "order-1.step_a::sub_b");
+    assert_eq!(normalized_name.root_name(), "order-1");
+    assert_eq!(normalized_name.parent_name(), Some("order-1.step_a"));
+
+    // U+0130 is 2 UTF-8 bytes uppercase and 3 UTF-8 bytes lowercase ("i\u{0307}").
+    let two_byte_limits = NameLimits::new(2, 2, 1).expect("valid 2-byte limits");
+    assert_eq!(
+        NameSegment::parse("\u{0130}", two_byte_limits)
+            .expect_err("normalized lowercase bytes exceed max_segment_bytes"),
+        PromiseStoreError::SegmentTooLong
+    );
+    assert_eq!(
+        PromiseName::parse("\u{0130}", two_byte_limits)
+            .expect_err("normalized lowercase bytes exceed max_name_bytes"),
+        PromiseStoreError::NameTooLong
+    );
 
     // Bare "task" is allowed as root and child.
     let bare_root = PromiseName::parse("task", default_limits).expect("bare task root");
@@ -1507,19 +1540,24 @@ async fn five_step_validation_order_and_compact_id_bounds() {
     let limits = NameLimits::in_memory_default();
     let uuid = UuidV8::from_blake3_seed(b"uuid-seed");
     let cid_uuid = CompactId::from_uuid(uuid);
-    assert_eq!(cid_uuid.as_str().len(), 22);
+    assert_eq!(cid_uuid.as_str().len(), 26);
+    assert!(cid_uuid
+        .as_str()
+        .bytes()
+        .all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7')));
     let seg_uuid =
-        NameSegment::from_label_and_uuid("step", *uuid.as_uuid().as_bytes(), limits).expect("seg");
+        NameSegment::from_label_and_uuid("Step", *uuid.as_uuid().as_bytes(), limits).expect("seg");
     assert_eq!(seg_uuid.as_str(), format!("step-{}", cid_uuid.as_str()));
 
     let intent = SampleIntent {
         namespace: "billing".to_owned(),
         key: 42,
     };
-    let seg_intent_1 = intent.to_segment("charge", limits).expect("intent seg");
+    let seg_intent_1 = intent.to_segment("Charge", limits).expect("intent seg");
     let seg_intent_2 =
         NameSegment::from_label_and_intent("charge", &intent, limits).expect("intent seg 2");
     assert_eq!(seg_intent_1, seg_intent_2);
+    assert!(seg_intent_1.as_str().starts_with("charge-"));
 
     // L7: Step 1 (invalid signature) precedes Step 2 (ReservedTaskPrefix / bad name).
     let fixture = PromiseFixture::new();
@@ -1554,9 +1592,8 @@ mod proptest_suite {
         "[A-Za-z0-9_-]{1,18}"
     }
 
-    fn is_url_safe_base64_no_pad(s: &str) -> bool {
-        s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    fn is_lowercase_base32_no_pad(s: &str) -> bool {
+        s.bytes().all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7'))
     }
 
     proptest! {
@@ -1628,8 +1665,8 @@ mod proptest_suite {
             let cid_a1 = CompactId::from_bytes(&payload_a);
             let cid_a2 = CompactId::from_bytes(&payload_a);
             prop_assert_eq!(&cid_a1, &cid_a2);
-            prop_assert_eq!(cid_a1.as_str().len(), 22);
-            prop_assert!(is_url_safe_base64_no_pad(cid_a1.as_str()));
+            prop_assert_eq!(cid_a1.as_str().len(), 26);
+            prop_assert!(is_lowercase_base32_no_pad(cid_a1.as_str()));
 
             if payload_a != payload_b {
                 let cid_b = CompactId::from_bytes(&payload_b);
@@ -1638,16 +1675,17 @@ mod proptest_suite {
 
             let custom = CompactId::from_bytes_with_len(&payload_a, custom_len).expect("valid len");
             prop_assert_eq!(custom.as_str().len(), custom_len);
-            prop_assert!(is_url_safe_base64_no_pad(custom.as_str()));
+            prop_assert!(is_lowercase_base32_no_pad(custom.as_str()));
 
             // I3 / L6: tight max_segment_bytes rejects instead of truncating.
             let tight = NameLimits::new(tight_seg_limit.max(64), tight_seg_limit, 4).expect("limits");
-            let expected_len = label.len() + 1 + cid_a1.as_str().len();
+            let normalized_label = label.to_lowercase();
+            let expected_len = normalized_label.len() + 1 + cid_a1.as_str().len();
             let res = NameSegment::from_label_and_compact_id(&label, &cid_a1, tight);
             if expected_len <= tight_seg_limit {
                 let seg = res.expect("must fit within tight limit");
                 prop_assert_eq!(seg.as_str().len(), expected_len);
-                prop_assert_eq!(seg.as_str(), format!("{label}-{}", cid_a1.as_str()));
+                prop_assert_eq!(seg.as_str(), format!("{normalized_label}-{}", cid_a1.as_str()));
             } else {
                 prop_assert_eq!(res.expect_err("must reject without truncating"), PromiseStoreError::SegmentTooLong);
             }

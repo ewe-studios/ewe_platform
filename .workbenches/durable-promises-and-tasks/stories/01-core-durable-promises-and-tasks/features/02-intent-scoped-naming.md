@@ -9,18 +9,18 @@ Nested sub-children under a child use `{root_name}.{child_name}::{sub_childname}
 Nesting depth equals the count of child segments: a root has depth 0, `{root_name}.{child_name}` has depth 1, and `{root_name}.{child_name}::{sub_childname}` has depth 2.
 A linked task uses `task::{promise_name}`, keeping the exact same promise name after the 6-byte `task::` prefix.
 
-The parser checks for a leading `task::` prefix on the full promise name first and rejects it with a dedicated `ReservedTaskPrefix` error.
+The parser checks for a leading `task::` prefix (case-insensitive) on the full promise name first and rejects it with a dedicated `ReservedTaskPrefix` error.
 Every segment (`root_name`, `child_name`, `sub_childname`) is nonempty and forbids `.`, any colon (`:`), whitespace, and Unicode control or format characters.
 A bare segment named `task` is valid because it contains no colon, and its linked task name is `task::task` or `task::{root_name}.task`.
-Name comparison uses exact 8-bit Unicode Transformation Format (UTF-8) bytes, is case-sensitive, and applies no Unicode normalization.
+Every promise name, segment, `root_scope`, and `get_by_name` lookup normalizes to lowercase before length validation, hashing, and exact 8-bit Unicode Transformation Format (UTF-8) byte comparison, so `Order-1` and `order-1` always map to the same canonical `order-1` promise and `PromiseId`.
 
 Callers build each segment in one of two ways:
 1. A direct user-defined segment name (such as `order-42`).
 2. A **label** (user-defined name or an action's static name, such as `charge_card`) joined with `-` to a **compact ID** (`{label}-{compact_id}`).
 
 The compact ID comes either from a supplied Universally Unique Identifier (UUID) or from a context value that implements the intent-key hashing trait.
-A compact-ID helper hashes arbitrary content bytes with BLAKE3 and encodes the digest in URL-safe Base64 (no padding, alphabet `A-Z`, `a-z`, `0-9`, `-`, `_`).
-The default compact ID uses 128 bits (22 characters), giving UUID-grade collision avoidance in 39% fewer bytes than a 36-character UUID string.
+A compact-ID helper hashes arbitrary content bytes with BLAKE3 and encodes the digest in lowercase Base32 (no padding, alphabet `a-z`, `2-7`), which is 100% URL-safe and immune to case-folding collisions.
+The default compact ID uses 128 bits (26 lowercase characters), giving UUID-grade collision avoidance in 10 fewer bytes than a 36-character UUID string.
 Callers can also request a custom compact-ID length within 1 to 128 bytes when needed.
 Joining `{label}` and `{compact_id}` with `-` validates both parts and checks the combined segment against `NameLimits::max_segment_bytes`, returning an error instead of truncating.
 Because names follow intent rather than call position, relocating or reordering named calls inside a function preserves every promise name and deterministic identifier (ID).
@@ -83,10 +83,10 @@ Feature: Intent-scoped naming and lineage
       When a caller formats the name as UTF-8 text and parses it back
       Then parsing produces the identical root, parent, segments, depth, PromiseId, and TaskId
 
-    Scenario: Name matching is exact UTF-8 byte comparison and case-sensitive
-      Given a stored promise with unique name Order-1
-      When a caller looks up order-1 with different casing
-      Then the store treats order-1 as a distinct name and does not match Order-1
+    Scenario: Name matching normalizes to lowercase so mixed casing resolves to the same promise
+      Given a stored promise created with unique name Order-1
+      When a caller looks up order-1 or replays create with ORDER-1
+      Then the store normalizes both to order-1 and returns the exact same promise and PromiseId
 
     Scenario: Relocating named child calls preserves identical unique names and deterministic IDs
       Given a workflow with two named child steps under the same root
@@ -154,10 +154,10 @@ Feature: Intent-scoped naming and lineage
 
   Rule: Compact IDs and derived intent segments join label and deterministic identity without truncation
 
-    Scenario: Compact ID helper hashes content into a 22-character 128-bit BLAKE3 Base64url ID
+    Scenario: Compact ID helper hashes content into a 26-character 128-bit lowercase BLAKE3 Base32 ID
       Given arbitrary domain content bytes
       When a caller invokes the default compact-ID helper
-      Then the helper returns a deterministic 22-character URL-safe Base64 string with no dots, colons, padding, or whitespace
+      Then the helper returns a deterministic 26-character lowercase Base32 string using only a-z and 2-7 with no dots, colons, padding, or whitespace
       And distinct content bytes produce distinct compact IDs
 
     Scenario: Compact ID helper rejects requested lengths outside 1 to 128 bytes
@@ -236,7 +236,7 @@ Feature: Intent-scoped naming and lineage
 | Validate root name | Entity | Caller supplies or derives a root promise name. | Checks no leading `task::`, nonempty, `<= max_segment_bytes`, `<= max_name_bytes`, and no `.`, `:`, whitespace, or control/format characters. |
 | Append child segment | Entity | Caller builds a direct child or nested sub-child from a validated parent name and segment. | Joins with `.` at depth 0 or `::` at depth >= 1; enforces segment rules, `max_segment_bytes`, `max_name_bytes`, and `max_nesting_depth`. |
 | Parse promise name | Entity | Store or caller inspects a raw promise name string against a backend's `NameLimits`. | Checks leading `task::` first, then extracts `root_name`, `segments`, `depth`, `parent_name`, and `task_name`, or fails on any grammar or bound violation. |
-| Derive compact ID | Entity | Caller passes arbitrary content bytes (or a context value) to the compact-ID helper. | Hashes bytes with BLAKE3 and encodes in URL-safe Base64 without padding (default 128-bit / 22 chars; bounded in 1..=128). |
+| Derive compact ID | Entity | Caller passes arbitrary content bytes (or a context value) to the compact-ID helper. | Hashes bytes with BLAKE3 and encodes in lowercase Base32 without padding (default 128-bit / 26 chars; bounded in 1..=128). |
 | Build intent segment | Entity | Caller supplies a user or static action label plus a UUID or context value implementing the intent-key trait. | Derives the deterministic compact ID, joins `{label}-{compact_id}`, and enforces segment characters and `max_segment_bytes` without truncating. |
 | Enforce lineage on create | Behaviour | Store handles `Create promise` or `Create task`. | Executes the 5-step order: signature, name parse/limits, lineage match, idempotent lookup (`Existing`), lock/deadline/persist (`Created`). |
 
@@ -251,7 +251,7 @@ Client handles, proc macros (`#[valtron::durable_task]`), and `TaskContext` help
 | --- | --- | --- |
 | Validated promise name (`PromiseName`) | Canonical nonempty UTF-8 string matching `{root_name}` or `{root_name}.{c0}(::{c_i})*`; constructed only via validated builders/parsers (no unchecked constructors); exposes `root_name`, `parent_name`, `depth`, and `task_name` (`task::{promise_name}`). | Naming module |
 | Validated segment (`NameSegment`) | Nonempty UTF-8 string (`<= max_segment_bytes`) containing no `.`, `:`, whitespace, or Unicode control/format characters; built directly or as `{label}-{compact_id}`. | Naming module |
-| Compact ID (`CompactId`) | Deterministic BLAKE3 digest encoded in URL-safe Base64 without padding; default 128-bit (22 chars), bounded in 1..=128 chars; guaranteed valid segment characters. | Naming module |
+| Compact ID (`CompactId`) | Deterministic BLAKE3 digest encoded in lowercase Base32 (`a-z`, `2-7`) without padding; default 128-bit (26 chars), bounded in 1..=128 chars; URL-safe and case-collision-free. | Naming module |
 | Backend `NameLimits` | Validated value struct (`max_name_bytes`, `max_segment_bytes`, `max_nesting_depth`) with `max_segment_bytes >= 1` and `max_name_bytes >= max_segment_bytes`; returned by value from `store.name_limits()` with no store setter (`MemoryPromiseStore`: 1,024 / 128 / 32). | Each `PromiseStore` backend |
 | Create outcome (`CreateOutcome` / `BoundCreateOutcome`) | Distinguishes `Created(Promise)` from `Existing(Promise)` and provides `handle()` (`PromiseHandle` with promise/task summary) and `into_future()` (resolving on settlement). | `PromiseStore` / `DurablePromises` |
 

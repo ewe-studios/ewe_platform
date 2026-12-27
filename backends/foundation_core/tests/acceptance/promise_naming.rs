@@ -566,10 +566,17 @@ mod memory {
     }
 
     #[valtron_test]
-    async fn name_matching_is_exact_utf8_byte_comparison_and_case_sensitive() {
+    async fn name_matching_normalizes_to_lowercase_canonical_promise_and_id() {
         let mut driver = MemoryNamingDriver::new();
         let mut dsl = PromiseNamingDsl::new(&mut driver);
+        let limits = dsl.limits();
         let deadline = dsl.future_deadline();
+
+        let upper_parsed = PromiseName::parse("Order-1", limits).expect("Order-1 parses");
+        let lower_parsed = PromiseName::parse("order-1", limits).expect("order-1 parses");
+        assert_eq!(upper_parsed, lower_parsed);
+        assert_eq!(upper_parsed.as_str(), "order-1");
+        assert_eq!(upper_parsed.promise_id(), lower_parsed.promise_id());
 
         dsl.when_creating_promise(
             ActorRole::Requester,
@@ -581,7 +588,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: None,
-                data: b"upper".to_vec(),
+                data: b"same-payload".to_vec(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
             },
@@ -592,22 +599,54 @@ mod memory {
             .as_ref()
             .expect("outcome")
             .as_ref()
-            .expect("Order-1 must create");
+            .expect("Order-1 must create")
+            .clone();
         assert!(created.is_created());
+        assert_eq!(created.promise().unique_name, "order-1");
+        assert_eq!(created.promise().root_scope, "order-1");
+        assert_eq!(created.id(), PromiseId::from_unique_name("order-1"));
 
         let lower_lookup = dsl
             .driver
             .get_by_name("order-1")
             .await
-            .expect("get_by_name");
-        assert!(
-            lower_lookup.is_none(),
-            "order-1 must not match stored Order-1"
-        );
-        assert_ne!(
-            PromiseId::from_unique_name("Order-1"),
-            PromiseId::from_unique_name("order-1")
-        );
+            .expect("get_by_name lower")
+            .expect("order-1 must find canonical promise");
+        let upper_lookup = dsl
+            .driver
+            .get_by_name("Order-1")
+            .await
+            .expect("get_by_name upper")
+            .expect("Order-1 must find canonical promise");
+        assert_eq!(lower_lookup, *created.promise());
+        assert_eq!(upper_lookup, *created.promise());
+
+        // Replaying with lowercase name returns Existing with the same canonical PromiseId.
+        dsl.when_creating_promise(
+            ActorRole::Requester,
+            CreatePromiseRequest {
+                unique_name: "order-1".to_owned(),
+                root_scope: "order-1".to_owned(),
+                parent: None,
+                parent_fence: None,
+                detached: false,
+                action_name: DEFAULT_ACTION.to_owned(),
+                version: None,
+                data: b"same-payload".to_vec(),
+                metadata: BTreeMap::new(),
+                deadline: Some(deadline),
+            },
+        )
+        .await;
+        let replay = dsl
+            .last_outcome
+            .as_ref()
+            .expect("replay outcome")
+            .as_ref()
+            .expect("order-1 replay must succeed");
+        assert!(replay.is_existing());
+        assert_eq!(replay.promise(), created.promise());
+        assert_eq!(replay.id(), created.id());
     }
 
     #[valtron_test]
@@ -668,6 +707,8 @@ mod memory {
 
         for raw in [
             "task::order-1",
+            "TASK::order-1",
+            "Task::Order-1",
             "task::",
             "task::bad segment with spaces",
             "task::a.b.c",
@@ -907,18 +948,18 @@ mod memory {
     // -------------------------------------------------------------------------
 
     #[valtron_test]
-    async fn compact_id_helper_hashes_content_into_a_22_character_128_bit_blake3_base64url_id() {
+    async fn compact_id_helper_hashes_content_into_a_26_character_128_bit_blake3_base32_id() {
         let id1 = CompactId::from_bytes(b"invoice:2026:001");
         let id2 = CompactId::from_bytes(b"invoice:2026:001");
         let id3 = CompactId::from_bytes(b"invoice:2026:002");
 
         assert_eq!(id1, id2);
         assert_ne!(id1, id3);
-        assert_eq!(id1.as_str().len(), 22);
+        assert_eq!(id1.as_str().len(), 26);
         assert!(id1
             .as_str()
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'));
+            .all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7')));
         assert!(!id1.as_str().contains(['.', ':', '=', ' ']));
     }
 
@@ -962,6 +1003,11 @@ mod memory {
         let uuid = UuidV8::from_blake3_seed(b"uuid-seed-42");
         let uuid_bytes = *uuid.as_uuid().as_bytes();
         let compact_uuid = CompactId::from_uuid(uuid);
+        assert_eq!(compact_uuid.as_str().len(), 26);
+        assert!(compact_uuid
+            .as_str()
+            .bytes()
+            .all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7')));
         let seg_uuid = NameSegment::from_label_and_uuid("charge_card", uuid_bytes, limits)
             .expect("uuid segment");
         assert_eq!(seg_uuid.as_str(), format!("charge_card-{compact_uuid}"));
@@ -974,7 +1020,7 @@ mod memory {
             account: "acct_overflow".to_owned(),
             amount_cents: 500,
         };
-        // "charge_card" (11) + "-" (1) + 22 = 34 > 24.
+        // "charge_card" (11) + "-" (1) + 26 = 38 > 24.
         let err = NameSegment::from_label_and_intent("charge_card", &intent, tight)
             .expect_err("over-length combined intent segment must fail");
         assert_eq!(err, PromiseStoreError::SegmentTooLong);
