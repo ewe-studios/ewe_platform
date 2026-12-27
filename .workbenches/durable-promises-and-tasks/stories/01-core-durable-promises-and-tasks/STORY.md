@@ -45,8 +45,8 @@ No promise exists yet for the requested unique name.
 
 ## Behaviours
 
-- B1: A caller creates a promise with or without a task and receives a promise handle.
-- B2: A second caller creates the same unique name with matching parameters (`action_name`, `version`, task shape, and `data_hash`) and receives the existing promise unchanged; mismatched parameters fail immediately.
+- B1: A caller creates a promise with or without a task and receives a promise handle marked as `Created`.
+- B2: A second caller creates the same unique name with matching parameters (`action_name`, `version`, task shape, and `data_hash`) and receives the existing promise unchanged marked as `Existing`; mismatched parameters fail immediately.
 - B3: A caller creates a taskless promise with a past deadline and receives a `resolved` promise with a null result.
 - B4: A caller attempts to create a promise with a task and a past deadline, and the system rejects the request.
 - B5: A worker matching `(action_name, version)` locks a `pending` or `unlocked` task with a strictly positive lease duration (`locked_by`, `lock_expires_at`, incremented `fence`), renews before expiry, or explicitly releases its lock.
@@ -161,9 +161,10 @@ Stale workers, unauthorized cancellers, past-deadline task creations, mismatched
 | --- | --- | --- | --- |
 | 01 | research-approval | during-writing | Every research note has owner approval metadata and a quote check. |
 | 02 | 01-promise-and-task-lifecycle | after-feature | Executable specification, unit tests, and invariants pass for Feature 01. |
-| 03 | 02-story-verification | after-story | Full story verification passes on required hosts. |
+| 03 | 02-intent-scoped-naming | after-feature | Executable specification, unit tests, lineage invariants, and benchmarks pass for Feature 02. |
+| 04 | 03-story-verification | after-story | Full story verification passes on required hosts. |
 
 ## Authority and boundaries
 
-This story owns the core promise and task state machines, deadlines, leases, fences, parent-child blocking and unblocking, and downward cancellation cascade.
-Intent-scoped naming syntax (`root.child::sub_child`), attached documents (`document_blob` and `document_metadata`), retention pruning, client transport adapters, proc macros, and `TaskContext` helpers belong to later stories.
+This story owns the core promise and task state machines, deadlines, leases, fences, parent-child blocking and unblocking, downward cancellation cascade, and intent-scoped naming and lineage (`root.child::sub_child` and `task::{promise_name}`).
+Attached documents (`document_blob` and `document_metadata`), retention pruning, client transport adapters, proc macros, and `TaskContext` helpers belong to later stories.
