@@ -224,7 +224,7 @@ Feature: Intent-scoped naming and lineage
       And R.c1::c2 stays locked without blocking
 
     Scenario: A worker locked on a nested sub-child cannot spawn a child claiming parent R without holding R's lock
-      Given Worker 2 holds the active lock on nested sub-child task R.c1::c2 while Worker 1 holds the lock on Root R
+      Given Worker 2 holds the active lock on nested sub-child task R.c1::c2 while Root R is Blocked and retains Worker 1's active lease
       When Worker 2 attempts to create R.branch with parent equal to Root R
       Then the store rejects the request because Worker 2 does not hold the active lock on Root R
 ```

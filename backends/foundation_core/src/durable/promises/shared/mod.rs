@@ -16,6 +16,6 @@ pub use store::{PromiseFuture, PromiseStore};
 pub use types::{
     CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
     CreateTaskRequest, LockTaskRequest, Promise, PromiseConfig, PromiseHandle, PromiseId,
-    PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, Task, TaskId, TaskStatus,
+    PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
 };

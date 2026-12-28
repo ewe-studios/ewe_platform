@@ -7,15 +7,18 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     detached           INTEGER NOT NULL DEFAULT 0,
     action_name        TEXT NOT NULL,
     version            TEXT NOT NULL,
-    data               BLOB NOT NULL,
+    data               TEXT NOT NULL,
+    data_blob          BLOB,
     data_hash          TEXT NOT NULL,
     metadata           TEXT NOT NULL,
     requester_identity TEXT NOT NULL,
-    result             BLOB,
+    result             TEXT,
+    result_blob        BLOB,
     deadline           BIGINT NOT NULL,
     status             TEXT NOT NULL,
     created_at         BIGINT NOT NULL,
-    settled_at         BIGINT
+    settled_at         BIGINT,
+    CHECK (result_blob IS NULL OR result IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_parent_id
