@@ -3,14 +3,14 @@
 //! This module contains no Valtron, Tokio, Hyper, or HTTP dependencies.
 //! All fallible worker operations return [`ErrorTrace<WorkerError>`].
 
-use crate::durable::promises::shared::client::PromiseTransport;
+use crate::durable::promises::shared::client::{DurableAction, PromiseTransport};
 use crate::durable::promises::shared::error::PromiseStoreError;
-use crate::durable::promises::shared::naming::PromiseName;
+use crate::durable::promises::shared::naming::{CompactId, IntentKey, PromiseName};
 use crate::durable::promises::shared::store::PromiseFuture;
 use crate::durable::promises::shared::types::{
-    CanonicalSigningPayload, LockTaskRequest, Promise, PromiseDocument, PromiseId, PromisePayload,
-    PromiseStatus, RenewLeaseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
-    UpdateDocumentRequest,
+    CanonicalSigningPayload, CreateOutcome, LockTaskRequest, Promise, PromiseDocument,
+    PromiseHandle, PromiseId, PromisePayload, PromiseStatus, RenewLeaseRequest, SettleTaskRequest,
+    SignedRequest, TaskId, TaskStatus, UpdateDocumentRequest,
 };
 use core::fmt;
 use core::future::Future;
@@ -124,6 +124,7 @@ pub struct TaskContext {
     action_name: String,
     version: String,
     fence: u64,
+    deadline: u64,
     document_version: Arc<AtomicU64>,
     transport: Arc<dyn PromiseTransport>,
     signer: Arc<dyn ActorSigner>,
@@ -138,6 +139,7 @@ impl fmt::Debug for TaskContext {
             .field("action_name", &self.action_name)
             .field("version", &self.version)
             .field("fence", &self.fence)
+            .field("deadline", &self.deadline)
             .field("document_version", &self.document_version())
             .finish_non_exhaustive()
     }
@@ -155,6 +157,7 @@ impl TaskContext {
         action_name: String,
         version: String,
         fence: u64,
+        deadline: u64,
         document_version: u64,
         transport: Arc<dyn PromiseTransport>,
         signer: Arc<dyn ActorSigner>,
@@ -167,6 +170,7 @@ impl TaskContext {
             action_name,
             version,
             fence,
+            deadline,
             document_version: Arc::new(AtomicU64::new(document_version)),
             transport,
             signer,
@@ -213,6 +217,52 @@ impl TaskContext {
     #[must_use]
     pub const fn fence(&self) -> u64 {
         self.fence
+    }
+
+    /// Returns the parent promise deadline in Coordinated Universal Time (UTC) unix milliseconds.
+    #[must_use]
+    pub const fn deadline(&self) -> u64 {
+        self.deadline
+    }
+
+    /// Starts a [`ChildExecutionBuilder`] for a local memoized taskless child step.
+    #[must_use]
+    pub fn create<A: DurableAction + 'static>(
+        &self,
+        action: A,
+        payload: PromisePayload,
+    ) -> ChildExecutionBuilder<'_, A> {
+        ChildExecutionBuilder {
+            parent: self,
+            action,
+            options: ChildBuilderOptions::new(payload),
+        }
+    }
+
+    /// Starts a [`ChildScheduleBuilder`] for a default-constructible [`DurableTask`] child.
+    #[must_use]
+    pub fn task<D: DurableTask + Default>(
+        &self,
+        payload: PromisePayload,
+    ) -> ChildScheduleBuilder<'_> {
+        let task = D::default();
+        self.create_remote(task.action_name(), task.version(), payload)
+    }
+
+    /// Starts a [`ChildScheduleBuilder`] for a remote `(action_name, version)` child task.
+    #[must_use]
+    pub fn create_remote(
+        &self,
+        action_name: impl Into<String>,
+        version: impl Into<String>,
+        payload: PromisePayload,
+    ) -> ChildScheduleBuilder<'_> {
+        ChildScheduleBuilder {
+            parent: self,
+            action_name: action_name.into(),
+            version: version.into(),
+            options: ChildBuilderOptions::new(payload),
+        }
     }
 
     /// Returns the latest observed document version for this promise.
@@ -268,6 +318,314 @@ impl TaskContext {
                 .await
                 .map_err(map_store_err)?
                 .ok_or_else(|| ErrorTrace::new(WorkerError::NotFound(self.promise_id)))
+        })
+    }
+}
+
+enum ChildNameSpec {
+    Auto,
+    Explicit(String),
+    IntentKey {
+        label: String,
+        compact_id: CompactId,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum ChildDeadlineSpec {
+    InheritParent,
+    RelativeMs(u64),
+    AbsoluteMs(u64),
+}
+
+struct ChildBuilderOptions {
+    payload: PromisePayload,
+    child_name: ChildNameSpec,
+    deadline: ChildDeadlineSpec,
+    metadata: BTreeMap<String, String>,
+    document: PromiseDocument,
+    detached: bool,
+}
+
+impl ChildBuilderOptions {
+    fn new(payload: PromisePayload) -> Self {
+        Self {
+            payload,
+            child_name: ChildNameSpec::Auto,
+            deadline: ChildDeadlineSpec::InheritParent,
+            metadata: BTreeMap::new(),
+            document: PromiseDocument::None,
+            detached: false,
+        }
+    }
+}
+
+/// Builder for executing a local taskless child [`DurableAction`] under a parent [`TaskContext`].
+pub struct ChildExecutionBuilder<'a, A: DurableAction> {
+    parent: &'a TaskContext,
+    action: A,
+    options: ChildBuilderOptions,
+}
+
+impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
+    /// Sets an explicit child segment identifier (last call wins with [`Self::with_intent_key`]).
+    #[must_use]
+    pub fn with_child_id(mut self, child_id: impl Into<String>) -> Self {
+        self.options.child_name = ChildNameSpec::Explicit(child_id.into());
+        self
+    }
+
+    /// Sets a child segment derived from `label` and `key` (last call wins with [`Self::with_child_id`]).
+    #[must_use]
+    pub fn with_intent_key<K: IntentKey + ?Sized>(
+        mut self,
+        label: impl Into<String>,
+        key: &K,
+    ) -> Self {
+        self.options.child_name = ChildNameSpec::IntentKey {
+            label: label.into(),
+            compact_id: key.compact_id(self.action.version()),
+        };
+        self
+    }
+
+    /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
+    #[must_use]
+    pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
+        self.options.deadline = ChildDeadlineSpec::RelativeMs(duration_ms);
+        self
+    }
+
+    /// Sets an absolute deadline in UTC unix milliseconds (last call wins with [`Self::with_deadline_ms`]).
+    #[must_use]
+    pub const fn with_deadline_at(mut self, epoch_ms: u64) -> Self {
+        self.options.deadline = ChildDeadlineSpec::AbsoluteMs(epoch_ms);
+        self
+    }
+
+    /// Inserts a metadata key-value entry (last call wins for duplicate keys).
+    #[must_use]
+    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.options.metadata.insert(key.into(), value.into());
+        self
+    }
+
+    /// Attaches an initial [`PromiseDocument`] to the child promise.
+    #[must_use]
+    pub fn with_document(mut self, document: PromiseDocument) -> Self {
+        self.options.document = document;
+        self
+    }
+
+    /// Marks this child as detached so it never blocks parent settlement.
+    #[must_use]
+    pub const fn detached(mut self) -> Self {
+        self.options.detached = true;
+        self
+    }
+
+    /// Creates, runs, and settles the local taskless child promise.
+    pub fn execute(self) -> WorkerFuture<'a, Promise> {
+        let Self {
+            parent,
+            action,
+            options:
+                ChildBuilderOptions {
+                    payload,
+                    child_name,
+                    deadline,
+                    metadata,
+                    document,
+                    detached,
+                },
+        } = self;
+        Box::pin(async move {
+            let _ = (parent, action, payload, metadata, document, detached);
+            match child_name {
+                ChildNameSpec::Auto => {}
+                ChildNameSpec::Explicit(raw) => {
+                    let _ = raw;
+                }
+                ChildNameSpec::IntentKey { label, compact_id } => {
+                    let _ = (label, compact_id);
+                }
+            }
+            match deadline {
+                ChildDeadlineSpec::InheritParent => {}
+                ChildDeadlineSpec::RelativeMs(ms) | ChildDeadlineSpec::AbsoluteMs(ms) => {
+                    let _ = ms;
+                }
+            }
+            todo!("implemented in Step 2")
+        })
+    }
+}
+
+/// Builder for scheduling a task-backed child promise under a parent [`TaskContext`].
+pub struct ChildScheduleBuilder<'a> {
+    parent: &'a TaskContext,
+    action_name: String,
+    version: String,
+    options: ChildBuilderOptions,
+}
+
+impl<'a> ChildScheduleBuilder<'a> {
+    /// Sets an explicit child segment identifier (last call wins with [`Self::with_intent_key`]).
+    #[must_use]
+    pub fn with_child_id(mut self, child_id: impl Into<String>) -> Self {
+        self.options.child_name = ChildNameSpec::Explicit(child_id.into());
+        self
+    }
+
+    /// Sets a child segment derived from `label` and `key` (last call wins with [`Self::with_child_id`]).
+    #[must_use]
+    pub fn with_intent_key<K: IntentKey + ?Sized>(
+        mut self,
+        label: impl Into<String>,
+        key: &K,
+    ) -> Self {
+        self.options.child_name = ChildNameSpec::IntentKey {
+            label: label.into(),
+            compact_id: key.compact_id(&self.version),
+        };
+        self
+    }
+
+    /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
+    #[must_use]
+    pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
+        self.options.deadline = ChildDeadlineSpec::RelativeMs(duration_ms);
+        self
+    }
+
+    /// Sets an absolute deadline in UTC unix milliseconds (last call wins with [`Self::with_deadline_ms`]).
+    #[must_use]
+    pub const fn with_deadline_at(mut self, epoch_ms: u64) -> Self {
+        self.options.deadline = ChildDeadlineSpec::AbsoluteMs(epoch_ms);
+        self
+    }
+
+    /// Inserts a metadata key-value entry (last call wins for duplicate keys).
+    #[must_use]
+    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.options.metadata.insert(key.into(), value.into());
+        self
+    }
+
+    /// Attaches an initial [`PromiseDocument`] to the child promise.
+    #[must_use]
+    pub fn with_document(mut self, document: PromiseDocument) -> Self {
+        self.options.document = document;
+        self
+    }
+
+    /// Marks this child as detached so it never blocks parent settlement.
+    #[must_use]
+    pub const fn detached(mut self) -> Self {
+        self.options.detached = true;
+        self
+    }
+
+    /// Schedules the task-backed child promise and returns a [`ChildHandle`].
+    pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
+        let Self {
+            parent,
+            action_name,
+            version,
+            options,
+        } = self;
+        Box::pin(async move {
+            let _ = (parent, action_name, version, options);
+            todo!("implemented in Step 2")
+        })
+    }
+}
+
+/// Concrete, cloneable handle to a scheduled task-backed child promise.
+///
+/// Transport and signer handles stay private to protect worker credentials.
+#[derive(Clone)]
+pub struct ChildHandle {
+    outcome: CreateOutcome,
+    transport: Arc<dyn PromiseTransport>,
+    signer: Arc<dyn ActorSigner>,
+    ctx: Ctx,
+}
+
+impl fmt::Debug for ChildHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ChildHandle")
+            .field("outcome", &self.outcome)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ChildHandle {
+    /// Returns `true` when scheduling created a new child promise and task.
+    #[must_use]
+    pub const fn is_created(&self) -> bool {
+        self.outcome.is_created()
+    }
+
+    /// Returns `true` when scheduling matched an existing child promise and task.
+    #[must_use]
+    pub const fn is_existing(&self) -> bool {
+        self.outcome.is_existing()
+    }
+
+    /// Returns a summary [`PromiseHandle`] for the initial child promise snapshot.
+    #[must_use]
+    pub fn handle(&self) -> PromiseHandle {
+        self.outcome.handle()
+    }
+
+    /// Borrows the initial [`Promise`] returned at scheduling time.
+    #[must_use]
+    pub const fn initial_promise(&self) -> &Promise {
+        self.outcome.promise()
+    }
+
+    /// Returns the deterministic [`PromiseId`] of the child promise.
+    #[must_use]
+    pub const fn id(&self) -> PromiseId {
+        self.outcome.id()
+    }
+
+    /// Returns the optional linked [`TaskId`] of the child promise.
+    #[must_use]
+    pub fn task_id(&self) -> Option<TaskId> {
+        self.outcome.task_id()
+    }
+
+    /// Waits until the child promise settles and maps terminal states to `Ok` or typed `Err`.
+    pub fn wait(&self) -> WorkerFuture<'_, Promise> {
+        Box::pin(async move {
+            let _ = (&self.transport, &self.signer, &self.ctx);
+            todo!("implemented in Step 2")
+        })
+    }
+
+    /// Consumes this handle and returns an owned future resolving when the child promise settles.
+    pub fn into_future(self) -> WorkerFuture<'static, Promise> {
+        Box::pin(async move {
+            let _ = self;
+            todo!("implemented in Step 2")
+        })
+    }
+
+    /// Fetches the latest [`Promise`] snapshot for this child from the store.
+    pub fn refresh(&self) -> WorkerFuture<'_, Promise> {
+        Box::pin(async move {
+            let _ = (&self.transport, &self.signer, &self.ctx);
+            todo!("implemented in Step 2")
+        })
+    }
+
+    /// Signs and sends a cancellation request for this child promise.
+    pub fn cancel(&self, result: Option<PromisePayload>) -> WorkerFuture<'_, Promise> {
+        Box::pin(async move {
+            let _ = (&self.transport, &self.signer, &self.ctx, result);
+            todo!("implemented in Step 2")
         })
     }
 }
@@ -603,6 +961,7 @@ async fn dispatch_inner(
         locked.action_name,
         locked.version,
         fence,
+        locked.deadline,
         locked.document_version,
         Arc::clone(&inner.transport),
         Arc::clone(&inner.signer),

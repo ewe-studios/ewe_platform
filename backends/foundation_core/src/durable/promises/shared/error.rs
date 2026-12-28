@@ -14,6 +14,10 @@ pub enum PromiseStoreError {
     #[display("deadline is at or before server time")]
     PastDeadline,
 
+    /// Requested deadline exceeds the configured maximum duration or violates ancestor limits.
+    #[display("deadline exceeds configured maximum duration")]
+    InvalidDeadline,
+
     /// Lease duration is zero, negative, or exceeds limits.
     #[display("lease duration must be greater than zero")]
     InvalidLeaseDuration,

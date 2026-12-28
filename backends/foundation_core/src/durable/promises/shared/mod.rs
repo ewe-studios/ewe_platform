@@ -28,6 +28,7 @@ pub use types::{
     UpdateDocumentRequest,
 };
 pub use worker::{
-    ActionRegistry, DurableTask, DurableWorker, DurableWorkerBuilder, InlineTaskExecutor,
-    TaskContext, TaskExecutor, TaskRunFuture, WorkerConfig, WorkerError, WorkerFuture,
+    ActionRegistry, ChildExecutionBuilder, ChildHandle, ChildScheduleBuilder, DurableTask,
+    DurableWorker, DurableWorkerBuilder, InlineTaskExecutor, TaskContext, TaskExecutor,
+    TaskRunFuture, WorkerConfig, WorkerError, WorkerFuture,
 };

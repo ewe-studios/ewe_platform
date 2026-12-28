@@ -1086,6 +1086,10 @@ pub struct PromiseConfig {
     ///
     /// Defaults to 24 hours (`86_400` seconds), matching the Resonate TypeScript SDK.
     pub default_deadline: Duration,
+    /// Maximum deadline duration in milliseconds from creation time.
+    ///
+    /// Defaults to `604_800_000` milliseconds (7 days).
+    pub max_deadline_duration_ms: u64,
     /// Default version for local taskless promises when omitted.
     ///
     /// Defaults to `"0.0.1"`.
@@ -1124,6 +1128,7 @@ impl Default for PromiseConfig {
     fn default() -> Self {
         Self {
             default_deadline: Duration::from_hours(24),
+            max_deadline_duration_ms: 7 * 24 * 60 * 60 * 1_000,
             default_taskless_version: String::from("0.0.1"),
             max_name_bytes: 1024,
             max_data_bytes: 1_048_576,
@@ -1141,6 +1146,13 @@ impl PromiseConfig {
     #[must_use]
     pub const fn with_default_deadline(mut self, duration: Duration) -> Self {
         self.default_deadline = duration;
+        self
+    }
+
+    /// Sets the maximum deadline duration in milliseconds.
+    #[must_use]
+    pub const fn with_max_deadline_duration_ms(mut self, ms: u64) -> Self {
+        self.max_deadline_duration_ms = ms;
         self
     }
 
