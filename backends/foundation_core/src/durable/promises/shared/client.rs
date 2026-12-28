@@ -122,6 +122,12 @@ pub trait PromiseTransport: Send + Sync {
 
     /// Lists append-only audit events matching `query` in strict ascending `seq` order.
     fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage>;
+
+    /// Returns the oldest claimable pending or unlocked task matching one of `capabilities`.
+    fn poll_pending_task(
+        &self,
+        capabilities: &[(String, String)],
+    ) -> PromiseFuture<'_, Option<Promise>>;
 }
 
 /// Direct in-process [`PromiseTransport`] backed by an [`Arc`] of any [`PromiseStore`].
@@ -212,6 +218,13 @@ impl<S: PromiseStore> PromiseTransport for LocalStoreTransport<S> {
 
     fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
         self.store.list_audit_events(query)
+    }
+
+    fn poll_pending_task(
+        &self,
+        capabilities: &[(String, String)],
+    ) -> PromiseFuture<'_, Option<Promise>> {
+        self.store.poll_pending_task(capabilities)
     }
 }
 

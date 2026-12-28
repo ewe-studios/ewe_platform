@@ -970,6 +970,18 @@ wasm = "enforce"
 # The crate carries no clippy warnings in its default and test trees.
 clippy-deny-warnings = true
 
+[packages.foundation_promise]
+fmt = "enforce"
+runs = ["", "h3", "testing,h3"]
+clippy-runs = ["", "h3", "testing,h3"]
+clippy-deny-warnings = true
+wasm = "enforce"
+wasm-runs = [
+  "--no-default-features --features wasm-client",
+  "--no-default-features --features worker",
+]
+wasm-deny-warnings = true
+
 # ---------------------------------------------------------------------------
 # Gates: checks outside the Cargo package matrix.
 #

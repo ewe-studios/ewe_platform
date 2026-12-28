@@ -2329,6 +2329,47 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
     fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
         Box::pin(async move { self.list_audit_events_inner(query).await })
     }
+
+    fn poll_pending_task(
+        &self,
+        capabilities: &[(String, String)],
+    ) -> PromiseFuture<'_, Option<Promise>> {
+        let capabilities = capabilities.to_vec();
+        Box::pin(async move {
+            if capabilities.is_empty() {
+                return Ok(None);
+            }
+            let now = self.now_ms();
+            let mut params = Vec::with_capacity(1 + capabilities.len().saturating_mul(2));
+            params.push(DataValue::Integer(u64_to_i64(now)));
+            let mut cap_clauses = Vec::with_capacity(capabilities.len());
+            for (action_name, version) in capabilities {
+                cap_clauses.push("(t.action_name = ? AND t.version = ?)");
+                params.push(DataValue::Text(action_name));
+                params.push(DataValue::Text(version));
+            }
+            let raw_sql = format!(
+                "{SELECT_PROMISE_COLUMNS} \
+                 WHERE p.status = 'pending' \
+                   AND t.status IN ('pending', 'unlocked') \
+                   AND p.deadline > ? \
+                   AND ({}) \
+                 ORDER BY p.created_at ASC, p.id ASC \
+                 LIMIT 1",
+                cap_clauses.join(" OR ")
+            );
+            let sql = self.rewrite(&raw_sql);
+            let rows = self
+                .query_store
+                .query(&sql, &params)
+                .await
+                .map_err(map_storage_err)?
+                .collect_all()
+                .await
+                .map_err(map_storage_err)?;
+            rows.first().map(decode_promise_row).transpose()
+        })
+    }
 }
 
 fn authorize_document_update(

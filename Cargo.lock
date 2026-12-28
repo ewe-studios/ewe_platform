@@ -7856,6 +7856,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_promise"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "buffa",
+ "buffa-build",
+ "derive_more",
+ "ewe_specs",
+ "foundation_compact",
+ "foundation_connectrpc",
+ "foundation_connectrpc_codegen",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_errstacks",
+ "foundation_http",
+ "foundation_nostd",
+ "futures",
+ "futures-lite",
+ "futures-util",
+ "js-sys",
+ "prost 0.14.1",
+ "prost-types",
+ "serde",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "worker",
+]
+
+[[package]]
 name = "foundation_proxy"
 version = "0.2.1"
 dependencies = [
