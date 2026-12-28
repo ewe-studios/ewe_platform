@@ -349,10 +349,7 @@ impl StillVisualSpec {
         platform: VisualPlatform,
     ) -> Self {
         let component = component.into();
-        let platform_dir = visuals_root
-            .as_ref()
-            .join(&component)
-            .join(platform.slug());
+        let platform_dir = visuals_root.as_ref().join(&component).join(platform.slug());
         Self {
             component,
             name: name.into(),
@@ -476,10 +473,7 @@ impl MotionVisualSpec {
         platform: VisualPlatform,
     ) -> Self {
         let component = component.into();
-        let platform_dir = visuals_root
-            .as_ref()
-            .join(&component)
-            .join(platform.slug());
+        let platform_dir = visuals_root.as_ref().join(&component).join(platform.slug());
         Self {
             component,
             name: name.into(),
@@ -651,18 +645,16 @@ pub fn assert_still_matches(spec: &StillVisualSpec, png_bytes: &[u8]) -> VisualC
         actual_path.display()
     );
 
-    let comparison =
-        compare_png_regions(&reference_path, ref_crop, &actual_path, act_crop).unwrap_or_else(
-            |error| {
-                panic!(
-                    "Compare visual still {}/{}/{}: {error}. Actual saved at {}.",
-                    spec.component,
-                    spec.platform.slug(),
-                    spec.artifact_name(),
-                    actual_path.display()
-                )
-            },
-        );
+    let comparison = compare_png_regions(&reference_path, ref_crop, &actual_path, act_crop)
+        .unwrap_or_else(|error| {
+            panic!(
+                "Compare visual still {}/{}/{}: {error}. Actual saved at {}.",
+                spec.component,
+                spec.platform.slug(),
+                spec.artifact_name(),
+                actual_path.display()
+            )
+        });
 
     let passed = comparison.non_blank
         && comparison.ssim >= spec.thresholds.min_ssim
@@ -767,10 +759,7 @@ fn update_still_reference(
 /// # Panics
 /// Panics when `frames` is empty, any reference frame is missing, any frame fails
 /// visual thresholds, or an expected motion sequence is static.
-pub fn assert_motion_matches(
-    spec: &MotionVisualSpec,
-    frames: &[Vec<u8>],
-) -> Vec<VisualComparison> {
+pub fn assert_motion_matches(spec: &MotionVisualSpec, frames: &[Vec<u8>]) -> Vec<VisualComparison> {
     assert!(
         !frames.is_empty(),
         "Visual motion capture for {}/{}/{} returned zero frames",
@@ -828,7 +817,10 @@ pub fn assert_motion_matches(
         let strip_path = scan_dir.join("strip.png");
         save_motion_strip_with_reference_png(None, None, &path_refs, act_crop, &strip_path)
             .unwrap_or_else(|error| {
-                panic!("Write failure motion strip {}: {error}", strip_path.display())
+                panic!(
+                    "Write failure motion strip {}: {error}",
+                    strip_path.display()
+                )
             });
         panic!(
             "Visual motion mismatch for {}/{}/{}:\n  {}\nScans saved under {} (strip={})",
@@ -1083,8 +1075,7 @@ fn write_bytes(path: &Path, bytes: &[u8]) {
         fs::create_dir_all(parent)
             .unwrap_or_else(|error| panic!("Create directory {}: {error}", parent.display()));
     }
-    fs::write(path, bytes)
-        .unwrap_or_else(|error| panic!("Write file {}: {error}", path.display()));
+    fs::write(path, bytes).unwrap_or_else(|error| panic!("Write file {}: {error}", path.display()));
 }
 
 fn cleanup_scan_dir(case_scan_dir: &Path, scans_root: &Path) {
@@ -1092,8 +1083,7 @@ fn cleanup_scan_dir(case_scan_dir: &Path, scans_root: &Path) {
         let _ = fs::remove_dir_all(case_scan_dir);
     }
     if scans_root.is_dir() {
-        let is_empty =
-            fs::read_dir(scans_root).is_ok_and(|mut entries| entries.next().is_none());
+        let is_empty = fs::read_dir(scans_root).is_ok_and(|mut entries| entries.next().is_none());
         if is_empty {
             let _ = fs::remove_dir(scans_root);
         }

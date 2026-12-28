@@ -1,0 +1,533 @@
+import Foundation
+import XCTest
+
+/// Generic XCUITest command loop for live iOS acceptance specifications.
+///
+/// Component tests drive this runner from Rust through `IosAcceptanceBridge`
+/// and `IosExplorerDriver` without writing per-component Swift code.
+@MainActor
+final class ExplorerUITests: XCTestCase {
+  private struct ElementFrame: Encodable {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+  }
+
+  private struct ElementState: Encodable {
+    let id: String
+    let exists: Bool
+    let label: String
+    let value: String?
+    let selected: Bool
+    let enabled: Bool
+    let hittable: Bool
+    let frame: ElementFrame?
+  }
+
+  private struct CommandResponse: Encodable {
+    let ok: Bool
+    let error: String?
+    let elements: [ElementState]
+    let screenshotPath: String?
+
+    static func success(
+      elements: [ElementState] = [],
+      screenshotPath: String? = nil
+    ) -> CommandResponse {
+      CommandResponse(
+        ok: true,
+        error: nil,
+        elements: elements,
+        screenshotPath: screenshotPath
+      )
+    }
+
+    static func failure(_ message: String) -> CommandResponse {
+      CommandResponse(
+        ok: false,
+        error: message,
+        elements: [],
+        screenshotPath: nil
+      )
+    }
+  }
+
+  private static let defaultServerActions =
+    "activate_explorer_button,app_menu_command,app_menu_open,browse_explorer_carousel,change_attachment,change_explorer_checkbox,change_explorer_collection_rows,change_explorer_collection_sample,change_explorer_data_table_gallery,change_explorer_dialog,change_explorer_empty_gallery,change_explorer_language_sample,change_explorer_list_gallery,change_explorer_message_sample,change_explorer_navigation_gesture,change_explorer_navigation_sample,change_explorer_notification,change_explorer_overlay_sample,change_explorer_popover,change_explorer_sample_share,change_explorer_scrollbar_gallery,change_explorer_shell,change_explorer_status_bar,change_explorer_switch,change_explorer_virtual_list_gallery,change_explorer_visual_sample,change_interrupt_task,change_language,component_catalog,edit_explorer_message_sample,explorer_form_action,explorer_forms_change,explorer_forms_command,explorer_icon_gallery,explorer_input_group_action,explorer_label_gallery,explorer_layout_direction_gallery,explorer_live_region_gallery,explorer_marker_gallery,explorer_navigation,explorer_otp_input_action,explorer_settings_change,explorer_settings_command,explorer_sheet_action,explorer_textarea_action,explorer_theme_colors_gallery,explorer_tooltip_change,inspect_explorer_welcome_link,move_visual,navigate_collection,open_collection,open_interrupt_case,open_language,open_language_file,open_message,open_order,open_settings,open_visuals,open_workspace,product_updates,refresh_language_files,refresh_message,reset_settings,scroll_explorer_message_scroller,search_explorer_catalog,search_explorer_label,select_collection_row,select_explorer_category,select_explorer_panel,select_explorer_section,select_explorer_tab,select_workspace_tab,submit_explorer_input,submit_order,toggle_explorer_sidebar_tab,toggle_explorer_theme,workspace_more_tabs"
+
+  private var env: [String: String] { ProcessInfo.processInfo.environment }
+
+  func testExplorerCommandLoop() async throws {
+    continueAfterFailure = false
+    guard let mailboxString = env["EWE_EXPLORER_MAILBOX"], !mailboxString.isEmpty else {
+      throw XCTSkip("Set EWE_EXPLORER_MAILBOX to run the generic Explorer command loop.")
+    }
+    let mailbox = try XCTUnwrap(
+      URL(string: mailboxString),
+      "EWE_EXPLORER_MAILBOX must be a valid HTTP URL"
+    )
+
+    let pollMs = Int(env["EWE_EXPLORER_POLL_MS"] ?? "") ?? 100
+    let timeoutSeconds = Double(Int(env["EWE_EXPLORER_TIMEOUT_MS"] ?? "") ?? 15_000) / 1000.0
+    let launchTimeoutSeconds =
+      Double(Int(env["EWE_EXPLORER_LAUNCH_TIMEOUT_MS"] ?? "") ?? 30_000) / 1000.0
+    let maxScrollAttempts = max(0, Int(env["EWE_EXPLORER_MAX_SCROLL"] ?? "") ?? 6)
+    let renderMode = env["EWE_EXPLORER_RENDER_MODE"] ?? "server"
+
+    let app = try buildApplication(renderMode: renderMode)
+    app.launch()
+
+    while true {
+      let command = try await fetchNextCommand(mailbox: mailbox)
+      if command == "wait" {
+        try await Task.sleep(for: .milliseconds(pollMs))
+        continue
+      }
+      if command == "finish" {
+        _ = try await sendFinished(mailbox: mailbox)
+        return
+      }
+
+      let response = execute(
+        command: command,
+        app: app,
+        timeout: timeoutSeconds,
+        launchTimeout: launchTimeoutSeconds,
+        maxScroll: maxScrollAttempts
+      )
+      try await postObservation(mailbox: mailbox, response: response)
+    }
+  }
+
+  private func buildApplication(renderMode: String) throws -> XCUIApplication {
+    if renderMode == "on-device" {
+      let bundleId = try XCTUnwrap(
+        env["EWE_EXPLORER_LOCAL_APP"],
+        "OnDevice mode requires EWE_EXPLORER_LOCAL_APP"
+      )
+      return XCUIApplication(bundleIdentifier: bundleId)
+    }
+
+    let server = try XCTUnwrap(
+      env["EWE_EXPLORER_SERVER"],
+      "ServerRendered mode requires EWE_EXPLORER_SERVER"
+    )
+    let app: XCUIApplication
+    if let serverBundle = env["EWE_EXPLORER_SERVER_APP"], !serverBundle.isEmpty {
+      app = XCUIApplication(bundleIdentifier: serverBundle)
+    } else {
+      app = XCUIApplication()
+    }
+    app.launchEnvironment["EWE_SERVER"] = server
+    app.launchEnvironment["EWE_INDEX_PATH"] = env["EWE_EXPLORER_INDEX_PATH"] ?? "/catalog/frame"
+    let actions = env["EWE_EXPLORER_SERVER_ACTIONS"] ?? ""
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] =
+      actions.isEmpty ? Self.defaultServerActions : actions
+    return app
+  }
+
+  private func execute(
+    command: String,
+    app: XCUIApplication,
+    timeout: TimeInterval,
+    launchTimeout: TimeInterval,
+    maxScroll: Int
+  ) -> CommandResponse {
+    if command == "launch" {
+      let search = app.searchFields.firstMatch
+      let accordion = app.buttons["Accordion"].firstMatch
+      let components = app.segmentedControls.buttons["Components"].firstMatch
+      let deadline = Date().addingTimeInterval(launchTimeout)
+      while Date() < deadline {
+        if search.exists || accordion.exists || components.exists {
+          return .success()
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+      }
+      return .failure("Explorer catalog did not appear within \(Int(launchTimeout))s")
+    }
+
+    if command == "back" {
+      let back = app.buttons["panel-back"].firstMatch
+      guard back.waitForExistence(timeout: timeout) else {
+        return .failure("Back button 'panel-back' did not appear")
+      }
+      back.tap()
+      let ready = app.searchFields.firstMatch.waitForExistence(timeout: timeout)
+      return ready ? .success() : .failure("Catalog did not return after tapping panel-back")
+    }
+
+    if let encodedTitle = command.stripPrefix("open:") {
+      guard let title = decodeBase64(encodedTitle) else {
+        return .failure("Invalid Base64 title in open command")
+      }
+      return openPanel(title: title, app: app, timeout: timeout, maxScroll: maxScroll)
+    }
+
+    if let encodedId = command.stripPrefix("tap:") {
+      guard let id = decodeBase64(encodedId) else {
+        return .failure("Invalid Base64 id in tap command")
+      }
+      guard let element = locate(id: id, in: app, timeout: timeout, maxScroll: maxScroll) else {
+        return .failure("Element '\(id)' not found for tap")
+      }
+      if element.isHittable {
+        element.tap()
+      } else {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      }
+      return .success()
+    }
+
+    if let payload = command.stripPrefix("type:") {
+      let parts = payload.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+      guard parts.count == 2,
+        let id = decodeBase64(String(parts[0])),
+        let text = decodeBase64(String(parts[1]))
+      else {
+        return .failure("Invalid Base64 payload in type command")
+      }
+      guard let element = locate(id: id, in: app, timeout: timeout, maxScroll: maxScroll) else {
+        return .failure("Element '\(id)' not found for type")
+      }
+      if element.isHittable {
+        element.tap()
+      } else {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      }
+      element.typeText(text)
+      return .success()
+    }
+
+    if let encodedId = command.stripPrefix("clear:") {
+      guard let id = decodeBase64(encodedId) else {
+        return .failure("Invalid Base64 id in clear command")
+      }
+      guard let element = locate(id: id, in: app, timeout: timeout, maxScroll: maxScroll) else {
+        return .failure("Element '\(id)' not found for clear")
+      }
+      let clearButton = element.buttons["Clear text"].firstMatch
+      if clearButton.exists && clearButton.isHittable {
+        clearButton.tap()
+        return .success()
+      }
+      if element.isHittable {
+        element.tap()
+      } else {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      }
+      let current = (element.value as? String) ?? ""
+      if !current.isEmpty {
+        let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)
+        element.typeText(deletes)
+      }
+      return .success()
+    }
+
+    if let encodedKey = command.stripPrefix("key:") {
+      guard let keyName = decodeBase64(encodedKey) else {
+        return .failure("Invalid Base64 key in key command")
+      }
+      switch keyName {
+      case "down":
+        app.typeKey(.downArrow, modifierFlags: [])
+      case "up":
+        app.typeKey(.upArrow, modifierFlags: [])
+      case "left":
+        app.typeKey(.leftArrow, modifierFlags: [])
+      case "right":
+        app.typeKey(.rightArrow, modifierFlags: [])
+      case "tab":
+        app.typeKey(.tab, modifierFlags: [])
+      case "shift-tab":
+        app.typeKey(.tab, modifierFlags: [.shift])
+      case "return", "enter":
+        app.typeKey(.return, modifierFlags: [])
+      case "escape":
+        app.typeKey(.escape, modifierFlags: [])
+      default:
+        return .failure("Unsupported key name '\(keyName)'")
+      }
+      return .success()
+    }
+
+    if let payload = command.stripPrefix("scroll:") {
+      let parts = payload.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+      guard parts.count == 2 else {
+        return .failure("Malformed scroll command")
+      }
+      let direction = String(parts[0])
+      let target: XCUIElement
+      if !parts[1].isEmpty, let id = decodeBase64(String(parts[1])) {
+        target = app.descendants(matching: .any).matching(identifier: id).firstMatch
+      } else {
+        target = app.scrollViews.firstMatch
+      }
+      guard target.waitForExistence(timeout: timeout) else {
+        return .failure("Scroll container not found")
+      }
+      switch direction {
+      case "up": target.swipeUp()
+      case "down": target.swipeDown()
+      case "left": target.swipeLeft()
+      case "right": target.swipeRight()
+      default: return .failure("Unsupported scroll direction '\(direction)'")
+      }
+      return .success()
+    }
+
+    if let encodedIds = command.stripPrefix("read:") {
+      guard let jsonString = decodeBase64(encodedIds),
+        let data = jsonString.data(using: .utf8),
+        let ids = try? JSONDecoder().decode([String].self, from: data)
+      else {
+        return .failure("Invalid Base64 JSON ids in read command")
+      }
+      let states = ids.map { readElement(id: $0, in: app) }
+      return .success(elements: states)
+    }
+
+    if let delayText = command.stripPrefix("settle:") {
+      let ms = Double(Int(delayText) ?? 250)
+      RunLoop.current.run(until: Date().addingTimeInterval(ms / 1000.0))
+      return .success()
+    }
+
+    if let payload = command.stripPrefix("screenshot:") {
+      let parts = payload.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+      guard parts.count == 2, let name = decodeBase64(String(parts[0])) else {
+        return .failure("Invalid screenshot command payload")
+      }
+      let shot = app.screenshot()
+      let attachment = XCTAttachment(screenshot: shot)
+      attachment.name = name
+      attachment.lifetime = .keepAlways
+      add(attachment)
+      var writtenPath: String?
+      if !parts[1].isEmpty, let destPath = decodeBase64(String(parts[1])) {
+        let url = URL(fileURLWithPath: destPath)
+        do {
+          try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+          )
+          try shot.pngRepresentation.write(to: url)
+          writtenPath = destPath
+        } catch {
+          return .failure("Write screenshot to \(destPath) failed: \(error.localizedDescription)")
+        }
+      }
+      return .success(screenshotPath: writtenPath)
+    }
+
+    return .failure("Unknown ExplorerUITests command: '\(command)'")
+  }
+
+  private func openPanel(
+    title: String,
+    app: XCUIApplication,
+    timeout: TimeInterval,
+    maxScroll: Int
+  ) -> CommandResponse {
+    let search = app.searchFields.firstMatch
+    if search.waitForExistence(timeout: timeout) {
+      search.tap()
+      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+      let activeSearch = app.searchFields.firstMatch
+      if activeSearch.waitForExistence(timeout: timeout) {
+        let clear = activeSearch.buttons["Clear text"].firstMatch
+        if clear.exists && clear.isHittable {
+          clear.tap()
+          RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        activeSearch.typeText(title)
+      }
+    }
+
+    let rowById = app.buttons[title].firstMatch
+    let rowByTitle = app.staticTexts["gallery-title-\(title)"].firstMatch
+    let filterDeadline = Date().addingTimeInterval(min(timeout, 8.0))
+    var target: XCUIElement?
+    while Date() < filterDeadline {
+      if rowById.exists && rowById.isHittable {
+        target = rowById
+        break
+      }
+      if rowByTitle.exists && rowByTitle.isHittable {
+        target = rowByTitle
+        break
+      }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    }
+
+    if target == nil {
+      let scroll = app.scrollViews.firstMatch
+      if scroll.exists {
+        for _ in 0..<maxScroll {
+          if rowById.exists && rowById.isHittable {
+            target = rowById
+            break
+          }
+          if rowByTitle.exists && rowByTitle.isHittable {
+            target = rowByTitle
+            break
+          }
+          scroll.swipeUp()
+          RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+      }
+    }
+
+    guard let row = target else {
+      return .failure(
+        "Catalog row '\(title)' did not become hittable (rowById.exists=\(rowById.exists), rowByTitle.exists=\(rowByTitle.exists))"
+      )
+    }
+    row.tap()
+
+    let backById = app.buttons["panel-back"].firstMatch
+    let backByLabel = app.navigationBars.buttons["Back"].firstMatch
+    let openDeadline = Date().addingTimeInterval(timeout)
+    while Date() < openDeadline {
+      if backById.exists || backByLabel.exists {
+        return .success()
+      }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+    }
+    return .failure("Panel '\(title)' did not open (missing panel-back)")
+  }
+
+  private func findElement(id: String, in app: XCUIApplication) -> XCUIElement? {
+    let candidates: [XCUIElement] = [
+      app.buttons[id].firstMatch,
+      app.textFields[id].firstMatch,
+      app.searchFields[id].firstMatch,
+      app.staticTexts[id].firstMatch,
+      app.switches[id].firstMatch,
+      app.sliders[id].firstMatch,
+      app.otherElements[id].firstMatch,
+    ]
+    for candidate in candidates where candidate.exists {
+      return candidate
+    }
+    return nil
+  }
+
+  private func locate(
+    id: String,
+    in app: XCUIApplication,
+    timeout: TimeInterval,
+    maxScroll: Int
+  ) -> XCUIElement? {
+    let quickDeadline = Date().addingTimeInterval(min(timeout, 2.0))
+    while Date() < quickDeadline {
+      if let element = findElement(id: id, in: app), element.isHittable {
+        return element
+      }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    }
+
+    let scroll = app.scrollViews.firstMatch
+    if scroll.exists {
+      for _ in 0..<maxScroll {
+        if let element = findElement(id: id, in: app), element.isHittable {
+          return element
+        }
+        scroll.swipeUp()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+      }
+    }
+
+    let finalDeadline = Date().addingTimeInterval(min(timeout, 4.0))
+    while Date() < finalDeadline {
+      if let element = findElement(id: id, in: app) {
+        return element
+      }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    }
+    return nil
+  }
+
+  private func readElement(id: String, in app: XCUIApplication) -> ElementState {
+    guard let element = findElement(id: id, in: app) else {
+      return ElementState(
+        id: id,
+        exists: false,
+        label: "",
+        value: nil,
+        selected: false,
+        enabled: false,
+        hittable: false,
+        frame: nil
+      )
+    }
+
+    let rawValue: String?
+    if let stringValue = element.value as? String {
+      rawValue = stringValue
+    } else if let numberValue = element.value as? NSNumber {
+      rawValue = numberValue.stringValue
+    } else {
+      rawValue = nil
+    }
+
+    let rect = element.frame
+    return ElementState(
+      id: id,
+      exists: true,
+      label: element.label,
+      value: rawValue,
+      selected: element.isSelected,
+      enabled: element.isEnabled,
+      hittable: element.isHittable,
+      frame: ElementFrame(
+        x: Double(rect.origin.x),
+        y: Double(rect.origin.y),
+        width: Double(rect.size.width),
+        height: Double(rect.size.height)
+      )
+    )
+  }
+
+  private func fetchNextCommand(mailbox: URL) async throws -> String {
+    let (bytes, response) = try await URLSession.shared.data(from: mailbox.appending(path: "next"))
+    guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+      throw URLError(.badServerResponse)
+    }
+    return String(decoding: bytes, as: UTF8.self)
+  }
+
+  private func sendFinished(mailbox: URL) async throws -> String {
+    let (bytes, response) = try await URLSession.shared.data(
+      from: mailbox.appending(path: "finished")
+    )
+    guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+      throw URLError(.badServerResponse)
+    }
+    return String(decoding: bytes, as: UTF8.self)
+  }
+
+  private func postObservation(mailbox: URL, response: CommandResponse) async throws {
+    var request = URLRequest(url: mailbox.appending(path: "observed"))
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try JSONEncoder().encode(response)
+    let (_, httpResponse) = try await URLSession.shared.data(for: request)
+    guard (httpResponse as? HTTPURLResponse)?.statusCode == 200 else {
+      throw URLError(.badServerResponse)
+    }
+  }
+
+  private func decodeBase64(_ value: String) -> String? {
+    guard let data = Data(base64Encoded: value) else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+}
+
+private extension String {
+  func stripPrefix(_ prefix: String) -> String? {
+    guard hasPrefix(prefix) else { return nil }
+    return String(dropFirst(prefix.count))
+  }
+}
