@@ -1095,7 +1095,8 @@ struct EweNodeStyle: ViewModifier {
         || hasExact("kit-carousel-button")
         || hasExact("breadcrumb-route")
         || hasExact("external-link")
-      let isMenuItem = hasClass("menu-item") || hasClass("accordion-option")
+      let isMenuItem =
+        hasClass("menu-item") || hasClass("accordion-option") || hasExact("kit-combo-row")
       let isAccordionHeader = hasClass("accordion-header")
       let isDangerOutline = hasClass("danger-outline")
       let isDanger = !isDangerOutline && (hasClass("danger") || hasClass("destructive"))
@@ -1166,19 +1167,49 @@ struct EweNodeStyle: ViewModifier {
           topLeading: buttonRadius, topTrailing: buttonRadius,
           bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
       } else if isMenuItem {
-        if hasClass("selected") {
+        if hasExact("kit-combo-row") {
+          let isSelected = node.props[.checked] == .bool(true)
+          if isSelected {
+            style.background = Color.accentColor.opacity(dark ? 0.22 : 0.12)
+          } else if hasExact("kit-combo-highlight") {
+            style.background = Color(uiColor: .tertiarySystemFill)
+          } else {
+            style.background = Color.clear
+          }
+          style.borderRadius = ThemeCornerRadii(
+            topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+          style.height = nil
+          style.minHeight = max(style.minHeight ?? 0, 40)
+        } else if hasClass("selected") {
           style.background = Color.accentColor.opacity(dark ? 0.24 : 0.14)
         }
         style.color = Color(uiColor: .label)
+      } else if hasExact("kit-combo-trigger") {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.color = Color(uiColor: .label)
+        style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+        style.height = nil
+        style.minHeight = max(style.minHeight ?? 0, 40)
       }
       return
     }
 
-    if node.kind == .textInput {
+    if node.kind == .combobox {
+      style.height = nil
+      return
+    }
+    if node.kind == .textInput || node.kind == .searchInput {
       let isBorderlessControl =
         hasExact("input-group-control") || hasExact("picker-hex")
         || hasExact("kit-combo-search") || hasExact("select-search-input")
-      if !isBorderlessControl {
+      if hasExact("kit-combo-search") || hasExact("select-search-input") {
+        style.height = nil
+        style.minHeight = max(style.minHeight ?? 0, 38)
+        style.color = Color(uiColor: .label)
+      } else if !isBorderlessControl {
         let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.color = Color(uiColor: .label)
@@ -1221,6 +1252,20 @@ struct EweNodeStyle: ViewModifier {
         style.borderWidth = isError ? 1 : 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+      } else if hasExact("kit-combo-popup") {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
+        style.padding = ThemeEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+        style.hasPadding = true
+      } else if hasExact("kit-combo-search-bar") {
+        style.height = nil
+        style.minHeight = max(style.minHeight ?? 0, 44)
+        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.padding = ThemeEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+        style.hasPadding = true
       } else if isSegmentedTrack {
         style.background = Color(uiColor: .tertiarySystemFill)
         style.borderRadius = ThemeCornerRadii(

@@ -61,6 +61,91 @@ struct EwePercentMaxWidthLayout: Layout {
   }
 }
 
+/// Interactive smooth circular HSV color wheel with a crisp ring indicator.
+@MainActor struct EweColorWheelCanvas: View {
+  let valueText: String?
+  let onSelect: (String) -> Void
+  @State private var dragHue: Double? = nil
+  @State private var dragSat: Double? = nil
+
+  private var parsed: (Double, Double) {
+    if let valueText {
+      let parts = valueText.split(separator: ",")
+      if parts.count == 2,
+         let h = Double(parts[0].trimmingCharacters(in: .whitespaces)),
+         let s = Double(parts[1].trimmingCharacters(in: .whitespaces)) {
+        return (((h.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360), min(100, max(0, s)))
+      }
+    }
+    return (0, 0)
+  }
+
+  private func update(location: CGPoint, size: CGSize) {
+    guard size.width > 0, size.height > 0 else { return }
+    let maxR = 0.48
+    let rawDx = Double(location.x / size.width) - 0.5
+    let rawDy = Double(location.y / size.height) - 0.5
+    let dist = hypot(rawDx, rawDy)
+    let clamped = min(dist, maxR)
+    let scale = dist > 1e-6 ? clamped / dist : 0.0
+    let dx = rawDx * scale
+    let dy = rawDy * scale
+    let deg = ((atan2(dy, dx) * 180.0 / .pi + 90.0).truncatingRemainder(dividingBy: 360.0) + 360.0)
+      .truncatingRemainder(dividingBy: 360.0)
+    let sat = min(100.0, max(0.0, (clamped / maxR) * 100.0))
+    dragHue = deg
+    dragSat = sat
+    onSelect("\(Int(deg.rounded())),\(Int(sat.rounded()))")
+  }
+
+  var body: some View {
+    let activeHue = dragHue ?? parsed.0
+    let activeSat = dragSat ?? parsed.1
+    GeometryReader { proxy in
+      let side = min(proxy.size.width, proxy.size.height)
+      let radius = side * 0.48
+      let angleRad = (activeHue - 90.0) * .pi / 180.0
+      let distPx = CGFloat(activeSat / 100.0) * radius
+      let thumbX = proxy.size.width / 2 + cos(angleRad) * distPx
+      let thumbY = proxy.size.height / 2 + sin(angleRad) * distPx
+      let thumbDiameter = max(12, side * 0.112)
+      let stops = (0...12).map { i in
+        Color(hue: Double(i) / 12.0, saturation: 1.0, brightness: 1.0)
+      }
+      ZStack {
+        Circle()
+          .fill(AngularGradient(gradient: Gradient(colors: stops), center: .center, startAngle: .degrees(-90), endAngle: .degrees(270)))
+          .overlay(
+            Circle().fill(
+              RadialGradient(
+                gradient: Gradient(colors: [.white, .white.opacity(0)]),
+                center: .center,
+                startRadius: 0,
+                endRadius: radius)))
+          .frame(width: radius * 2, height: radius * 2)
+        Circle()
+          .fill(Color(hue: activeHue / 360.0, saturation: activeSat / 100.0, brightness: 1.0))
+          .frame(width: thumbDiameter, height: thumbDiameter)
+          .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
+          .overlay(Circle().stroke(Color.black.opacity(0.28), lineWidth: 1).padding(-1.25))
+          .shadow(color: .black.opacity(0.32), radius: 3, y: 1)
+          .position(x: thumbX, y: thumbY)
+      }
+      .frame(width: proxy.size.width, height: proxy.size.height)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { value in update(location: value.location, size: proxy.size) }
+          .onEnded { value in
+            update(location: value.location, size: proxy.size)
+            dragHue = nil
+            dragSat = nil
+          }
+      )
+    }
+  }
+}
+
 /// Vector path canvas that renders a decoded DrawingSpec in normalized coordinates.
 @MainActor struct EweDrawingCanvas: View {
   let drawing: DrawingSpec

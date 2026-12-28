@@ -36,6 +36,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -59,10 +61,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -405,7 +409,8 @@ private fun RenderContent(
             "button-demo-menu" in classes ||
             "kit-menu-popup" in classes
         )
-    val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && (
+    val isComboboxPopup = record.kind == NodeKind.STACK && !insideMenuPopup && "kit-combo-popup" in classes
+    val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isComboboxPopup && (
         isMenuPopup ||
             "popover" in classes ||
             "picker-popover" in classes ||
@@ -461,7 +466,7 @@ private fun RenderContent(
         } else {
             appearance.maxWidth
         }
-        val ignoreFixedPickerStackWidth = LocalInsidePickerDialog.current &&
+        val ignoreFixedPickerStackWidth = (LocalInsidePickerDialog.current || insideMenuPopup) &&
             record.kind == NodeKind.STACK &&
             record.props[PropId.WIDTH] is Property.Length &&
             (record.props[PropId.WIDTH] as Property.Length).number >= 200f
@@ -504,8 +509,19 @@ private fun RenderContent(
                 appearance.height != null -> {
                     EweTheme.length(appearance.height)?.let { h ->
                         val isListRow = "kit-sheet-list-row" in classes || "kit-sheet-food-row" in classes
+                        val isFlexibleCombo = record.kind == NodeKind.COMBOBOX ||
+                            "kit-combo-search-bar" in classes ||
+                            "kit-combo-search" in classes ||
+                            "kit-combo-row" in classes
                         m = if (isListRow) {
                             m.heightIn(min = maxOf(h.dp, 36.dp))
+                        } else if (isFlexibleCombo) {
+                            val minH = if ("kit-combo-search-bar" in classes || "kit-combo-search" in classes) {
+                                maxOf(h.dp, 42.dp)
+                            } else {
+                                h.dp
+                            }
+                            m.heightIn(min = minH)
                         } else if (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack)) {
                             m.heightIn(min = h.dp)
                         } else {
@@ -622,7 +638,8 @@ private fun RenderContent(
     val resolvedBackground: Color? = when {
         insideMenuPopup && styledButton -> when {
             record.flag(PropId.CHECKED) && isMaterial -> MaterialTheme.colorScheme.secondaryContainer
-            record.flag(PropId.CHECKED) -> MaterialTheme.colorScheme.surfaceContainerHighest
+            "kit-combo-highlight" in classes && isMaterial -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+            record.flag(PropId.CHECKED) || "kit-combo-highlight" in classes -> MaterialTheme.colorScheme.surfaceContainerHighest
             else -> Color.Transparent
         }
         insideMenuPopup && record.kind == NodeKind.STACK && !isButtonWithContentStack -> Color.Transparent
@@ -644,7 +661,7 @@ private fun RenderContent(
         else -> appearance.background
     }
     val resolvedBorderSpec: BorderSpec? = BorderSpec.fromAppearance(appearance)?.let { spec ->
-        if (insideMenuPopup && (styledButton || (record.kind == NodeKind.STACK && "menu-separator" !in classes))) null
+        if (insideMenuPopup && (styledButton || (record.kind == NodeKind.STACK && "menu-separator" !in classes && "kit-combo-search-bar" !in classes && "kit-combo-footer" !in classes))) null
         else if (!isMaterial) spec
         else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
         else if (keepPalette) spec
@@ -735,7 +752,15 @@ private fun RenderContent(
             when (record.kind) {
                 NodeKind.DRAWING_SURFACE -> {
                     val drawing = record.props[PropId.DRAWING] as? Property.Drawing
-                    if (drawing != null) {
+                    if (drawing != null && "color-sheet-wheel" in classes) {
+                        ColorWheelCanvas(
+                            drawing = drawing.spec,
+                            valueText = record.props[PropId.VALUE]?.label,
+                            contentDescription = label,
+                            modifier = m,
+                            onSelect = { payload -> bridge.send(EventId.CHANGE, record.id, payload) },
+                        )
+                    } else if (drawing != null) {
                         DrawingCanvas(drawing.spec, label, m, appearance.drawingColor)
                     } else {
                         EweDrawingSurface(
@@ -1245,6 +1270,44 @@ private fun RenderContent(
                                     }
                                 }
                             }
+                        } else if (isComboboxPopup) {
+                            val popupShape = if (isMaterial) RoundedCornerShape(12.dp) else RoundedCornerShape(8.dp)
+                            val popupBg = if (isMaterial) {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            } else {
+                                appearance.background?.takeIf { it.alpha > 0f }
+                                    ?: MaterialTheme.colorScheme.surface
+                            }
+                            val popupBorder = if (isMaterial) {
+                                null
+                            } else {
+                                BorderStroke(
+                                    1.dp,
+                                    appearance.border ?: MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
+                            Surface(
+                                modifier = m
+                                    .fillMaxWidth()
+                                    .padding(top = if (isMaterial) 6.dp else 4.dp),
+                                shape = popupShape,
+                                color = popupBg,
+                                tonalElevation = if (isMaterial) 3.dp else 0.dp,
+                                shadowElevation = if (isMaterial) 6.dp else 2.dp,
+                                border = popupBorder,
+                            ) {
+                                CompositionLocalProvider(LocalInsideMenuPopup provides true) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                                        verticalArrangement = verticalArrangement,
+                                        horizontalAlignment = Alignment.Start,
+                                    ) {
+                                        NamedForm(record) { children() }
+                                    }
+                                }
+                            }
                         } else if (isPopupSurface) {
                             val popupShape = if (isMaterial) {
                                 RoundedCornerShape(12.dp)
@@ -1694,6 +1757,7 @@ private fun RenderContent(
                             "menu-item" in classes ||
                             "select-option" in classes ||
                             "kit-menu-checkable" in classes ||
+                            "kit-combo-row" in classes ||
                             "picker-option" in classes
                         val buttonPadding = when {
                             isCalendarDay -> PaddingValues(0.dp)
@@ -2444,6 +2508,95 @@ internal fun isFloatingNotificationContainer(classes: List<String>, position: St
 
 internal fun isLayoutSplitter(classes: List<String>): Boolean =
     classes.any { it.startsWith("layout-splitter") }
+
+@Composable
+private fun ColorWheelCanvas(
+    drawing: DrawingSpec,
+    valueText: String?,
+    contentDescription: String?,
+    modifier: Modifier,
+    onSelect: (String) -> Unit,
+) {
+    val parsed = remember(valueText) {
+        val parts = valueText?.split(',')
+        if (parts != null && parts.size == 2) {
+            val h = parts[0].trim().toFloatOrNull()
+            val s = parts[1].trim().toFloatOrNull()
+            if (h != null && s != null) Pair(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 100f)) else null
+        } else null
+    }
+    var hue by remember(parsed) { mutableStateOf(parsed?.first ?: 0f) }
+    var sat by remember(parsed) { mutableStateOf(parsed?.second ?: 0f) }
+
+    fun updateAt(offset: Offset, size: IntSize) {
+        val w = size.width.toFloat()
+        val h = size.height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val maxR = 0.48f
+        val rawDx = (offset.x / w) - 0.5f
+        val rawDy = (offset.y / h) - 0.5f
+        val dist = kotlin.math.hypot(rawDx.toDouble(), rawDy.toDouble()).toFloat()
+        val clamped = minOf(dist, maxR)
+        val scale = if (dist > 1e-6f) clamped / dist else 0f
+        val dx = rawDx * scale
+        val dy = rawDy * scale
+        val nextHue = (((Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())) + 90.0) % 360.0 + 360.0) % 360.0).toFloat()
+        val nextSat = ((clamped / maxR) * 100f).coerceIn(0f, 100f)
+        hue = nextHue
+        sat = nextSat
+        onSelect("${kotlin.math.round(nextHue).toInt()},${kotlin.math.round(nextSat).toInt()}")
+    }
+
+    val interactiveMod = modifier
+        .let { if (contentDescription != null) it.semantics { this.contentDescription = contentDescription } else it }
+        .pointerInput(Unit) {
+            detectTapGestures { offset -> updateAt(offset, size) }
+        }
+        .pointerInput(Unit) {
+            detectDragGestures(
+                onDragStart = { offset -> updateAt(offset, size) },
+                onDrag = { change, _ ->
+                    change.consume()
+                    updateAt(change.position, size)
+                },
+            )
+        }
+
+    Canvas(interactiveMod) {
+        val side = minOf(size.width, size.height)
+        if (side <= 0f) return@Canvas
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = side * 0.48f
+        // Sweep gradient starts at 3 o'clock (0 deg); rotate colors so 12 o'clock (-90 deg) is red (0 deg hue).
+        val stops = (0..12).map { i ->
+            val deg = ((i * 30f) + 90f) % 360f
+            Color.hsv(deg, 1f, 1f)
+        }
+        drawCircle(
+            brush = Brush.sweepGradient(colors = stops, center = center),
+            radius = radius,
+            center = center,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White, Color.White.copy(alpha = 0f)),
+                center = center,
+                radius = radius,
+            ),
+            radius = radius,
+            center = center,
+        )
+        val angleRad = Math.toRadians((hue - 90f).toDouble())
+        val distPx = (sat / 100f) * radius
+        val tx = center.x + (distPx * kotlin.math.cos(angleRad)).toFloat()
+        val ty = center.y + (distPx * kotlin.math.sin(angleRad)).toFloat()
+        val thumbCenter = Offset(tx, ty)
+        val thumbRadius = side * 0.056f
+        drawCircle(color = Color.hsv(hue, sat / 100f, 1f), radius = thumbRadius, center = thumbCenter)
+        drawCircle(color = Color.White, radius = thumbRadius, center = thumbCenter, style = Stroke(width = 2.5.dp.toPx()))
+        drawCircle(color = Color(0x47000000), radius = thumbRadius + 1.25.dp.toPx(), center = thumbCenter, style = Stroke(width = 1.dp.toPx()))
+    }
+}
 
 @Composable
 private fun DrawingCanvas(

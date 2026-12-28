@@ -150,8 +150,10 @@ import SwiftUI
               }
             })
         }
+        let isComboboxPopup = n.kind == .stack && classTokens.contains("kit-combo-popup")
         let isFloatingPopover =
           n.kind == .stack
+          && !isComboboxPopup
           && (classTokens.contains("popover")
             || classTokens.contains("picker-popover")
             || classTokens.contains("kit-dp-popup")
@@ -772,8 +774,16 @@ import SwiftUI
       case .drawingSurface:
         if case .drawing(let spec) = n.props[.drawing] {
           let label = n.props[.a11yLabel]?.description ?? ""
-          let canvas = EweDrawingCanvas(drawing: spec, tintColor: resolved.drawingColor)
-          content = label.isEmpty ? AnyView(canvas) : AnyView(canvas.accessibilityLabel(label))
+          let surfaceTokens = classes.split(whereSeparator: { $0.isWhitespace })
+          if surfaceTokens.contains("color-sheet-wheel") {
+            let wheel = EweColorWheelCanvas(
+              valueText: n.props[.value]?.description,
+              onSelect: { payload in screen.bridge.send(.change, node: n.id, value: payload) })
+            content = label.isEmpty ? AnyView(wheel) : AnyView(wheel.accessibilityLabel(label))
+          } else {
+            let canvas = EweDrawingCanvas(drawing: spec, tintColor: resolved.drawingColor)
+            content = label.isEmpty ? AnyView(canvas) : AnyView(canvas.accessibilityLabel(label))
+          }
         } else {
           #if os(iOS)
             content = AnyView(EweDrawingSurface(name: n.props[.id]?.description ?? String(n.id),
@@ -1096,14 +1106,16 @@ import SwiftUI
           screen.sendButton(n, draft: sheetDraft)
         })
       case .textInput, .searchInput:
+        let inputTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        let isEmbeddedSearch =
+          inputTokens.contains("kit-combo-search") || inputTokens.contains("select-search-input")
         #if os(iOS)
-          if n.kind == .searchInput {
+          if n.kind == .searchInput && !isEmbeddedSearch {
             content = AnyView(EweSearchField(node: n, bridge: screen.bridge)
               .padding(.horizontal, -8))
             break
           }
         #endif
-        let inputTokens = classes.split(whereSeparator: { $0.isWhitespace })
         let isReadOnly = inputTokens.contains("input-read-only")
         let isMasked =
           inputTokens.contains("input-masked") || inputTokens.contains("input-password")
@@ -1135,7 +1147,7 @@ import SwiftUI
             }
           }
         let isPickerHex = inputTokens.contains("picker-hex")
-        let wantsFocus = inputTokens.contains("focus-on-update")
+        let wantsFocus = inputTokens.contains("focus-on-update") && !isEmbeddedSearch
         let focusedField = field.modifier(EweFocusOnUpdate(active: wantsFocus && !isReadOnly))
         let hasStyledBorder = resolved.borderColor != nil || resolved.background != nil
         content =
