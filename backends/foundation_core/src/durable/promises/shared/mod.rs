@@ -15,7 +15,8 @@ pub use naming::{CompactId, IntentKey, NameLimits, NameSegment, PromiseName, Tas
 pub use store::{PromiseFuture, PromiseStore};
 pub use types::{
     CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseConfig, PromiseHandle, PromiseId,
-    PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, Task, TaskId, TaskStatus,
+    CreateTaskRequest, DocumentMetadata, LockTaskRequest, Promise, PromiseConfig, PromiseDocument,
+    PromiseHandle, PromiseId, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
+    UpdateDocumentRequest,
 };

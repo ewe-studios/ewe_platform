@@ -5,7 +5,7 @@ use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
     CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
     Promise, PromiseId, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest,
+    SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -66,4 +66,10 @@ pub trait PromiseStore: Send + Sync {
 
     /// Processes server-side deadline expiry when `server_now >= deadline`.
     fn expire_deadline(&self, id: PromiseId) -> PromiseFuture<'_, Promise>;
+
+    /// Updates or clears the attached document on a pending promise.
+    fn update_document(
+        &self,
+        req: SignedRequest<UpdateDocumentRequest>,
+    ) -> PromiseFuture<'_, Promise>;
 }

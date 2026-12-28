@@ -11,7 +11,7 @@ mod infra;
 use crate::infra::fixtures::promise_fixture::PromiseFixture;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    MemoryPromiseStore, PromiseConfig, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
+    MemoryPromiseStore, PromiseConfig, PromiseDocument, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
@@ -104,6 +104,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     data: b"input".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -160,6 +161,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     data: b"work".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -304,6 +306,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(fixture.now_ms() + 10_000),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -348,6 +351,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(fixture.now_ms() + 2_000),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),

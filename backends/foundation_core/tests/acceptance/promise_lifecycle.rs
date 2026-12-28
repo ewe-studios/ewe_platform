@@ -22,7 +22,7 @@ use foundation_compact::crypto::{ActorPublicKey, ActorSigner, Blake3Hasher};
 use foundation_compact::rng::SysRng;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, PromiseStatus, PromiseStore,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument, PromiseId, PromiseStatus, PromiseStore,
     PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
     SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
 };
@@ -413,6 +413,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: b"payload".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         };
         let promise = self
             .driver
@@ -460,6 +461,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: b"task-payload".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         };
         let promise = self
             .driver
@@ -532,6 +534,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: b"child-data".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
+            document: PromiseDocument::None,
         };
         let child = self
             .driver
@@ -576,6 +579,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: b"child-data-2".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
+            document: PromiseDocument::None,
         };
         let child2 = self
             .driver
@@ -691,6 +695,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: data.to_vec(),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         };
         let res = self.driver.create_promise(ActorRole::Requester, req).await;
         if let Ok(ref promise) = res {
@@ -719,6 +724,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: data.to_vec(),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         };
         let res = self.driver.create_task(ActorRole::Requester, req).await;
         if let Ok(ref promise) = res {
@@ -741,6 +747,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: existing.data,
             metadata: existing.metadata,
             deadline: Some(past_deadline),
+            document: PromiseDocument::None,
         };
         let res = self
             .driver
@@ -764,6 +771,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: b"different-data".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
+            document: PromiseDocument::None,
         };
         let err_data = self
             .driver
@@ -783,6 +791,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: existing.data.clone(),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
+            document: PromiseDocument::None,
         };
         let err_action = self
             .driver
@@ -802,6 +811,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: existing.data.clone(),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
+            document: PromiseDocument::None,
         };
         let err_version = self
             .driver
@@ -821,6 +831,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: existing.data,
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
+            document: PromiseDocument::None,
         };
         let err_shape = self
             .driver
@@ -1086,6 +1097,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(self.future_deadline()),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -1150,6 +1162,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: b"child-payload".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
+            document: PromiseDocument::None,
         };
         let res = self.driver.create_promise(worker, req).await;
         if let Ok(ref child) = res {
@@ -1179,6 +1192,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             data: Vec::new(),
             metadata: BTreeMap::new(),
             deadline: Some(self.driver.now_ms()),
+            document: PromiseDocument::None,
         };
         let res = self.driver.create_promise(ActorRole::WorkerA, req).await;
         if let Ok(ref child) = res {
@@ -1207,6 +1221,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(self.future_deadline()),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -1230,6 +1245,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(self.future_deadline()),
+                    document: PromiseDocument::None,
                 },
             )
             .await

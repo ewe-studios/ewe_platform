@@ -16,9 +16,10 @@ use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    NameLimits, Promise, PromiseConfig, PromiseFuture, PromiseId, PromiseName, PromiseStatus,
-    PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
+    NameLimits, Promise, PromiseConfig, PromiseDocument, PromiseFuture, PromiseId, PromiseName,
+    PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
+    UpdateDocumentRequest,
 };
 use foundation_vfs::EmptyFs;
 use tracing::{debug, info, warn};
@@ -722,6 +723,8 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             deadline,
             status,
             task,
+            document: PromiseDocument::None,
+            document_version: 0,
         };
 
         let statements = self.build_create_statements(&promise, now)?;
@@ -1540,6 +1543,13 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
     fn expire_deadline(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
         Box::pin(async move { self.expire_deadline_op(id).await })
     }
+
+    fn update_document(
+        &self,
+        _req: SignedRequest<UpdateDocumentRequest>,
+    ) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { todo!("implemented in Step 2") })
+    }
 }
 
 fn build_initial_state(
@@ -1782,5 +1792,7 @@ fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         deadline,
         status,
         task,
+        document: PromiseDocument::None,
+        document_version: 0,
     })
 }

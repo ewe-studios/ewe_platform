@@ -15,7 +15,7 @@ use foundation_compact::crypto::{ActorSigner, Blake3Hasher};
 use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
-    PromiseConfig, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
+    PromiseConfig, PromiseDocument, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
     RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
 };
 use foundation_core::valtron::valtron_test;
@@ -42,6 +42,7 @@ fn sign_create_promise(
             data: b"payload".to_vec(),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         },
     )
     .expect("sign create_promise")
@@ -66,6 +67,7 @@ fn sign_create_task(
             data: b"task-payload".to_vec(),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         },
     )
     .expect("sign create_task")
@@ -174,6 +176,8 @@ fn promise_store_error_display_and_std_error_formatting() {
         deadline: 1_000,
         status: PromiseStatus::Resolved,
         task: None,
+        document: PromiseDocument::None,
+        document_version: 0,
     };
 
     let cases: Vec<(PromiseStoreError, &str)> = vec![
@@ -337,6 +341,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             data: Vec::new(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -359,6 +364,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             data: Vec::new(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -381,6 +387,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             data: vec![1u8; 9],
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -405,6 +412,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             data: Vec::new(),
             metadata: big_meta,
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -477,6 +485,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
                     data: b"ok".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(fixture.now_ms() + 10_000),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -600,6 +609,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     data: b"c".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -643,6 +653,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     data: b"g".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -686,6 +697,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     data: b"gg".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -812,6 +824,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -849,6 +862,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -1158,6 +1172,7 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -1307,6 +1322,7 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                         data: vec![u8::try_from(step % 251).unwrap_or(0)],
                                         metadata: BTreeMap::new(),
                                         deadline: Some(now + 4_000),
+                                        document: PromiseDocument::None,
                                     },
                                 )
                                 .expect("sign"),
@@ -1982,6 +1998,7 @@ mod property_oracle {
                                     data: vec![data_byte],
                                     metadata: BTreeMap::new(),
                                     deadline: Some(deadline),
+                                    document: PromiseDocument::None,
                                 },
                             )
                             .expect("sign");
@@ -2020,6 +2037,7 @@ mod property_oracle {
                                     data: vec![data_byte],
                                     metadata: BTreeMap::new(),
                                     deadline: Some(deadline),
+                                    document: PromiseDocument::None,
                                 },
                             )
                             .expect("sign");
@@ -2064,6 +2082,7 @@ mod property_oracle {
                                     data: vec![slot],
                                     metadata: BTreeMap::new(),
                                     deadline: Some(fixture.now_ms() + 3_000),
+                                    document: PromiseDocument::None,
                                 },
                             )
                             .expect("sign");
@@ -2110,6 +2129,7 @@ mod property_oracle {
                                         data: vec![slot],
                                         metadata: BTreeMap::new(),
                                         deadline: Some(fixture.now_ms() + 3_000),
+                                        document: PromiseDocument::None,
                                     },
                                 )
                                 .expect("sign");
@@ -2130,6 +2150,7 @@ mod property_oracle {
                                         data: vec![slot],
                                         metadata: BTreeMap::new(),
                                         deadline: Some(fixture.now_ms() + 3_000),
+                                        document: PromiseDocument::None,
                                     },
                                 )
                                 .expect("sign");

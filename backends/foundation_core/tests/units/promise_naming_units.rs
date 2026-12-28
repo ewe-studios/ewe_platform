@@ -16,7 +16,7 @@ use foundation_compact::crypto::{ActorSigner, RequestSignature};
 use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CompactId, CreatePromiseRequest, CreateTaskRequest, IntentKey,
-    LockTaskRequest, MemoryPromiseStore, NameLimits, NameSegment, Promise, PromiseConfig,
+    LockTaskRequest, MemoryPromiseStore, NameLimits, NameSegment, Promise, PromiseConfig, PromiseDocument,
     PromiseId, PromiseName, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
     RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
 };
@@ -86,6 +86,7 @@ fn sign_root_promise(
             data: data.to_vec(),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         },
     )
     .expect("sign root promise")
@@ -110,6 +111,7 @@ fn sign_root_task(
             data: data.to_vec(),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         },
     )
     .expect("sign root task")
@@ -139,6 +141,7 @@ fn sign_child_task(
             data: data.to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign child task")
@@ -168,6 +171,7 @@ fn sign_child_promise(
             data: data.to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign child promise")
@@ -785,6 +789,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             data: b"payload-1".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -811,6 +816,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             data: b"payload-1".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -837,6 +843,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             data: b"payload-1".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");

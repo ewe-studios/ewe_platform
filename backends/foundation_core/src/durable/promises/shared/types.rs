@@ -182,6 +182,38 @@ pub struct Task {
     pub lock_expires_at: Option<u64>,
 }
 
+/// Structured metadata describing a document attached to a [`Promise`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentMetadata {
+    /// Multipurpose Internet Mail Extensions (MIME) content type.
+    pub content_type: String,
+    /// Exact payload size in bytes.
+    pub byte_length: u64,
+    /// Optional 32-byte BLAKE3 digest of the document bytes.
+    pub content_hash: Option<[u8; 32]>,
+    /// Optional external storage uniform resource identifier (URI).
+    pub storage_uri: Option<String>,
+    /// Ordered key-value attributes attached to the document.
+    pub attributes: BTreeMap<String, String>,
+}
+
+/// Document attachment carried on a [`Promise`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PromiseDocument {
+    /// No document is attached.
+    #[default]
+    None,
+    /// External document reference without inline bytes.
+    External(DocumentMetadata),
+    /// Inline document bytes paired with metadata.
+    Inline {
+        /// Raw document bytes.
+        blob: Vec<u8>,
+        /// Metadata describing `blob`.
+        metadata: DocumentMetadata,
+    },
+}
+
 /// Durable aggregate root representing an asynchronous operation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Promise {
@@ -220,6 +252,10 @@ pub struct Promise {
     pub status: PromiseStatus,
     /// Optional linked task when created by `create_task`.
     pub task: Option<Task>,
+    /// Attached document state (defaults to [`PromiseDocument::None`]).
+    pub document: PromiseDocument,
+    /// Monotonic document version; starts at `0` and increases by `1` on each update.
+    pub document_version: u64,
 }
 
 /// Summary handle for a created or existing [`Promise`] and its optional [`Task`].
@@ -393,6 +429,14 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `3_600` seconds (1 hour).
     pub max_lease_duration: Duration,
+    /// Maximum size in bytes of an inline [`PromiseDocument`] blob.
+    ///
+    /// Defaults to `1_048_576` bytes (1 MiB), matching nginx default body size.
+    pub max_document_blob_bytes: usize,
+    /// Maximum size in bytes of canonical JavaScript Object Notation (JSON) [`DocumentMetadata`].
+    ///
+    /// Defaults to `16_384` bytes (16 KiB).
+    pub max_document_metadata_bytes: usize,
 }
 
 impl Default for PromiseConfig {
@@ -405,6 +449,8 @@ impl Default for PromiseConfig {
             max_result_bytes: 1_048_576,
             max_metadata_bytes: 65_536,
             max_lease_duration: Duration::from_hours(1),
+            max_document_blob_bytes: 1_048_576,
+            max_document_metadata_bytes: 16_384,
         }
     }
 }
@@ -456,6 +502,20 @@ impl PromiseConfig {
     #[must_use]
     pub const fn with_max_lease_duration(mut self, duration: Duration) -> Self {
         self.max_lease_duration = duration;
+        self
+    }
+
+    /// Sets the maximum byte length for an inline document blob.
+    #[must_use]
+    pub const fn with_max_document_blob_bytes(mut self, bytes: usize) -> Self {
+        self.max_document_blob_bytes = bytes;
+        self
+    }
+
+    /// Sets the maximum byte length for canonical JSON document metadata.
+    #[must_use]
+    pub const fn with_max_document_metadata_bytes(mut self, bytes: usize) -> Self {
+        self.max_document_metadata_bytes = bytes;
         self
     }
 }
@@ -529,6 +589,8 @@ pub struct CreatePromiseRequest {
     pub metadata: BTreeMap<String, String>,
     /// Optional expiration instant in UTC unix milliseconds.
     pub deadline: Option<u64>,
+    /// Initial document attached to the promise.
+    pub document: PromiseDocument,
 }
 
 /// Request payload for `create_task`.
@@ -554,6 +616,21 @@ pub struct CreateTaskRequest {
     pub metadata: BTreeMap<String, String>,
     /// Optional expiration instant in UTC unix milliseconds.
     pub deadline: Option<u64>,
+    /// Initial document attached to the promise.
+    pub document: PromiseDocument,
+}
+
+/// Request payload for `update_document`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateDocumentRequest {
+    /// Identifier of the target promise.
+    pub promise_id: PromiseId,
+    /// Expected current task fence; `None` for taskless promises, `Some(fence)` for tasks.
+    pub expected_fence: Option<u64>,
+    /// Expected current `document_version` to prevent stale replays.
+    pub expected_document_version: u64,
+    /// Replacement document state.
+    pub document: PromiseDocument,
 }
 
 /// Request payload for `lock_task`.
@@ -683,6 +760,39 @@ fn push_metadata(out: &mut Vec<u8>, metadata: &BTreeMap<String, String>) {
     }
 }
 
+fn push_opt_hash32(out: &mut Vec<u8>, value: Option<[u8; 32]>) {
+    match value {
+        Some(hash) => {
+            out.push(1);
+            out.extend_from_slice(&hash);
+        }
+        None => out.push(0),
+    }
+}
+
+fn push_document_metadata(out: &mut Vec<u8>, meta: &DocumentMetadata) {
+    push_str(out, &meta.content_type);
+    out.extend_from_slice(&meta.byte_length.to_be_bytes());
+    push_opt_hash32(out, meta.content_hash);
+    push_opt_str(out, meta.storage_uri.as_deref());
+    push_metadata(out, &meta.attributes);
+}
+
+fn push_promise_document(out: &mut Vec<u8>, doc: &PromiseDocument) {
+    match doc {
+        PromiseDocument::None => out.push(0),
+        PromiseDocument::External(meta) => {
+            out.push(1);
+            push_document_metadata(out, meta);
+        }
+        PromiseDocument::Inline { blob, metadata } => {
+            out.push(2);
+            push_bytes(out, blob);
+            push_document_metadata(out, metadata);
+        }
+    }
+}
+
 impl CanonicalSigningPayload for CreatePromiseRequest {
     fn signing_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
@@ -697,6 +807,7 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         push_bytes(&mut out, &self.data);
         push_metadata(&mut out, &self.metadata);
         push_opt_u64(&mut out, self.deadline);
+        push_promise_document(&mut out, &self.document);
         out
     }
 }
@@ -715,6 +826,19 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         push_bytes(&mut out, &self.data);
         push_metadata(&mut out, &self.metadata);
         push_opt_u64(&mut out, self.deadline);
+        push_promise_document(&mut out, &self.document);
+        out
+    }
+}
+
+impl CanonicalSigningPayload for UpdateDocumentRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "update_document:v1");
+        out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
+        push_opt_u64(&mut out, self.expected_fence);
+        out.extend_from_slice(&self.expected_document_version.to_be_bytes());
+        push_promise_document(&mut out, &self.document);
         out
     }
 }

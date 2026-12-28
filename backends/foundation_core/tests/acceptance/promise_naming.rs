@@ -24,7 +24,7 @@ use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CanonicalSigningPayload, CompactId, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
     IntentKey, LockTaskRequest, MemoryPromiseStore, NameLimits, NameSegment, Promise,
-    PromiseConfig, PromiseHandle, PromiseId, PromiseName, PromiseStatus, PromiseStore,
+    PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromiseName, PromiseStatus, PromiseStore,
     PromiseStoreError, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
 };
 use foundation_core::durable::promises::valtron::{BoundCreateOutcome, DurablePromises};
@@ -319,6 +319,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     data: b"root".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -375,6 +376,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     data: b"child".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -591,6 +593,7 @@ mod memory {
                 data: b"same-payload".to_vec(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -635,6 +638,7 @@ mod memory {
                 data: b"same-payload".to_vec(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -917,6 +921,7 @@ mod memory {
                     data: b"stored".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -1058,6 +1063,7 @@ mod memory {
             data: b"same".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         };
         let first_p = dsl
             .driver
@@ -1087,6 +1093,7 @@ mod memory {
             data: b"task-same".to_vec(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         };
         let first_t = dsl
             .driver
@@ -1126,6 +1133,7 @@ mod memory {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -1148,6 +1156,7 @@ mod memory {
                     data: Vec::new(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -1176,6 +1185,7 @@ mod memory {
                 data: Vec::new(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1197,6 +1207,7 @@ mod memory {
                 data: Vec::new(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1225,6 +1236,7 @@ mod memory {
                 data: Vec::new(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1244,6 +1256,7 @@ mod memory {
                 data: Vec::new(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1273,6 +1286,7 @@ mod memory {
                 data: Vec::new(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1314,6 +1328,7 @@ mod memory {
                 data: Vec::new(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1354,6 +1369,7 @@ mod memory {
                 data: Vec::new(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1399,6 +1415,7 @@ mod memory {
                 data: b"detached-branch".to_vec(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1462,6 +1479,7 @@ mod memory {
                 data: Vec::new(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1491,6 +1509,7 @@ mod memory {
                     data: b"wait-me".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             ))
             .await
@@ -1541,6 +1560,7 @@ mod memory {
                     data: b"work".to_vec(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             ))
             .await

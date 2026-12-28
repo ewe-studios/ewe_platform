@@ -5,8 +5,9 @@ use crate::durable::promises::shared::naming::{NameLimits, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    Promise, PromiseConfig, PromiseId, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
+    Promise, PromiseConfig, PromiseDocument, PromiseId, PromiseStatus, ReleaseLockRequest,
+    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
+    TaskStatus, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -294,6 +295,8 @@ impl MemoryPromiseStore {
             deadline,
             status,
             task,
+            document: PromiseDocument::None,
+            document_version: 0,
         };
 
         state.ids_by_name.insert(spec.unique_name, promise_id);
@@ -1322,5 +1325,12 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn expire_deadline(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
         Box::pin(async move { self.expire_deadline_op(id) })
+    }
+
+    fn update_document(
+        &self,
+        _req: SignedRequest<UpdateDocumentRequest>,
+    ) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { todo!("implemented in Step 2") })
     }
 }
