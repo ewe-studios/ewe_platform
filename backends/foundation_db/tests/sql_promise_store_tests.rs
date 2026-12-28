@@ -2783,9 +2783,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             &bad_sql,
             &[
                 foundation_db::DataValue::Blob(b"orphan".to_vec()),
-                foundation_db::DataValue::Blob(
-                    created_ext.id.as_uuid().as_uuid().as_bytes().to_vec(),
-                ),
+                foundation_db::DataValue::Text(created_ext.id.as_uuid().to_string()),
             ],
         )
         .await;
