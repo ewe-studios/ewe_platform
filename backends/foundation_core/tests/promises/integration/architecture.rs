@@ -1,12 +1,5 @@
-// Tests build simulated clocks and signers on purpose.
-#![allow(clippy::disallowed_methods)]
-#![cfg(all(feature = "valtron", feature = "test-clock"))]
-
 //! Architecture guard for the runtime-neutral promises core and integration tests
 //! for the Valtron [`DurablePromises`] wrapper.
-
-#[path = "../infra/mod.rs"]
-mod infra;
 
 use crate::infra::fixtures::promise_fixture::PromiseFixture;
 use foundation_core::durable::promises::shared::{

@@ -151,43 +151,8 @@ name = "valtron_traffic_light"
 required-features = ["valtron"]
 
 [[test]]
-name = "promise_lifecycle"
-path = "tests/acceptance/promise_lifecycle.rs"
-required-features = ["valtron", "test-clock"]
-
-[[test]]
-name = "promise_naming"
-path = "tests/acceptance/promise_naming.rs"
-required-features = ["valtron", "test-clock"]
-
-[[test]]
-name = "promise_documents"
-path = "tests/acceptance/promise_documents.rs"
-required-features = ["valtron", "test-clock"]
-
-[[test]]
-name = "promise_client"
-path = "tests/acceptance/promise_client.rs"
-required-features = ["valtron", "test-clock"]
-
-[[test]]
-name = "promise_worker"
-path = "tests/acceptance/promise_worker.rs"
-required-features = ["valtron", "test-clock"]
-
-[[test]]
-name = "promise_lifecycle_units"
-path = "tests/units/promise_lifecycle_units.rs"
-required-features = ["valtron", "test-clock"]
-
-[[test]]
-name = "promise_naming_units"
-path = "tests/units/promise_naming_units.rs"
-required-features = ["valtron", "test-clock"]
-
-[[test]]
-name = "promise_architecture"
-path = "tests/integration/promise_architecture.rs"
+name = "promises"
+path = "tests/promises/main.rs"
 required-features = ["valtron", "test-clock"]
 
 [[bench]]
