@@ -2773,13 +2773,9 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
     );
 
     // 6. SQL CHECK (document_blob IS NULL OR document_metadata IS NOT NULL) rejects orphan blob.
-    let bad_sql = fx
-        .store
-        .query_store()
-        .dialect()
-        .rewrite_placeholders(
-            "UPDATE durable_promises SET document_blob = ?, document_metadata = NULL WHERE id = ?",
-        );
+    let bad_sql = fx.store.query_store().dialect().rewrite_placeholders(
+        "UPDATE durable_promises SET document_blob = ?, document_metadata = NULL WHERE id = ?",
+    );
     let check_res = fx
         .store
         .query_store()

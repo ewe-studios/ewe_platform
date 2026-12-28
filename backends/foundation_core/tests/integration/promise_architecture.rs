@@ -11,8 +11,8 @@ mod infra;
 use crate::infra::fixtures::promise_fixture::PromiseFixture;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    MemoryPromiseStore, PromiseConfig, PromiseDocument, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
+    MemoryPromiseStore, PromiseConfig, PromiseDocument, PromiseStatus, ReleaseLockRequest,
+    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
 use foundation_core::valtron::valtron_test;

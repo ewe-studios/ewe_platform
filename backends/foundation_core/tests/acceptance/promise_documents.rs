@@ -325,7 +325,6 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
     }
 
     fn root_promise_req(
-        &self,
         name: &str,
         deadline: Option<u64>,
         document: PromiseDocument,
@@ -346,7 +345,6 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
     }
 
     fn root_task_req(
-        &self,
         name: &str,
         deadline: Option<u64>,
         document: PromiseDocument,
@@ -405,7 +403,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&p_name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &p_name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("taskless promise without document must create");
@@ -418,7 +420,11 @@ mod memory {
             .driver
             .create_task(
                 ActorRole::Requester,
-                dsl.root_task_req(&t_name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_task_req(
+                    &t_name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("task without document must create");
@@ -453,7 +459,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&name, Some(deadline), doc),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &name,
+                    Some(deadline),
+                    doc,
+                ),
             )
             .await
             .expect("inline document creation must succeed");
@@ -487,7 +497,7 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
                     &name,
                     Some(deadline),
                     PromiseDocumentsDsl::<MemoryDocumentsDriver>::inline_doc(
@@ -502,7 +512,7 @@ mod memory {
         assert_eq!(promise.document_version, 0);
         match promise.document {
             PromiseDocument::Inline { blob, metadata } => {
-                assert!(blob.is_empty());
+                assert_eq!(blob, [] as [u8; 0]);
                 assert_eq!(metadata.byte_length, 0);
                 assert_eq!(metadata.content_hash, Some(empty_hash));
             }
@@ -533,7 +543,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&bad_name, Some(deadline), bad_doc),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &bad_name,
+                    Some(deadline),
+                    bad_doc,
+                ),
             )
             .await
             .expect_err("mismatched content_hash must fail");
@@ -559,7 +573,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&good_name, Some(deadline), good_doc.clone()),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &good_name,
+                    Some(deadline),
+                    good_doc.clone(),
+                ),
             )
             .await
             .expect("matching content_hash must succeed");
@@ -589,7 +607,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&name, Some(deadline), doc.clone()),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &name,
+                    Some(deadline),
+                    doc.clone(),
+                ),
             )
             .await
             .expect("external document creation must succeed");
@@ -703,7 +725,11 @@ mod memory {
                 .driver
                 .create_promise(
                     ActorRole::Requester,
-                    dsl.root_promise_req(&p_name, Some(deadline), doc.clone()),
+                    PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                        &p_name,
+                        Some(deadline),
+                        doc.clone(),
+                    ),
                 )
                 .await
                 .expect_err("invalid document on promise must fail");
@@ -729,7 +755,11 @@ mod memory {
                 .driver
                 .create_task(
                     ActorRole::Requester,
-                    dsl.root_task_req(&t_name, Some(deadline), doc),
+                    PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_task_req(
+                        &t_name,
+                        Some(deadline),
+                        doc,
+                    ),
                 )
                 .await
                 .expect_err("invalid document on task must fail");
@@ -767,7 +797,7 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
                     &name,
                     Some(past_deadline),
                     PromiseDocumentsDsl::<MemoryDocumentsDriver>::inline_doc(bytes, "text/plain"),
@@ -818,7 +848,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&name, Some(deadline), initial_doc),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &name,
+                    Some(deadline),
+                    initial_doc,
+                ),
             )
             .await
             .expect("first create must succeed");
@@ -834,7 +868,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::UnrelatedCaller,
-                dsl.root_promise_req(&name, Some(deadline), different_doc),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &name,
+                    Some(deadline),
+                    different_doc,
+                ),
             )
             .await
             .expect("duplicate create with different document must return Existing");
@@ -858,7 +896,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create")
@@ -888,7 +930,10 @@ mod memory {
         match &v1.document {
             PromiseDocument::Inline { blob, metadata } => {
                 assert_eq!(blob, b"step-1");
-                assert_eq!(metadata.content_hash, Some(Blake3Hasher::hash_bytes(b"step-1")));
+                assert_eq!(
+                    metadata.content_hash,
+                    Some(Blake3Hasher::hash_bytes(b"step-1"))
+                );
             }
             other => panic!("expected Inline document at v1, got {other:?}"),
         }
@@ -947,7 +992,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create")
@@ -1007,7 +1056,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create")
@@ -1059,7 +1112,11 @@ mod memory {
             .driver
             .create_task(
                 ActorRole::Requester,
-                dsl.root_task_req(&name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_task_req(
+                    &name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create task")
@@ -1117,7 +1174,11 @@ mod memory {
             .driver
             .create_task(
                 ActorRole::Requester,
-                dsl.root_task_req(&parent_name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_task_req(
+                    &parent_name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create parent task")
@@ -1209,7 +1270,11 @@ mod memory {
             .driver
             .create_task(
                 ActorRole::Requester,
-                dsl.root_task_req(&name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_task_req(
+                    &name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create task")
@@ -1326,7 +1391,8 @@ mod memory {
         assert_eq!(err_requester, PromiseStoreError::NotOwner);
 
         // 5. Expired-lease WorkerA.
-        dsl.driver.advance_ms(u64::try_from(DEFAULT_LEASE_MS).unwrap_or(10_000) + 1);
+        dsl.driver
+            .advance_ms(u64::try_from(DEFAULT_LEASE_MS).unwrap_or(10_000) + 1);
         let err_expired = dsl
             .driver
             .update_document_signed(dsl.driver.sign_update_document(
@@ -1364,7 +1430,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&p_name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &p_name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create taskless")
@@ -1375,7 +1445,11 @@ mod memory {
             .driver
             .create_task(
                 ActorRole::Requester,
-                dsl.root_task_req(&t_name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_task_req(
+                    &t_name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create task")
@@ -1468,7 +1542,7 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
                     &p_name,
                     Some(deadline),
                     PromiseDocumentsDsl::<MemoryDocumentsDriver>::inline_doc(
@@ -1500,7 +1574,7 @@ mod memory {
             .driver
             .create_task(
                 ActorRole::Requester,
-                dsl.root_task_req(
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_task_req(
                     &t_name,
                     Some(deadline),
                     PromiseDocumentsDsl::<MemoryDocumentsDriver>::inline_doc(
@@ -1555,7 +1629,10 @@ mod memory {
             ))
             .await
             .expect_err("settled taskless promise must return AlreadySettled");
-        assert_eq!(err_p, PromiseStoreError::AlreadySettled(Box::new(settled_p)));
+        assert_eq!(
+            err_p,
+            PromiseStoreError::AlreadySettled(Box::new(settled_p))
+        );
 
         let err_t = dsl
             .driver
@@ -1570,7 +1647,10 @@ mod memory {
             ))
             .await
             .expect_err("settled task promise must return AlreadySettled");
-        assert_eq!(err_t, PromiseStoreError::AlreadySettled(Box::new(settled_t)));
+        assert_eq!(
+            err_t,
+            PromiseStoreError::AlreadySettled(Box::new(settled_t))
+        );
     }
 
     #[valtron_test]
@@ -1584,7 +1664,11 @@ mod memory {
             .driver
             .create_promise(
                 ActorRole::Requester,
-                dsl.root_promise_req(&name, Some(deadline), PromiseDocument::None),
+                PromiseDocumentsDsl::<MemoryDocumentsDriver>::root_promise_req(
+                    &name,
+                    Some(deadline),
+                    PromiseDocument::None,
+                ),
             )
             .await
             .expect("create")

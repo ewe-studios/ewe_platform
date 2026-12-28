@@ -18,8 +18,8 @@ use foundation_compact::crypto::{
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     CompactId, CreateTaskRequest, IntentKey, LockTaskRequest, MemoryPromiseStore, NameLimits,
-    NameSegment, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromiseStore, SettleTaskRequest,
-    SignedRequest, TaskStatus,
+    NameSegment, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromiseStore,
+    SettleTaskRequest, SignedRequest, TaskStatus,
 };
 use foundation_core::valtron::{block_on_future_scoped, SimulatedClock};
 use std::collections::BTreeMap;

@@ -24,8 +24,9 @@ use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CanonicalSigningPayload, CompactId, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
     IntentKey, LockTaskRequest, MemoryPromiseStore, NameLimits, NameSegment, Promise,
-    PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromiseName, PromiseStatus, PromiseStore,
-    PromiseStoreError, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
+    PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromiseName, PromiseStatus,
+    PromiseStore, PromiseStoreError, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TaskId, TaskStatus,
 };
 use foundation_core::durable::promises::valtron::{BoundCreateOutcome, DurablePromises};
 use std::collections::BTreeMap;
