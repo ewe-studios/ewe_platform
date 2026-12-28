@@ -24,10 +24,11 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    CancelPromiseRequest, CompactId, CreatePromiseRequest, CreateTaskRequest, IntentKey,
-    LockTaskRequest, NameLimits, NameSegment, Promise, PromiseConfig, PromiseId, PromiseName,
-    PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
+    CancelPromiseRequest, CompactId, CreatePromiseRequest, CreateTaskRequest, DocumentMetadata,
+    IntentKey, LockTaskRequest, NameLimits, NameSegment, Promise, PromiseConfig, PromiseDocument,
+    PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError,
+    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TaskStatus, UpdateDocumentRequest,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
 use foundation_core::valtron::{valtron_test, SimulatedClock};
@@ -312,6 +313,7 @@ fn sign_root_promise(
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         },
     )
     .expect("sign root promise")
@@ -336,6 +338,7 @@ fn sign_root_task(
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         },
     )
     .expect("sign root task")
@@ -365,6 +368,7 @@ fn sign_child_task(
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign child task")
@@ -394,6 +398,7 @@ fn sign_child_promise(
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign child promise")
@@ -1139,6 +1144,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -1164,6 +1170,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -1188,6 +1195,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -1896,6 +1904,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -1921,6 +1930,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -1946,6 +1956,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -2476,6 +2487,315 @@ async fn spec_conformance_invariants_trace<D: PromiseStoreDriver>() {
     fx.cleanup().await;
 }
 
+#[allow(clippy::too_many_lines)]
+async fn spec_attached_documents<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 60_000;
+
+    // 1. Inline create auto-computes BLAKE3 content_hash and persists at document_version 0.
+    let inline_bytes = br#"{"invoice":99}"#;
+    let inline_hash = Blake3Hasher::hash_bytes(inline_bytes);
+    let mut inline_attrs = BTreeMap::new();
+    inline_attrs.insert("kind".to_owned(), "invoice".to_owned());
+    let inline_req = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "doc_inline_1".to_owned(),
+            root_scope: "doc_inline_1".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: PromisePayload::binary(b"in"),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+            document: PromiseDocument::Inline {
+                blob: inline_bytes.to_vec(),
+                metadata: DocumentMetadata {
+                    content_type: "application/json".to_owned(),
+                    byte_length: u64::try_from(inline_bytes.len()).unwrap_or(u64::MAX),
+                    content_hash: None,
+                    storage_uri: None,
+                    attributes: inline_attrs.clone(),
+                },
+            },
+        },
+    )
+    .expect("sign inline create");
+    let created_inline = fx
+        .store
+        .create_promise(inline_req)
+        .await
+        .expect("create inline promise")
+        .into_promise();
+    assert_eq!(created_inline.document_version, 0);
+    assert_eq!(
+        created_inline.document,
+        PromiseDocument::Inline {
+            blob: inline_bytes.to_vec(),
+            metadata: DocumentMetadata {
+                content_type: "application/json".to_owned(),
+                byte_length: u64::try_from(inline_bytes.len()).unwrap_or(u64::MAX),
+                content_hash: Some(inline_hash),
+                storage_uri: None,
+                attributes: inline_attrs,
+            },
+        }
+    );
+    let loaded_inline = fx
+        .store
+        .get_by_id(created_inline.id)
+        .await
+        .expect("get_by_id")
+        .expect("exists");
+    assert_eq!(loaded_inline, created_inline);
+
+    // Duplicate create with different document returns Existing unchanged.
+    let dup_req = SignedRequest::sign(
+        &fx.unrelated,
+        CreatePromiseRequest {
+            unique_name: "doc_inline_1".to_owned(),
+            root_scope: "doc_inline_1".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: PromisePayload::binary(b"in"),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+        },
+    )
+    .expect("sign dup create");
+    let dup_out = fx
+        .store
+        .create_promise(dup_req)
+        .await
+        .expect("duplicate create must return Existing");
+    assert!(dup_out.is_existing());
+    assert_eq!(dup_out.promise(), &created_inline);
+
+    // 2. External create stores metadata with no inline blob.
+    let ext_meta = DocumentMetadata {
+        content_type: "application/pdf".to_owned(),
+        byte_length: 8192,
+        content_hash: Some(Blake3Hasher::hash_bytes(b"pdf-bytes")),
+        storage_uri: Some("cas://blake3/001122".to_owned()),
+        attributes: BTreeMap::new(),
+    };
+    let ext_req = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "doc_external_1".to_owned(),
+            root_scope: "doc_external_1".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: PromisePayload::binary(b"ext"),
+            metadata: BTreeMap::new(),
+            deadline: Some(deadline),
+            document: PromiseDocument::External(ext_meta.clone()),
+        },
+    )
+    .expect("sign external create");
+    let created_ext = fx
+        .store
+        .create_promise(ext_req)
+        .await
+        .expect("create external promise")
+        .into_promise();
+    assert_eq!(created_ext.document_version, 0);
+    assert_eq!(created_ext.document, PromiseDocument::External(ext_meta));
+
+    // 3. Taskless update_document + replay protection + authority check.
+    let upd_v0 = SignedRequest::sign(
+        &fx.requester,
+        UpdateDocumentRequest {
+            promise_id: created_inline.id,
+            expected_fence: None,
+            expected_document_version: 0,
+            document: PromiseDocument::External(DocumentMetadata {
+                content_type: "text/plain".to_owned(),
+                byte_length: 12,
+                content_hash: None,
+                storage_uri: Some("cas://v1".to_owned()),
+                attributes: BTreeMap::new(),
+            }),
+        },
+    )
+    .expect("sign update v0");
+    let updated_v1 = fx
+        .store
+        .update_document(upd_v0.clone())
+        .await
+        .expect("update v0 -> v1");
+    assert_eq!(updated_v1.document_version, 1);
+
+    let replay_err = fx
+        .store
+        .update_document(upd_v0)
+        .await
+        .expect_err("replayed update must fail on document_version");
+    assert_eq!(
+        replay_err,
+        PromiseStoreError::DocumentVersionConflict {
+            expected: 0,
+            actual: 1,
+        }
+    );
+
+    let unauth_err = fx
+        .store
+        .update_document(
+            SignedRequest::sign(
+                &fx.unrelated,
+                UpdateDocumentRequest {
+                    promise_id: created_inline.id,
+                    expected_fence: None,
+                    expected_document_version: 1,
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign unauth"),
+        )
+        .await
+        .expect_err("non-requester must fail");
+    assert_eq!(unauth_err, PromiseStoreError::NotOwner);
+
+    // 4. Task-backed update_document enforces worker ownership and fencing without changing fence.
+    let task_p = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "doc_task_1",
+            b"t",
+            Some(deadline),
+        ))
+        .await
+        .expect("create task")
+        .into_promise();
+    let locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, task_p.id, 10_000))
+        .await
+        .expect("lock task");
+    let task_before = locked.task.as_ref().expect("task").clone();
+
+    let wrong_worker_err = fx
+        .store
+        .update_document(
+            SignedRequest::sign(
+                &fx.worker_b,
+                UpdateDocumentRequest {
+                    promise_id: task_p.id,
+                    expected_fence: Some(task_before.fence),
+                    expected_document_version: 0,
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign wrong worker"),
+        )
+        .await
+        .expect_err("wrong worker must fail");
+    assert_eq!(wrong_worker_err, PromiseStoreError::NotOwner);
+
+    let task_updated = fx
+        .store
+        .update_document(
+            SignedRequest::sign(
+                &fx.worker_a,
+                UpdateDocumentRequest {
+                    promise_id: task_p.id,
+                    expected_fence: Some(task_before.fence),
+                    expected_document_version: 0,
+                    document: PromiseDocument::Inline {
+                        blob: b"worker-doc".to_vec(),
+                        metadata: DocumentMetadata {
+                            content_type: "text/plain".to_owned(),
+                            byte_length: 10,
+                            content_hash: None,
+                            storage_uri: None,
+                            attributes: BTreeMap::new(),
+                        },
+                    },
+                },
+            )
+            .expect("sign worker update"),
+        )
+        .await
+        .expect("owning worker update must succeed");
+    assert_eq!(task_updated.document_version, 1);
+    assert_eq!(task_updated.task.as_ref().expect("task"), &task_before);
+
+    // 5. AlreadySettled checked BEFORE deadline.
+    let settled = fx
+        .store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: created_inline.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(PromisePayload::binary(b"done")),
+                },
+            )
+            .expect("sign settle"),
+        )
+        .await
+        .expect("settle promise");
+    fx.advance_ms(120_000);
+    let settled_err = fx
+        .store
+        .update_document(
+            SignedRequest::sign(
+                &fx.requester,
+                UpdateDocumentRequest {
+                    promise_id: created_inline.id,
+                    expected_fence: None,
+                    expected_document_version: 1,
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign settled update"),
+        )
+        .await
+        .expect_err("settled promise past deadline must return AlreadySettled");
+    assert_eq!(
+        settled_err,
+        PromiseStoreError::AlreadySettled(Box::new(settled))
+    );
+
+    // 6. SQL CHECK (document_blob IS NULL OR document_metadata IS NOT NULL) rejects orphan blob.
+    let bad_sql = fx.store.query_store().dialect().rewrite_placeholders(
+        "UPDATE durable_promises SET document_blob = ?, document_metadata = NULL WHERE id = ?",
+    );
+    let check_res = fx
+        .store
+        .query_store()
+        .execute(
+            &bad_sql,
+            &[
+                foundation_db::DataValue::Blob(b"orphan".to_vec()),
+                foundation_db::DataValue::Text(created_ext.id.as_uuid().to_string()),
+            ],
+        )
+        .await;
+    assert!(
+        check_res.is_err(),
+        "{}: SQL CHECK constraint must reject document_blob without document_metadata",
+        D::name()
+    );
+
+    fx.cleanup().await;
+}
+
 /// Verifies all six [`PromisePayload`] variants round-trip with `NULL` blobs for
 /// `Json`/`Text` and raw binary blobs for `Binary`/`Protobuf`/`Flatbuffers`/`Arrow`.
 #[allow(clippy::too_many_lines)]
@@ -2588,6 +2908,7 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
                         data: input_payload.clone(),
                         metadata: BTreeMap::new(),
                         deadline: Some(deadline),
+                        document: PromiseDocument::None,
                     },
                 )
                 .expect("sign create_promise"),
@@ -2726,6 +3047,11 @@ macro_rules! define_driver_suite {
             #[valtron_test]
             async fn conformance_invariants_trace() {
                 spec_conformance_invariants_trace::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn attached_documents() {
+                spec_attached_documents::<$driver>().await;
             }
 
             #[valtron_test]

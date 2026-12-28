@@ -7,7 +7,7 @@ use crate::durable::promises::shared::{
     CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
     NameLimits, Promise, PromiseHandle, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError,
     ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    Task, TaskId,
+    Task, TaskId, UpdateDocumentRequest,
 };
 use crate::valtron::Ctx;
 use core::future::Future;
@@ -295,5 +295,17 @@ impl<S: PromiseStore> DurablePromises<S> {
     /// Returns [`PromiseStoreError`] when the promise does not exist or expiry fails.
     pub async fn expire_deadline(&self, id: PromiseId) -> Result<Promise, PromiseStoreError> {
         self.store.expire_deadline(id).await
+    }
+
+    /// Updates or clears the attached document on a pending promise.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError`] when signature, authority, version, or document validation fails.
+    pub async fn update_document(
+        &self,
+        req: SignedRequest<UpdateDocumentRequest>,
+    ) -> Result<Promise, PromiseStoreError> {
+        self.store.update_document(req).await
     }
 }

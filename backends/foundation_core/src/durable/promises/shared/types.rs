@@ -183,6 +183,256 @@ pub struct Task {
     pub lock_expires_at: Option<u64>,
 }
 
+/// Structured metadata describing a document attached to a [`Promise`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentMetadata {
+    /// Multipurpose Internet Mail Extensions (MIME) content type.
+    pub content_type: String,
+    /// Exact payload size in bytes.
+    pub byte_length: u64,
+    /// Optional 32-byte BLAKE3 digest of the document bytes.
+    pub content_hash: Option<[u8; 32]>,
+    /// Optional external storage uniform resource identifier (URI).
+    pub storage_uri: Option<String>,
+    /// Ordered key-value attributes attached to the document.
+    pub attributes: BTreeMap<String, String>,
+}
+
+/// Document attachment carried on a [`Promise`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PromiseDocument {
+    /// No document is attached.
+    #[default]
+    None,
+    /// External document reference without inline bytes.
+    External(DocumentMetadata),
+    /// Inline document bytes paired with metadata.
+    Inline {
+        /// Raw document bytes.
+        blob: Vec<u8>,
+        /// Metadata describing `blob`.
+        metadata: DocumentMetadata,
+    },
+}
+
+#[derive(Serialize, Deserialize)]
+struct CanonicalDocumentMetadata {
+    content_type: String,
+    byte_length: u64,
+    content_hash: Option<String>,
+    storage_uri: Option<String>,
+    attributes: BTreeMap<String, String>,
+}
+
+fn validate_nonempty_no_control(value: &str, field: &str) -> Result<(), PromiseStoreError> {
+    if value.trim().is_empty() {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: format!("{field} must not be empty"),
+        });
+    }
+    if value.chars().any(char::is_control) {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: format!("{field} must not contain control characters"),
+        });
+    }
+    Ok(())
+}
+
+fn encode_hex32(bytes: &[u8; 32]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(64);
+    for &byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
+}
+
+fn decode_hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn decode_hex32(hex: &str) -> Result<[u8; 32], PromiseStoreError> {
+    let raw = hex.as_bytes();
+    if raw.len() != 64 {
+        return Err(PromiseStoreError::Storage(format!(
+            "expected 64-character hex content_hash, got {} bytes",
+            raw.len()
+        )));
+    }
+    let mut out = [0u8; 32];
+    for (idx, &[hi_byte, lo_byte]) in raw.as_chunks::<2>().0.iter().enumerate() {
+        let hi = decode_hex_nibble(hi_byte).ok_or_else(|| {
+            PromiseStoreError::Storage(String::from("invalid hex digit in content_hash"))
+        })?;
+        let lo = decode_hex_nibble(lo_byte).ok_or_else(|| {
+            PromiseStoreError::Storage(String::from("invalid hex digit in content_hash"))
+        })?;
+        out[idx] = (hi << 4) | lo;
+    }
+    Ok(out)
+}
+
+fn serialize_canonical_metadata(meta: &DocumentMetadata) -> Result<String, PromiseStoreError> {
+    let canonical = CanonicalDocumentMetadata {
+        content_type: meta.content_type.clone(),
+        byte_length: meta.byte_length,
+        content_hash: meta.content_hash.as_ref().map(encode_hex32),
+        storage_uri: meta.storage_uri.clone(),
+        attributes: meta.attributes.clone(),
+    };
+    serde_json::to_string(&canonical).map_err(|err| {
+        PromiseStoreError::Storage(format!("document metadata serialization failed: {err}"))
+    })
+}
+
+/// Normalized document tuple: `(document, optional inline blob, optional canonical JSON metadata)`.
+pub type NormalizedDocument = (PromiseDocument, Option<Vec<u8>>, Option<String>);
+
+/// Validates and normalizes a [`PromiseDocument`] against [`PromiseConfig`] limits.
+///
+/// Returns the normalized document, optional inline blob bytes, and optional
+/// canonical compact JavaScript Object Notation (JSON) metadata string.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidDocument`] when format, hash, or size checks fail.
+pub fn validate_and_normalize_document(
+    doc: PromiseDocument,
+    config: &PromiseConfig,
+) -> Result<NormalizedDocument, PromiseStoreError> {
+    match doc {
+        PromiseDocument::None => Ok((PromiseDocument::None, None, None)),
+        PromiseDocument::External(meta) => {
+            validate_nonempty_no_control(&meta.content_type, "content_type")?;
+            let Some(uri) = meta.storage_uri.as_deref() else {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: String::from("external document requires storage_uri"),
+                });
+            };
+            validate_nonempty_no_control(uri, "storage_uri")?;
+
+            let json = serialize_canonical_metadata(&meta)?;
+            if json.len() > config.max_document_metadata_bytes {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: format!(
+                        "document metadata exceeds maximum of {} bytes",
+                        config.max_document_metadata_bytes
+                    ),
+                });
+            }
+            Ok((PromiseDocument::External(meta), None, Some(json)))
+        }
+        PromiseDocument::Inline {
+            blob,
+            metadata: mut meta,
+        } => {
+            validate_nonempty_no_control(&meta.content_type, "content_type")?;
+            if meta.storage_uri.is_some() {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: String::from("inline document must not set storage_uri"),
+                });
+            }
+            if blob.len() > config.max_document_blob_bytes {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: format!(
+                        "inline document blob exceeds maximum of {} bytes",
+                        config.max_document_blob_bytes
+                    ),
+                });
+            }
+            let expected_len = u64::try_from(blob.len()).unwrap_or(u64::MAX);
+            if meta.byte_length != expected_len {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: format!(
+                        "inline document byte_length {} does not match blob length {}",
+                        meta.byte_length,
+                        blob.len()
+                    ),
+                });
+            }
+            let digest = Blake3Hasher::hash_bytes(&blob);
+            match meta.content_hash {
+                None => meta.content_hash = Some(digest),
+                Some(given) if given == digest => {}
+                Some(_) => {
+                    return Err(PromiseStoreError::InvalidDocument {
+                        reason: String::from("inline document content_hash does not match blob"),
+                    });
+                }
+            }
+
+            let json = serialize_canonical_metadata(&meta)?;
+            if json.len() > config.max_document_metadata_bytes {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: format!(
+                        "document metadata exceeds maximum of {} bytes",
+                        config.max_document_metadata_bytes
+                    ),
+                });
+            }
+            let stored_blob = blob.clone();
+            Ok((
+                PromiseDocument::Inline {
+                    blob,
+                    metadata: meta,
+                },
+                Some(stored_blob),
+                Some(json),
+            ))
+        }
+    }
+}
+
+/// Decodes a stored [`PromiseDocument`] from optional blob and canonical JSON metadata.
+///
+/// Does not enforce [`PromiseConfig`] size limits so existing records remain readable.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when a blob exists without metadata or JSON is invalid.
+pub fn decode_stored_document(
+    blob: Option<Vec<u8>>,
+    metadata_json: Option<String>,
+) -> Result<PromiseDocument, PromiseStoreError> {
+    match (blob, metadata_json) {
+        (None, None) => Ok(PromiseDocument::None),
+        (Some(_), None) => Err(PromiseStoreError::Storage(String::from(
+            "document_blob present without document_metadata",
+        ))),
+        (blob_opt, Some(json)) => {
+            let canonical: CanonicalDocumentMetadata =
+                serde_json::from_str(&json).map_err(|err| {
+                    PromiseStoreError::Storage(format!("invalid document_metadata JSON: {err}"))
+                })?;
+            let content_hash = canonical
+                .content_hash
+                .as_deref()
+                .map(decode_hex32)
+                .transpose()?;
+            let metadata = DocumentMetadata {
+                content_type: canonical.content_type,
+                byte_length: canonical.byte_length,
+                content_hash,
+                storage_uri: canonical.storage_uri,
+                attributes: canonical.attributes,
+            };
+            match blob_opt {
+                Some(bytes) => Ok(PromiseDocument::Inline {
+                    blob: bytes,
+                    metadata,
+                }),
+                None => Ok(PromiseDocument::External(metadata)),
+            }
+        }
+    }
+}
+
 /// Typed payload carried as promise input `data` or terminal `result`.
 ///
 /// Storage backends split text and binary formats cleanly.
@@ -683,6 +933,10 @@ pub struct Promise {
     pub status: PromiseStatus,
     /// Optional linked task when created by `create_task`.
     pub task: Option<Task>,
+    /// Attached document state (defaults to [`PromiseDocument::None`]).
+    pub document: PromiseDocument,
+    /// Monotonic document version; starts at `0` and increases by `1` on each update.
+    pub document_version: u64,
 }
 
 /// Summary handle for a created or existing [`Promise`] and its optional [`Task`].
@@ -856,6 +1110,14 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `3_600` seconds (1 hour).
     pub max_lease_duration: Duration,
+    /// Maximum size in bytes of an inline [`PromiseDocument`] blob.
+    ///
+    /// Defaults to `1_048_576` bytes (1 MiB), matching nginx default body size.
+    pub max_document_blob_bytes: usize,
+    /// Maximum size in bytes of canonical JavaScript Object Notation (JSON) [`DocumentMetadata`].
+    ///
+    /// Defaults to `16_384` bytes (16 KiB).
+    pub max_document_metadata_bytes: usize,
 }
 
 impl Default for PromiseConfig {
@@ -868,6 +1130,8 @@ impl Default for PromiseConfig {
             max_result_bytes: 1_048_576,
             max_metadata_bytes: 65_536,
             max_lease_duration: Duration::from_hours(1),
+            max_document_blob_bytes: 1_048_576,
+            max_document_metadata_bytes: 16_384,
         }
     }
 }
@@ -919,6 +1183,20 @@ impl PromiseConfig {
     #[must_use]
     pub const fn with_max_lease_duration(mut self, duration: Duration) -> Self {
         self.max_lease_duration = duration;
+        self
+    }
+
+    /// Sets the maximum byte length for an inline document blob.
+    #[must_use]
+    pub const fn with_max_document_blob_bytes(mut self, bytes: usize) -> Self {
+        self.max_document_blob_bytes = bytes;
+        self
+    }
+
+    /// Sets the maximum byte length for canonical JSON document metadata.
+    #[must_use]
+    pub const fn with_max_document_metadata_bytes(mut self, bytes: usize) -> Self {
+        self.max_document_metadata_bytes = bytes;
         self
     }
 }
@@ -992,6 +1270,8 @@ pub struct CreatePromiseRequest {
     pub metadata: BTreeMap<String, String>,
     /// Optional expiration instant in UTC unix milliseconds.
     pub deadline: Option<u64>,
+    /// Initial document attached to the promise.
+    pub document: PromiseDocument,
 }
 
 /// Request payload for `create_task`.
@@ -1017,6 +1297,21 @@ pub struct CreateTaskRequest {
     pub metadata: BTreeMap<String, String>,
     /// Optional expiration instant in UTC unix milliseconds.
     pub deadline: Option<u64>,
+    /// Initial document attached to the promise.
+    pub document: PromiseDocument,
+}
+
+/// Request payload for `update_document`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateDocumentRequest {
+    /// Identifier of the target promise.
+    pub promise_id: PromiseId,
+    /// Expected current task fence; `None` for taskless promises, `Some(fence)` for tasks.
+    pub expected_fence: Option<u64>,
+    /// Expected current `document_version` to prevent stale replays.
+    pub expected_document_version: u64,
+    /// Replacement document state.
+    pub document: PromiseDocument,
 }
 
 /// Request payload for `lock_task`.
@@ -1150,6 +1445,39 @@ fn push_metadata(out: &mut Vec<u8>, metadata: &BTreeMap<String, String>) {
     }
 }
 
+fn push_opt_hash32(out: &mut Vec<u8>, value: Option<[u8; 32]>) {
+    match value {
+        Some(hash) => {
+            out.push(1);
+            out.extend_from_slice(&hash);
+        }
+        None => out.push(0),
+    }
+}
+
+fn push_document_metadata(out: &mut Vec<u8>, meta: &DocumentMetadata) {
+    push_str(out, &meta.content_type);
+    out.extend_from_slice(&meta.byte_length.to_be_bytes());
+    push_opt_hash32(out, meta.content_hash);
+    push_opt_str(out, meta.storage_uri.as_deref());
+    push_metadata(out, &meta.attributes);
+}
+
+fn push_promise_document(out: &mut Vec<u8>, doc: &PromiseDocument) {
+    match doc {
+        PromiseDocument::None => out.push(0),
+        PromiseDocument::External(meta) => {
+            out.push(1);
+            push_document_metadata(out, meta);
+        }
+        PromiseDocument::Inline { blob, metadata } => {
+            out.push(2);
+            push_bytes(out, blob);
+            push_document_metadata(out, metadata);
+        }
+    }
+}
+
 impl CanonicalSigningPayload for CreatePromiseRequest {
     fn signing_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
@@ -1164,6 +1492,7 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         push_payload(&mut out, &self.data);
         push_metadata(&mut out, &self.metadata);
         push_opt_u64(&mut out, self.deadline);
+        push_promise_document(&mut out, &self.document);
         out
     }
 }
@@ -1182,6 +1511,19 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         push_payload(&mut out, &self.data);
         push_metadata(&mut out, &self.metadata);
         push_opt_u64(&mut out, self.deadline);
+        push_promise_document(&mut out, &self.document);
+        out
+    }
+}
+
+impl CanonicalSigningPayload for UpdateDocumentRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "update_document:v1");
+        out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
+        push_opt_u64(&mut out, self.expected_fence);
+        out.extend_from_slice(&self.expected_document_version.to_be_bytes());
+        push_promise_document(&mut out, &self.document);
         out
     }
 }

@@ -18,7 +18,11 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     status             TEXT NOT NULL,
     created_at         BIGINT NOT NULL,
     settled_at         BIGINT,
-    CHECK (result_blob IS NULL OR result IS NOT NULL)
+    document_blob      BYTEA,
+    document_metadata  JSONB,
+    document_version   BIGINT NOT NULL DEFAULT 0,
+    CHECK (result_blob IS NULL OR result IS NOT NULL),
+    CHECK (document_blob IS NULL OR document_metadata IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_parent_id

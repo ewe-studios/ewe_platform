@@ -114,6 +114,22 @@ pub enum PromiseStoreError {
     #[display("invalid payload: {_0}")]
     InvalidPayload(#[error(ignore)] String),
 
+    /// Attached document fails format, hash, or size validation.
+    #[display("invalid attached document: {reason}")]
+    InvalidDocument {
+        /// Explanation of the validation failure.
+        reason: String,
+    },
+
+    /// Caller supplied an outdated or mismatched `expected_document_version`.
+    #[display("document version conflict: expected {expected}, actual {actual}")]
+    DocumentVersionConflict {
+        /// Version supplied by the caller.
+        expected: u64,
+        /// Current version stored on the promise.
+        actual: u64,
+    },
+
     /// Required context capability is missing.
     #[display("required context is missing")]
     MissingContext,

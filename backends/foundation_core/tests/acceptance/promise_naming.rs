@@ -24,9 +24,9 @@ use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CanonicalSigningPayload, CompactId, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
     IntentKey, LockTaskRequest, MemoryPromiseStore, NameLimits, NameSegment, Promise,
-    PromiseConfig, PromiseHandle, PromiseId, PromiseName, PromisePayload, PromiseStatus,
-    PromiseStore, PromiseStoreError, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TaskId, TaskStatus,
+    PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromiseName, PromisePayload,
+    PromiseStatus, PromiseStore, PromiseStoreError, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TaskId, TaskStatus,
 };
 use foundation_core::durable::promises::valtron::{BoundCreateOutcome, DurablePromises};
 use std::collections::BTreeMap;
@@ -320,6 +320,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     data: PromisePayload::binary(b"root"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -376,6 +377,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     data: PromisePayload::binary(b"child"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -592,6 +594,7 @@ mod memory {
                 data: PromisePayload::binary(b"same-payload"),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -636,6 +639,7 @@ mod memory {
                 data: PromisePayload::binary(b"same-payload"),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -918,6 +922,7 @@ mod memory {
                     data: PromisePayload::binary(b"stored"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -1059,6 +1064,7 @@ mod memory {
             data: PromisePayload::binary(b"same"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         };
         let first_p = dsl
             .driver
@@ -1088,6 +1094,7 @@ mod memory {
             data: PromisePayload::binary(b"task-same"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         };
         let first_t = dsl
             .driver
@@ -1127,6 +1134,7 @@ mod memory {
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -1149,6 +1157,7 @@ mod memory {
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .await
@@ -1177,6 +1186,7 @@ mod memory {
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1198,6 +1208,7 @@ mod memory {
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1226,6 +1237,7 @@ mod memory {
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1245,6 +1257,7 @@ mod memory {
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1274,6 +1287,7 @@ mod memory {
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1315,6 +1329,7 @@ mod memory {
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1355,6 +1370,7 @@ mod memory {
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1400,6 +1416,7 @@ mod memory {
                 data: PromisePayload::binary(b"detached-branch"),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1463,6 +1480,7 @@ mod memory {
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
+                document: PromiseDocument::None,
             },
         )
         .await;
@@ -1492,6 +1510,7 @@ mod memory {
                     data: PromisePayload::binary(b"wait-me"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             ))
             .await
@@ -1542,6 +1561,7 @@ mod memory {
                     data: PromisePayload::binary(b"work"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             ))
             .await
