@@ -313,12 +313,12 @@ impl<S: PromiseStore> DurablePromises<S> {
 
 impl DurableWorker {
     /// Wraps [`DurableWorker::dispatch_promise_owned`] in a Valtron [`TaskIterator`].
+    #[must_use]
     pub fn task_for(
         &self,
         promise_id: PromiseId,
-    ) -> impl TaskIterator<Ready = Result<Promise, ErrorTrace<WorkerError>>, Pending = ()>
-           + Send
-           + 'static {
+    ) -> impl TaskIterator<Ready = Result<Promise, ErrorTrace<WorkerError>>, Pending = ()> + Send + 'static
+    {
         crate::valtron::from_future(self.clone().dispatch_promise_owned(promise_id))
     }
 }

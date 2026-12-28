@@ -6,12 +6,16 @@
 use crate::durable::promises::shared::client::PromiseTransport;
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::PromiseName;
+use crate::durable::promises::shared::store::PromiseFuture;
 use crate::durable::promises::shared::types::{
-    Promise, PromiseDocument, PromiseId, PromisePayload,
+    CanonicalSigningPayload, LockTaskRequest, Promise, PromiseDocument, PromiseId, PromisePayload,
+    PromiseStatus, RenewLeaseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
+    UpdateDocumentRequest,
 };
 use core::fmt;
 use core::future::Future;
 use core::pin::Pin;
+use core::task::{Context, Poll};
 use derive_more::{Debug, Display, Error};
 use foundation_compact::crypto::ActorSigner;
 use foundation_context::Ctx;
@@ -121,11 +125,7 @@ pub struct TaskContext {
     version: String,
     fence: u64,
     document_version: Arc<AtomicU64>,
-    // Used by async methods implemented in Step 2.
-    #[allow(dead_code)]
     transport: Arc<dyn PromiseTransport>,
-    // Used by async methods implemented in Step 2.
-    #[allow(dead_code)]
     signer: Arc<dyn ActorSigner>,
 }
 
@@ -223,27 +223,58 @@ impl TaskContext {
 
     /// Renews the active worker lease using this context's fence.
     pub fn renew_lease(&self, lease_duration_ms: u64) -> WorkerFuture<'_, Promise> {
-        let _ = lease_duration_ms;
-        Box::pin(async move { todo!("implemented in Step 2") })
+        Box::pin(async move {
+            let lease_ms = validate_lease_duration_ms(lease_duration_ms, "lease_duration_ms")?;
+            let req = RenewLeaseRequest {
+                promise_id: self.promise_id,
+                fence: self.fence,
+                lease_duration_ms: lease_ms,
+            };
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            self.transport
+                .renew_lease(signed)
+                .await
+                .map_err(map_store_err)
+        })
     }
 
     /// Updates the attached document using this context's fence and current document version.
     pub fn update_document(&self, document: PromiseDocument) -> WorkerFuture<'_, Promise> {
-        let _ = document;
-        Box::pin(async move { todo!("implemented in Step 2") })
+        Box::pin(async move {
+            let expected_document_version = self.document_version.load(Ordering::SeqCst);
+            let req = UpdateDocumentRequest {
+                promise_id: self.promise_id,
+                expected_fence: Some(self.fence),
+                expected_document_version,
+                document,
+            };
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            let updated = self
+                .transport
+                .update_document(signed)
+                .await
+                .map_err(map_store_err)?;
+            self.document_version
+                .store(updated.document_version, Ordering::SeqCst);
+            Ok(updated)
+        })
     }
 
     /// Reads the latest [`Promise`] snapshot for this task from the store.
     pub fn get_promise(&self) -> WorkerFuture<'_, Promise> {
-        Box::pin(async move { todo!("implemented in Step 2") })
+        Box::pin(async move {
+            self.transport
+                .get_by_id(self.promise_id)
+                .await
+                .map_err(map_store_err)?
+                .ok_or_else(|| ErrorTrace::new(WorkerError::NotFound(self.promise_id)))
+        })
     }
 }
 
 /// Registry mapping `(action_name, version)` pairs to [`DurableTask`] handlers.
 #[derive(Clone, Default)]
 pub struct ActionRegistry {
-    // Populated and queried in Step 2.
-    #[allow(dead_code)]
     actions: BTreeMap<(String, String), Arc<dyn DurableTask>>,
 }
 
@@ -289,8 +320,34 @@ impl ActionRegistry {
         &mut self,
         task: T,
     ) -> Result<(), ErrorTrace<WorkerError>> {
-        let _ = task;
-        todo!("implemented in Step 2")
+        let action_name = task.action_name();
+        if action_name.trim().is_empty()
+            || action_name
+                .chars()
+                .any(|ch| ch == '.' || ch == ':' || ch.is_whitespace() || ch.is_control())
+        {
+            return Err(ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                "action_name must be nonempty and contain no '.', ':', whitespace, or control characters",
+            ))));
+        }
+
+        let version = task.version();
+        if version.trim().is_empty() || version.chars().any(char::is_control) {
+            return Err(ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                "version must be nonempty and contain no control characters",
+            ))));
+        }
+
+        let key = (action_name.to_owned(), version.to_owned());
+        if self.actions.contains_key(&key) {
+            return Err(ErrorTrace::new(WorkerError::DuplicateRegistration {
+                action_name: key.0,
+                version: key.1,
+            }));
+        }
+
+        self.actions.insert(key, Arc::new(task));
+        Ok(())
     }
 
     /// Looks up a registered [`DurableTask`] by exact `action_name` and `version`.
@@ -304,8 +361,30 @@ impl ActionRegistry {
         action_name: &str,
         version: &str,
     ) -> Result<Arc<dyn DurableTask>, ErrorTrace<WorkerError>> {
-        let _ = (action_name, version);
-        todo!("implemented in Step 2")
+        let key = (action_name.to_owned(), version.to_owned());
+        if let Some(task) = self.actions.get(&key) {
+            return Ok(Arc::clone(task));
+        }
+
+        let registered_versions: Vec<String> = self
+            .actions
+            .keys()
+            .filter(|(name, _)| name == action_name)
+            .map(|(_, ver)| ver.clone())
+            .collect();
+
+        if !registered_versions.is_empty() {
+            return Err(ErrorTrace::new(WorkerError::VersionMismatch {
+                action_name: action_name.to_owned(),
+                requested_version: version.to_owned(),
+                registered_versions,
+            }));
+        }
+
+        Err(ErrorTrace::new(WorkerError::ActionNotRegistered {
+            action_name: action_name.to_owned(),
+            version: version.to_owned(),
+        }))
     }
 }
 
@@ -333,23 +412,212 @@ impl WorkerConfig {
     ///
     /// Returns [`WorkerError::InvalidConfig`] when `default_lease_duration_ms` is zero.
     pub fn new(default_lease_duration_ms: u64) -> Result<Self, ErrorTrace<WorkerError>> {
-        let _ = default_lease_duration_ms;
-        todo!("implemented in Step 2")
+        let _ = validate_lease_duration_ms(default_lease_duration_ms, "default_lease_duration_ms")?;
+        Ok(Self {
+            default_lease_duration_ms,
+        })
+    }
+}
+
+/// Wraps a [`PromiseStoreError`] into an [`ErrorTrace<WorkerError>`].
+fn map_store_err(err: PromiseStoreError) -> ErrorTrace<WorkerError> {
+    ErrorTrace::new(WorkerError::Store(err))
+}
+
+/// Signs `payload` with `signer` and maps signing errors to [`WorkerError::Store`].
+fn sign_request<P: CanonicalSigningPayload>(
+    signer: &dyn ActorSigner,
+    payload: P,
+) -> Result<SignedRequest<P>, ErrorTrace<WorkerError>> {
+    SignedRequest::sign(signer, payload)
+        .map_err(|_| ErrorTrace::new(WorkerError::Store(PromiseStoreError::InvalidSignature)))
+}
+
+/// Validates a strictly positive lease duration and converts it into a signed 64-bit integer.
+fn validate_lease_duration_ms(
+    lease_duration_ms: u64,
+    field: &str,
+) -> Result<i64, ErrorTrace<WorkerError>> {
+    if lease_duration_ms == 0 {
+        return Err(ErrorTrace::new(WorkerError::InvalidConfig(format!(
+            "{field} must be > 0"
+        ))));
+    }
+    i64::try_from(lease_duration_ms).map_err(|_| {
+        ErrorTrace::new(WorkerError::InvalidConfig(format!(
+            "{field} exceeds maximum signed 64-bit integer"
+        )))
+    })
+}
+
+/// Maps a terminal [`Promise`] into `Ok` for `Resolved` or a typed [`WorkerError`] trace.
+fn map_settled_worker_promise(promise: Promise) -> Result<Promise, ErrorTrace<WorkerError>> {
+    match promise.status {
+        PromiseStatus::Resolved => Ok(promise),
+        PromiseStatus::RejectedFailed => {
+            let context = format!(
+                "promise_id={} unique_name={}",
+                promise.id, promise.unique_name
+            );
+            Err(ErrorTrace::new(WorkerError::Failed(Box::new(promise))).attach(context))
+        }
+        PromiseStatus::RejectedCancelled => {
+            let context = format!(
+                "promise_id={} unique_name={}",
+                promise.id, promise.unique_name
+            );
+            Err(ErrorTrace::new(WorkerError::Cancelled(Box::new(promise))).attach(context))
+        }
+        PromiseStatus::RejectedTimeout => {
+            let context = format!(
+                "promise_id={} unique_name={}",
+                promise.id, promise.unique_name
+            );
+            Err(ErrorTrace::new(WorkerError::TimedOut(Box::new(promise))).attach(context))
+        }
+        PromiseStatus::Pending => Err(ErrorTrace::new(WorkerError::Store(
+            PromiseStoreError::Storage(String::from("expected settled promise, got pending")),
+        ))),
+    }
+}
+
+enum WorkerRaceOutcome {
+    Settled(Box<Result<Promise, PromiseStoreError>>),
+    TaskFinished(Result<PromisePayload, PromisePayload>),
+}
+
+/// Runtime-neutral race future that polls `wait_settled` before `task_run` on every poll.
+struct RaceSettledAndTaskRun<'a> {
+    wait_settled: PromiseFuture<'a, Promise>,
+    task_run: TaskRunFuture<'a>,
+}
+
+impl Future for RaceSettledAndTaskRun<'_> {
+    type Output = WorkerRaceOutcome;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        if let Poll::Ready(settled) = self.wait_settled.as_mut().poll(cx) {
+            return Poll::Ready(WorkerRaceOutcome::Settled(Box::new(settled)));
+        }
+        if let Poll::Ready(outcome) = self.task_run.as_mut().poll(cx) {
+            return Poll::Ready(WorkerRaceOutcome::TaskFinished(outcome));
+        }
+        Poll::Pending
     }
 }
 
 struct DurableWorkerInner {
-    // Used by dispatch implementation in Step 2.
-    #[allow(dead_code)]
     transport: Arc<dyn PromiseTransport>,
-    #[allow(dead_code)]
     signer: Arc<dyn ActorSigner>,
-    #[allow(dead_code)]
     ctx: Ctx,
-    #[allow(dead_code)]
     registry: ActionRegistry,
-    #[allow(dead_code)]
     config: WorkerConfig,
+}
+
+/// Executes the full version-locked dispatch lifecycle for `promise_id`.
+async fn dispatch_inner(
+    inner: &DurableWorkerInner,
+    promise_id: PromiseId,
+) -> Result<Promise, ErrorTrace<WorkerError>> {
+    let Some(promise) = inner
+        .transport
+        .get_by_id(promise_id)
+        .await
+        .map_err(map_store_err)?
+    else {
+        return Err(ErrorTrace::new(WorkerError::NotFound(promise_id)));
+    };
+
+    if promise.task.is_none() {
+        return Err(ErrorTrace::new(WorkerError::MissingTask(promise_id)));
+    }
+    if promise.status != PromiseStatus::Pending {
+        return Err(ErrorTrace::new(WorkerError::AlreadyTerminal(Box::new(
+            promise,
+        ))));
+    }
+
+    // Check version lock in the registry before claiming the task.
+    let task = inner
+        .registry
+        .lookup(&promise.action_name, &promise.version)?;
+
+    let lease_duration_ms = validate_lease_duration_ms(
+        inner.config.default_lease_duration_ms,
+        "default_lease_duration_ms",
+    )?;
+    let lock_req = LockTaskRequest {
+        promise_id,
+        lease_duration_ms,
+    };
+    let signed_lock = sign_request(inner.signer.as_ref(), lock_req)?;
+    let locked = inner
+        .transport
+        .lock_task(signed_lock)
+        .await
+        .map_err(map_store_err)?;
+
+    let fence = locked
+        .task
+        .as_ref()
+        .ok_or_else(|| ErrorTrace::new(WorkerError::MissingTask(promise_id)))?
+        .fence;
+
+    let promise_name = PromiseName::parse(&locked.unique_name, inner.transport.name_limits())
+        .map_err(map_store_err)?;
+
+    let task_ctx = TaskContext::new(
+        inner.ctx.fork(),
+        locked.id,
+        promise_name,
+        locked.root_scope,
+        locked.action_name,
+        locked.version,
+        fence,
+        locked.document_version,
+        Arc::clone(&inner.transport),
+        Arc::clone(&inner.signer),
+    );
+
+    let race_outcome = RaceSettledAndTaskRun {
+        wait_settled: inner.transport.wait_settled(promise_id),
+        task_run: task.run(task_ctx, locked.data),
+    }
+    .await;
+
+    match race_outcome {
+        WorkerRaceOutcome::Settled(res) => {
+            let settled = (*res).map_err(map_store_err)?;
+            map_settled_worker_promise(settled)
+        }
+        WorkerRaceOutcome::TaskFinished(task_result) => {
+            let (status, result_payload) = match task_result {
+                Ok(out) => (TaskStatus::Fulfilled, Some(out)),
+                Err(err_out) => (TaskStatus::Failed, Some(err_out)),
+            };
+            let settle_req = SettleTaskRequest {
+                promise_id,
+                fence,
+                version: task.version().to_owned(),
+                status,
+                result: result_payload,
+            };
+            let signed_settle = sign_request(inner.signer.as_ref(), settle_req)?;
+            match inner.transport.settle_task(signed_settle).await {
+                Ok(settled) => map_settled_worker_promise(settled),
+                Err(PromiseStoreError::AlreadySettled(settled)) => {
+                    map_settled_worker_promise(*settled)
+                }
+                Err(PromiseStoreError::DeadlineExpired) => {
+                    match inner.transport.get_by_id(promise_id).await {
+                        Ok(Some(settled)) => map_settled_worker_promise(settled),
+                        _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
+                    }
+                }
+                Err(other) => Err(map_store_err(other)),
+            }
+        }
+    }
 }
 
 /// Runtime-neutral worker that claims, runs, and settles version-locked durable tasks.
@@ -390,13 +658,11 @@ impl DurableWorker {
 
     /// Loads, version-checks, locks, runs, and settles the task for `promise_id`.
     pub fn dispatch_promise(&self, promise_id: PromiseId) -> WorkerFuture<'_, Promise> {
-        let _ = promise_id;
-        Box::pin(async move { todo!("implemented in Step 2") })
+        Box::pin(dispatch_inner(&self.inner, promise_id))
     }
 
     /// Owned variant of [`Self::dispatch_promise`] returning a `'static` future.
     pub fn dispatch_promise_owned(self, promise_id: PromiseId) -> WorkerFuture<'static, Promise> {
-        let _ = promise_id;
-        Box::pin(async move { todo!("implemented in Step 2") })
+        Box::pin(async move { dispatch_inner(&self.inner, promise_id).await })
     }
 }
