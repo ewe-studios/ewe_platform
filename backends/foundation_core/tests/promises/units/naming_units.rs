@@ -1,13 +1,6 @@
-// Tests build simulated clocks, signers, and manual wakers on purpose.
-#![allow(clippy::disallowed_methods)]
-#![cfg(all(feature = "valtron", feature = "test-clock"))]
-
 //! Unit tests, `proptest` naming invariants (`L1`–`L9`, `I1`–`I7`), Resonate-inspired
 //! conformance property oracle (`WF1`–`WF6`, `CS1`–`CS4`, `MT1`–`MT5`), and the
 //! seven edge-case categories for durable promises and tasks.
-
-#[path = "../infra/mod.rs"]
-mod infra;
 
 use crate::infra::fixtures::promise_fixture::PromiseFixture;
 use crate::infra::helpers::promise_signer::TestActorSigner;

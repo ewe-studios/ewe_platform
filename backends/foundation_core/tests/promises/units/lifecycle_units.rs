@@ -1,12 +1,5 @@
-// Tests build simulated clocks and signers on purpose.
-#![allow(clippy::disallowed_methods)]
-#![cfg(all(feature = "valtron", feature = "test-clock"))]
-
 //! Unit tests, property model oracle, and deterministic simulation tests (DST)
 //! for durable promises and tasks.
-
-#[path = "../infra/mod.rs"]
-mod infra;
 
 use crate::infra::fixtures::promise_fixture::PromiseFixture;
 use crate::infra::helpers::promise_signer::TestActorSigner;

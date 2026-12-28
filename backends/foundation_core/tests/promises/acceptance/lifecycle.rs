@@ -1,23 +1,18 @@
-// Tests build simulated clocks and signers on purpose (spec 84, section 6, item 2).
-#![allow(clippy::disallowed_methods)]
-#![cfg(all(feature = "valtron", feature = "test-clock"))]
-
 //! Executable specification for Story 1 Feature 01: Promise and task lifecycle.
 //!
 //! Structure:
 //! - [`PromiseLifecycleProtocol`] defines the typed domain boundary with no business assertions.
 //! - [`MemoryPromiseDriver`] adapts [`MemoryPromiseStore`] via [`PromiseFixture`].
 //! - [`PromiseLifecycleDsl`] owns aliases, role defaults, step ordering, and all assertions.
-//! - [`memory`] runs all 44 feature scenarios against [`MemoryPromiseDriver`].
+//! - [`PromiseLifecycleSpec`] runs all 44 feature scenarios against [`MemoryPromiseDriver`].
 
-#[path = "../infra/mod.rs"]
-mod infra;
-
+use super::valtron;
 use crate::infra::fixtures::promise_fixture::PromiseFixture;
 use crate::infra::helpers::promise_signer::TestActorSigner;
 use core::future::Future;
+use core::ops::{Deref, DerefMut};
 use core::pin::Pin;
-use ewe_specs::{AliasGenerator, CachedAlias};
+use ewe_specs::{scenario, specification, AliasGenerator, AsyncFixture, CachedAlias};
 use foundation_compact::crypto::{ActorPublicKey, ActorSigner};
 use foundation_compact::rng::SysRng;
 use foundation_core::durable::promises::shared::{
@@ -139,6 +134,12 @@ trait PromiseLifecycleProtocol: Send + Sync {
 /// Protocol driver wired to [`MemoryPromiseStore`] via [`PromiseFixture`].
 struct MemoryPromiseDriver {
     fixture: PromiseFixture,
+}
+
+impl Default for MemoryPromiseDriver {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl MemoryPromiseDriver {
@@ -1953,210 +1954,324 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             .expect("child exists");
         assert_eq!(child.status, PromiseStatus::RejectedCancelled);
     }
+
+    async fn when_requester_creates_taskless_promise_with_future_deadline(
+        &mut self,
+        label: &str,
+        data: &[u8],
+    ) {
+        let deadline = self.future_deadline();
+        self.when_requester_creates_taskless_promise(label, data, Some(deadline))
+            .await;
+    }
+
+    async fn when_requester_creates_taskless_promise_at_current_time(
+        &mut self,
+        label: &str,
+        data: &[u8],
+    ) {
+        let now = self.driver.now_ms();
+        self.when_requester_creates_taskless_promise(label, data, Some(now))
+            .await;
+    }
+
+    async fn when_requester_creates_task_with_future_deadline(
+        &mut self,
+        label: &str,
+        version: &str,
+        data: &[u8],
+    ) {
+        let deadline = self.future_deadline();
+        self.when_requester_creates_task(label, version, data, Some(deadline))
+            .await;
+    }
+
+    async fn when_requester_creates_task_at_current_time(
+        &mut self,
+        label: &str,
+        version: &str,
+        data: &[u8],
+    ) {
+        let now = self.driver.now_ms();
+        self.when_requester_creates_task(label, version, data, Some(now))
+            .await;
+    }
+
+    async fn when_worker_attempts_settle_task_with_saved_fence(
+        &mut self,
+        label: &str,
+        worker: ActorRole,
+        status: TaskStatus,
+        result: Option<Vec<u8>>,
+    ) {
+        let fence = self.saved_fence.expect("saved fence must exist");
+        self.when_worker_attempts_settle_task(label, worker, fence, status, result)
+            .await;
+    }
+
+    async fn when_worker_creates_pending_child_with_saved_fence(
+        &mut self,
+        parent_label: &str,
+        child_label: &str,
+        worker: ActorRole,
+        detached: bool,
+    ) {
+        let fence = self.saved_fence.expect("saved fence must exist");
+        self.when_worker_creates_pending_child(parent_label, child_label, worker, fence, detached)
+            .await;
+    }
+
+    async fn when_caller_settles_taskless_promise_with_stored_version(
+        &mut self,
+        label: &str,
+        status: PromiseStatus,
+        result: Option<Vec<u8>>,
+    ) {
+        let version = self.stored(label).version.clone();
+        self.when_caller_settles_taskless_promise(label, &version, status, result)
+            .await;
+    }
+
+    async fn when_actor_cancels_promise_with_saved_fence(&mut self, label: &str, actor: ActorRole) {
+        let fence = self.saved_fence.expect("saved fence must exist");
+        self.when_actor_cancels_promise(label, actor, Some(fence))
+            .await;
+    }
 }
 
-/// All 44 executable scenarios running against [`MemoryPromiseStore`].
-mod memory {
-    use super::{
-        ActorRole, MemoryPromiseDriver, PromiseLifecycleDsl, PromiseLifecycleProtocol,
-        PromiseStatus, PromiseStoreError, TaskStatus, DEFAULT_VERSION,
-    };
-    use foundation_core::valtron::valtron_test;
+/// Async fixture owning one lifecycle protocol driver instance.
+struct LifecycleFixture<D> {
+    driver: D,
+}
 
-    #[valtron_test]
-    async fn creating_a_new_taskless_promise_with_a_future_deadline_succeeds() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_the_durable_store_is_ready();
-        let deadline = dsl.future_deadline();
-        dsl.when_requester_creates_taskless_promise("order", b"hello", Some(deadline))
-            .await;
-        dsl.then_taskless_promise_is_created_pending("order", b"hello");
+impl<D: Default + PromiseLifecycleProtocol> AsyncFixture for LifecycleFixture<D> {
+    type ProtocolDriver = D;
+
+    fn setup() -> impl Future<Output = Self> {
+        core::future::ready(Self {
+            driver: D::default(),
+        })
     }
 
-    #[valtron_test]
-    async fn creating_a_new_task_with_a_future_deadline_creates_both_promise_and_task_atomically() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_the_durable_store_is_ready();
-        let deadline = dsl.future_deadline();
-        dsl.when_requester_creates_task("job", DEFAULT_VERSION, b"input", Some(deadline))
-            .await;
-        dsl.then_promise_and_linked_task_are_created_atomically("job", DEFAULT_VERSION);
+    fn protocol_driver(&mut self) -> &mut D {
+        &mut self.driver
     }
 
-    #[valtron_test]
-    async fn creating_a_promise_or_task_with_an_existing_unique_name_and_matching_parameters_is_idempotent(
+    fn shutdown(self) -> impl Future<Output = ()> {
+        core::future::ready(())
+    }
+}
+
+/// Executable specification for Story 1 Feature 01: Promise and task lifecycle.
+struct PromiseLifecycleSpec<'a, D: PromiseLifecycleProtocol> {
+    dsl: PromiseLifecycleDsl<'a, D>,
+}
+
+impl<'a, D: PromiseLifecycleProtocol> Deref for PromiseLifecycleSpec<'a, D> {
+    type Target = PromiseLifecycleDsl<'a, D>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.dsl
+    }
+}
+
+impl<D: PromiseLifecycleProtocol> DerefMut for PromiseLifecycleSpec<'_, D> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.dsl
+    }
+}
+
+#[specification(tests = lifecycle_cases, async_fixture)]
+impl<'a, D> PromiseLifecycleSpec<'a, D>
+where
+    D: PromiseLifecycleProtocol,
+{
+    pub(crate) fn new(fixture: &'a mut LifecycleFixture<D>) -> Self {
+        Self {
+            dsl: PromiseLifecycleDsl::new(&mut fixture.driver),
+        }
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_a_new_taskless_promise_with_a_future_deadline_succeeds(&mut self) {
+        self.given_the_durable_store_is_ready();
+        self.when_requester_creates_taskless_promise_with_future_deadline("order", b"hello")
+            .await;
+        self.then_taskless_promise_is_created_pending("order", b"hello");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_a_new_task_with_a_future_deadline_creates_both_promise_and_task_atomically(
+        &mut self,
     ) {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_taskless_promise("dup").await;
-        dsl.when_another_caller_replays_matching_promise("dup")
+        self.given_the_durable_store_is_ready();
+        self.when_requester_creates_task_with_future_deadline("job", DEFAULT_VERSION, b"input")
             .await;
-        dsl.then_returned_promise_matches_existing_unchanged("dup");
+        self.then_promise_and_linked_task_are_created_atomically("job", DEFAULT_VERSION);
     }
 
-    #[valtron_test]
-    async fn creating_a_promise_or_task_with_an_existing_unique_name_and_different_parameters_fails(
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_a_promise_or_task_with_an_existing_unique_name_and_matching_parameters_is_idempotent(
+        &mut self,
     ) {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_taskless_promise("conflict").await;
-        dsl.when_another_caller_creates_conflicting_variants("conflict")
+        self.given_a_pending_taskless_promise("dup").await;
+        self.when_another_caller_replays_matching_promise("dup")
             .await;
-        dsl.then_all_conflicts_fail_and_existing_is_unchanged("conflict")
-            .await;
+        self.then_returned_promise_matches_existing_unchanged("dup");
     }
 
-    #[valtron_test]
-    async fn creating_a_promise_or_task_with_an_existing_settled_unique_name_and_matching_parameters_returns_the_settled_record(
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_a_promise_or_task_with_an_existing_unique_name_and_different_parameters_fails(
+        &mut self,
     ) {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_resolved_taskless_promise("settled", b"ok")
+        self.given_a_pending_taskless_promise("conflict").await;
+        self.when_another_caller_creates_conflicting_variants("conflict")
             .await;
-        dsl.when_another_caller_replays_matching_promise("settled")
-            .await;
-        dsl.then_returned_promise_matches_existing_unchanged("settled");
-    }
-
-    #[valtron_test]
-    async fn creating_a_taskless_promise_with_a_past_deadline_resolves_immediately() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_the_durable_store_is_ready();
-        let now = dsl.driver.now_ms();
-        dsl.when_requester_creates_taskless_promise("past_promise", b"data", Some(now))
-            .await;
-        dsl.then_promise_is_born_resolved_with_null_result();
-    }
-
-    #[valtron_test]
-    async fn creating_a_task_with_a_past_deadline_fails() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_the_durable_store_is_ready();
-        let now = dsl.driver.now_ms();
-        dsl.when_requester_creates_task("past_task", DEFAULT_VERSION, b"data", Some(now))
-            .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::PastDeadline);
-        dsl.then_no_promise_is_stored_for("past_task").await;
-    }
-
-    #[valtron_test]
-    async fn worker_locks_a_pending_task_and_renews_its_lease() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_task("lockable").await;
-        dsl.when_worker_locks_and_renews_task("lockable", ActorRole::WorkerA)
-            .await;
-        dsl.then_task_is_locked_and_renewed_capped_at_deadline(ActorRole::WorkerA);
-    }
-
-    #[valtron_test]
-    async fn locking_or_renewing_a_task_with_a_zero_lease_duration_fails_unchanged() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_task("zero_lease").await;
-        dsl.when_worker_attempts_zero_and_negative_lease("zero_lease")
-            .await;
-        dsl.then_all_zero_and_negative_leases_fail_unchanged("zero_lease")
+        self.then_all_conflicts_fail_and_existing_is_unchanged("conflict")
             .await;
     }
 
-    #[valtron_test]
-    async fn owning_worker_explicitly_releases_a_locked_task_back_to_unlocked() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("releasable", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_a_promise_or_task_with_an_existing_settled_unique_name_and_matching_parameters_returns_the_settled_record(
+        &mut self,
+    ) {
+        self.given_a_resolved_taskless_promise("settled", b"ok")
             .await;
-        dsl.when_worker_releases_lock("releasable", ActorRole::WorkerA)
+        self.when_another_caller_replays_matching_promise("settled")
             .await;
-        dsl.then_task_is_unlocked_with_incremented_fence();
+        self.then_returned_promise_matches_existing_unchanged("settled");
     }
 
-    #[valtron_test]
-    async fn concurrent_lock_attempts_allow_only_one_worker_to_win() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_task("contested").await;
-        dsl.when_workers_lock_concurrently("contested").await;
-        dsl.then_exactly_one_concurrent_worker_wins();
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_a_taskless_promise_with_a_past_deadline_resolves_immediately(&mut self) {
+        self.given_the_durable_store_is_ready();
+        self.when_requester_creates_taskless_promise_at_current_time("past_promise", b"data")
+            .await;
+        self.then_promise_is_born_resolved_with_null_result();
     }
 
-    #[valtron_test]
-    async fn worker_locks_an_unlocked_task_after_a_previous_lease_expired() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_an_unlocked_task_after_lease_expiry("reclaimable")
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_a_task_with_a_past_deadline_fails(&mut self) {
+        self.given_the_durable_store_is_ready();
+        self.when_requester_creates_task_at_current_time("past_task", DEFAULT_VERSION, b"data")
             .await;
-        dsl.when_worker_locks_task("reclaimable", ActorRole::WorkerB)
-            .await;
-        dsl.then_task_is_locked_by_with_incremented_fence(ActorRole::WorkerB);
+        self.then_last_operation_failed_with(&PromiseStoreError::PastDeadline);
+        self.then_no_promise_is_stored_for("past_task").await;
     }
 
-    #[valtron_test]
-    async fn worker_cannot_lock_a_blocked_task() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn worker_locks_a_pending_task_and_renews_its_lease(&mut self) {
+        self.given_a_pending_task("lockable").await;
+        self.when_worker_locks_and_renews_task("lockable", ActorRole::WorkerA)
             .await;
-        dsl.when_worker_locks_task("parent", ActorRole::WorkerB)
-            .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::BlockedByPendingChildren);
-        dsl.then_task_remains_in_status("parent", TaskStatus::Blocked)
-            .await;
+        self.then_task_is_locked_and_renewed_capped_at_deadline(ActorRole::WorkerA);
     }
 
-    #[valtron_test]
-    async fn server_unlocks_a_locked_task_and_increments_fence_when_lock_expires_at_passes() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("expiring_lock", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn locking_or_renewing_a_task_with_a_zero_lease_duration_fails_unchanged(&mut self) {
+        self.given_a_pending_task("zero_lease").await;
+        self.when_worker_attempts_zero_and_negative_lease("zero_lease")
             .await;
-        dsl.when_lease_expires_before_deadline("expiring_lock")
-            .await;
-        dsl.then_task_is_unlocked_with_incremented_fence();
-    }
-
-    #[valtron_test]
-    async fn stale_worker_renew_fails_immediately_once_lock_expires_at_passes() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("stale_renew", ActorRole::WorkerA)
-            .await;
-        dsl.when_stale_worker_attempts_renew_after_lease_expiry("stale_renew")
-            .await;
-        dsl.then_stale_renew_failed_and_task_is_unlocked("stale_renew")
+        self.then_all_zero_and_negative_leases_fail_unchanged("zero_lease")
             .await;
     }
 
-    #[valtron_test]
-    async fn stale_worker_settle_fails_after_another_worker_locks_the_task() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_worker_b_took_over_after_worker_a_lost_lease("takeover")
+    #[scenario]
+    #[valtron::test]
+    pub async fn owning_worker_explicitly_releases_a_locked_task_back_to_unlocked(&mut self) {
+        self.given_a_locked_task("releasable", ActorRole::WorkerA)
             .await;
-        let old_fence = dsl.saved_fence.expect("old fence");
-        dsl.when_worker_attempts_settle_task(
+        self.when_worker_releases_lock("releasable", ActorRole::WorkerA)
+            .await;
+        self.then_task_is_unlocked_with_incremented_fence();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn concurrent_lock_attempts_allow_only_one_worker_to_win(&mut self) {
+        self.given_a_pending_task("contested").await;
+        self.when_workers_lock_concurrently("contested").await;
+        self.then_exactly_one_concurrent_worker_wins();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn worker_locks_an_unlocked_task_after_a_previous_lease_expired(&mut self) {
+        self.given_an_unlocked_task_after_lease_expiry("reclaimable")
+            .await;
+        self.when_worker_locks_task("reclaimable", ActorRole::WorkerB)
+            .await;
+        self.then_task_is_locked_by_with_incremented_fence(ActorRole::WorkerB);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn worker_cannot_lock_a_blocked_task(&mut self) {
+        self.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
+            .await;
+        self.when_worker_locks_task("parent", ActorRole::WorkerB)
+            .await;
+        self.then_last_operation_failed_with(&PromiseStoreError::BlockedByPendingChildren);
+        self.then_task_remains_in_status("parent", TaskStatus::Blocked)
+            .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn server_unlocks_a_locked_task_and_increments_fence_when_lock_expires_at_passes(
+        &mut self,
+    ) {
+        self.given_a_locked_task("expiring_lock", ActorRole::WorkerA)
+            .await;
+        self.when_lease_expires_before_deadline("expiring_lock")
+            .await;
+        self.then_task_is_unlocked_with_incremented_fence();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn stale_worker_renew_fails_immediately_once_lock_expires_at_passes(&mut self) {
+        self.given_a_locked_task("stale_renew", ActorRole::WorkerA)
+            .await;
+        self.when_stale_worker_attempts_renew_after_lease_expiry("stale_renew")
+            .await;
+        self.then_stale_renew_failed_and_task_is_unlocked("stale_renew")
+            .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn stale_worker_settle_fails_after_another_worker_locks_the_task(&mut self) {
+        self.given_worker_b_took_over_after_worker_a_lost_lease("takeover")
+            .await;
+        self.when_worker_attempts_settle_task_with_saved_fence(
             "takeover",
             ActorRole::WorkerA,
-            old_fence,
             TaskStatus::Fulfilled,
             Some(b"stale".to_vec()),
         )
         .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::NotOwner);
-        dsl.then_worker_b_retains_ownership_and_promise_stays_pending("takeover")
+        self.then_last_operation_failed_with(&PromiseStoreError::NotOwner);
+        self.then_worker_b_retains_ownership_and_promise_stays_pending("takeover")
             .await;
     }
 
-    #[valtron_test]
-    async fn worker_cannot_settle_a_pending_or_unlocked_task_without_locking_it_first() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_task("unlocked_settle").await;
-        dsl.when_worker_attempts_settle_task(
+    #[scenario]
+    #[valtron::test]
+    pub async fn worker_cannot_settle_a_pending_or_unlocked_task_without_locking_it_first(
+        &mut self,
+    ) {
+        self.given_a_pending_task("unlocked_settle").await;
+        self.when_worker_attempts_settle_task(
             "unlocked_settle",
             ActorRole::WorkerA,
             0,
@@ -2164,44 +2279,53 @@ mod memory {
             Some(b"nope".to_vec()),
         )
         .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::NotLocked);
+        self.then_last_operation_failed_with(&PromiseStoreError::NotLocked);
     }
 
-    #[valtron_test]
-    async fn another_worker_cannot_spoof_a_locked_task_using_the_current_fence() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("spoof_target", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn another_worker_cannot_spoof_a_locked_task_using_the_current_fence(&mut self) {
+        self.given_a_locked_task("spoof_target", ActorRole::WorkerA)
             .await;
-        dsl.when_other_worker_spoofs_locked_task("spoof_target")
+        self.when_other_worker_spoofs_locked_task("spoof_target")
             .await;
-        dsl.then_all_spoofed_operations_fail_with_not_owner();
+        self.then_all_spoofed_operations_fail_with_not_owner();
     }
 
-    #[valtron_test]
-    async fn forged_or_invalidly_signed_request_claiming_another_actors_public_key_fails() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("forged_target", ActorRole::WorkerA)
-            .await;
-        dsl.when_forged_request_claims_worker_a("forged_target")
-            .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::InvalidSignature);
-        dsl.then_promise_state_is_unchanged("forged_target").await;
-    }
-
-    #[valtron_test]
-    async fn creating_one_or_more_pending_children_marks_the_parent_blocked_while_keeping_the_owning_workers_lock(
+    #[scenario]
+    #[valtron::test]
+    pub async fn forged_or_invalidly_signed_request_claiming_another_actors_public_key_fails(
+        &mut self,
     ) {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("parent", ActorRole::WorkerA).await;
-        let fence = dsl.saved_fence.expect("fence");
-        dsl.when_worker_creates_pending_child("parent", "child1", ActorRole::WorkerA, fence, false)
+        self.given_a_locked_task("forged_target", ActorRole::WorkerA)
             .await;
-        dsl.when_worker_creates_pending_child("parent", "child2", ActorRole::WorkerA, fence, false)
+        self.when_forged_request_claims_worker_a("forged_target")
             .await;
-        dsl.then_parent_is_blocked_preserving_worker_lock(
+        self.then_last_operation_failed_with(&PromiseStoreError::InvalidSignature);
+        self.then_promise_state_is_unchanged("forged_target").await;
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_one_or_more_pending_children_marks_the_parent_blocked_while_keeping_the_owning_workers_lock(
+        &mut self,
+    ) {
+        self.given_a_locked_task("parent", ActorRole::WorkerA).await;
+        self.when_worker_creates_pending_child_with_saved_fence(
+            "parent",
+            "child1",
+            ActorRole::WorkerA,
+            false,
+        )
+        .await;
+        self.when_worker_creates_pending_child_with_saved_fence(
+            "parent",
+            "child2",
+            ActorRole::WorkerA,
+            false,
+        )
+        .await;
+        self.then_parent_is_blocked_preserving_worker_lock(
             "parent",
             &["child1", "child2"],
             ActorRole::WorkerA,
@@ -2209,391 +2333,356 @@ mod memory {
         .await;
     }
 
-    #[valtron_test]
-    async fn blocked_parent_cannot_settle_while_any_child_remains_pending() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn blocked_parent_cannot_settle_while_any_child_remains_pending(&mut self) {
+        self.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
             .await;
-        let fence = dsl.saved_fence.expect("fence");
-        dsl.when_worker_attempts_settle_task(
+        self.when_worker_attempts_settle_task_with_saved_fence(
             "parent",
             ActorRole::WorkerA,
-            fence,
             TaskStatus::Fulfilled,
             Some(b"early".to_vec()),
         )
         .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::BlockedByPendingChildren);
+        self.then_last_operation_failed_with(&PromiseStoreError::BlockedByPendingChildren);
     }
 
-    #[valtron_test]
-    async fn lease_expiry_while_blocked_clears_worker_ownership_and_keeps_the_parent_blocked() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn lease_expiry_while_blocked_clears_worker_ownership_and_keeps_the_parent_blocked(
+        &mut self,
+    ) {
+        self.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
             .await;
-        dsl.when_lease_expires_before_deadline("parent").await;
-        dsl.then_blocked_parent_cleared_lock_and_rejects_new_lock("parent")
+        self.when_lease_expires_before_deadline("parent").await;
+        self.then_blocked_parent_cleared_lock_and_rejects_new_lock("parent")
             .await;
     }
 
-    #[valtron_test]
-    async fn settling_the_last_pending_child_returns_a_live_locked_parent_to_locked() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_blocked_parent_with_pending_child("parent", "child1", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn settling_the_last_pending_child_returns_a_live_locked_parent_to_locked(&mut self) {
+        self.given_a_blocked_parent_with_pending_child("parent", "child1", ActorRole::WorkerA)
             .await;
-        let child_version = dsl.stored("child1").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "child1",
-            &child_version,
             PromiseStatus::Resolved,
             Some(b"ok".to_vec()),
         )
         .await;
-        dsl.then_parent_returned_to_locked_with_intact_lock("parent", ActorRole::WorkerA)
+        self.then_parent_returned_to_locked_with_intact_lock("parent", ActorRole::WorkerA)
             .await;
     }
 
-    #[valtron_test]
-    async fn settling_the_last_pending_child_moves_an_unlocked_blocked_parent_to_pending() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_blocked_parent_with_null_lock_and_pending_child("parent", "child1")
+    #[scenario]
+    #[valtron::test]
+    pub async fn settling_the_last_pending_child_moves_an_unlocked_blocked_parent_to_pending(
+        &mut self,
+    ) {
+        self.given_a_blocked_parent_with_null_lock_and_pending_child("parent", "child1")
             .await;
-        let child_version = dsl.stored("child1").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "child1",
-            &child_version,
             PromiseStatus::Resolved,
             Some(b"ok".to_vec()),
         )
         .await;
-        dsl.then_parent_moved_to_pending_with_incremented_fence("parent")
+        self.then_parent_moved_to_pending_with_incremented_fence("parent")
             .await;
     }
 
-    #[valtron_test]
-    async fn settling_one_of_two_pending_children_keeps_the_parent_blocked_until_both_settle() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_blocked_parent_with_two_pending_children(
+    #[scenario]
+    #[valtron::test]
+    pub async fn settling_one_of_two_pending_children_keeps_the_parent_blocked_until_both_settle(
+        &mut self,
+    ) {
+        self.given_a_blocked_parent_with_two_pending_children(
             "parent",
             "child1",
             "child2",
             ActorRole::WorkerA,
         )
         .await;
-        let v1 = dsl.stored("child1").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "child1",
-            &v1,
             PromiseStatus::Resolved,
             Some(b"1".to_vec()),
         )
         .await;
-        dsl.then_task_remains_in_status("parent", TaskStatus::Blocked)
+        self.then_task_remains_in_status("parent", TaskStatus::Blocked)
             .await;
-        let v2 = dsl.stored("child2").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "child2",
-            &v2,
             PromiseStatus::Resolved,
             Some(b"2".to_vec()),
         )
         .await;
-        dsl.then_parent_returned_to_locked_with_intact_lock("parent", ActorRole::WorkerA)
+        self.then_parent_returned_to_locked_with_intact_lock("parent", ActorRole::WorkerA)
             .await;
     }
 
-    #[valtron_test]
-    async fn creating_an_already_settled_child_does_not_block_the_parent() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("parent", ActorRole::WorkerA).await;
-        dsl.when_worker_creates_past_deadline_child("parent", "instant_child")
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_an_already_settled_child_does_not_block_the_parent(&mut self) {
+        self.given_a_locked_task("parent", ActorRole::WorkerA).await;
+        self.when_worker_creates_past_deadline_child("parent", "instant_child")
             .await;
-        dsl.then_promise_is_born_resolved_with_null_result();
-        dsl.then_task_remains_in_status("parent", TaskStatus::Locked)
+        self.then_promise_is_born_resolved_with_null_result();
+        self.then_task_remains_in_status("parent", TaskStatus::Locked)
             .await;
     }
 
-    #[valtron_test]
-    async fn creating_a_detached_child_does_not_block_the_parent() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("parent", ActorRole::WorkerA).await;
-        let fence = dsl.saved_fence.expect("fence");
-        dsl.when_worker_creates_pending_child(
+    #[scenario]
+    #[valtron::test]
+    pub async fn creating_a_detached_child_does_not_block_the_parent(&mut self) {
+        self.given_a_locked_task("parent", ActorRole::WorkerA).await;
+        self.when_worker_creates_pending_child_with_saved_fence(
             "parent",
             "detached_child",
             ActorRole::WorkerA,
-            fence,
             true,
         )
         .await;
-        dsl.then_detached_child_is_pending_and_parent_can_settle("parent", "detached_child")
+        self.then_detached_child_is_pending_and_parent_can_settle("parent", "detached_child")
             .await;
     }
 
-    #[valtron_test]
-    async fn stale_worker_cannot_create_a_child_under_a_parent_task() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_worker_b_took_over_after_worker_a_lost_lease("parent")
+    #[scenario]
+    #[valtron::test]
+    pub async fn stale_worker_cannot_create_a_child_under_a_parent_task(&mut self) {
+        self.given_worker_b_took_over_after_worker_a_lost_lease("parent")
             .await;
-        let old_fence = dsl.saved_fence.expect("old fence");
-        dsl.when_worker_creates_pending_child(
+        self.when_worker_creates_pending_child_with_saved_fence(
             "parent",
             "stale_child",
             ActorRole::WorkerA,
-            old_fence,
             false,
         )
         .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::NotOwner);
-        dsl.then_no_promise_is_stored_for("stale_child").await;
+        self.then_last_operation_failed_with(&PromiseStoreError::NotOwner);
+        self.then_no_promise_is_stored_for("stale_child").await;
     }
 
-    #[valtron_test]
-    async fn parent_task_cannot_create_a_child_under_a_different_root_or_create_a_parent_cycle() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("parent", ActorRole::WorkerA).await;
-        dsl.when_worker_attempts_invalid_lineage_children("parent")
+    #[scenario]
+    #[valtron::test]
+    pub async fn parent_task_cannot_create_a_child_under_a_different_root_or_create_a_parent_cycle(
+        &mut self,
+    ) {
+        self.given_a_locked_task("parent", ActorRole::WorkerA).await;
+        self.when_worker_attempts_invalid_lineage_children("parent")
             .await;
-        dsl.then_all_lineage_errors_fail_with_invalid_lineage();
+        self.then_all_lineage_errors_fail_with_invalid_lineage();
     }
 
-    #[valtron_test]
-    async fn caller_settles_a_taskless_promise_into_resolved_with_matching_version() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_taskless_promise("resolve_me").await;
-        let version = dsl.stored("resolve_me").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+    #[scenario]
+    #[valtron::test]
+    pub async fn caller_settles_a_taskless_promise_into_resolved_with_matching_version(&mut self) {
+        self.given_a_pending_taskless_promise("resolve_me").await;
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "resolve_me",
-            &version,
             PromiseStatus::Resolved,
             Some(b"success".to_vec()),
         )
         .await;
-        dsl.then_promise_settled_with(PromiseStatus::Resolved, b"success");
+        self.then_promise_settled_with(PromiseStatus::Resolved, b"success");
     }
 
-    #[valtron_test]
-    async fn caller_settles_a_taskless_promise_into_rejected_failed_with_failure_details() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_taskless_promise("fail_me").await;
-        let version = dsl.stored("fail_me").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+    #[scenario]
+    #[valtron::test]
+    pub async fn caller_settles_a_taskless_promise_into_rejected_failed_with_failure_details(
+        &mut self,
+    ) {
+        self.given_a_pending_taskless_promise("fail_me").await;
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "fail_me",
-            &version,
             PromiseStatus::RejectedFailed,
             Some(b"boom".to_vec()),
         )
         .await;
-        dsl.then_promise_settled_with(PromiseStatus::RejectedFailed, b"boom");
+        self.then_promise_settled_with(PromiseStatus::RejectedFailed, b"boom");
     }
 
-    #[valtron_test]
-    async fn taskless_promise_rejects_settlement_with_a_mismatched_version() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_taskless_promise("versioned").await;
-        dsl.when_caller_settles_taskless_promise(
+    #[scenario]
+    #[valtron::test]
+    pub async fn taskless_promise_rejects_settlement_with_a_mismatched_version(&mut self) {
+        self.given_a_pending_taskless_promise("versioned").await;
+        self.when_caller_settles_taskless_promise(
             "versioned",
             "0.0.2",
             PromiseStatus::Resolved,
             Some(b"bad".to_vec()),
         )
         .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::VersionMismatch);
-        dsl.then_promise_state_is_unchanged("versioned").await;
+        self.then_last_operation_failed_with(&PromiseStoreError::VersionMismatch);
+        self.then_promise_state_is_unchanged("versioned").await;
     }
 
-    #[valtron_test]
-    async fn task_backed_promise_rejects_direct_taskless_settlement() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_task("task_backed").await;
-        let version = dsl.stored("task_backed").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+    #[scenario]
+    #[valtron::test]
+    pub async fn task_backed_promise_rejects_direct_taskless_settlement(&mut self) {
+        self.given_a_pending_task("task_backed").await;
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "task_backed",
-            &version,
             PromiseStatus::Resolved,
             Some(b"bypass".to_vec()),
         )
         .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::DirectTasklessSettleForbidden);
-        dsl.then_promise_state_is_unchanged("task_backed").await;
+        self.then_last_operation_failed_with(&PromiseStoreError::DirectTasklessSettleForbidden);
+        self.then_promise_state_is_unchanged("task_backed").await;
     }
 
-    #[valtron_test]
-    async fn owning_worker_fulfills_a_locked_task() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("fulfill_task", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn owning_worker_fulfills_a_locked_task(&mut self) {
+        self.given_a_locked_task("fulfill_task", ActorRole::WorkerA)
             .await;
-        let fence = dsl.saved_fence.expect("fence");
-        dsl.when_worker_attempts_settle_task(
+        self.when_worker_attempts_settle_task_with_saved_fence(
             "fulfill_task",
             ActorRole::WorkerA,
-            fence,
             TaskStatus::Fulfilled,
             Some(b"answer".to_vec()),
         )
         .await;
-        dsl.then_task_and_promise_settled_atomically(
+        self.then_task_and_promise_settled_atomically(
             TaskStatus::Fulfilled,
             PromiseStatus::Resolved,
             b"answer",
         );
     }
 
-    #[valtron_test]
-    async fn owning_worker_fails_a_locked_task() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("fail_task", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn owning_worker_fails_a_locked_task(&mut self) {
+        self.given_a_locked_task("fail_task", ActorRole::WorkerA)
             .await;
-        let fence = dsl.saved_fence.expect("fence");
-        dsl.when_worker_attempts_settle_task(
+        self.when_worker_attempts_settle_task_with_saved_fence(
             "fail_task",
             ActorRole::WorkerA,
-            fence,
             TaskStatus::Failed,
             Some(b"err-detail".to_vec()),
         )
         .await;
-        dsl.then_task_and_promise_settled_atomically(
+        self.then_task_and_promise_settled_atomically(
             TaskStatus::Failed,
             PromiseStatus::RejectedFailed,
             b"err-detail",
         );
     }
 
-    #[valtron_test]
-    async fn settling_an_already_settled_promise_returns_already_settled_without_modifying_state() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_resolved_taskless_promise("final", b"original")
+    #[scenario]
+    #[valtron::test]
+    pub async fn settling_an_already_settled_promise_returns_already_settled_without_modifying_state(
+        &mut self,
+    ) {
+        self.given_a_resolved_taskless_promise("final", b"original")
             .await;
-        let version = dsl.stored("final").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "final",
-            &version,
             PromiseStatus::RejectedFailed,
             Some(b"second".to_vec()),
         )
         .await;
-        dsl.then_already_settled_is_returned_and_record_stays_readable("final")
+        self.then_already_settled_is_returned_and_record_stays_readable("final")
             .await;
     }
 
-    #[valtron_test]
-    async fn client_cannot_directly_set_rejected_timeout() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_taskless_promise("no_client_timeout")
+    #[scenario]
+    #[valtron::test]
+    pub async fn client_cannot_directly_set_rejected_timeout(&mut self) {
+        self.given_a_pending_taskless_promise("no_client_timeout")
             .await;
-        let version = dsl.stored("no_client_timeout").version.clone();
-        dsl.when_caller_settles_taskless_promise(
+        self.when_caller_settles_taskless_promise_with_stored_version(
             "no_client_timeout",
-            &version,
             PromiseStatus::RejectedTimeout,
             None,
         )
         .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::InvalidSettlementStatus);
-        dsl.then_promise_state_is_unchanged("no_client_timeout")
+        self.then_last_operation_failed_with(&PromiseStoreError::InvalidSettlementStatus);
+        self.then_promise_state_is_unchanged("no_client_timeout")
             .await;
     }
 
-    #[valtron_test]
-    async fn overdue_promise_times_out_and_rejects_any_late_mutation() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("overdue", ActorRole::WorkerA).await;
-        dsl.when_deadline_passes_and_late_mutations_run("overdue")
+    #[scenario]
+    #[valtron::test]
+    pub async fn overdue_promise_times_out_and_rejects_any_late_mutation(&mut self) {
+        self.given_a_locked_task("overdue", ActorRole::WorkerA)
             .await;
-        dsl.then_overdue_promise_timed_out_and_late_mutations_failed("overdue")
+        self.when_deadline_passes_and_late_mutations_run("overdue")
             .await;
-    }
-
-    #[valtron_test]
-    async fn pending_unlocked_or_blocked_overdue_task_expires_when_deadline_passes() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_pending_task("overdue_pending").await;
-        dsl.when_server_expires_deadline("overdue_pending").await;
-        dsl.then_task_expired_and_promise_timed_out();
-    }
-
-    #[valtron_test]
-    async fn requester_cancels_a_parent_promise_and_cascades_downward_to_pending_descendants_only()
-    {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_parent_with_pending_and_resolved_children("parent", "child1", "child2")
-            .await;
-        dsl.when_actor_cancels_promise("parent", ActorRole::Requester, None)
-            .await;
-        dsl.then_cancel_cascaded_to_pending_only("parent", "child1", "child2")
+        self.then_overdue_promise_timed_out_and_late_mutations_failed("overdue")
             .await;
     }
 
-    #[valtron_test]
-    async fn cancelling_a_child_leaves_its_parent_and_siblings_intact_and_helps_unblock_the_parent()
-    {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_parent_with_pending_and_resolved_children("parent", "child1", "child2")
+    #[scenario]
+    #[valtron::test]
+    pub async fn pending_unlocked_or_blocked_overdue_task_expires_when_deadline_passes(&mut self) {
+        self.given_a_pending_task("overdue_pending").await;
+        self.when_server_expires_deadline("overdue_pending").await;
+        self.then_task_expired_and_promise_timed_out();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn requester_cancels_a_parent_promise_and_cascades_downward_to_pending_descendants_only(
+        &mut self,
+    ) {
+        self.given_a_parent_with_pending_and_resolved_children("parent", "child1", "child2")
             .await;
-        dsl.when_actor_cancels_promise("child1", ActorRole::Requester, None)
+        self.when_actor_cancels_promise("parent", ActorRole::Requester, None)
             .await;
-        dsl.then_child_cancelled_and_parent_unblocked_with_sibling_intact(
+        self.then_cancel_cascaded_to_pending_only("parent", "child1", "child2")
+            .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn cancelling_a_child_leaves_its_parent_and_siblings_intact_and_helps_unblock_the_parent(
+        &mut self,
+    ) {
+        self.given_a_parent_with_pending_and_resolved_children("parent", "child1", "child2")
+            .await;
+        self.when_actor_cancels_promise("child1", ActorRole::Requester, None)
+            .await;
+        self.then_child_cancelled_and_parent_unblocked_with_sibling_intact(
             "parent", "child1", "child2",
         )
         .await;
     }
 
-    #[valtron_test]
-    async fn owning_worker_cancels_its_own_locked_or_blocked_task() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn owning_worker_cancels_its_own_locked_or_blocked_task(&mut self) {
+        self.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
             .await;
-        let fence = dsl.saved_fence.expect("fence");
-        dsl.when_actor_cancels_promise("parent", ActorRole::WorkerA, Some(fence))
+        self.when_actor_cancels_promise_with_saved_fence("parent", ActorRole::WorkerA)
             .await;
-        dsl.then_worker_cancelled_task_and_descendants("parent", "child")
+        self.then_worker_cancelled_task_and_descendants("parent", "child")
             .await;
     }
 
-    #[valtron_test]
-    async fn unauthorized_caller_cannot_cancel_another_requesters_promise() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_locked_task("protected", ActorRole::WorkerA)
+    #[scenario]
+    #[valtron::test]
+    pub async fn unauthorized_caller_cannot_cancel_another_requesters_promise(&mut self) {
+        self.given_a_locked_task("protected", ActorRole::WorkerA)
             .await;
-        dsl.when_actor_cancels_promise("protected", ActorRole::UnrelatedCaller, None)
+        self.when_actor_cancels_promise("protected", ActorRole::UnrelatedCaller, None)
             .await;
-        dsl.then_last_operation_failed_with(&PromiseStoreError::UnauthorizedCancel);
-        dsl.then_promise_state_is_unchanged("protected").await;
+        self.then_last_operation_failed_with(&PromiseStoreError::UnauthorizedCancel);
+        self.then_promise_state_is_unchanged("protected").await;
     }
 
-    #[valtron_test]
-    async fn cancelling_an_already_settled_promise_returns_already_settled() {
-        let mut driver = MemoryPromiseDriver::new();
-        let mut dsl = PromiseLifecycleDsl::new(&mut driver);
-        dsl.given_a_resolved_taskless_promise("settled_cancel", b"done")
+    #[scenario]
+    #[valtron::test]
+    pub async fn cancelling_an_already_settled_promise_returns_already_settled(&mut self) {
+        self.given_a_resolved_taskless_promise("settled_cancel", b"done")
             .await;
-        dsl.when_actor_cancels_promise("settled_cancel", ActorRole::Requester, None)
+        self.when_actor_cancels_promise("settled_cancel", ActorRole::Requester, None)
             .await;
-        dsl.then_already_settled_is_returned_and_record_stays_readable("settled_cancel")
+        self.then_already_settled_is_returned_and_record_stays_readable("settled_cancel")
             .await;
     }
 }
+
+type MemoryLifecycleFixture = LifecycleFixture<MemoryPromiseDriver>;
+lifecycle_cases!(memory, MemoryLifecycleFixture);
