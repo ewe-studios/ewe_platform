@@ -518,11 +518,22 @@ internal fun SliderControl(
         )
         return
     }
+    val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+    val sliderColors = if (isMaterial) {
+        SliderDefaults.colors()
+    } else {
+        SliderDefaults.colors(
+            thumbColor = MaterialTheme.colorScheme.onSurface,
+            activeTrackColor = MaterialTheme.colorScheme.onSurface,
+            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+        )
+    }
     Slider(
         state = sliderState,
         onValueChange = onSlide,
         modifier = modifier,
         enabled = enabled,
+        colors = sliderColors,
     )
 }
 
@@ -653,6 +664,16 @@ internal fun RangeSliderControl(
             rangeSliderState.endValue = targetEnd
         }
     }
+    val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+    val sliderColors = if (isMaterial) {
+        SliderDefaults.colors()
+    } else {
+        SliderDefaults.colors(
+            thumbColor = MaterialTheme.colorScheme.onSurface,
+            activeTrackColor = MaterialTheme.colorScheme.onSurface,
+            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+        )
+    }
     RangeSlider(
         state = rangeSliderState,
         onValueChange = { nextRange ->
@@ -682,6 +703,7 @@ internal fun RangeSliderControl(
         },
         modifier = modifier,
         enabled = enabled,
+        colors = sliderColors,
     )
 }
 

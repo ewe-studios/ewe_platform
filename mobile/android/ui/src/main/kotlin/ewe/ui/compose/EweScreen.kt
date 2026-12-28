@@ -524,6 +524,22 @@ private fun RenderContent(
         (appearance.background != null || appearance.border != null || isDismissButton || appearance.menuCheckedSymbol != null)
     val hasVisibleSurface = (appearance.background != null && appearance.background.alpha > 0f) ||
         (BorderSpec.fromAppearance(appearance)?.hasVisibleEdge == true)
+    val isSecondaryStyledButton = isButtonKind &&
+        classes.any { it.contains("secondary", ignoreCase = true) && !it.contains("outline", ignoreCase = true) }
+    val isCompactPaletteControl = "picker-tile" in classes ||
+        "calendar-month-day" in classes ||
+        "badge-icon" in classes ||
+        "picker-tab" in classes ||
+        "picker-size" in classes ||
+        "picker-field" in classes ||
+        "picker-accent" in classes ||
+        "kit-form-prefix-trigger" in classes ||
+        "kit-dismiss" in classes ||
+        classes.any {
+            it.startsWith("kit-carousel-") ||
+                it.startsWith("bubble-") ||
+                it.startsWith("color-fill-")
+        }
     val preserveExplicitRadius = "kit-empty-icon-tile" in classes ||
         "kit-empty-outline-panel" in classes ||
         "kit-empty-constrained-panel" in classes ||
@@ -531,16 +547,19 @@ private fun RenderContent(
     val joinedShape = joinedButtonShape(classes, appearance.radius ?: 6f)
     val shape = when {
         joinedShape != null -> joinedShape
-        !isMaterial || keepPalette || preserveExplicitRadius -> appearance.shape
-        styledButton && hasVisibleButtonText && hasVisibleSurface -> RoundedCornerShape(20.dp)
+        !isMaterial || preserveExplicitRadius -> appearance.shape
+        styledButton && hasVisibleButtonText && hasVisibleSurface && !isCompactPaletteControl -> RoundedCornerShape(20.dp)
+        keepPalette -> appearance.shape
         isPopupSurface -> RoundedCornerShape(12.dp)
         record.kind == NodeKind.STACK && hasVisibleSurface && !isButtonWithContentStack ->
             RoundedCornerShape(12.dp)
         else -> appearance.shape
     }
     val resolvedBackground: Color? = when {
-        !isMaterial || keepPalette -> appearance.background
-        styledButton && isPrimaryStyledButton -> MaterialTheme.colorScheme.primary
+        !isMaterial -> appearance.background
+        styledButton && isPrimaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.primary
+        styledButton && isSecondaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.secondaryContainer
+        keepPalette -> appearance.background
         styledButton && isDangerStyledButton && appearance.border == null ->
             MaterialTheme.colorScheme.errorContainer
         styledButton && appearance.background != null && appearance.background.alpha > 0f &&
@@ -555,14 +574,17 @@ private fun RenderContent(
         else -> appearance.background
     }
     val resolvedBorderSpec: BorderSpec? = BorderSpec.fromAppearance(appearance)?.let { spec ->
-        if (!isMaterial || keepPalette) spec
-        else if (styledButton && isPrimaryStyledButton) null
+        if (!isMaterial) spec
+        else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
+        else if (keepPalette) spec
         else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
         else spec
     }
     val resolvedButtonForeground: Color? = when {
-        !isMaterial || keepPalette -> appearance.foreground
-        styledButton && isPrimaryStyledButton -> MaterialTheme.colorScheme.onPrimary
+        !isMaterial -> appearance.foreground
+        styledButton && isPrimaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.onPrimary
+        styledButton && isSecondaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.onSecondaryContainer
+        keepPalette -> appearance.foreground
         styledButton && isDangerStyledButton && appearance.border == null ->
             MaterialTheme.colorScheme.onErrorContainer
         styledButton && appearance.foreground != null && appearance.foreground.isNeutral() ->
@@ -1567,12 +1589,31 @@ private fun RenderContent(
                                 color = appearance.foreground ?: Color.Unspecified,
                             )
                         }
-                        Switch(
-                            checked = checked,
-                            onCheckedChange = toggleChange,
-                            modifier = semantics,
-                            enabled = enabled,
-                        )
+                        if (isMaterial) {
+                            Switch(
+                                checked = checked,
+                                onCheckedChange = toggleChange,
+                                modifier = semantics,
+                                enabled = enabled,
+                                thumbContent = if (checked) {
+                                    {
+                                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+                                            DefaultEweIcon("check", Modifier.size(14.dp))
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        } else {
+                            GpuiSwitch(
+                                checked = checked,
+                                enabled = enabled,
+                                dark = dark,
+                                modifier = semantics,
+                                onCheckedChange = toggleChange,
+                            )
+                        }
                     }
                 }
                 NodeKind.CHECKBOX -> {
@@ -1597,13 +1638,16 @@ private fun RenderContent(
                         "checkbox-large" in classes -> 18.dp
                         else -> null
                     }
+                    val isMaterialBox = isMaterial
                     Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        if (sizedDp != null) {
+                        if (sizedDp != null || !isMaterialBox) {
                             SizedCheckbox(
                                 state = state,
-                                boxSize = sizedDp,
+                                boxSize = sizedDp ?: 18.dp,
                                 enabled = enabled,
+                                isMaterial = isMaterialBox,
+                                dark = dark,
                                 modifier = semantics,
                                 onClick = toggleCheckbox,
                             )
@@ -2380,17 +2424,68 @@ private fun CarouselViewportView(
 }
 
 @Composable
+private fun GpuiSwitch(
+    checked: Boolean,
+    enabled: Boolean,
+    dark: Boolean,
+    modifier: Modifier,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val trackColor = when {
+        checked && dark -> Color(0xFFFAFAFA)
+        checked -> Color(0xFF171717)
+        dark -> Color(0xFF3F3F46)
+        else -> Color(0xFFE4E4E7)
+    }
+    val thumbColor = when {
+        checked && dark -> Color(0xFF171717)
+        else -> Color(0xFFFFFFFF)
+    }
+    Box(
+        modifier = modifier
+            .size(width = 36.dp, height = 20.dp)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(CircleShape)
+            .background(trackColor, CircleShape)
+            .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
+            .padding(2.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .size(16.dp)
+                .background(thumbColor, CircleShape),
+        )
+    }
+}
+
+@Composable
 private fun SizedCheckbox(
     state: ToggleableState,
     boxSize: androidx.compose.ui.unit.Dp,
     enabled: Boolean,
+    isMaterial: Boolean = true,
+    dark: Boolean = false,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val checked = state == ToggleableState.On || state == ToggleableState.Indeterminate
-    val activeFill = MaterialTheme.colorScheme.primary
-    val activeGlyph = MaterialTheme.colorScheme.onPrimary
-    val borderCol = if (checked) activeFill else MaterialTheme.colorScheme.outline
+    val activeFill = when {
+        isMaterial -> MaterialTheme.colorScheme.primary
+        dark -> Color(0xFFFAFAFA)
+        else -> Color(0xFF171717)
+    }
+    val activeGlyph = when {
+        isMaterial -> MaterialTheme.colorScheme.onPrimary
+        dark -> Color(0xFF171717)
+        else -> Color(0xFFFFFFFF)
+    }
+    val borderCol = when {
+        checked -> activeFill
+        isMaterial -> MaterialTheme.colorScheme.outline
+        dark -> Color(0xFF52525B)
+        else -> Color(0xFFD4D4D8)
+    }
     Box(
         modifier
             .triStateToggleable(
