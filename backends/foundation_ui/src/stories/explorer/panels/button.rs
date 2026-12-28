@@ -10,9 +10,7 @@ use foundation_ui_runtime::{
 };
 
 use super::Site;
-use foundation_ui_wire::{
-    vocab::vocab_version, writer::ClientCaps, MountSurface, Platform, PropId,
-};
+use foundation_ui_wire::{vocab::vocab_version, writer::ClientCaps, MountSurface, PropId};
 
 mod gallery;
 mod icons;
@@ -105,17 +103,12 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
-pub(super) fn detail<const SERVER: bool>(state: &State, ctx: &Ctx, surface: MountSurface) -> Html {
+pub(super) fn detail<const SERVER: bool>(state: &State, ctx: &Ctx, _surface: MountSurface) -> Html {
     let supports_drawing = ctx.get::<ClientCaps>().is_none_or(|caps| {
         vocab_version(caps.vocabulary_version)
             .is_some_and(|version| PropId::DRAWING.0 <= version.max_prop_id)
     });
-    if surface != MountSurface::Native
-        || ctx
-            .get::<Platform>()
-            .is_none_or(|platform| *platform != Platform::Desktop)
-        || !supports_drawing
-    {
+    if !supports_drawing {
         return render::<SERVER>(state, ctx);
     }
     gallery::render::<SERVER>(&state.gallery, ctx)
@@ -174,7 +167,6 @@ fn activate<const SERVER: bool, T>(
             && !owns_cancel
             && !owns_finish
             && matches!(site, Site::Detail)
-            && ctx.platform() == Platform::Desktop
             && site.owns(document, &event.input_value, event)
         {
             return apply_gallery_action::<SERVER>(ctx, document, &event.input_value);

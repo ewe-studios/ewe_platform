@@ -23,10 +23,12 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +50,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -77,6 +81,9 @@ import kotlin.math.roundToInt
 
 /** Overrides system dark mode for EweTheme token resolution when non-null. */
 val LocalDarkTheme = compositionLocalOf<Boolean?> { null }
+
+/** Selects between native Android Material 3 styling and desktop GPUIKit token styling. */
+val LocalDesignStyle = compositionLocalOf { EweDesignStyle.MATERIAL }
 
 /** Skips rendering specific node IDs when a host provides native chrome for them. */
 val LocalHiddenNodeIds = compositionLocalOf<Set<UInt>> { emptySet() }
@@ -135,7 +142,8 @@ internal val NodeRecord.renderIdentity: Any
                 kind == NodeKind.TOGGLE_BUTTON || kind == NodeKind.SLIDER || kind == NodeKind.RANGE_SLIDER ||
                 kind == NodeKind.SELECT || kind == NodeKind.COMBOBOX || kind == NodeKind.COMMAND ||
                 kind == NodeKind.TOOLBAR ||
-                kind == NodeKind.BUTTON || kind == NodeKind.STACK || kind == NodeKind.SCROLL)
+                kind == NodeKind.BUTTON || kind == NodeKind.STACK || kind == NodeKind.SCROLL ||
+                kind == NodeKind.MODAL)
         ) {
             kind to name
         } else id
@@ -312,6 +320,8 @@ private fun RenderContent(
 ) {
     val id = record.id
     if (id in LocalHiddenNodeIds.current) return
+    val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    if ("desktop-overlay-trigger" in classes) return
     val bindings = record.behaviours.sorted().mapNotNull(style.behaviours::get)
     val hidden = record.flag(PropId.HIDDEN)
     if (hidden && bindings.none { it.transition }) return
@@ -320,10 +330,29 @@ private fun RenderContent(
     val parent = record.parent?.let(store::record)
     val formInputs = FormInputs.current
     val dark = LocalDarkTheme.current ?: isSystemInDarkTheme()
+    val designStyle = LocalDesignStyle.current
+    val isMaterial = designStyle == EweDesignStyle.MATERIAL
     val narrow = LocalConfiguration.current.screenWidthDp < 600
     val appearance = NodeAppearance(record, style, dark, narrow)
+    val isButtonKind = record.kind == NodeKind.BUTTON ||
+        record.kind == NodeKind.TOOLBAR_BUTTON ||
+        record.kind == NodeKind.SUBMIT_BUTTON ||
+        record.kind == NodeKind.CANCEL_BUTTON ||
+        record.kind == NodeKind.DESTRUCTIVE_BUTTON ||
+        record.kind == NodeKind.TOGGLE_BUTTON
+    val isButtonWithContentStack = record.kind == NodeKind.STACK && "button-with-content" in classes
+    val isPopupSurface = record.kind == NodeKind.STACK && (
+        "popover" in classes ||
+            "menu-entries" in classes ||
+            "accordion-menu" in classes ||
+            classes.any { it.startsWith("popup-anchor-") }
+        )
+    val isModal = record.kind == NodeKind.MODAL
+    val compactGlyphButton = isButtonKind &&
+        record.text?.trim() in setOf("×", "✕", "✖", "x", "X", "+", "-", "←", "→", "‹", "›")
+    val hasVisibleButtonText = isButtonKind && !record.text.isNullOrBlank() && !compactGlyphButton
     var m = modifier
-    if (appearance.marginInsets.isNonZero) {
+    if (appearance.marginInsets.isNonZero && !isModal) {
         m = m.padding(
             start = appearance.marginInsets.start.coerceAtLeast(0f).dp,
             top = appearance.marginInsets.top.coerceAtLeast(0f).dp,
@@ -336,31 +365,53 @@ private fun RenderContent(
             m = m.offset(x = offsetX.dp, y = offsetY.dp)
         }
     }
-    m = m
-        .limitSize(appearance.maxWidth, appearance.maxHeight)
-        .sizeProp(record.props[PropId.WIDTH], true)
-        .sizeProp(record.props[PropId.HEIGHT], false)
-    if (record.props[PropId.WIDTH] == null) {
-        when {
-            appearance.fillWidth -> m = m.fillMaxWidth()
-            appearance.widthPercent != null -> m = m.fillMaxWidth(appearance.widthPercent)
-            appearance.width != null -> {
-                EweTheme.length(appearance.width)?.let { m = m.width(it.dp) }
-                    ?: EweTheme.fraction(appearance.width)?.let { m = m.fillMaxWidth(it) }
+    if (!isModal) {
+        val effectiveMaxWidth = if (narrow && record.kind == NodeKind.STACK && appearance.fillWidth &&
+            appearance.maxWidth?.endsWith('%') == true
+        ) {
+            null
+        } else {
+            appearance.maxWidth
+        }
+        m = m
+            .limitSize(effectiveMaxWidth, appearance.maxHeight)
+            .sizeProp(record.props[PropId.WIDTH], true)
+            .sizeProp(record.props[PropId.HEIGHT], false)
+        if (record.props[PropId.WIDTH] == null) {
+            when {
+                appearance.fillWidth -> m = m.fillMaxWidth()
+                appearance.widthPercent != null -> m = m.fillMaxWidth(appearance.widthPercent)
+                appearance.width != null -> {
+                    EweTheme.length(appearance.width)?.let { w ->
+                        m = when {
+                            hasVisibleButtonText || isButtonWithContentStack || isPopupSurface ->
+                                m.widthIn(min = w.dp)
+                            narrow && w > 300f ->
+                                m.fillMaxWidth().widthIn(max = w.dp)
+                            else ->
+                                m.width(w.dp)
+                        }
+                    } ?: EweTheme.fraction(appearance.width)?.let { m = m.fillMaxWidth(it) }
+                }
             }
         }
-    }
-    if (record.props[PropId.HEIGHT] == null) {
-        when {
-            appearance.fillHeight -> if (!LocalInsideVerticalScroll.current) m = m.fillMaxHeight()
-            appearance.height != null -> {
-                EweTheme.length(appearance.height)?.let { m = m.height(it.dp) }
-                    ?: EweTheme.fraction(appearance.height)?.let { m = m.fillMaxHeight(it) }
+        if (record.props[PropId.HEIGHT] == null) {
+            when {
+                appearance.fillHeight -> if (!LocalInsideVerticalScroll.current) m = m.fillMaxHeight()
+                appearance.height != null -> {
+                    EweTheme.length(appearance.height)?.let { h ->
+                        m = if (hasVisibleButtonText || isButtonWithContentStack) {
+                            m.heightIn(min = h.dp)
+                        } else {
+                            m.height(h.dp)
+                        }
+                    } ?: EweTheme.fraction(appearance.height)?.let { m = m.fillMaxHeight(it) }
+                }
             }
         }
+        appearance.minWidth?.let { if (it > 0f) m = m.widthIn(min = it.dp) }
+        appearance.minHeight?.let { if (it > 0f) m = m.heightIn(min = it.dp) }
     }
-    appearance.minWidth?.let { if (it > 0f) m = m.widthIn(min = it.dp) }
-    appearance.minHeight?.let { if (it > 0f) m = m.heightIn(min = it.dp) }
     val name = record.props[PropId.ID]?.label
     if (record.kind == NodeKind.BUTTON || record.kind == NodeKind.TEXT_INPUT ||
         record.kind == NodeKind.SEARCH_INPUT || record.kind == NodeKind.TEXTAREA ||
@@ -390,11 +441,71 @@ private fun RenderContent(
     } else {
         appearance.opacity?.let { m = m.alpha(it) }
     }
-    val shape = appearance.shape
-    if (appearance.clipOverflow) m = m.clip(shape)
-    appearance.background?.let { color -> m = m.background(color, shape) }
-    BorderSpec.fromAppearance(appearance)?.let { borderSpec ->
-        m = m.eweBorder(borderSpec, shape)
+    val isPrimaryStyledButton = isButtonKind && (
+        record.kind == NodeKind.SUBMIT_BUTTON ||
+            classes.any {
+                it.contains("primary", ignoreCase = true) && !it.contains("outline", ignoreCase = true)
+            }
+        )
+    val isDangerStyledButton = isButtonKind && (
+        record.kind == NodeKind.DESTRUCTIVE_BUTTON ||
+            classes.any { it.contains("danger", ignoreCase = true) }
+        )
+    val styledButton = (record.kind == NodeKind.BUTTON ||
+        record.kind == NodeKind.CANCEL_BUTTON ||
+        record.kind == NodeKind.SUBMIT_BUTTON ||
+        record.kind == NodeKind.DESTRUCTIVE_BUTTON ||
+        record.kind == NodeKind.TOOLBAR_BUTTON) &&
+        parent?.kind != NodeKind.SEGMENTED_CONTROL &&
+        (appearance.background != null || appearance.border != null)
+    val hasVisibleSurface = (appearance.background != null && appearance.background.alpha > 0f) ||
+        (BorderSpec.fromAppearance(appearance)?.hasVisibleEdge == true)
+    val shape = when {
+        !isMaterial -> appearance.shape
+        styledButton && hasVisibleButtonText && hasVisibleSurface -> RoundedCornerShape(20.dp)
+        isPopupSurface -> RoundedCornerShape(12.dp)
+        record.kind == NodeKind.STACK && hasVisibleSurface && !isButtonWithContentStack ->
+            RoundedCornerShape(12.dp)
+        else -> appearance.shape
+    }
+    val resolvedBackground: Color? = when {
+        !isMaterial -> appearance.background
+        styledButton && isPrimaryStyledButton -> MaterialTheme.colorScheme.primary
+        styledButton && isDangerStyledButton && appearance.border == null ->
+            MaterialTheme.colorScheme.errorContainer
+        styledButton && appearance.background != null && appearance.background.alpha > 0f &&
+            appearance.background.isNeutral() ->
+            if (record.flag(PropId.CHECKED)) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerLow
+        record.kind == NodeKind.STACK && !isButtonWithContentStack &&
+            appearance.background != null && appearance.background.alpha > 0f &&
+            appearance.background.isNeutral() ->
+            if (appearance.border != null) MaterialTheme.colorScheme.surfaceContainerLow
+            else MaterialTheme.colorScheme.surfaceContainerLowest
+        else -> appearance.background
+    }
+    val resolvedBorderSpec: BorderSpec? = BorderSpec.fromAppearance(appearance)?.let { spec ->
+        if (!isMaterial) spec
+        else if (styledButton && isPrimaryStyledButton) null
+        else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
+        else spec
+    }
+    val resolvedButtonForeground: Color? = when {
+        !isMaterial -> appearance.foreground
+        styledButton && isPrimaryStyledButton -> MaterialTheme.colorScheme.onPrimary
+        styledButton && isDangerStyledButton && appearance.border == null ->
+            MaterialTheme.colorScheme.onErrorContainer
+        styledButton && appearance.foreground != null && appearance.foreground.isNeutral() ->
+            if (record.flag(PropId.CHECKED)) MaterialTheme.colorScheme.onSecondaryContainer
+            else MaterialTheme.colorScheme.onSurface
+        else -> appearance.foreground
+    }
+    if (!isModal) {
+        if (appearance.clipOverflow) m = m.clip(shape)
+        resolvedBackground?.let { color -> m = m.background(color, shape) }
+        resolvedBorderSpec?.let { borderSpec ->
+            m = m.eweBorder(borderSpec, shape)
+        }
     }
     m = when (record.kind) {
         NodeKind.INSET_LIST -> m.fillMaxWidth()
@@ -402,10 +513,7 @@ private fun RenderContent(
         NodeKind.CHECKLIST_ROW -> m.fillMaxWidth().padding(vertical = 4.dp)
         else -> m
     }
-    val styledButton = record.kind == NodeKind.BUTTON &&
-        parent?.kind != NodeKind.SEGMENTED_CONTROL &&
-        (appearance.background != null || appearance.border != null)
-    if (appearance.paddingInsets.isNonZero && !styledButton) {
+    if (appearance.paddingInsets.isNonZero && !styledButton && !isModal) {
         m = m.padding(appearance.paddingInsets.toPaddingValues())
     }
     bindings.forEach { m = m.then(it.modifier(record)) }
@@ -418,7 +526,6 @@ private fun RenderContent(
                 }
             }
         }
-        val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
         val rawGap = ((record.props[PropId.SPACING] as? Property.Length)?.number ?: appearance.gap ?: 0f)
             .coerceAtLeast(0f)
         val gap = (if (rawGap == 0f && "accordion-end" in classes) 8f else rawGap).dp
@@ -546,7 +653,24 @@ private fun RenderContent(
                         val hasFlexGrow = nodes.any {
                             (NodeAppearance(it, style, dark, narrow).flexGrow ?: 0f) > 0f
                         }
-                        if (!hasFlexGrow && (appearance.flexWrap || (narrow && nodes.size > 2))) {
+                        val hasInteractiveButtons = nodes.any { child ->
+                            child.kind == NodeKind.BUTTON ||
+                                child.kind == NodeKind.TOGGLE_BUTTON ||
+                                child.kind == NodeKind.SUBMIT_BUTTON ||
+                                child.kind == NodeKind.CANCEL_BUTTON ||
+                                child.kind == NodeKind.DESTRUCTIVE_BUTTON ||
+                                child.props[PropId.UTILITY_CLASSES]?.label
+                                    ?.split(' ')?.contains("button-with-content") == true
+                        }
+                        val shouldWrap = !hasFlexGrow && !appearance.scrollHorizontal && (
+                            appearance.flexWrap || (
+                                narrow && (
+                                    nodes.size > 2 ||
+                                        (nodes.size == 2 && appearance.justifyContent != "space-between" && hasInteractiveButtons)
+                                    )
+                                )
+                            )
+                        if (shouldWrap) {
                             FlowRow(
                                 m,
                                 horizontalArrangement = horizontalArrangement,
@@ -554,21 +678,39 @@ private fun RenderContent(
                                 itemVerticalAlignment = verticalAlign,
                             ) { NamedForm(record) { children() } }
                         } else {
+                            val rowModifier = if (appearance.scrollHorizontal) {
+                                m.horizontalScroll(rememberScrollState())
+                            } else {
+                                m
+                            }
                             Row(
-                                m,
+                                rowModifier,
                                 horizontalArrangement = horizontalArrangement,
                                 verticalAlignment = verticalAlign,
                             ) {
                                 NamedForm(record) {
+                                    val hasTrailingAction = !hasFlexGrow && nodes.size >= 2 &&
+                                        nodes.last().let { last ->
+                                            last.kind == NodeKind.BUTTON ||
+                                                last.props[PropId.UTILITY_CLASSES]?.label
+                                                    ?.split(' ')?.contains("button-with-content") == true
+                                        }
+                                    val flexBodyId = if (hasTrailingAction) {
+                                        nodes.dropLast(1).lastOrNull {
+                                            it.kind == NodeKind.STACK || it.kind == NodeKind.TEXT
+                                        }?.id
+                                    } else {
+                                        null
+                                    }
                                     record.children.forEach { childId ->
                                         val childRecord = store.record(childId)
                                         val grow = childRecord?.let {
                                             NodeAppearance(it, style, dark, narrow).flexGrow
                                         }
-                                        val childMod = if (grow != null && grow > 0f) {
-                                            Modifier.weight(grow)
-                                        } else {
-                                            Modifier
+                                        val childMod = when {
+                                            grow != null && grow > 0f -> Modifier.weight(grow)
+                                            childId == flexBodyId -> Modifier.weight(1f, fill = false)
+                                            else -> Modifier
                                         }
                                         key(childRecord?.renderIdentity ?: childId) {
                                             RenderNode(store, bridge, childId, style, childMod)
@@ -593,6 +735,47 @@ private fun RenderContent(
                             },
                             sheet = { key(sheetId) { RenderNode(store, bridge, sheetId, style) } },
                         )
+                    } else if (isPopupSurface) {
+                        val popupShape = if (isMaterial) {
+                            RoundedCornerShape(12.dp)
+                        } else if (appearance.radius != null || appearance.radiusTop != null) {
+                            shape
+                        } else {
+                            RoundedCornerShape(8.dp)
+                        }
+                        val popupBg = if (isMaterial) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            appearance.background?.takeIf { it.alpha > 0f }
+                                ?: MaterialTheme.colorScheme.surfaceContainerHigh
+                        }
+                        val popupBorder = if (isMaterial || appearance.border == null) {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        } else {
+                            null
+                        }
+                        Surface(
+                            modifier = m.padding(top = 4.dp),
+                            shape = popupShape,
+                            color = popupBg,
+                            border = popupBorder,
+                            tonalElevation = if (isMaterial) 3.dp else 0.dp,
+                            shadowElevation = 6.dp,
+                        ) {
+                            val crossAlign = align ?: appearance.alignItems
+                            Column(
+                                Modifier.padding(vertical = 4.dp),
+                                verticalArrangement = verticalArrangement,
+                                horizontalAlignment =
+                                    when (crossAlign?.lowercase()) {
+                                        "center" -> Alignment.CenterHorizontally
+                                        "end" -> Alignment.End
+                                        else -> Alignment.Start
+                                    },
+                            ) {
+                                NamedForm(record) { children() }
+                            }
+                        }
                     } else {
                         val crossAlign = align ?: appearance.alignItems
                         Column(
@@ -630,7 +813,13 @@ private fun RenderContent(
                         }
                     }
                     val label: @Composable () -> Unit = {
-                        StyledLabel(record, appearance, enabled, singleLine = true)
+                        StyledLabel(
+                            record,
+                            appearance,
+                            enabled,
+                            singleLine = true,
+                            overrideColor = resolvedButtonForeground,
+                        )
                         children()
                     }
                     if (parent?.kind == NodeKind.SEGMENTED_CONTROL) {
@@ -641,88 +830,157 @@ private fun RenderContent(
                             modifier = m,
                             enabled = enabled,
                         )
+                    } else if (styledButton) {
+                        val buttonPadding = if (appearance.paddingInsets.isNonZero) {
+                            if (hasVisibleButtonText && hasVisibleSurface) {
+                                PaddingValues(
+                                    start = appearance.paddingInsets.start.coerceAtLeast(14f).dp,
+                                    top = appearance.paddingInsets.top.coerceAtLeast(8f).dp,
+                                    end = appearance.paddingInsets.end.coerceAtLeast(14f).dp,
+                                    bottom = appearance.paddingInsets.bottom.coerceAtLeast(8f).dp,
+                                )
+                            } else {
+                                appearance.paddingInsets.toPaddingValues()
+                            }
+                        } else if (hasVisibleButtonText && hasVisibleSurface) {
+                            PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        } else if (hasVisibleButtonText) {
+                            PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        } else {
+                            PaddingValues(0.dp)
+                        }
+                        val showMenuChevron = "menu-trigger" in classes && record.children.isEmpty()
+                        val minButtonHeight = when {
+                            hasVisibleButtonText && hasVisibleSurface -> 38.dp
+                            compactGlyphButton -> 28.dp
+                            else -> 24.dp
+                        }
+                        val minButtonWidth = if (compactGlyphButton) 28.dp else 0.dp
+                        val effectivePadding = if (compactGlyphButton) PaddingValues(4.dp) else buttonPadding
+                        Box(
+                            m.defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
+                                .clip(shape)
+                                .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
+                                .padding(effectivePadding),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                label()
+                                if (showMenuChevron) {
+                                    val chevronTint = resolvedButtonForeground
+                                        ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                    CompositionLocalProvider(LocalContentColor provides chevronTint) {
+                                        DefaultEweIcon("chevron-down", Modifier.size(14.dp))
+                                    }
+                                }
+                            }
+                        }
                     } else when (record.kind) {
                         NodeKind.DESTRUCTIVE_BUTTON -> DestructiveButton(onTap, m, enabled, label)
                         NodeKind.TOOLBAR_BUTTON -> ToolbarButton(onTap, m, enabled, label)
                         NodeKind.CANCEL_BUTTON -> CancelButton(onTap, m, enabled, label)
                         NodeKind.SUBMIT_BUTTON -> SubmitButton(onTap, m, enabled, label)
                         NodeKind.CHECKMARK_BUTTON -> CheckmarkButton(record, record.flag(PropId.CHECKED), onTap)
-                        else -> if (styledButton) {
-                            val buttonPadding = if (appearance.paddingInsets.isNonZero) {
-                                appearance.paddingInsets.toPaddingValues()
-                            } else {
-                                PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                            }
-                            val showMenuChevron = "menu-trigger" in classes && record.children.isEmpty()
-                            Box(
-                                m.defaultMinSize(minHeight = 36.dp)
-                                    .clip(shape)
-                                    .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
-                                    .padding(buttonPadding),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    label()
-                                    if (showMenuChevron) {
-                                        val chevronTint = appearance.foreground ?: MaterialTheme.colorScheme.onSurfaceVariant
-                                        CompositionLocalProvider(LocalContentColor provides chevronTint) {
-                                            DefaultEweIcon("chevron-down", Modifier.size(14.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Button(
-                                onClick = onTap,
-                                modifier = m.defaultMinSize(minHeight = 38.dp),
-                                enabled = enabled,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            ) { label() }
-                        }
+                        else -> Button(
+                            onClick = onTap,
+                            modifier = m.defaultMinSize(minHeight = 38.dp),
+                            enabled = enabled,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        ) { label() }
                     }
                 }
                 NodeKind.SEARCH_INPUT -> SearchInput(record, bridge, m, enabled)
                 NodeKind.TEXT_INPUT -> {
                     val name = record.props[PropId.ID]?.label
                     val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
-                    var value by remember(record, serverValue) {
+                    val placeholderText = record.props[PropId.PLACEHOLDER]?.label.orEmpty()
+                    var value by remember(record.renderIdentity, serverValue) {
                         mutableStateOf(formInputs?.draft(name) ?: serverValue)
                     }
                     DisposableEffect(formInputs, record, serverValue) {
                         formInputs?.fields?.set(record) { value }
                         onDispose { formInputs?.fields?.remove(record) }
                     }
-                    TextField(
-                        value,
-                        {
+                    val inputColor = appearance.foreground ?: MaterialTheme.colorScheme.onSurface
+                    val hintColor = appearance.placeholderColor ?: MaterialTheme.colorScheme.onSurfaceVariant
+                    val textStyle = (appearance.font ?: MaterialTheme.typography.bodyMedium).copy(
+                        color = if (enabled) inputColor else inputColor.copy(alpha = 0.5f),
+                        fontSize = appearance.fontSize?.sp
+                            ?: (appearance.font ?: MaterialTheme.typography.bodyMedium).fontSize,
+                    )
+                    val hasOwnChrome = (appearance.background != null && appearance.background.alpha > 0f) ||
+                        appearance.border != null
+                    val parentHasChrome = parent != null &&
+                        NodeAppearance(parent, style, dark, narrow).let { pa ->
+                            (pa.background != null && pa.background.alpha > 0f) || pa.border != null
+                        }
+                    var fieldModifier = m.defaultMinSize(minHeight = 36.dp)
+                    if (!hasOwnChrome && !parentHasChrome) {
+                        fieldModifier = fieldModifier
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(6.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = {
                             value = it
                             formInputs?.setDraft(name, it)
                             bridge.send(EventId.CHANGE, id, it)
                         },
-                        m,
+                        modifier = fieldModifier,
                         enabled = enabled,
                         singleLine = true,
+                        textStyle = textStyle,
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions =
                             KeyboardActions(onDone = { bridge.send(EventId.SUBMIT, id, value) }),
-                        placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (value.isEmpty() && placeholderText.isNotEmpty()) {
+                                    Text(
+                                        placeholderText,
+                                        style = textStyle.copy(color = hintColor),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
                     )
                 }
                 NodeKind.TOGGLE -> {
-                    val title = record.text ?: label
+                    val title = record.text
                     val description = label ?: title
+                    val checked = record.flag(PropId.CHECKED)
+                    val toggleChange: (Boolean) -> Unit = { bridge.send(EventId.CHANGE, id, checked = it) }
                     var semantics: Modifier = Modifier
                     if (name != null) semantics = semantics.testTag(name).semantics { testTagsAsResourceId = true }
                     if (description != null) semantics = semantics.semantics { contentDescription = description }
                     Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        if (title != null) Text(title, Modifier.weight(1f, fill = false).clearAndSetSemantics {})
+                        if (title != null) {
+                            Text(
+                                title,
+                                Modifier
+                                    .weight(1f, fill = false)
+                                    .clickable(enabled = enabled) { toggleChange(!checked) }
+                                    .clearAndSetSemantics {},
+                                color = appearance.foreground ?: Color.Unspecified,
+                            )
+                        }
                         Switch(
-                            checked = record.flag(PropId.CHECKED),
-                            onCheckedChange = { bridge.send(EventId.CHANGE, id, checked = it) },
+                            checked = checked,
+                            onCheckedChange = toggleChange,
                             modifier = semantics,
                             enabled = enabled,
                         )
@@ -732,6 +990,9 @@ private fun RenderContent(
                     val title = record.text
                     val description = label ?: title
                     val state = record.checkboxState
+                    val toggleCheckbox: () -> Unit = {
+                        bridge.send(EventId.CHANGE, id, checked = state != ToggleableState.On)
+                    }
                     var semantics: Modifier = Modifier.commandFocus(record, name, enabled)
                     if (name != null) {
                         semantics = semantics.testTag(name).semantics { testTagsAsResourceId = true }
@@ -743,11 +1004,19 @@ private fun RenderContent(
                         verticalAlignment = Alignment.CenterVertically) {
                         TriStateCheckbox(
                             state = state,
-                            onClick = { bridge.send(EventId.CHANGE, id, checked = state != ToggleableState.On) },
+                            onClick = toggleCheckbox,
                             modifier = semantics,
                             enabled = enabled,
                         )
-                        if (title != null) Text(title, Modifier.clearAndSetSemantics {})
+                        if (title != null) {
+                            Text(
+                                title,
+                                Modifier
+                                    .clickable(enabled = enabled, onClick = toggleCheckbox)
+                                    .clearAndSetSemantics {},
+                                color = appearance.foreground ?: Color.Unspecified,
+                            )
+                        }
                     }
                 }
                 NodeKind.RADIO ->
@@ -782,7 +1051,7 @@ private fun RenderContent(
                     }
                 NodeKind.SPACER -> Spacer(m)
                 NodeKind.MODAL -> {
-                    ModalComponent.Render(record, store, bridge, m, children)
+                    ModalComponent.Render(record, store, bridge, appearance, m, children)
                 }
                 NodeKind.BOTTOM_SHEET -> {
                     BottomSheetComponent.Render(m) {
@@ -805,18 +1074,54 @@ private fun RenderContent(
         else content()
     }
     val dismiss = {
-        record.children.mapNotNull(store::record)
-            .firstOrNull { it.kind == NodeKind.CANCEL_BUTTON }
-            ?.let { bridge.send(EventId.TAP, it.id) }
+        findCancelAction(record, store::record)?.let {
+            bridge.send(EventId.TAP, it.id, it.props[PropId.VALUE]?.label.orEmpty())
+        }
         Unit
     }
     if (record.kind == NodeKind.CONFIRMATION_DIALOG) {
         ConfirmationDialog(record.children.mapNotNull(store::record), m, dismiss) { RenderNode(store, bridge, it.id, style) }
     } else if (bindings.any { it.dialog }) {
         var open by remember(record) { mutableStateOf(true) }
+        val allowDismiss = bindings.any { it.dismiss }
         if (open)
-            Dialog(onDismissRequest = { if (bindings.any { it.dismiss }) open = false }) {
-                display()
+            Dialog(
+                onDismissRequest = {
+                    if (allowDismiss) {
+                        val cancel = findCancelAction(record, store::record)
+                        if (cancel != null) {
+                            bridge.send(EventId.TAP, cancel.id, cancel.props[PropId.VALUE]?.label.orEmpty())
+                        } else {
+                            open = false
+                        }
+                    }
+                },
+                properties = androidx.compose.ui.window.DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnBackPress = allowDismiss,
+                    dismissOnClickOutside = allowDismiss,
+                ),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 420.dp),
+                    shape = if (isMaterial) RoundedCornerShape(28.dp) else RoundedCornerShape(8.dp),
+                    color = if (isMaterial) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        appearance.background ?: MaterialTheme.colorScheme.surface
+                    },
+                    tonalElevation = if (isMaterial) 6.dp else 0.dp,
+                    shadowElevation = if (isMaterial) 12.dp else 0.dp,
+                    border = if (isMaterial) null else BorderStroke(
+                        1.dp,
+                        appearance.border ?: MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                ) {
+                    Box(Modifier.padding(if (isMaterial) 24.dp else 20.dp)) { display() }
+                }
             }
     } else display()
 }
@@ -919,6 +1224,7 @@ internal fun StyledLabel(
     appearance: NodeAppearance,
     enabled: Boolean,
     singleLine: Boolean = false,
+    overrideColor: Color? = null,
 ) {
     val language = LocalRenderLanguage.current
     val text = record.text.orEmpty()
@@ -929,7 +1235,7 @@ internal fun StyledLabel(
     }
     Text(
         spokenText,
-        color = if (enabled) appearance.foreground ?: Color.Unspecified else Color.Unspecified,
+        color = if (enabled) overrideColor ?: appearance.foreground ?: Color.Unspecified else Color.Unspecified,
         style = appearance.font ?: LocalTextStyle.current,
         fontSize = appearance.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
         fontWeight = appearance.fontWeight,

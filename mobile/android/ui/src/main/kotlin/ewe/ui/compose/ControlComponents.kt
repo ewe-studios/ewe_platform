@@ -1,5 +1,6 @@
 package ewe.ui.compose
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -188,22 +189,43 @@ internal fun CheckmarkButton(node: NodeRecord, checked: Boolean, onTap: () -> Un
 
 @Composable
 internal fun DestructiveButton(onTap: () -> Unit, modifier: Modifier, enabled: Boolean, label: @Composable () -> Unit) {
-    TextButton(onTap, modifier, enabled, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { label() }
+    TextButton(
+        onClick = onTap,
+        modifier = modifier.defaultMinSize(minHeight = 38.dp),
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    ) { label() }
 }
 
 @Composable
 internal fun ToolbarButton(onTap: () -> Unit, modifier: Modifier, enabled: Boolean, label: @Composable () -> Unit) {
-    FilledTonalButton(onTap, modifier, enabled) { label() }
+    FilledTonalButton(
+        onClick = onTap,
+        modifier = modifier.defaultMinSize(minHeight = 38.dp),
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    ) { label() }
 }
 
 @Composable
 internal fun CancelButton(onTap: () -> Unit, modifier: Modifier, enabled: Boolean, label: @Composable () -> Unit) {
-    OutlinedButton(onTap, modifier, enabled) { label() }
+    OutlinedButton(
+        onClick = onTap,
+        modifier = modifier.defaultMinSize(minHeight = 38.dp),
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    ) { label() }
 }
 
 @Composable
 internal fun SubmitButton(onTap: () -> Unit, modifier: Modifier, enabled: Boolean, label: @Composable () -> Unit) {
-    Button(onTap, modifier, enabled) { label() }
+    Button(
+        onClick = onTap,
+        modifier = modifier.defaultMinSize(minHeight = 38.dp),
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    ) { label() }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -227,6 +249,9 @@ internal fun RadioControl(
     if (description != null) {
         semanticsModifier = semanticsModifier.semantics { contentDescription = description }
     }
+    val onSelect: () -> Unit = {
+        bridge.send(EventId.TAP, record.id, record.props[PropId.VALUE]?.label.orEmpty())
+    }
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -234,12 +259,17 @@ internal fun RadioControl(
     ) {
         RadioButton(
             selected = record.flag(PropId.CHECKED),
-            onClick = { bridge.send(EventId.TAP, record.id, record.props[PropId.VALUE]?.label.orEmpty()) },
+            onClick = onSelect,
             modifier = semanticsModifier,
             enabled = enabled,
         )
         if (!title.isNullOrEmpty()) {
-            ControlText(record, Modifier.clearAndSetSemantics {}, appearance, MaterialTheme.typography.bodyMedium)
+            ControlText(
+                record,
+                Modifier.clickable(enabled = enabled, onClick = onSelect).clearAndSetSemantics {},
+                appearance,
+                MaterialTheme.typography.bodyMedium,
+            )
         }
         children()
     }
@@ -265,7 +295,7 @@ internal fun ToggleButtonControl(
             ) {
                 children()
                 if (!record.text.isNullOrEmpty()) {
-                    StyledLabel(record, appearance, enabled)
+                    StyledLabel(record, appearance, enabled, singleLine = true)
                 }
             }
         },
@@ -284,7 +314,7 @@ internal fun TextAreaControl(
 ) {
     val name = record.props[PropId.ID]?.label
     val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
-    var value by remember(record, serverValue) {
+    var value by remember(record.renderIdentity, serverValue) {
         mutableStateOf(formInputs?.draft(name) ?: serverValue)
     }
     DisposableEffect(formInputs, record, serverValue) {
@@ -345,6 +375,7 @@ internal fun SliderControl(
         record.props[PropId.SLIDER_SCALE],
     ) { SliderSpec.fromNode(record) }
     val serverValue = spec.parseValue(record)
+    var lastSent by remember(record.id, serverValue) { mutableStateOf(spec.formatValue(serverValue)) }
     val sliderState = remember(record.id, spec) {
         SliderState(
             value = spec.position(serverValue),
@@ -363,7 +394,8 @@ internal fun SliderControl(
             sliderState.value = nextPosition
             val snapped = spec.valueAt(nextPosition)
             val formatted = spec.formatValue(snapped)
-            if (formatted != spec.formatValue(serverValue)) {
+            if (formatted != lastSent) {
+                lastSent = formatted
                 bridge.send(EventId.CHANGE, record.id, formatted)
             }
         },
@@ -389,6 +421,8 @@ internal fun RangeSliderControl(
     ) { SliderSpec.fromNode(record) }
     val thumbs = record.children.mapNotNull(store::record)
     val (serverLower, serverUpper) = spec.parseRange(record, store)
+    var lastSentLower by remember(record.id, serverLower) { mutableStateOf(spec.formatValue(serverLower)) }
+    var lastSentUpper by remember(record.id, serverUpper) { mutableStateOf(spec.formatValue(serverUpper)) }
     val rangeSliderState = remember(record.id, spec) {
         RangeSliderState(
             startValue = spec.position(serverLower),
@@ -413,18 +447,22 @@ internal fun RangeSliderControl(
             rangeSliderState.endValue = nextRange.endInclusive
             val nextLower = spec.valueAt(nextRange.start)
             val nextUpper = spec.valueAt(nextRange.endInclusive).coerceAtLeast(nextLower)
+            val lowerText = spec.formatValue(nextLower)
+            val upperText = spec.formatValue(nextUpper)
             if (thumbs.size >= 2) {
-                val lowerText = spec.formatValue(nextLower)
-                if (lowerText != spec.formatValue(serverLower)) {
+                if (lowerText != lastSentLower) {
+                    lastSentLower = lowerText
                     bridge.send(EventId.CHANGE, thumbs[0].id, lowerText)
                 }
-                val upperText = spec.formatValue(nextUpper)
-                if (upperText != spec.formatValue(serverUpper)) {
+                if (upperText != lastSentUpper) {
+                    lastSentUpper = upperText
                     bridge.send(EventId.CHANGE, thumbs[1].id, upperText)
                 }
             } else {
-                val combined = "${spec.formatValue(nextLower)},${spec.formatValue(nextUpper)}"
-                if (combined != "${spec.formatValue(serverLower)},${spec.formatValue(serverUpper)}") {
+                val combined = "$lowerText,$upperText"
+                if (combined != "$lastSentLower,$lastSentUpper") {
+                    lastSentLower = lowerText
+                    lastSentUpper = upperText
                     bridge.send(EventId.CHANGE, record.id, combined)
                 }
             }
@@ -449,25 +487,26 @@ internal fun SelectControl(
     val stateModifier = modifier.semantics {
         stateDescription = if (expanded) "Expanded" else "Collapsed"
     }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = {
-            if (enabled) bridge.send(EventId.TAP, record.id, currentValue)
-        },
-        modifier = stateModifier,
-    ) {
-        if (record.children.isEmpty()) {
+    if (record.children.isNotEmpty()) {
+        Column(stateModifier, verticalArrangement = spacing) { children() }
+    } else {
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = {
+                if (enabled) bridge.send(EventId.TAP, record.id, currentValue)
+            },
+            modifier = stateModifier,
+        ) {
             OutlinedTextField(
                 value = currentValue,
                 onValueChange = {},
                 readOnly = true,
                 enabled = enabled,
                 singleLine = true,
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
                 placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             )
-        } else {
-            Column(verticalArrangement = spacing) { children() }
         }
     }
 }
@@ -489,15 +528,19 @@ internal fun ComboboxControl(
     val stateModifier = modifier.semantics {
         stateDescription = if (expanded) "Expanded" else "Collapsed"
     }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = {
-            if (enabled) bridge.send(EventId.TAP, record.id, serverValue)
-        },
-        modifier = stateModifier,
-    ) {
-        if (record.children.isEmpty()) {
-            var value by remember(record, serverValue) {
+    if (record.children.isNotEmpty()) {
+        Column(stateModifier, verticalArrangement = spacing) {
+            NamedForm(record) { children() }
+        }
+    } else {
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = {
+                if (enabled) bridge.send(EventId.TAP, record.id, serverValue)
+            },
+            modifier = stateModifier,
+        ) {
+            var value by remember(record.renderIdentity, serverValue) {
                 mutableStateOf(formInputs?.draft(name) ?: serverValue)
             }
             DisposableEffect(formInputs, record, serverValue) {
@@ -511,6 +554,7 @@ internal fun ComboboxControl(
                     formInputs?.setDraft(name, it)
                     bridge.send(EventId.CHANGE, record.id, it)
                 },
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled),
                 enabled = enabled,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -518,10 +562,6 @@ internal fun ComboboxControl(
                 placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             )
-        } else {
-            Column(verticalArrangement = spacing) {
-                NamedForm(record) { children() }
-            }
         }
     }
 }
@@ -546,7 +586,7 @@ internal fun CommandControl(
         tonalElevation = 2.dp,
     ) {
         if (record.children.isEmpty()) {
-            var query by remember(record, serverValue) { mutableStateOf(serverValue) }
+            var query by remember(record.renderIdentity, serverValue) { mutableStateOf(serverValue) }
             OutlinedTextField(
                 value = query,
                 onValueChange = {
@@ -573,11 +613,19 @@ internal fun ControlText(
     defaultStyle: TextStyle,
     decoration: TextDecoration? = null,
 ) {
+    val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
     val resolvedDecoration = decoration ?: if (appearance.underline == true) TextDecoration.Underline else null
+    val resolvedColor = if (isMaterial && appearance.foreground != null && appearance.foreground.isNeutral()) {
+        val lum = (appearance.foreground.red + appearance.foreground.green + appearance.foreground.blue) / 3f
+        val isMuted = lum in 0.28f..0.72f
+        if (isMuted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    } else {
+        appearance.foreground ?: MaterialTheme.colorScheme.onSurface
+    }
     Text(
         node.text.orEmpty(),
         modifier,
-        color = appearance.foreground ?: MaterialTheme.colorScheme.onSurface,
+        color = resolvedColor,
         fontSize = appearance.fontSize?.sp ?: TextUnit.Unspecified,
         fontWeight = appearance.fontWeight,
         fontFamily = appearance.fontFamily,

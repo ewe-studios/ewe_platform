@@ -46,10 +46,32 @@ import SwiftUI
     @Environment(\.eweSheetDraft) private var sheetDraft
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.eweDesignStyle) private var designStyle
     var body: some View {
       rendered.modifier(NodeLanguage(node: n))
     }
     private var rendered: AnyView {
+      let compact = horizontalSizeClass == .compact
+      if n.props[.hidden] != .bool(true) {
+        let classes = n.props[.utilityClasses]?.description ?? ""
+        let resolved = screen.theme.resolve(
+          classes, dark: colorScheme == .dark, compact: compact)
+        if (compact && resolved.hideBelowWide) || (!compact && resolved.hideWide) {
+          return AnyView(EmptyView())
+        }
+        if resolved.isToast {
+          return AnyView(
+            EweOverlay(identity: n.identity, zIndex: 20) {
+              VStack {
+                ordinary
+                  .padding(.top, 12)
+                  .padding(.horizontal, 16)
+                Spacer(minLength: 0)
+              }
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+            })
+        }
+      }
       #if os(iOS)
         if n.props[.hidden] != .bool(true), let presentation = screen.presentation(n) {
           return AnyView(presentation.modifier(EweNodeStyle(theme: screen.theme, node: n)))
@@ -58,7 +80,7 @@ import SwiftUI
       if n.kind == .stack, screen.records(n).isEmpty, n.props[.hidden] != .bool(true) {
         let classes = n.props[.utilityClasses]?.description ?? ""
         let resolved = screen.theme.resolve(
-          classes, dark: colorScheme == .dark, compact: horizontalSizeClass == .compact)
+          classes, dark: colorScheme == .dark, compact: compact)
         if (resolved.flexGrow ?? 0) > 0, resolved.background == nil, resolved.borderColor == nil,
           resolved.width == nil, resolved.height == nil
         {
@@ -97,11 +119,31 @@ import SwiftUI
           let triggerLabel = trigger.props[.a11yLabel]?.description ?? trigger.text ?? ""
           let triggerSelected: AccessibilityTraits =
             trigger.props[.checked] == .bool(true) ? .isSelected : []
+          let triggerClasses = trigger.props[.utilityClasses]?.description ?? ""
+          let isDialogClose =
+            triggerClasses.contains("kit-confirm-cross")
+            || triggerClasses.contains("kit-dialog-close")
+          let (_, triggerPadding) = EweNodeStyle.resolvedCompactStyle(
+            theme: screen.theme, node: trigger, dark: colorScheme == .dark, compact: compact,
+            designStyle: designStyle)
           let composite = Button {
             screen.sendButton(trigger, draft: sheetDraft)
           } label: {
             Group {
-              if faces.count == 1, let face = faces.first {
+              if isDialogClose, designStyle == .appleIOS {
+                Image(systemName: "xmark.circle.fill")
+                  .symbolRenderingMode(.hierarchical)
+                  .font(.system(size: 24))
+                  .foregroundStyle(.secondary)
+                  .frame(width: 30, height: 30)
+                  .contentShape(Circle())
+              } else if isDialogClose {
+                Image(systemName: "xmark")
+                  .font(.system(size: 13, weight: .semibold))
+                  .foregroundStyle(.secondary)
+                  .frame(width: 28, height: 28)
+                  .contentShape(Rectangle())
+              } else if faces.count == 1, let face = faces.first {
                 RecordView(screen: screen, n: face)
               } else {
                 EweColumn(nodes: faces, alignment: .leading, spacing: spacing ?? 0) { child in
@@ -109,11 +151,13 @@ import SwiftUI
                 }
               }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(isDialogClose ? EdgeInsets() : triggerPadding.swiftUI)
+            .frame(maxWidth: isDialogClose ? nil : .infinity, alignment: isDialogClose ? .center : .leading)
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
-          .modifier(EweNodeStyle(theme: screen.theme, node: trigger, sizeNode: true))
+          .modifier(
+            EweNodeStyle(theme: screen.theme, node: trigger, sizeNode: true, applyPadding: false))
           .disabled(trigger.props[.enabled] == .bool(false))
           .accessibilityIdentifier(trigger.props[.id]?.description ?? "ewe-node-\(trigger.id)")
           .accessibilityLabel(triggerLabel)
@@ -121,7 +165,8 @@ import SwiftUI
           content = AnyView(composite)
           break
         }
-        let forceVertical = compact && resolved.layoutNarrow == .vertical
+        let forceVertical =
+          compact && (resolved.layoutNarrow == .vertical || resolved.layoutBelowWide == .vertical)
         let isHorizontal =
           !forceVertical
           && (n.props[.axis] == .axis("Horizontal")
@@ -133,6 +178,9 @@ import SwiftUI
             childClasses, dark: colorScheme == .dark, compact: compact)
           return childStyle.fillWidth || (childStyle.flexGrow ?? 0) > 0
         }
+        let isWideTableRow =
+          compact && isHorizontal && childRecords.count >= 4
+          && classTokens.contains(where: { $0.contains("table") })
         let stack: AnyView
         if childRecords.isEmpty, let icon = resolved.buttonIcon {
           let symbol = icon == "arrow.right" && compact ? "chevron.right" : icon
@@ -140,6 +188,13 @@ import SwiftUI
             Image(systemName: symbol)
               .font(.system(size: 14, weight: .semibold))
           )
+        } else if isHorizontal && (resolved.scrollHorizontal || isWideTableRow) {
+          stack = AnyView(
+            ScrollView(.horizontal, showsIndicators: isWideTableRow) {
+              HStack(alignment: verticalAlign, spacing: spacing) {
+                screen.children(n)
+              }
+            })
         } else if isHorizontal && (resolved.flexWrap || (compact && !hasFlexibleChild && childRecords.count >= 2)) {
           let gap = spacing ?? 8
           stack = AnyView(
@@ -152,28 +207,62 @@ import SwiftUI
               screen.children(n)
             })
         } else {
-          stack = AnyView(
-            EweColumn(nodes: screen.records(n), alignment: horizontalAlign, spacing: spacing) { child in
-              RecordView(screen: screen, n: child)
-            })
+          let column = EweColumn(
+            nodes: screen.records(n), alignment: horizontalAlign, spacing: spacing
+          ) { child in
+            RecordView(screen: screen, n: child)
+          }
+          if classTokens.contains("alert-body") {
+            stack = AnyView(
+              column
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1))
+          } else {
+            stack = AnyView(column)
+          }
+        }
+        let interactiveStack: AnyView
+        if n.kind == .stack, n.actions[.tap] != nil {
+          interactiveStack = AnyView(
+            stack
+              .contentShape(Rectangle())
+              .onTapGesture {
+                guard n.props[.enabled] != .bool(false) else { return }
+                screen.bridge.send(.tap, node: n.id, value: n.props[.value]?.description ?? "")
+              })
+        } else {
+          interactiveStack = stack
         }
         if case .text = n.props[.id], n.kind == .stack {
-          content = AnyView(EweForm { stack })
+          content = AnyView(EweForm { interactiveStack })
         } else {
-          content = stack
+          content = interactiveStack
         }
       case .toolbar:
         let isVertical =
           n.props[.axis] == .axis("Vertical")
           || (n.props[.axis] == nil && resolved.layout == .vertical)
+        let toolbarGap = spacing ?? 8
         if isVertical {
           content = AnyView(
-            VStack(alignment: horizontalAlign, spacing: spacing ?? 8) {
+            VStack(alignment: horizontalAlign, spacing: toolbarGap) {
+              screen.children(n)
+            })
+        } else if resolved.scrollHorizontal {
+          content = AnyView(
+            ScrollView(.horizontal, showsIndicators: false) {
+              HStack(alignment: verticalAlign, spacing: toolbarGap) {
+                screen.children(n)
+              }
+            })
+        } else if resolved.flexWrap || compact {
+          content = AnyView(
+            EweWrapLayout(spacing: toolbarGap, verticalSpacing: toolbarGap) {
               screen.children(n)
             })
         } else {
           content = AnyView(
-            HStack(alignment: verticalAlign, spacing: spacing ?? 8) {
+            HStack(alignment: verticalAlign, spacing: toolbarGap) {
               screen.children(n)
             })
         }
@@ -184,7 +273,14 @@ import SwiftUI
         content = AnyView(EweBottomSheet {
           EweSheetChildren(nodes: screen.records(n)) { RecordView(screen: screen, n: $0) }
         })
-      case .scroll: content = AnyView(ScrollView { screen.children(n) })
+      case .scroll:
+        let horizontalScroll =
+          n.props[.axis] == .axis("Horizontal") || resolved.scrollHorizontal
+        if horizontalScroll {
+          content = AnyView(ScrollView(.horizontal, showsIndicators: false) { screen.children(n) })
+        } else {
+          content = AnyView(ScrollView { screen.children(n) })
+        }
       case .list:
         content = AnyView(
           ScrollView {
@@ -246,6 +342,19 @@ import SwiftUI
         let childRecords = screen.records(n)
         let selectedTraits: AccessibilityTraits =
           n.props[.checked] == .bool(true) ? .isSelected : []
+        let (btnStyle, btnPadding) = EweNodeStyle.resolvedCompactStyle(
+          theme: screen.theme, node: n, dark: colorScheme == .dark, compact: compact,
+          designStyle: designStyle)
+        let expandButton =
+          btnStyle.fillWidth || (btnStyle.flexGrow ?? 0) > 0 || btnStyle.width == .percent(100)
+        let compactIconSymbol: String? =
+          btnStyle.buttonSymbol == "×"
+          ? "xmark"
+          : (btnStyle.buttonSymbol == "☾" ? "moon" : nil)
+        let buttonText =
+          (btnStyle.buttonSymbol?.isEmpty == false ? btnStyle.buttonSymbol : nil)
+          ?? (n.text?.isEmpty == false ? n.text : nil)
+          ?? ""
         if !childRecords.isEmpty {
           let isHorizontal =
             n.props[.axis] == .axis("Horizontal")
@@ -265,23 +374,45 @@ import SwiftUI
                   }
                 }
               }
-              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(btnPadding.swiftUI)
+              .frame(maxWidth: expandButton ? .infinity : nil, alignment: .leading)
               .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selectedTraits)
           )
-        } else if resolved.buttonStyle == "icon", let icon = resolved.buttonIcon {
+        } else if let icon = (resolved.buttonStyle == "icon" ? resolved.buttonIcon : nil)
+          ?? compactIconSymbol
+        {
+          let isDialogClose =
+            classes.contains("kit-confirm-cross") || classes.contains("kit-dialog-close")
           content = AnyView(
             Button {
               screen.sendButton(n, draft: sheetDraft)
             } label: {
-              Image(systemName: icon)
-                .font(.system(size: 16, weight: .semibold))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+              if icon == "xmark", isDialogClose, designStyle == .appleIOS {
+                Image(systemName: "xmark.circle.fill")
+                  .symbolRenderingMode(.hierarchical)
+                  .font(.system(size: 24))
+                  .foregroundStyle(.secondary)
+                  .frame(width: 30, height: 30)
+                  .contentShape(Circle())
+              } else if icon == "xmark" {
+                Image(systemName: "xmark")
+                  .font(.system(size: 13, weight: .semibold))
+                  .foregroundStyle(.secondary)
+                  .frame(width: 28, height: 28)
+                  .contentShape(Circle())
+              } else {
+                Image(systemName: icon)
+                  .font(.system(size: 16, weight: .semibold))
+                  .padding(btnPadding.swiftUI)
+                  .frame(minWidth: 28, minHeight: 28)
+                  .contentShape(Rectangle())
+              }
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(n.props[.a11yLabel]?.description ?? n.text ?? "Close")
             .accessibilityAddTraits(selectedTraits)
           )
         } else if resolved.buttonStyle == "field" {
@@ -290,7 +421,8 @@ import SwiftUI
               screen.sendButton(n, draft: sheetDraft)
             } label: {
               HStack(spacing: 8) {
-                Text(n.text ?? "")
+                Text(buttonText)
+                  .lineLimit(1)
                 Spacer(minLength: 8)
                 if let icon = resolved.buttonIcon {
                   Image(systemName: icon)
@@ -298,6 +430,7 @@ import SwiftUI
                     .foregroundStyle(.secondary)
                 }
               }
+              .padding(btnPadding.swiftUI)
               .frame(maxWidth: .infinity, alignment: .leading)
               .contentShape(Rectangle())
             }
@@ -310,22 +443,25 @@ import SwiftUI
               screen.sendButton(n, draft: sheetDraft)
             } label: {
               HStack(spacing: 5) {
-                Text(n.text ?? "")
+                Text(buttonText)
                   .lineLimit(1)
                   .fixedSize(horizontal: true, vertical: false)
                 Image(systemName: "chevron.up.chevron.down")
                   .font(.system(size: 11, weight: .semibold))
                   .foregroundStyle(.secondary)
               }
+              .padding(btnPadding.swiftUI)
               .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selectedTraits)
           )
-        } else if resolved.background != nil || resolved.borderColor != nil {
-          let label = Text(n.text ?? "")
+        } else if btnStyle.background != nil || btnStyle.borderColor != nil {
+          let label = Text(buttonText)
             .lineLimit(1)
-            .fixedSize(horizontal: !resolved.fillWidth, vertical: false)
+            .fixedSize(horizontal: !expandButton, vertical: false)
+            .padding(btnPadding.swiftUI)
+            .frame(maxWidth: expandButton ? .infinity : nil)
             .contentShape(Rectangle())
           content = AnyView(
             Button {
@@ -341,19 +477,29 @@ import SwiftUI
             Button {
               screen.sendButton(n, draft: sheetDraft)
             } label: {
-              Text(n.text ?? "")
+              Text(buttonText)
                 .lineLimit(1)
-                .fixedSize(horizontal: !resolved.fillWidth, vertical: false)
+                .fixedSize(horizontal: !expandButton, vertical: false)
+                .padding(btnPadding.swiftUI)
+                .contentShape(Rectangle())
             }
             .accessibilityAddTraits(selectedTraits)
           )
         }
       case .submitButton:
-        content = AnyView(EweSubmitButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
+        let expand = resolved.fillWidth || (resolved.flexGrow ?? 0) > 0
+        content = AnyView(
+          EweSubmitButton(node: n, expandWidth: expand) { screen.sendButton(n, draft: sheetDraft) })
       case .cancelButton:
-        content = AnyView(EweCancelButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
+        let expand = resolved.fillWidth || (resolved.flexGrow ?? 0) > 0
+        content = AnyView(
+          EweCancelButton(node: n, expandWidth: expand) { screen.sendButton(n, draft: sheetDraft) })
       case .destructiveButton:
-        content = AnyView(EweDestructiveButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
+        let expand = resolved.fillWidth || (resolved.flexGrow ?? 0) > 0
+        content = AnyView(
+          EweDestructiveButton(node: n, expandWidth: expand) {
+            screen.sendButton(n, draft: sheetDraft)
+          })
       case .toolbarButton:
         if n.props[.id]?.description == "panel-back" {
           content = AnyView(EmptyView())
@@ -381,23 +527,32 @@ import SwiftUI
         let field = TextField(n.props[.placeholder]?.description ?? "", text: text)
           .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) }
           .onAppear { input = n.props[.value]?.description ?? "" }
-          .onChange(of: n.props[.value]) { _, _ in sheetDraft?.set(nil, for: n) }
+          .onChange(of: n.props[.value]) { _, updated in
+            if let sheetDraft {
+              sheetDraft.set(nil, for: n)
+            } else {
+              let next = updated?.description ?? ""
+              if next != input { input = next }
+            }
+          }
         content = sheetDraft == nil ? AnyView(field) : AnyView(field.textFieldStyle(.roundedBorder))
       case .toggle:
-        content = AnyView(
-          Toggle(
-            n.text ?? n.props[.a11yLabel]?.description ?? "",
-            isOn: Binding(
-              get: { n.props[.checked] == .bool(true) },
-              set: { screen.bridge.send(.change, node: n.id, checked: $0) })))
+        let hideLabel = classes.split(whereSeparator: { $0.isWhitespace }).contains("switch-bare")
+        let toggle = Toggle(
+          n.text ?? n.props[.a11yLabel]?.description ?? "",
+          isOn: Binding(
+            get: { n.props[.checked] == .bool(true) },
+            set: { screen.bridge.send(.change, node: n.id, checked: $0) }))
+        content = hideLabel ? AnyView(toggle.labelsHidden()) : AnyView(toggle)
       case .checkbox:
         content = AnyView(
           EweCheckbox(node: n) { checked in
             screen.bridge.send(.change, node: n.id, checked: checked)
           })
       case .radio:
+        let hasImage = screen.records(n).contains { $0.kind == .image }
         content = AnyView(
-          EweRadio(node: n, children: { screen.children(n) }) {
+          EweRadio(node: n, hasImageChild: hasImage, children: { screen.children(n) }) {
             let value = n.props[.value]?.description ?? ""
             if n.actions[.tap] != nil {
               screen.bridge.send(.tap, node: n.id, value: value, checked: true)
@@ -479,7 +634,8 @@ import SwiftUI
       default: identified = content
       }
       let styled = identified.modifier(
-        EweNodeStyle(theme: screen.theme, node: n, sizeNode: !isGrowSpacer))
+        EweNodeStyle(
+          theme: screen.theme, node: n, sizeNode: !isGrowSpacer, applyPadding: n.kind != .button))
         .disabled(n.props[.enabled] == .bool(false))
         .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)")
       let accessible: AnyView
@@ -670,13 +826,15 @@ import SwiftUI
     case .leading: horizontal = .leading
     case nil:
       if style.justifyContent == .center
-        || (!isHorizontalStack && style.alignItems == .center)
+        || (!isHorizontalStack
+          && (style.alignItems == .center || node.props[.align] == .alignment("Center")))
         || style.buttonStyle == "icon"
         || (node.kind == .button && style.buttonStyle != "field" && node.children.isEmpty)
       {
         horizontal = .center
       } else if style.justifyContent == .end
-        || (!isHorizontalStack && style.alignItems == .end)
+        || (!isHorizontalStack
+          && (style.alignItems == .end || node.props[.align] == .alignment("End")))
       {
         horizontal = .trailing
       } else {
@@ -747,10 +905,13 @@ private struct EweCheckboxStyle: ToggleStyle {
     Button {
       configuration.isOn = configuration.isMixed || !configuration.isOn
     } label: {
-      HStack {
+      HStack(spacing: 8) {
         Image(systemName: symbol)
         configuration.label
+          .fixedSize(horizontal: false, vertical: true)
       }
+      .padding(.vertical, 2)
+      .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityRepresentation { Toggle(configuration).toggleStyle(.switch) }

@@ -20,6 +20,20 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
+/** Selects the native Android design language for rendered Ewe surfaces and controls. */
+enum class EweDesignStyle {
+    MATERIAL,
+    GPUIKIT,
+}
+
+/** True when a color is neutral grayscale and can adapt to Material 3 surface or ink tokens. */
+internal fun Color.isNeutral(): Boolean {
+    if (alpha <= 0.01f) return true
+    val maxChannel = maxOf(red, green, blue)
+    val minChannel = minOf(red, green, blue)
+    return (maxChannel - minChannel) < 0.08f
+}
+
 /** Named utilities from the Rust theme, with optional explicit wire token mappings. */
 class EweTheme(
     val colors: Map<UInt, Color> = emptyMap(),
@@ -168,8 +182,8 @@ class EweTheme(
                 value == "wrap" || value == "nowrap"
             "border-style" ->
                 value == "solid" || value == "dashed"
-            "overflow" ->
-                value == "hidden" || value == "visible"
+            "overflow", "overflow-x" ->
+                value in setOf("hidden", "visible", "scroll", "auto")
             else -> false
         }
     }
@@ -256,6 +270,8 @@ internal class NodeAppearance(
     val layout: String? = values["layout"]
     val gap: Float? = values["gap"]?.let(EweTheme::length)
     val clipOverflow: Boolean = values["overflow"] == "hidden"
+    val scrollHorizontal: Boolean = values["overflow-x"] in setOf("scroll", "auto") ||
+        values["overflow"] in setOf("scroll", "auto")
 
     // Border and radius
     val borderWidth: Float? = values["border-width"]?.let(EweTheme::length)

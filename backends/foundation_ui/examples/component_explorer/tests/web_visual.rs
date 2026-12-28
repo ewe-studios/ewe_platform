@@ -144,6 +144,7 @@ mod browser_visual {
         ("color-picker", Some("ColorPicker")),
         ("calendar", Some("Calendar")),
         ("hover-card", Some("HoverCard")),
+        ("native-menu", Some("NativeMenu")),
     ];
 
     struct LoopbackServer {
@@ -217,6 +218,19 @@ mod browser_visual {
                 "Wait for {selector} == {expected:?}: {error}. Observed: {:?}",
                 locator.text()
             )
+        });
+    }
+
+    fn wait_for_checked(page: &Page<'_>, element_id: &str, expected: bool) {
+        let script = format!("document.getElementById('{element_id}')?.checked === {expected}");
+        let label = format!("#{element_id}.checked == {expected}");
+        block_on_future_scoped(page.wait_for_observation(&label, TIMEOUT, POLL, || {
+            page.eval(&script)
+                .map(|value| (value.as_bool() == Some(true)).then_some(()))
+        }))
+        .unwrap_or_else(|error| {
+            let observed = page.eval(&format!("document.getElementById('{element_id}')?.checked"));
+            panic!("Wait for {label}: {error}. Observed: {observed:?}");
         });
     }
 
@@ -516,8 +530,12 @@ mod browser_visual {
         wait_until_ready(&page);
         wait_for_text(&page, "catalog-section-title", "Components");
         open_panel(&page, "Checkbox");
+        wait_for_text(&page, "checkbox-indeterminate-title", "Indeterminate");
+        wait_for_checked(&page, "checkbox-cargo", false);
         click_id(&page, "checkbox-all");
-        wait_for_text(&page, "checkbox-selected-count", "Selected 2 of 2");
+        wait_for_checked(&page, "checkbox-all", true);
+        wait_for_checked(&page, "checkbox-cargo", true);
+        wait_for_checked(&page, "checkbox-main", true);
         capture_light_and_dark(&page, &out_dir, "interactive-checkbox-toggled");
         close_panel(&page);
         assert_no_console_or_page_errors(&page, "interactive-checkbox-closed");

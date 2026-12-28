@@ -92,8 +92,9 @@ public struct EventInput: Sendable {
         pendingChanges.insert(node).inserted
       else { return }
     }
+    let eventName = Self.wireEventName(event)
     let input = EventInput(
-      nodeId: node, eventName: String(describing: event),
+      nodeId: node, eventName: eventName,
       value: checkedChange ? String(checked) : value, checked: checked,
       parentNode: n.parent ?? 0, state: n.state, json: json)
     Task {
@@ -112,6 +113,13 @@ public struct EventInput: Sendable {
           store.receive(reply)
         }
       } catch { store.error("ActionFailed", String(describing: error)) }
+    }
+  }
+
+  private static func wireEventName(_ event: EventId) -> String {
+    switch event {
+    case .scrollViewport: return "viewport"
+    default: return String(describing: event)
     }
   }
 }

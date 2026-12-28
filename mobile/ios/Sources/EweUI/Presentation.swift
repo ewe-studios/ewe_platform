@@ -5,10 +5,19 @@
     static let defaultValue: (@MainActor @Sendable (ColorScheme) -> Void)? = nil
   }
 
+  private struct ToggleDesignStyleKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable (EweDesignStyle) -> Void)? = nil
+  }
+
   public extension EnvironmentValues {
     var eweToggleAppearance: (@MainActor @Sendable (ColorScheme) -> Void)? {
       get { self[ToggleAppearanceKey.self] }
       set { self[ToggleAppearanceKey.self] = newValue }
+    }
+
+    var eweToggleDesignStyle: (@MainActor @Sendable (EweDesignStyle) -> Void)? {
+      get { self[ToggleDesignStyleKey.self] }
+      set { self[ToggleDesignStyleKey.self] = newValue }
     }
   }
 
@@ -97,7 +106,9 @@
     let supplemental: [NodeRecord]
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.eweDesignStyle) private var designStyle
     @Environment(\.eweToggleAppearance) private var toggleAppearance
+    @Environment(\.eweToggleDesignStyle) private var toggleDesignStyle
 
     private func findBackButton(in nodes: [NodeRecord]) -> NodeRecord? {
       for node in nodes {
@@ -126,10 +137,26 @@
         classes, dark: colorScheme == .dark, compact: horizontalSizeClass == .compact)
       NavigationStack {
         ZStack {
-          if let background = style.background {
+          if designStyle == .appleIOS {
+            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+          } else if let background = style.background {
             background.ignoresSafeArea()
           }
-          EweColumn(nodes: controls, alignment: .leading, spacing: style.gap ?? 0) { child in
+          let pageSpacing =
+            horizontalSizeClass == .compact && !hasList
+            ? min(style.gap ?? 10, 10)
+            : (style.gap ?? 0)
+          let pagePadding: EdgeInsets =
+            hasList
+            ? EdgeInsets()
+            : (horizontalSizeClass == .compact
+              ? EdgeInsets(
+                top: min(style.padding.top, 8),
+                leading: style.padding.leading > 0 ? style.padding.leading : 16,
+                bottom: style.padding.bottom,
+                trailing: style.padding.trailing > 0 ? style.padding.trailing : 16)
+              : style.padding.swiftUI)
+          EweColumn(nodes: controls, alignment: .leading, spacing: pageSpacing) { child in
             if child.kind == .insetList {
               EweInsetList(screen: screen, node: child, footer: count)
             } else {
@@ -137,10 +164,11 @@
             }
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .padding(hasList ? EdgeInsets() : style.padding.swiftUI)
+          .padding(pagePadding)
         }
+        .eweLayerHost()
         .navigationTitle(title?.text ?? "")
-        .navigationBarTitleDisplayMode(backButton == nil ? .large : .inline)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           if let backButton {
             ToolbarItem(placement: .navigationBarLeading) {
@@ -161,12 +189,25 @@
               EweToolbarButton(node: action) { screen.sendTap(action) }
                 .modifier(EweNodeStyle(theme: screen.theme, node: action))
             }
+            if let toggleDesignStyle {
+              Button {
+                toggleDesignStyle(designStyle)
+              } label: {
+                Text(designStyle == .appleIOS ? "iOS" : "GPUIKit")
+                  .font(.caption.weight(.semibold))
+              }
+              .accessibilityIdentifier("ewe-design-style-toggle")
+              .accessibilityLabel(
+                designStyle == .appleIOS
+                  ? "Switch to GPUIKit style" : "Switch to Apple iOS style")
+            }
             if let toggleAppearance {
               Button {
                 toggleAppearance(colorScheme)
               } label: {
                 Image(systemName: colorScheme == .dark ? "sun.max" : "moon")
               }
+              .accessibilityIdentifier("ewe-appearance-toggle")
               .accessibilityLabel(colorScheme == .dark ? "Switch to light mode" : "Switch to dark mode")
             }
           }

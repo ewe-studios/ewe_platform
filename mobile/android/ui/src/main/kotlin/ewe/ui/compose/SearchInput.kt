@@ -33,7 +33,7 @@ import io.github.ewe_studios.ui.ui.R
 @Composable
 internal fun SearchInput(record: NodeRecord, bridge: EventBridge, modifier: Modifier, enabled: Boolean) {
     val initial = record.props[PropId.VALUE]?.label.orEmpty()
-    var query by remember(record, initial) { mutableStateOf(initial) }
+    var query by remember(record.renderIdentity, initial) { mutableStateOf(initial) }
     val focus = LocalFocusManager.current
     val change: (String) -> Unit = {
         query = it

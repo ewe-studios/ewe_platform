@@ -298,17 +298,29 @@ fn section(key: &str, heading: &str, description: &str, body: Html) -> Html {
     }
 }
 
-fn context_area<const SERVER: bool>(id: &str, label_id: &str) -> Html {
-    let label = text_node(label_id, "Right-click here", "kit-nm-muted");
+fn context_area<const SERVER: bool>(
+    id: &str,
+    label_id: &str,
+    is_desktop: bool,
+    is_mobile: bool,
+) -> Html {
+    let prompt = if is_desktop {
+        "Right-click here"
+    } else if is_mobile {
+        "Tap to open menu"
+    } else {
+        "Click to open menu"
+    };
+    let trigger_class = if is_desktop {
+        "context-trigger menu-region center-face kit-nm-area"
+    } else {
+        "menu-trigger menu-region center-face kit-nm-area"
+    };
+    let label = text_node(label_id, prompt, "kit-nm-muted");
     let box_body = foundation_ui_runtime::html! {
         <Stack align="center" spacing="0">{label}</Stack>
     };
-    let area = command_button::<SERVER>(
-        id,
-        "Right-click here",
-        "context-trigger menu-region center-face kit-nm-area",
-    )
-    .render_with_content(box_body, true);
+    let area = command_button::<SERVER>(id, prompt, trigger_class).render_with_content(box_body, true);
     foundation_ui_runtime::html! {
         <Stack class="kit-menu-column" spacing="0">{area}</Stack>
     }
@@ -541,7 +553,12 @@ impl Gallery {
             .collect()
     }
 
-    fn render_popup<const SERVER: bool>(&self, kind: TriggerKind, level: usize) -> Html {
+    fn render_popup<const SERVER: bool>(
+        &self,
+        kind: TriggerKind,
+        level: usize,
+        is_desktop: bool,
+    ) -> Html {
         let spec_entries = self.level_entries(kind, level);
         let entries = Self::to_menu_entries::<SERVER>(&spec_entries);
         let id = if level == 0 {
@@ -555,15 +572,19 @@ impl Gallery {
                 TriggerKind::MenuItems => "nm-items-trigger",
                 TriggerKind::Dropdown => "nm-dropdown-trigger",
             };
-            let placement = match kind {
-                TriggerKind::Dropdown => MenuPopupPlacement::Default,
-                TriggerKind::Builder | TriggerKind::MenuItems => MenuPopupPlacement::Context,
+            let placement = if is_desktop
+                && matches!(kind, TriggerKind::Builder | TriggerKind::MenuItems)
+            {
+                MenuPopupPlacement::Context
+            } else {
+                MenuPopupPlacement::Default
             };
-            (
-                trigger.to_owned(),
-                placement,
-                "kit-menu-popup menu-root kit-menu-edit-panel native-dropdown",
-            )
+            let classes = if is_desktop {
+                "kit-menu-popup menu-root kit-menu-edit-panel native-dropdown"
+            } else {
+                "kit-menu-popup menu-root kit-menu-edit-panel"
+            };
+            (trigger.to_owned(), placement, classes)
         } else {
             let parent = self.submenus[level - 1];
             (
@@ -583,25 +604,30 @@ impl Gallery {
             popup = popup.with_check_side(MenuCheckSide::Left);
         }
         let mut rendered = popup.render_popup();
-        if level == 0 {
+        if level == 0 && is_desktop {
             attach_native_metadata::<SERVER>(&mut rendered, &spec_entries);
         }
         rendered
     }
 
     /// Render the three Kit `NativeMenu` sections and any active popup levels.
-    pub(super) fn render<const SERVER: bool>(&self) -> Html {
+    pub(super) fn render<const SERVER: bool>(&self, is_desktop: bool, is_mobile: bool) -> Html {
         let builder = section(
             "builder",
             "Builder API",
             "Supports disabled items, checked states, and submenus.",
-            context_area::<SERVER>("nm-builder-trigger", "nm-builder-label"),
+            context_area::<SERVER>(
+                "nm-builder-trigger",
+                "nm-builder-label",
+                is_desktop,
+                is_mobile,
+            ),
         );
         let items = section(
             "items",
             "Menu Items",
             "Existing GPUI menu definitions can be reused directly.",
-            context_area::<SERVER>("nm-items-trigger", "nm-items-label"),
+            context_area::<SERVER>("nm-items-trigger", "nm-items-label", is_desktop, is_mobile),
         );
         let dropdown_button = command_button::<SERVER>(
             "nm-dropdown-trigger",
@@ -618,9 +644,9 @@ impl Gallery {
 
         let mut popups = Vec::new();
         if let Some(kind) = self.open {
-            popups.push(self.render_popup::<SERVER>(kind, 0));
+            popups.push(self.render_popup::<SERVER>(kind, 0, is_desktop));
             for level in 1..=self.submenus.len() {
-                popups.push(self.render_popup::<SERVER>(kind, level));
+                popups.push(self.render_popup::<SERVER>(kind, level, is_desktop));
             }
         }
 

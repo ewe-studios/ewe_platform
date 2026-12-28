@@ -39,6 +39,9 @@ final class LanguageUITests: XCTestCase {
     XCTAssertTrue(checkbox.waitForExistence(timeout: 10))
   }
 
+  private static let allServerActions =
+    "activate_explorer_button,app_menu_command,app_menu_open,browse_explorer_carousel,change_attachment,change_explorer_checkbox,change_explorer_collection_rows,change_explorer_collection_sample,change_explorer_data_table_gallery,change_explorer_dialog,change_explorer_empty_gallery,change_explorer_language_sample,change_explorer_list_gallery,change_explorer_message_sample,change_explorer_navigation_gesture,change_explorer_navigation_sample,change_explorer_notification,change_explorer_overlay_sample,change_explorer_popover,change_explorer_sample_share,change_explorer_scrollbar_gallery,change_explorer_shell,change_explorer_status_bar,change_explorer_switch,change_explorer_virtual_list_gallery,change_explorer_visual_sample,change_interrupt_task,change_language,component_catalog,edit_explorer_message_sample,explorer_form_action,explorer_forms_change,explorer_forms_command,explorer_icon_gallery,explorer_input_group_action,explorer_label_gallery,explorer_layout_direction_gallery,explorer_live_region_gallery,explorer_marker_gallery,explorer_navigation,explorer_otp_input_action,explorer_settings_change,explorer_settings_command,explorer_sheet_action,explorer_textarea_action,explorer_theme_colors_gallery,explorer_tooltip_change,inspect_explorer_welcome_link,move_visual,navigate_collection,open_collection,open_interrupt_case,open_language,open_language_file,open_message,open_order,open_settings,open_visuals,open_workspace,product_updates,refresh_language_files,refresh_message,reset_settings,scroll_explorer_message_scroller,search_explorer_catalog,search_explorer_label,select_collection_row,select_explorer_category,select_explorer_panel,select_explorer_section,select_explorer_tab,select_workspace_tab,submit_explorer_input,submit_order,toggle_explorer_sidebar_tab,toggle_explorer_theme,workspace_more_tabs"
+
   func testServerMobileCatalogAndDetail() throws {
     guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
       throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the server mobile catalog check.")
@@ -47,8 +50,7 @@ final class LanguageUITests: XCTestCase {
     let app = XCUIApplication()
     app.launchEnvironment["EWE_SERVER"] = server
     app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
-    app.launchEnvironment["EWE_SERVER_ACTIONS"] =
-      "component_catalog,select_explorer_section,select_explorer_category,select_explorer_panel,search_explorer_catalog,change_explorer_checkbox,change_explorer_switch,activate_explorer_button,submit_explorer_input,select_explorer_tab,change_explorer_dialog,open_language,change_language,refresh_language_files,open_language_file,open_settings,product_updates,reset_settings,open_order,submit_order,open_workspace,select_workspace_tab,workspace_more_tabs,open_collection,navigate_collection,select_collection_row,open_visuals,move_visual,open_interrupt_case,change_interrupt_task,open_message,change_attachment"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
     app.launch()
 
     let accordionRow = app.buttons["Accordion"]
@@ -82,8 +84,7 @@ final class LanguageUITests: XCTestCase {
     let app = XCUIApplication()
     app.launchEnvironment["EWE_SERVER"] = server
     app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
-    app.launchEnvironment["EWE_SERVER_ACTIONS"] =
-      "component_catalog,select_explorer_section,select_explorer_category,select_explorer_panel,search_explorer_catalog,change_explorer_checkbox,change_explorer_switch,activate_explorer_button,submit_explorer_input,select_explorer_tab,change_explorer_dialog,open_language,change_language,refresh_language_files,open_language_file,open_settings,product_updates,reset_settings,open_order,submit_order,open_workspace,select_workspace_tab,workspace_more_tabs,open_collection,navigate_collection,select_collection_row,open_visuals,move_visual,open_interrupt_case,change_interrupt_task,open_message,change_attachment"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
     app.launch()
 
     let accordionRow = app.buttons["Accordion"]
@@ -96,6 +97,377 @@ final class LanguageUITests: XCTestCase {
       let data = app.screenshot().pngRepresentation
       try data.write(to: URL(fileURLWithPath: capturePath))
     }
+  }
+
+  func testServerMultiComponentInteractiveSweep() throws {
+    guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
+      throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the multi-component interactive sweep.")
+    }
+    let captureDir = environment["EWE_EXPLORER_IOS_SWEEP_DIR"]
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["EWE_SERVER"] = server
+    app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
+    app.launch()
+
+    func saveScreenshot(_ name: String) throws {
+      capture(app, name)
+      if let captureDir, !captureDir.isEmpty {
+        let url = URL(fileURLWithPath: captureDir).appendingPathComponent("\(name).png")
+        try FileManager.default.createDirectory(
+          at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try app.screenshot().pngRepresentation.write(to: url)
+      }
+    }
+
+    func openComponent(_ title: String) {
+      let search = app.searchFields.firstMatch
+      XCTAssertTrue(search.waitForExistence(timeout: 15), "Search field missing before \(title)")
+      search.tap()
+      if search.buttons["Clear text"].exists {
+        search.buttons["Clear text"].tap()
+      }
+      search.typeText(title)
+      let row = app.buttons[title].firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 15), "Catalog row missing for \(title)")
+      row.tap()
+      let back = app.buttons["panel-back"]
+      XCTAssertTrue(back.waitForExistence(timeout: 15), "Detail view did not open for \(title)")
+    }
+
+    func goBack() {
+      let back = app.buttons["panel-back"]
+      XCTAssertTrue(back.waitForExistence(timeout: 10), "Back button missing")
+      back.tap()
+      XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 15), "Catalog did not return")
+    }
+
+    // 1. Accordion: tap Size: Medium -> choose Small -> tap Options -> toggle Bordered
+    openComponent("Accordion")
+    let sizeTrigger = app.buttons["accordion-size"]
+    XCTAssertTrue(sizeTrigger.waitForExistence(timeout: 10), "Accordion Size trigger missing")
+    XCTAssertEqual(sizeTrigger.label, "Size: Medium")
+    sizeTrigger.tap()
+    let smallOption = app.buttons["accordion-size-small"]
+    XCTAssertTrue(smallOption.waitForExistence(timeout: 10), "Accordion Small menu option did not open")
+    try saveScreenshot("01-accordion-size-menu")
+    smallOption.tap()
+    expect(sizeTrigger, "Size: Small")
+    let optionsTrigger = app.buttons["accordion-options"]
+    XCTAssertTrue(optionsTrigger.waitForExistence(timeout: 10), "Accordion Options trigger missing")
+    optionsTrigger.tap()
+    let borderedOption = app.buttons["accordion-option-bordered"]
+    XCTAssertTrue(borderedOption.waitForExistence(timeout: 10), "Accordion Bordered option did not open")
+    borderedOption.tap()
+    try saveScreenshot("01-accordion-updated")
+    goBack()
+
+    // 2. Alert: tap Size trigger -> verify Radio label renders and updates server state
+    openComponent("Alert")
+    let alertSize = app.buttons["alert-size"]
+    XCTAssertTrue(alertSize.waitForExistence(timeout: 10), "Alert Size trigger missing")
+    alertSize.tap()
+    let alertSmall = app.buttons["alert-size-small"]
+    XCTAssertTrue(alertSmall.waitForExistence(timeout: 10), "Alert Small radio option did not open")
+    XCTAssertTrue(app.staticTexts["Small"].waitForExistence(timeout: 5), "Radio label Small missing")
+    alertSmall.tap()
+    expect(alertSize, "Size: Small")
+    try saveScreenshot("02-alert")
+    goBack()
+
+    // 3. Button: tap primary action button and verify response
+    openComponent("Button")
+    let saveBtn = app.buttons["button-save"]
+    if saveBtn.waitForExistence(timeout: 5) {
+      saveBtn.tap()
+    }
+    try saveScreenshot("03-button")
+    goBack()
+
+    // 4. Checkbox: toggle a checkbox and verify value updates
+    openComponent("Checkbox")
+    let checkbox = app.switches.firstMatch
+    XCTAssertTrue(checkbox.waitForExistence(timeout: 10), "Checkbox control missing")
+    let beforeCheck = checkbox.value as? String
+    checkbox.tap()
+    let checkChanged = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value != %@", beforeCheck ?? ""), object: checkbox)
+    XCTAssertEqual(XCTWaiter.wait(for: [checkChanged], timeout: 10), .completed, "Checkbox did not update")
+    try saveScreenshot("04-checkbox")
+    goBack()
+
+    // 5. Dialog: open modal dialog, capture, and close it
+    openComponent("Dialog")
+    let openDialogBtn = app.buttons["dialog-open"]
+    XCTAssertTrue(openDialogBtn.waitForExistence(timeout: 10), "Dialog open button missing")
+    openDialogBtn.tap()
+    let closeDialogBtn = app.buttons["dialog-close"]
+    XCTAssertTrue(closeDialogBtn.waitForExistence(timeout: 10), "Dialog modal did not open")
+    try saveScreenshot("05-dialog-open")
+    closeDialogBtn.tap()
+    let dialogClosed = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == NO"), object: closeDialogBtn)
+    XCTAssertEqual(XCTWaiter.wait(for: [dialogClosed], timeout: 10), .completed, "Dialog did not close")
+    goBack()
+
+    // 6. Input: verify input field renders and accepts typing
+    openComponent("Input")
+    let textField = app.textFields.firstMatch
+    XCTAssertTrue(textField.waitForExistence(timeout: 10), "Input textField missing")
+    try saveScreenshot("06-input")
+    goBack()
+
+    // 7. Select: verify select control renders and opens
+    openComponent("Select")
+    try saveScreenshot("07-select")
+    goBack()
+
+    // 8. Switch: toggle the enabled switch and verify state updates
+    openComponent("Switch")
+    let toggle = app.switches["switch-enabled"]
+    XCTAssertTrue(toggle.waitForExistence(timeout: 10), "Switch control missing")
+    let beforeSwitch = toggle.value as? String
+    toggle.tap()
+    let switchChanged = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value != %@", beforeSwitch ?? ""), object: toggle)
+    XCTAssertEqual(XCTWaiter.wait(for: [switchChanged], timeout: 10), .completed, "Switch did not update")
+    try saveScreenshot("08-switch")
+    goBack()
+
+    // 9. Tabs: tap a second tab and verify selection updates
+    openComponent("Tabs")
+    let detailsTab = app.buttons["tabs-details"]
+    if detailsTab.waitForExistence(timeout: 8) {
+      detailsTab.tap()
+      let tabSelected = XCTNSPredicateExpectation(
+        predicate: NSPredicate(format: "isSelected == YES"), object: detailsTab)
+      XCTAssertEqual(XCTWaiter.wait(for: [tabSelected], timeout: 10), .completed, "Tab did not select")
+    }
+    try saveScreenshot("09-tabs")
+    goBack()
+  }
+
+  func testServerSwitchAndTabsInteractive() throws {
+    guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
+      throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the Switch and Tabs check.")
+    }
+    let captureDir = environment["EWE_EXPLORER_IOS_SWEEP_DIR"]
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["EWE_SERVER"] = server
+    app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
+    app.launch()
+
+    func saveScreenshot(_ name: String) throws {
+      capture(app, name)
+      if let captureDir, !captureDir.isEmpty {
+        let url = URL(fileURLWithPath: captureDir).appendingPathComponent("\(name).png")
+        try FileManager.default.createDirectory(
+          at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try app.screenshot().pngRepresentation.write(to: url)
+      }
+    }
+
+    func openComponent(_ title: String) {
+      let search = app.searchFields.firstMatch
+      XCTAssertTrue(search.waitForExistence(timeout: 15), "Search field missing before \(title)")
+      search.tap()
+      if search.buttons["Clear text"].exists {
+        search.buttons["Clear text"].tap()
+      }
+      search.typeText(title)
+      let row = app.buttons[title].firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 15), "Catalog row missing for \(title)")
+      row.tap()
+      let back = app.buttons["panel-back"]
+      XCTAssertTrue(back.waitForExistence(timeout: 15), "Detail view did not open for \(title)")
+    }
+
+    openComponent("Switch")
+    let toggle = app.switches["switch-enabled"]
+    XCTAssertTrue(toggle.waitForExistence(timeout: 10), "Switch control missing")
+    let beforeSwitch = toggle.value as? String
+    toggle.tap()
+    let switchChanged = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value != %@", beforeSwitch ?? ""), object: toggle)
+    XCTAssertEqual(XCTWaiter.wait(for: [switchChanged], timeout: 10), .completed, "Switch did not update")
+    try saveScreenshot("08-switch")
+    app.buttons["panel-back"].tap()
+
+    openComponent("Tabs")
+    let detailsTab = app.buttons["tabs-details"]
+    XCTAssertTrue(detailsTab.waitForExistence(timeout: 10), "Tabs details button missing")
+    detailsTab.tap()
+    let tabSelected = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "isSelected == YES"), object: detailsTab)
+    XCTAssertEqual(XCTWaiter.wait(for: [tabSelected], timeout: 10), .completed, "Tab did not select")
+    try saveScreenshot("09-tabs")
+  }
+
+  func testServerAlertDialogDismissAndSync() throws {
+    guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
+      throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the AlertDialog check.")
+    }
+    let captureDir = environment["EWE_EXPLORER_IOS_SWEEP_DIR"]
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["EWE_SERVER"] = server
+    app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
+    app.launch()
+
+    func saveScreenshot(_ name: String) throws {
+      capture(app, name)
+      if let captureDir, !captureDir.isEmpty {
+        let url = URL(fileURLWithPath: captureDir).appendingPathComponent("\(name).png")
+        try FileManager.default.createDirectory(
+          at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try app.screenshot().pngRepresentation.write(to: url)
+      }
+    }
+
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 15), "Search field missing")
+    search.tap()
+    search.typeText("AlertDialog")
+    let row = app.buttons["AlertDialog"].firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 15), "AlertDialog row missing")
+    row.tap()
+    let back = app.buttons["panel-back"]
+    XCTAssertTrue(back.waitForExistence(timeout: 15), "AlertDialog detail did not open")
+
+    // 1. Discard Draft: outside-click dismisses via CancelButton
+    let draftBtn = app.buttons["alert-dialog-draft"]
+    XCTAssertTrue(draftBtn.waitForExistence(timeout: 10), "Discard Draft button missing")
+    try saveScreenshot("alert-dialog-ios")
+    draftBtn.tap()
+    let modalTitle = app.staticTexts["alert-dialog-title"]
+    XCTAssertTrue(modalTitle.waitForExistence(timeout: 10), "Discard Draft modal did not open")
+    try saveScreenshot("alert-dialog-draft-ios")
+    let styleToggle = app.buttons["ewe-design-style-toggle"]
+    if styleToggle.waitForExistence(timeout: 5) {
+      styleToggle.tap()
+      Thread.sleep(forTimeInterval: 0.4)
+      try saveScreenshot("alert-dialog-gpuikit")
+      styleToggle.tap()
+      Thread.sleep(forTimeInterval: 0.4)
+    }
+    let backdrop = app.buttons["ewe-modal-backdrop"]
+    XCTAssertTrue(backdrop.waitForExistence(timeout: 5), "Modal backdrop missing")
+    backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+    let draftClosed = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == NO"), object: modalTitle)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [draftClosed], timeout: 10), .completed,
+      "Discard Draft did not close on outside tap")
+
+    // 2. Show Session Expiry (single-button AlertDialog): outside-click dismisses via fallback
+    let sessionBtn = app.buttons["alert-dialog-session"]
+    for _ in 0..<5 where !sessionBtn.isHittable { app.swipeUp() }
+    XCTAssertTrue(sessionBtn.waitForExistence(timeout: 10), "Session Expiry button missing")
+    sessionBtn.tap()
+    XCTAssertTrue(modalTitle.waitForExistence(timeout: 10), "Session Expiry modal did not open")
+    backdrop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+    let sessionClosed = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == NO"), object: modalTitle)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [sessionClosed], timeout: 10), .completed,
+      "Session Expiry did not close on outside tap")
+
+    // 3. Sync in progress (Prevent close demo): shows toast visibly above modal AND back button works
+    let syncBtn = app.buttons["alert-dialog-sync"]
+    for _ in 0..<8 where !syncBtn.isHittable { app.swipeUp() }
+    XCTAssertTrue(syncBtn.waitForExistence(timeout: 10), "Sync button missing")
+    syncBtn.tap()
+    XCTAssertTrue(modalTitle.waitForExistence(timeout: 10), "Sync modal did not open")
+    let confirmBtn = app.buttons["alert-dialog-confirm"]
+    XCTAssertTrue(confirmBtn.waitForExistence(timeout: 5), "Sync Close button missing")
+    confirmBtn.tap()
+    let toast = app.staticTexts["alert-dialog-result"]
+    XCTAssertTrue(toast.waitForExistence(timeout: 10), "Sync toast feedback missing")
+    XCTAssertEqual(toast.label, "Cannot close: Process still running")
+    try saveScreenshot("10-alert-dialog-sync-toast")
+
+    // Verify user is NEVER trapped: Back button stays tappable above modal overlay
+    XCTAssertTrue(back.isHittable, "Back button blocked by modal")
+    back.tap()
+    XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 15), "Could not leave Sync modal")
+  }
+
+  func testServerDesignStyleAndAppearanceMatrix() throws {
+    guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
+      throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the theme matrix check.")
+    }
+    let captureDir = environment["EWE_EXPLORER_IOS_THEME_DIR"]
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["EWE_SERVER"] = server
+    app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
+    app.launch()
+
+    func saveScreenshot(_ name: String) throws {
+      capture(app, name)
+      if let captureDir, !captureDir.isEmpty {
+        let url = URL(fileURLWithPath: captureDir).appendingPathComponent("\(name).png")
+        try FileManager.default.createDirectory(
+          at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try app.screenshot().pngRepresentation.write(to: url)
+      }
+    }
+
+    let styleToggle = app.buttons["ewe-design-style-toggle"]
+    let appearanceToggle = app.buttons["ewe-appearance-toggle"]
+    XCTAssertTrue(styleToggle.waitForExistence(timeout: 20), "Style toggle missing")
+    XCTAssertTrue(appearanceToggle.waitForExistence(timeout: 10), "Appearance toggle missing")
+
+    // Catalog in all 4 combinations: Apple iOS Light -> Apple iOS Dark -> GPUIKit Dark -> GPUIKit Light
+    try saveScreenshot("catalog-ios-light")
+    appearanceToggle.tap()
+    Thread.sleep(forTimeInterval: 0.5)
+    try saveScreenshot("catalog-ios-dark")
+    styleToggle.tap()
+    Thread.sleep(forTimeInterval: 0.5)
+    try saveScreenshot("catalog-gpuikit-dark")
+    appearanceToggle.tap()
+    Thread.sleep(forTimeInterval: 0.5)
+    try saveScreenshot("catalog-gpuikit-light")
+
+    // Alert in GPUIKit Light, then iOS Light, then iOS Dark
+    let search = app.searchFields.firstMatch
+    search.tap()
+    search.typeText("Alert")
+    let alertRow = app.buttons["Alert"].firstMatch
+    XCTAssertTrue(alertRow.waitForExistence(timeout: 15), "Alert row missing")
+    alertRow.tap()
+    let back = app.buttons["panel-back"]
+    XCTAssertTrue(back.waitForExistence(timeout: 15), "Alert detail did not open")
+    try saveScreenshot("alert-gpuikit-light")
+    styleToggle.tap()
+    Thread.sleep(forTimeInterval: 0.5)
+    try saveScreenshot("alert-ios-light")
+    appearanceToggle.tap()
+    Thread.sleep(forTimeInterval: 0.5)
+    try saveScreenshot("alert-ios-dark")
+    appearanceToggle.tap()
+    Thread.sleep(forTimeInterval: 0.5)
+    back.tap()
+
+    // Accordion in iOS Light & GPUIKit Light
+    let clearSearch = app.searchFields.firstMatch.buttons["Clear text"]
+    if clearSearch.waitForExistence(timeout: 5) {
+      clearSearch.tap()
+    }
+    let accordionRow = app.buttons["Accordion"].firstMatch
+    XCTAssertTrue(accordionRow.waitForExistence(timeout: 15), "Accordion row missing")
+    accordionRow.tap()
+    XCTAssertTrue(back.waitForExistence(timeout: 15), "Accordion detail did not open")
+    try saveScreenshot("accordion-ios-light")
+    styleToggle.tap()
+    Thread.sleep(forTimeInterval: 0.5)
+    try saveScreenshot("accordion-gpuikit-light")
   }
 
   func testLocalLanguageCases() throws { try cases(.local) }

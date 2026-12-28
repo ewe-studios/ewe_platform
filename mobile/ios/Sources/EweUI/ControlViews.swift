@@ -28,20 +28,47 @@ import SwiftUI
 
 @MainActor struct EweSubmitButton: View {
   let node: NodeRecord
+  var expandWidth = false
   let action: () -> Void
-  var body: some View { Button(node.text ?? "", action: action).buttonStyle(.borderedProminent) }
+  var body: some View {
+    Button(action: action) {
+      Text(node.text ?? "")
+        .lineLimit(1)
+        .fixedSize(horizontal: !expandWidth, vertical: false)
+        .frame(maxWidth: expandWidth ? .infinity : nil)
+    }
+    .buttonStyle(.borderedProminent)
+  }
 }
 
 @MainActor struct EweCancelButton: View {
   let node: NodeRecord
+  var expandWidth = false
   let action: () -> Void
-  var body: some View { Button(node.text ?? "", role: .cancel, action: action) }
+  var body: some View {
+    Button(role: .cancel, action: action) {
+      Text(node.text ?? "")
+        .lineLimit(1)
+        .fixedSize(horizontal: !expandWidth, vertical: false)
+        .frame(maxWidth: expandWidth ? .infinity : nil)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
 }
 
 @MainActor struct EweDestructiveButton: View {
   let node: NodeRecord
+  var expandWidth = false
   let action: () -> Void
-  var body: some View { Button(node.text ?? "", role: .destructive, action: action) }
+  var body: some View {
+    Button(role: .destructive, action: action) {
+      Text(node.text ?? "")
+        .lineLimit(1)
+        .fixedSize(horizontal: !expandWidth, vertical: false)
+        .frame(maxWidth: expandWidth ? .infinity : nil)
+    }
+  }
 }
 
 @MainActor struct EweCheckmarkButton: View {
@@ -65,29 +92,48 @@ import SwiftUI
 /// Native radio choice button that dispatches selection events.
 @MainActor struct EweRadio<Children: View>: View {
   let node: NodeRecord
+  let hasImageChild: Bool
   let children: Children
   let onSelect: () -> Void
 
-  init(node: NodeRecord, @ViewBuilder children: () -> Children, onSelect: @escaping () -> Void) {
+  init(
+    node: NodeRecord,
+    hasImageChild: Bool = false,
+    @ViewBuilder children: () -> Children,
+    onSelect: @escaping () -> Void
+  ) {
     self.node = node
+    self.hasImageChild = hasImageChild
     self.children = children()
     self.onSelect = onSelect
   }
 
   private var checked: Bool { node.props[.checked] == .bool(true) }
 
+  private var displayLabel: String? {
+    if let text = node.text, !text.isEmpty { return text }
+    if !hasImageChild, let a11y = node.props[.a11yLabel]?.description, !a11y.isEmpty {
+      return a11y
+    }
+    return nil
+  }
+
   var body: some View {
     Button(action: onSelect) {
       HStack(spacing: 8) {
-        Image(systemName: checked ? "largecircle.fill.circle" : "circle")
-          .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+        if !hasImageChild {
+          Image(systemName: checked ? "largecircle.fill.circle" : "circle")
+            .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+        }
         VStack(alignment: .leading, spacing: 2) {
-          if let label = node.text, !label.isEmpty {
+          if let label = displayLabel {
             Text(label)
+              .fixedSize(horizontal: false, vertical: true)
           }
           children
         }
       }
+      .padding(.vertical, 2)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -121,6 +167,8 @@ import SwiftUI
         children
         if let label = node.text, !label.isEmpty {
           Text(label)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
         }
       }
     }

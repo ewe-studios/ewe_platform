@@ -87,6 +87,8 @@ pub(super) struct Gallery {
     size: AccordionSize,
     menu: Option<Menu>,
     options: std::collections::BTreeSet<&'static str>,
+    switch_on: bool,
+    checkbox_checked: bool,
 }
 
 impl Default for Gallery {
@@ -101,11 +103,25 @@ impl Default for Gallery {
             size: AccordionSize::Medium,
             menu: None,
             options: std::collections::BTreeSet::new(),
+            switch_on: false,
+            checkbox_checked: false,
         }
     }
 }
 
 impl Gallery {
+    pub(super) fn set_control(
+        &mut self,
+        name: &str,
+        checked: bool,
+    ) -> Result<(), ErrorTrace<ActionError>> {
+        match name {
+            "accordion-switch" => self.switch_on = checked,
+            "accordion-checkbox" => self.checkbox_checked = checked,
+            _ => return Err(input_error("Use an accordion content control")),
+        }
+        Ok(())
+    }
     pub(super) fn change(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
         let menu = self.menu.take();
         match command {
@@ -222,7 +238,8 @@ impl Gallery {
 
     pub(super) fn render<const SERVER: bool>(&self, detail: bool, surface: MountSurface) -> Html {
         let disabled = self.options.contains("Disabled");
-        let default_items = build_items::<SERVER>(QUESTIONS);
+        let default_items =
+            build_items::<SERVER>(QUESTIONS, self.switch_on, self.checkbox_checked);
         let mut default_group = self
             .questions
             .clone()
@@ -242,7 +259,7 @@ impl Gallery {
             return group;
         }
         let toolbar = self.toolbar::<SERVER>();
-        let custom_items = build_items::<SERVER>(SETTINGS);
+        let custom_items = build_items::<SERVER>(SETTINGS, self.switch_on, self.checkbox_checked);
         let mut custom_group = self
             .settings
             .clone()
@@ -276,7 +293,11 @@ impl Gallery {
     }
 }
 
-fn build_items<const SERVER: bool>(rows: &[Row]) -> Vec<AccordionItem> {
+fn build_items<const SERVER: bool>(
+    rows: &[Row],
+    switch_on: bool,
+    checkbox_checked: bool,
+) -> Vec<AccordionItem> {
     rows.iter()
         .map(|row| {
             let mut item = AccordionItem::section(
@@ -293,26 +314,31 @@ fn build_items<const SERVER: bool>(rows: &[Row]) -> Vec<AccordionItem> {
                 );
             }
             if row.key == "content" {
-                item = item.with_content(controls::<SERVER>());
+                item = item.with_content(controls::<SERVER>(switch_on, checkbox_checked));
             }
             item
         })
         .collect()
 }
 
-fn controls<const SERVER: bool>() -> Html {
-    let switch = toggle::<SERVER>("accordion-switch", "Switch", false);
+fn controls<const SERVER: bool>(switch_on: bool, checkbox_checked: bool) -> Html {
+    let switch = toggle::<SERVER>("accordion-switch", "Switch", switch_on);
     let checkbox = Checkbox::new(
         "accordion-checkbox",
         "Or a Checkbox",
         gesture_action::<SERVER>(),
     );
+    let check_state = if checkbox_checked {
+        CheckState::Checked
+    } else {
+        CheckState::Unchecked
+    };
     let checkbox = if SERVER {
         checkbox.with_action_state()
     } else {
         checkbox
     }
-    .render(CheckState::Unchecked, true);
+    .render(check_state, true);
     let checkbox = super::sample_actions::with_class(checkbox, "checkbox-show-label");
     foundation_ui_runtime::html! {<Stack axis="horizontal" class="accordion-controls" spacing="16">{switch}{checkbox}</Stack>}
 }

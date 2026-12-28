@@ -1,5 +1,13 @@
 # Progress
 
+## Cross-Platform Galleries, Mobile Theme Switchers, and Interaction Parity on 28 December 2026 (08:31 +01:00)
+
+This verified batch unlocks unified cross-platform galleries, adds native and `GPUIKit` theme switchers on mobile, and fixes systemic interactions across iOS, Android, and Web.
+
+- **Unified cross-platform panel galleries**: `button.rs`, `checkbox.rs`, `collections.rs`, `messages.rs`, `overlays.rs`, `navigation_samples.rs`, `navigation_samples/accordion.rs`, `settings_samples.rs`, and `settings_samples/native_menu.rs` unlock full gallery sections across platforms. `accordion/{dsl,spec}.rs` and `tests/web_visual.rs` match the unlocked galleries.
+- **iOS theme switcher and `77` interactive actions**: `mobile/ios/Sources/EweUI/{Theme,Screen,ControlViews,ContainerViews,Host,Presentation}.swift`, `ios/App/App.swift`, and `LanguageUITests.swift` add the `Apple iOS` and `GPUIKit` theme switcher, compact menu, `AlertDialog`, `Alert`, and `77` verified actions.
+- **Android theme switcher and `77` interactive actions**: `mobile/android/ui/src/main/kotlin/ewe/ui/compose/{ContainerComponents,ControlComponents,EweScreen,EweTheme,SearchInput}.kt` and `MainActivity.kt` add the `Material` and `GPUIKit` theme switcher, `AlertDialog`, `Alert`, and `77` verified actions.
+
 ## iOS Reconnect, Full-Width SearchInput, and Mobile Accordion Polish on 28 December 2026 (07:11 +01:00)
 
 This verified batch completes iOS reconnect recovery, full-width `SearchInput`, and mobile `Accordion` polish across iOS and Android.

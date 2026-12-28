@@ -13,7 +13,11 @@ struct EweWrapLayout: Layout {
     var maxRowWidth: CGFloat = 0
 
     for subview in subviews {
-      let size = subview.sizeThatFits(.unspecified)
+      let unconstrained = subview.sizeThatFits(.unspecified)
+      let size =
+        unconstrained.width > maxWidth && maxWidth.isFinite
+        ? subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+        : unconstrained
       if rowWidth > 0 && rowWidth + spacing + size.width > maxWidth {
         totalHeight += rowHeight + verticalSpacing
         maxRowWidth = max(maxRowWidth, rowWidth)
@@ -37,7 +41,11 @@ struct EweWrapLayout: Layout {
     let maxWidth = bounds.width
 
     for subview in subviews {
-      let size = subview.sizeThatFits(.unspecified)
+      let unconstrained = subview.sizeThatFits(.unspecified)
+      let size =
+        unconstrained.width > maxWidth && maxWidth.isFinite
+        ? subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+        : unconstrained
       if !currentRow.isEmpty && rowWidth + spacing + size.width > maxWidth {
         rows.append((currentRow, rowHeight))
         currentRow = [(subview, size)]
@@ -91,17 +99,21 @@ struct EweWrapLayout: Layout {
 /// A layer carries its children to the nearest screen or modal surface.
 @MainActor struct EweOverlay<Content: View>: View {
   let identity: ObjectIdentifier
+  var zIndex: Int = 0
   @ViewBuilder let content: () -> Content
 
   var body: some View {
     Color.clear.frame(width: 0, height: 0)
       .accessibilityHidden(true)
-      .preference(key: ScreenLayers.self, value: [Layer(id: identity, content: AnyView(content()))])
+      .preference(
+        key: ScreenLayers.self,
+        value: [Layer(id: identity, zIndex: zIndex, content: AnyView(content()))])
   }
 }
 
 private struct Layer: Identifiable {
   let id: ObjectIdentifier
+  let zIndex: Int
   let content: AnyView
 }
 
@@ -117,8 +129,12 @@ extension View {
   func eweLayerHost() -> some View {
     overlayPreferenceValue(ScreenLayers.self, alignment: .bottom) { layers in
       ZStack(alignment: .bottom) {
-        ForEach(layers) { $0.content }
+        ForEach(layers.sorted(by: { $0.zIndex < $1.zIndex })) { layer in
+          layer.content
+            .zIndex(Double(layer.zIndex))
+        }
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .transformPreference(ScreenLayers.self) { $0.removeAll() }
   }
@@ -129,54 +145,116 @@ extension View {
   let screen: EweScreen
   let node: NodeRecord
   @ViewBuilder let content: () -> Content
-  @State private var presented = false
+  @Environment(\.eweDesignStyle) private var designStyle
 
   var body: some View {
-    let anchor = Color.clear.frame(width: 0, height: 0)
-      .accessibilityHidden(true)
-      .onAppear { presented = true }
     #if os(iOS)
-      anchor.fullScreenCover(isPresented: $presented) {
-        surface.presentationBackground(.clear)
+      EweOverlay(identity: node.identity, zIndex: 10) {
+        surface
       }
     #else
-      anchor.sheet(isPresented: $presented) { surface }
+      EweOverlay(identity: node.identity, zIndex: 10) {
+        surface
+      }
     #endif
   }
 
   private var bottomAligned: Bool { screen.records(node).contains { $0.kind == .bottomSheet } }
 
+  private var isLocked: Bool {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    return classes.split(whereSeparator: { $0.isWhitespace }).contains("panel-locked")
+  }
+
   func cancelControl(in container: NodeRecord) -> NodeRecord? {
+    var fallbackClose: NodeRecord?
     for child in screen.records(container) {
       if child.kind == .cancelButton, child.actions[.tap] != nil,
         child.props[.enabled] != .bool(false) { return child }
+      if fallbackClose == nil, child.kind == .button, child.actions[.tap] != nil,
+        child.props[.enabled] != .bool(false)
+      {
+        let classes = child.props[.utilityClasses]?.description ?? ""
+        let id = child.props[.id]?.description ?? ""
+        if classes.contains("kit-dismiss") || classes.contains("kit-dialog-close")
+          || classes.contains("kit-confirm-cross")
+          || id.hasSuffix("-close") || id.hasSuffix("-cancel") || id.hasSuffix("-cross")
+        {
+          fallbackClose = child
+        }
+      }
       if child.kind != .modal, let cancel = cancelControl(in: child) { return cancel }
     }
-    return nil
+    return fallbackClose
+  }
+
+  private func singleActionFallback(in container: NodeRecord) -> NodeRecord? {
+    var buttons: [NodeRecord] = []
+    func collect(_ current: NodeRecord) {
+      for child in screen.records(current) {
+        if child.kind == .button, child.actions[.tap] != nil,
+          child.props[.enabled] != .bool(false)
+        {
+          buttons.append(child)
+        } else if child.kind != .modal {
+          collect(child)
+        }
+      }
+    }
+    collect(container)
+    return buttons.count == 1 ? buttons.first : nil
   }
 
   private func dismiss() {
-    guard let control = cancelControl(in: node) else { return }
-    screen.bridge.send(.tap, node: control.id)
+    guard !isLocked else { return }
+    guard let control = cancelControl(in: node) ?? singleActionFallback(in: node) else { return }
+    screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
   }
 
   private var surface: some View {
     ZStack(alignment: bottomAligned ? .bottom : .center) {
       Color.black.opacity(0.32)
-        .ignoresSafeArea()
+        .ignoresSafeArea(edges: .bottom)
+        .contentShape(Rectangle())
         .onTapGesture(perform: dismiss)
-        .accessibilityHidden(true)
+        .accessibilityIdentifier("ewe-modal-backdrop")
+        .accessibilityHidden(false)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Dismiss dialog")
       if bottomAligned {
         panel
+      } else if designStyle == .appleIOS {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        ViewThatFits(in: .vertical) {
+          panel.padding(20).fixedSize(horizontal: false, vertical: true)
+          ScrollView { panel.padding(20) }
+        }
+        #if os(iOS)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+        .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.45), lineWidth: 0.5))
+        #else
+        .background(.regularMaterial, in: shape)
+        #endif
+        .shadow(color: Color.black.opacity(0.22), radius: 20, x: 0, y: 10)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 24)
       } else {
-        panel
-          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-          .padding(.horizontal, 16)
+        let shape = RoundedRectangle(cornerRadius: 12)
+        ViewThatFits(in: .vertical) {
+          panel.padding(16).fixedSize(horizontal: false, vertical: true)
+          ScrollView { panel.padding(16) }
+        }
+        #if os(iOS)
+        .background(Color(uiColor: .systemBackground), in: shape)
+        #else
+        .background(.background, in: shape)
+        #endif
+        .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 24)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .eweLayerHost()
-    .interactiveDismissDisabled()
     .accessibilityAction(.escape, dismiss)
   }
 
