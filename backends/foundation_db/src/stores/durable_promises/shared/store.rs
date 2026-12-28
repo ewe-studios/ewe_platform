@@ -359,8 +359,8 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             .map_err(map_storage_err)?;
         rows.iter()
             .map(|row| {
-                let bytes = row.get::<Vec<u8>>(0).map_err(map_storage_err)?;
-                decode_promise_id(&bytes)
+                let raw = row.get::<String>(0).map_err(map_storage_err)?;
+                decode_promise_id(&raw)
             })
             .collect()
     }
@@ -775,9 +775,9 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
                 DataValue::Text(promise.action_name.clone()),
                 DataValue::Text(promise.version.clone()),
                 DataValue::Blob(promise.data.clone()),
-                DataValue::Blob(promise.data_hash.to_vec()),
+                DataValue::Text(hex::encode(promise.data_hash)),
                 DataValue::Text(metadata_json),
-                DataValue::Blob(promise.requester_identity.as_bytes().to_vec()),
+                actor_param(&promise.requester_identity),
                 opt_blob_param(promise.result.as_deref()),
                 DataValue::Integer(u64_to_i64(promise.deadline)),
                 DataValue::Text(promise_status_to_str(promise.status).to_owned()),
@@ -1587,7 +1587,7 @@ fn i64_to_u64(value: i64) -> u64 {
 }
 
 fn promise_id_param(id: PromiseId) -> DataValue {
-    DataValue::Blob(id.as_uuid().as_uuid().as_bytes().to_vec())
+    DataValue::Text(id.as_uuid().to_string())
 }
 
 fn opt_promise_id_param(id: Option<PromiseId>) -> DataValue {
@@ -1598,12 +1598,16 @@ fn opt_promise_id_param(id: Option<PromiseId>) -> DataValue {
 }
 
 fn task_id_param(id: TaskId) -> DataValue {
-    DataValue::Blob(id.as_uuid().as_uuid().as_bytes().to_vec())
+    DataValue::Text(id.as_uuid().to_string())
+}
+
+fn actor_param(actor: &ActorPublicKey) -> DataValue {
+    DataValue::Text(hex::encode(actor.as_bytes()))
 }
 
 fn opt_actor_param(actor: Option<&ActorPublicKey>) -> DataValue {
     match actor {
-        Some(key) => DataValue::Blob(key.as_bytes().to_vec()),
+        Some(key) => actor_param(key),
         None => DataValue::Null,
     }
 }
@@ -1622,31 +1626,36 @@ fn opt_u64_param(value: Option<u64>) -> DataValue {
     }
 }
 
-fn decode_uuid_v8(bytes: &[u8]) -> Result<UuidV8, PromiseStoreError> {
-    let raw: [u8; 16] = bytes.try_into().map_err(|_| {
-        PromiseStoreError::Storage(format!(
-            "expected 16-byte UUID column, got {} bytes",
-            bytes.len()
-        ))
+fn decode_uuid_v8(raw: &str) -> Result<UuidV8, PromiseStoreError> {
+    raw.parse::<UuidV8>()
+        .map_err(|err| PromiseStoreError::Storage(format!("invalid UUID v8 column '{raw}': {err}")))
+}
+
+fn decode_promise_id(raw: &str) -> Result<PromiseId, PromiseStoreError> {
+    decode_uuid_v8(raw).map(PromiseId::from_uuid)
+}
+
+fn decode_task_id(raw: &str) -> Result<TaskId, PromiseStoreError> {
+    decode_uuid_v8(raw).map(TaskId::from_uuid)
+}
+
+fn decode_data_hash(raw: &str) -> Result<[u8; 32], PromiseStoreError> {
+    let bytes = hex::decode(raw).map_err(|err| {
+        PromiseStoreError::Storage(format!("invalid hex in data_hash column: {err}"))
     })?;
-    Ok(UuidV8::from_seed_bytes(raw))
-}
-
-fn decode_promise_id(bytes: &[u8]) -> Result<PromiseId, PromiseStoreError> {
-    decode_uuid_v8(bytes).map(PromiseId::from_uuid)
-}
-
-fn decode_task_id(bytes: &[u8]) -> Result<TaskId, PromiseStoreError> {
-    decode_uuid_v8(bytes).map(TaskId::from_uuid)
-}
-
-fn decode_data_hash(bytes: &[u8]) -> Result<[u8; 32], PromiseStoreError> {
-    bytes.try_into().map_err(|_| {
+    bytes.try_into().map_err(|bad: Vec<u8>| {
         PromiseStoreError::Storage(format!(
             "expected 32-byte data_hash column, got {} bytes",
-            bytes.len()
+            bad.len()
         ))
     })
+}
+
+fn decode_actor_key(raw: &str) -> Result<ActorPublicKey, PromiseStoreError> {
+    let bytes = hex::decode(raw).map_err(|err| {
+        PromiseStoreError::Storage(format!("invalid hex in actor key column: {err}"))
+    })?;
+    Ok(ActorPublicKey::new(bytes))
 }
 
 const fn promise_status_to_str(status: PromiseStatus) -> &'static str {
@@ -1702,35 +1711,37 @@ fn str_to_task_status(raw: &str) -> Result<TaskStatus, PromiseStoreError> {
 }
 
 fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
-    let id = decode_promise_id(&row.get::<Vec<u8>>(0).map_err(map_storage_err)?)?;
+    let id = decode_promise_id(&row.get::<String>(0).map_err(map_storage_err)?)?;
     let unique_name = row.get::<String>(1).map_err(map_storage_err)?;
     let root_scope = row.get::<String>(2).map_err(map_storage_err)?;
     let root = row
-        .get::<Option<Vec<u8>>>(3)
+        .get::<Option<String>>(3)
         .map_err(map_storage_err)?
-        .map(|bytes| decode_promise_id(&bytes))
+        .as_deref()
+        .map(decode_promise_id)
         .transpose()?;
     let parent = row
-        .get::<Option<Vec<u8>>>(4)
+        .get::<Option<String>>(4)
         .map_err(map_storage_err)?
-        .map(|bytes| decode_promise_id(&bytes))
+        .as_deref()
+        .map(decode_promise_id)
         .transpose()?;
     let detached = row.get::<i64>(5).map_err(map_storage_err)? != 0;
     let action_name = row.get::<String>(6).map_err(map_storage_err)?;
     let version = row.get::<String>(7).map_err(map_storage_err)?;
     let data = row.get::<Vec<u8>>(8).map_err(map_storage_err)?;
-    let data_hash = decode_data_hash(&row.get::<Vec<u8>>(9).map_err(map_storage_err)?)?;
+    let data_hash = decode_data_hash(&row.get::<String>(9).map_err(map_storage_err)?)?;
     let metadata_json = row.get::<String>(10).map_err(map_storage_err)?;
     let metadata: BTreeMap<String, String> = serde_json::from_str(&metadata_json)
         .map_err(|err| PromiseStoreError::Storage(format!("invalid metadata JSON: {err}")))?;
-    let requester_identity = ActorPublicKey::new(row.get::<Vec<u8>>(11).map_err(map_storage_err)?);
+    let requester_identity = decode_actor_key(&row.get::<String>(11).map_err(map_storage_err)?)?;
     let result = row.get::<Option<Vec<u8>>>(12).map_err(map_storage_err)?;
     let deadline = i64_to_u64(row.get::<i64>(13).map_err(map_storage_err)?);
     let status = str_to_promise_status(&row.get::<String>(14).map_err(map_storage_err)?)?;
 
-    let task = match row.get::<Option<Vec<u8>>>(15).map_err(map_storage_err)? {
-        Some(task_id_bytes) => {
-            let task_id = decode_task_id(&task_id_bytes)?;
+    let task = match row.get::<Option<String>>(15).map_err(map_storage_err)? {
+        Some(task_id_raw) => {
+            let task_id = decode_task_id(&task_id_raw)?;
             let task_name = row
                 .get::<Option<String>>(16)
                 .map_err(map_storage_err)?
@@ -1746,9 +1757,11 @@ fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
                     .unwrap_or(0),
             );
             let locked_by = row
-                .get::<Option<Vec<u8>>>(19)
+                .get::<Option<String>>(19)
                 .map_err(map_storage_err)?
-                .map(ActorPublicKey::new);
+                .as_deref()
+                .map(decode_actor_key)
+                .transpose()?;
             let lock_expires_at = row
                 .get::<Option<i64>>(20)
                 .map_err(map_storage_err)?
