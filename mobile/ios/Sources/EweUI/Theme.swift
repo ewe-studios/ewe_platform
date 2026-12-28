@@ -602,7 +602,22 @@ struct EweNodeStyle: ViewModifier {
 
   func body(content: Content) -> some View {
     let classes = node.props[.utilityClasses]?.description ?? ""
-    let style = theme.resolve(classes, dark: scheme == .dark, compact: horizontalSizeClass == .compact)
+    let compact = horizontalSizeClass == .compact
+    var style = theme.resolve(classes, dark: scheme == .dark, compact: compact)
+    let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+    if compact && node.kind == .button {
+      if classTokens.contains("accordion-tool") || classTokens.contains("menu-trigger") {
+        style.minHeight = 34
+        style.padding = ThemeEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+      } else if classTokens.contains("explorer-detail-action") {
+        style.minHeight = 34
+        style.padding = ThemeEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+      }
+    }
 
     var padding = style.padding
     if case .length(let points, "pt") = node.props[.padding] {
@@ -720,10 +735,6 @@ struct EweNodeStyle: ViewModifier {
     }
 
     styled = AnyView(styled.padding(style.margin.swiftUI))
-
-    if let flexGrow = style.flexGrow, flexGrow > 0 {
-      styled = AnyView(styled.layoutPriority(Double(flexGrow)))
-    }
 
     return styled.transformEnvironment(\.font) { current in
       if let font { current = font }

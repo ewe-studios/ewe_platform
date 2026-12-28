@@ -1,5 +1,12 @@
 # Progress
 
+## Mobile Button Content, Accordion, Icons, and Android Scroll Fixes on 28 December 2026 (07:01 +01:00)
+
+This verified batch completes mobile `.button-with-content`, `Accordion`, icon, select, and Android scrolling fixes across iOS and Android.
+
+- **iOS layout, icons, and select fixes**: `mobile/ios/Sources/EweUI/{Screen,Theme,ControlViews}.swift` and `LanguageUITests.swift` fix `.button-with-content`, `Accordion` layout, icon rendering, and select control behavior on iOS.
+- **Android layout and scroll fixes**: `mobile/android/ui/src/main/kotlin/ewe/ui/compose/EweScreen.kt` fixes `.button-with-content`, `Accordion` layout, icon rendering, and vertical scrolling on Android.
+
 ## Web Light Mode, Attachment Gallery, and Mobile A-Z Explorer Polish on 28 December 2026 (06:44 +01:00)
 
 This verified batch aligns Web Light mode, the `Attachment` gallery, and mobile A-Z Component Explorer (`Explorer`) navigation across iOS and Android.

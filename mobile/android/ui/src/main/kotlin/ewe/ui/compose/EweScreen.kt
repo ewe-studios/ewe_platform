@@ -14,12 +14,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,7 +100,7 @@ fun EweScreen(
     bridge: EventBridge,
     modifier: Modifier = Modifier,
     behaviours: BehaviourRegistry = remember { BehaviourRegistry.standard },
-    imageLoader: @Composable (String, Modifier) -> Unit = { _, m -> Spacer(m) },
+    imageLoader: @Composable (String, Modifier) -> Unit = { source, m -> DefaultEweIcon(source, m) },
     webView: @Composable (WebViewSpec, Modifier) -> Unit = { _, m -> Spacer(m) },
     colors: ((UInt) -> Color)? = null,
     fonts: ((UInt) -> TextStyle)? = null,
@@ -442,8 +446,57 @@ private fun RenderContent(
                 NodeKind.STACK, NodeKind.SEGMENTED_CONTROL, NodeKind.CHECKLIST_ROW -> {
                     val align = record.props[PropId.ALIGN]?.label
                     val nodes = record.children.mapNotNull(store::record)
+                    val isButtonWithContent = record.props[PropId.UTILITY_CLASSES]?.label
+                        ?.split(' ')?.contains("button-with-content") == true
+                    val buttonTrigger = if (isButtonWithContent) {
+                        nodes.firstOrNull { child ->
+                            child.kind == NodeKind.BUTTON &&
+                                child.props[PropId.UTILITY_CLASSES]?.label
+                                    ?.split(' ')?.contains("button-with-content-trigger") == true
+                        } ?: nodes.firstOrNull { it.kind == NodeKind.BUTTON }
+                    } else null
                     val title = nodes.firstOrNull { it.kind == NodeKind.NAVIGATION_TITLE }
-                    if (title != null) {
+                    if (buttonTrigger != null) {
+                        val faceNodes = nodes.filter { it !== buttonTrigger }
+                        val triggerEnabled = buttonTrigger.flag(PropId.ENABLED, true) && enabled
+                        val triggerLabel = buttonTrigger.props[PropId.A11Y_LABEL]?.label
+                            ?: buttonTrigger.text.orEmpty()
+                        val triggerName = buttonTrigger.props[PropId.ID]?.label
+                        val onTriggerTap: () -> Unit = {
+                            bridge.send(
+                                EventId.TAP,
+                                buttonTrigger.id,
+                                buttonTrigger.props[PropId.VALUE]?.label.orEmpty(),
+                            )
+                        }
+                        var boxModifier = m
+                        if (triggerName != null) {
+                            boxModifier = boxModifier.testTag(triggerName).semantics { testTagsAsResourceId = true }
+                        }
+                        boxModifier = boxModifier
+                            .semantics(mergeDescendants = true) {
+                                if (triggerLabel.isNotBlank()) contentDescription = triggerLabel
+                                role = Role.Button
+                                if (!triggerEnabled) disabled()
+                            }
+                            .clickable(enabled = triggerEnabled, role = Role.Button, onClick = onTriggerTap)
+                        Box(boxModifier) {
+                            if (faceNodes.size == 1) {
+                                val face = faceNodes[0]
+                                key(face.renderIdentity) {
+                                    RenderNode(store, bridge, face.id, style)
+                                }
+                            } else {
+                                Column(verticalArrangement = verticalArrangement) {
+                                    faceNodes.forEach { face ->
+                                        key(face.renderIdentity) {
+                                            RenderNode(store, bridge, face.id, style)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (title != null) {
                         val actions = nodes.filter { it.kind == NodeKind.TOOLBAR_BUTTON }
                         Column(m.fillMaxWidth()) {
                             TopAppBar(
@@ -475,7 +528,10 @@ private fun RenderContent(
                                     it.kind == NodeKind.CHECKBOX || it.kind == NodeKind.RADIO
                             }) Alignment.CenterVertically else Alignment.Top
                         }
-                        if (appearance.flexWrap || (narrow && nodes.size > 2)) {
+                        val hasFlexGrow = nodes.any {
+                            (NodeAppearance(it, style, dark, narrow).flexGrow ?: 0f) > 0f
+                        }
+                        if (!hasFlexGrow && (appearance.flexWrap || (narrow && nodes.size > 2))) {
                             FlowRow(
                                 m,
                                 horizontalArrangement = horizontalArrangement,
@@ -487,7 +543,24 @@ private fun RenderContent(
                                 m,
                                 horizontalArrangement = horizontalArrangement,
                                 verticalAlignment = verticalAlign,
-                            ) { NamedForm(record) { children() } }
+                            ) {
+                                NamedForm(record) {
+                                    record.children.forEach { childId ->
+                                        val childRecord = store.record(childId)
+                                        val grow = childRecord?.let {
+                                            NodeAppearance(it, style, dark, narrow).flexGrow
+                                        }
+                                        val childMod = if (grow != null && grow > 0f) {
+                                            Modifier.weight(grow)
+                                        } else {
+                                            Modifier
+                                        }
+                                        key(childRecord?.renderIdentity ?: childId) {
+                                            RenderNode(store, bridge, childId, style, childMod)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     else if (record.children.lastOrNull()?.let(store::record)?.kind == NodeKind.BOTTOM_SHEET) {
@@ -526,7 +599,13 @@ private fun RenderContent(
                 NodeKind.NAVIGATION_TITLE -> NavigationTitle(record, m, appearance)
                 NodeKind.SHEET_TITLE -> SheetTitle(record, m, appearance)
                 NodeKind.LIST_FOOTER -> ListFooter(record, m, appearance)
-                NodeKind.IMAGE -> style.image(record.props[PropId.SOURCE]?.label.orEmpty(), m)
+                NodeKind.IMAGE -> {
+                    val source = record.props[PropId.SOURCE]?.label.orEmpty()
+                    val tint = appearance.foreground ?: MaterialTheme.colorScheme.onSurfaceVariant
+                    CompositionLocalProvider(LocalContentColor provides tint) {
+                        style.image(source, m)
+                    }
+                }
                 NodeKind.BUTTON, NodeKind.TOOLBAR_BUTTON, NodeKind.SUBMIT_BUTTON, NodeKind.CANCEL_BUTTON, NodeKind.DESTRUCTIVE_BUTTON, NodeKind.CHECKMARK_BUTTON -> {
                     val onTap: () -> Unit = {
                         if (record.kind == NodeKind.SUBMIT_BUTTON && formInputs != null) {
@@ -840,4 +919,138 @@ internal fun StyledLabel(
         softWrap = !singleLine,
         overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
     )
+}
+
+@Composable
+internal fun DefaultEweIcon(source: String, modifier: Modifier) {
+    val name = source.substringAfterLast('/').substringBeforeLast('.').lowercase()
+    val tint = LocalContentColor.current
+    val known = name in setOf(
+        "chevron-down", "chevron-up", "chevron-right", "chevron-left",
+        "chevrons-up-down", "arrow-right", "arrow-left", "check", "x", "close",
+        "plus", "minus", "search", "user", "shield", "help-circle", "circle-help",
+        "settings", "info", "alert-circle", "triangle-alert", "lock",
+    )
+    if (!known) {
+        Spacer(modifier)
+        return
+    }
+    Canvas(modifier.defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(
+            width = (minOf(w, h) * 0.12f).coerceIn(1.5f, 4f),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        )
+        fun path(block: Path.() -> Unit) {
+            drawPath(Path().apply(block), color = tint, style = stroke)
+        }
+        when (name) {
+            "chevron-down" -> path {
+                moveTo(w * 0.25f, h * 0.38f)
+                lineTo(w * 0.50f, h * 0.63f)
+                lineTo(w * 0.75f, h * 0.38f)
+            }
+            "chevron-up" -> path {
+                moveTo(w * 0.25f, h * 0.62f)
+                lineTo(w * 0.50f, h * 0.37f)
+                lineTo(w * 0.75f, h * 0.62f)
+            }
+            "chevron-right" -> path {
+                moveTo(w * 0.38f, h * 0.25f)
+                lineTo(w * 0.63f, h * 0.50f)
+                lineTo(w * 0.38f, h * 0.75f)
+            }
+            "chevron-left" -> path {
+                moveTo(w * 0.62f, h * 0.25f)
+                lineTo(w * 0.37f, h * 0.50f)
+                lineTo(w * 0.62f, h * 0.75f)
+            }
+            "chevrons-up-down" -> path {
+                moveTo(w * 0.30f, h * 0.38f)
+                lineTo(w * 0.50f, h * 0.18f)
+                lineTo(w * 0.70f, h * 0.38f)
+                moveTo(w * 0.30f, h * 0.62f)
+                lineTo(w * 0.50f, h * 0.82f)
+                lineTo(w * 0.70f, h * 0.62f)
+            }
+            "arrow-right" -> path {
+                moveTo(w * 0.22f, h * 0.50f)
+                lineTo(w * 0.78f, h * 0.50f)
+                moveTo(w * 0.52f, h * 0.25f)
+                lineTo(w * 0.78f, h * 0.50f)
+                lineTo(w * 0.52f, h * 0.75f)
+            }
+            "arrow-left" -> path {
+                moveTo(w * 0.78f, h * 0.50f)
+                lineTo(w * 0.22f, h * 0.50f)
+                moveTo(w * 0.48f, h * 0.25f)
+                lineTo(w * 0.22f, h * 0.50f)
+                lineTo(w * 0.48f, h * 0.75f)
+            }
+            "check" -> path {
+                moveTo(w * 0.22f, h * 0.52f)
+                lineTo(w * 0.42f, h * 0.72f)
+                lineTo(w * 0.78f, h * 0.30f)
+            }
+            "x", "close" -> path {
+                moveTo(w * 0.28f, h * 0.28f)
+                lineTo(w * 0.72f, h * 0.72f)
+                moveTo(w * 0.72f, h * 0.28f)
+                lineTo(w * 0.28f, h * 0.72f)
+            }
+            "plus" -> path {
+                moveTo(w * 0.50f, h * 0.22f)
+                lineTo(w * 0.50f, h * 0.78f)
+                moveTo(w * 0.22f, h * 0.50f)
+                lineTo(w * 0.78f, h * 0.50f)
+            }
+            "minus" -> path {
+                moveTo(w * 0.22f, h * 0.50f)
+                lineTo(w * 0.78f, h * 0.50f)
+            }
+            "search" -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.28f, center = Offset(w * 0.44f, h * 0.44f), style = stroke)
+                path {
+                    moveTo(w * 0.65f, h * 0.65f)
+                    lineTo(w * 0.82f, h * 0.82f)
+                }
+            }
+            "user" -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.17f, center = Offset(w * 0.50f, h * 0.34f), style = stroke)
+                path {
+                    moveTo(w * 0.22f, h * 0.80f)
+                    quadraticTo(w * 0.50f, h * 0.54f, w * 0.78f, h * 0.80f)
+                }
+            }
+            "shield" -> path {
+                moveTo(w * 0.50f, h * 0.16f)
+                lineTo(w * 0.80f, h * 0.28f)
+                lineTo(w * 0.76f, h * 0.58f)
+                lineTo(w * 0.50f, h * 0.84f)
+                lineTo(w * 0.24f, h * 0.58f)
+                lineTo(w * 0.20f, h * 0.28f)
+                close()
+            }
+            "lock" -> {
+                drawRect(tint, topLeft = Offset(w * 0.24f, h * 0.46f), size = Size(w * 0.52f, h * 0.36f), style = stroke)
+                path {
+                    moveTo(w * 0.34f, h * 0.46f)
+                    lineTo(w * 0.34f, h * 0.32f)
+                    quadraticTo(w * 0.50f, h * 0.14f, w * 0.66f, h * 0.32f)
+                    lineTo(w * 0.66f, h * 0.46f)
+                }
+            }
+            else -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.34f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                path {
+                    moveTo(w * 0.50f, h * 0.34f)
+                    lineTo(w * 0.50f, h * 0.54f)
+                    moveTo(w * 0.50f, h * 0.66f)
+                    lineTo(w * 0.50f, h * 0.68f)
+                }
+            }
+        }
+    }
 }

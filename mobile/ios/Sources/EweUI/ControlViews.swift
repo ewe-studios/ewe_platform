@@ -478,10 +478,15 @@ struct SliderSpec: Equatable, Sendable {
       } label: {
         HStack(spacing: 6) {
           Text(selectedLabel)
+            .lineLimit(1)
           Image(systemName: "chevron.up.chevron.down")
-            .font(.caption)
+            .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.secondary)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .frame(minHeight: 36)
+        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
       }
       .accessibilityValue(selectedLabel)
     } else {

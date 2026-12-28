@@ -1,5 +1,10 @@
 # Findings
 
+## Mobile Button Content, Accordion, Icons, and Android Scroll Fixes on 28 December 2026 (07:01 +01:00)
+
+- **Mobile `.button-with-content`, `Accordion`, icon, and scroll fixes**: Updating `EweScreen.kt` on Android and `Screen.swift`, `Theme.swift`, and `ControlViews.swift` on iOS resolves button content wrapping, `Accordion` alignment, icon rendering, select behavior, and Android scroll handling.
+- **Panel-gating audit for future mobile full-gallery parity**: Seven panel groups still gate desktop-only gallery content and need mobile full-gallery parity follow-up: `Button`, `Checkbox`, `Collections`, `Messages`, `Overlays`, `Settings`, and Web `Collapsible`.
+
 ## Web Light Mode, Attachment Gallery, and Mobile A-Z Explorer Polish on 28 December 2026 (06:44 +01:00)
 
 - **Consistent mobile A-Z catalog sorting and back navigation**: Sorting mobile catalog items alphabetically in `catalog.rs` and wiring platform-native back chrome (`< Components` on iOS, single `←` `TopAppBar` on Android) aligns mobile Explorer navigation with each operating system.

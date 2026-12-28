@@ -70,12 +70,51 @@ import SwiftUI
       let content: AnyView
       switch n.kind {
       case .stack, .segmentedControl:
+        let childRecords = screen.records(n)
+        let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        if n.kind == .stack, classTokens.contains("button-with-content"),
+          let trigger = childRecords.first(where: { $0.kind == .button })
+        {
+          let faces = childRecords.filter { $0 !== trigger }
+          let triggerLabel = trigger.props[.a11yLabel]?.description ?? trigger.text ?? ""
+          let triggerSelected: AccessibilityTraits =
+            trigger.props[.checked] == .bool(true) ? .isSelected : []
+          let composite = Button {
+            screen.sendButton(trigger, draft: sheetDraft)
+          } label: {
+            Group {
+              if faces.count == 1, let face = faces.first {
+                RecordView(screen: screen, n: face)
+              } else {
+                EweColumn(nodes: faces, alignment: .leading, spacing: spacing ?? 0) { child in
+                  RecordView(screen: screen, n: child)
+                }
+              }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .modifier(EweNodeStyle(theme: screen.theme, node: trigger, sizeNode: true))
+          .disabled(trigger.props[.enabled] == .bool(false))
+          .accessibilityIdentifier(trigger.props[.id]?.description ?? "ewe-node-\(trigger.id)")
+          .accessibilityLabel(triggerLabel)
+          .accessibilityAddTraits(triggerSelected)
+          content = AnyView(composite)
+          break
+        }
+        if n.kind == .stack, childRecords.isEmpty, (resolved.flexGrow ?? 0) > 0,
+          resolved.background == nil, resolved.borderColor == nil,
+          resolved.width == nil, resolved.height == nil
+        {
+          content = AnyView(Spacer(minLength: 0))
+          break
+        }
         let forceVertical = compact && resolved.layoutNarrow == .vertical
         let isHorizontal =
           !forceVertical
           && (n.props[.axis] == .axis("Horizontal")
             || (n.props[.axis] == nil && resolved.layout == .horizontal))
-        let childRecords = screen.records(n)
         let hasFlexibleChild = childRecords.contains { child in
           if child.kind == .spacer { return true }
           let childClasses = child.props[.utilityClasses]?.description ?? ""
@@ -159,8 +198,33 @@ import SwiftUI
       #endif
       case .image:
         if case .text(let source) = n.props[.source] {
-          content = AnyView(AsyncImage(url: URL(string: source))
-            .accessibilityLabel(n.props[.a11yLabel]?.description ?? ""))
+          let label = n.props[.a11yLabel]?.description ?? ""
+          if let symbol = Self.sfSymbolName(for: source) {
+            content = AnyView(
+              Image(systemName: symbol)
+                .resizable()
+                .scaledToFit()
+                .accessibilityLabel(label)
+            )
+          } else if let url = URL(string: source),
+            let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme)
+          {
+            content = AnyView(
+              AsyncImage(url: url) { image in
+                image.resizable().scaledToFit()
+              } placeholder: {
+                Color.clear
+              }
+              .accessibilityLabel(label)
+            )
+          } else {
+            content = AnyView(
+              Image(systemName: "square.grid.2x2")
+                .resizable()
+                .scaledToFit()
+                .accessibilityLabel(label)
+            )
+          }
         } else {
           content = AnyView(EmptyView())
         }
@@ -221,6 +285,24 @@ import SwiftUI
                 }
               }
               .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selectedTraits)
+          )
+        } else if classes.split(whereSeparator: { $0.isWhitespace }).contains("menu-trigger") {
+          content = AnyView(
+            Button {
+              screen.sendButton(n, draft: sheetDraft)
+            } label: {
+              HStack(spacing: 5) {
+                Text(n.text ?? "")
+                  .lineLimit(1)
+                  .fixedSize(horizontal: true, vertical: false)
+                Image(systemName: "chevron.up.chevron.down")
+                  .font(.system(size: 11, weight: .semibold))
+                  .foregroundStyle(.secondary)
+              }
               .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -402,6 +484,69 @@ import SwiftUI
         if n.props[.hidden] != .bool(true) { screen.store.behaviours.apply(accessible, to: n) }
       }
     }
+
+    private static func sfSymbolName(for source: String) -> String? {
+      let lower = source.lowercased()
+      if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
+        return nil
+      }
+      var stem = (source as NSString).lastPathComponent
+      if stem.lowercased().hasSuffix(".svg") || stem.lowercased().hasSuffix(".png") {
+        stem = String(stem.dropLast(4))
+      }
+      switch stem.lowercased() {
+      case "chevron-up": return "chevron.up"
+      case "chevron-down": return "chevron.down"
+      case "chevron-right": return "chevron.right"
+      case "chevron-left": return "chevron.left"
+      case "arrow-right": return "arrow.right"
+      case "arrow-left": return "arrow.left"
+      case "check", "checkmark": return "checkmark"
+      case "x", "close": return "xmark"
+      case "search": return "magnifyingglass"
+      case "info", "circle-info": return "info.circle"
+      case "alert-triangle", "triangle-alert", "warning": return "exclamationmark.triangle"
+      case "circle-alert", "alert-circle": return "exclamationmark.circle"
+      case "settings", "cog": return "gearshape"
+      case "user", "person": return "person"
+      case "bell", "notifications": return "bell"
+      case "shield", "security": return "lock.shield"
+      case "sliders", "preferences": return "slider.horizontal.3"
+      case "palette", "appearance": return "paintpalette"
+      case "sparkles": return "sparkles"
+      case "globe", "language": return "globe"
+      case "lock": return "lock"
+      case "mail", "envelope": return "envelope"
+      case "calendar": return "calendar"
+      case "clock": return "clock"
+      case "file", "file-text", "doc": return "doc"
+      case "folder": return "folder"
+      case "star": return "star"
+      case "heart": return "heart"
+      case "home": return "house"
+      case "plus": return "plus"
+      case "minus": return "minus"
+      case "copy": return "doc.on.doc"
+      case "trash", "trash-2": return "trash"
+      case "sun": return "sun.max"
+      case "moon": return "moon"
+      case "eye": return "eye"
+      case "help-circle", "circle-help": return "questionmark.circle"
+      case "layout", "layout-grid": return "square.grid.2x2"
+      case "zap", "bolt": return "bolt"
+      case "book", "book-open": return "book"
+      case "code": return "chevron.left.forwardslash.chevron.right"
+      case "terminal": return "terminal"
+      case "link": return "link"
+      case "download": return "arrow.down.circle"
+      case "upload": return "arrow.up.circle"
+      case "share": return "square.and.arrow.up"
+      case "refresh", "refresh-cw": return "arrow.clockwise"
+      case "menu": return "line.3.horizontal"
+      case "more-horizontal", "ellipsis": return "ellipsis"
+      default: return nil
+      }
+    }
   }
 
 }
@@ -499,17 +644,24 @@ import SwiftUI
 
   private func resolvedFrameAlignment() -> Alignment {
     let horizontal: HorizontalAlignment
+    let isHorizontalStack =
+      node.kind == .stack
+      && (node.props[.axis] == .axis("Horizontal")
+        || (node.props[.axis] == nil && style.layout == .horizontal))
     switch style.textAlign {
     case .center: horizontal = .center
     case .trailing: horizontal = .trailing
     case .leading: horizontal = .leading
     case nil:
-      if style.justifyContent == .center || style.alignItems == .center
+      if style.justifyContent == .center
+        || (!isHorizontalStack && style.alignItems == .center)
         || style.buttonStyle == "icon"
         || (node.kind == .button && style.buttonStyle != "field" && node.children.isEmpty)
       {
         horizontal = .center
-      } else if style.justifyContent == .end || style.alignItems == .end {
+      } else if style.justifyContent == .end
+        || (!isHorizontalStack && style.alignItems == .end)
+      {
         horizontal = .trailing
       } else {
         horizontal = .leading
