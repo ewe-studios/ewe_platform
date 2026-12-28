@@ -7,6 +7,7 @@ mod bindgen_test;
 mod connectrpc_service;
 mod crate_paths;
 mod docker_container;
+mod durable_task;
 mod embed_migrations;
 mod embedders;
 mod from_arrow;
@@ -595,6 +596,16 @@ pub fn tasks(attr: TokenStream, item: TokenStream) -> TokenStream {
 pub fn task(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr: proc_macro2::TokenStream = attr.into();
     state_task::task(&attr, item.into()).into()
+}
+
+/// Marks an asynchronous function as a durable task and emits a braced `DurableTask` struct.
+///
+/// The original function stays callable in the value namespace.
+/// Optional attributes are `name = "..."` (default: function name) and `version = "..."` (default: `"0.0.1"`).
+/// Also exported as `foundation_core::valtron::durable_task`.
+#[proc_macro_attribute]
+pub fn durable_task(attr: TokenStream, item: TokenStream) -> TokenStream {
+    durable_task::durable_task(attr.into(), item.into()).into()
 }
 
 /// `#[serial_test]` — serialize tests that share process-global state.

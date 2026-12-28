@@ -607,9 +607,9 @@ dependencies = [
 
 [[package]]
 name = "blake3"
-version = "1.8.9"
+version = "1.8.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68fe79e887dd9b3d00ffb29973ff39df3d99b81e6fefbde49636989bd56264d6"
+checksum = "64c0e36294adc8db531500e3f2b8ec75c4af9177271e9c6d33f93609d56e57cd"
 dependencies = [
  "arrayvec",
  "cc",
@@ -2619,6 +2619,7 @@ dependencies = [
  "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
+ "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
  "futures-core",
