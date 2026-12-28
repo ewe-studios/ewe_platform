@@ -481,9 +481,20 @@ import SwiftUI
             for: child, dark: colorScheme == .dark, compact: compact)
           return childStyle.fillWidth || (childStyle.flexGrow ?? 0) > 0
         }
+        let isTabStrip =
+          isHorizontal
+          && (classTokens.contains(where: {
+            $0.hasPrefix("kit-tabs-") || $0 == "tab-strip" || $0 == "tab-list"
+          })
+            || (!flowChildren.isEmpty
+              && flowChildren.allSatisfy {
+                let c = $0.props[.utilityClasses]?.description ?? ""
+                return c.contains("kit-tabs-gallery-") || c.contains("tab-item")
+              }))
         let isWideTableRow =
           compact && isHorizontal
           && ((flowChildren.count >= 4 && classTokens.contains(where: { $0.contains("table") }))
+            || (isTabStrip && flowChildren.count >= 4)
             || classTokens.contains("kit-dt-header")
             || classTokens.contains("kit-dt-header-row")
             || classTokens.contains("kit-dt-row")
@@ -498,6 +509,7 @@ import SwiftUI
         let skipWrap =
           insideHorizontalScroll
           || isSwatchRow
+          || isTabStrip
           || resolved.flexShrink == 0
           || resolved.width != nil
           || resolved.justifyContent == .spaceBetween
@@ -507,6 +519,7 @@ import SwiftUI
               || $0.hasPrefix("kit-dt-")
               || $0.hasPrefix("kit-dp-")
               || $0.hasPrefix("picker-")
+              || $0.hasPrefix("kit-tabs-")
               || $0 == "avatar-portraits"
               || $0 == "button-demo-joined"
               || $0.hasPrefix("carousel-controls-")
@@ -1087,14 +1100,28 @@ import SwiftUI
             break
           }
         #endif
+        let inputTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        let isReadOnly = inputTokens.contains("input-read-only")
+        let isMasked =
+          inputTokens.contains("input-masked") || inputTokens.contains("input-password")
         let text = Binding<String>(
           get: { sheetDraft?.value(for: n) ?? input },
           set: { value in
+            guard !isReadOnly else { return }
             if let sheetDraft { sheetDraft.set(value, for: n) } else { input = value }
             screen.bridge.send(.change, node: n.id, value: value)
           })
-        let field = TextField(n.props[.placeholder]?.description ?? "", text: text)
-          .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) }
+        let placeholderText = n.props[.placeholder]?.description ?? ""
+        let rawField: AnyView =
+          isMasked
+          ? AnyView(
+            SecureField(placeholderText, text: text)
+              .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) })
+          : AnyView(
+            TextField(placeholderText, text: text)
+              .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) })
+        let field = rawField
+          .disabled(isReadOnly)
           .onAppear { input = n.props[.value]?.description ?? "" }
           .onChange(of: n.props[.value]) { _, updated in
             if let sheetDraft {
@@ -1104,12 +1131,12 @@ import SwiftUI
               if next != input { input = next }
             }
           }
-        let inputTokens = classes.split(whereSeparator: { $0.isWhitespace })
         let isPickerHex = inputTokens.contains("picker-hex")
         let wantsFocus = inputTokens.contains("focus-on-update")
-        let focusedField = field.modifier(EweFocusOnUpdate(active: wantsFocus))
+        let focusedField = field.modifier(EweFocusOnUpdate(active: wantsFocus && !isReadOnly))
+        let hasStyledBorder = resolved.borderColor != nil || resolved.background != nil
         content =
-          (sheetDraft == nil || isPickerHex)
+          (sheetDraft == nil || isPickerHex || hasStyledBorder)
           ? AnyView(focusedField)
           : AnyView(focusedField.textFieldStyle(.roundedBorder))
       case .toggle:

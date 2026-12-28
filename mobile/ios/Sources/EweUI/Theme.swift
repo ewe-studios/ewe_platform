@@ -1080,6 +1080,8 @@ struct EweNodeStyle: ViewModifier {
           $0.hasPrefix("kit-dt-") || $0.hasPrefix("kit-dp-") || $0.hasPrefix("co-")
             || $0.hasPrefix("picker-") || $0.hasPrefix("kit-form-")
             || $0.hasPrefix("dropdown-") || $0.hasPrefix("kit-dock-")
+            || $0.hasPrefix("kit-tabs-") || $0.hasPrefix("kit-menu-")
+            || $0.hasPrefix("input-gallery-")
         })
       let preservePalette =
         style.keepButtonPalette
@@ -1106,6 +1108,12 @@ struct EweNodeStyle: ViewModifier {
           || hasClass("accordion-tool") || hasClass("outline") || hasClass("secondary"))
       let isJoined = classTokens.contains(where: { $0.hasPrefix("joined-") })
       let buttonRadius: CGFloat = isJoined ? 10 : 999
+      if hasExact("kit-menu-danger") || hasClass("danger") || hasClass("destructive") {
+        if isMenuItem || hasExact("kit-menu-row") {
+          style.color = Color(uiColor: .systemRed)
+          return
+        }
+      }
       if isPrimary {
         style.background = Color.accentColor
         style.color = Color.white
@@ -1151,18 +1159,59 @@ struct EweNodeStyle: ViewModifier {
       return
     }
 
+    if node.kind == .textInput {
+      let isBorderlessControl =
+        hasExact("input-group-control") || hasExact("picker-hex")
+        || hasExact("kit-combo-search") || hasExact("select-search-input")
+      if !isBorderlessControl {
+        let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.color = Color(uiColor: .label)
+        if !isError {
+          style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        }
+        style.borderWidth = isError ? 1 : 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+        style.minHeight = max(style.minHeight ?? 0, 36)
+        if !style.hasPadding {
+          style.padding = ThemeEdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
+          style.hasPadding = true
+        }
+      }
+      return
+    }
+
     if node.kind == .stack {
       let isPage = hasExact("explorer-page") || hasExact("explorer-detail-body")
         || hasExact("catalog-page")
       let isNotificationBanner =
         hasExact("notification-card") || hasExact("kit-confirm-toast") || hasExact("att-toast")
+      let isInputGroup = hasExact("input-group")
+      let isSegmentedTrack =
+        hasExact("kit-tabs-segmented") || hasExact("tabs-segmented")
       let isCardSurface = hasExact("explorer-detail-sample") || hasExact("explorer-card")
         || hasExact("example-frame") || hasExact("kit-confirm-frame")
-        || hasExact("accordion-group") || hasExact("menu-entries")
-        || hasExact("kit-menu-popup") || hasExact("popover")
+        || hasExact("accordion-group")
+        || hasExact("popover")
       if isPage {
         style.background = Color(uiColor: .systemGroupedBackground)
         style.borderColor = nil
+      } else if isInputGroup {
+        let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        if !isError {
+          style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        }
+        style.borderWidth = isError ? 1 : 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+      } else if isSegmentedTrack {
+        style.background = Color(uiColor: .tertiarySystemFill)
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 999, topTrailing: 999, bottomTrailing: 999, bottomLeading: 999)
+        style.padding = ThemeEdgeInsets(top: 3, leading: 3, bottom: 3, trailing: 3)
+        style.hasPadding = true
       } else if isNotificationBanner {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.borderColor = Color(uiColor: .separator).opacity(0.45)

@@ -336,6 +336,19 @@ final class ThemeTests: XCTestCase {
       theme: theme, node: joinedLeft, dark: false, compact: true, designStyle: .appleIOS)
     XCTAssertEqual(joinedStyle.borderRadius.topLeading, 10)
     XCTAssertEqual(joinedStyle.borderRadius.topTrailing, 0)
+
+    let textField = NodeRecord(22, .textInput)
+    textField.props[.utilityClasses] = .text("input-field")
+    let (fieldStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: textField, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(fieldStyle.borderRadius.uniform, 10)
+    XCTAssertEqual(fieldStyle.minHeight, 36)
+
+    let inputGroup = NodeRecord(23, .stack)
+    inputGroup.props[.utilityClasses] = .text("input-group")
+    let (groupStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: inputGroup, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(groupStyle.borderRadius.uniform, 10)
   }
   #endif
 }

@@ -482,25 +482,47 @@ extension View {
     }
   }
 
+  private var isMenuOrSelectPopover: Bool {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    let tokens = classes.split(whereSeparator: { $0.isWhitespace })
+    if tokens.contains("kit-menu-popup") || tokens.contains("menu-entries")
+      || tokens.contains("popup-dropdown") || tokens.contains("select-popup")
+      || tokens.contains("kit-select-popup")
+    {
+      return true
+    }
+    return screen.records(node).contains { child in
+      let childClasses = child.props[.utilityClasses]?.description ?? ""
+      return childClasses.contains("kit-menu-") || childClasses.contains("menu-item")
+        || childClasses.contains("select-option")
+    }
+  }
+
   @ViewBuilder private var card: some View {
     if designStyle == .appleIOS {
-      let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+      let radius: CGFloat = isMenuOrSelectPopover ? 14 : 20
+      let inset: CGFloat = isMenuOrSelectPopover ? 6 : 16
+      let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
       ViewThatFits(in: .vertical) {
-        panel.padding(16).fixedSize(horizontal: false, vertical: true)
-        ScrollView { panel.padding(16) }
+        panel.padding(inset).fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel.padding(inset) }
       }
       #if os(iOS)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+        .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.97), in: shape)
         .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.45), lineWidth: 0.5))
       #else
         .background(.regularMaterial, in: shape)
       #endif
-      .shadow(color: Color.black.opacity(0.20), radius: 20, x: 0, y: 10)
+      .shadow(
+        color: Color.black.opacity(isMenuOrSelectPopover ? 0.16 : 0.20),
+        radius: isMenuOrSelectPopover ? 14 : 20, x: 0, y: isMenuOrSelectPopover ? 6 : 10)
     } else {
-      let shape = RoundedRectangle(cornerRadius: 8)
+      let radius: CGFloat = isMenuOrSelectPopover ? 6 : 8
+      let inset: CGFloat = isMenuOrSelectPopover ? 4 : 12
+      let shape = RoundedRectangle(cornerRadius: radius)
       ViewThatFits(in: .vertical) {
-        panel.padding(12).fixedSize(horizontal: false, vertical: true)
-        ScrollView { panel.padding(12) }
+        panel.padding(inset).fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel.padding(inset) }
       }
       #if os(iOS)
         .background(Color(uiColor: .systemBackground), in: shape)
