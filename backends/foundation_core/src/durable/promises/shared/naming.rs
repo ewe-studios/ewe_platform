@@ -132,28 +132,52 @@ impl Default for NameLimits {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct CompactId(String);
 
+/// Encodes `version` and `content` using little-endian length-prefixed framing.
+fn frame_versioned_bytes(version: &str, content: &[u8]) -> Vec<u8> {
+    let version_bytes = version.as_bytes();
+    let version_len = u64::try_from(version_bytes.len()).unwrap_or(u64::MAX);
+    let content_len = u64::try_from(content.len()).unwrap_or(u64::MAX);
+    let mut framed = Vec::with_capacity(
+        8usize
+            .saturating_add(version_bytes.len())
+            .saturating_add(8)
+            .saturating_add(content.len()),
+    );
+    framed.extend_from_slice(&version_len.to_le_bytes());
+    framed.extend_from_slice(version_bytes);
+    framed.extend_from_slice(&content_len.to_le_bytes());
+    framed.extend_from_slice(content);
+    framed
+}
+
 impl CompactId {
-    /// Hashes `content` with BLAKE3 and encodes 128 bits into a 26-character compact identifier.
+    /// Hashes `version` and `content` with length-prefixed BLAKE3 into a 26-character compact identifier.
     #[must_use]
-    pub fn from_bytes(content: &[u8]) -> Self {
+    pub fn from_bytes(version: &str, content: &[u8]) -> Self {
+        let framed = frame_versioned_bytes(version, content);
         let mut digest = [0u8; 16];
-        Blake3Hasher::hash_xof(content, &mut digest);
+        Blake3Hasher::hash_xof(&framed, &mut digest);
         Self(encode_base32_lower(&digest))
     }
 
-    /// Hashes `content` with BLAKE3 extendable output and encodes an exact `char_len` identifier.
+    /// Hashes `version` and `content` with length-prefixed BLAKE3 and encodes an exact `char_len` identifier.
     ///
     /// # Errors
     ///
     /// Returns [`PromiseStoreError::InvalidCompactIdLength`] when `char_len` is
     /// outside `1..=128`.
-    pub fn from_bytes_with_len(content: &[u8], char_len: usize) -> Result<Self, PromiseStoreError> {
+    pub fn from_bytes_with_len(
+        version: &str,
+        content: &[u8],
+        char_len: usize,
+    ) -> Result<Self, PromiseStoreError> {
         if char_len == 0 || char_len > MAX_COMPACT_ID_LEN {
             return Err(PromiseStoreError::InvalidCompactIdLength);
         }
+        let framed = frame_versioned_bytes(version, content);
         let raw_bytes = (char_len * 5).div_ceil(8);
         let mut digest = [0u8; MAX_COMPACT_ID_DIGEST_BYTES];
-        Blake3Hasher::hash_xof(content, &mut digest[..raw_bytes]);
+        Blake3Hasher::hash_xof(&framed, &mut digest[..raw_bytes]);
         let mut encoded = encode_base32_lower(&digest[..raw_bytes]);
         encoded.truncate(char_len);
         Ok(Self(encoded))
@@ -195,26 +219,30 @@ pub trait IntentKey {
     /// Appends canonical intent bytes for this value into `out`.
     fn write_intent_bytes(&self, out: &mut Vec<u8>);
 
-    /// Derives the default 26-character [`CompactId`] from this intent key.
-    fn compact_id(&self) -> CompactId {
+    /// Derives the default 26-character [`CompactId`] from `version` and this intent key.
+    fn compact_id(&self, version: &str) -> CompactId {
         let mut bytes = Vec::new();
         self.write_intent_bytes(&mut bytes);
-        CompactId::from_bytes(&bytes)
+        CompactId::from_bytes(version, &bytes)
     }
 
-    /// Derives a [`CompactId`] with `char_len` characters from this intent key.
+    /// Derives a [`CompactId`] with `char_len` characters from `version` and this intent key.
     ///
     /// # Errors
     ///
     /// Returns [`PromiseStoreError::InvalidCompactIdLength`] when `char_len` is
     /// outside `1..=128`.
-    fn compact_id_with_len(&self, char_len: usize) -> Result<CompactId, PromiseStoreError> {
+    fn compact_id_with_len(
+        &self,
+        version: &str,
+        char_len: usize,
+    ) -> Result<CompactId, PromiseStoreError> {
         let mut bytes = Vec::new();
         self.write_intent_bytes(&mut bytes);
-        CompactId::from_bytes_with_len(&bytes, char_len)
+        CompactId::from_bytes_with_len(version, &bytes, char_len)
     }
 
-    /// Joins `label` with this key's compact identifier into a validated [`NameSegment`].
+    /// Joins `label` with this key's versioned compact identifier into a validated [`NameSegment`].
     ///
     /// # Errors
     ///
@@ -223,9 +251,10 @@ pub trait IntentKey {
     fn to_segment(
         &self,
         label: &str,
+        version: &str,
         limits: NameLimits,
     ) -> Result<NameSegment, PromiseStoreError> {
-        NameSegment::from_label_and_intent(label, self, limits)
+        NameSegment::from_label_and_intent(label, version, self, limits)
     }
 }
 
@@ -338,7 +367,7 @@ impl NameSegment {
         Self::from_label_and_compact_id(label, &compact, limits)
     }
 
-    /// Joins `label` and an [`IntentKey`] with `-` and validates the combined segment.
+    /// Joins `label` and a versioned [`IntentKey`] with `-` and validates the combined segment.
     ///
     /// # Errors
     ///
@@ -346,6 +375,7 @@ impl NameSegment {
     /// exceeds `limits.max_segment_bytes`.
     pub fn from_label_and_intent<K: IntentKey + ?Sized>(
         label: &str,
+        version: &str,
         key: &K,
         limits: NameLimits,
     ) -> Result<Self, PromiseStoreError> {
@@ -353,7 +383,7 @@ impl NameSegment {
         if !has_valid_segment_chars(label) {
             return Err(PromiseStoreError::InvalidSegment);
         }
-        let compact = key.compact_id();
+        let compact = key.compact_id(version);
         Self::from_label_and_compact_id(label, &compact, limits)
     }
 

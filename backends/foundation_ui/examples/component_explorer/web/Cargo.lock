@@ -239,6 +239,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "blake3"
+version = "1.8.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6d9e454fc11f76977dc803893aff6304ed33d6a26efae8696573bea74baa27ae"
+dependencies = [
+ "arrayvec",
+ "cc",
+ "cfg-if",
+ "constant_time_eq",
+ "cpufeatures 0.3.2",
+]
+
+[[package]]
 name = "block-buffer"
 version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -481,6 +494,12 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
+name = "constant_time_eq"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
 name = "convert_case"
@@ -874,6 +893,7 @@ dependencies = [
 name = "foundation_compact"
 version = "0.2.7"
 dependencies = [
+ "blake3",
  "cfg-if",
  "chacha20poly1305",
  "foldhash",
@@ -881,6 +901,7 @@ dependencies = [
  "libc",
  "rand_chacha",
  "rand_core 0.10.1",
+ "serde",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -909,6 +930,7 @@ dependencies = [
  "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
+ "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
  "foundation_wasm",
