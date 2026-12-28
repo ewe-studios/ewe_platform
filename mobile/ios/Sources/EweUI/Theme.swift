@@ -1062,6 +1062,7 @@ struct EweNodeStyle: ViewModifier {
       }
       let isClose = style.buttonSymbol == "×" || hasClass("kit-dismiss")
         || hasClass("kit-confirm-cross") || hasClass("kit-dialog-close")
+        || hasClass("kit-sheet-close-button")
       if isClose {
         style.background = nil
         style.borderColor = nil
@@ -1108,6 +1109,20 @@ struct EweNodeStyle: ViewModifier {
           || hasClass("accordion-tool") || hasClass("outline") || hasClass("secondary"))
       let isJoined = classTokens.contains(where: { $0.hasPrefix("joined-") })
       let buttonRadius: CGFloat = isJoined ? 10 : 999
+      if hasExact("calendar-month-day") || hasExact("kit-dp-day") {
+        let isSelectedDay =
+          node.props[.checked] == .bool(true)
+          || hasExact("selected-face") || hasClass("day-selected")
+        if isSelectedDay {
+          style.background = Color.accentColor.opacity(dark ? 0.30 : 0.16)
+          style.color = Color.accentColor
+          style.borderColor = nil
+          style.borderWidth = 0
+          style.borderRadius = ThemeCornerRadii(
+            topLeading: 999, topTrailing: 999, bottomTrailing: 999, bottomLeading: 999)
+        }
+        return
+      }
       if hasExact("kit-menu-danger") || hasClass("danger") || hasClass("destructive") {
         if isMenuItem || hasExact("kit-menu-row") {
           style.color = Color(uiColor: .systemRed)

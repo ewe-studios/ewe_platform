@@ -349,6 +349,18 @@ final class ThemeTests: XCTestCase {
     let (groupStyle, _) = EweNodeStyle.resolvedCompactStyle(
       theme: theme, node: inputGroup, dark: false, compact: true, designStyle: .appleIOS)
     XCTAssertEqual(groupStyle.borderRadius.uniform, 10)
+
+    let selectedDay = NodeRecord(24, .button)
+    selectedDay.props[.utilityClasses] = .text("calendar-month-day selected-face")
+    selectedDay.props[.checked] = .bool(true)
+    let (dayStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: selectedDay, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(dayStyle.borderRadius.uniform, 999)
+
+    let sheetModal = NodeRecord(25, .modal)
+    sheetModal.props[.utilityClasses] = .text("sheet-overlay-locked sheet-no-overlay")
+    XCTAssertTrue(EweModal<EmptyView>.hasClassToken("sheet-overlay-locked", in: sheetModal, children: []))
+    XCTAssertTrue(EweModal<EmptyView>.hasClassToken("sheet-no-overlay", in: sheetModal, children: []))
   }
   #endif
 }

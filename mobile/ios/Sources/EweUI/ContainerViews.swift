@@ -498,9 +498,15 @@ extension View {
     }
   }
 
+  private var isDatePickerPopover: Bool {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    return classes.split(whereSeparator: { $0.isWhitespace }).contains("kit-dp-popup")
+  }
+
   @ViewBuilder private var card: some View {
     if designStyle == .appleIOS {
-      let radius: CGFloat = isMenuOrSelectPopover ? 14 : 20
+      let radius: CGFloat =
+        isMenuOrSelectPopover ? 14 : (isDatePickerPopover ? 16 : 20)
       let inset: CGFloat = isMenuOrSelectPopover ? 6 : 16
       let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
       ViewThatFits(in: .vertical) {
@@ -566,7 +572,7 @@ extension View {
 
   @ViewBuilder private var panel: some View {
     let bodyStack = VStack(alignment: .center, spacing: 8) {
-      if isPickerPopover {
+      if isPickerPopover || isDatePickerPopover {
         HStack {
           Spacer(minLength: 0)
           closeButton
@@ -610,8 +616,23 @@ extension View {
   private var bottomAligned: Bool { screen.records(node).contains { $0.kind == .bottomSheet } }
 
   private var isLocked: Bool {
-    let classes = node.props[.utilityClasses]?.description ?? ""
-    return classes.split(whereSeparator: { $0.isWhitespace }).contains("panel-locked")
+    Self.hasClassToken("panel-locked", in: node, children: screen.records(node))
+      || Self.hasClassToken("sheet-overlay-locked", in: node, children: screen.records(node))
+  }
+
+  private var hasNoOverlay: Bool {
+    Self.hasClassToken("sheet-no-overlay", in: node, children: screen.records(node))
+  }
+
+  static func hasClassToken(_ token: String, in node: NodeRecord, children: [NodeRecord]) -> Bool {
+    let nodeTokens = (node.props[.utilityClasses]?.description ?? "")
+      .split(whereSeparator: { $0.isWhitespace })
+    if nodeTokens.contains(where: { $0 == token }) { return true }
+    return children.contains { child in
+      let childTokens = (child.props[.utilityClasses]?.description ?? "")
+        .split(whereSeparator: { $0.isWhitespace })
+      return childTokens.contains(where: { $0 == token })
+    }
   }
 
   func cancelControl(in container: NodeRecord) -> NodeRecord? {
@@ -625,7 +646,7 @@ extension View {
         let classes = child.props[.utilityClasses]?.description ?? ""
         let id = child.props[.id]?.description ?? ""
         if classes.contains("kit-dismiss") || classes.contains("kit-dialog-close")
-          || classes.contains("kit-confirm-cross")
+          || classes.contains("kit-confirm-cross") || classes.contains("kit-sheet-close-button")
           || id.hasSuffix("-close") || id.hasSuffix("-cancel") || id.hasSuffix("-cross")
         {
           fallbackClose = child
@@ -680,14 +701,16 @@ extension View {
     }()
 
     return ZStack(alignment: bottomAligned ? .bottom : .center) {
-      Color.black.opacity(0.32)
-        .ignoresSafeArea(edges: .bottom)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: dismiss)
-        .accessibilityIdentifier("ewe-modal-backdrop")
-        .accessibilityHidden(false)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Dismiss dialog")
+      if !hasNoOverlay {
+        Color.black.opacity(0.32)
+          .ignoresSafeArea(edges: .bottom)
+          .contentShape(Rectangle())
+          .onTapGesture(perform: dismiss)
+          .accessibilityIdentifier("ewe-modal-backdrop")
+          .accessibilityHidden(false)
+          .accessibilityAddTraits(.isButton)
+          .accessibilityLabel("Dismiss dialog")
+      }
       if bottomAligned {
         panel
       } else if hasCustomSurface {
@@ -805,21 +828,46 @@ extension EnvironmentValues {
 @MainActor struct EweBottomSheet<Content: View>: View {
   @ViewBuilder let content: () -> Content
   @State private var draft = SheetDraft()
+  @Environment(\.eweDesignStyle) private var designStyle
 
   var body: some View {
-    ViewThatFits(in: .vertical) {
-      panel.fixedSize(horizontal: false, vertical: true)
-      ScrollView { panel }
+    let topRadius: CGFloat = designStyle == .appleIOS ? 32 : 8
+    VStack(spacing: 0) {
+      if designStyle == .appleIOS {
+        Capsule()
+          .fill(Color.secondary.opacity(0.35))
+          .frame(width: 36, height: 5)
+          .padding(.top, 8)
+          .padding(.bottom, 4)
+          .accessibilityHidden(true)
+      }
+      ViewThatFits(in: .vertical) {
+        panel.fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel }
+      }
     }
     .frame(maxWidth: .infinity)
     .background {
-      UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20)
-        #if os(iOS)
-        .fill(Color(uiColor: .secondarySystemGroupedBackground))
-        #else
-        .fill(.background)
-        #endif
-        .ignoresSafeArea(.container, edges: .bottom)
+      let shape = UnevenRoundedRectangle(
+        topLeadingRadius: topRadius, topTrailingRadius: topRadius, style: .continuous)
+      #if os(iOS)
+        shape
+          .fill(
+            designStyle == .appleIOS
+              ? Color(uiColor: .secondarySystemGroupedBackground)
+              : Color(uiColor: .systemBackground))
+          .overlay(
+            designStyle == .gpuiKit
+              ? shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1) : nil)
+          .shadow(
+            color: designStyle == .appleIOS ? Color.black.opacity(0.18) : .clear,
+            radius: 20, x: 0, y: -4)
+          .ignoresSafeArea(.container, edges: .bottom)
+      #else
+        shape
+          .fill(.background)
+          .ignoresSafeArea(.container, edges: .bottom)
+      #endif
     }
     .environment(\.eweSheetDraft, draft)
   }

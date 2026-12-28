@@ -382,6 +382,7 @@ import SwiftUI
           let isDialogClose =
             triggerClasses.contains("kit-confirm-cross")
             || triggerClasses.contains("kit-dialog-close")
+            || triggerClasses.contains("kit-sheet-close-button")
           let (triggerStyle, triggerPadding) = EweNodeStyle.resolvedCompactStyle(
             theme: screen.theme, node: trigger, dark: colorScheme == .dark, compact: compact,
             designStyle: designStyle)
@@ -886,6 +887,7 @@ import SwiftUI
         {
           let isDialogClose =
             classes.contains("kit-confirm-cross") || classes.contains("kit-dialog-close")
+            || classes.contains("kit-sheet-close-button")
           let isRoundClose =
             icon == "xmark"
             || classes.split(whereSeparator: { $0.isWhitespace }).contains("kit-dismiss")
@@ -1042,6 +1044,7 @@ import SwiftUI
         let isCloseIcon =
           cancelTokens.contains("kit-confirm-cross")
           || cancelTokens.contains("kit-dialog-close")
+          || cancelTokens.contains("kit-sheet-close-button")
           || cancelTokens.contains("kit-dismiss")
           || resolved.buttonSymbol == "×"
         if isCloseIcon {
