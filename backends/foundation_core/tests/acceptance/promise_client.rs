@@ -21,9 +21,9 @@ use foundation_compact::rng::SysRng;
 use foundation_core::durable::promises::shared::{
     ActionFuture, CancelPromiseRequest, ClientConfig, ClientError, CompactId, CreatePromiseRequest,
     DocumentMetadata, DurableAction, DurableTaskClient, IntentKey, LocalStoreTransport,
-    LockTaskRequest, MemoryPromiseStore, NameLimits, PromiseConfig, PromiseDocument,
-    PromiseId, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
+    LockTaskRequest, MemoryPromiseStore, NameLimits, PromiseConfig, PromiseDocument, PromiseId,
+    PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskStatus,
 };
 use foundation_core::valtron::{valtron_test, SimulatedClock};
 use foundation_errstacks::ErrorTrace;
@@ -286,12 +286,13 @@ async fn executing_a_local_action_with_auto_derived_versioned_root_id_runs_once_
     let env = ClientTestEnv::new();
     let payload = PromisePayload::text("order-payload");
     let expected_result = PromisePayload::text("computed-42");
-    let (action, runs) = CountingAction::succeeding("Compute_Total", "1.0.0", expected_result.clone());
+    let (action, runs) =
+        CountingAction::succeeding("Compute_Total", "1.0.0", expected_result.clone());
 
     let payload_hash = payload
         .compute_blake3_hash()
         .expect("compute payload BLAKE3 hash");
-    let expected_compact = CompactId::from_versioned_bytes("1.0.0", &payload_hash);
+    let expected_compact = CompactId::from_bytes("1.0.0", &payload_hash);
     let expected_name = format!("compute_total-{expected_compact}");
 
     let promise = env
@@ -431,7 +432,7 @@ async fn executing_with_explicit_with_root_id_or_with_intent_key_uses_the_caller
         order_id: 77,
     };
     let expected_segment = intent_key
-        .to_segment("Checkout", NameLimits::in_memory_default())
+        .to_segment("Checkout", "1.0.0", NameLimits::in_memory_default())
         .expect("valid intent segment");
 
     let (action2, _) =
@@ -501,8 +502,11 @@ async fn replaying_execute_on_an_already_settled_promise_skips_action_run_and_re
     assert!(matches!(err1.current_context(), ClientError::Failed(_)));
     assert_eq!(fail_runs1.load(Ordering::SeqCst), 1);
 
-    let (fail2, fail_runs2) =
-        CountingAction::failing("idempotent_fail", "1.0.0", PromisePayload::text("err-twice"));
+    let (fail2, fail_runs2) = CountingAction::failing(
+        "idempotent_fail",
+        "1.0.0",
+        PromisePayload::text("err-twice"),
+    );
     let err2 = env
         .client
         .create(fail2, fail_payload)
@@ -929,10 +933,7 @@ async fn task_handle_cancel_and_refresh_sign_and_forward_through_transport() {
     assert_eq!(cancelled.status, PromiseStatus::RejectedCancelled);
     assert_eq!(cancelled.result, Some(cancel_payload.clone()));
 
-    let refreshed = handle
-        .refresh()
-        .await
-        .expect("handle.refresh must succeed");
+    let refreshed = handle.refresh().await.expect("handle.refresh must succeed");
     assert_eq!(refreshed.status, PromiseStatus::RejectedCancelled);
     assert_eq!(refreshed.result, Some(cancel_payload));
 }
@@ -951,8 +952,7 @@ async fn zero_relative_deadline_or_timestamp_overflow_fails_with_client_error_in
     assert_invalid_config(&cfg_err, "ClientConfig::new(0)");
 
     let root_zero_exec = env.root_alias("zero_exec");
-    let (action_z1, runs_z1) =
-        CountingAction::succeeding("op", "1.0.0", PromisePayload::empty());
+    let (action_z1, runs_z1) = CountingAction::succeeding("op", "1.0.0", PromisePayload::empty());
     let err = env
         .client
         .create(action_z1, PromisePayload::empty())
@@ -978,8 +978,7 @@ async fn zero_relative_deadline_or_timestamp_overflow_fails_with_client_error_in
     env.assert_nothing_stored(&root_zero_sched).await;
 
     let root_ovf_exec = env.root_alias("ovf_exec");
-    let (action_o1, runs_o1) =
-        CountingAction::succeeding("op", "1.0.0", PromisePayload::empty());
+    let (action_o1, runs_o1) = CountingAction::succeeding("op", "1.0.0", PromisePayload::empty());
     let err = env
         .client
         .create(action_o1, PromisePayload::empty())
@@ -1069,7 +1068,10 @@ async fn client_attaches_initial_metadata_and_promise_document_through_builder_m
         .await
         .expect("store get_by_id must succeed")
         .expect("scheduled promise must exist");
-    assert_eq!(stored.metadata.get("tenant").map(String::as_str), Some("acme"));
+    assert_eq!(
+        stored.metadata.get("tenant").map(String::as_str),
+        Some("acme")
+    );
     match stored.document {
         PromiseDocument::Inline { blob, metadata } => {
             assert_eq!(blob, bytes);

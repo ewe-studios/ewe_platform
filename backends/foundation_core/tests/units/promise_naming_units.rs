@@ -1532,15 +1532,15 @@ async fn five_step_validation_order_and_compact_id_bounds() {
 
     // L6: CompactId length bounds 1..=128.
     assert_eq!(
-        CompactId::from_bytes_with_len(b"abc", 0).expect_err("len 0"),
+        CompactId::from_bytes_with_len("1.0.0", b"abc", 0).expect_err("len 0"),
         PromiseStoreError::InvalidCompactIdLength
     );
     assert_eq!(
-        CompactId::from_bytes_with_len(b"abc", 129).expect_err("len 129"),
+        CompactId::from_bytes_with_len("1.0.0", b"abc", 129).expect_err("len 129"),
         PromiseStoreError::InvalidCompactIdLength
     );
-    let len_1 = CompactId::from_bytes_with_len(b"abc", 1).expect("len 1");
-    let len_128 = CompactId::from_bytes_with_len(b"abc", 128).expect("len 128");
+    let len_1 = CompactId::from_bytes_with_len("1.0.0", b"abc", 1).expect("len 1");
+    let len_128 = CompactId::from_bytes_with_len("1.0.0", b"abc", 128).expect("len 128");
     assert_eq!(len_1.as_str().len(), 1);
     assert_eq!(len_128.as_str().len(), 128);
 
@@ -1561,9 +1561,11 @@ async fn five_step_validation_order_and_compact_id_bounds() {
         namespace: "billing".to_owned(),
         key: 42,
     };
-    let seg_intent_1 = intent.to_segment("Charge", limits).expect("intent seg");
-    let seg_intent_2 =
-        NameSegment::from_label_and_intent("charge", &intent, limits).expect("intent seg 2");
+    let seg_intent_1 = intent
+        .to_segment("Charge", "1.0.0", limits)
+        .expect("intent seg");
+    let seg_intent_2 = NameSegment::from_label_and_intent("charge", "1.0.0", &intent, limits)
+        .expect("intent seg 2");
     assert_eq!(seg_intent_1, seg_intent_2);
     assert!(seg_intent_1.as_str().starts_with("charge-"));
 
@@ -1670,18 +1672,18 @@ mod proptest_suite {
             custom_len in 1usize..=128usize,
             tight_seg_limit in 1usize..=40usize,
         ) {
-            let cid_a1 = CompactId::from_bytes(&payload_a);
-            let cid_a2 = CompactId::from_bytes(&payload_a);
+            let cid_a1 = CompactId::from_bytes("1.0.0", &payload_a);
+            let cid_a2 = CompactId::from_bytes("1.0.0", &payload_a);
             prop_assert_eq!(&cid_a1, &cid_a2);
             prop_assert_eq!(cid_a1.as_str().len(), 26);
             prop_assert!(is_lowercase_base32_no_pad(cid_a1.as_str()));
 
             if payload_a != payload_b {
-                let cid_b = CompactId::from_bytes(&payload_b);
+                let cid_b = CompactId::from_bytes("1.0.0", &payload_b);
                 prop_assert_ne!(cid_a1.as_str(), cid_b.as_str());
             }
 
-            let custom = CompactId::from_bytes_with_len(&payload_a, custom_len).expect("valid len");
+            let custom = CompactId::from_bytes_with_len("1.0.0", &payload_a, custom_len).expect("valid len");
             prop_assert_eq!(custom.as_str().len(), custom_len);
             prop_assert!(is_lowercase_base32_no_pad(custom.as_str()));
 

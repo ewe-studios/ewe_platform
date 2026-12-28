@@ -1095,11 +1095,11 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
 
     // 2. 26-char lowercase Base32 CompactId and IntentKey bounds.
     assert_eq!(
-        CompactId::from_bytes_with_len(b"abc", 0).expect_err("len 0"),
+        CompactId::from_bytes_with_len("1.0.0", b"abc", 0).expect_err("len 0"),
         PromiseStoreError::InvalidCompactIdLength
     );
     assert_eq!(
-        CompactId::from_bytes_with_len(b"abc", 129).expect_err("len 129"),
+        CompactId::from_bytes_with_len("1.0.0", b"abc", 129).expect_err("len 129"),
         PromiseStoreError::InvalidCompactIdLength
     );
     let uuid = UuidV8::from_blake3_seed(b"sql-driver-uuid-seed");
@@ -1114,8 +1114,11 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
         namespace: "billing".to_owned(),
         key: 42,
     };
-    let seg_1 = intent.to_segment("Charge", limits).expect("intent seg");
-    let seg_2 = NameSegment::from_label_and_intent("charge", &intent, limits).expect("intent 2");
+    let seg_1 = intent
+        .to_segment("Charge", "1.0.0", limits)
+        .expect("intent seg");
+    let seg_2 =
+        NameSegment::from_label_and_intent("charge", "1.0.0", &intent, limits).expect("intent 2");
     assert_eq!(seg_1, seg_2);
     assert!(seg_1.as_str().starts_with("charge-"));
 

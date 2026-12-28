@@ -134,14 +134,23 @@ fn bench_compact_id_and_naming(c: &mut Criterion) {
     let mut group = c.benchmark_group("compact_id_and_naming");
 
     group.bench_function("compact_id_from_bytes", |b| {
-        b.iter(|| black_box(CompactId::from_bytes(black_box(payload))));
+        b.iter(|| {
+            black_box(CompactId::from_bytes(
+                black_box("1.0.0"),
+                black_box(payload),
+            ))
+        });
     });
 
     group.bench_function("name_segment_from_label_and_intent", |b| {
         b.iter(|| {
-            let segment =
-                NameSegment::from_label_and_intent(black_box("charge_card"), &intent, limits)
-                    .expect("valid intent segment");
+            let segment = NameSegment::from_label_and_intent(
+                black_box("charge_card"),
+                black_box("1.0.0"),
+                &intent,
+                limits,
+            )
+            .expect("valid intent segment");
             black_box(segment)
         });
     });

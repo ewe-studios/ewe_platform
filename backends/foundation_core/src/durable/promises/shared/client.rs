@@ -4,21 +4,25 @@
 //! All fallible operations return [`ErrorTrace<ClientError>`].
 
 use crate::durable::promises::shared::error::PromiseStoreError;
-use crate::durable::promises::shared::naming::{IntentKey, NameLimits};
+use crate::durable::promises::shared::naming::{
+    CompactId, IntentKey, NameLimits, NameSegment, PromiseName,
+};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    Promise, PromiseDocument, PromiseHandle, PromiseId, PromisePayload, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId,
-    UpdateDocumentRequest,
+    CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
+    PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskId, UpdateDocumentRequest,
 };
 use core::future::Future;
-use core::marker::PhantomData;
 use core::pin::Pin;
+use core::task::{Context, Poll};
 use derive_more::{Debug, Display, Error};
 use foundation_compact::crypto::ActorSigner;
+use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// Boxed future returned by [`DurableTaskClient`] and [`TaskHandle`] operations.
@@ -118,7 +122,6 @@ pub trait PromiseTransport: Send + Sync {
 
 /// Direct in-process [`PromiseTransport`] backed by an [`Arc`] of any [`PromiseStore`].
 pub struct LocalStoreTransport<S: PromiseStore> {
-    #[allow(dead_code)]
     store: Arc<S>,
 }
 
@@ -132,89 +135,75 @@ impl<S: PromiseStore> LocalStoreTransport<S> {
 
 impl<S: PromiseStore> PromiseTransport for LocalStoreTransport<S> {
     fn name_limits(&self) -> NameLimits {
-        todo!("implemented in Step 2")
+        self.store.name_limits()
     }
 
     fn create_promise(
         &self,
         req: SignedRequest<CreatePromiseRequest>,
     ) -> PromiseFuture<'_, CreateOutcome> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.create_promise(req)
     }
 
     fn create_task(
         &self,
         req: SignedRequest<CreateTaskRequest>,
     ) -> PromiseFuture<'_, CreateOutcome> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.create_task(req)
     }
 
     fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>> {
-        let _ = unique_name;
-        todo!("implemented in Step 2")
+        self.store.get_by_name(unique_name)
     }
 
     fn get_by_id(&self, id: PromiseId) -> PromiseFuture<'_, Option<Promise>> {
-        let _ = id;
-        todo!("implemented in Step 2")
+        self.store.get_by_id(id)
     }
 
     fn lock_task(&self, req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.lock_task(req)
     }
 
     fn renew_lease(&self, req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.renew_lease(req)
     }
 
     fn release_lock(&self, req: SignedRequest<ReleaseLockRequest>) -> PromiseFuture<'_, Promise> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.release_lock(req)
     }
 
     fn expire_lease(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
-        let _ = id;
-        todo!("implemented in Step 2")
+        self.store.expire_lease(id)
     }
 
     fn settle_promise(
         &self,
         req: SignedRequest<SettlePromiseRequest>,
     ) -> PromiseFuture<'_, Promise> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.settle_promise(req)
     }
 
     fn settle_task(&self, req: SignedRequest<SettleTaskRequest>) -> PromiseFuture<'_, Promise> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.settle_task(req)
     }
 
     fn cancel(&self, req: SignedRequest<CancelPromiseRequest>) -> PromiseFuture<'_, Promise> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.cancel(req)
     }
 
     fn expire_deadline(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
-        let _ = id;
-        todo!("implemented in Step 2")
+        self.store.expire_deadline(id)
     }
 
     fn update_document(
         &self,
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> PromiseFuture<'_, Promise> {
-        let _ = req;
-        todo!("implemented in Step 2")
+        self.store.update_document(req)
     }
 
     fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
-        let _ = id;
-        todo!("implemented in Step 2")
+        self.store.wait_settled(id)
     }
 }
 
@@ -255,20 +244,235 @@ impl ClientConfig {
     /// Returns [`ErrorTrace<ClientError>`] with [`ClientError::InvalidConfig`] when
     /// `default_deadline_ms` is zero.
     pub fn new(default_deadline_ms: u64) -> Result<Self, ErrorTrace<ClientError>> {
-        let _ = default_deadline_ms;
-        todo!("implemented in Step 2")
+        if default_deadline_ms == 0 {
+            return Err(ErrorTrace::new(ClientError::InvalidConfig(String::from(
+                "default_deadline_ms must be greater than zero",
+            ))));
+        }
+        Ok(Self {
+            default_deadline_ms,
+        })
     }
+}
+
+/// Wraps a [`PromiseStoreError`] into an [`ErrorTrace<ClientError>`].
+fn map_store_err(err: PromiseStoreError) -> ErrorTrace<ClientError> {
+    ErrorTrace::new(ClientError::Store(err))
+}
+
+/// Maps a terminal [`Promise`] into `Ok` for `Resolved` or a typed [`ClientError`] trace.
+fn map_settled_promise(promise: Promise) -> Result<Promise, ErrorTrace<ClientError>> {
+    match promise.status {
+        PromiseStatus::Resolved => Ok(promise),
+        PromiseStatus::RejectedFailed => {
+            let context = format!(
+                "promise_id={} unique_name={}",
+                promise.id, promise.unique_name
+            );
+            Err(ErrorTrace::new(ClientError::Failed(Box::new(promise))).attach(context))
+        }
+        PromiseStatus::RejectedCancelled => {
+            let context = format!(
+                "promise_id={} unique_name={}",
+                promise.id, promise.unique_name
+            );
+            Err(ErrorTrace::new(ClientError::Cancelled(Box::new(promise))).attach(context))
+        }
+        PromiseStatus::RejectedTimeout => {
+            let context = format!(
+                "promise_id={} unique_name={}",
+                promise.id, promise.unique_name
+            );
+            Err(ErrorTrace::new(ClientError::TimedOut(Box::new(promise))).attach(context))
+        }
+        PromiseStatus::Pending => Err(ErrorTrace::new(ClientError::Store(
+            PromiseStoreError::Storage(String::from("expected settled promise, got pending")),
+        ))),
+    }
+}
+
+/// Signs `payload` with `signer` and maps signing errors to [`ClientError::Store`].
+fn sign_request<P: CanonicalSigningPayload>(
+    signer: &dyn ActorSigner,
+    payload: P,
+) -> Result<SignedRequest<P>, ErrorTrace<ClientError>> {
+    SignedRequest::sign(signer, payload)
+        .map_err(|_| ErrorTrace::new(ClientError::Store(PromiseStoreError::InvalidSignature)))
+}
+
+enum RootNameSpec {
+    Auto,
+    Explicit(String),
+    IntentKey {
+        label: String,
+        compact_id: CompactId,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum DeadlineSpec {
+    Default,
+    RelativeMs(u64),
+    AbsoluteMs(u64),
+}
+
+struct BuilderOptions {
+    payload: PromisePayload,
+    root_name: RootNameSpec,
+    deadline: DeadlineSpec,
+    metadata: BTreeMap<String, String>,
+    document: PromiseDocument,
+}
+
+impl BuilderOptions {
+    fn new(payload: PromisePayload) -> Self {
+        Self {
+            payload,
+            root_name: RootNameSpec::Auto,
+            deadline: DeadlineSpec::Default,
+            metadata: BTreeMap::new(),
+            document: PromiseDocument::None,
+        }
+    }
+}
+
+/// Resolves and validates the canonical lowercase root [`PromiseName`].
+fn resolve_root_name(
+    spec: RootNameSpec,
+    action_name: &str,
+    version: &str,
+    payload: &PromisePayload,
+    limits: NameLimits,
+) -> Result<PromiseName, ErrorTrace<ClientError>> {
+    let segment = match spec {
+        RootNameSpec::Explicit(raw) => NameSegment::parse(&raw, limits).map_err(map_store_err)?,
+        RootNameSpec::IntentKey { label, compact_id } => {
+            NameSegment::from_label_and_compact_id(&label, &compact_id, limits)
+                .map_err(map_store_err)?
+        }
+        RootNameSpec::Auto => {
+            let payload_hash = payload.compute_blake3_hash().map_err(map_store_err)?;
+            let compact_id = CompactId::from_bytes(version, &payload_hash);
+            NameSegment::from_label_and_compact_id(action_name, &compact_id, limits)
+                .map_err(map_store_err)?
+        }
+    };
+    PromiseName::root(segment, limits).map_err(map_store_err)
+}
+
+/// Resolves a relative or absolute deadline into Coordinated Universal Time (UTC) unix milliseconds.
+fn resolve_deadline(
+    spec: DeadlineSpec,
+    config: &ClientConfig,
+    ctx: &Ctx,
+) -> Result<u64, ErrorTrace<ClientError>> {
+    match spec {
+        DeadlineSpec::AbsoluteMs(epoch_ms) => Ok(epoch_ms),
+        DeadlineSpec::RelativeMs(duration_ms) => {
+            if duration_ms == 0 {
+                return Err(ErrorTrace::new(ClientError::InvalidConfig(String::from(
+                    "relative deadline duration must be greater than zero",
+                ))));
+            }
+            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
+            wall_now.checked_add(duration_ms).ok_or_else(|| {
+                ErrorTrace::new(ClientError::InvalidConfig(String::from(
+                    "deadline timestamp overflow",
+                )))
+            })
+        }
+        DeadlineSpec::Default => {
+            if config.default_deadline_ms == 0 {
+                return Err(ErrorTrace::new(ClientError::InvalidConfig(String::from(
+                    "default_deadline_ms must be greater than zero",
+                ))));
+            }
+            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
+            wall_now
+                .checked_add(config.default_deadline_ms)
+                .ok_or_else(|| {
+                    ErrorTrace::new(ClientError::InvalidConfig(String::from(
+                        "default deadline timestamp overflow",
+                    )))
+                })
+        }
+    }
+}
+
+enum RaceOutcome {
+    Settled(Box<Result<Promise, PromiseStoreError>>),
+    ActionFinished(Result<PromisePayload, PromisePayload>),
+}
+
+/// Runtime-neutral race future that polls `wait_settled` before `action_run` on every poll.
+struct RaceSettledAndRun<'a> {
+    wait_settled: PromiseFuture<'a, Promise>,
+    action_run: ActionFuture<'a>,
+}
+
+impl Future for RaceSettledAndRun<'_> {
+    type Output = RaceOutcome;
+
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        if let Poll::Ready(settled) = self.wait_settled.as_mut().poll(cx) {
+            return Poll::Ready(RaceOutcome::Settled(Box::new(settled)));
+        }
+        if let Poll::Ready(outcome) = self.action_run.as_mut().poll(cx) {
+            return Poll::Ready(RaceOutcome::ActionFinished(outcome));
+        }
+        Poll::Pending
+    }
+}
+
+/// Schedules a task-backed promise and wraps the result in a [`TaskHandle`].
+fn schedule_task<T: PromiseTransport>(
+    client: &DurableTaskClient<T>,
+    action_name: String,
+    version: String,
+    options: BuilderOptions,
+) -> ClientFuture<'_, TaskHandle<T>> {
+    Box::pin(async move {
+        let limits = client.transport.name_limits();
+        let promise_name = resolve_root_name(
+            options.root_name,
+            &action_name,
+            &version,
+            &options.payload,
+            limits,
+        )?;
+        let deadline = resolve_deadline(options.deadline, &client.config, &client.ctx)?;
+        let req = CreateTaskRequest {
+            unique_name: promise_name.as_str().to_owned(),
+            root_scope: promise_name.root_name().to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name,
+            version,
+            data: options.payload,
+            metadata: options.metadata,
+            deadline: Some(deadline),
+            document: options.document,
+        };
+        let signed = sign_request(client.signer.as_ref(), req)?;
+        let outcome = client
+            .transport
+            .create_task(signed)
+            .await
+            .map_err(map_store_err)?;
+        Ok(TaskHandle {
+            outcome,
+            transport: Arc::clone(&client.transport),
+            signer: Arc::clone(&client.signer),
+        })
+    })
 }
 
 /// Unified client for local durable execution and remote task scheduling.
 pub struct DurableTaskClient<T: PromiseTransport> {
-    #[allow(dead_code)]
     transport: Arc<T>,
-    #[allow(dead_code)]
     signer: Arc<dyn ActorSigner>,
-    #[allow(dead_code)]
     ctx: Ctx,
-    #[allow(dead_code)]
     config: ClientConfig,
 }
 
@@ -296,8 +500,11 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
         action: A,
         payload: PromisePayload,
     ) -> ExecutionBuilder<'_, T, A> {
-        let _ = (action, payload);
-        todo!("implemented in Step 2")
+        ExecutionBuilder {
+            client: self,
+            action,
+            options: BuilderOptions::new(payload),
+        }
     }
 
     /// Starts a [`RemoteScheduleBuilder`] without a local action implementation.
@@ -308,85 +515,189 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
         version: impl Into<String>,
         payload: PromisePayload,
     ) -> RemoteScheduleBuilder<'_, T> {
-        let _ = (action_name.into(), version.into(), payload);
-        todo!("implemented in Step 2")
+        RemoteScheduleBuilder {
+            client: self,
+            action_name: action_name.into(),
+            version: version.into(),
+            options: BuilderOptions::new(payload),
+        }
     }
 
     /// Looks up a promise by `unique_name`.
     pub fn get_by_name<'a>(&'a self, unique_name: &'a str) -> ClientFuture<'a, Option<Promise>> {
-        let _ = unique_name;
-        todo!("implemented in Step 2")
+        Box::pin(async move {
+            self.transport
+                .get_by_name(unique_name)
+                .await
+                .map_err(map_store_err)
+        })
     }
 
     /// Looks up a promise by its deterministic [`PromiseId`].
     pub fn get_by_id(&self, id: PromiseId) -> ClientFuture<'_, Option<Promise>> {
-        let _ = id;
-        todo!("implemented in Step 2")
+        Box::pin(async move { self.transport.get_by_id(id).await.map_err(map_store_err) })
     }
 }
 
 /// Builder for executing a local [`DurableAction`] or scheduling it as a remote task.
 pub struct ExecutionBuilder<'a, T: PromiseTransport, A: DurableAction> {
-    _client: PhantomData<&'a DurableTaskClient<T>>,
-    _action: PhantomData<A>,
+    client: &'a DurableTaskClient<T>,
+    action: A,
+    options: BuilderOptions,
 }
 
 impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T, A> {
     /// Sets an explicit root segment identifier (last call wins with [`Self::with_intent_key`]).
     #[must_use]
-    pub fn with_root_id(self, root_id: impl Into<String>) -> Self {
-        let _ = root_id.into();
-        todo!("implemented in Step 2")
+    pub fn with_root_id(mut self, root_id: impl Into<String>) -> Self {
+        self.options.root_name = RootNameSpec::Explicit(root_id.into());
+        self
     }
 
     /// Sets a root segment derived from `label` and `key` (last call wins with [`Self::with_root_id`]).
     #[must_use]
     pub fn with_intent_key<K: IntentKey + ?Sized>(
-        self,
+        mut self,
         label: impl Into<String>,
         key: &K,
     ) -> Self {
-        let _ = (label.into(), key);
-        todo!("implemented in Step 2")
+        self.options.root_name = RootNameSpec::IntentKey {
+            label: label.into(),
+            compact_id: key.compact_id(self.action.version()),
+        };
+        self
     }
 
     /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
     #[must_use]
-    pub fn with_deadline_ms(self, duration_ms: u64) -> Self {
-        let _ = duration_ms;
-        todo!("implemented in Step 2")
+    pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
+        self.options.deadline = DeadlineSpec::RelativeMs(duration_ms);
+        self
     }
 
     /// Sets an absolute deadline in Coordinated Universal Time (UTC) unix milliseconds
     /// (last call wins with [`Self::with_deadline_ms`]).
     #[must_use]
-    pub fn with_deadline_at(self, epoch_ms: u64) -> Self {
-        let _ = epoch_ms;
-        todo!("implemented in Step 2")
+    pub const fn with_deadline_at(mut self, epoch_ms: u64) -> Self {
+        self.options.deadline = DeadlineSpec::AbsoluteMs(epoch_ms);
+        self
     }
 
     /// Inserts a metadata key-value entry (last call wins for duplicate keys).
     #[must_use]
-    pub fn with_metadata(self, key: impl Into<String>, value: impl Into<String>) -> Self {
-        let _ = (key.into(), value.into());
-        todo!("implemented in Step 2")
+    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.options.metadata.insert(key.into(), value.into());
+        self
     }
 
     /// Attaches an initial [`PromiseDocument`] to the promise.
     #[must_use]
-    pub fn with_document(self, document: PromiseDocument) -> Self {
-        let _ = document;
-        todo!("implemented in Step 2")
+    pub fn with_document(mut self, document: PromiseDocument) -> Self {
+        self.options.document = document;
+        self
     }
 
     /// Executes the action locally as a taskless promise and settles its terminal outcome.
     pub fn execute(self) -> ClientFuture<'a, Promise> {
-        todo!("implemented in Step 2")
+        let Self {
+            client,
+            action,
+            options,
+        } = self;
+        Box::pin(async move {
+            let limits = client.transport.name_limits();
+            let promise_name = resolve_root_name(
+                options.root_name,
+                action.action_name(),
+                action.version(),
+                &options.payload,
+                limits,
+            )?;
+            let deadline = resolve_deadline(options.deadline, &client.config, &client.ctx)?;
+            let create_req = CreatePromiseRequest {
+                unique_name: promise_name.as_str().to_owned(),
+                root_scope: promise_name.root_name().to_owned(),
+                parent: None,
+                parent_fence: None,
+                detached: false,
+                action_name: action.action_name().to_owned(),
+                version: Some(action.version().to_owned()),
+                data: options.payload.clone(),
+                metadata: options.metadata,
+                deadline: Some(deadline),
+                document: options.document,
+            };
+            let signed_create = sign_request(client.signer.as_ref(), create_req)?;
+            let outcome = client
+                .transport
+                .create_promise(signed_create)
+                .await
+                .map_err(map_store_err)?;
+
+            match outcome {
+                CreateOutcome::Created(promise) => {
+                    if promise.status != PromiseStatus::Pending {
+                        return map_settled_promise(promise);
+                    }
+                    let promise_id = promise.id;
+                    let race_outcome = RaceSettledAndRun {
+                        wait_settled: client.transport.wait_settled(promise_id),
+                        action_run: action.run(options.payload),
+                    }
+                    .await;
+                    match race_outcome {
+                        RaceOutcome::Settled(res) => {
+                            let settled = (*res).map_err(map_store_err)?;
+                            map_settled_promise(settled)
+                        }
+                        RaceOutcome::ActionFinished(action_result) => {
+                            let (status, result_payload) = match action_result {
+                                Ok(out) => (PromiseStatus::Resolved, Some(out)),
+                                Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out)),
+                            };
+                            let settle_req = SettlePromiseRequest {
+                                promise_id,
+                                version: action.version().to_owned(),
+                                status,
+                                result: result_payload,
+                            };
+                            let signed_settle = sign_request(client.signer.as_ref(), settle_req)?;
+                            match client.transport.settle_promise(signed_settle).await {
+                                Ok(settled) => map_settled_promise(settled),
+                                Err(PromiseStoreError::AlreadySettled(settled)) => {
+                                    map_settled_promise(*settled)
+                                }
+                                Err(PromiseStoreError::DeadlineExpired) => {
+                                    match client.transport.get_by_id(promise_id).await {
+                                        Ok(Some(settled)) => map_settled_promise(settled),
+                                        _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
+                                    }
+                                }
+                                Err(other) => Err(map_store_err(other)),
+                            }
+                        }
+                    }
+                }
+                CreateOutcome::Existing(promise) => {
+                    if promise.status != PromiseStatus::Pending {
+                        return map_settled_promise(promise);
+                    }
+                    let settled = client
+                        .transport
+                        .wait_settled(promise.id)
+                        .await
+                        .map_err(map_store_err)?;
+                    map_settled_promise(settled)
+                }
+            }
+        })
     }
 
     /// Schedules the action as a task-backed promise without running it locally.
     pub fn schedule(self) -> ClientFuture<'a, TaskHandle<T>> {
-        todo!("implemented in Step 2")
+        let action_name = self.action.action_name().to_owned();
+        let version = self.action.version().to_owned();
+        schedule_task(self.client, action_name, version, self.options)
     }
 }
 
@@ -394,130 +705,165 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
 ///
 /// Exposes [`Self::schedule`] only and does not expose local execution.
 pub struct RemoteScheduleBuilder<'a, T: PromiseTransport> {
-    _client: PhantomData<&'a DurableTaskClient<T>>,
+    client: &'a DurableTaskClient<T>,
+    action_name: String,
+    version: String,
+    options: BuilderOptions,
 }
 
 impl<'a, T: PromiseTransport> RemoteScheduleBuilder<'a, T> {
     /// Sets an explicit root segment identifier (last call wins with [`Self::with_intent_key`]).
     #[must_use]
-    pub fn with_root_id(self, root_id: impl Into<String>) -> Self {
-        let _ = root_id.into();
-        todo!("implemented in Step 2")
+    pub fn with_root_id(mut self, root_id: impl Into<String>) -> Self {
+        self.options.root_name = RootNameSpec::Explicit(root_id.into());
+        self
     }
 
     /// Sets a root segment derived from `label` and `key` (last call wins with [`Self::with_root_id`]).
     #[must_use]
     pub fn with_intent_key<K: IntentKey + ?Sized>(
-        self,
+        mut self,
         label: impl Into<String>,
         key: &K,
     ) -> Self {
-        let _ = (label.into(), key);
-        todo!("implemented in Step 2")
+        self.options.root_name = RootNameSpec::IntentKey {
+            label: label.into(),
+            compact_id: key.compact_id(&self.version),
+        };
+        self
     }
 
     /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
     #[must_use]
-    pub fn with_deadline_ms(self, duration_ms: u64) -> Self {
-        let _ = duration_ms;
-        todo!("implemented in Step 2")
+    pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
+        self.options.deadline = DeadlineSpec::RelativeMs(duration_ms);
+        self
     }
 
     /// Sets an absolute deadline in UTC unix milliseconds (last call wins with [`Self::with_deadline_ms`]).
     #[must_use]
-    pub fn with_deadline_at(self, epoch_ms: u64) -> Self {
-        let _ = epoch_ms;
-        todo!("implemented in Step 2")
+    pub const fn with_deadline_at(mut self, epoch_ms: u64) -> Self {
+        self.options.deadline = DeadlineSpec::AbsoluteMs(epoch_ms);
+        self
     }
 
     /// Inserts a metadata key-value entry (last call wins for duplicate keys).
     #[must_use]
-    pub fn with_metadata(self, key: impl Into<String>, value: impl Into<String>) -> Self {
-        let _ = (key.into(), value.into());
-        todo!("implemented in Step 2")
+    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.options.metadata.insert(key.into(), value.into());
+        self
     }
 
     /// Attaches an initial [`PromiseDocument`] to the scheduled promise.
     #[must_use]
-    pub fn with_document(self, document: PromiseDocument) -> Self {
-        let _ = document;
-        todo!("implemented in Step 2")
+    pub fn with_document(mut self, document: PromiseDocument) -> Self {
+        self.options.document = document;
+        self
     }
 
     /// Schedules the remote task and returns a [`TaskHandle`].
     pub fn schedule(self) -> ClientFuture<'a, TaskHandle<T>> {
-        todo!("implemented in Step 2")
+        schedule_task(self.client, self.action_name, self.version, self.options)
     }
 }
 
 /// Handle to a scheduled task-backed promise returned by `.schedule()`.
 pub struct TaskHandle<T: PromiseTransport> {
-    _transport: PhantomData<Arc<T>>,
+    outcome: CreateOutcome,
+    transport: Arc<T>,
+    signer: Arc<dyn ActorSigner>,
 }
 
 impl<T: PromiseTransport> core::fmt::Debug for TaskHandle<T> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("TaskHandle").finish_non_exhaustive()
+        f.debug_struct("TaskHandle")
+            .field("outcome", &self.outcome)
+            .finish_non_exhaustive()
     }
 }
 
 impl<T: PromiseTransport> TaskHandle<T> {
     /// Returns `true` when scheduling created a new promise and task.
     #[must_use]
-    pub fn is_created(&self) -> bool {
-        todo!("implemented in Step 2")
+    pub const fn is_created(&self) -> bool {
+        self.outcome.is_created()
     }
 
     /// Returns `true` when scheduling matched an existing promise and task.
     #[must_use]
-    pub fn is_existing(&self) -> bool {
-        todo!("implemented in Step 2")
+    pub const fn is_existing(&self) -> bool {
+        self.outcome.is_existing()
     }
 
     /// Returns a summary [`PromiseHandle`] for the initial promise snapshot.
     #[must_use]
     pub fn handle(&self) -> PromiseHandle {
-        todo!("implemented in Step 2")
+        self.outcome.handle()
     }
 
     /// Borrows the initial [`Promise`] returned at scheduling time.
     #[must_use]
-    pub fn initial_promise(&self) -> &Promise {
-        todo!("implemented in Step 2")
+    pub const fn initial_promise(&self) -> &Promise {
+        self.outcome.promise()
     }
 
     /// Returns the deterministic [`PromiseId`].
     #[must_use]
-    pub fn id(&self) -> PromiseId {
-        todo!("implemented in Step 2")
+    pub const fn id(&self) -> PromiseId {
+        self.outcome.id()
     }
 
     /// Returns the optional linked [`TaskId`].
     #[must_use]
     pub fn task_id(&self) -> Option<TaskId> {
-        todo!("implemented in Step 2")
+        self.outcome.task_id()
     }
 
     /// Waits until the scheduled promise settles and maps terminal states to `Ok` or typed `Err`.
     pub fn wait(&self) -> ClientFuture<'_, Promise> {
-        todo!("implemented in Step 2")
+        let id = self.id();
+        Box::pin(async move {
+            let settled = self
+                .transport
+                .wait_settled(id)
+                .await
+                .map_err(map_store_err)?;
+            map_settled_promise(settled)
+        })
     }
 
     /// Fetches the latest [`Promise`] state through the transport.
     pub fn refresh(&self) -> ClientFuture<'_, Promise> {
-        todo!("implemented in Step 2")
+        let id = self.id();
+        Box::pin(async move {
+            let found = self.transport.get_by_id(id).await.map_err(map_store_err)?;
+            found.ok_or_else(|| map_store_err(PromiseStoreError::NotFound))
+        })
     }
 
     /// Signs and sends a cancellation request for this promise.
     pub fn cancel(&self, result: Option<PromisePayload>) -> ClientFuture<'_, Promise> {
-        let _ = result;
-        todo!("implemented in Step 2")
+        let id = self.id();
+        Box::pin(async move {
+            let req = CancelPromiseRequest {
+                promise_id: id,
+                fence: None,
+                result,
+            };
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            self.transport.cancel(signed).await.map_err(map_store_err)
+        })
     }
 }
 
 impl<T: PromiseTransport + 'static> TaskHandle<T> {
     /// Consumes this handle and returns an owned future resolving when the promise settles.
     pub fn into_future(self) -> ClientFuture<'static, Promise> {
-        todo!("implemented in Step 2")
+        let id = self.id();
+        let transport = self.transport;
+        Box::pin(async move {
+            let settled = transport.wait_settled(id).await.map_err(map_store_err)?;
+            map_settled_promise(settled)
+        })
     }
 }

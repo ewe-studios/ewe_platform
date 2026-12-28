@@ -675,20 +675,20 @@ mod memory {
 
         // Order A -> B.
         let seg_a1 = intent_charge
-            .to_segment("charge_card", limits)
+            .to_segment("charge_card", "1.0.0", limits)
             .expect("seg_a1");
         let seg_b1 = intent_receipt
-            .to_segment("send_receipt", limits)
+            .to_segment("send_receipt", "1.0.0", limits)
             .expect("seg_b1");
         let name_a1 = root.child(seg_a1, limits).expect("name_a1");
         let name_b1 = root.child(seg_b1, limits).expect("name_b1");
 
         // Reordered B -> A.
         let seg_b2 = intent_receipt
-            .to_segment("send_receipt", limits)
+            .to_segment("send_receipt", "1.0.0", limits)
             .expect("seg_b2");
         let seg_a2 = intent_charge
-            .to_segment("charge_card", limits)
+            .to_segment("charge_card", "1.0.0", limits)
             .expect("seg_a2");
         let name_b2 = root.child(seg_b2, limits).expect("name_b2");
         let name_a2 = root.child(seg_a2, limits).expect("name_a2");
@@ -955,12 +955,14 @@ mod memory {
 
     #[valtron_test]
     async fn compact_id_helper_hashes_content_into_a_26_character_128_bit_blake3_base32_id() {
-        let id1 = CompactId::from_bytes(b"invoice:2026:001");
-        let id2 = CompactId::from_bytes(b"invoice:2026:001");
-        let id3 = CompactId::from_bytes(b"invoice:2026:002");
+        let id1 = CompactId::from_bytes("1.0.0", b"invoice:2026:001");
+        let id2 = CompactId::from_bytes("1.0.0", b"invoice:2026:001");
+        let id3 = CompactId::from_bytes("1.0.0", b"invoice:2026:002");
+        let id_v2 = CompactId::from_bytes("2.0.0", b"invoice:2026:001");
 
         assert_eq!(id1, id2);
         assert_ne!(id1, id3);
+        assert_ne!(id1, id_v2);
         assert_eq!(id1.as_str().len(), 26);
         assert!(id1
             .as_str()
@@ -972,16 +974,16 @@ mod memory {
     #[valtron_test]
     async fn compact_id_helper_rejects_requested_lengths_outside_1_to_128_bytes() {
         assert_eq!(
-            CompactId::from_bytes_with_len(b"abc", 0).unwrap_err(),
+            CompactId::from_bytes_with_len("1.0.0", b"abc", 0).unwrap_err(),
             PromiseStoreError::InvalidCompactIdLength
         );
         assert_eq!(
-            CompactId::from_bytes_with_len(b"abc", 129).unwrap_err(),
+            CompactId::from_bytes_with_len("1.0.0", b"abc", 129).unwrap_err(),
             PromiseStoreError::InvalidCompactIdLength
         );
 
-        let min = CompactId::from_bytes_with_len(b"abc", 1).expect("len 1 valid");
-        let max = CompactId::from_bytes_with_len(b"abc", 128).expect("len 128 valid");
+        let min = CompactId::from_bytes_with_len("1.0.0", b"abc", 1).expect("len 1 valid");
+        let max = CompactId::from_bytes_with_len("1.0.0", b"abc", 128).expect("len 128 valid");
         assert_eq!(min.as_str().len(), 1);
         assert_eq!(max.as_str().len(), 128);
     }
@@ -995,15 +997,16 @@ mod memory {
             account: "acct_99".to_owned(),
             amount_cents: 1_999,
         };
-        let seg_intent_1 = NameSegment::from_label_and_intent("charge_card", &intent, limits)
-            .expect("intent segment");
+        let seg_intent_1 =
+            NameSegment::from_label_and_intent("charge_card", "1.0.0", &intent, limits)
+                .expect("intent segment");
         let seg_intent_2 = intent
-            .to_segment("charge_card", limits)
+            .to_segment("charge_card", "1.0.0", limits)
             .expect("intent to_segment");
         assert_eq!(seg_intent_1, seg_intent_2);
         assert_eq!(
             seg_intent_1.as_str(),
-            format!("charge_card-{}", intent.compact_id())
+            format!("charge_card-{}", intent.compact_id("1.0.0"))
         );
 
         let uuid = UuidV8::from_blake3_seed(b"uuid-seed-42");
@@ -1027,14 +1030,15 @@ mod memory {
             amount_cents: 500,
         };
         // "charge_card" (11) + "-" (1) + 26 = 38 > 24.
-        let err = NameSegment::from_label_and_intent("charge_card", &intent, tight)
+        let err = NameSegment::from_label_and_intent("charge_card", "1.0.0", &intent, tight)
             .expect_err("over-length combined intent segment must fail");
         assert_eq!(err, PromiseStoreError::SegmentTooLong);
 
         let default_limits = NameLimits::in_memory_default();
         for bad_label in ["", "bad.label", "bad:label", "bad label"] {
-            let err = NameSegment::from_label_and_intent(bad_label, &intent, default_limits)
-                .expect_err("invalid label must fail");
+            let err =
+                NameSegment::from_label_and_intent(bad_label, "1.0.0", &intent, default_limits)
+                    .expect_err("invalid label must fail");
             assert_eq!(err, PromiseStoreError::InvalidSegment);
         }
     }
