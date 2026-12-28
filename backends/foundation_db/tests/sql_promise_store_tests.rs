@@ -24,15 +24,16 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFuture, CancelPromiseRequest, ClientConfig, ClientError, CompactId, CreatePromiseRequest,
-    CreateTaskRequest, DocumentMetadata, DurableAction, DurableTaskClient, IntentKey,
-    LocalStoreTransport, LockTaskRequest, NameLimits, NameSegment, Promise, PromiseConfig,
-    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
-    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, TaskStatus, UpdateDocumentRequest,
+    ActionFuture, ActionRegistry, CancelPromiseRequest, ClientConfig, ClientError, CompactId,
+    CreatePromiseRequest, CreateTaskRequest, DocumentMetadata, DurableAction, DurableTaskClient,
+    DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest, NameLimits, NameSegment,
+    Promise, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus,
+    PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext, TaskStatus,
+    UpdateDocumentRequest, WorkerConfig, WorkerError,
 };
-use foundation_core::durable::promises::valtron::DurablePromises;
-use foundation_core::valtron::{valtron_test, SimulatedClock};
+use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
+use foundation_core::valtron::{self, valtron_test, SimulatedClock};
 use foundation_db::{QueryStore, SqlPromiseStore};
 
 /// Initial simulated wall-clock time (2026-01-01T00:00:00Z in seconds).
@@ -3298,6 +3299,147 @@ async fn spec_durable_task_client<D: PromiseStoreDriver>() {
     fx.cleanup().await;
 }
 
+#[valtron::durable_task(name = "sql_order", version = "1.0.0")]
+async fn sql_order(
+    ctx: TaskContext,
+    payload: PromisePayload,
+) -> Result<PromisePayload, PromisePayload> {
+    let renewed = ctx
+        .renew_lease(60_000)
+        .await
+        .map_err(|err| PromisePayload::text(format!("renew_lease failed: {err}")))?;
+    assert_eq!(
+        renewed.task.as_ref().expect("task present").fence,
+        ctx.fence()
+    );
+
+    let blob = b"{\"order\":\"sql-order-1\",\"state\":\"processed\"}".to_vec();
+    let inline_doc = PromiseDocument::Inline {
+        metadata: DocumentMetadata {
+            content_type: "application/json".to_owned(),
+            byte_length: u64::try_from(blob.len()).unwrap_or(u64::MAX),
+            content_hash: None,
+            storage_uri: None,
+            attributes: BTreeMap::new(),
+        },
+        blob,
+    };
+    let updated = ctx
+        .update_document(inline_doc)
+        .await
+        .map_err(|err| PromisePayload::text(format!("update_document failed: {err}")))?;
+    assert_eq!(updated.document_version, 1);
+    assert_eq!(ctx.document_version(), 1);
+
+    let input = match payload {
+        PromisePayload::Text { value, .. } => value,
+        _ => String::from("empty"),
+    };
+    Ok(PromisePayload::text(format!("sql-done:{input}")))
+}
+
+async fn spec_durable_worker_and_macro<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+
+    let transport = Arc::new(LocalStoreTransport::new(Arc::clone(&fx.store)));
+    let requester_signer: Arc<dyn ActorSigner> = Arc::new(fx.requester.clone());
+    let client = DurableTaskClient::new(
+        Arc::clone(&transport),
+        requester_signer,
+        fx.ctx.fork(),
+        ClientConfig::default(),
+    );
+
+    let mut registry = ActionRegistry::new();
+    registry
+        .register::<sql_order>()
+        .expect("register sql_order");
+
+    let worker_transport: Arc<dyn PromiseTransport> = transport;
+    let worker_signer: Arc<dyn ActorSigner> = Arc::new(fx.worker_a.clone());
+    let worker = DurableWorker::builder(worker_transport, worker_signer, fx.ctx.fork(), registry)
+        .with_config(WorkerConfig::default())
+        .with_executor(Arc::new(ValtronTaskExecutor::new()))
+        .build();
+
+    // 1. Version-mismatch rejects before locking, leaving fence at 0.
+    let mismatch_handle = client
+        .create_remote("sql_order", "2.0.0", PromisePayload::text("wrong-ver"))
+        .with_root_id("sql-order-mismatch")
+        .schedule()
+        .await
+        .expect("schedule mismatched sql_order");
+
+    let mismatch_err = worker
+        .execute(mismatch_handle.id())
+        .await
+        .expect_err("version mismatch must fail before locking");
+    match mismatch_err.current_context() {
+        WorkerError::VersionMismatch {
+            action_name,
+            requested_version,
+            registered_versions,
+        } => {
+            assert_eq!(action_name, "sql_order");
+            assert_eq!(requested_version, "2.0.0");
+            assert_eq!(registered_versions, &vec![String::from("1.0.0")]);
+        }
+        other => panic!("expected WorkerError::VersionMismatch, got {other:?}"),
+    }
+
+    let untouched = fx
+        .store
+        .get_by_id(mismatch_handle.id())
+        .await
+        .expect("read untouched promise")
+        .expect("mismatched promise must exist");
+    assert_eq!(untouched.status, PromiseStatus::Pending);
+    let untouched_task = untouched.task.as_ref().expect("task present");
+    assert_eq!(untouched_task.status, TaskStatus::Pending);
+    assert!(untouched_task.locked_by.is_none());
+    assert_eq!(untouched_task.fence, 0);
+
+    // 2. Schedule typed task via macro and execute via DurableWorker + ValtronTaskExecutor.
+    let order_handle = client
+        .task::<sql_order>(PromisePayload::text("item-42"))
+        .with_root_id("sql-order-1")
+        .schedule()
+        .await
+        .expect("schedule sql-order-1");
+
+    let settled = worker
+        .execute(order_handle.id())
+        .await
+        .expect("sql-order-1 dispatch must resolve");
+    assert_eq!(settled.id, order_handle.id());
+    assert_eq!(settled.status, PromiseStatus::Resolved);
+    assert_eq!(
+        settled.result,
+        Some(PromisePayload::text("sql-done:item-42"))
+    );
+    assert_eq!(settled.document_version, 1);
+
+    let persisted = fx
+        .store
+        .get_by_id(order_handle.id())
+        .await
+        .expect("read persisted sql-order-1")
+        .expect("sql-order-1 must persist");
+    assert_eq!(persisted.status, PromiseStatus::Resolved);
+    assert_eq!(persisted.document_version, 1);
+    match &persisted.document {
+        PromiseDocument::Inline { blob, metadata } => {
+            assert_eq!(blob, b"{\"order\":\"sql-order-1\",\"state\":\"processed\"}");
+            assert_eq!(metadata.content_type, "application/json");
+        }
+        other => panic!("expected persisted Inline document, got {other:?}"),
+    }
+
+    fx.cleanup().await;
+}
+
 // =========================================================================
 // Suite Instantiation Macro
 // =========================================================================
@@ -3370,6 +3512,11 @@ macro_rules! define_driver_suite {
             #[valtron_test]
             async fn durable_task_client() {
                 spec_durable_task_client::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn durable_worker_and_macro() {
+                spec_durable_worker_and_macro::<$driver>().await;
             }
         }
     };

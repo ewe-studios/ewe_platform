@@ -21,14 +21,15 @@ use foundation_compact::rng::SysRng;
 use foundation_core::durable::promises::shared::{
     ActionRegistry, CancelPromiseRequest, ClientConfig, CreatePromiseRequest, DocumentMetadata,
     DurableTask, DurableTaskClient, DurableWorker, LocalStoreTransport, MemoryPromiseStore,
-    NameLimits, NameSegment, PromiseConfig, PromiseDocument, PromiseId, PromiseName,
+    NameLimits, NameSegment, Promise, PromiseConfig, PromiseDocument, PromiseId, PromiseName,
     PromisePayload, PromiseStatus, PromiseStore, PromiseTransport, SignedRequest, TaskContext,
-    TaskRunFuture, TaskStatus, WorkerConfig, WorkerError,
+    TaskExecutor, TaskRunFuture, TaskStatus, WorkerConfig, WorkerError, WorkerFuture,
 };
+use foundation_core::durable::promises::valtron::ValtronTaskExecutor;
 use foundation_core::valtron::{self, execute, valtron_test, StreamIteratorExt};
 use foundation_errstacks::ErrorTrace;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 static ALIAS_GENERATOR: AliasGenerator<SysRng> = AliasGenerator::with_rng(SysRng);
@@ -126,6 +127,7 @@ fn assert_invalid_config(err: &ErrorTrace<WorkerError>, context: &str) {
 // Macro-annotated durable tasks used by the scenarios below
 // -----------------------------------------------------------------------------
 
+#[allow(clippy::unused_async)]
 #[valtron::durable_task]
 async fn process_order(
     ctx: TaskContext,
@@ -138,6 +140,7 @@ async fn process_order(
     )))
 }
 
+#[allow(clippy::unused_async)]
 #[valtron::durable_task(name = "charge_card", version = "2.1.0")]
 async fn charge_handler(
     _ctx: TaskContext,
@@ -147,6 +150,7 @@ async fn charge_handler(
     Ok(PromisePayload::text(format!("charged-v2.1:{text}")))
 }
 
+#[allow(clippy::unused_async)]
 #[valtron::durable_task(name = "charge_card", version = "1.0.0")]
 async fn charge_v1(
     _ctx: TaskContext,
@@ -155,6 +159,7 @@ async fn charge_v1(
     Ok(PromisePayload::text("charged-v1.0"))
 }
 
+#[allow(clippy::unused_async)]
 #[valtron::durable_task(name = "charge_card", version = "2.0.0")]
 async fn charge_v2(
     _ctx: TaskContext,
@@ -163,6 +168,7 @@ async fn charge_v2(
     Ok(PromisePayload::text("charged-v2.0"))
 }
 
+#[allow(clippy::unused_async)]
 #[valtron::durable_task(name = "failing_job", version = "1.0.0")]
 async fn failing_job(
     _ctx: TaskContext,
@@ -204,6 +210,7 @@ async fn lease_and_doc_job(
     Ok(PromisePayload::text("lease-and-doc-complete"))
 }
 
+#[allow(clippy::unused_async)]
 #[valtron::durable_task(name = "valtron_driven_job", version = "1.0.0")]
 async fn valtron_driven_job(
     _ctx: TaskContext,
@@ -232,11 +239,11 @@ struct InspectingTask {
 }
 
 impl DurableTask for InspectingTask {
-    fn action_name(&self) -> &str {
+    fn action_name(&self) -> &'static str {
         "process_order"
     }
 
-    fn version(&self) -> &str {
+    fn version(&self) -> &'static str {
         "1.0.0"
     }
 
@@ -267,11 +274,11 @@ struct ZeroLeaseCheckTask {
 }
 
 impl DurableTask for ZeroLeaseCheckTask {
-    fn action_name(&self) -> &str {
+    fn action_name(&self) -> &'static str {
         "check_zero_lease"
     }
 
-    fn version(&self) -> &str {
+    fn version(&self) -> &'static str {
         "1.0.0"
     }
 
@@ -316,11 +323,11 @@ struct PendingForeverDurableTask {
 }
 
 impl DurableTask for PendingForeverDurableTask {
-    fn action_name(&self) -> &str {
+    fn action_name(&self) -> &'static str {
         "hang_forever"
     }
 
-    fn version(&self) -> &str {
+    fn version(&self) -> &'static str {
         "1.0.0"
     }
 
@@ -485,9 +492,15 @@ async fn registering_two_versions_of_the_same_action_succeeds_independently() {
         .expect("dispatch v2 must resolve");
 
     assert_eq!(settled_v1.status, PromiseStatus::Resolved);
-    assert_eq!(settled_v1.result, Some(PromisePayload::text("charged-v1.0")));
+    assert_eq!(
+        settled_v1.result,
+        Some(PromisePayload::text("charged-v1.0"))
+    );
     assert_eq!(settled_v2.status, PromiseStatus::Resolved);
-    assert_eq!(settled_v2.result, Some(PromisePayload::text("charged-v2.0")));
+    assert_eq!(
+        settled_v2.result,
+        Some(PromisePayload::text("charged-v2.0"))
+    );
 }
 
 #[valtron_test]
@@ -886,5 +899,89 @@ async fn dispatching_through_valtron_task_for_drives_completion_via_execute_and_
     assert_eq!(
         settled.result,
         Some(PromisePayload::text("valtron-ok:ping"))
+    );
+}
+
+/// Custom [`TaskExecutor`] that counts dispatched task executions.
+struct CountingTaskExecutor {
+    executions: Arc<AtomicUsize>,
+}
+
+impl TaskExecutor for CountingTaskExecutor {
+    fn execute_task(&self, fut: WorkerFuture<'static, Promise>) -> WorkerFuture<'static, Promise> {
+        self.executions.fetch_add(1, Ordering::SeqCst);
+        fut
+    }
+}
+
+#[valtron_test]
+async fn durable_worker_builder_supports_valtron_and_custom_task_executors() {
+    let env = WorkerTestEnv::new();
+    let mut registry = ActionRegistry::new();
+    registry
+        .register::<valtron_driven_job>()
+        .expect("register valtron_driven_job");
+
+    let transport: Arc<dyn PromiseTransport> = env.transport.clone();
+    let signer: Arc<dyn ActorSigner> = Arc::new(env.fixture.worker_a.clone());
+
+    // 1. Builder with ValtronTaskExecutor.
+    let valtron_worker = DurableWorker::builder(
+        transport.clone(),
+        signer.clone(),
+        env.fixture.ctx.fork(),
+        registry.clone(),
+    )
+    .with_config(WorkerConfig::new(45_000).expect("valid worker config"))
+    .with_executor(Arc::new(ValtronTaskExecutor::new()))
+    .build();
+
+    let root_valtron = env.root_alias("builder_valtron_executor");
+    let handle_valtron = env
+        .client
+        .task::<valtron_driven_job>(PromisePayload::text("via-valtron"))
+        .with_root_id(&root_valtron)
+        .schedule()
+        .await
+        .expect("schedule valtron executor task");
+
+    let settled_valtron = valtron_worker
+        .execute(handle_valtron.id())
+        .await
+        .expect("ValtronTaskExecutor dispatch must resolve");
+    assert_eq!(settled_valtron.id, handle_valtron.id());
+    assert_eq!(settled_valtron.status, PromiseStatus::Resolved);
+    assert_eq!(
+        settled_valtron.result,
+        Some(PromisePayload::text("valtron-ok:via-valtron"))
+    );
+
+    // 2. Builder with a custom TaskExecutor.
+    let executions = Arc::new(AtomicUsize::new(0));
+    let custom_worker = DurableWorker::builder(transport, signer, env.fixture.ctx.fork(), registry)
+        .with_executor(Arc::new(CountingTaskExecutor {
+            executions: executions.clone(),
+        }))
+        .build();
+
+    let root_custom = env.root_alias("builder_custom_executor");
+    let handle_custom = env
+        .client
+        .task::<valtron_driven_job>(PromisePayload::text("via-custom"))
+        .with_root_id(&root_custom)
+        .schedule()
+        .await
+        .expect("schedule custom executor task");
+
+    let settled_custom = custom_worker
+        .execute(handle_custom.id())
+        .await
+        .expect("custom TaskExecutor dispatch must resolve");
+    assert_eq!(executions.load(Ordering::SeqCst), 1);
+    assert_eq!(settled_custom.id, handle_custom.id());
+    assert_eq!(settled_custom.status, PromiseStatus::Resolved);
+    assert_eq!(
+        settled_custom.result,
+        Some(PromisePayload::text("valtron-ok:via-custom"))
     );
 }

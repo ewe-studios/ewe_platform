@@ -5,9 +5,10 @@
 
 use crate::durable::promises::shared::{
     CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, DurableWorker,
-    LockTaskRequest, NameLimits, Promise, PromiseHandle, PromiseId, PromiseStatus, PromiseStore,
-    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, UpdateDocumentRequest, WorkerError,
+    DurableWorkerBuilder, LockTaskRequest, NameLimits, Promise, PromiseHandle, PromiseId,
+    PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskExecutor, TaskId,
+    UpdateDocumentRequest, WorkerError, WorkerFuture,
 };
 use crate::valtron::{Ctx, TaskIterator};
 use core::future::Future;
@@ -311,7 +312,107 @@ impl<S: PromiseStore> DurablePromises<S> {
     }
 }
 
+#[derive(Default)]
+struct ValtronExecutorSlot {
+    outcome: Option<Result<Promise, ErrorTrace<WorkerError>>>,
+    waker: Option<core::task::Waker>,
+}
+
+struct ValtronExecutorFuture {
+    slot: Arc<std::sync::Mutex<ValtronExecutorSlot>>,
+}
+
+impl Future for ValtronExecutorFuture {
+    type Output = Result<Promise, ErrorTrace<WorkerError>>;
+
+    fn poll(
+        self: Pin<&mut Self>,
+        cx: &mut core::task::Context<'_>,
+    ) -> core::task::Poll<Self::Output> {
+        let mut guard = self
+            .slot
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(outcome) = guard.outcome.take() {
+            return core::task::Poll::Ready(outcome);
+        }
+        guard.waker = Some(cx.waker().clone());
+        core::task::Poll::Pending
+    }
+}
+
+/// [`TaskExecutor`] that schedules worker dispatch futures on Valtron.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ValtronTaskExecutor;
+
+impl ValtronTaskExecutor {
+    /// Creates a [`ValtronTaskExecutor`].
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+}
+
+impl TaskExecutor for ValtronTaskExecutor {
+    fn execute_task(&self, fut: WorkerFuture<'static, Promise>) -> WorkerFuture<'static, Promise> {
+        Box::pin(async move {
+            let slot = Arc::new(std::sync::Mutex::new(ValtronExecutorSlot::default()));
+            let writer = Arc::clone(&slot);
+            let task = crate::valtron::from_future(async move {
+                let outcome = fut.await;
+                let waker = {
+                    let mut guard = writer
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    guard.outcome = Some(outcome);
+                    guard.waker.take()
+                };
+                if let Some(waker) = waker {
+                    waker.wake();
+                }
+            });
+
+            #[cfg(feature = "multi")]
+            crate::valtron::multi::spawn()
+                .with_task(task)
+                .schedule()
+                .map_err(|err| {
+                    ErrorTrace::new(WorkerError::Store(PromiseStoreError::Storage(format!(
+                        "valtron schedule failed: {err}"
+                    ))))
+                })?;
+
+            #[cfg(not(feature = "multi"))]
+            crate::valtron::single::spawn()
+                .with_task(task)
+                .as_scheduled()
+                .spawn()
+                .map_err(|err| {
+                    ErrorTrace::new(WorkerError::Store(PromiseStoreError::Storage(format!(
+                        "valtron spawn failed: {err}"
+                    ))))
+                })?;
+
+            ValtronExecutorFuture { slot }.await
+        })
+    }
+}
+
+impl DurableWorkerBuilder {
+    /// Configures the worker to run tasks through [`ValtronTaskExecutor`].
+    #[must_use]
+    pub fn with_valtron_executor(self) -> Self {
+        self.with_executor(Arc::new(ValtronTaskExecutor::new()))
+    }
+}
+
 impl DurableWorker {
+    /// Returns a worker handle that runs tasks through [`ValtronTaskExecutor`].
+    #[must_use]
+    pub fn with_valtron_executor(self) -> Self {
+        self.with_executor(Arc::new(ValtronTaskExecutor::new()))
+    }
+
     /// Wraps [`DurableWorker::dispatch_promise_owned`] in a Valtron [`TaskIterator`].
     #[must_use]
     pub fn task_for(

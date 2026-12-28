@@ -506,12 +506,41 @@ impl Future for RaceSettledAndTaskRun<'_> {
     }
 }
 
+/// Runtime-neutral execution boundary for dispatched worker futures.
+///
+/// Implementations decide how each dispatched task future runs.
+pub trait TaskExecutor: Send + Sync {
+    /// Schedules and runs a boxed worker dispatch future.
+    fn execute_task(&self, fut: WorkerFuture<'static, Promise>) -> WorkerFuture<'static, Promise>;
+}
+
+/// Pass-through [`TaskExecutor`] that returns the dispatch future unchanged.
+///
+/// Use this executor when no external runtime scheduler is attached.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct InlineTaskExecutor;
+
+impl InlineTaskExecutor {
+    /// Creates an [`InlineTaskExecutor`].
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+}
+
+impl TaskExecutor for InlineTaskExecutor {
+    fn execute_task(&self, fut: WorkerFuture<'static, Promise>) -> WorkerFuture<'static, Promise> {
+        fut
+    }
+}
+
 struct DurableWorkerInner {
     transport: Arc<dyn PromiseTransport>,
     signer: Arc<dyn ActorSigner>,
     ctx: Ctx,
     registry: ActionRegistry,
     config: WorkerConfig,
+    executor: Arc<dyn TaskExecutor>,
 }
 
 /// Executes the full version-locked dispatch lifecycle for `promise_id`.
@@ -620,6 +649,56 @@ async fn dispatch_inner(
     }
 }
 
+/// Builder for configuring and constructing a [`DurableWorker`].
+pub struct DurableWorkerBuilder {
+    transport: Arc<dyn PromiseTransport>,
+    signer: Arc<dyn ActorSigner>,
+    ctx: Ctx,
+    registry: ActionRegistry,
+    config: WorkerConfig,
+    executor: Arc<dyn TaskExecutor>,
+}
+
+impl fmt::Debug for DurableWorkerBuilder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DurableWorkerBuilder")
+            .field("registry", &self.registry)
+            .field("config", &self.config)
+            .finish_non_exhaustive()
+    }
+}
+
+impl DurableWorkerBuilder {
+    /// Overrides the worker configuration.
+    #[must_use]
+    pub fn with_config(mut self, config: WorkerConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// Overrides the [`TaskExecutor`] used by [`DurableWorker::execute`].
+    #[must_use]
+    pub fn with_executor(mut self, executor: Arc<dyn TaskExecutor>) -> Self {
+        self.executor = executor;
+        self
+    }
+
+    /// Builds the configured [`DurableWorker`].
+    #[must_use]
+    pub fn build(self) -> DurableWorker {
+        DurableWorker {
+            inner: Arc::new(DurableWorkerInner {
+                transport: self.transport,
+                signer: self.signer,
+                ctx: self.ctx,
+                registry: self.registry,
+                config: self.config,
+                executor: self.executor,
+            }),
+        }
+    }
+}
+
 /// Runtime-neutral worker that claims, runs, and settles version-locked durable tasks.
 #[derive(Clone)]
 pub struct DurableWorker {
@@ -636,7 +715,25 @@ impl fmt::Debug for DurableWorker {
 }
 
 impl DurableWorker {
-    /// Creates a new [`DurableWorker`] backed by shared state.
+    /// Starts a [`DurableWorkerBuilder`] with default config and [`InlineTaskExecutor`].
+    #[must_use]
+    pub fn builder(
+        transport: Arc<dyn PromiseTransport>,
+        signer: Arc<dyn ActorSigner>,
+        ctx: Ctx,
+        registry: ActionRegistry,
+    ) -> DurableWorkerBuilder {
+        DurableWorkerBuilder {
+            transport,
+            signer,
+            ctx,
+            registry,
+            config: WorkerConfig::default(),
+            executor: Arc::new(InlineTaskExecutor::new()),
+        }
+    }
+
+    /// Creates a new [`DurableWorker`] backed by shared state and [`InlineTaskExecutor`].
     #[must_use]
     pub fn new(
         transport: Arc<dyn PromiseTransport>,
@@ -645,13 +742,22 @@ impl DurableWorker {
         registry: ActionRegistry,
         config: WorkerConfig,
     ) -> Self {
+        Self::builder(transport, signer, ctx, registry)
+            .with_config(config)
+            .build()
+    }
+
+    /// Returns a worker handle that uses `executor` for [`Self::execute`].
+    #[must_use]
+    pub fn with_executor(self, executor: Arc<dyn TaskExecutor>) -> Self {
         Self {
             inner: Arc::new(DurableWorkerInner {
-                transport,
-                signer,
-                ctx,
-                registry,
-                config,
+                transport: Arc::clone(&self.inner.transport),
+                signer: Arc::clone(&self.inner.signer),
+                ctx: self.inner.ctx.fork(),
+                registry: self.inner.registry.clone(),
+                config: self.inner.config.clone(),
+                executor,
             }),
         }
     }
@@ -664,5 +770,12 @@ impl DurableWorker {
     /// Owned variant of [`Self::dispatch_promise`] returning a `'static` future.
     pub fn dispatch_promise_owned(self, promise_id: PromiseId) -> WorkerFuture<'static, Promise> {
         Box::pin(async move { dispatch_inner(&self.inner, promise_id).await })
+    }
+
+    /// Dispatches `promise_id` through the configured [`TaskExecutor`].
+    pub fn execute(&self, promise_id: PromiseId) -> WorkerFuture<'static, Promise> {
+        self.inner
+            .executor
+            .execute_task(self.clone().dispatch_promise_owned(promise_id))
     }
 }

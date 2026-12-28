@@ -13,6 +13,7 @@
 | L7 | Lowercase Base32 CompactId and SQL PromiseStore across SQLite engines and PostgreSQL | Story 1 | 2026-12-27 |
 | L8 | Story 2 attached documents, monotonic document_version replay guard, and SQL CHECK constraint | Story 2 | 2026-12-28 |
 | L9 | Story 3 DurableTaskClient, ErrorTrace, versioned CompactId, and split PromisePayload | Story 3 | 2026-12-28 |
+| L10 | Story 4 #[valtron::durable_task], TaskContext, ActionRegistry, TaskExecutor, and ValtronTaskExecutor | Story 4 | 2026-12-28 |
 
 ## L1
 
@@ -104,3 +105,12 @@ Story 3 (`03-durable-task-client`) and PR #3042–#3044 review polish settled th
 - `CompactId` requires `version: &str` directly in `from_bytes`, `from_bytes_with_len`, `IntentKey::compact_id`, `IntentKey::to_segment`, and `NameSegment::from_label_and_intent` (no legacy unversioned methods), while explicit `.with_root_id(...)` stays strictly unique and rejects version conflicts via `ParameterConflict`.
 - `DurableTaskClient<T: PromiseTransport>` uses one unified `.create(action, payload)` builder (`.execute()` for local taskless promises, `.schedule()` for remote task-backed promises) and `.create_remote(name, version, payload).schedule()`, returning `foundation_errstacks::ErrorTrace<ClientError>` (`Ok(promise)` only on `Resolved`; typed `Failed`, `Cancelled`, and `TimedOut` errors carrying `Box<Promise>`).
 - `execute()` polls `wait_settled` before `action.run` on every poll so in-flight cancellation or timeout drops `action.run` immediately.
+
+## L10
+
+Story 4 (`04-task-authoring-and-workers`) settled and verified these rules:
+
+- `#[valtron::durable_task]` (both `name` and `version` optional, defaulting to function identifier and `"0.0.1"`) mirrors `#[valtron::task]` (`state_task.rs`): it leaves the `async fn` callable in the value namespace and emits a same-named **braced** struct (`pub struct process_order {}`, type namespace only, zero `E0428` collision) implementing `DurableTask` with `ACTION_NAME`, `VERSION`, `new()`, and `Default`.
+- Zero-`::new()` ergonomics: callers register stateless tasks by type (`registry.register::<process_order>()?`, with `register_instance` for stateful structs) and schedule directly from `DurableTaskClient` via `client.task::<process_order>(payload).schedule()`.
+- `TaskContext` is concrete and non-generic (`Arc<dyn PromiseTransport>` and `Arc<dyn ActorSigner>` kept private), wraps `foundation_context::Ctx`, active `fence`, and synced atomic `document_version`, and rejects `renew_lease(0)`.
+- `DurableWorker` checks `(action_name, version)` against `ActionRegistry` before locking (preventing mismatched workers from advancing `fence`), races `wait_settled` before `task.run`, and exposes `DurableWorker::builder()` with pluggable `TaskExecutor` (`ValtronTaskExecutor` scheduling onto Valtron's multi/single pool, or `InlineTaskExecutor` for bare `shared/`).
