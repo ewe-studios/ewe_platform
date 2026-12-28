@@ -1088,7 +1088,7 @@ pub struct PromiseConfig {
     pub default_deadline: Duration,
     /// Maximum deadline duration in milliseconds from creation time.
     ///
-    /// Defaults to `604_800_000` milliseconds (7 days).
+    /// Defaults to `86_400_000` milliseconds (24 hours).
     pub max_deadline_duration_ms: u64,
     /// Default version for local taskless promises when omitted.
     ///
@@ -1128,7 +1128,7 @@ impl Default for PromiseConfig {
     fn default() -> Self {
         Self {
             default_deadline: Duration::from_hours(24),
-            max_deadline_duration_ms: 7 * 24 * 60 * 60 * 1_000,
+            max_deadline_duration_ms: 86_400_000,
             default_taskless_version: String::from("0.0.1"),
             max_name_bytes: 1024,
             max_data_bytes: 1_048_576,

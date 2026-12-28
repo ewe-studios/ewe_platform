@@ -25,6 +25,7 @@ struct MemoryState {
     promises_by_id: BTreeMap<PromiseId, Promise>,
     ids_by_name: BTreeMap<String, PromiseId>,
     children_by_parent: BTreeMap<PromiseId, Vec<PromiseId>>,
+    created_at_by_id: BTreeMap<PromiseId, u64>,
     waiters: BTreeMap<PromiseId, Vec<Waker>>,
 }
 
@@ -281,6 +282,18 @@ impl MemoryPromiseStore {
         let deadline = spec
             .deadline
             .unwrap_or_else(|| now.saturating_add(self.default_deadline_ms()));
+        if deadline > now.saturating_add(self.config.max_deadline_duration_ms) {
+            return Err(PromiseStoreError::InvalidDeadline);
+        }
+
+        let ancestors_to_expand = collect_ancestors_to_expand(
+            &state,
+            spec.parent,
+            spec.detached,
+            deadline,
+            now,
+            self.config.max_deadline_duration_ms,
+        )?;
 
         let (status, task) = build_initial_state(&spec, deadline, now)?;
 
@@ -305,8 +318,15 @@ impl MemoryPromiseStore {
             document_version: 0,
         };
 
+        for anc_id in ancestors_to_expand {
+            if let Some(anc) = state.promises_by_id.get_mut(&anc_id) {
+                anc.deadline = deadline;
+            }
+        }
+
         state.ids_by_name.insert(spec.unique_name, promise_id);
         state.promises_by_id.insert(promise_id, promise.clone());
+        state.created_at_by_id.insert(promise_id, now);
 
         if let Some(parent_id) = spec.parent {
             link_child_and_maybe_block_parent(
@@ -341,7 +361,7 @@ impl MemoryPromiseStore {
         let now = self.now_ms();
         let id = req.payload.promise_id;
 
-        let (promise_status, deadline, has_task, task_status, lock_expired) = {
+        let (promise_status, deadline, task_status, locked_by_some, lock_expired) = {
             let promise = state
                 .promises_by_id
                 .get(&id)
@@ -352,12 +372,11 @@ impl MemoryPromiseStore {
             (
                 promise.status,
                 promise.deadline,
-                true,
                 task.status,
+                task.locked_by.is_some(),
                 lock_expired,
             )
         };
-        let _ = has_task;
 
         // L7: deadline expiry takes precedence over all mutations.
         if promise_status == PromiseStatus::Pending && now >= deadline {
@@ -379,37 +398,32 @@ impl MemoryPromiseStore {
             return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
         }
 
-        // Lazily expire an overdue lease on a Locked task before checking lockability.
-        let effective_status = if task_status == TaskStatus::Locked && lock_expired {
-            expire_lease_inner(&mut state, id);
-            TaskStatus::Unlocked
+        // Lazily expire an overdue lease on a Locked or Blocked task before checking lockability.
+        let (effective_status, is_currently_owned) = if lock_expired {
+            match task_status {
+                TaskStatus::Locked => {
+                    expire_lease_inner(&mut state, id);
+                    (TaskStatus::Unlocked, false)
+                }
+                TaskStatus::Blocked => {
+                    expire_lease_inner(&mut state, id);
+                    (TaskStatus::Blocked, false)
+                }
+                other => (other, locked_by_some),
+            }
         } else {
-            task_status
+            (task_status, locked_by_some)
         };
 
-        match effective_status {
-            TaskStatus::Pending | TaskStatus::Unlocked => {
-                let lock_expires_at =
-                    self.compute_lock_expiry(now, req.payload.lease_duration_ms, deadline)?;
-                let promise = state
-                    .promises_by_id
-                    .get_mut(&id)
-                    .ok_or(PromiseStoreError::NotFound)?;
-                let task = promise.task.as_mut().ok_or(PromiseStoreError::NotFound)?;
-                task.status = TaskStatus::Locked;
-                task.locked_by = Some(req.actor);
-                task.lock_expires_at = Some(lock_expires_at);
-                task.fence = task.fence.saturating_add(1);
-                debug!(
-                    promise_id = %id,
-                    fence = task.fence,
-                    lock_expires_at,
-                    "worker locked task"
-                );
-                Ok(promise.clone())
+        let target_status = match effective_status {
+            TaskStatus::Pending | TaskStatus::Unlocked => TaskStatus::Locked,
+            TaskStatus::Blocked => {
+                if is_currently_owned || has_pending_non_detached_task_child(&state, id) {
+                    return Err(PromiseStoreError::BlockedByPendingChildren);
+                }
+                TaskStatus::Blocked
             }
-            TaskStatus::Blocked => Err(PromiseStoreError::BlockedByPendingChildren),
-            TaskStatus::Locked => Err(PromiseStoreError::NotOwner),
+            TaskStatus::Locked => return Err(PromiseStoreError::NotOwner),
             TaskStatus::Fulfilled
             | TaskStatus::Failed
             | TaskStatus::Expired
@@ -419,9 +433,29 @@ impl MemoryPromiseStore {
                     .get(&id)
                     .cloned()
                     .ok_or(PromiseStoreError::NotFound)?;
-                Err(PromiseStoreError::AlreadySettled(Box::new(existing)))
+                return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
             }
-        }
+        };
+
+        let lock_expires_at =
+            self.compute_lock_expiry(now, req.payload.lease_duration_ms, deadline)?;
+        let promise = state
+            .promises_by_id
+            .get_mut(&id)
+            .ok_or(PromiseStoreError::NotFound)?;
+        let task = promise.task.as_mut().ok_or(PromiseStoreError::NotFound)?;
+        task.status = target_status;
+        task.locked_by = Some(req.actor);
+        task.lock_expires_at = Some(lock_expires_at);
+        task.fence = task.fence.saturating_add(1);
+        debug!(
+            promise_id = %id,
+            status = ?task.status,
+            fence = task.fence,
+            lock_expires_at,
+            "worker locked task"
+        );
+        Ok(promise.clone())
     }
 
     fn renew_lease_inner(
@@ -1047,6 +1081,38 @@ fn validate_lineage_for_create(
     Ok(Some(parent.root.unwrap_or(parent.id)))
 }
 
+fn collect_ancestors_to_expand(
+    state: &MemoryState,
+    parent: Option<PromiseId>,
+    detached: bool,
+    deadline: u64,
+    now: u64,
+    max_deadline_duration_ms: u64,
+) -> Result<Vec<PromiseId>, PromiseStoreError> {
+    let mut ancestors_to_expand = Vec::new();
+    if detached {
+        return Ok(ancestors_to_expand);
+    }
+    let mut cursor = parent;
+    while let Some(anc_id) = cursor {
+        let Some(anc) = state.promises_by_id.get(&anc_id) else {
+            break;
+        };
+        if anc.deadline < deadline {
+            let anc_created_at = state.created_at_by_id.get(&anc_id).copied().unwrap_or(now);
+            if deadline > anc_created_at.saturating_add(max_deadline_duration_ms) {
+                return Err(PromiseStoreError::InvalidDeadline);
+            }
+            ancestors_to_expand.push(anc_id);
+        }
+        if anc.detached {
+            break;
+        }
+        cursor = anc.parent;
+    }
+    Ok(ancestors_to_expand)
+}
+
 fn build_initial_state(
     spec: &CreateSpec,
     deadline: u64,
@@ -1271,6 +1337,21 @@ fn expire_deadline_inner(
             unblock_parent_if_ready(state, pid, now);
         }
     }
+}
+
+fn has_pending_non_detached_task_child(state: &MemoryState, parent_id: PromiseId) -> bool {
+    state
+        .children_by_parent
+        .get(&parent_id)
+        .is_some_and(|children| {
+            children.iter().any(|child_id| {
+                state.promises_by_id.get(child_id).is_some_and(|child| {
+                    !child.detached
+                        && child.status == PromiseStatus::Pending
+                        && child.task.is_some()
+                })
+            })
+        })
 }
 
 fn unblock_parent_if_ready(state: &mut MemoryState, parent_id: PromiseId, now: u64) {

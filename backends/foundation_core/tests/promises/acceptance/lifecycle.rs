@@ -558,6 +558,49 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             .insert(parent_label.to_owned(), refreshed_parent);
     }
 
+    async fn given_a_blocked_parent_with_pending_child_task(
+        &mut self,
+        parent_label: &str,
+        child_label: &str,
+        worker: ActorRole,
+    ) {
+        self.given_a_locked_task(parent_label, worker).await;
+        let parent = self.stored(parent_label).clone();
+        let parent_fence = parent.task.as_ref().expect("parent task").fence;
+        let child_req = CreateTaskRequest {
+            unique_name: self.child_unique_name(&parent, child_label),
+            root_scope: parent.root_scope.clone(),
+            parent: Some(parent.id),
+            parent_fence: Some(parent_fence),
+            detached: false,
+            action_name: String::from("child_step"),
+            version: String::from("1.0.0"),
+            data: PromisePayload::binary(b"child-data"),
+            metadata: BTreeMap::new(),
+            deadline: Some(self.future_deadline()),
+            document: PromiseDocument::None,
+        };
+        let child = self
+            .driver
+            .create_task(worker, child_req)
+            .await
+            .expect("given pending child task must succeed");
+        self.promises.insert(child_label.to_owned(), child);
+
+        let refreshed_parent = self
+            .driver
+            .get_by_id(parent.id)
+            .await
+            .expect("read parent")
+            .expect("parent must exist");
+        let parent_task = refreshed_parent.task.as_ref().expect("parent task");
+        assert_eq!(parent_task.status, TaskStatus::Blocked);
+        self.saved_fence = Some(parent_task.fence);
+        self.saved_lock_expires_at = parent_task.lock_expires_at;
+        self.promises
+            .insert(parent_label.to_owned(), refreshed_parent);
+    }
+
     async fn given_a_blocked_parent_with_two_pending_children(
         &mut self,
         parent_label: &str,
@@ -2353,7 +2396,7 @@ where
     pub async fn lease_expiry_while_blocked_clears_worker_ownership_and_keeps_the_parent_blocked(
         &mut self,
     ) {
-        self.given_a_blocked_parent_with_pending_child("parent", "child", ActorRole::WorkerA)
+        self.given_a_blocked_parent_with_pending_child_task("parent", "child", ActorRole::WorkerA)
             .await;
         self.when_lease_expires_before_deadline("parent").await;
         self.then_blocked_parent_cleared_lock_and_rejects_new_lock("parent")

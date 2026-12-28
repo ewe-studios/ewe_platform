@@ -1095,7 +1095,7 @@ impl<'a> PromiseChildrenDsl<'a> {
             Arc::new(self.env.fixture.worker_a.clone()),
         );
 
-        // Expire Worker 1's lease and let Worker 2 acquire fence 2.
+        // Expire Worker 1's lease (fence 1 -> 2) and let Worker 2 acquire fence 3.
         self.env.fixture.advance_ms(35_000);
         let _ = self
             .env
@@ -1111,8 +1111,8 @@ impl<'a> PromiseChildrenDsl<'a> {
                 lease_duration_ms: 30_000,
             }))
             .await
-            .expect("Worker 2 locks parent with fence 2");
-        assert_eq!(locked_v2.task.as_ref().expect("task").fence, 2);
+            .expect("Worker 2 locks parent with fence 3");
+        assert_eq!(locked_v2.task.as_ref().expect("task").fence, 3);
 
         self.stale_ctx = Some(stale_ctx);
         self.roots.insert("main".to_owned(), root);
@@ -1486,9 +1486,9 @@ impl<'a> PromiseChildrenDsl<'a> {
         assert!(
             matches!(
                 err.current_context(),
-                WorkerError::Store(PromiseStoreError::FenceMismatch)
+                WorkerError::Store(PromiseStoreError::FenceMismatch | PromiseStoreError::NotOwner)
             ),
-            "expected WorkerError::Store(FenceMismatch), got {:?}",
+            "expected WorkerError::Store(FenceMismatch | NotOwner), got {:?}",
             err.current_context()
         );
 

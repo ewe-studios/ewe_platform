@@ -2126,7 +2126,10 @@ mod proptest_suite {
                         "MT2: requester_identity immutable"
                     );
                     assert_eq!(p.detached, init.detached, "MT2: detached immutable");
-                    assert_eq!(p.deadline, init.deadline, "MT2: deadline immutable");
+                    assert!(
+                        p.deadline >= init.deadline,
+                        "MT2: deadline is monotonic and never decreases"
+                    );
                 }
 
                 // MT3: terminal settlement is permanent.

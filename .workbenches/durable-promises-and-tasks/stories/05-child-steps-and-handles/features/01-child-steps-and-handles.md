@@ -12,7 +12,7 @@ Both builders support:
 - `.with_intent_key(label, &key)` — builds `{label}-{compact_id}` via `key.to_segment(label, child_version, limits)`; last-call-wins with `.with_child_id(...)`.
 - `.with_deadline_ms(duration_ms)` — relative duration (`> 0`, checked addition to `clock.wall_now()`); last-call-wins with `.with_deadline_at(...)`.
 - `.with_deadline_at(epoch_ms)` — explicit absolute deadline timestamp in epoch milliseconds; last-call-wins with `.with_deadline_ms(...)`.
-- Server ceiling `PromiseConfig::max_deadline_duration_ms` (default 7 days = `604_800_000` ms): any create request with `deadline > server_now + max_deadline_duration_ms` fails with `InvalidDeadline`.
+- Server ceiling `PromiseConfig::max_deadline_duration_ms` (default 24 hours = `86_400_000` ms; operators can override this default via `PromiseConfig`): the ceiling measures from the promise's effective start (`effective_start + max_deadline_duration_ms`, which equals `now + max_deadline_duration_ms` for immediate promises and `start_at + max_deadline_duration_ms` when future scheduled promises are added). Any create request with `deadline > effective_start + max_deadline_duration_ms` fails with `InvalidDeadline`.
 - When a **non-detached** child requests `deadline > parent.deadline`, the store expands `parent.deadline` (and waiting non-detached ancestors up to root) to `child.deadline`, rejecting with `InvalidDeadline` if any ancestor would exceed `ancestor.created_at + max_deadline_duration_ms`. Detached children leave parent deadlines unchanged.
 - `.with_metadata(key, value)` — inserts metadata entry (last-call-wins on duplicate key).
 - `.with_document(doc)` — attaches initial `PromiseDocument`.

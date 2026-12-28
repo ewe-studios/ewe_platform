@@ -599,7 +599,10 @@ impl ConformanceOracle {
                     "MT2: requester_identity immutable"
                 );
                 assert_eq!(promise.detached, init.detached, "MT2: detached immutable");
-                assert_eq!(promise.deadline, init.deadline, "MT2: deadline immutable");
+                assert!(
+                    promise.deadline >= init.deadline,
+                    "MT2: deadline is monotonic and never decreases"
+                );
             }
 
             // MT3: terminal settlement is permanent.

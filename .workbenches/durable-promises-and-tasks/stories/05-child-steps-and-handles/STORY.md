@@ -18,6 +18,8 @@ Every child creation from `TaskContext` automatically sets:
 - `expected_parent_fence = Some(ctx.fence())`
 - Child `PromiseName` built via `ctx.promise_name().child(child_segment, limits)` (enforcing backend `NameLimits` and depth bounds without truncating).
 
+The store enforces a server ceiling `PromiseConfig::max_deadline_duration_ms` (default 24 hours = `86_400_000` ms; operators can override this default via `PromiseConfig`). The ceiling measures from the promise's effective start (`effective_start + max_deadline_duration_ms`, which equals `now + max_deadline_duration_ms` for immediate promises and `start_at + max_deadline_duration_ms` when future scheduled promises are added). Non-detached children with a longer deadline expand waiting non-detached ancestors up to each ancestor's ceiling.
+
 For a non-detached child (`detached = false`, default), creating a pending child moves the parent task to `Blocked` while preserving the owning worker's active lock; once all non-detached children settle, the parent returns to `Locked` (if the worker's lease is still unexpired) or `Pending` (if the lease expired, ready for replay on a new worker).
 For a detached child (`detached = true`), the parent stays `Locked` and can settle independently without waiting for the detached child.
 When a parent replays on a second worker after a crash or lease expiry, every already-settled child returns `CreateOutcome::Existing` immediately without re-executing `action.run`, fast-forwarding the parent cleanly to the next unsettled step.

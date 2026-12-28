@@ -5,11 +5,14 @@
 
 use crate::durable::promises::shared::client::{DurableAction, PromiseTransport};
 use crate::durable::promises::shared::error::PromiseStoreError;
-use crate::durable::promises::shared::naming::{CompactId, IntentKey, PromiseName};
+use crate::durable::promises::shared::naming::{
+    CompactId, IntentKey, NameLimits, NameSegment, PromiseName,
+};
 use crate::durable::promises::shared::store::PromiseFuture;
 use crate::durable::promises::shared::types::{
-    CanonicalSigningPayload, CreateOutcome, LockTaskRequest, Promise, PromiseDocument,
-    PromiseHandle, PromiseId, PromisePayload, PromiseStatus, RenewLeaseRequest, SettleTaskRequest,
+    CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
+    PromisePayload, PromiseStatus, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
     SignedRequest, TaskId, TaskStatus, UpdateDocumentRequest,
 };
 use core::fmt;
@@ -18,6 +21,7 @@ use core::pin::Pin;
 use core::task::{Context, Poll};
 use derive_more::{Debug, Display, Error};
 use foundation_compact::crypto::ActorSigner;
+use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use std::collections::BTreeMap;
@@ -360,6 +364,56 @@ impl ChildBuilderOptions {
     }
 }
 
+/// Resolves and validates a nested child [`PromiseName`] under `parent_name`.
+fn resolve_child_name(
+    parent_name: &PromiseName,
+    spec: ChildNameSpec,
+    action_name: &str,
+    version: &str,
+    payload: &PromisePayload,
+    limits: NameLimits,
+) -> Result<PromiseName, ErrorTrace<WorkerError>> {
+    let segment = match spec {
+        ChildNameSpec::Explicit(raw) => NameSegment::parse(&raw, limits).map_err(map_store_err)?,
+        ChildNameSpec::IntentKey { label, compact_id } => {
+            NameSegment::from_label_and_compact_id(&label, &compact_id, limits)
+                .map_err(map_store_err)?
+        }
+        ChildNameSpec::Auto => {
+            let payload_hash = payload.compute_blake3_hash().map_err(map_store_err)?;
+            let compact_id = CompactId::from_bytes(version, &payload_hash);
+            NameSegment::from_label_and_compact_id(action_name, &compact_id, limits)
+                .map_err(map_store_err)?
+        }
+    };
+    parent_name.child(segment, limits).map_err(map_store_err)
+}
+
+/// Resolves a child deadline into UTC unix milliseconds.
+fn resolve_child_deadline(
+    spec: ChildDeadlineSpec,
+    parent_deadline: u64,
+    ctx: &Ctx,
+) -> Result<u64, ErrorTrace<WorkerError>> {
+    match spec {
+        ChildDeadlineSpec::InheritParent => Ok(parent_deadline),
+        ChildDeadlineSpec::AbsoluteMs(epoch_ms) => Ok(epoch_ms),
+        ChildDeadlineSpec::RelativeMs(duration_ms) => {
+            if duration_ms == 0 {
+                return Err(ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                    "relative deadline duration must be greater than zero",
+                ))));
+            }
+            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
+            wall_now.checked_add(duration_ms).ok_or_else(|| {
+                ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                    "deadline timestamp overflow",
+                )))
+            })
+        }
+    }
+}
+
 /// Builder for executing a local taskless child [`DurableAction`] under a parent [`TaskContext`].
 pub struct ChildExecutionBuilder<'a, A: DurableAction> {
     parent: &'a TaskContext,
@@ -440,23 +494,83 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 },
         } = self;
         Box::pin(async move {
-            let _ = (parent, action, payload, metadata, document, detached);
-            match child_name {
-                ChildNameSpec::Auto => {}
-                ChildNameSpec::Explicit(raw) => {
-                    let _ = raw;
+            let limits = parent.transport.name_limits();
+            let action_name = action.action_name().to_owned();
+            let version = action.version().to_owned();
+            let promise_name = resolve_child_name(
+                &parent.promise_name,
+                child_name,
+                &action_name,
+                &version,
+                &payload,
+                limits,
+            )?;
+            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+
+            let req = CreatePromiseRequest {
+                unique_name: promise_name.as_str().to_owned(),
+                root_scope: parent.root_scope.clone(),
+                parent: Some(parent.promise_id),
+                parent_fence: Some(parent.fence),
+                detached,
+                action_name,
+                version: Some(version.clone()),
+                data: payload.clone(),
+                metadata,
+                deadline: Some(resolved_deadline),
+                document,
+            };
+            let signed_create = sign_request(parent.signer.as_ref(), req)?;
+            let outcome = parent
+                .transport
+                .create_promise(signed_create)
+                .await
+                .map_err(map_store_err)?;
+
+            let promise = outcome.into_promise();
+            if promise.status != PromiseStatus::Pending {
+                return map_settled_worker_promise(promise);
+            }
+
+            let promise_id = promise.id;
+            let race_outcome = RaceSettledAndTaskRun {
+                wait_settled: parent.transport.wait_settled(promise_id),
+                task_run: action.run(payload),
+            }
+            .await;
+
+            match race_outcome {
+                WorkerRaceOutcome::Settled(res) => {
+                    let settled = (*res).map_err(map_store_err)?;
+                    map_settled_worker_promise(settled)
                 }
-                ChildNameSpec::IntentKey { label, compact_id } => {
-                    let _ = (label, compact_id);
+                WorkerRaceOutcome::TaskFinished(action_result) => {
+                    let (status, result_payload) = match action_result {
+                        Ok(out) => (PromiseStatus::Resolved, Some(out)),
+                        Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out)),
+                    };
+                    let settle_req = SettlePromiseRequest {
+                        promise_id,
+                        version,
+                        status,
+                        result: result_payload,
+                    };
+                    let signed_settle = sign_request(parent.signer.as_ref(), settle_req)?;
+                    match parent.transport.settle_promise(signed_settle).await {
+                        Ok(settled) => map_settled_worker_promise(settled),
+                        Err(PromiseStoreError::AlreadySettled(settled)) => {
+                            map_settled_worker_promise(*settled)
+                        }
+                        Err(PromiseStoreError::DeadlineExpired) => {
+                            match parent.transport.get_by_id(promise_id).await {
+                                Ok(Some(settled)) => map_settled_worker_promise(settled),
+                                _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
+                            }
+                        }
+                        Err(other) => Err(map_store_err(other)),
+                    }
                 }
             }
-            match deadline {
-                ChildDeadlineSpec::InheritParent => {}
-                ChildDeadlineSpec::RelativeMs(ms) | ChildDeadlineSpec::AbsoluteMs(ms) => {
-                    let _ = ms;
-                }
-            }
-            todo!("implemented in Step 2")
         })
     }
 }
@@ -532,11 +646,54 @@ impl<'a> ChildScheduleBuilder<'a> {
             parent,
             action_name,
             version,
-            options,
+            options:
+                ChildBuilderOptions {
+                    payload,
+                    child_name,
+                    deadline,
+                    metadata,
+                    document,
+                    detached,
+                },
         } = self;
         Box::pin(async move {
-            let _ = (parent, action_name, version, options);
-            todo!("implemented in Step 2")
+            let limits = parent.transport.name_limits();
+            let promise_name = resolve_child_name(
+                &parent.promise_name,
+                child_name,
+                &action_name,
+                &version,
+                &payload,
+                limits,
+            )?;
+            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+
+            let req = CreateTaskRequest {
+                unique_name: promise_name.as_str().to_owned(),
+                root_scope: parent.root_scope.clone(),
+                parent: Some(parent.promise_id),
+                parent_fence: Some(parent.fence),
+                detached,
+                action_name,
+                version,
+                data: payload,
+                metadata,
+                deadline: Some(resolved_deadline),
+                document,
+            };
+            let signed_create = sign_request(parent.signer.as_ref(), req)?;
+            let outcome = parent
+                .transport
+                .create_task(signed_create)
+                .await
+                .map_err(map_store_err)?;
+
+            Ok(ChildHandle {
+                outcome,
+                transport: Arc::clone(&parent.transport),
+                signer: Arc::clone(&parent.signer),
+                ctx: parent.ctx.fork(),
+            })
         })
     }
 }
@@ -597,35 +754,55 @@ impl ChildHandle {
         self.outcome.task_id()
     }
 
+    /// Borrows the injected execution context.
+    #[must_use]
+    pub const fn ctx(&self) -> &Ctx {
+        &self.ctx
+    }
+
     /// Waits until the child promise settles and maps terminal states to `Ok` or typed `Err`.
     pub fn wait(&self) -> WorkerFuture<'_, Promise> {
         Box::pin(async move {
-            let _ = (&self.transport, &self.signer, &self.ctx);
-            todo!("implemented in Step 2")
+            let settled = self
+                .transport
+                .wait_settled(self.id())
+                .await
+                .map_err(map_store_err)?;
+            map_settled_worker_promise(settled)
         })
     }
 
     /// Consumes this handle and returns an owned future resolving when the child promise settles.
     pub fn into_future(self) -> WorkerFuture<'static, Promise> {
+        let id = self.id();
+        let transport = self.transport;
         Box::pin(async move {
-            let _ = self;
-            todo!("implemented in Step 2")
+            let settled = transport.wait_settled(id).await.map_err(map_store_err)?;
+            map_settled_worker_promise(settled)
         })
     }
 
     /// Fetches the latest [`Promise`] snapshot for this child from the store.
     pub fn refresh(&self) -> WorkerFuture<'_, Promise> {
         Box::pin(async move {
-            let _ = (&self.transport, &self.signer, &self.ctx);
-            todo!("implemented in Step 2")
+            self.transport
+                .get_by_id(self.id())
+                .await
+                .map_err(map_store_err)?
+                .ok_or_else(|| ErrorTrace::new(WorkerError::NotFound(self.id())))
         })
     }
 
     /// Signs and sends a cancellation request for this child promise.
     pub fn cancel(&self, result: Option<PromisePayload>) -> WorkerFuture<'_, Promise> {
         Box::pin(async move {
-            let _ = (&self.transport, &self.signer, &self.ctx, result);
-            todo!("implemented in Step 2")
+            let req = CancelPromiseRequest {
+                promise_id: self.id(),
+                fence: None,
+                result,
+            };
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            self.transport.cancel(signed).await.map_err(map_store_err)
         })
     }
 }
