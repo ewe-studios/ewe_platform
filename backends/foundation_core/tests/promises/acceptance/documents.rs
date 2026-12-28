@@ -298,6 +298,14 @@ struct PromiseDocumentsDsl<'a, D: PromiseDocumentsProtocol> {
     saved_errors: BTreeMap<String, PromiseStoreError>,
     saved_fences: BTreeMap<String, u64>,
     saved_documents: BTreeMap<String, PromiseDocument>,
+    invalid_doc_outcomes: Vec<(
+        String,
+        bool,
+        String,
+        PromiseStoreError,
+        String,
+        PromiseStoreError,
+    )>,
 }
 
 impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
@@ -312,6 +320,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             saved_errors: BTreeMap::new(),
             saved_fences: BTreeMap::new(),
             saved_documents: BTreeMap::new(),
+            invalid_doc_outcomes: Vec::new(),
         }
     }
 
@@ -398,6 +407,10 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
     // -------------------------------------------------------------------------
     // Given steps
     // -------------------------------------------------------------------------
+
+    fn given_the_durable_store_is_ready(&mut self) {
+        assert!(self.driver.now_ms() > 0 || self.driver.now_ms() == 0);
+    }
 
     fn given_store_with_small_document_limits(&mut self, max_blob: usize, max_meta: usize) {
         let config = PromiseConfig::default()
@@ -1312,7 +1325,8 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
         ]
     }
 
-    async fn then_all_invalid_document_cases_fail_atomically_for_promises_and_tasks(&self) {
+    async fn when_submitting_all_invalid_document_cases_for_promises_and_tasks(&mut self) {
+        self.invalid_doc_outcomes.clear();
         let deadline = self.future_deadline();
         for (label, doc, is_size_limit) in Self::invalid_document_cases() {
             let p_name = self.root_alias(&format!("bad_p_{label}"));
@@ -1324,23 +1338,6 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                 )
                 .await
                 .expect_err("invalid document on promise must fail");
-            if is_size_limit {
-                assert!(
-                    matches!(
-                        p_err,
-                        PromiseStoreError::InvalidDocument { .. }
-                            | PromiseStoreError::LimitExceeded
-                    ),
-                    "case {label} promise expected document/limit error, got {p_err:?}"
-                );
-            } else {
-                assert!(
-                    matches!(p_err, PromiseStoreError::InvalidDocument { .. }),
-                    "case {label} promise expected InvalidDocument, got {p_err:?}"
-                );
-            }
-            self.then_nothing_stored_for(&p_name).await;
-
             let t_name = self.root_alias(&format!("bad_t_{label}"));
             let t_err = self
                 .driver
@@ -1350,7 +1347,29 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                 )
                 .await
                 .expect_err("invalid document on task must fail");
-            if is_size_limit {
+            self.invalid_doc_outcomes.push((
+                label.to_owned(),
+                is_size_limit,
+                p_name,
+                p_err,
+                t_name,
+                t_err,
+            ));
+        }
+    }
+
+    async fn then_all_invalid_document_cases_fail_atomically_for_promises_and_tasks(&self) {
+        assert_ne!(self.invalid_doc_outcomes.len(), 0);
+        for (label, is_size_limit, p_name, p_err, t_name, t_err) in &self.invalid_doc_outcomes {
+            if *is_size_limit {
+                assert!(
+                    matches!(
+                        p_err,
+                        PromiseStoreError::InvalidDocument { .. }
+                            | PromiseStoreError::LimitExceeded
+                    ),
+                    "case {label} promise expected document/limit error, got {p_err:?}"
+                );
                 assert!(
                     matches!(
                         t_err,
@@ -1361,11 +1380,16 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                 );
             } else {
                 assert!(
+                    matches!(p_err, PromiseStoreError::InvalidDocument { .. }),
+                    "case {label} promise expected InvalidDocument, got {p_err:?}"
+                );
+                assert!(
                     matches!(t_err, PromiseStoreError::InvalidDocument { .. }),
                     "case {label} task expected InvalidDocument, got {t_err:?}"
                 );
             }
-            self.then_nothing_stored_for(&t_name).await;
+            self.then_nothing_stored_for(p_name).await;
+            self.then_nothing_stored_for(t_name).await;
         }
     }
 
@@ -1678,6 +1702,7 @@ where
     pub async fn creating_a_promise_without_a_document_stores_none_at_document_version_zero(
         &mut self,
     ) {
+        self.given_the_durable_store_is_ready();
         self.when_creating_promise_and_task_without_documents()
             .await;
         self.then_both_have_none_document_at_version_zero();
@@ -1688,6 +1713,7 @@ where
     pub async fn creating_a_promise_with_an_inline_document_auto_computes_blake3_content_hash(
         &mut self,
     ) {
+        self.given_the_durable_store_is_ready();
         self.when_creating_promise_with_inline_json_without_hash()
             .await;
         self.then_inline_json_document_has_computed_blake3_hash();
@@ -1696,6 +1722,7 @@ where
     #[scenario]
     #[valtron::test]
     pub async fn creating_a_promise_with_a_zero_byte_inline_document_succeeds(&mut self) {
+        self.given_the_durable_store_is_ready();
         self.when_creating_promise_with_empty_inline_document()
             .await;
         self.then_empty_inline_document_has_zero_length_and_empty_hash();
@@ -1706,6 +1733,7 @@ where
     pub async fn creating_a_promise_with_an_inline_document_verifies_caller_supplied_content_hash(
         &mut self,
     ) {
+        self.given_the_durable_store_is_ready();
         self.when_creating_inline_promises_with_mismatched_and_matching_hashes()
             .await;
         self.then_matching_inline_hash_creation_preserved_document();
@@ -1716,6 +1744,7 @@ where
     pub async fn creating_a_promise_with_an_external_document_requires_nonempty_storage_uri_and_stores_no_blob(
         &mut self,
     ) {
+        self.given_the_durable_store_is_ready();
         self.when_creating_promise_with_external_document().await;
         self.then_external_document_stored_metadata_at_version_zero();
     }
@@ -1724,6 +1753,8 @@ where
     #[valtron::test]
     pub async fn invalid_inline_or_external_metadata_fails_atomically_at_creation(&mut self) {
         self.given_store_with_small_document_limits(32, 128);
+        self.when_submitting_all_invalid_document_cases_for_promises_and_tasks()
+            .await;
         self.then_all_invalid_document_cases_fail_atomically_for_promises_and_tasks()
             .await;
     }

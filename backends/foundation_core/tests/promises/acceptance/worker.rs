@@ -365,6 +365,7 @@ struct PromiseWorkerDsl<'a> {
     started_flag: Arc<AtomicBool>,
     dropped_flag: Arc<AtomicBool>,
     executor_runs: Arc<AtomicUsize>,
+    direct_call_output: Option<PromisePayload>,
 }
 
 impl<'a> PromiseWorkerDsl<'a> {
@@ -381,12 +382,17 @@ impl<'a> PromiseWorkerDsl<'a> {
             started_flag: Arc::new(AtomicBool::new(false)),
             dropped_flag: Arc::new(AtomicBool::new(false)),
             executor_runs: Arc::new(AtomicUsize::new(0)),
+            direct_call_output: None,
         }
     }
 
     // -------------------------------------------------------------------------
     // Given steps
     // -------------------------------------------------------------------------
+
+    fn given_an_empty_worker_registry(&mut self) {
+        assert!(self.registry.lookup("process_order", "0.0.1").is_err());
+    }
 
     fn given_registered_charge_v1(&mut self) {
         self.registry
@@ -784,23 +790,10 @@ impl<'a> PromiseWorkerDsl<'a> {
     // Then steps
     // -------------------------------------------------------------------------
 
-    async fn then_default_durable_task_registers_and_remains_directly_callable(&mut self) {
-        assert_eq!(process_order::ACTION_NAME, "process_order");
-        assert_eq!(process_order::VERSION, "0.0.1");
-
-        let task = process_order::new();
-        assert_eq!(task.action_name(), "process_order");
-        assert_eq!(task.version(), "0.0.1");
-
+    async fn when_registering_and_invoking_default_durable_task(&mut self) {
         self.registry
             .register::<process_order>()
             .expect("registering default durable task must succeed");
-        let found = self
-            .registry
-            .lookup("process_order", "0.0.1")
-            .expect("registered task must be found");
-        assert_eq!(found.action_name(), "process_order");
-        assert_eq!(found.version(), "0.0.1");
 
         let limits = NameLimits::in_memory_default();
         let root = self.env.root_alias("direct_call");
@@ -825,9 +818,27 @@ impl<'a> PromiseWorkerDsl<'a> {
         let direct_out = process_order(ctx, PromisePayload::text("direct"))
             .await
             .expect("direct async fn call must succeed");
+        self.direct_call_output = Some(direct_out);
+    }
+
+    fn then_default_durable_task_registered_and_remained_directly_callable(&self) {
+        assert_eq!(process_order::ACTION_NAME, "process_order");
+        assert_eq!(process_order::VERSION, "0.0.1");
+
+        let task = process_order::new();
+        assert_eq!(task.action_name(), "process_order");
+        assert_eq!(task.version(), "0.0.1");
+
+        let found = self
+            .registry
+            .lookup("process_order", "0.0.1")
+            .expect("registered task must be found");
+        assert_eq!(found.action_name(), "process_order");
+        assert_eq!(found.version(), "0.0.1");
+
         assert_eq!(
-            direct_out,
-            PromisePayload::text("processed:process_order:direct")
+            self.direct_call_output.as_ref(),
+            Some(&PromisePayload::text("processed:process_order:direct"))
         );
     }
 
@@ -1133,13 +1144,16 @@ impl<'a> PromiseWorkerSpec<'a> {
     pub async fn default_durable_task_uses_function_name_and_version_0_0_1_while_keeping_function_callable(
         &mut self,
     ) {
-        self.then_default_durable_task_registers_and_remains_directly_callable()
+        self.given_an_empty_worker_registry();
+        self.when_registering_and_invoking_default_durable_task()
             .await;
+        self.then_default_durable_task_registered_and_remained_directly_callable();
     }
 
     #[scenario]
     #[valtron::test]
     pub async fn durable_task_with_name_and_version_overrides_both_attributes(&mut self) {
+        self.given_an_empty_worker_registry();
         self.when_scheduling_overridden_charge_handler().await;
         self.then_overridden_handle_records_custom_name_and_version();
     }
@@ -1190,6 +1204,7 @@ impl<'a> PromiseWorkerSpec<'a> {
     pub async fn dispatching_unregistered_action_fails_with_action_not_registered_without_locking(
         &mut self,
     ) {
+        self.given_an_empty_worker_registry();
         self.when_dispatching_remote_task_expecting_error(
             "unregistered_action",
             "unknown_action",
@@ -1206,6 +1221,7 @@ impl<'a> PromiseWorkerSpec<'a> {
     pub async fn dispatching_missing_or_taskless_promise_fails_with_not_found_or_missing_task(
         &mut self,
     ) {
+        self.given_an_empty_worker_registry();
         self.when_dispatching_missing_and_taskless_promises().await;
         self.then_missing_and_taskless_dispatches_returned_expected_errors();
     }

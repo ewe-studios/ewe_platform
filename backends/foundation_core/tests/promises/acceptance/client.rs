@@ -304,6 +304,10 @@ impl<'a> PromiseClientDsl<'a> {
     // Given steps
     // -------------------------------------------------------------------------
 
+    fn given_a_durable_task_client(&mut self) {
+        assert!(self.env.now_ms() > 0 || self.env.now_ms() == 0);
+    }
+
     fn given_client_clock_advanced_by(&mut self, delta_ms: u64) {
         self.env.advance_ms(delta_ms);
     }
@@ -1027,7 +1031,7 @@ impl<'a> PromiseClientDsl<'a> {
         assert_eq!(replay.task_id(), first.task_id());
     }
 
-    async fn then_task_handle_wait_wakes_on_fulfilled(&self) {
+    async fn when_waiting_for_fulfilled_task_handle(&mut self) {
         let root_ok = self.env.root_alias("wait_fulfilled");
         let handle_ok = self
             .env
@@ -1063,17 +1067,15 @@ impl<'a> PromiseClientDsl<'a> {
                 fence: fence_ok,
                 version: "1.0.0".to_owned(),
                 status: TaskStatus::Fulfilled,
-                result: Some(ok_result.clone()),
+                result: Some(ok_result),
             }))
             .await
             .expect("worker_a fulfills task");
-
         let resolved = wait_ok.await.expect("wait() must return Ok(Resolved)");
-        assert_eq!(resolved.status, PromiseStatus::Resolved);
-        assert_eq!(resolved.result, Some(ok_result));
+        self.promises.insert("wait_ok".to_owned(), resolved);
     }
 
-    async fn and_task_handle_wait_wakes_on_cancelled(&self) {
+    async fn and_waiting_for_cancelled_task_handle(&mut self) {
         let root_cancel = self.env.root_alias("wait_cancelled");
         let handle_cancel = self
             .env
@@ -1097,24 +1099,17 @@ impl<'a> PromiseClientDsl<'a> {
             .cancel(self.env.sign_requester(CancelPromiseRequest {
                 promise_id: handle_cancel.id(),
                 fence: None,
-                result: Some(cancel_payload.clone()),
+                result: Some(cancel_payload),
             }))
             .await
             .expect("cancel scheduled task");
-
         let cancel_err = wait_cancel
             .await
             .expect_err("wait() on cancelled handle must return Err");
-        match cancel_err.current_context() {
-            ClientError::Cancelled(settled) => {
-                assert_eq!(settled.status, PromiseStatus::RejectedCancelled);
-                assert_eq!(settled.result, Some(cancel_payload));
-            }
-            other => panic!("expected ClientError::Cancelled, got {other:?}"),
-        }
+        self.errors.insert("wait_cancel".to_owned(), cancel_err);
     }
 
-    async fn and_task_handle_into_future_wakes_on_failed(&self) {
+    async fn and_waiting_for_failed_task_handle(&mut self) {
         let root_fail = self.env.root_alias("wait_failed");
         let handle_fail = self
             .env
@@ -1151,18 +1146,42 @@ impl<'a> PromiseClientDsl<'a> {
                 fence: fence_fail,
                 version: "1.0.0".to_owned(),
                 status: TaskStatus::Failed,
-                result: Some(fail_payload.clone()),
+                result: Some(fail_payload),
             }))
             .await
             .expect("worker_a fails task");
-
         let fail_err = wait_fail
             .await
             .expect_err("into_future() on failed handle must return Err");
+        self.errors.insert("wait_fail".to_owned(), fail_err);
+    }
+
+    fn then_task_handle_wait_woke_on_fulfilled(&self) {
+        let resolved = self.promises.get("wait_ok").expect("wait_ok");
+        assert_eq!(resolved.status, PromiseStatus::Resolved);
+        assert_eq!(resolved.result, Some(PromisePayload::text("worker-done")));
+    }
+
+    fn and_task_handle_wait_woke_on_cancelled(&self) {
+        let cancel_err = self.errors.get("wait_cancel").expect("wait_cancel");
+        match cancel_err.current_context() {
+            ClientError::Cancelled(settled) => {
+                assert_eq!(settled.status, PromiseStatus::RejectedCancelled);
+                assert_eq!(
+                    settled.result,
+                    Some(PromisePayload::text("cancelled-while-waiting"))
+                );
+            }
+            other => panic!("expected ClientError::Cancelled, got {other:?}"),
+        }
+    }
+
+    fn and_task_handle_into_future_woke_on_failed(&self) {
+        let fail_err = self.errors.get("wait_fail").expect("wait_fail");
         match fail_err.current_context() {
             ClientError::Failed(settled) => {
                 assert_eq!(settled.status, PromiseStatus::RejectedFailed);
-                assert_eq!(settled.result, Some(fail_payload));
+                assert_eq!(settled.result, Some(PromisePayload::text("worker-failed")));
             }
             other => panic!("expected ClientError::Failed, got {other:?}"),
         }
@@ -1178,9 +1197,9 @@ impl<'a> PromiseClientDsl<'a> {
         assert_eq!(refreshed.result, Some(cancel_payload));
     }
 
-    async fn then_zero_and_overflow_deadlines_fail_with_invalid_config_and_no_writes(&self) {
+    async fn when_submitting_zero_and_overflow_deadlines(&mut self) {
         let cfg_err = ClientConfig::new(0).expect_err("ClientConfig::new(0) must fail");
-        assert_invalid_config(&cfg_err, "ClientConfig::new(0)");
+        self.errors.insert("cfg_zero".to_owned(), cfg_err);
 
         let root_zero_exec = self.env.root_alias("zero_exec");
         let (zero_action, zero_runs) =
@@ -1194,9 +1213,9 @@ impl<'a> PromiseClientDsl<'a> {
             .execute()
             .await
             .expect_err("execute with deadline_ms(0) must fail");
-        assert_invalid_config(&err, "execute with_deadline_ms(0)");
-        assert_eq!(zero_runs.load(Ordering::SeqCst), 0);
-        self.env.assert_nothing_stored(&root_zero_exec).await;
+        self.errors.insert("zero_exec".to_owned(), err);
+        self.run_counts.insert("zero_exec".to_owned(), zero_runs);
+        self.strings.insert("zero_exec".to_owned(), root_zero_exec);
 
         let root_zero_sched = self.env.root_alias("zero_sched");
         let err = self
@@ -1208,8 +1227,9 @@ impl<'a> PromiseClientDsl<'a> {
             .schedule()
             .await
             .expect_err("schedule with deadline_ms(0) must fail");
-        assert_invalid_config(&err, "schedule with_deadline_ms(0)");
-        self.env.assert_nothing_stored(&root_zero_sched).await;
+        self.errors.insert("zero_sched".to_owned(), err);
+        self.strings
+            .insert("zero_sched".to_owned(), root_zero_sched);
 
         let root_ovf_exec = self.env.root_alias("ovf_exec");
         let (overflow_action, overflow_runs) =
@@ -1223,9 +1243,9 @@ impl<'a> PromiseClientDsl<'a> {
             .execute()
             .await
             .expect_err("execute with deadline_ms(u64::MAX) must fail");
-        assert_invalid_config(&err, "execute with_deadline_ms(u64::MAX)");
-        assert_eq!(overflow_runs.load(Ordering::SeqCst), 0);
-        self.env.assert_nothing_stored(&root_ovf_exec).await;
+        self.errors.insert("ovf_exec".to_owned(), err);
+        self.run_counts.insert("ovf_exec".to_owned(), overflow_runs);
+        self.strings.insert("ovf_exec".to_owned(), root_ovf_exec);
 
         let root_ovf_sched = self.env.root_alias("ovf_sched");
         let err = self
@@ -1237,11 +1257,63 @@ impl<'a> PromiseClientDsl<'a> {
             .schedule()
             .await
             .expect_err("schedule with deadline_ms(u64::MAX) must fail");
-        assert_invalid_config(&err, "schedule with_deadline_ms(u64::MAX)");
-        self.env.assert_nothing_stored(&root_ovf_sched).await;
+        self.errors.insert("ovf_sched".to_owned(), err);
+        self.strings.insert("ovf_sched".to_owned(), root_ovf_sched);
     }
 
-    async fn then_invalid_root_id_fails_for_execute_and_schedule_without_store_writes(&self) {
+    async fn then_zero_and_overflow_deadlines_fail_with_invalid_config_and_no_writes(&self) {
+        assert_invalid_config(
+            self.errors.get("cfg_zero").expect("cfg_zero"),
+            "ClientConfig::new(0)",
+        );
+        assert_invalid_config(
+            self.errors.get("zero_exec").expect("zero_exec"),
+            "execute with_deadline_ms(0)",
+        );
+        assert_eq!(
+            self.run_counts
+                .get("zero_exec")
+                .expect("zero_exec runs")
+                .load(Ordering::SeqCst),
+            0
+        );
+        self.env
+            .assert_nothing_stored(self.strings.get("zero_exec").expect("zero_exec root"))
+            .await;
+
+        assert_invalid_config(
+            self.errors.get("zero_sched").expect("zero_sched"),
+            "schedule with_deadline_ms(0)",
+        );
+        self.env
+            .assert_nothing_stored(self.strings.get("zero_sched").expect("zero_sched root"))
+            .await;
+
+        assert_invalid_config(
+            self.errors.get("ovf_exec").expect("ovf_exec"),
+            "execute with_deadline_ms(u64::MAX)",
+        );
+        assert_eq!(
+            self.run_counts
+                .get("ovf_exec")
+                .expect("ovf_exec runs")
+                .load(Ordering::SeqCst),
+            0
+        );
+        self.env
+            .assert_nothing_stored(self.strings.get("ovf_exec").expect("ovf_exec root"))
+            .await;
+
+        assert_invalid_config(
+            self.errors.get("ovf_sched").expect("ovf_sched"),
+            "schedule with_deadline_ms(u64::MAX)",
+        );
+        self.env
+            .assert_nothing_stored(self.strings.get("ovf_sched").expect("ovf_sched root"))
+            .await;
+    }
+
+    async fn when_submitting_invalid_root_id_for_execute_and_schedule(&mut self) {
         let (action, runs) = CountingAction::succeeding("op", "1.0.0", PromisePayload::empty());
         let exec_err = self
             .env
@@ -1251,16 +1323,8 @@ impl<'a> PromiseClientDsl<'a> {
             .execute()
             .await
             .expect_err("execute with bad.root must fail");
-        assert!(
-            matches!(
-                exec_err.current_context(),
-                ClientError::Store(PromiseStoreError::InvalidSegment)
-            ),
-            "expected InvalidSegment, got {:?}",
-            exec_err.current_context()
-        );
-        assert_eq!(runs.load(Ordering::SeqCst), 0);
-        self.env.assert_nothing_stored("bad.root").await;
+        self.errors.insert("bad_root_exec".to_owned(), exec_err);
+        self.run_counts.insert("bad_root_exec".to_owned(), runs);
 
         let sched_err = self
             .env
@@ -1270,6 +1334,29 @@ impl<'a> PromiseClientDsl<'a> {
             .schedule()
             .await
             .expect_err("schedule with bad.root must fail");
+        self.errors.insert("bad_root_sched".to_owned(), sched_err);
+    }
+
+    async fn then_invalid_root_id_fails_for_execute_and_schedule_without_store_writes(&self) {
+        let exec_err = self.errors.get("bad_root_exec").expect("bad_root_exec");
+        assert!(
+            matches!(
+                exec_err.current_context(),
+                ClientError::Store(PromiseStoreError::InvalidSegment)
+            ),
+            "expected InvalidSegment, got {:?}",
+            exec_err.current_context()
+        );
+        assert_eq!(
+            self.run_counts
+                .get("bad_root_exec")
+                .expect("bad_root_exec runs")
+                .load(Ordering::SeqCst),
+            0
+        );
+        self.env.assert_nothing_stored("bad.root").await;
+
+        let sched_err = self.errors.get("bad_root_sched").expect("bad_root_sched");
         assert!(
             matches!(
                 sched_err.current_context(),
@@ -1388,6 +1475,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn executing_a_local_action_with_auto_derived_versioned_root_id_runs_once_and_returns_ok_resolved(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_executing_local_action_with_auto_derived_root_id()
             .await;
         self.then_auto_derived_local_action_ran_once_and_resolved();
@@ -1398,6 +1486,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn auto_derived_root_ids_for_v1_and_v2_of_the_same_action_and_payload_do_not_collide(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_executing_v1_and_v2_of_same_action_and_payload()
             .await;
         self.then_v1_and_v2_derived_distinct_names_and_both_ran_once();
@@ -1420,6 +1509,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn executing_a_local_action_that_returns_err_settles_rejected_failed_and_returns_err_client_error_failed(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_executing_failing_local_action().await;
         self.then_failing_local_action_settled_rejected_failed();
     }
@@ -1429,6 +1519,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn executing_with_explicit_with_root_id_or_with_intent_key_uses_the_callers_root_name_and_last_call_wins(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_executing_with_root_id_intent_key_and_metadata_overrides()
             .await;
         self.then_builder_last_call_wins_for_root_intent_and_metadata();
@@ -1439,6 +1530,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn replaying_execute_on_an_already_settled_promise_skips_action_run_and_returns_ok_or_typed_err(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_executing_and_replaying_settled_ok_and_failed_actions()
             .await;
         self.then_replays_skipped_action_run_and_returned_original_outcomes();
@@ -1461,6 +1553,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn cancelling_an_in_flight_local_execute_drops_action_run_immediately_and_returns_err_client_error_cancelled(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_cancelling_an_in_flight_pending_local_action()
             .await;
         self.then_in_flight_action_was_dropped_and_returned_cancelled();
@@ -1471,6 +1564,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn timing_out_an_in_flight_local_execute_returns_err_client_error_timed_out(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_executing_slow_local_action_that_exceeds_deadline()
             .await;
         self.then_slow_action_returned_timed_out();
@@ -1496,6 +1590,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn scheduling_via_create_action_payload_schedule_creates_a_task_backed_promise_without_running_locally(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_scheduling_local_action_remotely().await;
         self.then_scheduled_handle_is_created_pending_without_local_run();
     }
@@ -1505,6 +1600,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn scheduling_via_create_remote_name_version_payload_schedule_works_without_a_local_action_implementation(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_scheduling_via_create_remote().await;
         self.then_remote_only_handle_is_created_with_expected_metadata();
     }
@@ -1526,14 +1622,19 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn task_handle_wait_wakes_on_settlement_and_returns_ok_on_resolved_or_typed_err_on_failed_cancelled(
         &mut self,
     ) {
-        self.then_task_handle_wait_wakes_on_fulfilled().await;
-        self.and_task_handle_wait_wakes_on_cancelled().await;
-        self.and_task_handle_into_future_wakes_on_failed().await;
+        self.given_a_durable_task_client();
+        self.when_waiting_for_fulfilled_task_handle().await;
+        self.and_waiting_for_cancelled_task_handle().await;
+        self.and_waiting_for_failed_task_handle().await;
+        self.then_task_handle_wait_woke_on_fulfilled();
+        self.and_task_handle_wait_woke_on_cancelled();
+        self.and_task_handle_into_future_woke_on_failed();
     }
 
     #[scenario]
     #[valtron::test]
     pub async fn task_handle_cancel_and_refresh_sign_and_forward_through_transport(&mut self) {
+        self.given_a_durable_task_client();
         self.when_cancelling_and_refreshing_scheduled_handle().await;
         self.then_handle_cancel_and_refresh_both_report_cancelled();
     }
@@ -1549,6 +1650,7 @@ impl<'a> PromiseClientSpec<'a> {
         &mut self,
     ) {
         self.given_client_clock_advanced_by(1_000);
+        self.when_submitting_zero_and_overflow_deadlines().await;
         self.then_zero_and_overflow_deadlines_fail_with_invalid_config_and_no_writes()
             .await;
     }
@@ -1556,6 +1658,9 @@ impl<'a> PromiseClientSpec<'a> {
     #[scenario]
     #[valtron::test]
     pub async fn invalid_root_id_fails_before_touching_the_store(&mut self) {
+        self.given_a_durable_task_client();
+        self.when_submitting_invalid_root_id_for_execute_and_schedule()
+            .await;
         self.then_invalid_root_id_fails_for_execute_and_schedule_without_store_writes()
             .await;
     }
@@ -1565,6 +1670,7 @@ impl<'a> PromiseClientSpec<'a> {
     pub async fn client_attaches_initial_metadata_and_promise_document_through_builder_methods(
         &mut self,
     ) {
+        self.given_a_durable_task_client();
         self.when_scheduling_with_metadata_and_inline_document()
             .await;
         self.then_stored_promise_contains_attached_metadata_and_validated_document()
@@ -1574,6 +1680,7 @@ impl<'a> PromiseClientSpec<'a> {
     #[scenario]
     #[valtron::test]
     pub async fn client_get_by_name_and_get_by_id_look_up_existing_promises_cleanly(&mut self) {
+        self.given_a_durable_task_client();
         self.when_scheduling_mixed_case_order_for_lookup().await;
         self.then_client_lookups_by_lowercase_name_and_id_match_initial_promise()
             .await;

@@ -359,6 +359,7 @@ struct PromiseNamingDsl<'a, D: PromiseNamingProtocol> {
     last_errors: Vec<PromiseStoreError>,
     saved_outcomes: BTreeMap<String, CreateOutcome>,
     saved_compact_ids: BTreeMap<String, CompactId>,
+    saved_segments: BTreeMap<String, NameSegment>,
 }
 
 impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
@@ -374,6 +375,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
             last_errors: Vec::new(),
             saved_outcomes: BTreeMap::new(),
             saved_compact_ids: BTreeMap::new(),
+            saved_segments: BTreeMap::new(),
         }
     }
 
@@ -1455,7 +1457,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
         );
     }
 
-    fn then_label_joined_with_intent_and_uuid_builds_valid_segments(&self) {
+    fn when_joining_label_with_intent_and_uuid(&mut self) {
         let limits = self.limits();
         let intent = PaymentIntent {
             account: "acct_99".to_owned(),
@@ -1467,22 +1469,37 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
         let seg_intent_2 = intent
             .to_segment("charge_card", "1.0.0", limits)
             .expect("intent to_segment");
-        assert_eq!(seg_intent_1, seg_intent_2);
-        assert_eq!(
-            seg_intent_1.as_str(),
-            format!("charge_card-{}", intent.compact_id("1.0.0"))
-        );
+        self.saved_compact_ids
+            .insert("intent".to_owned(), intent.compact_id("1.0.0"));
+        self.saved_segments
+            .insert("intent_1".to_owned(), seg_intent_1);
+        self.saved_segments
+            .insert("intent_2".to_owned(), seg_intent_2);
 
         let uuid = UuidV8::from_blake3_seed(b"uuid-seed-42");
         let uuid_bytes = *uuid.as_uuid().as_bytes();
         let compact_uuid = CompactId::from_uuid(uuid);
+        let seg_uuid = NameSegment::from_label_and_uuid("charge_card", uuid_bytes, limits)
+            .expect("uuid segment");
+        self.saved_compact_ids
+            .insert("uuid".to_owned(), compact_uuid);
+        self.saved_segments.insert("uuid".to_owned(), seg_uuid);
+    }
+
+    fn then_label_joined_with_intent_and_uuid_builds_valid_segments(&self) {
+        let seg_intent_1 = self.saved_segments.get("intent_1").expect("intent_1");
+        let seg_intent_2 = self.saved_segments.get("intent_2").expect("intent_2");
+        let intent_id = self.saved_compact_ids.get("intent").expect("intent");
+        assert_eq!(seg_intent_1, seg_intent_2);
+        assert_eq!(seg_intent_1.as_str(), format!("charge_card-{intent_id}"));
+
+        let compact_uuid = self.saved_compact_ids.get("uuid").expect("uuid");
         assert_eq!(compact_uuid.as_str().len(), 26);
         assert!(compact_uuid
             .as_str()
             .bytes()
             .all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7')));
-        let seg_uuid = NameSegment::from_label_and_uuid("charge_card", uuid_bytes, limits)
-            .expect("uuid segment");
+        let seg_uuid = self.saved_segments.get("uuid").expect("uuid segment");
         assert_eq!(seg_uuid.as_str(), format!("charge_card-{compact_uuid}"));
     }
 
@@ -1606,7 +1623,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
         );
     }
 
-    async fn then_bound_taskless_promise_handle_resolves_on_settlement(&self) {
+    async fn when_settling_bound_taskless_promise_and_task_handles(&mut self) {
         let promises = self.driver.durable_promises();
         assert_eq!(promises.name_limits(), NameLimits::in_memory_default());
         let deadline = self.future_deadline();
@@ -1654,17 +1671,9 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
         let (waited, settled) = futures_lite::future::zip(wait_fut, settle_fut).await;
         let waited_p = waited.expect("into_future must resolve on settlement");
         let settled_p = settled.expect("settle_promise must succeed");
-        assert_eq!(waited_p.status, PromiseStatus::Resolved);
-        assert_eq!(
-            waited_p.result.as_ref(),
-            Some(&PromisePayload::binary(b"resolved-value"))
-        );
-        assert_eq!(waited_p, settled_p);
-    }
+        self.records.insert("waited_p".to_owned(), waited_p);
+        self.records.insert("settled_p".to_owned(), settled_p);
 
-    async fn and_bound_task_handle_resolves_on_settlement(&self) {
-        let promises = self.driver.durable_promises();
-        let deadline = self.future_deadline();
         let bound_t = promises
             .create_task(self.driver.sign_create_task(
                 ActorRole::Requester,
@@ -1715,6 +1724,24 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                 .await;
         let waited_t = waited_t.expect("task into_future must resolve");
         let settled_t = settled_t.expect("settle_task must succeed");
+        self.records.insert("waited_t".to_owned(), waited_t);
+        self.records.insert("settled_t".to_owned(), settled_t);
+    }
+
+    fn then_bound_taskless_promise_handle_resolved_on_settlement(&self) {
+        let waited_p = self.stored("waited_p");
+        let settled_p = self.stored("settled_p");
+        assert_eq!(waited_p.status, PromiseStatus::Resolved);
+        assert_eq!(
+            waited_p.result.as_ref(),
+            Some(&PromisePayload::binary(b"resolved-value"))
+        );
+        assert_eq!(waited_p, settled_p);
+    }
+
+    fn and_bound_task_handle_resolved_on_settlement(&self) {
+        let waited_t = self.stored("waited_t");
+        let settled_t = self.stored("settled_t");
         assert_eq!(waited_t.status, PromiseStatus::Resolved);
         assert_eq!(
             waited_t.result.as_ref(),
@@ -1929,6 +1956,7 @@ where
     pub async fn name_limits_rejects_zero_max_segment_bytes_or_max_name_bytes_smaller_than_max_segment_bytes(
         &mut self,
     ) {
+        self.given_default_name_limits();
         self.when_constructing_invalid_name_limits();
         self.then_all_recorded_errors_equal(&PromiseStoreError::InvalidNameLimits);
     }
@@ -1990,6 +2018,7 @@ where
     pub async fn compact_id_helper_hashes_content_into_a_26_character_128_bit_blake3_base32_id(
         &mut self,
     ) {
+        self.given_default_name_limits();
         self.when_computing_compact_ids_for_content_and_versions();
         self.then_compact_ids_are_26_char_base32_and_version_distinct();
     }
@@ -1997,6 +2026,7 @@ where
     #[scenario]
     #[valtron::test]
     pub async fn compact_id_helper_rejects_requested_lengths_outside_1_to_128_bytes(&mut self) {
+        self.given_default_name_limits();
         self.when_testing_compact_id_length_bounds();
         self.then_compact_id_bounds_reject_out_of_range_and_accept_extremes();
     }
@@ -2007,6 +2037,7 @@ where
         &mut self,
     ) {
         self.given_default_name_limits();
+        self.when_joining_label_with_intent_and_uuid();
         self.then_label_joined_with_intent_and_uuid_builds_valid_segments();
     }
 
@@ -2015,6 +2046,7 @@ where
     pub async fn over_length_or_invalid_label_or_intent_segment_fails_without_truncating(
         &mut self,
     ) {
+        self.given_default_name_limits();
         self.when_testing_over_length_and_invalid_intent_labels();
         self.then_over_length_and_invalid_intent_labels_failed_without_truncating();
     }
@@ -2029,6 +2061,7 @@ where
     pub async fn creating_a_new_promise_or_task_returns_created_and_matching_replay_returns_existing_unchanged(
         &mut self,
     ) {
+        self.given_default_name_limits();
         self.when_creating_and_replaying_matching_promise_and_task()
             .await;
         self.then_first_creates_returned_created_and_replays_returned_existing();
@@ -2037,6 +2070,7 @@ where
     #[scenario]
     #[valtron::test]
     pub async fn invalid_signature_fails_before_name_syntax_or_lineage_checks(&mut self) {
+        self.given_default_name_limits();
         self.when_submitting_forged_promise_and_task_with_invalid_names()
             .await;
         self.then_all_recorded_errors_equal(&PromiseStoreError::InvalidSignature);
@@ -2059,6 +2093,7 @@ where
     pub async fn creating_a_root_promise_with_a_child_shaped_unique_name_fails_atomically(
         &mut self,
     ) {
+        self.given_default_name_limits();
         self.when_creating_root_promise_and_task_with_child_shaped_name()
             .await;
         self.then_all_recorded_errors_equal(&PromiseStoreError::InvalidLineage);
@@ -2071,6 +2106,7 @@ where
     pub async fn creating_a_child_promise_with_a_missing_parent_fails_as_parent_not_found(
         &mut self,
     ) {
+        self.given_default_name_limits();
         self.when_creating_child_task_with_missing_parent().await;
         self.then_last_failed_as_missing_parent();
         self.then_attempted_name_was_not_stored("missing_child")
@@ -2151,9 +2187,10 @@ where
         &mut self,
     ) {
         self.given_default_name_limits();
-        self.then_bound_taskless_promise_handle_resolves_on_settlement()
+        self.when_settling_bound_taskless_promise_and_task_handles()
             .await;
-        self.and_bound_task_handle_resolves_on_settlement().await;
+        self.then_bound_taskless_promise_handle_resolved_on_settlement();
+        self.and_bound_task_handle_resolved_on_settlement();
     }
 }
 
