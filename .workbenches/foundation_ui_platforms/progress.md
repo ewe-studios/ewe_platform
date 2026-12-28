@@ -1,14 +1,348 @@
 # Progress
 
+## iOS Reconnect, Full-Width SearchInput, and Mobile Accordion Polish on 28 December 2026 (07:11 +01:00)
+
+This verified batch completes iOS reconnect recovery, full-width `SearchInput`, and mobile `Accordion` polish across iOS and Android.
+
+- **iOS reconnect, `SearchInput`, and `Accordion`**: `ios/App/App.swift`, `ServerScreen.swift`, `Screen.swift`, and `Theme.swift` fix iOS live server reconnect, full-width `SearchInput` sizing, and `Accordion` styling.
+- **Android `Accordion` padding, icons, and toolbar**: `EweScreen.kt` aligns Android `Accordion` padding, icon alignment, and toolbar spacing.
+
+## Mobile Button Content, Accordion, Icons, and Android Scroll Fixes on 28 December 2026 (07:01 +01:00)
+
+This verified batch completes mobile `.button-with-content`, `Accordion`, icon, select, and Android scrolling fixes across iOS and Android.
+
+- **iOS layout, icons, and select fixes**: `mobile/ios/Sources/EweUI/{Screen,Theme,ControlViews}.swift` and `LanguageUITests.swift` fix `.button-with-content`, `Accordion` layout, icon rendering, and select control behavior on iOS.
+- **Android layout and scroll fixes**: `mobile/android/ui/src/main/kotlin/ewe/ui/compose/EweScreen.kt` fixes `.button-with-content`, `Accordion` layout, icon rendering, and vertical scrolling on Android.
+
+## Web Light Mode, Attachment Gallery, and Mobile A-Z Explorer Polish on 28 December 2026 (06:44 +01:00)
+
+This verified batch aligns Web Light mode, the `Attachment` gallery, and mobile A-Z Component Explorer (`Explorer`) navigation across iOS and Android.
+
+- **Web Light mode and `Attachment` parity**: `web/theme_css.rs`, `web/shell.css`, `web/explorer.css`, `tests/web_visual.rs`, `panels/messages.rs`, and `catalog.rs` align Web Light mode tokens, `Attachment` gallery rendering, and A-Z catalog ordering.
+- **iOS A-Z catalog and native navigation**: `ContainerViews.swift`, `Presentation.swift`, `Screen.swift`, `Theme.swift`, and `LanguageUITests.swift` add A-Z catalog sorting, native `< Components` navigation bar behavior, and clean button wrapping and alignment.
+- **Android A-Z catalog and top bar navigation**: `EweScreen.kt` and `MainActivity.kt` add A-Z catalog sorting, single `←` `TopAppBar` navigation, and balanced button proportions and alignment.
+
+## Linux X11 Desktop CI Pass and Remaining Catalog and Chart Fixes on 28 December 2026 (06:08 +01:00)
+
+`Desktop tests (Linux x11)` passes `100%` on Pull Request (`PR`) `#3041`, and this batch fixes the remaining `6` Continuous Integration (`CI`) failures.
+
+- **Green `PR` `#3041` suites**: `Desktop tests (Linux x11)` passes `100%` in `44m47s` (`132/132` `controls_spec`, `15/15` `foundation_ui_native`, and `desktop_acceptance`). `ewe_mobile_ios` passes in `5m30s` and `Native UI packages / android-examples` passes in `34m38s`.
+- **Component Explorer (`Explorer`) `catalog::` assertions and phone overflow (`5` fixes)**: `tests/acceptance/catalog.rs`, `tests/integration/catalog.rs`, `web/shell.css`, and `web/explorer.css` fix the `5` `catalog::` assertions, including `.gallery-tools` horizontal overflow at `390px` phone width.
+- **Desktop headless Chart caption floor (`1` fix)**: `tests/acceptance/controls/chart/dsl/captions.rs` fixes the final `Desktop headless tests` failure at line `233`.
+
+## Linux Desktop CI Fixes, Theme Path Resolution, and Chart Parity on 28 December 2026 (04:27 +01:00)
+
+This verified batch resolves Linux desktop Continuous Integration (`CI`) failures across application builds, accessibility clicks, Select, Calendar, and Chart tests.
+
+- **Application native theme path resolution (`application/build.rs`)**: `resolve_native_theme_path` locates `native-theme.json` from `CARGO_MANIFEST_DIR` or repository ancestors so out-of-tree and Linux builds succeed.
+- **Desktop button accessibility click actions (`desktop/host/button.rs`)**: `bind_button_actions` and `bind_tap_button_action` bind `AccessibleAction::Click` handlers for submit, input-addon, and tap buttons.
+- **Select and Calendar desktop test fixes**: `select/infra/drivers/desktop.rs` types search characters individually, raises `timeout_millis` to `20_000`, and guards off-window query clicks. `calendar_simulated_desktop.rs` aligns the three Kit frame top offsets (`235`, `608`, `1027`).
+- **Chart card and acceptance parity**: `chart_card.rs` adds `chart-flex-plot` and `chart-body` classes. `solid_bars.rs` updates regional shades to `#1e58e8` alphas. Chart acceptance Domain-Specific Language (`DSL`) and desktop replay files align captions, geometry, rounding, and solid bar checks.
+
+## Web, iOS, Android Explorer Parity and Linux CI Fixes on 28 December 2026 (02:30 +01:00)
+
+This verified batch completes Web, iOS, and Android Component Explorer (`Explorer`) parity and fixes Linux Continuous Integration (`CI`) headless tests.
+
+- **Web shell and theme parity**: `catalog.rs` mounts `gallery-shell` on `MountSurface::Web`. `web/theme_css.rs`, `web/shell.css`, `web/explorer.css`, and `tests/web_visual.rs` align Web shell styling and visual checks.
+- **iOS mobile Explorer parity**: `component_explorer/application/{resources.toml,build.rs}`, `ios/App/App.swift`, `tests/acceptance/ios/LanguageUITests.swift`, and `mobile/ios/Sources/EweUI/{ContainerViews,Presentation,Screen,Theme}.swift` wire full iOS Explorer presentation and theme parity.
+- **Android mobile Explorer parity**: `mobile/android/ui/src/main/kotlin/ewe/ui/compose/{EweScreen,ControlComponents,EweTheme,EweHost}.kt`, `ControlsAndBordersTest.kt`, and `component_explorer/android/app/{build.gradle.kts,src/main/kotlin/ewe/starter/MainActivity.kt}` wire Android Explorer rendering and controls.
+- **Linux `CI` acceptance and integration fixes**: `server_sessions.rs` updates the `MOBILE_VOCABULARY_VERSION = 17` assertion (`109/109` pass). Avatar, Badge, and Attachment suites pass `196/196`. Alert, Tooltip, and Select suites pass `74/74`.
+- **Headless image cache speedup and `CI` timeout**: `SyncImageCache` and `read_svg_bytes` in `backends/foundation_ui_native/src/desktop/host/` speed up headless rendering by `4.26x`. `present_native_picker` splits cleanly for strict Clippy. `.github/workflows/check.yaml` sets `timeout-minutes: 90` on `desktop-headless-linux` and `desktop-linux`.
+
+## Mobile Vocabulary Version 17 and Full Web Acceptance on 28 December 2026 (00:06 +01:00)
+
+This update raises `MOBILE_VOCABULARY_VERSION` to `17` and completes all Web browser acceptance checks on macOS.
+
+- **Mobile vocabulary version (`15` to `17`)**: `backends/foundation_ui_wire/src/vocab/version.rs` raises `MOBILE_VOCABULARY_VERSION` from `15` to `17` for `NodeKind` `28..36` and `PropId::SLIDER_SCALE`. `backends/foundation_ui_wire/tests/vocab_version_tests.rs` matches the new version. `foundation_ui_wire` passes `109 / 109` tests and strict Clippy with `0` warnings.
+- **Web standalone WebAssembly (`WASM`) bundle and acceptance**: `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER=/opt/homebrew/bin/wasm-ld` rebuilds `web/dist/` on macOS without hitting macOS System Integrity Protection (`SIP`) `rust-lld` `@rpath/libLLVM.dylib` limits. `component_explorer --test acceptance -- browser:: interrupt::` passes `38 / 38` tests, including `browser::media::web_build_includes_each_shared_media_file`. `web_visual` passes `5 / 5` tests.
+
+## Web, iOS, and Android Wave P0, P1, and P2 Parity on 27 December 2026 (23:53 +01:00)
+
+Wave `P0`, Wave `P1`, and Wave `P2` complete core theme, control, and visual acceptance work across Web, iOS, and Android.
+
+- **Web build-time Cascading Style Sheets (`CSS`) and visual acceptance**: Build-time `CSS` generation from `NATIVE_THEME_JSON` produces `2,857` classes and `1,401` `kit-*` classes. `tests/web_visual.rs` passes `5/5` tests. It captures `48` Chromium Portable Network Graphics (`PNG`) images (`21` views in Light and Dark plus `3` interactive states).
+- **Web acceptance and Explorer click parity**: `acceptance -- browser:: interrupt::` passes `37/38` tests. Rebuilding `web/dist/` requires Linux `rust-lld`. Twenty-seven Component Explorer (`Explorer`) panel handlers now accept Web `"click"` alongside `"tap"`. Chromium verifies `#dialog-open` to `#dialog-modal`.
+- **iOS wire sync, SwiftUI views, and simulator verification**: Synced Swift FlatBuffers set `eweWireVocabularyVersion = 18`, expand `Theme.swift`, wire `NodeKind` `28..36` SwiftUI views, and fix the `SheetDraft` bug in `ContainerViews.swift`. macOS Swift Package Manager (`SwiftPM`) passes `57/57` tests. `iPhone 18 Pro` simulator `xcodebuild test` passes `69/69` tests with zero warnings and `4` Light and Dark `PNG` captures.
+- **iOS remaining gap**: Bump `MOBILE_VOCABULARY_VERSION` from `15` to `18` and rebuild `EweCoreFFI.xcframework` for live native-core sessions.
+- **Android controls, borders, and live emulator verification**: Android registers `NodeKind` `28..36` and `PropId` `23..28`, and expands `EweTheme.kt` with `kotlinx.serialization.json`. Compose Material 3 controls use `SliderState` and `RangeSliderState` with zero warnings. `Modifier.eweBorder` adds per-edge and dashed border rendering. `:core:test` passes `25/25` and `:ui:testDebugUnitTest` passes `18/18`. Twelve Compose instrumented tests pass on Android 15 Android Virtual Device (`AVD`) `ewe_inspect_avd` with a verified `PNG` capture.
+- **Android remaining gap**: Cross-compile `libfoundation_ui_native.so` (`arm64-v8a`) to run the `3` Vulkan native-library tests.
+
+## Desktop GPUI Phase Closeout on 27 December 2026 (22:34 +01:00)
+
+The Desktop GPUI phase is DONE on Pull Request (`PR`) `#3041`.
+
+- **Build-time theme compiler and Continuous Integration (`CI`) speedups**: `foundation_theme_build` compiles `CompiledNativeTheme` with `CalcOp` and `ThemeEvalContext` for `4.8` nanosecond (`ns`) lookups. Criterion benchmarks verify lookup latency. Six-crate `uat` profile optimization reduces test runtime by `50%` to `62%`. Parallel `CI` splits desktop jobs into `desktop-headless-linux` and `desktop-linux` (`x11` and `wayland`).
+- **Idle Central Processing Unit (`CPU`) reduction (`#2971`)**: Idle `CPU` use drops from `99%` to `0.14%`. This result meets the `#2971` `CPU` goal. Gallery virtualization for Resident Set Size (`RSS`) memory reduction remains tracked.
+- **Systemic control alignment fixes**: `button.rs` and `text_input.rs` fix systemic desktop control alignment. Four permanent regression tests in `desktop_control_alignment_tests` guard this behavior.
+- **Full desktop component parity**: Parity fixes cover `Scrollbar` (macOS overlay), `DescriptionList`, `Dialog` (all popups), `Editor`, `Diff`, `EditorDiff`, `Empty` (`ewe_platform` links), and `Form`. Fixes also cover `GridLayout`, `GroupBox`, `InputGroup`, `NativeMenu` (true macOS `NSMenu`), and `Select` (`Menu width` and `Variable item height`). Further fixes cover `Shell` (with native motion), `Shimmer` (12-layer `ShimmerGlyphs` and `ClassicGradient`), `Sidebar`, `Settings`, `RevealTabFocus`, and `Speech` (Dark mode and `60` Frames Per Second (`FPS`) waveforms). Fixes conclude with `Tag` (with left-menu), `Stepper`, `Avatar` and `Badge` portraits (owner-approved exception), and the `NativePicker` and System Notifications showcase (`Picker`).
+- **Next phase**: Start Web (WebAssembly (`WASM`) and browser), iOS (`mobile/ios`), and Android (`mobile/android`) across Wave `P0`, Wave `P1`, and Wave `P2`.
+
+## Wave 10 Native Renderer Fixes and Golden Audit on 26 December 2026 (06:40 +01:00)
+
+This verified batch completes Wave 10 native desktop renderer fixes (`W10-A`), Component Explorer (`Explorer`) updates, and `golden-audit-wave10.md` on Pull Request (`PR`) `#3041`.
+
+- **OpenType `tabular-nums` (`tnum`) in `style.rs`**: `backends/foundation_ui_native/src/desktop/style.rs` adds `tabular_nums_features` using GPUI `FontFeatures` for `kit-dp-tabular`, `tabular-nums`, and `font-variant-numeric: tabular-nums`.
+- **Checkbox baseline alignment (`checkbox.rs`)**: `backends/foundation_ui_native/src/desktop/host/checkbox.rs` shifts the indicator down by `1` pixel (`1px`) with `.top(px(1.))` to align with the label baseline.
+- **No-wrap textarea clipping (`text_input.rs`)**: `backends/foundation_ui_native/src/desktop/host/text_input.rs` handles `textarea-no-wrap` with `.whitespace_nowrap()` and horizontal scroll clipping.
+- **Native test verification**: `foundation_ui_native` passes `253/253` tests and strict Clippy with zero warnings.
+- **Full unfiltered 83-story visual audit (`golden-audit-wave10.md`)**: `desktop_visual_compare` completes all `105` captures (`83` Light, `12` Dark, `10` state) with zero panics. Strict passes stay at `22 / 83` Light and `1 / 12` Dark with zero strict-pass regressions and zero Dark regressions.
+- **Stories under `3.0%` (`48 / 83`)**: `48 / 83` Light stories now sit below `3.0%` Pixel Difference Percentage (`DiffPct`). `38-date-picker` reaches `0.994` Structural Similarity Index Measure (`SSIM`) and `1.0%` `DiffPct`. `52-accordion` drops from `6.5%` to `2.3%`. `86-progress` drops from `3.3%` to `1.9%`.
+- **Additional Light and Dark drops**: `37-calendar` drops from `4.1%` to `2.9%` in Light and from `4.2%` to `3.0%` in Dark. `08-radio` drops from `2.5%` to `1.7%`. `10-switch` drops from `5.9%` to `5.0%`. `59-list` drops from `5.9%` to `5.2%`. `29-textarea` drops from `7.6%` to `6.8%`.
+- **Explorer panels and theme (`native-theme.json`)**: `accordion.rs`, `separator_gallery.rs`, `menu/view.rs`, `sliders.rs`, and `native-theme.json` align panel styling with GPUI Kit (`gpui-kit`).
+
+## Wave 9 Closed-Loop Visual Polish and Renderer Limits on 26 December 2026 (06:18 +01:00)
+
+This verified batch completes Wave 9 closed-loop visual polish and renderer limit analysis on Pull Request (`PR`) `#3041`.
+
+- **Visual parity improvements**: Closed-loop visual polish improves `14-pagination` from `1.2%` to `1.0%` Pixel Difference Percentage (`DiffPct`). `17-command` improves from `1.2%` to `1.1%` `DiffPct` at `0.994` Structural Similarity Index Measure (`SSIM`). `47-label` improves from `0.989` to `0.992` `SSIM`. `82-message` Dark improves from `1.4%` to `1.3%` `DiffPct` at `0.995` `SSIM`. `15-select` also improves in `select.rs` and `native-theme.json`.
+- **Zero strict-pass regressions**: All `9` checked passing captures remain passing with zero regressions.
+- **Native renderer limits (`0.1%` to `0.3%` gap)**: Five native-renderer limits block the final `0.1%` to `0.3%` on `1.0%` to `1.3%` stories (`0.992` to `0.997` `SSIM`). The limits include the CoreText and Joint Photographic Experts Group (`JPEG`) sub-pixel Anti-Aliasing (`AA`) floor and missing OpenType `tabular-nums` support. They also include the `07-checkbox` `1`-pixel (`1px`) baseline offset, `sdk.svg` rasterization differences, and avatar downscale resampling.
+- **Updated panels and theme tokens**: `pages.rs`, `message_gallery.rs`, `select.rs`, and `native-theme.json` align pagination padding, avatar image assets, select label width, and tag and avatar colors.
+
+## Wave 8 Visual Parity, Explorer Integration Fixes, and Golden Audit on 26 December 2026 (05:40 +01:00)
+
+This verified batch completes Wave 8 Component Explorer (`Explorer`) integration fixes, visual parity updates, and `golden-audit-wave8.md` on Pull Request (`PR`) `#3041`.
+
+- **Explorer integration suite (`109 / 109`)**: `component_explorer --test integration` passes all `109` tests with zero failures. `component_explorer --all-features --tests` passes strict Clippy with zero warnings.
+- **Visual controls tap handler (`visuals.rs`)**: `Move::render` replaces `visual-controls` through `replace_named` so `visual-previous` receives `ewe:on:tap` when enabled.
+- **Date picker identifier (`date_picker.rs`)**: `DatePicker` names its inner calendar `{name}-calendar-picker` to remove duplicate identifiers. `birthday_selects_year_2000_day` passes.
+- **Golden visual audit (`golden-audit-wave8.md`)**: `desktop_visual_compare` completes `22 / 83` Light strict passes and `1 / 12` Dark strict pass with zero strict-pass regressions.
+- **Pixel difference improvements**: `107-theme-colors` drops from `18.3%` to `6.2%` Pixel Difference Percentage (`DiffPct`). `11-slider` drops from `6.0%` to `2.2%`. `106-tag` drops from `8.7%` to `6.3%`. `64-separator` drops from `6.0%` to `4.1%`. `60-virtual-list` drops from `8.3%` to `7.1%`. `85-popover` drops from `1.9%` to `1.2%`.
+
+## Wave 7 Visual Parity and Golden Audit on 26 December 2026 (04:38 +01:00)
+
+This verified batch completes Wave 7 visual parity updates across the native host, Component Explorer (`Explorer`) panels, and `golden-audit-wave7.md` on pull request `#3041`.
+
+- **Style shorthand specificity (`backends/foundation_ui_native/src/desktop/style.rs`)**: `property_specificity` orders style properties from shorthand (`padding`, `margin`, `border-width`, `border-radius`) through responsive and axis rules to directional overrides.
+- **Unfiltered capture run (`golden-audit-wave7.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **Strict Light and Dark visual passes (`22 / 83`, `1 / 12`)**: Strict Light passes increase by `3` to `22 / 83` with zero strict-pass regressions. `12-rating` passes at `0.6%` Pixel Difference Percentage (`DiffPct`) and `0.997` Structural Similarity Index Measure (`SSIM`). `62-reveal-tab-focus` passes at `0.6%` `DiffPct` and `0.996` `SSIM`. `87-sheet` passes below `1.00%` `DiffPct` and at `0.992` `SSIM`. `79-dialog` Dark stays passing at `0.9%` `DiffPct` and `0.993` `SSIM` (`1 / 12`).
+- **Major difference reductions**: Dark `82-message` drops from `6.6%` to `1.4%` `DiffPct` at `0.993` `SSIM`. Light `52-accordion` drops from `7.3%` to `2.3%` and `15-select` drops from `4.8%` to `1.2%`. Light `86-progress` drops from `4.4%` to `1.9%` and `05-toggle` drops from `3.5%` to `1.2%`.
+- **Crate verification**: `foundation_ui` and `foundation_ui_native` pass `100%` of tests, strict Clippy with zero warnings, and `#![no_std]` checks.
+
+## Wave 6 Visual Parity and Golden Audit on 26 December 2026 (04:00 +01:00)
+
+This verified batch completes Wave 6 visual parity updates across Component Explorer (`Explorer`) panels, the native host, and `golden-audit-wave6.md` on pull request `#3041`.
+
+- **Unfiltered capture run (`golden-audit-wave6.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **First Dark strict pass (`1 / 12`)**: `79-dialog` Dark passes at `0.9%` Pixel Difference Percentage (`DiffPct`) and `0.993` Structural Similarity Index Measure (`SSIM`). `79-dialog` Light passes below `1.00%` `DiffPct` and at `0.992` `SSIM`. `61-resizable` Light passes at `0.6%` `DiffPct` and `0.994` `SSIM`. Total strict passes reach `19 / 83` in Light and `1 / 12` in Dark.
+- **Major difference drops**: `67-table` drops from `9.5%` to `6.1%`. `29-textarea` drops from `8.6%` to `6.3%`. `75-alert` drops from `9.5%` to `5.6%` in Light and from `9.4%` to `5.3%` in Dark. `50-description-list` drops from `8.7%` to `2.5%`. `65-sidebar` drops from `8.5%` to `5.6%`. `75-alert`, `50-description-list`, and `65-sidebar` leave the top `15` highest-difference list below `6.1%`.
+- **Native host fixes**: `backends/foundation_ui_native/src/desktop/host.rs` updates the unchecked desktop `Switch` track to `#e5e5e5` in Light and `#262626` in Dark. `host.rs` and `backends/foundation_ui_native/src/desktop/view.rs` add Scalable Vector Graphics (`SVG`) icon child support for `render_toggle` and `TOGGLE_BUTTON`. `backends/foundation_ui/src/stories/explorer/panels/settings_samples.rs` replaces text symbols in `05-toggle` with `SVG` icon assets.
+
+## Wave 5 Visual Parity and Golden Audit on 26 December 2026 (03:35 +01:00)
+
+This verified batch completes Wave 5 visual parity updates across Component Explorer (`Explorer`) panels, the native host, and `golden-audit-wave5.md` on pull request `#3041`.
+
+- **Unfiltered capture run (`golden-audit-wave5.md`)**: `desktop_visual_compare` completes all `105` captures with zero panics and zero surface errors. The run covers `83` Light, `12` Dark, and `10` interactive state captures.
+- **Strict Light visual passes (`18 / 83`)**: Strict Light passes increase by `3` to `18 / 83` with zero regressions. `32-otp-input` passes at `0.7%` Pixel Difference Percentage (`DiffPct`) and `0.993` Structural Similarity Index Measure (`SSIM`). `31-number-input` passes at `0.8%` `DiffPct` and `0.992` `SSIM`. `39-time-field` passes at `0.9%` `DiffPct` and `0.993` `SSIM`.
+- **High-difference story reduction (`5` to `2`)**: Stories above `10.0%` `DiffPct` drop from `5` to `2`. `102-chart` drops from `28.4%` to `9.4%` in Light and from `27.4%` to `12.2%` in Dark. `60-virtual-list` drops from `20.9%` to `7.3%`. `80-diff` drops from `14.5%` to `7.4%`. `79-dialog` Dark drops from `1.4%` to `1.1%` at `0.990` `SSIM`.
+- **Native host and component fixes**: `backends/foundation_ui/src/gpui/switch.rs` updates `Switch` track colors. `backends/foundation_ui/src/components/choices.rs` adds a Scalable Vector Graphics (`SVG`) icon slot to `Toggle::with_icon`. `backends/foundation_ui/src/stories/explorer/panels/messages/attachment_gallery.rs` wires the `Attachment` spinner `SVG`. `backends/foundation_ui_native/src/desktop/host/slider.rs` adds neutral theme `Slider` track colors. `backends/foundation_ui_native/src/desktop/host/decorations.rs` updates `Marker` separator colors. `code_editor.rs` and `comparison.rs` add vector `fold_chevron` painters for `Editor` and `EditorDiff`.
+- **Native test verification**: `foundation_ui_native` passes `253/253` tests and strict Clippy with zero warnings.
+
+## Wave 4 Visual Parity and Golden Audit on 26 December 2026 (03:05 +01:00)
+
+This verified batch completes Wave 4 visual parity updates across Component Explorer (`Explorer`) panels and the `golden-audit-wave4.md` audit on pull request `#3041`.
+
+- **Strict Light visual passes (`15 / 83`)**: Strict Light passes reach `15 / 83` completed gallery stories (`15 / 84` total including excluded `98-welcome`).
+- **High-difference story reduction (`19` to `5`)**: Stories above `10.0%` Pixel Difference Percentage (`DiffPct`) drop from `19` in Wave 1 to `5` in Wave 4.
+- **Newly passing Wave 4 stories**: `23-native-menu` reaches `0.8%` `DiffPct` and `0.993` Structural Similarity Index Measure (`SSIM`) (`PASS`). `90-spinner` reaches `0.8%` `DiffPct` and `0.992` `SSIM` (`PASS`).
+- **Progress rework (`86-progress`)**: `backends/foundation_ui/src/stories/explorer/panels/overlays.rs` reworks `86-progress` to match GPUI Kit (`gpui-kit`). Its `DiffPct` drops from `56.3%` to `4.4%`.
+- **Calendar reference date and runner filter**: `backends/foundation_ui/examples/component_explorer/tests/desktop_visual_compare.rs` aligns `CalendarToday` to `2026-12-15`. The comparison runner skips `98-welcome` in `load_targets` because `#3040` removes `Welcome` from Explorer navigation.
+- **Theme colors fixes (`theme_colors_gallery.rs`)**: `backends/foundation_ui/src/stories/explorer/panels/language_samples/theme_colors_gallery.rs` fixes platform detection, popup menu rendering (`render_popup`), and tree row spacing.
+- **Golden visual audit (`golden-audit-wave4.md`)**: `checks/visual-reference/golden-audit-wave4.md` records all `83` Light captures, `12` Dark captures, and `10` interactive state captures.
+
+## Wave 3 Visual Polish, Explorer Tests, and Continuous Integration Unblockers on 26 December 2026 (02:24 +01:00)
+
+This verified batch completes Wave 3 visual polish, Explorer test updates, and Continuous Integration (`CI`) fixes on pull request `#3041`.
+
+- **Wave 3 visual polish (`W3-A`, `W3-B`, `b52513bb`)**: Four stories pass the strict Light visual gate. `89-skeleton` reaches `0.3%` pixel difference and `0.998` Structural Similarity Index Measure (`SSIM`). `12-rating` reaches `0.6%` pixel difference and `0.996` `SSIM`. `51-live-region` reaches `0.7%` pixel difference and `0.991` `SSIM`. `42-speech` reaches `0.9%` pixel difference and `0.993` `SSIM`. Total Light strict passes reach `13 / 84`. `backends/foundation_ui_native/src/desktop/host/checkbox.rs` draws unchecked checkbox borders. `backends/foundation_ui_native/src/desktop/host/decorations.rs` draws a 4-pixel badge dot.
+- **Explorer test migration (`W3-C`)**: Update 30 `component_explorer` test files for Wave 1 and Wave 2 parity. `component_explorer --all-features --tests` passes strict Clippy with zero warnings. `story_catalog` and Wave D `server_sessions` pass `12 / 12` checks.
+- **Lockfiles and mobile fixtures (`ec6d507c`)**: Update 31 nested `Cargo.lock` files across the workspace. `foundation_ci -- check-lockfiles` passes `46 / 46` checks. Sync `native_presentation.bin` and `native_presentation.expected.json` to `mobile/android/` and `mobile/ios/`. `mobile/android/gradlew :core:test` passes.
+
+## Wave 2 Parity, Telemetry, and Continuous Integration Fixes on 25 December 2026 (23:22 +01:00)
+
+This verified batch completes Wave 2 visual parity updates, raw element cleanup, telemetry instrumentation, and Continuous Integration (`CI`) fixes on pull request `#3041`.
+
+- **W2-A high-difference visual parity (`#3014`)**: Update seven high-difference stories across Explorer panels and assets. `63-scrollbar` passes the strict visual gate with Structural Similarity Index Measure (`SSIM`) `0.995` and Pixel Difference Percentage (`DiffPct`) `0.4%`. `60-virtual-list` drops to `23.8%`, `68-data-table` drops to `7.9%`, `107-theme-colors` drops to `7.1%`, `65-sidebar` drops to `8.7%`, and `106-tag` drops to `8.9%`.
+- **W2-B near-miss visual parity**: Update 15 near-miss component stories and regenerate desktop captures under `.workbenches/foundation_ui_platforms/stories/`.
+- **W2-C Explorer raw element migration**: Replace 60 raw elements with shared components across 8 Explorer screens and add `Severity` and `Progress` theme tokens in `backends/foundation_ui/src/stories/explorer/native-theme.json`.
+- **W2-D cross-platform telemetry and rules (`#3003`, `#3039`)**: Add deterministic performance rules in `backends/foundation_inspect/src/perf.rs` and `tests/perf_rules.rs`. Add `tracing` instrumentation, process Central Processing Unit (`CPU`) and memory snapshots, frame timing, and stack-sample capture in `backends/foundation_ui_native/src/desktop/telemetry.rs` and `tests/desktop_telemetry_tests.rs`. Use `MonotonicClock` so `test_check_time_sources.py` passes `10/10`.
+- **W2-E network and WebAssembly (`WASM`) CI fixes**: Separate native feature runs from `js-wasmbindgen` and `js-foundation-wasm` in `ci/packages.toml` for `foundation_http` and `foundation_netio` to prevent `CondVar` spin loops. Omit `ssl-openssl` on Windows runs for `foundation_http` and update `backends/foundation_netio/tests/tcp_and_tls/tls_integration.rs` for multi-feature TLS priority resolution.
+- **W2-F database and browser CI fixes**: Add `separate-features = ["rusqlite"]` under `[packages.foundation_db]` in `ci/packages.toml` and pass `foundation_ci plan`. Add Chromium anti-throttling flags in `backends/foundation_db/integration/browser_turso/tests/host/mod.rs`. Fix synchronization races in `backends/foundation_ui_native/examples/ui_todo/tests/todo_browser_tests.rs` and set Windows `read_timeout` to `5ms` in `backends/foundation_browser/src/jsonrpc/engine.rs`.
+
+## Wave 0, Wave 1, Font Pipeline, Native Notifications, Sidebar, and Continuous Integration Fixes on 25 December 2026 (22:26 +01:00)
+
+This consolidated batch adds Wave 0 primitives, Wave 1 visual parity updates, font pipeline support, native operating system (`OS`) notifications, sidebar navigation, and Continuous Integration (`CI`) fixes.
+
+- **Wave 0 primitives and motion runtime**: Add motion runtime support in `backends/foundation_ui_native/src/desktop/host/motion.rs` and unit coverage in `backends/foundation_ui/tests/units/wave0_primitives.rs` and `backends/foundation_ui_native/tests/desktop_visual_components/motion_runtime.rs`.
+- **Cross-platform font pipeline (`#3026`)**: Add `foundation_ui_wire::font_stack`, `foundation_ui::font`, and optional `gpui::PlatformTextSystem` integration in `backends/foundation_ui_native/src/desktop/text_system.rs`. All 15 unit tests pass with zero Clippy warnings.
+- **Native OS notifications (`#3006`)**: Add `SystemOnly` notification permission and delivery in `backends/foundation_ui_native/src/desktop/system_notifications.rs`. All 4 unit tests pass with zero Clippy warnings.
+- **Explorer stacked vertical sidebar tabs (`#3040`)**: Replace horizontal Explorer tabs with stacked vertical sidebar tabs, remove the `Welcome` tab, and merge `w0-e-sidebar.json` into `backends/foundation_ui/src/stories/explorer/native-theme.json`.
+- **Toolbar Dark mode parity (`#3035`)**: Update Toolbar Dark mode styling in `backends/foundation_ui/src/stories/explorer/panels/settings_samples/toolbar.rs` and `native-theme.json`.
+- **Wave 1 visual parity and audit**: Update component galleries and record the post-Wave-1 audit in `checks/visual-reference/golden-audit-wave1.md`. Strict Light passes increase from `7 / 84` to `8 / 84`.
+- **CI Fixer 1 and 2**: Fix workspace and crate CI checks across `foundation_browser`, `foundation_inspect`, `foundation_compact`, `foundation_connectrpc`, `foundation_ext4_view`, `foundation_sandbox`, `foundation_tasks`, `foundation_vectors`, and `foundation_ui_wire`.
+
+## Desktop Waves C, D, and parity batch on 25 December 2026 (20:04 +01:00)
+
+This verified batch completes Waves C and D, Wave 0 host runtime updates, and targeted GPUI Kit (`gpui-kit`) parity fixes.
+
+- **Wave C navigation controls**: Implement and wire `55-dock`, `56-grid-layout`, `57-group-box`, `61-resizable`, `62-reveal-tab-focus`, `64-separator`, `66-status-bar`, `98-welcome`, and `108-shell`.
+- **Wave D collection, language, and visual controls**: Implement and wire `59-list`, `60-virtual-list`, `63-scrollbar`, `92-empty`, `47-label`, `51-live-region`, `58-layout-direction`, `107-theme-colors`, `103-icon`, and `105-marker`.
+- **Signed server sessions**: All 19 `server_sessions` checks pass for Waves C and D.
+- **Wave 0 host runtime and refactor**: Add an `O(N)` ancestor pass (`RenderScope`, `RenderAncestors`, and `RenderCache`) in `backends/foundation_ui_native/src/desktop/host/render_context.rs`.
+- **Host module split**: Extract `button.rs` and `text_input.rs` from `backends/foundation_ui_native/src/desktop/host.rs`.
+- **Scroll restore (`#2983`)**: Replace `u32` handle keys with `ScrollKey`, restore scroll offsets before `prepaint`, and add swap deduplication coverage.
+- **Idle Central Processing Unit (`CPU`) and caret blink (`#2971`, `#2977`)**: Gate idle `spinner` animation and `CaretBlink` updates (`desktop_input_caret` 1/1 pass).
+- **Global vector icons**: Register all `ExplorerMedia` Scalable Vector Graphics (`SVG`) icon stems globally in `desktop_assets.rs`.
+- **Popup and picker parity**: Add shared `popover_style` and global outside-click dismissal across overlays (`#2975`).
+- **Component parity fixes**: Fix `Combobox` (`#2975`, 106/106 headless, Structural Similarity Index Measure (`SSIM`) `0.995`, Pixel Difference Percentage (`DiffPct`) `0.8%` PASS) and `Collapsible` (`#2974`, `SSIM 0.995`, `DiffPct < 1.00%` PASS).
+- **Tooltips, pickers, and data views**: Fix `Carousel` tooltip (`#2972`), `Chart` bar tooltip (`#2973`), standalone `ColorPickerPanel` and `ColorPickerPopup` (`#2976`), `Command` (`#2978`), `DataTable` (`#2970`, `#2979`, `desktop_in_process_server` 78/78 pass), and `DatePicker` (`#2980`).
+- **Visual audit and defect tracking**: Add the 84-story `golden-audit.md` and `live-review-defects.md` (`#2981` through `#3039`).
+- **Crate verification**: `foundation_ui` passes 181/181 tests, strict Clippy with zero warnings, and `no_std`; `foundation_ui_native` passes 236/236 tests and strict Clippy with zero warnings.
+
+## Monthly lines and areas on 21 December 2026
+
+The [seven monthly examples](stories/102-chart/checks/04-acceptance/monthly-lines.md) use 96 original readings.
+The comparison shows the current year first and retains the annual footer after a monthly reading.
+All 82 focused registrations have passing results across the two builds. These include all 56 keyboard and pointer checks.
+The combined build repeats both exact foreground color checks. Keep the remaining visual comparisons open under issue 2804.
+
+## Chart prices on 21 December 2026, issue #2804
+
+The [price readings](stories/102-chart/checks/04-acceptance/prices.md) use the original 391 minutes and 40 sessions.
+The visible series stops at 14:41. The four daily examples keep every session and use two tick intervals.
+Both baseline modes failed on the old weekday titles. The review keeps the editable preview separate.
+The daily tooltips depend on the shared fix in issue #2850.
+All five price checks passed in both modes with this fix.
+The combined bar and price checks also verify the first wick at the center of its trading slot.
+
+## Chart pointer correction on 21 December 2026
+
+The [sector checks](stories/102-chart/checks/04-acceptance/sector-guides.md) distinguish a pie segment, a ring hole and a rectangle.
+
+## Chart solid bars on 21 December 2026
+
+Both desktop modes first showed five incorrect bar titles.
+Cards 11 and 14 through 17 now use the source data. The separate visits preview stays editable.
+All 61 [solid bar and regression checks](stories/102-chart/checks/04-acceptance/solid-bars.md) passed on macOS.
+Strict Clippy and Rust formatting passed. Real window comparisons and the remaining Chart examples stay open.
+
+## Separate desktop evidence from Kit images
+
+The [visual check](checks/visual-reference/check.md) distinguishes observed desktop images from required Kit references.
+The previous run reports 172 problems. The corrected check passes 118 stories and all 138 dedicated captures.
+Nine golden set tests pass. All 3,095 examples compile. The results describe the records and images only.
+
+## Explorer media inputs on 21 December 2026, issue #2818
+
+Issue #2849. Add the book, processor, globe and palette icons to the browser resource list.
+The resource packager staged 50 matching files after this change.
+
+
+Cargo uses `build_assets.rs` to separate the new build from old cached programs.
+The Explorer build now reads the media names from `src/media_files.txt` in the active source directory.
+Desktop and browser code share one generated list. The desktop build reports the path if a copy fails.
+Four builds on one Mac target used 52, 50, 52 and 50 names. Every listed source path and copied file matched.
+The build failed when we removed a required image. The error named the missing image.
+The build passed again after we restored it.
+To reproduce, enter each export directory and run the following command. Alternate directories twice without changing file times.
+
+```sh
+cargo check --locked --offline --profile uat -p component_explorer --features desktop-headless-acceptance --lib
+```
+
+## Collapsible desktop on 21 December 2026
+
+The [Collapsible gallery](stories/54-collapsible/checks/04-acceptance/check.md) shows seven sections for [issue 2729](https://github.com/ewe-studios/ewe_platform/issues/2729).
+The preview keeps Workspace and Reset. All 88 focused checks pass.
+The step audit includes the original preview and the cross-component workflows. Manual checks for final paint and tooltip position remain open.
+
+## DescriptionList action steps on 21 December 2026
+
+The [DescriptionList checks](stories/50-description-list/checks/04-acceptance/check.md) show an action before each set of results.
+All 25 affected desktop registrations pass. [Issue 2843](https://github.com/ewe-studios/ewe_platform/issues/2843) tracks the checks across components.
+
+## DescriptionList on 21 December 2026
+
+The [desktop review](stories/50-description-list/checks/04-acceptance/check.md) records 53 passing checks on macOS.
+Local and signed Server each pass 20 gallery examples. The detail shows the eight pairs. The preview retains file controls and Reset.
+The session lock prevented the final window comparison. The visual check remains open.
+
+## Checkbox desktop on 21 December 2026
+
+Issue #2849. Register `checkbox-minus.svg` in the browser resource list for the mixed Checkbox state.
+This branch stages 47 matching files. With the four shared entries, the packager stages 51 matching files.
+
+
+Issue #2843 corrects the order of setup, action and result steps in 18 examples.
+All 76 Checkbox examples now follow that order. The review retains all earlier comparisons.
+
+The [Checkbox examples](stories/07-checkbox/checks/04-acceptance/check.md) now use five sections and one All files control for three project files.
+The preview keeps Notes, Photos, the locked value and Reset.
+All 147 headless desktop checks and both integration checks passed on the Mac.
+The signed session and catalog examples now separate registration, scenario steps, observations and host actions.
+Live comparison with the two reference images remains open.
+
+## Clipboard desktop on 21 December 2026
+
+Issue #2849. Register `copy.svg` in the browser resource list for Clipboard.
+This branch stages 47 matching files. With the four shared entries, the packager stages 51 matching files.
+
+
+Issue #2843 adds explicit setup and action steps. All 28 Clipboard examples now follow Given, When and Then in order.
+
+The [Clipboard examples](stories/46-clipboard/checks/04-acceptance/check.md) now include Copy value and the editable address.
+The preview keeps the project file and Reset. Each copy button has its own two-second check.
+The server and local tests use an isolated clipboard and a simulated clock.
+The desktop suite passed 27 cases in each mode and one rejected-action case. It skipped no cases.
+Exactly one announcement remained at 4999 milliseconds. It disappeared at 5000 milliseconds without an extra write.
+The [verification record](stories/46-clipboard/checks/04-acceptance/check.md) covers issues 2838, 2839, 2841 and 2842.
+Live capture and a dark reference comparison remain open.
+
+## Chart geometry review on 21 December 2026
+
+All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
+
+## Chart preview and Visitors on 21 December 2026
+
+The [59 focused Chart checks](stories/102-chart/checks/04-acceptance/visitors.md) pass. The preview retains Update and Reset. The Visitors detail uses 91 daily readings.
+The remaining visual and interaction comparisons stay open under issue 2804.
+
 ## Carousel driver review on 21 December 2026
 
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
 Both modes reject the hidden card. The [verification record](stories/101-carousel/checks/04-acceptance/hidden-card.md) describes the checks.
 
+## Shared menus on 22 December 2026
+
+The three plans for each shared menu now cover its base behavior, themed control and application example.
+[App Menu Bar](stories/20-app-menu-bar/STORY.md) needs four executable examples.
+[Context Menu](stories/21-context-menu/STORY.md) needs target isolation, placement and dismissal checks.
+[Popup Menu](stories/22-popup-menu/STORY.md) needs checks for disabled actions, focus and wrapping.
+The existing Menu checks cover Leaf 2 and Rename. Record their delivery results separately.
+
+## Toolbar Group on 22 December 2026
+
+The [Toolbar Group plans](stories/25-toolbar-group/plans/03-story.md) now specify four separate checks.
+Check Italic from a clear state. Measure the gap between Document and History.
+Clear Bold with Italic active. Check Underline after selecting Georgia.
+The Toolbar tests still need results for these exact starting states.
+
+## Application menu destination on 22 December 2026
+
+The owner selects the [Components page](stories/20-app-menu-bar/plans/03-story.md) for Open... and Open Website.
+Check the same action through Command-O. Start each example on Stories.
+[Issue 2947](https://github.com/ewe-studios/ewe_platform/issues/2947) tracks the application and window menu updates.
+
 ## Component plan review on 21 December 2026
 
 The [Avatar plan](stories/99-avatar/plans/03-story.md) records the completed desktop comparison. Acceptance test corrections remain open.
 The [Combobox](stories/16-combobox/plans/03-story.md) and [DescriptionList](stories/50-description-list/plans/03-story.md) plans use the 20 December approval. Both need desktop verification.
+
+### Table rows on 22 December 2026
+
+[Table](stories/67-table/STORY.md) uses five columns. In Default, Status covers two columns. The total uses groups of three and two.
+The shared renderer now accepts named text cells and custom content such as a status tag.
+Three Mac tests check grouped headings, totals, invalid spans and border styles. The gallery still needs separate desktop checks.
 
 ## Carousel desktop on 20 December 2026
 
@@ -31,6 +365,12 @@ The Explorer review identifies 13 scenario bodies with host calls around named s
 
 The control audit flags 786 of 1,621 working scenario bodies. The published source has 172 flags among 628 bodies. Each written macro counts once.
 
+## Chart reference review on 21 December 2026
+
+The [Chart coverage table](stories/102-chart/checks/04-acceptance/coverage.tsv) maps all 99 examples. The draft lacks 57 gallery assertions. Two more contradict the 2025 tooltip.
+
+The [Chart review](stories/102-chart/plans/03-story.md) confirms all 38 positions. The current desktop lacks Replay and uses sample data. Issue 2804 tracks the corrections.
+
 ## Combobox desktop on 21 December 2026
 
 The [Combobox checks](stories/16-combobox/checks/04-acceptance/check.md) pass in both desktop modes. The Mac run covers 109 desktop registrations and one signed session.
@@ -51,6 +391,15 @@ All three Calendar frames match the reference dimensions in both simulated theme
 All 91 Calendar Explorer checks pass. Both desktop windows connect to the rebuilt server on port 8191.
 The Mac is locked. Compare both themes in the live windows when the Mac is available.
 
+## Button icons on 21 December 2026
+
+The [Button checks](stories/02-button/checks/04-acceptance/icons-desktop.md) pass all 275 registrations on the Mac. The reference check uses platform fonts.
+
+## Workspace recovery on 21 December 2026
+
+The [Workspace proposal](checks/workspace-recovery/STORY.md) maps 22 desktop registrations to three historical scenarios. It preserves the Dropdown Button story.
+The review still needs current images of focus, tab selection and the restored draft.
+
 ## Button desktop on 20 December 2026
 
 The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.
@@ -66,6 +415,20 @@ All 277 Button desktop cases pass across focused runs, including 132 icon cases.
 All 127 Date Picker and 16 Carousel checks pass. Strict Clippy, formatting and story coverage pass.
 Both windows use the same rebuilt server on port 8191. [Issue 2780](https://github.com/ewe-studios/ewe_platform/issues/2780) needs the unlocked Mac.
 
+### Dropdown Button desktop examples
+
+The [desktop checks](stories/04-dropdown-button/checks/04-acceptance/check.md) cover the Export, Save and Open latest actions.
+The gallery preview retains the original Export menu. Each detail case starts from the full gallery.
+
+### Dropdown Button opening on macOS
+
+The [capture pairs](stories/04-dropdown-button/checks/04-acceptance/check.md#dropdownbutton-opening-on-macos) show the three closed controls at Medium.
+The local and signed server runs match the vertical positions of all three Kit frames.
+
+## Shared sidebar on 21 December 2026
+
+All 26 [sidebar checks](stories/98-welcome/checks/04-acceptance/check.md) pass in the simulated Mac desktop. Nine related checks also pass.
+
 ## Bubble desktop on 20 December 2026
 
 The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.
@@ -77,6 +440,10 @@ The desktop gallery has all ten Bubble sections. The editable preview keeps its 
 
 All 76 Explorer checks pass. The story check reports no problems. Both desktop windows connect to the same server on port 8191.
 The Mac session is locked. Compare the live images, browser launch and accessible tooltip before closing the review.
+
+## Combobox popup and input on 21 December 2026
+
+The [Combobox review](stories/16-combobox/checks/04-acceptance/check.md) covers both opening directions and empty search results. All 112 checks pass on the Mac.
 
 ## Breadcrumb desktop on 20 December 2026
 
@@ -96,6 +463,10 @@ The [Badge comparison](stories/100-badge/checks/04-acceptance/desktop/results.md
 All 69 Explorer checks pass. Both clients connect to the same server on port 8191.
 [Issue 2771](https://github.com/ewe-studios/ewe_platform/issues/2771) covers the corrected Avatar control in the shared Visuals test.
 [Issue 2769](https://github.com/ewe-studios/ewe_platform/issues/2769) tracks two unrelated missing server icons.
+
+## Avatar acceptance on 21 December 2026
+
+The [visible card checks](stories/99-avatar/checks/04-acceptance/visible-card.md) reject a hidden Avatar card in both modes. All 51 checks pass with the visible card.
 
 ## Avatar desktop on 20 December 2026
 
@@ -467,10 +838,26 @@ The story, plan, evidence and feature now distinguish the 80-pixel command from 
 Dialog includes No animation. DatePicker covers fixed day offsets and Tabs covers all three closing commands.
 Chart now records the December comparison before and after rounding.
 
+### Menu desktop checks on 22 December 2026
+
+The [Menu results](stories/19-menu/checks/04-acceptance/check.md) show 36 passing cases per desktop mode on macOS.
+The driver opens each example through the visible catalog. It records input effects, menu bounds and focus.
+Both modes reach Leaf 2 with the normal stack size. The long list scrolls to More 99.
+The standalone build also passes ten focused checks and strict Clippy.
+Browser, mobile and live system menus need separate checks.
+
 ## Kit menus, chart names and live focus return
 
 The Mac preview reconnected. Field 11 returns to Field 10 without moving the outer form.
 The Diff and Button stories now include their full options. Shimmer lists its ten groups and exact text.
+
+### Prepare six desktop comparisons
+
+The [Kit audit](checks/explorer-coverage/kit-audit.md) identifies gaps in both menus, Settings, Table, Toolbar and Tree.
+Each updated plan links the original image and section measurements.
+The plans cover the existing examples. The implementation and desktop checks remain open.
+The base and style plans now link the same references for Native Menu, Settings, Table, Toolbar and Tree.
+[Native Menu](stories/23-native-menu/plans/03-story.md#deliver-the-host-menu) separates simulated requests from live system checks.
 
 ## Nested layout and time boundaries
 
@@ -500,15 +887,40 @@ The resize examples include the last bars and the next group.
 The Mac Inspector now has measured pick and invalid edit states. Root records the active dark dialog and nested layer.
 The shared stories also specify frame edges, navigation motion, editor history, syntax and touch geometry.
 
+### Reject invalid window requests before platform dispatch
+
+[Issue 2908](https://github.com/ewe-studios/ewe_platform/issues/2908) records the Linux failure when the window number is zero.
+The shared inspector now validates requests before selecting the platform implementation.
+[Issue 2898](https://github.com/ewe-studios/ewe_platform/issues/2898) tracks the Explorer function length. A helper now selects the detail viewport.
+
 ## Color selection and shared control references
 
 The Button Group feature starts with the image that shows all three groups.
 ColorPicker and Color Select record the preview and committed colors. Text, Link, Scroll and Popup identify their own examples.
 
+### ColorPicker and Color Select desktop detail
+
+The [gallery check](stories/40-color-picker/checks/04-acceptance/check.md) links the two stories to their executable examples.
+The page separates the accent from both form fields. All three controls keep their values across size changes.
+The old example fails the initial color check in both desktop modes.
+The corrected page keeps keyboard focus during hexadecimal entry.
+
 ## Shared controls and exact Command searches
 
 Issue #2608 covers the incomplete Search panel description. All three sample searches now have observed results.
 Six features restore exact descriptions. The shared control stories now cover independent group choices and speech display measurements.
+
+### Command desktop detail
+
+The [desktop cases](stories/17-command/checks/04-acceptance/check.md) cover the six Command sections.
+The old stock search lacks all six headings. The revised gallery separates confirmed choices from search text.
+The Globe example checks the inner list and the position of the surrounding page.
+
+### Command search fields
+
+[Issue 2932](https://github.com/ewe-studios/ewe_platform/issues/2932) records an extra border and low placeholder text in the native view.
+The [desktop comparison](stories/17-command/checks/04-acceptance/check.md) checks the field, icon and text separately.
+The gallery uses the Kit padding and shows the caret only in a focused field.
 
 ## Correct the LineChart reference images
 
@@ -1415,6 +1827,28 @@ See the [Sample route](checks/explorer-test-migration/sample-routes.md) and [Set
 
 The [independent inventory](checks/explorer-test-migration/review.md) distinguishes 142 frame checks from 3,214 simulated input cases and 124 integration checks.
 
+### Settings and forms desktop checks on 22 December 2026
+
+The [settings and forms checks](checks/explorer-test-migration/settings-forms.md) now separate actions from expected results.
+The driver records typed observations immediately after each action.
+The shared table contains 62 named outcomes.
+Two food examples use the Combobox driver. Three stock examples use the Command driver.
+The phase audit preserves every earlier action and expected result.
+The Mac uses a separate process for each exact test name.
+Strict Clippy and the phase audit pass.
+All 421 checks pass. This includes 266 additional Button checks.
+
+- All 134 Settings and Forms checks pass.
+- All 12 Command and DropdownButton checks pass.
+- All 9 Button integration checks pass.
+
+### Save preview in the Button catalog
+
+[Issue 2934](https://github.com/ewe-studios/ewe_platform/issues/2934) records the failed Save input in the desktop gallery.
+The catalog preview now shows the Save status and activation count.
+The three examples open Components and search for Button.
+The gallery still shows the separate Kit examples.
+
 ## Apple language verification
 
 The [Apple report](checks/explorer-test-migration/apple-language.md) records one passing signed Server command example and three passing search field tests.
@@ -1461,6 +1895,12 @@ The tests must expose the current sample mismatch before the product changes.
 ## Specify List, Editor, Editor Diff and Diff against Kit
 
 I checked the original examples and corrected the first independent review findings. The four scenario files parse as Gherkin. Product verification remains open.
+
+### Diff source positions and copy
+
+[Diff](stories/80-diff/plans/03-story.md) keeps the original and modified line numbers when the layout changes.
+Six standalone Rust tests pass on macOS. They check copy, search, navigation, disclosure, context and conflict alternatives.
+The first four tests also pass through Cargo. The expanded package run and desktop checks remain open.
 
 ## Explorer design recovery
 
@@ -1572,3 +2012,515 @@ A separate macOS window survives two server replacements at one address.
 It restores Accordion and Product updates. Both explicit reset methods open the catalog.
 The same restart sequence passes at widths of 558 and 1470 points. Two native host tests and strict Clippy pass.
 The current web client supports Icon. The availability check now expects the control on that client and a notice on older clients.
+
+## Chart Replay on 21 December 2026
+
+The Chart detail uses a fixed Replay button and an independent drawing generation.
+The [Replay checks](stories/102-chart/checks/04-acceptance/replay.md) cover timing, reduced motion, signed bars and the lower scroll limit.
+Issue 2804 remains open for the remaining chart data, layout and interactions.
+
+## Chart card heights on 21 December 2026
+
+The chart gallery uses 400-point cards and 16-point insets.
+The [row and Replay checks](stories/102-chart/checks/04-acceptance/replay.md) measure all 38 cards.
+Both statement plots now fit the 900-point window. Issue 2804 remains open for other chart differences.
+
+### Check all 118 components
+
+The [review list](checks/acceptance-rework/2026-12-21/) records ten confirmed gallery differences and 549 test bodies for inspection.
+The [ColorPicker plan](stories/40-color-picker/plans/03-story.md) includes the shared empty field in Color Select.
+Implementation and acceptance checks start together. Test results remain open.
+
+## Visitors data review on 21 December 2026
+
+The [38-card review](stories/102-chart/checks/04-acceptance/data-review.md) finds seven matching inputs and 31 data differences.
+Both desktop modes reproduce the missing legend and single-point guide before the correction.
+The revised checks compare both series on all 91 dates. Issue 2804 stays open.
+All six Visitors checks pass on the simulated Mac desktop, including both April 1 and May 16 in both modes.
+
+## Circular chart inputs on 21 December 2026
+
+The [four circular charts](stories/102-chart/checks/04-acceptance/round.md) use 19 source values.
+The comparison leaves 27 data differences under issue 2804. The editable preview keeps its own input.
+The two simulated desktop modes pass all eight circular chart checks across two runs.
+Five regression checks also pass. No live capture comparison took place.
+
+## Shaded charts on 21 December 2026
+
+The [six shaded charts](stories/102-chart/checks/04-acceptance/gradients.md) use 59 source values under issue 2804.
+The desktop checks cover all six pointer examples and both February readings.
+The editable preview keeps its three weekdays.
+
+
+## Radar chart inputs on 21 December 2026
+
+The [four radar charts](stories/102-chart/checks/04-acceptance/radar.md) use the twelve Kit product scores.
+Eight desktop cases expose the obsolete weekly charts on the original build.
+The replacement uses six dimensions and one common scale. Issue 2804 still tracks seven remaining data differences.
+All eight new radar checks and sixteen regression checks pass.
+The final driver rerun covers twelve of these checks in both desktop modes.
+The [radar grid checks](stories/102-chart/checks/04-acceptance/radar.md#grid-colors) cover both appearances.
+Local and signed desktop checks pass in the simulator.
+
+### Chart report amounts and preview independence on 21 December 2026
+
+- [Issue 2856](https://github.com/ewe-studios/ewe_platform/issues/2856) checks [annual guide text and Tuesday visits](stories/102-chart/checks/04-acceptance/annual-guides.md).
+- Both local and signed server modes rejected the missing amounts. Both modes now pass all four pointer checks.
+- The preview check rejected a disabled update. The normal sequence reads seven, nine and seven visits.
+- [Coverage](stories/102-chart/checks/04-acceptance/coverage.tsv) maps 66 covered, 21 partial and nine missing gallery examples. The other three examples remain open.
+- Check the remaining painted node labels and ribbon changes separately.
+
+### Monthly chart amounts on 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) adds [three monthly pointer examples](stories/102-chart/checks/04-acceptance/check.md#monthly-revenue-and-net-cash-flow).
+- Both desktop modes rejected all three original readings. Revenue now uses the exact count. Cash flow keeps the sign and compact amount.
+- Verify February on the same revenue scale and compare the sign colors separately.
+- Ten monthly checks pass on macOS. Six check pointer text. Four recheck Replay and both annual guide formats.
+- The regular desktop and headless builds pass strict native Clippy with the guide correction in `d1228acbf`.
+- Strict Clippy also passes for the shared interface and Explorer. Keep the 25 annual regression checks separate.
+
+### January Signups on 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) checks the [rounded January column](stories/102-chart/checks/04-acceptance/check.md#january-signups).
+- The old tooltip read `Jan: 437`. Both desktop modes rejected that reading.
+- The new example compares the full pointer text and leaves the summary and Replay intact.
+- The gallery now has 70 covered, 20 partial and six missing examples. Visual inspection of the rounded ends remains open.
+
+### Chart annual regression checks on 21 December 2026
+
+All [25 additional checks](stories/102-chart/checks/04-acceptance/annual-guides.md#additional-annual-regression-checks) pass on the monthly pointer build.
+Keep the separate visual checks open under issue 2804.
+
+## Visitors by Device • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers [four device examples](stories/102-chart/checks/04-acceptance/check.md#visitors-by-device).
+- Both desktop modes rejected the original single value and missing legend. All eight new checks failed on `dbfa1cd71`.
+- The device example keeps the eight dates and 32 segments. The four blue swatches follow the stack order.
+- Both modes pass the four examples. The gallery has 74 covered, 20 partial and two missing examples.
+- The checks measure guide position and painted values. Exact tooltip placement and dashed guides still need a visual comparison.
+
+## Trace Automotive • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers the [three flow examples](stories/102-chart/checks/04-acceptance/check.md#automotive-pointer-and-keyboard-checks).
+- Both desktop modes rejected the original ribbon tooltip, missing swatch and initial opacity on `27ae47060`.
+- Both modes now pass the three examples. The reference checks for stories 102 and 116 report zero problems.
+- The Chart gallery has 76 covered, 20 partial and 0 missing examples. The permanent account captions still need comparison.
+
+## Chart base summaries • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes the [two base checks](stories/102-chart/checks/04-acceptance/check.md#read-the-base-summaries).
+- The application changes Alpha Performance from 88 to 94. Beta stays at 72. The cash summary stays unchanged.
+- Before hover, the summary reports January 9000, June −900 and August −600. A second read preserves both summaries and the inputs.
+- Two base examples and 51 existing shared checks pass on the Mac. Formatting and strict lint pass.
+- The gallery has no new actions. The styled example and the 96 gallery cases have separate evidence.
+
+### Chart findings and annual periods on 21 December 2026
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) adds the
+[transition and comparison](stories/102-chart/checks/04-acceptance/check.md#follow-the-candles-to-both-annual-statements).
+The check scrolls past four candle variants, then reads fiscal years 2025 and 2024.
+Each report has its own twelve flow readings, complete headline and note.
+[Issue 2858](https://github.com/ewe-studios/ewe_platform/issues/2858) changes the shared finding weight from 500 to 600.
+Both desktop modes detected the old weight. Check actual lettering separately from resolved style.
+
+[Issue 2859](https://github.com/ewe-studios/ewe_platform/issues/2859) restores the Net Cash Flow period, yearly finding and note.
+The gallery uses the same calculated total for the headline and accessible reading.
+
+All sixteen focused Chart checks passed on macOS in the local and signed desktop modes.
+They cover both appearances, the candle transition, the annual pair, two monthly pointers and three Replay positions.
+Strict Clippy and formatting passed. The style checks measured the resolved weight and color.
+Compare rendered lettering separately.
+
+## Annual diagram captions on 21 December 2026
+
+Issue #2860 adds captions to cards 37 and 38. Both desktop modes previously showed zero of 37 required lines for 2025.
+The annual layout uses five centered columns and square roots for the flow weights.
+The desktop measures the side labels and shares each node rectangle with the pointer.
+The general Sankey layout remains the default.
+
+The [annual check](stories/102-chart/checks/04-acceptance/check.md#annual-node-captions) covers 37 current lines and 26 prior lines.
+Strict Clippy passes for all three affected packages.
+Issue #2861 removes the duplicate image link from the [shared check](stories/116-sankey-chart/checks/02-visual-reference/check.md).
+Both story checks and both visual reference checks pass.
+A window comparison of the final lettering remains open under #2804.
+
+All six annual caption checks pass in local and signed server mode on macOS.
+
+## Compare signed bars at the column break • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes [B3](stories/102-chart/checks/04-acceptance/check.md#check-the-shared-zero-line).
+- Local and signed server checks pass on the Mac at measured detail widths 607 and 608 in both themes.
+- All twelve bars share a zero line. January rises 9000. June and August fall 900 and 600.
+- Both readings preserve the summary, geometry and accessible names. The base and styled examples now have separate checks.
+- [Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) tracks sign colors and the legend separately.
+
+## Original desktop Chart run on 21 December 2026
+
+All 473 checks passed on macOS at `dd0eb7e7e`.
+The [run record](stories/102-chart/checks/04-acceptance/check.md#original-desktop-run-at-dd0eb7e7e) lists the counts by scope.
+The executable predates the annual captions. Later changes have separate checks.
+
+## Chart regression checks on 21 December 2026
+
+The later run at `6ff89e05a` found a different defect in the projected Automotive ribbon.
+Issue #2863 uses the same edge positions for the nodes and ribbons.
+The [exact join check](stories/102-chart/checks/04-acceptance/check.md#check-the-annual-ribbon-joins) covers each account pair in both years.
+
+### Chart row order on 21 December 2026
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes
+[scrolling through the chart rows](stories/102-chart/checks/04-acceptance/check.md#scroll-from-visitors-to-the-statements).
+Five new examples per desktop mode check Visitors, Traffic Sources and four measured panel widths.
+The static gallery mapping covers 86 examples. Ten examples have partial checks.
+
+Both desktop modes rejected the stationary viewport and transparent rule in the isolated copy.
+All ten scrolling checks passed on macOS after restoration.
+The two existing card height checks and both B3 checks also passed with the annual captions.
+Formatting and strict Clippy passed. The original full run remains a separate record.
+
+## Annual ribbon verification on 21 December 2026
+
+The [annual regression checks](stories/102-chart/checks/04-acceptance/check.md#annual-caption-regression-results) used two desktop builds.
+With the Chart sources from `6ff89e05a`, 36 of 38 checks passed.
+The Automotive ribbon missed the exact source edge in both delivery modes.
+With the two corrected Rust files from `bd306edb3`, all 38 checks passed.
+Both runs included the same 16 statement checks. The original 473 checks at `dd0eb7e7e` remain a separate result.
+
+## Compare the Net Cash Flow colors • 21 December 2026
+
+- [Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) covers the [sign color check](stories/102-chart/checks/04-acceptance/check.md#compare-the-monthly-sign-colors).
+- Both desktop modes rejected the original blue surplus, missing labels and absent legend.
+- Both themes now show Surplus before Deficit. The visible amounts, bars and three pointer readings share the correct colors.
+- The public axis check rejects invalid ranges. Existing callers keep their original scale and palette.
+- The checks use simulated desktop input on the Mac. They do not measure font rasterization in a live window.
+
+### Story 102 • Compare the bar scales and move the highlight (#2804, #2864, #2865)
+
+The original local and signed desktops failed all three new examples.
+The monthly plots used all available space. The Downloads guide left the other columns at full opacity.
+Monthly Revenue now uses 100000 as its upper limit. Signups uses 800.
+Optional desktop styles reserve the label space and round the painted corners.
+Only Downloads dims the other eleven bars as the pointer moves.
+
+Check [rows 737, 860 and 1165](stories/102-chart/checks/04-acceptance/coverage.tsv).
+Both modes pass all three examples, including the six-point upper corners on Revenue and eight-point corners on Signups.
+Replay, reduced motion and the existing Downloads checks also pass in both modes.
+The regression checks cover cash flow at two widths, solid monthly orders and shaded sessions.
+Strict Clippy passes for the shared controls, desktop renderer and Explorer acceptance tests.
+
+## Read all eight device stacks on 21 December 2026
+
+The [device checks](stories/102-chart/checks/04-acceptance/check.md#visitors-by-device) cover each day from April 1 through April 8.
+Issue #2804 adds two examples in each desktop mode.
+The examples check all 32 values, the segment colors and heights, and the eight pointer readings.
+April 8 shows Desktop 409, Mobile 205, Tablet 123, Watch 51 and total 788.
+The first run on `7303d229c` passed 22 checks after the input was restored.
+Clippy found a field order problem. The driver now follows the declared order.
+The separate run with the device changes on `cc35bea76` passed 11 local and 11 signed server checks on macOS.
+Strict Clippy and formatting passed on this source.
+The combined comparison with the regional and rounded charts remains separate.
+
+## Move between two plots in Chart • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes the [pointer check](stories/102-chart/checks/04-acceptance/check.md#move-from-may-16-to-organic-search).
+- Both desktop modes detected the retained May 16 box when the exit handler was inactive.
+- With normal exit handling, Organic Search grows, the four other sectors fade and only the new amount remains.
+- All 16 simulated desktop checks pass on macOS. These include pointer, scrolling and keyboard checks. Strict Clippy passes.
+- The check uses painted marks and guide text. It does not compare live window screenshots.
+
+## Compare three bar cards on 21 December 2026
+
+Issue #2804 adds the [three-card comparison](stories/102-chart/features/03-story.md#L744) on `f51cb2aa5`.
+Both desktop modes checked the regional legend, note alignment, eight device stacks and 48 Signups corners during one visit.
+The 32 focused checks passed on macOS. Strict Clippy and formatting passed.
+
+### Story 102 • Read the introduction and two-column captions
+
+Both desktop modes exposed the old Chart description, two incomplete trends and the wrong Signups punctuation.
+The negative fixture also removed the rule before Radar. Both modes found the missing rule.
+Restore all six rules for the final check.
+Issue #2866 replaces the detail hint with the translated Chart introduction. The editable preview keeps its own hint.
+Issue #2867 restores “this month” in Monthly Revenue and Signups. It also restores the semicolon in the Signups note.
+
+[Rows 843 and 875](stories/102-chart/checks/04-acceptance/coverage.tsv) now check the English introduction and 38 caption pairs.
+The measured panel is 608 points wide. Visitors and the last Orders card each fill a 576-point row.
+The local and signed desktop checks pass. The separate preview still updates Tuesday and returns to seven visits.
+The checks read mounted text and layout bounds. Narrow text clipping remains a separate check.
+All eight desktop checks and strict Clippy pass on the Mac.
+
+## Check Replay across chart families • 21 December 2026
+
+- [Issue 2868](https://github.com/ewe-studios/ewe_platform/issues/2868) tracks the moving radar grid.
+- [Issue 2869](https://github.com/ewe-studios/ewe_platform/issues/2869) tracks the early label display.
+- Both modes reproduce all four failures in the [Replay checks](stories/102-chart/checks/04-acceptance/replay.md#compare-the-chart-families).
+- The candidate keeps the grid fixed. It shares the start time between each named drawing and its labels.
+- Both modes pass 16 Replay checks each. The corrected leader color and opacity checks pass in both modes.
+- Strict lint, formatting, scenario structure, story coverage and reference checks pass. Compare the live rendering separately.
+
+### Chart resize (#2804 and #2875)
+
+The Explorer keeps each card 400 points high. Text wraps within the card.
+Daily date labels keep the 11-point font and use two 12-point lines when needed.
+The desktop checks read the same page at four sizes in both delivery modes.
+The missing April 8 test failed in both modes before restoration.
+The corrected checks pass in both modes. Strict Clippy and formatting pass.
+
+### Chart step order and saved results (#2878)
+
+- Chart setup now records the gallery search. Named actions and outcomes show each subsequent change.
+- All 89 gallery scenario functions and five shared geometry functions pass the step order and helper checks.
+- The headless executable registers 274 Chart cases per mode. The focused run passes 23 in each mode and five shared cases.
+- Strict Clippy, formatting, story coverage and the 18 visual reference checks pass.
+- The separate narrow annual caption review remains outside this run.
+
+### Annual layout and Replay (#2875 and #2879)
+
+The original narrow annual checks failed in both modes. The first column center moved from 150 to 138.64 points.
+Annual cards now use flexible vertical margins to fit long text around a fixed 264-point drawing.
+Replay keeps the drawing styles and adds the animation to the same class attribute.
+On the Mac, all 20 focused desktop checks pass with the seven Chart test changes from #2878.
+The two delivery modes check each narrow diagram before and after Replay.
+Strict Clippy and formatting pass.
+
+### Chart reference review for six cards
+
+Story 102 now requires the original Kit drawing rules and reference images for cards 1, 27, 28, 32, 37 and 38.
+The coverage table maps all 99 examples. Five gallery scenarios still need checks for the visible differences.
+The story, gallery, reference and golden set checks pass. The implementation review continues under #2880, #2882, #2883, #2884 and #2885.
+
+## Visitors opening on 21 December 2026 (#2880)
+
+Both desktop modes now draw two independent curves across the full plot. The legend has round eight-point swatches.
+The plot shows four dashed rules and a solid baseline. The period and footer use the opening image positions.
+Each hidden daily target remains available to the guide. The pointer reveals both readings at their sample positions.
+All ten focused checks passed. These include opening, the daily series in both themes, two hover dates and Replay.
+Strict Clippy and formatting passed. The structure check covered 94 named scenarios. Both workbench checks passed.
+The native screenshot comparison runs separately.
+
+### Annual diagrams in Chart (#2883 and #2884)
+
+The desktop checks now compare both annual footer positions, all node colors and each ribbon gradient.
+The two desktop modes use the same annual fixture.
+All eight focused examples pass in each mode.
+Each mode checks both statement widths, full footers and labels during Replay.
+The 12 ribbons per year use both endpoint colors. The control tests check hover and exit.
+The separate probe still detects intersecting labels. These measurements do not establish that all internal labels fit.
+Issue #2885 remains open for internal caption collisions and abbreviated percentages at narrow widths.
+
+### Align the annual plots (#2883)
+
+The wide local and signed images show both years at least four points above the reference in each column.
+The two desktop tests reproduce the old 65-point position.
+Move five points of space from below the diagram to above it. Keep 15 points in total.
+The driver reads the plot position and the outcome compares it with the 70-point target.
+Issue #2885 still tracks the internal label collisions at narrow widths.
+
+### Bar and candle grids (#2882)
+
+The desktop now paints dashed grid lines behind solid bars, gradient bars, the custom stack and candles.
+The 17-plot example failed before the change. It passes on the Mac in local and in-process server modes.
+The driver reads the painted rows or columns. The example checks both axis directions and the zero line on Net Cash Flow.
+Both modes also pass Cash Flow at both widths and Replay for candles and bars from the left.
+Strict Clippy passes for the three libraries and the headless desktop test.
+
+### Chart monthly labels, measured markers and pointer positions (#2881, #2882, #2883)
+
+The desktop gallery now uses the shared dashed grid, monthly labels and signed movement icons.
+The two monthly column cards have fixed plots and flexible footer space.
+The two line cards have an explicit frame and separate endpoint labels.
+The Intraday Price area retains 312 displayed minutes and the unfilled remainder of the session.
+It paints one continuous fade and shows the point on hover.
+The visible line and the guide use the same endpoint centers.
+
+Both delivery modes pass the checks for Active Subscriptions and Deploys.
+The first capture exposed the wrapped December label and displaced endpoint markers.
+The driver now measures the point centers and the guide. The steps check the saved result.
+Repeat the native comparison on the integrated tree after the dependent area projection and annual spacing corrections.
+
+### Chart area projection and time labels (#2880)
+
+The Visitors and Intraday Price plots now reserve ten points above the highest sample.
+The time labels start three points after the bottom rule.
+Revenue vs Last Year now spans the plot width. Its two fills fade continuously to the baseline.
+The 2024 curve draws first. The legend keeps 2025 first.
+The three earlier projection checks failed in both modes.
+The first combined build passed all twelve checks for areas, Replay, and the bar and candle grids.
+The native image comparison remains separate from the desktop checks.
+
+### Verify the combined chart projection (#2880)
+
+The final run passed twelve desktop checks and one geometry check.
+The geometry check exercises both delivery modes. No checks were skipped.
+Strict lint and formatting passed. The story coverage and visual reference checks passed for Chart only.
+The native comparison of the opening, monthly lines and intraday area used source tree `8ca22bea9`.
+The light Visitors peak differs by one point. The dark card background and right edge still differ.
+Both sources specify the same Visitors blues. Compare captures after display profile conversion.
+
+## Desktop catalog search, issue 2505
+
+[The desktop navigation check](checks/desktop-navigation/check.md) holds the first reply while the user finishes typing.
+Before the fix, the catalog accepted only `c` in all six rapid entry examples.
+The host now sends the latest draft after a successful reply to the same search field.
+Both desktop modes pass rapid typing, Tab, clear, the Calendar filter and return from Button on the Mac.
+Strict Clippy passes for the desktop libraries and the simulated desktop tests.
+
+### Compare annual account names and figures (#2885)
+
+All eight initial checks detect collisions across both delivery modes.
+The layout now compares neighboring figures before painting the account names.
+Check each name and amount on hover after Replay.
+The owner approves sizes from 8 through 10 points for overflowing numbers on 21 December.
+The first and last columns retain the six-point gap and 12-point line spacing.
+Check the active font before reducing a numeric line. Preserve every signed change.
+
+#### Annual figure checks on 21 December (#2885)
+
+The Mac passes 18 annual checks on the candidate based on `f15451c01`.
+Both delivery modes preserve the complete amounts, change signs and percentage precision.
+Both use the measured space after the arrow only when the 8-point figure exceeds its column.
+Strict lint and format checks pass.
+Both resize checks found a two-point overrun on the Active Subscriptions note.
+Both checks pass after the monthly note correction.
+
+### Match the shared dark Chart surface (#2892)
+
+The dark Kit card measures `#0A0A0A`. Both desktop paths previously painted `#171717`.
+The dark value now belongs to the shared Chart card class.
+The light value remains `#FFFFFF`. The plot palette stays unchanged.
+
+### Chart monthly lines and areas (#2804, #2882, #2883)
+
+The four remaining monthly examples have baseline captures in rows 14 and 16.
+The desktop checks now measure the final guide, plot span, path heights, strokes, grid and note gap.
+All eight negative checks detected the guide offset.
+The corrected desktop runs passed 24 checks. These checks include both Replay paths and the two theme checks.
+The follow-up build passed 12 checks across both delivery modes, including the two platform text resize checks.
+The shared note style keeps the text at 14 points with 18 points between lines.
+Both lines fit at 246 points of available width. The seven monthly plots keep their 240-point height.
+
+### Check the corrected time plots after resize (#2880)
+
+Both delivery modes reported a 234-point Visitors plot where the resize check expected 240.
+The check now uses the area frame on Visitors and Intraday Price.
+It measures the plot top, plot height, footer and note at each target width.
+
+The shared dark surface checks passed for Visitors and Intraday Price in local and signed delivery.
+The Visitors case reads the painted card in both themes. The Intraday Price case checks the opening theme.
+
+After the spacing correction, both resize checks passed on tree `4a3410d2c`.
+The two time plots retain their 234-point height and footer positions at all four widths.
+The combined build passed strict lint.
+
+### Story 102 — Chart desktop comparison (#2804)
+
+The macOS build uses tree `54c529f80`. The review covers rows 1, 6, 7, 14–17 and 20.
+Local and signed sessions each produced 32 captures across two widths and both themes.
+Thirty of 32 card comparisons matched pixel for pixel between modes.
+Both light row 6 comparisons differed by one channel unit at seven pixels each.
+The monthly notes and Intraday Price note fit. The two dark time charts use `#0A0A0A`.
+
+The baseline captures show these differences against the reference or at the 608-point pane width.
+
+- [#2896](https://github.com/ewe-studios/ewe_platform/issues/2896) — Monthly Recurring Revenue runs 7–8 points too low in the wide card.
+- [#2875](https://github.com/ewe-studios/ewe_platform/issues/2875) — Row 6 splits Mar, May, Aug and Dec. Row 14 splits May.
+  In rows 14–17, Jan touches Feb and Nov touches Dec on the twelve-label axes.
+- [#2883](https://github.com/ewe-studios/ewe_platform/issues/2883) — The comparison arrow extends beyond the right border. The regional legend overlaps the plot.
+
+### Story 102 — Annual captions at 608 points (#2885)
+
+The 608-point capture on `54c529f80` meets the [annual plan](stories/102-chart/plans/03-story.md).
+The plan allows an ellipsis on crowded account names. The [examples](stories/102-chart/features/03-story.md) require complete figures.
+Both statements show all 13 amounts. The 2025 statement also shows all 11 signed changes.
+The [18 annual checks](stories/102-chart/checks/04-acceptance/check.md) pass across local and signed delivery.
+After Replay, hovering over each node shows its full account name and amount for both years.
+
+### Story 102 — Monthly values, dates and legend clearance (#2896, #2875, #2883)
+
+The [monthly series](stories/102-chart/features/03-story.md#L779) start with 39,206 for Monthly Recurring Revenue.
+Both desktop modes reported a January height of 0.6267614 of the plot before the scale correction.
+The check compares all twelve readings with the original values and their projected positions.
+
+The [narrow page](stories/102-chart/features/03-story.md#L851) keeps dates on one line.
+The [regional bars](stories/102-chart/features/03-story.md#L744) keep all five keys above the plot.
+The [annual comparison](stories/102-chart/features/03-story.md#L1162) retains the 37.2% finding and its 16-point arrow.
+The [plan](stories/102-chart/plans/03-story.md) links the reference images.
+In the original 280-point card, the arrow reached column 283. The last column inside the card is 279.
+
+On tree `2c6efe9b9a20`, `monthly_recurring`, `monthly_year_change` and `solid_regional_bars` passed in both delivery modes.
+Both `narrow_the_gallery` checks passed at pane widths of 1200, 886, 608 and 607 points.
+The paired cards at 608 points become a single column at 607 points.
+Both `separate_months` checks passed at 608, 609, 607 and 886 points.
+
+### Explorer desktop viewport selection ([#2898](https://github.com/ewe-studios/ewe_platform/issues/2898))
+
+The first strict Clippy run rejected the 104-line desktop detail function.
+The renderer now uses `desktop_viewport_class` for the same seven focus targets.
+The next check found an unnecessary value argument in the width check. The page size now implements `Copy`.
+Strict Clippy then passed for the desktop libraries and the headless Explorer tests.
+
+### Story 102 — Repeat the checks after the viewport change
+
+Tree `7c656e5cd9fa` includes the viewport change and the comparison inset checks.
+All five previous cases and `revenue_scale` passed in local and signed delivery. All twelve checks ran.
+The arrow keeps a six-point gap. The left inset measures 17 points where both full side insets fit.
+Strict Clippy passed again. Cargo reported the unused workspace dependency `foundation_deployment_aws`.
+
+### Story 102 — Align the regional legend (#2883)
+
+The [regional example](stories/102-chart/features/03-story.md#L744) needs the same key order after [resize](stories/102-chart/features/03-story.md#L851).
+At the reference width, both earlier desktop checks reported four keys above one.
+The first swatch started one point after the heading. The bottom key still cleared the plot by 21.5 points.
+The [plan](stories/102-chart/plans/03-story.md) gives the source spacing and the expected rows.
+
+Tree `dbae9ce52` passed `narrow_the_gallery` and `solid_regional_bars` in local and signed delivery.
+At both widths the first row has three keys. The second row has two keys.
+The reference gap is within three points of 40. At 608 points, the first row clears the period.
+All names and swatches clear the plot. The reference plot keeps its 210-point height.
+
+### Chart point highlights and midpoint selection (#2897, #2900)
+
+The Mac runs six [pointer checks](stories/102-chart/checks/04-acceptance/check.md#check-the-moving-chart-points) in each desktop mode.
+All 12 pass. The strict lint check passes.
+Both modes previously showed an immediate six-point radar dot and selected June at the midpoint.
+The marker checks cover 13 point charts in both themes. All 38 cards restore the first reading after dismissal.
+The other 25 cards use shapes. Track sector motion in #2901 and category bands in #2902.
+Issue #2904 tracks tooltips that hide moving markers. These checks do not establish tooltip clearance.
+
+### Chart radar tooltip clearance (#2904)
+
+On the Mac, both [radar clearance checks](stories/102-chart/checks/04-acceptance/check.md#check-radar-tooltip-clearance) pass after the placement change.
+The local and signed views each took 94.33 seconds. Strict lint passes.
+These checks cover settled readings on four radar cards in both themes.
+
+### Story 102 and story 114 — Verify visible point markers
+
+All eight motion checks pass again after the tooltip correction. Each desktop mode covers 13 point charts in both themes.
+The [local captures](stories/102-chart/features/03-story.md#compare-the-desktop-point-markers) show the four radar cards in both themes.
+The signed light capture covers Product Score and Alpha vs Beta. Screen lock interrupts the remaining signed captures.
+Both automated clearance checks cover all four cards in both modes and themes.
+Issue #2907 tracks a tooltip that can hide an axis label in Review Grades.
+
+### Complete the signed radar review
+
+The repeat run on the Mac covers all four radar cards in both themes.
+The signed view selects the correct point 16 times and clears all eight selections on exit.
+Compare `radar-signed-light.png` and `radar-signed-dark.png` in the [desktop captures](stories/102-chart/checks/04-acceptance/native/narrow-review/).
+The Performance tooltip still covers part of Reliability in Review Grades. Issue #2907 tracks this overlap.
+
+### Stories 102 and 114 — Keep Review Grades visible (#2907)
+
+The [clearance check](stories/102-chart/checks/04-acceptance/check.md#check-review-grades-names-and-badges-2907) now covers all six spokes and both themes.
+Both desktop modes failed before the change. The new placement clears every name, badge and score ring.
+The Mac runs pass at 886 and 608 points. Strict lint passes.
+
+### Story 115 — Mark the trading session
+
+The four candle cards now show a [vertical band](stories/115-candlestick-chart/checks/03-acceptance/check.md) over the selected session.
+Both desktop modes previously showed a one-point line. All 16 candle checks and both Intraday Price checks now pass on the Mac.
+These runs use the default theme. Strict lint passes. Issue #2909 tracks body width separately.
+
+### Follow the selected shape on the Chart page
+
+The [desktop check](stories/102-chart/checks/04-acceptance/check.md#follow-bars-and-sectors) covers stories 102, 111 and 113.
+A band follows a row or column. The selected sector moves out by six points.
+The signed Mac review records 54 selections and 26 exits in two themes across 13 examples.

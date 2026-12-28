@@ -35,8 +35,12 @@ mod button;
 mod calendar;
 mod carousel;
 mod combobox;
+mod diff_table_tree;
 mod editors;
 mod live;
+mod toolbar_and_menus;
+mod wave_d1_collections;
+mod wave_d2_language_visuals;
 
 struct Panel {
     server: SessionServer,
@@ -627,26 +631,31 @@ async fn android_core_hello_enables_direction_in_server_action_frames() {
                 .dispatch(&connection, "server:component_catalog", None)
                 .await
         ));
-        if !has_metadata {
-            assert_eq!(
-                named(&view, "gallery-checkbox-client-notice")["text"],
-                "Update this client to try Checkbox."
-            );
-        }
         assert_eq!(
             named(&view, "Menu")["actions"]["TAP"],
             "server:select_explorer_panel"
         );
-        assert_eq!(
-            named(&view, "gallery-client-notice-Combobox")["text"],
-            "Update this client to try this component."
-        );
         let state: serde_json::Value = serde_json::from_str(&view.snapshot_json()).unwrap();
-        assert!(state["nodes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|node| node["props"]["ID"] != "Combobox"));
+        let nodes = state["nodes"].as_array().unwrap();
+        if has_metadata {
+            assert_eq!(
+                named(&view, "Combobox")["actions"]["TAP"],
+                "server:select_explorer_panel"
+            );
+            assert!(nodes
+                .iter()
+                .all(|node| node["props"]["ID"] != "gallery-client-notice-Combobox"));
+        } else {
+            assert_eq!(
+                named(&view, "gallery-checkbox-client-notice")["text"],
+                "Update this client to try Checkbox."
+            );
+            assert_eq!(
+                named(&view, "gallery-client-notice-Combobox")["text"],
+                "Update this client to try this component."
+            );
+            assert!(nodes.iter().all(|node| node["props"]["ID"] != "Combobox"));
+        }
         let detail = named_action_at(&server, &connection, &view, "Menu").await;
         assert!(view.receive(&detail));
         assert_eq!(named(&view, "panel-title")["text"], "Menu");
@@ -820,7 +829,10 @@ async fn server_registers_the_same_component_cards_and_opens_a_forms_panel() {
         .map(String::as_str)
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(actual.len(), keys.len());
-    let expected = component_explorer::REFERENCE_PANELS.into_iter().collect();
+    let expected = component_explorer::REFERENCE_PANELS
+        .into_iter()
+        .filter(|key| *key != "Welcome")
+        .collect();
     assert_eq!(actual, expected);
 
     let reply = named_action(&server, &view, "InputGroup").await;
@@ -863,6 +875,18 @@ async fn signed_info_icon_restores_after_loading() {
     );
     for (step, loading) in [false, true, false].into_iter().enumerate() {
         if step > 0 {
+            let menu = named(&view, "button-options");
+            let menu_action = menu["actions"]["TAP"]
+                .as_str()
+                .expect("Options menu accepts a tap");
+            let mut menu_event = signed_field_input(&frame, &view, "button-options");
+            menu_event.event_name = "tap".into();
+            menu_event.value = menu["props"]["VALUE"].as_str().unwrap().into();
+            frame = server
+                .dispatch_request(&connection, signed_action(menu_action, menu_event))
+                .await;
+            assert!(view.receive(&frame));
+
             let option = named(&view, "button-option-loading");
             let action = option["actions"]["TAP"]
                 .as_str()
@@ -893,3 +917,11 @@ async fn signed_info_icon_restores_after_loading() {
         assert_eq!(count("icon-button-secondary-busy"), usize::from(loading));
     }
 }
+
+mod checkbox;
+mod wave_a1_messages_overlays;
+mod wave_a2_feedback;
+mod wave_b1_forms;
+mod wave_b2_forms;
+mod wave_c1_navigation;
+mod wave_c2_navigation;

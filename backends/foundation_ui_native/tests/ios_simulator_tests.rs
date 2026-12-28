@@ -205,3 +205,231 @@ async fn simulator_finish_exports_only_requested_captures_after_success() {
         }
     }
 }
+
+struct AttachmentExportProcess {
+    attachments: Vec<(&'static str, &'static str, Vec<u8>)>,
+    filters: Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl TaskProcess for AttachmentExportProcess {
+    fn run(
+        &self,
+        command: ProcessCommand,
+        _output: Arc<dyn TaskOutput>,
+        _cancellation: Cancellation,
+    ) -> BoxFuture<'_, TaskResult> {
+        let attachments = self.attachments.clone();
+        let filters = Arc::clone(&self.filters);
+        Box::pin(async move {
+            let output_dir = command
+                .args
+                .windows(2)
+                .find_map(|pair| {
+                    (pair[0] == "--output-path").then(|| std::path::PathBuf::from(&pair[1]))
+                })
+                .ok_or_else(|| TaskError::operation("Missing --output-path argument"))?;
+            let filter = command
+                .args
+                .windows(2)
+                .find_map(|pair| {
+                    (pair[0] == "--filter").then(|| pair[1].to_string_lossy().into_owned())
+                })
+                .ok_or_else(|| TaskError::operation("Missing --filter argument"))?;
+            filters.lock().unwrap().push(filter.clone());
+            std::fs::write(output_dir.join("manifest.json"), b"{}")
+                .map_err(TaskError::operation)?;
+            for (expected_filter, file_name, bytes) in attachments {
+                if filter == expected_filter {
+                    std::fs::write(output_dir.join(file_name), bytes)
+                        .map_err(TaskError::operation)?;
+                }
+            }
+            Ok(())
+        })
+    }
+}
+
+fn minimal_png_bytes(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let image = image::RgbaImage::new(width, height);
+    image
+        .write_to(
+            &mut std::io::Cursor::new(&mut bytes),
+            image::ImageFormat::Png,
+        )
+        .expect("Encode test PNG capture");
+    bytes
+}
+
+#[foundation_core::valtron::valtron_test]
+async fn simulator_export_named_attachments_retains_json_reports_and_images() {
+    let scratch = tempfile::tempdir_in(".").unwrap();
+    let staging = scratch.path().join("staging");
+    let output = scratch.path().join("output");
+    let bundle = scratch.path().join("Render.xcresult");
+
+    let initial_report = br#"{"elements":{"local-hello":{"bounds":{"height":24.0,"width":80.0,"x":16.0,"y":80.0},"text":"hello"},"shared-hello":{"bounds":{"height":24.0,"width":220.0,"x":16.0,"y":120.0},"text":"hello from the server"}},"window":"FrameHost:0"}"#.to_vec();
+    let updated_report = br#"{"elements":{"local-hello":{"bounds":{"height":24.0,"width":80.0,"x":16.0,"y":80.0},"text":"hello"},"shared-hello":{"bounds":{"height":24.0,"width":240.0,"x":16.0,"y":120.0},"text":"hello from the live stream"}},"window":"FrameHost:0"}"#.to_vec();
+    let png = minimal_png_bytes(4, 6);
+
+    let filters = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let host = Ctx::host();
+    foundation_core::env::install(&host, foundation_core::env::system).unwrap();
+    host.store(NativeBuildEnv::from_workspace());
+    host.store(TaskEnv {
+        process: Arc::new(AttachmentExportProcess {
+            attachments: vec![
+                (
+                    "EweServerInitialScreen_*.png",
+                    "EweServerInitialScreen_1_ABC.png",
+                    png.clone(),
+                ),
+                (
+                    "EweInspectionEweServerInitial*",
+                    "EweInspectionEweServerInitial_1_DEF.json",
+                    initial_report.clone(),
+                ),
+                (
+                    "EweServerUpdatedScreen_*.png",
+                    "EweServerUpdatedScreen_1_GHI.png",
+                    png.clone(),
+                ),
+                (
+                    "EweInspectionEweServerUpdated*",
+                    "EweInspectionEweServerUpdated_1_JKL.json",
+                    updated_report.clone(),
+                ),
+            ],
+            filters: Arc::clone(&filters),
+        }),
+        output: TaskEnv::native(&host).output,
+        cancellation: Cancellation::new(),
+    });
+
+    let simulator = Simulator::new(TaskContext::new(host), "platform=iOS Simulator,id=test");
+    let retained = simulator
+        .export_named_attachments(
+            &staging,
+            &bundle,
+            &output,
+            &[
+                ("server-ios-initial.png", "EweServerInitialScreen_*.png"),
+                ("server-ios-initial.json", "EweInspectionEweServerInitial*"),
+                ("server-ios-updated.png", "EweServerUpdatedScreen_*.png"),
+                ("server-ios-updated.json", "EweInspectionEweServerUpdated*"),
+            ],
+        )
+        .await
+        .expect("Export all selected-window screenshots and reports");
+
+    assert_eq!(retained.len(), 4);
+    assert_eq!(
+        *filters.lock().unwrap(),
+        vec![
+            "EweServerInitialScreen_*.png",
+            "EweInspectionEweServerInitial*",
+            "EweServerUpdatedScreen_*.png",
+            "EweInspectionEweServerUpdated*",
+        ]
+    );
+    assert_eq!(
+        std::fs::read(output.join("server-ios-initial.png")).unwrap(),
+        png
+    );
+    assert_eq!(
+        std::fs::read(output.join("server-ios-initial.json")).unwrap(),
+        initial_report
+    );
+    assert_eq!(
+        std::fs::read(output.join("server-ios-updated.png")).unwrap(),
+        png
+    );
+    assert_eq!(
+        std::fs::read(output.join("server-ios-updated.json")).unwrap(),
+        updated_report
+    );
+
+    #[cfg(feature = "window-inspection-tests")]
+    {
+        use foundation_inspect::window::{CaptureScope, CoordinateSpace, Fact, WindowSource};
+        use foundation_mobile::inspection::Device;
+
+        let read_phase = |phase: &str| {
+            let report = std::fs::File::open(output.join(format!("{phase}.json"))).unwrap();
+            let mut capture = std::fs::File::open(output.join(format!("{phase}.png"))).unwrap();
+            Device::Ios
+                .read_window(
+                    "hello",
+                    &["shared-hello"],
+                    std::io::BufReader::new(report),
+                    Some(&mut capture),
+                )
+                .unwrap()
+        };
+        let before = read_phase("server-ios-initial");
+        let after = read_phase("server-ios-updated");
+        assert_eq!(before.window, "FrameHost:0");
+        assert_eq!(before.window, after.window);
+        assert_eq!(before.source, WindowSource::Ios);
+        assert_eq!(before.coordinates, CoordinateSpace::ScreenPoints);
+        assert_eq!(
+            before.elements["shared-hello"].text,
+            Fact::Measured("hello from the server".into())
+        );
+        assert_eq!(
+            after.elements["shared-hello"].text,
+            Fact::Measured("hello from the live stream".into())
+        );
+        let Fact::Measured(capture) = before.capture else {
+            panic!("Expected measured capture metadata");
+        };
+        assert_eq!(capture.scope, CaptureScope::SelectedWindow);
+        assert_eq!((capture.width, capture.height), (4, 6));
+    }
+}
+
+#[foundation_core::valtron::valtron_test]
+async fn simulator_export_named_attachments_fails_when_required_report_is_missing() {
+    let scratch = tempfile::tempdir_in(".").unwrap();
+    let staging = scratch.path().join("staging");
+    let output = scratch.path().join("output");
+    let bundle = scratch.path().join("Render.xcresult");
+
+    let filters = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let host = Ctx::host();
+    foundation_core::env::install(&host, foundation_core::env::system).unwrap();
+    host.store(NativeBuildEnv::from_workspace());
+    host.store(TaskEnv {
+        process: Arc::new(AttachmentExportProcess {
+            attachments: vec![(
+                "EweServerInitialScreen_*.png",
+                "EweServerInitialScreen_1_ABC.png",
+                minimal_png_bytes(4, 6),
+            )],
+            filters: Arc::clone(&filters),
+        }),
+        output: TaskEnv::native(&host).output,
+        cancellation: Cancellation::new(),
+    });
+
+    let simulator = Simulator::new(TaskContext::new(host), "platform=iOS Simulator,id=test");
+    let error = simulator
+        .export_named_attachments(
+            &staging,
+            &bundle,
+            &output,
+            &[
+                ("server-ios-initial.png", "EweServerInitialScreen_*.png"),
+                ("server-ios-initial.json", "EweInspectionEweServerInitial*"),
+            ],
+        )
+        .await
+        .expect_err("Fail when a required inspection report attachment is absent");
+
+    let message = error.to_string();
+    assert!(
+        message.contains("EweInspectionEweServerInitial*"),
+        "unexpected error: {message}"
+    );
+    assert!(!output.join("server-ios-initial.json").exists());
+}

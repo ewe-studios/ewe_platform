@@ -21,7 +21,7 @@ impl Desktop {
         let mut catalog = crate::simulated_owned_outcomes::FrameCatalog::setup(server).await;
         catalog.tap("Attachment").await;
         let (view, core) = catalog.into_view();
-        let mut app = HeadlessDesktop::open_with_launch(
+        let mut app = HeadlessDesktop::open_with_launch_and_platform_text(
             view,
             Some(core),
             size(px(1141.), px(height)),
@@ -112,10 +112,10 @@ impl Gallery for Desktop {
             .expect("Measure animated title")
             .scale(scale);
         self.0
-            .painted_quads()
+            .painted_monochrome_sprites()
             .into_iter()
-            .filter(|q| b.contains(&q.bounds.center()))
-            .map(|q| format!("{:?} {:?}", q.bounds, q.background))
+            .filter(|s| b.contains(&s.bounds.center()))
+            .map(|s| format!("{:?} {:?} {:?}", s.bounds, s.content_mask.bounds, s.color))
             .collect()
     }
 }

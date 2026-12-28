@@ -6,11 +6,13 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import csv
+from io import StringIO
 from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 from unittest.mock import patch
 
+import assets
 from assets import has_symlink, jpeg_size, sha256, validate
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -234,6 +236,35 @@ def count_detail_images(document, content):
     )
 
 
+def desktop_evidence(story, document, target):
+    """Only a gallery comparison or desktop report can cite its own local capture."""
+    folder = story / "checks/04-acceptance/desktop"
+    if document != story / "features/03-story.md" and folder not in document.parents:
+        return False
+    if target is None or folder not in target.parents or target.suffix not in {".png", ".jpg"}:
+        return False
+    try:
+        return target.is_file() and min(assets.capture_size(target)) > 0
+    except (OSError, ValueError):
+        return False
+
+
+def verify_dialog_comparisons(document, content, errors):
+    """Match each Kit prompt and its desktop result to the trigger above them."""
+    pairs = re.findall(
+        r"^### ([^\n]+)\n\n!\[\1 in Kit\]\(([^)]+)\)\n\n!\[Foundation on macOS\]\(([^)]+)\)$",
+        content, re.M,
+    )
+    if Counter(title for title, _, _ in pairs) != Counter(assets.DIALOG_PROMPTS.keys()):
+        errors.append("Alert Dialog needs one comparison for each Kit trigger.")
+    for title, reference, evidence in pairs:
+        expected = assets.DIALOG_PROMPTS.get(title)
+        if not expected or image_target(document, reference, True) != ROOT / assets.DIALOGS / expected:
+            errors.append(f"{title}: incorrect Kit prompt.")
+        if not desktop_evidence(document.parents[1], document, image_target(document, evidence, True)):
+            errors.append(f"{title}: missing desktop observation.")
+
+
 def verify_gallery_feature(story, expected, secondary, errors):
     """Match each section image to its heading, theme and full-size link."""
     document = story / "features/03-story.md"
@@ -250,9 +281,17 @@ def verify_gallery_feature(story, expected, secondary, errors):
         errors.append(f"{story.name}: expected one marked gallery scenario block.")
     else:
         verify_visuals(story, content, scenario_blocks[0], expected, secondary, errors)
+    if story.name == assets.DIALOG_STORY:
+        verify_dialog_comparisons(document, content, errors)
+    sections = re.findall(r"^## Kit sections and images[ \t]*$(.*?)(?=^## |\Z)", content, re.M | re.S)
+    for section in sections:
+        for link, target in image_links(document, section):
+            if desktop_evidence(story, document, target):
+                errors.append(f"{story.name}: desktop evidence in Kit section: {link}.")
     secondary_embeds = sum(
         1 for mark, link in LINK.findall(content)
-        if mark and image_target(document, link, True) in secondary
+        if mark and ((target := image_target(document, link, True)) in secondary
+                     or desktop_evidence(story, document, target))
     )
     details = count_detail_images(document, content)
     required_details = int(story.name in DETAIL_IMAGES)
@@ -275,7 +314,9 @@ def verify_gallery_feature(story, expected, secondary, errors):
             errors.append(f"{story.name}: wrong appearance for {path}.")
         found[target] += 1
     wanted = Counter(DESIGN / path for path in expected)
-    if found != wanted or content.count("![") != sum(found.values()) + secondary_embeds + required_details:
+    if content.count("![") != sum(found.values()) + secondary_embeds + required_details:
+        errors.append(f"{story.name}: unexpected or malformed gallery image.")
+    if found != wanted:
         missing = sorted(path.name for path in wanted - found)
         extra = sorted(path.name for path in found - wanted)
         errors.append(f"{story.name}: check section images. Missing {missing}. Extra {extra}.")
@@ -288,7 +329,7 @@ def secondary_problems(story, documents, known_images, secondary):
         for link, target in image_links(document, content):
             if target in secondary:
                 linked.add(target)
-            elif target not in known_images:
+            elif target not in known_images and not desktop_evidence(story, document, target):
                 problems.append(f"{document.relative_to(ROOT)}: unassigned Kit image: {link}.")
     for path in sorted(secondary - linked):
         problems.append(f"{story.name}: missing link to {path.relative_to(ROOT)}.")
@@ -395,6 +436,64 @@ def verify_story(story, captures, dedicated, secondary, errors):
     return coverage, len(listed)
 
 
+def evidence_self_test():
+    """Keep product evidence separate from the Kit inputs."""
+    story = ROOT / "stories/76-alert-dialog"
+    gallery = story / "features/03-story.md"
+    accept = story / "checks/04-acceptance"
+    native = accept / "desktop/draft-confirm.png"
+    prompt = accept / "kit/default.png"
+    link = "../checks/04-acceptance/desktop/draft-confirm.png"
+    embed = f"![Desktop]({link})"
+    assert not secondary_problems(story, [(gallery, embed)], set(), set())
+    assert not secondary_problems(story, [(accept / "desktop/results.md", "[Open](draft-confirm.png)")], set(), set())
+    for bad in ("https://example.org/draft-confirm.png", str(native), link.replace("draft", "missing"),
+                "../checks/04-acceptance/kit/unknown.png"):
+        assert secondary_problems(story, [(gallery, f"![Desktop]({bad})")], set(), set())
+    other = ROOT / "stories/75-alert"
+    foreign = link.replace("../checks", "../../76-alert-dialog/checks")
+    assert secondary_problems(other, [(other / "features/03-story.md", f"![Copy]({foreign})")], set(), set())
+    assert secondary_problems(story, [(accept / "visuals.md", "![Copy](desktop/draft-confirm.png)")], set(), set())
+    assert secondary_problems(story, [(gallery, embed)], set(), {prompt})
+    with patch.object(Path, "is_symlink", lambda path: path.name == "desktop"):
+        assert secondary_problems(story, [(gallery, embed)], set(), set())
+    with patch("assets.capture_size", side_effect=ValueError("damaged")):
+        assert secondary_problems(story, [(gallery, embed)], set(), set())
+    errors = []
+    owners = validate(ROOT, errors)
+    assert not errors and owners[prompt] == {story.name}
+    assert len(assets.read_inventory(ROOT, errors)) == 131
+    assert len(assets.read_inventory(ROOT, errors, assets.DIALOG_INVENTORY)) == 11
+    rows = read(ROOT / assets.DIALOG_INVENTORY)
+    for invalid in (rows.replace("2000", "0"), rows.replace("\t76-alert-dialog", "\t75-alert")):
+        problems = []
+        with patch.object(Path, "open", return_value=StringIO(invalid)):
+            assert not assets.read_inventory(ROOT, problems, assets.DIALOG_INVENTORY)
+        assert problems
+    secondary = {path for path, names in owners.items() if story.name in names}
+    expected = catalog(errors)[1][story.name]
+    content = read(gallery)
+    original = "../../../design/explorer-review/" + next(iter(expected))
+    assert original in content
+
+    def gallery_errors(text):
+        problems = []
+        with patch(__name__ + ".read", lambda doc: text if doc == gallery else doc.read_text(encoding="utf-8")):
+            verify_gallery_feature(story, expected, secondary, problems)
+        return problems
+
+    assert not gallery_errors(content)
+    assert gallery_errors(content.replace("kit/default.png", "desktop/draft-confirm.png"))
+    assert gallery_errors(content.replace("kit/default.png", "kit/imperative.png"))
+    assert gallery_errors(content.replace("desktop/draft-confirm.png", "kit/default.png"))
+    assert gallery_errors(content.replace(original, link))
+    assert gallery_errors(content.replace(original, "../checks/04-acceptance/kit/default.png"))
+    assert gallery_errors(content.replace("## Kit sections and images", "## Kit sections and images\n" + embed))
+    with patch("assets.sha256", lambda path: "0" * 64 if path == prompt else sha256(path)):
+        assert prompt not in validate(ROOT, errors)
+        assert any("kit/default.png: checksum" in error for error in errors)
+
+
 def self_test():
     """Change one input at a time without writing a story or an image."""
     document = ROOT / "stories/53-breadcrumb/checks/04-acceptance/visuals.md"
@@ -493,6 +592,7 @@ def self_test():
     assert not preview_problems(preview_document, absent, set(), "unavailable")
     assert preview_problems(preview_document, absent.replace("#reference-images", ""), set(), "unavailable")
     assert preview_problems(preview_document, marked_preview, set(), "unavailable")
+    evidence_self_test()
     print("Visual checks accept the controls and reject all altered records.")
 
 

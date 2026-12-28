@@ -148,3 +148,25 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+### Follow a category
+
+[Compare vertical bars](../../../design/explorer-review/reference/light/13-chart-page6.jpg) and [shaded bars](../../../design/explorer-review/reference/light/13-chart-page9.jpg).
+
+```gherkin
+Rule: The band follows the selected category
+Scenario: Move across monthly categories
+  Given I see the monthly bars
+  When I point above a bar inside the plot
+  Then a band marks its category
+  When I move across categories
+  Then the band moves to the new selection
+  And the selected bar keeps its original shading
+  And other bars retain 55 percent of their original opacity
+  When I leave the plot
+  Then the band disappears
+  And all bars return to their original appearance
+```
+
+A vertical band follows columns. A horizontal band follows rows, including rows in reverse order.
+Visitors by Device keeps one band across the stack. Its four readings and total stay together.

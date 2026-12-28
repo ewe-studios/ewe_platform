@@ -91,7 +91,7 @@ macro_rules! owned_workflow_examples {
                 _ => Activate(Panel(PanelName::Tree)), [],
                 _ => Activate(TreeOpenDocuments), [],
                 selecting_the_brief_reports_the_selected_file =>
-                    Activate(TreeBrief), [Text(TreeCurrent, "Selected: Project brief.pdf")],
+                    Activate(TreeBrief), [Text(TreeCurrent, "Selected: gpui-component/crates/component/src/tree.rs")],
                 resetting_the_tree_hides_the_brief => Activate(TreeReset), [Shown(TreeBrief, false)],
             }
             VIRTUALLIST(Frames) {
@@ -219,13 +219,6 @@ macro_rules! owned_workflow_examples {
                     Activate(BubbleDisclosure), [Text(BubbleDisclosure, "Show less"), Text(BubbleAdvice, "Update the menu focus token separately from its pointer hover state.")],
                 collapsing_the_review_keeps_the_opening_line =>
                     Activate(BubbleDisclosure), [Text(BubbleDisclosure, "Show more"), Shown(BubbleAdvice, false), Text(BubbleReview, "The accessibility review found two focus states that need more contrast.")],
-            }
-            CLIPBOARD(Frames) {
-                _ => Activate(Panel(PanelName::Clipboard)), [],
-                copying_the_brief_reports_the_copied_file_name =>
-                    Activate(ClipboardCopy), [Text(ClipboardConfirmation, "Copied: Project brief.pdf")],
-                resetting_clipboard_feedback_reports_ready_to_copy =>
-                    Activate(ClipboardReset), [Text(ClipboardConfirmation, "Ready to copy")],
             }
             DIFF(Frames) {
                 _ => Activate(Panel(PanelName::Diff)), [],

@@ -18,5 +18,10 @@ foundation_inspect = { workspace = true, optional = true }
 image = { workspace = true, features = ["png"], optional = true }
 serde_json = { workspace = true, optional = true }
 
+[[test]]
+name = "in_process_capture_spec"
+path = "tests/in_process_capture_spec/mod.rs"
+required-features = ["inspection"]
+
 [lints]
 workspace = true

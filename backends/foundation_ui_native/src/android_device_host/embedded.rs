@@ -75,13 +75,16 @@ impl Runtime {
         self.inner
             .jvm
             .attach_current_thread_for_scope(|env| {
-                checked(env, |env| {
+                let adapter = checked(env, |env| {
                     env.call_method(
                         self.inner.adapter.as_obj(),
                         jni_str!("close"),
                         jni_sig!("()V"),
                         &[],
                     )?;
+                    Ok(())
+                });
+                let loader = checked(env, |env| {
                     env.call_method(
                         self.inner.loader.as_obj(),
                         jni_str!("close"),
@@ -89,7 +92,10 @@ impl Runtime {
                         &[],
                     )?;
                     Ok(())
-                })
+                });
+                adapter?;
+                loader?;
+                Ok::<(), Error>(())
             })
             .map_err(|error| DeviceError::Connection(error.to_string()))
     }

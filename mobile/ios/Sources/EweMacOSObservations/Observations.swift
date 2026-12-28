@@ -371,8 +371,11 @@ private func sampleColor(image: CGImage, x: Int, y: Int) -> [UInt8]? {
 }
 
 // AccessKit returns Heading for a named title. Other applications can return AXHeading.
+// Menu items also act as buttons during desktop inspection.
 private func matchesAccessibilityRole(_ actual: String, expected: String) -> Bool {
-    actual == expected || (expected == kAXStaticTextRole && (actual == "Heading" || actual == "AXHeading"))
+    actual == expected
+        || (expected == kAXStaticTextRole && (actual == "Heading" || actual == "AXHeading"))
+        || (expected == kAXButtonRole && actual == kAXMenuItemRole)
 }
 
 private extension ElementRole {

@@ -332,7 +332,7 @@ fn cargo_hook_generates_both_distributions() {
         "tooling-entry.js",
         "foundation-ui-stats.js",
         "primal-test.js",
-        "inspection/browser-facts.js",
+        "foundation_inspect/js/browser-facts.js",
     ] {
         assert!(
             tracked.lines().any(|line| {

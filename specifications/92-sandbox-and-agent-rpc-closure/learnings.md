@@ -2339,3 +2339,41 @@ The squash commit combines their changes under a new revision.
 Each archive still identifies the original source commit.
 Use that revision and the public checksum to verify each download.
 Compare later release changes with the last included batch to avoid replaying the earlier changes.
+
+## Feature 17 installation checks
+
+A successful `ewe_sandbox doctor` result means that at least one driver works.
+The basic check does not verify the guest image or its matching kernel.
+[Issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) tracks these gaps.
+Windows requires a remote execution host.
+[Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) tracks the old operator name in the Windows installation error.
+Use `ewe_sandbox` in the guide. Keep preview task recovery separate from the signed 0.0.10 installation steps.
+
+## Default and explicit driver checks
+
+A basic probe checks a runtime. It cannot establish that a named guest starts.
+The default check needs the installed catalog, guest disks, preset disks and a matching kernel.
+An explicit driver can use a custom disk. Missing release assets do not disable that driver.
+Windows needs a remote host. The package check must verify the operator name and the guide link.
+
+The [hosted package checks](../../.workbenches/sandbox-external-verification/tasks/03-hosted-package-checks/task.md) require the repaired binaries.
+A manual run skips public release publication but can upload two private Docker images.
+This distinguishes package verification from physical Windows and offsite access checks.
+
+## Master audit queue
+
+The default [GitHub queue](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) permits one pending run.
+A new push replaces that run even when the active run continues.
+Use `max` on master to preserve pending audits within the queue limit.
+Use `single` for pull requests because GitHub rejects `max` with active cancellation.
+Check both the template and the evaluated event values.
+The [GitHub schema](https://github.com/actions/languageservices/blob/8e5973b4c9a14ebd526a44799823ac168dbcd291/workflow-parser/src/workflow-v1.0.json) supports the queue key before the pinned local validator does.
+
+## Root Cargo security update on 21 December 2026
+
+The [root security job](https://github.com/ewe-studios/ewe_platform/actions/runs/50902885784/job/157127604391) reports four errors after the workspace adopts Rust 1.98.
+The earlier MiniJinja loader error does not appear in this security job.
+Deno dependencies still require Hickory 0.25. The default `libsql` features select the affected parser and certificate library.
+A local database check with only the core feature misses these paths.
+Use the [workspace dependency evidence](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#root-cargo-security-update-on-21-december-2026) for Feature 15.
+The separate operator check covers a different lock file.

@@ -1,14 +1,264 @@
 # Findings
 
+## iOS Reconnect, Full-Width SearchInput, and Mobile Accordion Polish on 28 December 2026 (07:11 +01:00)
+
+- **iOS server reconnect and full-width `SearchInput`**: Handling reconnect state in `App.swift` and `ServerScreen.swift` keeps live iOS sessions attached across restarts, while `Screen.swift` and `Theme.swift` give `SearchInput` full horizontal width and clean `Accordion` padding.
+- **Android `Accordion` padding, icons, and toolbar**: Aligning `Accordion` row padding, icon bounds, and toolbar layout in `EweScreen.kt` removes cramped spacing on Android.
+
+## Mobile Button Content, Accordion, Icons, and Android Scroll Fixes on 28 December 2026 (07:01 +01:00)
+
+- **Mobile `.button-with-content`, `Accordion`, icon, and scroll fixes**: Updating `EweScreen.kt` on Android and `Screen.swift`, `Theme.swift`, and `ControlViews.swift` on iOS resolves button content wrapping, `Accordion` alignment, icon rendering, select behavior, and Android scroll handling.
+- **Panel-gating audit for future mobile full-gallery parity**: Seven panel groups still gate desktop-only gallery content and need mobile full-gallery parity follow-up: `Button`, `Checkbox`, `Collections`, `Messages`, `Overlays`, `Settings`, and Web `Collapsible`.
+
+## Web Light Mode, Attachment Gallery, and Mobile A-Z Explorer Polish on 28 December 2026 (06:44 +01:00)
+
+- **Consistent mobile A-Z catalog sorting and back navigation**: Sorting mobile catalog items alphabetically in `catalog.rs` and wiring platform-native back chrome (`< Components` on iOS, single `←` `TopAppBar` on Android) aligns mobile Explorer navigation with each operating system.
+- **Button wrapping and proportions on mobile**: Constraining button label wrapping and horizontal alignment in `ContainerViews.swift`, `Theme.swift`, and `EweScreen.kt` keeps compact mobile action bars readable without clipping.
+- **Web Light mode and `Attachment` visual parity**: Aligning Light mode Cascading Style Sheets (`CSS`) tokens in `web/theme_css.rs`, `web/shell.css`, and `web/explorer.css` alongside `panels/messages.rs` keeps `web_visual` Light and Dark captures consistent.
+
+## Linux X11 Desktop CI Pass and Remaining Catalog and Chart Fixes on 28 December 2026 (06:08 +01:00)
+
+- **Phone-width header overflow in `.gallery-tools`**: At `390px` viewport width, `.gallery-tools` overflows the Web shell header unless `web/shell.css` constrains and wraps toolbar items cleanly.
+- **Linux X11 desktop and mobile Continuous Integration (`CI`) baseline**: `Desktop tests (Linux x11)` (`132/132` `controls_spec`, `15/15` `foundation_ui_native`, `desktop_acceptance`), `ewe_mobile_ios`, and `Native UI packages / android-examples` all pass on Pull Request (`PR`) `#3041`.
+- **Chart caption floor in headless desktop tests**: Aligning the caption floor check at `chart/dsl/captions.rs:233` closes the final failure in `Desktop headless tests`.
+
+## Linux Desktop CI Fixes, Theme Path Resolution, and Chart Parity on 28 December 2026 (04:27 +01:00)
+
+- **Resolve shared theme paths via `CARGO_MANIFEST_DIR` ancestors**: Hard-coded relative paths in `component_explorer/application/build.rs` fail when builds run outside the expected working directory. Walking `CARGO_MANIFEST_DIR` ancestors keeps `native-theme.json` discovery reliable.
+- **Bind `AccessibleAction::Click` on desktop buttons**: Accessibility drivers dispatch `AccessibleAction::Click` directly to focusable buttons. Register `.on_a11y_action(AccessibleAction::Click, ...)` alongside `.on_click(...)` in `desktop/host/button.rs` for submit, addon, and tap handlers.
+- **Per-character Select search and viewport checks on Linux desktop**: Typing search strings one character at a time and skipping off-window query clicks prevents dropped input and timeouts in `select/infra/drivers/desktop.rs`.
+
+## Web, iOS, Android Explorer Parity and Linux CI Fixes on 28 December 2026 (02:30 +01:00)
+
+- **Headless Scalable Vector Graphics (`SVG`) and image caching (`4.26x` speedup)**: Caching decoded assets in `SyncImageCache` and `read_svg_bytes` under `backends/foundation_ui_native/src/desktop/host/` cuts headless desktop test runtime by `4.26x`.
+- **Linux Continuous Integration (`CI`) timeout and test parity**: Setting `timeout-minutes: 90` on `desktop-headless-linux` and `desktop-linux` prevents premature aborts. Updating `server_sessions.rs` for `MOBILE_VOCABULARY_VERSION = 17` and aligning Avatar, Badge, Attachment, Alert, Tooltip, and Select drivers restores `100%` passing suites (`109/109`, `196/196`, `74/74`).
+- **Cross-platform Component Explorer (`Explorer`) parity**: Mounting `gallery-shell` on `MountSurface::Web` and aligning iOS SwiftUI (`EweUI`) and Android Jetpack Compose (`EweHost`, `EweScreen`, `EweTheme`) keeps Explorer shell navigation and styling consistent across platforms.
+
+## Mobile Vocabulary Version 17 and Full Web Acceptance on 28 December 2026 (00:06 +01:00)
+
+- **MacOS `wasm-ld` bypasses `rust-lld` System Integrity Protection (`SIP`) failure**: Rebuilding the standalone WebAssembly (`WASM`) bundle (`web/dist/`) on macOS with `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER=/opt/homebrew/bin/wasm-ld` avoids the `@rpath/libLLVM.dylib` failure in `rust-lld`. This rebuild closes `browser::media::web_build_includes_each_shared_media_file` and brings `acceptance -- browser:: interrupt::` to `38 / 38` passing (`web_visual` `5 / 5`).
+- **Mobile vocabulary version sync (`MOBILE_VOCABULARY_VERSION = 17`)**: Raising `MOBILE_VOCABULARY_VERSION` from `15` to `17` in `backends/foundation_ui_wire/src/vocab/version.rs` aligns wire negotiation with `NodeKind` `28..36` and `PropId::SLIDER_SCALE`. `foundation_ui_wire` passes `109 / 109` tests and strict Clippy with `0` warnings.
+
+## Web, iOS, and Android Wave P0, P1, and P2 Parity on 27 December 2026 (23:53 +01:00)
+
+- **Web Cascading Style Sheets (`CSS`) generation and Explorer click parity**: Generating `CSS` from `NATIVE_THEME_JSON` at build time produces `2,857` classes (`1,401` `kit-*` classes) for Chromium visual checks. Web hosts emit `"click"` events, so `27` Component Explorer (`Explorer`) panel handlers must match both `"click"` and `"tap"`.
+- **Web distribution (`web/dist/`) linker boundary**: Rebuilding `web/dist/` on macOS fails without Linux `rust-lld`. Run `web/dist/` rebuilds on Linux to close the remaining `1` of `38` `acceptance -- browser:: interrupt::` check.
+- **iOS wire version and `SheetDraft` state**: Syncing Swift FlatBuffers to `eweWireVocabularyVersion = 18` and fixing `SheetDraft` in `ContainerViews.swift` passes `57/57` Swift Package Manager (`SwiftPM`) tests and `69/69` `iPhone 18 Pro` simulator tests. Live native-core sessions still require bumping `MOBILE_VOCABULARY_VERSION` (`15` to `18`) and rebuilding `EweCoreFFI.xcframework`.
+- **Android Material 3 sliders, borders, and native library**: Wiring `SliderState` and `RangeSliderState` removes Compose warnings. `Modifier.eweBorder` enables per-edge and dashed borders on Android 15 Android Virtual Device (`AVD`) `ewe_inspect_avd`. The `3` Vulkan native-library tests require cross-compiling `libfoundation_ui_native.so` (`arm64-v8a`).
+
+## Desktop GPUI Phase Closeout on 27 December 2026 (22:34 +01:00)
+
+- **Build-time theme compilation (`CompiledNativeTheme`)**: Compiling theme rules in `foundation_theme_build` with `CalcOp` and `ThemeEvalContext` achieves `4.8` nanosecond (`ns`) lookups verified by Criterion benchmarks.
+- **Profile optimization and parallel Continuous Integration (`CI`)**: Applying `uat` optimization across six crates cuts test runtime by `50%` to `62%`. Splitting `desktop-headless-linux` and `desktop-linux` (`x11` and `wayland`) keeps `CI` runs parallel.
+- **Idle Central Processing Unit (`CPU`) vs Resident Set Size (`RSS`) (`#2971`)**: Gating idle redraw work drops desktop idle `CPU` from `99%` to `0.14%`. Gallery virtualization remains separate to lower `RSS` memory use.
+- **Permanent control-alignment guards**: Fixing layout alignment in `button.rs` and `text_input.rs` and locking four regression tests in `desktop_control_alignment_tests` prevents drift across galleries.
+- **Native macOS integrations and owner exceptions**: True macOS `NSMenu` (`NativeMenu`), macOS overlay `Scrollbar`, `NativePicker`, System Notifications (`Picker`), and `60` Frames Per Second (`FPS`) `Speech` waveforms require platform-native host hooks. `Avatar` and `Badge` portrait rendering uses an owner-approved exception.
+- **Cross-platform handoff**: With Desktop GPUI complete, the next phase targets Web (WebAssembly (`WASM`) and browser), iOS (`mobile/ios`), and Android (`mobile/android`) through Wave `P0`, Wave `P1`, and Wave `P2`.
+
+## Wave 10 Native Renderer Fixes and Golden Audit on 26 December 2026 (06:40 +01:00)
+
+- **OpenType `tabular-nums` (`tnum`) via GPUI `FontFeatures` (`style.rs`)**: Passing `FontFeatureTag::expect_valid(*b"tnum")` with value `1` aligns fixed-width numerals across `38-date-picker` (`0.994` Structural Similarity Index Measure (`SSIM`), `1.0%` Pixel Difference Percentage (`DiffPct`)) and `37-calendar` (`2.9%` Light, `3.0%` Dark).
+- **Sub-pixel checkbox offset without row growth (`checkbox.rs`)**: Applying `.top(px(1.))` after `.mt(px((line - side) * 0.5))` aligns the checkbox square with the text baseline without expanding row height.
+- **Horizontal no-wrap clipping in `Textarea` (`text_input.rs`)**: Using `min_w_full()`, `whitespace_nowrap()`, `overflow_x_scroll()`, and `restrict_scroll_to_axis()` on `textarea-no-wrap` stops unwanted wrapping and reduces `29-textarea` from `7.6%` to `6.8%` `DiffPct`.
+- **Post-Wave-10 visual progress (`golden-audit-wave10.md`)**: `48 / 83` Light stories now sit under `3.0%` `DiffPct` with zero strict-pass regressions and zero Dark regressions. `52-accordion` (`6.5%` to `2.3%`), `86-progress` (`3.3%` to `1.9%`), `08-radio` (`2.5%` to `1.7%`), `10-switch` (`5.9%` to `5.0%`), and `59-list` (`5.9%` to `5.2%`) improve alongside `37-calendar`.
+
+## Wave 9 Closed-Loop Visual Polish and Renderer Limits on 26 December 2026 (06:18 +01:00)
+
+- **Closed-loop visual polish gains**: Closed-loop iteration improves `14-pagination` (`1.2%` to `1.0%`) and `17-command` (`1.2%` to `1.1%`, `0.994` Structural Similarity Index Measure (`SSIM`)). It also improves `47-label` (`0.989` to `0.992` `SSIM`), `82-message` Dark (`1.4%` to `1.3%`, `0.995` `SSIM`), and `15-select`. All `9` checked passing captures stay passing with zero regressions.
+- **Native renderer anti-aliasing and font limits**: Stories between `1.0%` and `1.3%` Pixel Difference Percentage (`DiffPct`) (`0.992` to `0.997` `SSIM`) hit five renderer limits. Those limits block the final `0.1%` to `0.3%` difference. CoreText and Joint Photographic Experts Group (`JPEG`) compression create a sub-pixel Anti-Aliasing (`AA`) floor across glyph edges. The renderer also lacks OpenType `tabular-nums` feature support for fixed-width numerals.
+- **Checkbox, vector, and image resampling limits**: `07-checkbox` shows a `1`-pixel (`1px`) vertical baseline offset in the native renderer. Scalable Vector Graphics (`SVG`) rasterization for `sdk.svg` diverges slightly from the golden output. Avatar downscale resampling also adds small edge differences against the reference image.
+
+## Wave 8 Visual Parity, Explorer Integration Fixes, and Golden Audit on 26 December 2026 (05:40 +01:00)
+
+- **Closed-loop heatmap iteration (`EWE_VISUAL_FILTER`)**: Single-pass blind theme edits stall around `1.0%` to `2.0%` Pixel Difference Percentage (`DiffPct`). Run closed-loop `EWE_VISUAL_FILTER` iterations against live heatmaps to cross below `1.00%` reliably.
+- **Named control replacement in `visuals.rs`**: Replacing only individual button attributes omits newly enabled `ewe:on:tap` handlers on `visual-previous`. Replace the `visual-controls` container with `replace_named` when enabled states change.
+- **Unique nested calendar identifiers in `date_picker.rs`**: Reusing the outer field identifier on the inner calendar causes duplicate element names during `birthday_selects_year_2000_day`. Suffix the inner calendar with `{name}-calendar-picker`.
+
+## Wave 7 Visual Parity and Golden Audit on 26 December 2026 (04:38 +01:00)
+
+- **Shorthand specificity ordering in `desktop/style.rs`**: Unsorted map iteration in `apply` lets shorthand `padding`, `margin`, `border-width`, and `border-radius` overwrite axis and directional overrides. Sorting properties by `property_specificity` (`0` base, `1` responsive, `2` axis, `3` directional) keeps specific overrides active.
+- **Panel-specific theme classes isolate fixes**: Using dedicated classes such as `sheet-options-trigger` and `popover-default-body` instead of shared classes prevents regressions on `12-rating`. `12-rating` recovers from `2.5%` to `0.6%` Pixel Difference Percentage (`DiffPct`) and `0.997` Structural Similarity Index Measure (`SSIM`).
+- **Remaining theme regressions after Wave 7 (`golden-audit-wave7.md`)**: Shared class edits in `native-theme.json` raise `DiffPct` on `107-theme-colors` (`+12.0` Percentage Points (`pp`)), `106-tag` (`+2.4 pp`), `60-virtual-list` (`+1.1 pp`), and `85-popover` (`+0.7 pp`). Isolate those classes in the next wave.
+
+## Wave 6 Visual Parity and Golden Audit on 26 December 2026 (04:00 +01:00)
+
+- **Shared class regressions**: Edits to shared classes (`kit-alert-trigger`, `input-gallery-*`, and `accordion-*`) cause regressions across unrelated stories. `12-rating` increases from `0.6%` to `2.5%` Pixel Difference Percentage (`DiffPct`). `15-select`, `52-accordion`, `57-group-box`, and `102-chart` also regress. Wave 7 isolates those changes with panel-specific classes in `native-theme.json`.
+- **Unchecked desktop `Switch` and `Toggle` `SVG` icons**: Updating `switch_visuals` in `backends/foundation_ui_native/src/desktop/host.rs` aligns inactive tracks to `#e5e5e5` and `#262626`. Allowing `IMAGE` and `DRAWING_SURFACE` children under `NodeKind::TOGGLE_BUTTON` in `backends/foundation_ui_native/src/desktop/view.rs` enables `render_toggle` to paint Scalable Vector Graphics (`SVG`) icons in `05-toggle`.
+- **Dialog strict pass in Light and Dark (`#2986`)**: Theme and overlay spacing updates bring `79-dialog` to `0.992` Structural Similarity Index Measure (`SSIM`) (`< 1.00%` `DiffPct`) in Light and `0.993` `SSIM` (`0.9%` `DiffPct`) in Dark.
+
+## Wave 5 Visual Parity and Golden Audit on 26 December 2026 (03:35 +01:00)
+
+- **Toggle icon slot (`Toggle::with_icon`)**: `Toggle` in `backends/foundation_ui/src/components/choices.rs` needs an optional Scalable Vector Graphics (`SVG`) icon child so icon-only toggles match GPUI Kit (`gpui-kit`) without text fallbacks.
+- **Explicit spinner `SVG` in `Attachment`**: `AttachmentIcons::from_root` requires an explicit `/explorer-media/loader.svg` spinner path in `attachment_gallery.rs` so loading attachments render the animated vector glyph.
+- **Neutral `Slider` and `Marker` theme colors**: Hard-coded blue slider tracks and blue marker separators inflate Pixel Difference Percentage (`DiffPct`). Read `accent-color`, `kit-slider-neutral`, `border-color`, and `marker-line` styles in `slider.rs` and `decorations.rs` to match neutral `gpui-kit` palettes.
+- **Vector fold chevrons in `Editor` and `EditorDiff`**: Text arrow glyphs shift metrics across fonts. Paint vector `fold_chevron` paths in `code_editor.rs` and `comparison.rs` for stable fold gutter alignment.
+- **Matched `Switch` off-state tracks**: Align `SwitchView` inactive track fills in `backends/foundation_ui/src/gpui/switch.rs` with neutral light (`#E5E5E5`) and dark (`#262626`) token values.
+
+## Wave 4 Visual Parity and Golden Audit on 26 December 2026 (03:05 +01:00)
+
+- **Skip removed `Welcome` story in `load_targets`**: Pull request `#3040` removes `Welcome` from the Component Explorer (`Explorer`) sidebar. Skip `98-welcome` inside `load_targets` in `desktop_visual_compare.rs` so unfiltered visual runs complete all `83` stories without rejecting `gallery-side-Welcome`.
+- **Align `CalendarToday` to the golden reference date**: `desktop_visual_compare.rs` must store `2026-12-15` in `CalendarToday` so calendar and date-picker captures match the golden GPUI Kit (`gpui-kit`) baseline.
+- **Render context menus as popups in `theme_colors_gallery.rs`**: Calling `.render(true)` renders context menus inline inside the tree layout. Use `.render_popup()` and `ctx.platform()` so `107-theme-colors` keeps clean tree spacing and drops Pixel Difference Percentage (`DiffPct`) from `18.6%` to `6.3%`.
+- **Full `gpui-kit` layout parity for `86-progress`**: Matching the GPUI Kit (`gpui-kit`) upload toolbar menus, separators, and spacing in `overlays.rs` lowers `86-progress` `DiffPct` from `56.3%` to `4.4%`.
+- **Check both Structural Similarity Index Measure (`SSIM`) and `DiffPct` (`90-spinner`, `23-native-menu`)**: Tightening spinner sizing and native menu spacing lifts `90-spinner` to `0.992` `SSIM` (`0.8%` `DiffPct`) and `23-native-menu` to `0.993` `SSIM` (`0.8%` `DiffPct`).
+
+## Wave 3 Visual Polish, Explorer Tests, and Continuous Integration Unblockers on 26 December 2026 (02:24 +01:00)
+
+- **Pure white stage and compact borders (`W3-A`, `W3-B`, `b52513bb`)**: Removing stage tint and adding unchecked checkbox borders and 4-pixel badge dots lowers pixel difference below `1.0%` on four more stories.
+- **Explorer test parity (`W3-C`)**: Stacked sidebar navigation and updated story panels require matching updates across 30 `component_explorer` integration and acceptance test files.
+- **Nested lockfiles and mobile fixture parity (`ec6d507c`)**: Workspace dependency updates require syncing all 31 nested `Cargo.lock` files so `foundation_ci -- check-lockfiles` passes `46 / 46`. Native presentation schema changes also require updated `.bin` and `.expected.json` fixtures in both `mobile/android/` and `mobile/ios/`.
+
+## Wave 2 Parity, Telemetry, and Continuous Integration Fixes on 25 December 2026 (23:22 +01:00)
+
+- **Separate `rusqlite` feature in `foundation_db`**: Running `--all-features` on `foundation_db` mixes `rusqlite` and `turso` SQLite symbols. Add `separate-features = ["rusqlite"]` under `[packages.foundation_db]` in `ci/packages.toml` so CI tests each backend cleanly.
+- **Avoid `js-wasmbindgen` on native CI profiles**: Enabling `wasm-fetch`, `wasm-bindgen-http`, or `js-foundation-wasm` together with native tests turns `foundation_nostd::CondVar` into a native spin loop. Keep native `runs` and `clippy-runs` separate from WebAssembly (`WASM`) event loop features in `ci/packages.toml`.
+- **Windows OpenSSL and browser JSON-RPC timing**: GitHub Windows runners lack `OPENSSL_DIR` and `vcpkg`, so `foundation_http` `windows-runs` must omit `ssl-openssl`. On Windows, `foundation_browser` `RpcEngineConfig` needs a `5ms` `read_timeout` because the transport drains queued commands between socket reads.
+- **Chromium background timer throttling in `browser_turso`**: Background browser tabs throttle idle cursor timers under default headless flags. Pass `--disable-background-timer-throttling`, `--disable-renderer-backgrounding`, and `--disable-backgrounding-occluded-windows` in `chromium_config`.
+- **UI Todo browser test synchronization (`ui_todo`)**: Wait for both `#open-count` and the updated delete button count before querying the second row, and wait for `window.lastGameTick` to match `window.gameTestTime` before asserting canvas visibility.
+- **Monotonic clock injection in telemetry (`#3003`, `#3039`)**: Use `foundation_context::MonotonicClock` behind an injectable `MetricsClock` trait in `backends/foundation_ui_native/src/desktop/telemetry.rs` so `test_check_time_sources.py` passes `10/10`.
+
+## Wave 0, Wave 1, Font Pipeline, Native Notifications, Sidebar, and Continuous Integration Fixes on 25 December 2026 (22:26 +01:00)
+
+- **Sidebar theme class merge (`#3040`)**: Separate theme patch files such as `w0-e-sidebar.json` do not load at runtime until merged into `native-theme.json`. Merge patch classes directly into `native-theme.json` and remove the temporary patch directory before verification.
+- **Dual hover listener panic**: Attaching two `on_hover` listeners to one GPUI `div` panics during render (`77-attachment`). Combine hover state in a single listener inside `backends/foundation_ui_native/src/desktop/host/interactive.rs`.
+- **Stage canvas tint in migrated stories**: Migrated Kit stories (`79-dialog`, `85-popover`, `31-number-input`, `38-date-picker`, `28-input`) keep high Pixel Difference Percentage (`DiffPct`) when the outer stage background stays tinted instead of pure white `#FFFFFF`.
+- **Optional `gpui::PlatformTextSystem` (`#3026`)**: Keep platform text system hooks optional behind clean traits so deterministic headless tests run without system font side effects.
+- **Native operating system (`OS`) notifications (`#3006`)**: Keep `SystemOnly` permission and delivery behind injectable traits so unit tests verify all states without OS dialogs.
+- **Continuous Integration (`CI`) crate separation**: Moving browser-specific acceptance tests from `foundation_inspect` into `foundation_browser` removes circular or heavy browser dependencies during `foundation_inspect` CI runs.
+
+## Monthly lines and areas on 21 December 2026
+
+The old gallery drew three weekdays for seven different metrics. The input file already contained the twelve months.
+A scale that starts at the lowest sample exaggerates small differences. Start the monthly scales at zero.
+December grows from 41,000 to 61,500. Compute the 50% change before rounding the amounts for display.
+The full year grows from 424,500 to 582,300. Keep the annual 37.2% separate from the monthly reading.
+
+## Chart prices on 21 December 2026, issue #2804
+
+The price chart needs 312 observed points but 391 positions. Use 311 intervals from the 390 available intervals.
+Move the area baseline to 146.725. Keep the guide values in their original units.
+The last daily chart changes the label interval. Changing the plot margin also moves the wicks.
+Issue #2850 prevents a rectangle from entering the pie check when the path has no sweep.
+The first tooltip showed no price before this fix.
+Compare wick centers as fractions of the plot width. The raw distances depend on panel width.
+
+## Chart pointer correction on 21 December 2026
+
+A tooltip does not imply a circular sector. Require a nonzero arc before using a sector for pointer input.
+
+## Chart solid bars on 21 December 2026
+
+The signed visits example belongs to the preview. Card 11 uses the same five categories as the regional ring.
+Compare exact values in the guide and compact labels separately. A rounded value cannot verify the underlying quantity.
+
+## Check the source of each image
+
+The Badge results link to desktop observations. Counting each observation as a Kit reference produces incorrect errors.
+Use the owning story and the resolved file path to identify desktop evidence.
+Check the eleven Alert Dialog reference images against their recorded dimensions and file contents.
+
+## Explorer media inputs on 21 December 2026, issue #2818
+
+Issue #2849. The desktop list alone does not publish browser resources. Compare the staged bytes against the active source list.
+
+
+Cargo can reuse a build program that contains the media names from a different source directory.
+The older export then requested `trending-down.svg` from Chart. Its list did not include this image.
+A compiled directory name hid the fault. Cargo succeeded but read the previous export.
+A newer cached program can still run before Cargo reads a revised build script with an older timestamp.
+The new script path separates this program from the previous one.
+Read the list when the build program runs. Track the list and the shell working directory.
+Compare every source path and byte after switching directories. A successful build alone cannot prove the match.
+
+## Collapsible desktop on 21 December 2026
+
+The old gallery count stopped at closing Profile. The next scenario also restores it with the child folder open.
+The preview and the detail use different controls. Address Workspace through the preview before opening the order example.
+A card can exist outside the viewport. Reveal the control and check its center before sending pointer input.
+
+## DescriptionList action steps on 21 December 2026
+
+Finding a later action can conceal an earlier result with no action.
+Check each scenario from start to finish. Require an action after setup and before each group of results.
+Read the file preview in a separate action. Opening the detail replaces the preview.
+
+## DescriptionList on 21 December 2026
+
+A file preview can pass ordering checks while the detail shows the wrong content. Open the visible card and check both views.
+Use platform text metrics for the [measured layout](stories/50-description-list/checks/04-acceptance/visuals.md). The Repository label sits below the Category label.
+The theme can specify the correct color while the host still paints blue. Check the rendered underline and the destination separately.
+Measure geometry in the driver. Keep expected positions and tolerances in the outcome steps.
+
+## Checkbox desktop on 21 December 2026
+
+Issue #2849. The branch adds one icon. Its browser registration and the four shared entries have separate patches.
+
+
+Issue #2843 includes the signed example. Reading the first selection is a separate action after setup.
+Check every phase in order. A later setup step can hide a new action and its result.
+
+The mock font wrapped the help text and added 15 points to the final frame.
+The platform text system reproduced the expected 180 points.
+Check the Settings return in the preview because the gallery uses a different file group.
+Keep signed actions and catalog selectors in drivers. Compare the saved values in separate steps.
+
+## Clipboard desktop on 21 December 2026
+
+Issue #2849. The branch adds one icon. Its browser registration and the four shared entries have separate patches.
+
+
+Issue #2843 exposed twelve out-of-order examples. Checking only the names of the steps missed seven absent phases and five misplaced steps.
+
+A property refresh cannot add a notification child. Mount the notice first, then refresh its visibility and text.
+The clipboard reader combined an empty text entry and a missing entry. Read the typed string to distinguish these results.
+Count copy requests separately from writes. The rejecting fixture sends one request and writes nothing.
+Issue 2841 separates empty text from a missing clipboard entry.
+Issue 2842 concerns accessibility snapshots. Each snapshot uses a new clock.
+Transfer the remaining notification time to that clock. Never restart the timer on the active display.
+The application preview and gallery use separate value providers. Preserve spaces and accents in both.
+
+## Chart geometry review on 21 December 2026
+
+A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.
+A helper inside a Then step can change the view. Inspect calls through helpers and compare saved observations only.
+
+## Chart preview and Visitors on 21 December 2026
+
+Check the painted baseline separately from the data. The first two Visitors readings alone cannot verify the rendering of all 91 dates.
+The Carousel preview and detail use different controls. Exercise the preview before opening the detail.
+
 ## Carousel driver review on 21 December 2026
 
 An attempt to focus a control can change the result of a later check. Read its enabled state directly.
 Check focus before and after each observation. Read the active padding instead of estimating the width of text.
 
+## Shared menu evidence on 22 December 2026
+
+The Edit popup does not move focus between application menus.
+Use the application menu bar to check File and Edit. Check the language and appearance selections separately.
+The Kit image shows closed triggers. Compare the open menus with their source and the feature examples.
+
+## Toolbar Group on 22 December 2026
+
+A test that keeps Inter selected cannot detect a reset to Inter.
+Select Georgia before changing Underline. Check both the selected font and the appearance of each formatting control.
+Check group membership separately from the position of a divider.
+
+## Application menu destination on 22 December 2026
+
+Kit connects Open... and Open Website to one action. Its menu definition gives no destination.
+Check the visible Components page after each command. A shared action name alone cannot prove navigation.
+
 ## Component plan review on 21 December 2026
 
 Earlier plan text still reports pauses after the owner approves the component audit. Check dated decisions against each plan.
 The Avatar comparison checks local and server output. Matching output alone does not prove a match with the Kit image.
+
+### Preserve the column positions in Table
+
+The Default header has four labels for five columns. Counting labels would put Amount above the payment method.
+Advance by each cell span and reject any row that does not cover all five columns.
+Both variants need the existing `static-table` class for the desktop table role.
 
 ## Carousel desktop on 20 December 2026
 
@@ -31,6 +281,12 @@ In the browser language case, a direct capture sits between two named checks. A 
 
 A multiline call can cross the step boundary. The Notification scenario reaches the driver through the notices field. Inspect the receiver before classifying a call.
 
+## Chart reference review on 21 December 2026
+
+A check that compares a tooltip with its earlier value can miss incorrect text. Compare the first observation with the approved value. Check pointer exit separately.
+
+Count the examples in each outline. Chart has 96 gallery examples per mode. The earlier summary lists 28. Registration counts alone cannot show which outcomes the tests cover.
+
 ## Combobox desktop on 21 December 2026
 
 A visible trigger can still open the popup at the wrong height. Compare the first and last frames. Check reduced motion separately.
@@ -49,6 +305,16 @@ Native views use the host time zone. WebAssembly uses Coordinated Universal Time
 
 The 39 examples run in both modes. The 11 integration checks and two signed session checks cover separate outcomes.
 
+## Button icons on 21 December 2026
+
+The fixed-width test font adds a line to the Icons example. Use platform fonts for reference geometry.
+Read the result of each input from the previous step. A focus request changes the view during a check.
+
+## Workspace recovery on 21 December 2026
+
+The twelve archived images show the opening views. A selection count alone cannot show whether the menu lists Notes once.
+Check the [missing observations](checks/workspace-recovery/plans/01-outcome.md) before using the recovered examples as acceptance evidence.
+
 ## Button desktop on 20 December 2026
 
 The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.
@@ -63,6 +329,20 @@ A 20 percent fill at 80 percent opacity gives a visible 16 percent fill.
 The draft loads artwork before it opens the simulated desktop. Its original compilation error did not recur.
 The simulated font puts the first Icons control at x288. Kit shows x307. Check both themes on the live Mac.
 
+### Distinguish the split button from the preview
+
+The preview opens a nested Export menu. The detail shows three split controls.
+Check each main action separately from its menu trigger. Verify both halves during hover and dismissal.
+
+### Check both routes to Export
+
+The combined gallery keeps the application preview and the split controls on separate routes.
+Verify both preview outcomes and open and dismiss the detail menu after combining the two pages.
+
+## Shared sidebar on 21 December 2026
+
+Subtracting a fixed 255 from the frame position hides a one-point error. Measure the viewport origin and frame separately.
+
 ## Bubble desktop on 20 December 2026
 
 The editable preview changes its reaction count. Kit keeps both gallery counts fixed.
@@ -74,6 +354,10 @@ A hover group must preserve the absolute position of its indicator. Check press 
 The file tile measures 190 by 60 points. Limit the filename to its 112-point column to keep the text inside the tile.
 
 The guide check observes one browser request. It cannot confirm a visible browser window.
+
+## Combobox popup and input on 21 December 2026
+
+Moving the trigger changes the anchor after a flip. Apply the gap to the popup offset and measure both opening directions.
 
 ## Breadcrumb desktop on 20 December 2026
 
@@ -99,6 +383,10 @@ The Avatar detail exposes Size. The editable preview owns the failed portrait ac
 
 The editable Inbox changes the unread count. The six fixed examples use one Size menu.
 Kit supplies only one light Medium image. The other sizes require the source measurements.
+
+## Avatar acceptance on 21 December 2026
+
+A registered action can open Avatar while the card stays hidden. Select Visuals and click the visible gallery link. Check the destination title.
 
 ## Avatar desktop on 20 December 2026
 
@@ -427,10 +715,25 @@ The Icons combobox uses single selection even though its renderer can describe a
 A single menu can mix options, separators and commands. Read all alternatives in source order.
 Chart uses the unrounded monthly values to calculate the percentage.
 
+### Menu depth, scrolling and keyboard focus
+
+Building each nested pane inside its parent exhausted the stack. Build the deepest pane first.
+The long popup measured 2,852 points because it grew with its contents. Constrain its viewport and scroll the items inside it.
+Read the visible trigger edge after scrolling. Check the position of the submenu against that edge.
+Restore focus to Edit after a toggle. Check the shortcut again after focus returns.
+A pointer that stays on one row must not send another request on each redraw.
+
 ## Kit menus, chart names and live focus return
 
 Menu entries, chart series and portrait names can differ from visible headings.
 Read nested menus and distinguish the visible sender from the avatar name.
+
+### Compare shared menu state at the correct entry points
+
+The Native Menu builder and Open Menu share the Word Wrap setting. The Menu Items example has no Word Wrap command.
+For the long Menu example, scroll before opening More 99. Verify the duplicate Item 99 action.
+Table requests different Invoice widths. The reference shows the same visible spacing in both sections.
+Measure each result separately.
 
 ## Nested layout and time boundaries
 
@@ -462,15 +765,40 @@ At 608 pixels, the two Orders cards have different widths.
 Malformed JSON preserves the selected style. An unknown Rust method can coexist with valid changes.
 Issue #2610 tracks the stale Inspector diagnostic after Reset. Touch measurements come from Kit source only.
 
+### Keep the error type independent of the host
+
+The Linux inspector returned a platform error for window zero. The caller expects the shared request error.
+Validate the request before choosing a host. Check that the failing observation still releases the child process.
+
 ## Color selection and shared control references
 
 The empty color field adds its hexadecimal preview after a color becomes available. This changes the panel height.
 A blue preview can coexist with a red selection until the user accepts a new color.
 
+### Preserve partial color input
+
+Rebuilding the picker after the first digit drops keyboard focus. Keep incomplete input in the active editor.
+Round the measured color channels before comparison. Truncation can reduce a channel by one unit.
+Check the width and height of the caret separately from the size of the field.
+Start with the visible gallery. A registered action alone cannot show that a user can reach the control.
+
 ## Shared controls and exact Command searches
 
 The stock query “a” returns nine matches. The initial visible rows omit the final two until scrolling.
 The speech button, compact level strip and full-width wave use separate scales. The active speech details come from source only.
+
+### Reveal a selected row
+
+Restoring a previous scroll position after a keyboard command can hide the new selection.
+Compare the visible edges of the row with the list bounds after each movement.
+Check that the outer page stays in place. A selected name alone cannot prove visibility.
+Check loading just before 400 milliseconds. Check the stock results at 400 milliseconds.
+
+### Measure the text inside the field
+
+The field and icon can have the same center while the placeholder sits below it.
+The synthetic font gives no painted glyph positions. Use platform text for these measurements.
+Compare the caret with the last typed character. Confirm that dismissal removes the field.
 
 ## Correct the LineChart reference images
 
@@ -1244,6 +1572,12 @@ The Apple check also records rapid search text loss and the signed Checkbox limi
 
 Editor Diff compares two read-only documents with changes on lines 10, 38, 44 and 51. Diff folds context independently of file disclosure. List hides three section indices.
 
+### Validate each source line before copying
+
+A selection from line 1 through line 3 can contain 1, 1 and 3. The count alone accepts that invalid selection.
+[Issue 2936](https://github.com/ewe-studios/ewe_platform/issues/2936) tracks this case. Require consecutive numbers on the selected side.
+Lowercase conversion can change the byte length of a character. Return match ranges in the original text.
+
 ## Explorer design history
 
 Commit 780e694a2 adds the approved prototype. Commit f4220cd22 removes its navigation plan during story reorganization. The prototype survives under design/gallery.
@@ -1276,6 +1610,23 @@ A long source line can extend past the next column. Check both column widths and
 The Breadcrumb workflow requires a Home selection before input. The Kit example starts without a selection.
 The Bubble workflow accepts a visible reaction after input. That observation cannot detect a wrong action or count.
 Read both the gallery specification and the executable workflow before accepting a component.
+
+### Settings and forms desktop checks on 22 December 2026
+
+Three setup rows contained checks that had no separate example.
+Replaying When and Then inside Given hid this problem.
+A later action can replace text or move focus. Record the actual result immediately.
+Compare the saved results in Then. Give each distinct outcome its own name.
+The desktop host keeps a reference count on one thread.
+The test awaits driver setup and runs the native actions on that thread.
+The shared text helper also asserted focus during setup. The driver now reports the focus result to the scenario.
+
+### Save preview in the Button catalog
+
+The Button gallery has Press me. The application preview has Save and Finish.
+The preview hid the status and activation count by keeping only the first two rows.
+Keep both labels with the application controls. Search the catalog before sending Enter or a pointer click.
+Check the original messages and count after each action.
 
 ### Check proportions separately from content
 
@@ -1318,3 +1669,498 @@ Send the public page name without a signature on first contact. The server valid
 An empty signature still requests verification. This caused three test failures until the fixture omitted the signature.
 The restart check delays an old reply. The new page stays visible after that reply arrives.
 The desktop binary contains its native theme. Restart the desktop when that theme changes.
+
+## Chart Replay on 21 December 2026
+
+A named scroll view can still lack a retained handle. Six motion checks first fail with `Missing offset`.
+Keep the Replay button outside the view and retain the scroll position when the panel content changes.
+The lower scroll limit can put a plot above the viewport. Check visibility before using a drawing measurement.
+
+## Chart card heights on 21 December 2026
+
+The chart data table previously increased the Visitors card height to 6246 points.
+Keep a complete accessible alternative outside the visible drawing layout.
+A 15-point inset lets a second card fit at 607 points. Measure both insets at each column change.
+
+### Distinguish references from results
+
+The file scan cannot check the execution of a scenario. A shared example can run under another component name.
+Check each [unresolved reference](checks/acceptance-rework/2026-12-21/references.tsv) against the test registration and the original example.
+
+## Visitors guide on 21 December 2026
+
+A correct table does not prove that the user sees both curves or both values on a date.
+The earlier pointer guide picked one value by distance. A shared date guide needs both marks at the selected horizontal position.
+The desktop accessibility snapshot reconstructs the view without transient pointer state.
+Read the tooltip and both points from the same painted frame. Keep the table check independent.
+If archives share a target, refresh the build script and media list after the previous archive finishes its build.
+An earlier refresh can leave stale input paths in a queued build.
+
+## Circular chart inspection on 21 December 2026
+
+A rounded share cannot supply the source count for a tooltip.
+Use the original value to calculate the sector angle and the percentage shown to the user.
+A ring needs a radial hit test. Distance to a rectangle center can select an empty hole or gap.
+Text placed outside a drawing can have zero width. Reserve a label area before placing the text.
+
+## Shaded bar guides on 21 December 2026
+
+A pointer above a short bar can be closer to a neighboring bar.
+Compare the horizontal distance for columns and the vertical distance for rows.
+For a diagonal transition, project both corners on the full plot. A repeated gradient restarts the light color on each bar.
+
+
+## Radar inspection on 21 December 2026
+
+Distance to the nearest score can select the wrong dimension near the center.
+Compare angles and draw both product readings on the selected spoke.
+Keep the Product Score table independent of the preview visit count.
+A point on the outline has a direction and a distance. Check both against the reference.
+
+## Radar grid color on 21 December 2026
+
+The window can change appearance without replacing a drawing.
+Resolve the ring and spoke colors at paint time.
+Read the actual color sent to the painter after the theme changes.
+Keep the two product series independent of the grid color.
+
+### Chart pointer text and preview independence on 21 December 2026
+
+A keyboard guide identifies a node by name. Its name alone cannot verify the pointer amount or line break.
+The painted guide originally returned only Automotive for both years. The mapped value now comes from each node.
+An unchanged radar plot also passes if Update does nothing.
+Check Tuesday before each comparison. Then compare both independent product profiles.
+
+### Monthly chart amounts on 21 December 2026
+
+The original bars reused their keyboard summaries as pointer text.
+This repeated each signed cash amount. It also omitted the year and the line break.
+Give each column a separate pointer reading. Keep the signed summary available for keyboard users.
+
+### Check the pointer and the summary separately on 21 December 2026
+
+Signups can have the correct January count and still show the wrong format.
+The summary needs the count. The tooltip also needs the series name on the next line.
+Use the named bar to read the painted tooltip and keep the Replay check for the summary.
+
+### Annual chart comparisons on 21 December 2026
+
+Positive area proves a band exists. Its endpoints, width and color need independent visual checks.
+A working keyboard guide cannot establish that pointer input selects only node rectangles.
+
+## Visitors by Device • 21 December 2026
+
+- Individual segment readings lost the other counts. A shared column reading now supplies all four amounts and the daily total.
+- The plot ends before the date labels. A pointer over a label clears the previous reading.
+- In the simulated desktop, an 840-pixel window shows two cards per row. A 600-pixel window gives a single wider card.
+- The first legend used 51 pixels for two rows. Two 15-pixel lines and a 12-pixel gap fit the existing 42-pixel header.
+
+## Automotive flow guides • 21 December 2026
+
+- The nearest mark included ribbons. A pointer inside a ribbon kept the reading visible.
+- Test each pointer position against the rendered node rectangle. Keep the complete list for keyboard guides.
+- The first keyboard target is a ribbon. Automotive is the first pointer target after the twelve links.
+- The ribbon endpoints identify the connected nodes. Changing only the alpha byte keeps the paths fixed.
+
+## Read the caller’s chart data before hover • 21 December 2026
+
+- The public radar and bar components already expose named summary text. The Tuesday preview checks a different action.
+- The radar chart places its summary after the product rows. The bar chart places its summary first.
+- Find each summary by name. Read both again to detect changes in the input or text.
+- An isolated test copy retained Alpha 88 and removed the deficit signs. Both checks rejected those changes.
+
+### Compare statement periods and headline weights on 21 December 2026
+
+The report amounts match the approved table. The complete headlines also match the annual reference.
+The former prefix check missed the emphasis difference. Both modes resolved the finding to weight 500.
+Kit uses 600 for all findings, including monthly revenue. Check the shared style and keep the notes muted.
+A resolved weight does not show how a platform font draws each letter.
+
+The style check found 37 named findings for 38 cards.
+Net Cash Flow took the generic summary path and showed a separate total.
+That path left the period and the note empty.
+Use the calculated total in the visible finding. Keep the separate value with the accessible readings.
+
+The first correction tried to read the total from the parent text element.
+The template puts that text in a child, so the read failed in both modes.
+Pass the calculated value directly to the caption. Keep the original numeric reading for Replay.
+
+## Annual diagram captions on 21 December 2026
+
+The old diagrams gave names and amounts to pointer tooltips. Neither diagram painted permanent captions.
+The first desktop check found zero of the 37 required lines in 2025.
+The pointer now uses the same measured node rectangles as the drawing.
+The name can end in an ellipsis while the accessible reading and tooltip keep the full text.
+
+An 863-point window put each statement on its own row.
+Its 541-point plot could not test how the captions fit a narrow column.
+Use the 953-point reference window and measure the main panel before setting its width to 608 points.
+
+The shared Sankey check linked page 17 twice. The verifier counts each image link.
+Keep one image link and refer to it from the other steps.
+
+## One zero line for Net Cash Flow • 21 December 2026
+
+- The editable visits preview uses Monday and Adjustment. It cannot verify January, June or August in Net Cash Flow.
+- A test copy moved the deficit origin by two percent of the plot height. The summary stayed correct.
+- Both desktop modes detected a 5.28 pixel difference at width 607. Compare each origin before comparing lengths.
+
+## Keep the Chart runs separate
+
+The desktop checks continued while the annual diagrams changed.
+A copy of the test executable keeps each run on one revision.
+Compare the complete test names and results before adding the totals.
+The original navigation checks cannot establish whether the later captions fit.
+
+## Projected ribbon edges on 21 December 2026
+
+The caption test measured labels and rectangles. It did not check the connection between each rectangle and its ribbon.
+Subtracting the node width from a stored right edge changed the last bit of the source position.
+The first column started at `0x3e4ccccd`. Reversing the addition gave `0x3e4cccce`.
+The diagram now stores the projected position of each edge.
+The ribbon uses the same position as the node. This keeps the exact equality check.
+
+### Check what the reader can see when scrolling
+
+A card can have bounds outside the viewport. Its place in a list cannot prove that the reader reached it.
+Check the scroll offset and each visible heading after wheel input.
+A transparent rule preserves the gap between groups. Check the paint in that gap as well as the spacing.
+
+## Check each end of each annual ribbon
+
+The six caption checks passed even when the ribbon source missed the exact node edge.
+The corrected checks compare both source and destination accounts for each of twelve flows in each year.
+A repeated check of the same 38 test names separates the projection correction from later gallery changes.
+
+## Keep the sign color with the reading • 21 December 2026
+
+- A correct amount in a hidden text row does not prove the label is visible.
+- The public bar chart defaults to blue for positive values. Net Cash Flow supplies its own green and red palette.
+- The default Kit theme uses the same sign colors in both modes. Apply the mark color to the pointer amount only.
+- The signed axis includes zero and both requested limits. Expand the range when a value falls outside it.
+
+### Measure the Kit columns at their settled scale (#2804, #2864, #2865)
+
+The original bars used the largest amount as the top of the plot.
+Kit reserves space for labels and rounds the upper limit.
+The January bars used 164.84 points for revenue and 220.17 points for signups in Explorer.
+The settled image shows about 81 points for revenue and 114 points for signups.
+
+Read all resting gradients before the first pointer move.
+Reading each gradient after the first move mixes resting and dimmed colors.
+The renderer snaps the four edges to device pixels and splits a rounded rectangle across paint masks.
+Match the edges and combine those masks to read each corner once.
+
+## Read all eight device stacks on 21 December 2026
+
+Counting 32 segments cannot detect a wrong segment value.
+The checks compare heights with the daily table and read the tooltip for each date.
+The isolated negative check used the device tests on `7303d229c`.
+Changing only the final Watch count to 52 gave a total of 789.
+Both modes rejected that reading. The first Desktop segment also revealed the changed scale.
+Its height was 222 divided by 789 instead of 222 divided by 788.
+Restoring the original input gave 51 and total 788.
+
+## Verify a pointer move between charts • 21 December 2026
+
+- Separate sessions discard the first guide and can hide a stale reading.
+- Keep both plots visible. A scroll between readings can clear the first guide before the pointer reaches the next plot.
+- Read the visible channel label and measure the sector arc. Its midpoint stays inside the sector when the chart changes size.
+
+## Compare three bar cards on 21 December 2026
+
+Checking the cards separately did not prove that readers could compare them during one visit.
+Changing the regional note to “One shade for all” made both comparisons fail.
+Restoring “One shade per region” kept the stored finding and its note available after scrolling to Signups.
+
+### Read the rendered Chart page (#2866, #2867)
+
+The catalog and the desktop page shared one description. That description told readers to update a series.
+Keep the editing hint in the catalog so the search terms and preview stay available.
+Read the translated gallery introduction separately.
+
+The review found two incomplete trend sentences. It also found different punctuation in the Signups note.
+Compare each complete headline with its own note. Read both below the plot while the row is visible.
+A missing separator can leave every card in order. Measure the paint between groups to detect it.
+A layout box cannot show whether a long caption ends in an ellipsis. Check the rendered letters separately.
+
+## Follow the first visible drawing frame • 21 December 2026
+
+- The original radial transform moved all six spokes and four rings to the profile center.
+- A label can precede the drawing in the layout. Both need the same start time, plot name and Replay cycle.
+- A clock that starts at registration can finish before an offscreen chart comes into view.
+- Check the position and data while the drawing changes. A settled screenshot alone cannot show a missing fade.
+- A leader line finishes with 85 of 255 opacity levels. The text finishes at 255. Check each separately.
+
+### Chart label widths (#2875)
+
+The named text reports the full source string even when the renderer draws an ellipsis.
+Read the shaped text, line breaks and glyph positions after the platform lays out the label.
+Use the measured line widths and heights to check the available space.
+Natural wrapping restored the words but pushed seven notes outside the cards.
+Keep caption height and use the remaining space for the plot, as the reference does.
+
+### Chart setup and saved results (#2878)
+
+A scenario can use the right step order and still hide a comparison in a helper.
+The original Chart setup opened the detail and checked its title. Replay preparation also checked settled bars and the toolbar.
+Follow each call from a setup step. Store the observation before another action changes it.
+Compare the first guide before pressing Right. Compare the selected flow before advancing to the next one.
+The same rule keeps the preview checks at seven, nine and seven visible in their own steps.
+
+### Annual drawing height and class order (#2875 and #2879)
+
+The diagram uses a 264-point coordinate system. Shrinking the plot to 244 points changed the node centers and gaps.
+Flexible margins alone left a 246-point plot. The 2025 center was still 139.77 points.
+A temporary probe measured zero vertical padding, two 15-point margins and no gaps.
+It found no shrink setting on the drawing. Replay wrote a second class attribute and replaced the layout class.
+Use one class attribute for layout and animation. Let the two margins shrink while the plot stays fixed.
+A title and period use 42 points. Two wrapped footer lines per label use 80 points together.
+The 400-point card then has 12 points available for both margins after the plot and borders.
+
+### Chart source and image comparison
+
+The same monthly counts can produce different step positions. The same prices can produce unwanted point markers.
+Read the original series settings and the renderer defaults together.
+The 2024 fixture includes changes that the Kit renderer hides. Only the 2025 statement shows signed changes.
+Check each ribbon at both ends. Equal opacity alone cannot show whether its color changes.
+
+## Visitors curves and guides (#2880)
+
+The Kit uses four neighboring values for each smooth interval. It repeats the endpoint at the first and last interval.
+Read the data scale from the daily samples. A smooth curve can rise above its highest sample between dates.
+A clipped diamond shifts the center of its bounding box. Use the intersection of its two axes to position the guide.
+The desktop renderer can divide a rounded shape into a center and edge strips. Read all strips for the corner radius.
+
+### Annual diagram paint (#2883 and #2884)
+
+The two annual fixtures match the reference file byte for byte.
+A flat source color hid the transition into the receiving node.
+Read the receiving color where the ribbon meets the node. Preserve the opacity on both ends.
+The annual headline sat 15 points too high. Flexible gaps return it to the reference position without moving the narrow footer outside the card.
+Issue #2885 tracks interior caption collisions separately. Moving nodes would change the reference geometry.
+
+### Measure the annual plot separately from the footer (#2883)
+
+Matching the footer position alone leaves the plot too high.
+Measure the top of the plot from the card border.
+Move the space around the plot. Keep node centers and link endpoints within it unchanged.
+
+### Bar and candle grids (#2882)
+
+The Kit places the grid on the value axis. Sideways bars need vertical lines.
+Net Cash Flow uses an interior zero axis. Drawing over the minimum would add a line below zero.
+The custom stack bypasses Replay. It still needs its grid before the drawing routine returns.
+
+### Chart axis and line review (#2881, #2882, #2883)
+
+The previous tests confirmed the counts and values. They did not check the painted dimensions.
+The old Deploys markers measured 18.46 by 11.52 points. Intraday Price showed 312 markers before hover.
+Active Subscriptions started at 69.1 percent of the plot height. Its horizontal span excluded the ends.
+Revenue and Signups had no named month labels.
+
+The new driver records each painted path, stroke width and horizontal grid row.
+The same driver reads the labels before it requests a guide.
+The checks compare the saved readings with the Kit values and positions.
+The opt-in line frame keeps the old line scale for unrelated charts.
+
+The half-width endpoint cells wrapped December. Reserve 24 points for each outside label and align them with the plot edges.
+A clipped polygon can lose a point radius at either side.
+For the horizontal center, use the top and bottom vertices. Use the left and right vertices for the vertical center.
+Keep the visible dot diameter at eight points.
+The guide uses the same center. The test points inside the painted marker because the right hit boundary excludes the edge.
+
+The first minute now starts at the left plot edge. A pointer at one percent of width reached 09:34.
+Use the first visible interval to reach 09:30. Keep the last available minute at 14:41.
+The headless font wraps long notes. Signups lost 11 points of January bar height when its footer wrapped.
+Let the space around the footer compress before the plot does.
+
+### Match the value scale and the time labels (#2880)
+
+The grid alone cannot prove that the curves use the correct scale.
+The old scale used 92 percent of a 240-point plot. That gave the Visitors samples 220.8 points.
+Kit reserves ten points above the samples. The values use 212 points of the 222-point grid.
+Both edges of each filled area need the same value scale.
+The old comparison used 16 flat bands. One continuous fade per year keeps each curve at full width.
+
+### Crop native chart captures from the window edge (#2880)
+
+A change in window shadow moved the crop by eleven points.
+The affected images measured 2506 by 2070 pixels instead of 2374 by 1938.
+Adjust the crop from the measured window edge before comparing the card layouts.
+After alignment, the local and signed crops matched for the dark opening and both themes of row 17.
+
+## Desktop catalog search, issue 2505
+
+The desktop writes each key to its draft before it checks for an outstanding action.
+The draft can show `chart` while the catalog still uses `c`.
+The Chart link alone does not prove that the catalog removed Checkbox and Switch.
+Check the accepted query and the matching cards. Use the current field state for the next action.
+The simulated window belongs to its creating thread. Its driver runs the asynchronous scenario on that thread.
+
+### Separate annual account readings (#2885)
+
+The reference reserves caption space at the plot edges. It does not compare neighboring captions.
+Moving a whole label block preserves line order and spacing.
+A short account name can still collide with an amount in another column.
+Measure each line and keep the full account available on hover.
+A six-point side gap leaves 43.2 points on the narrowest plot. Even a zero gap cannot fit a 54-point reading.
+The proportional estimate fits most readings. Measure the adjacent size to account for rounded glyph widths.
+Use a bounded search to the nearest fitting hundredth of a point when the estimate needs correction.
+
+#### Measure the sign position after shaping (#2885)
+
+The 8-point Mac font needs 44.293 points for the largest change. The column has 43.2 points.
+Measure the start of the sign and the end of the arrow in the painted line.
+Only the excess advance comes from the space between them. Keep the 6-point distance from the node.
+Recheck the next larger size to catch unnecessary reductions on other lines.
+
+### Compare the Chart surface separately from the plotted colors (#2892)
+
+The Kit card uses its parent background. The native Chart class set a lighter dark background.
+The same class applies to the chart families. It has no uses outside Chart.
+A change to the dark surface preserves the source colors of the plotted series and the light surface.
+
+### Chart monthly lines and areas (#2804, #2882, #2883)
+
+The old monthly field inset each endpoint by four percent. This moved the December guide inside the plot.
+All eight baseline checks failed on that position. Both delivery modes had the same error.
+Fixed-width tick columns used the center of each column. Half-width edge columns align the labels with the plot ends.
+The window shadow can change when a different window receives focus. Use the first opaque pixel to measure the content origin.
+
+### Measure each time plot and its label row (#2880)
+
+The resize check applied a common 240-point height to the two time plots.
+The area correction moved six points from the plot to the label row.
+The combined frame still measures 267 points.
+The reference height check must distinguish these two plots from the monthly series.
+
+The Intraday Price note wraps at 246 points of available width.
+A second 20-point line reaches past the card edge if its start remains at 362 points.
+Two 18-point lines end at 398 points. This leaves room for the border.
+
+### Keep the monthly notes inside the card (#2883)
+
+The Active Subscriptions note needs two lines at 246 points of available width.
+A note starting at 362 points crossed the card edge by two points with the previous line spacing.
+Sharing the 18-point spacing with Intraday Price leaves the full wording visible. The plot and finding do not move.
+
+### Story 102 — Compare the plotted values as well as the frame (#2804)
+
+A 608-point pane gives the two cards 576 points after side margins. Exclude the window shadow when comparing modes.
+Matching horizontal bounds can hide a vertical error. The recurring revenue line spans points 100–155 from the top.
+The reference spans points 92–148. Check the value scale separately from the rounded monetary labels.
+
+### Story 102 — Check full readings on hover (#2885)
+
+The [Kit chart](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/sankey_chart.rs#L687-L720) limits the space for labels on each side.
+At 246 points, each side gets at most 20 percent of the plot width.
+The six-point node gap leaves 43.2 points for the label.
+An ellipsis on a name such as Automotive is expected when the name exceeds that space.
+The [numeric measurements](stories/102-chart/checks/04-acceptance/annual-measurements/spacing.tsv) show how the complete figures fit.
+Use `annual_narrow_captions` and `annual_platform_captions` to compare all 26 hover readings with the source names and amounts.
+
+### Story 102 — Chart scales and narrow cards (#2896, #2875, #2883)
+
+The [Kit line](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1104-L1124) requests four date labels.
+The [scale calculation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/mod.rs#L194-L222) uses the data range.
+The former upper bound of 56,000 lowered every sample. The largest monthly value is 53,464.
+Read the twelve positions separately from the rounded dollar labels.
+
+A 608-point pane gives each card 246 points for text after borders and padding.
+Both desktop modes split four Monthly Revenue dates and one Monthly Recurring Revenue date.
+Six axes overlapped January and February by 3.80 points. November and December overlapped by 6.13 points.
+Measure the painted letters and the gaps between labels.
+
+The fixed header pushed the regional legend 63.5 points into the plot in both modes.
+Allow the complete legend to move below the title. Check each name and swatch against the plot.
+The comparison text fits alone. Include the gap and the arrow before calculating the side insets.
+
+The desktop detail renderer reached 104 lines. Seven components use the same keyboard focus style.
+Select that style in `desktop_viewport_class` and keep focus and scroll behavior in the renderer.
+
+### Story 102 — Measure the regional key rows (#2883)
+
+Checking the bottom of the legend detects a collision with the plot. It misses crowding beside the heading.
+At the reference width, four keys fitted beside the heading with only one point to spare.
+The [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L403-L419) sets separate gaps inside a key and between keys.
+Use six points between a swatch and its name. Use twelve points between keys.
+Two 16-point lines and one 12-point gap fit the 44-point space below the period on narrow cards.
+The regional text style leaves pie legends unchanged.
+
+### Measure Chart movement separately from selection (#2897, #2900)
+
+A correct tooltip can accompany a stationary dot. Read the painted dot and ring at the same time.
+The desktop renderer can round opposite edges independently. Compare the measured diameter within one device pixel.
+A tooltip key can have the series color. Use the path between the two readings to distinguish it from a marker.
+
+Equal horizontal distances previously selected the first sample. Kit rounds half a step toward the later sample.
+Compare the positions on both sides of the midpoint and at the midpoint itself.
+Keep the readings for all series at the selected position.
+
+### Measure the radar tooltip against the ring (#2904)
+
+The reading can be correct while the tooltip covers the score.
+Measure the painted panel and each ring in the same frame.
+Subtract the ring radius from the distance between its center and the closest point on the panel.
+A negative result means the panel covers part of the ring.
+
+### Capture motion and settled markers separately
+
+A desktop screenshot can show the previous position just after a pointer event.
+Use the controlled clock to check travel and reversal. Use native images to check ring visibility and tooltip placement.
+Keep the selected point active during capture. The original review driver cleared it before each image.
+
+### Check the selected score and its neighbors
+
+The signed radar review confirms that a tooltip can clear every marker and still hide a nearby grade.
+Check the badge and the full dimension name separately from the active ring.
+
+### Measure radar names and badges separately (#2907)
+
+The ring had eight points of clearance while the tooltip covered Reliability and its badge.
+Check each named label and badge against the same painted tooltip.
+A negative gap on both axes means the rectangles overlap.
+A short radar reading fits between the two rows of names and grades.
+
+### Use the session interval for the selected band
+
+The original chart reserves 40 percent of each session interval for spacing.
+The selection uses the remaining 60 percent up to 30 points, independent of the candle body ratio.
+Check the painted band against the wick and plot limits. A correct tooltip alone cannot confirm the selection width.
+
+### Measure selection during movement
+
+A settled image cannot show when a sector moves. The previous pie chart changes the other slices on the first frame.
+Both desktop modes show an immediate opacity change from 255 to 165.
+Sample the first frame, the next position and a change in direction with the same clock.
+The gradient example can show the correct January tooltip without a selection band. Check the band separately.
+
+### Profile desktop idle CPU and memory (#2971)
+
+Side-by-side comparison shows `component_explorer --desktop` uses ~99% Central Processing Unit (CPU) and ~165 megabytes (MB) Random Access Memory (RAM) while idle.
+In the same test, `gpui-component-story` uses ~0.2% CPU and ~120.8 MB RAM.
+Check `backends/foundation_ui_native/src/desktop/host.rs` for an active redraw loop or timer poll during idle frames.
+Check `component_explorer` view and asset retention as well.
+Profile this behavior with `letsimprove` after component parity work finishes in [issue #2971](https://github.com/ewe-studios/ewe_platform/issues/2971).
+
+## Host rendering, color profiles, and font findings on 25 December 2026 (20:04 +01:00)
+
+### Replace `O(N^2)` root scans and `u32` scroll keys (#2983)
+
+`Surface::render` previously ran Depth-First Search (`DFS`) scans from the root node for each painted element (`O(N^2)`).
+Carrying `RenderScope`, `RenderAncestors`, and lazy `RenderCache` down the render pass reduces traversal cost to `O(N)`.
+Incremental `PlacementKind::Swap` updates previously allocated a new `u32` node identifier and reset the `ScrollHandle` state.
+Keying scroll handles by `ScrollKey` and restoring offsets before `prepaint` keeps `List` and `VirtualList` scroll positions steady without flicker.
+
+### Account for Display P3 color profiles in golden references
+
+The `17-colorpicker.jpg` golden reference embeds an Apple Display P3 International Color Consortium (`ICC`) profile.
+Decoding the reference without Display P3 to standard Red-Green-Blue (`sRGB`) conversion shifts indigo swatches (`DeltaE 1.01`, `DiffPct 7.5%`).
+Compare color-sensitive captures in a consistent color space or convert embedded Display P3 profiles before pixel comparison.
+
+### Review `nsh` font rendering pull requests
+
+`.workbenches/foundation_ui_platforms/todo.md` records five `longbridge/nsh` font rendering pull requests (`#6825`, `#745`, `#3974`, `#3655`, `#5661`) for `#3026`.
+Inspect those changes when implementing the shared Cascading Style Sheets (`CSS`) font-stack resolver, `skrifa`/`wuff` font decoding, and emoji cluster splitting.
+

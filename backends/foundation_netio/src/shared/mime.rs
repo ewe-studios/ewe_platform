@@ -62,3 +62,11 @@ pub fn from_extension(ext: &str) -> Option<&'static str> {
 pub fn from_path(path: impl AsRef<Path>) -> Option<&'static str> {
     path.as_ref().extension()?.to_str().and_then(from_extension)
 }
+
+/// The media type for the last extension of a `no_std` [`PurePath`](foundation_nostd::path::PurePath).
+///
+/// Matches [`from_path`] without requiring `std::path::Path`.
+#[must_use = "the caller picks the fallback; an unknown name returns None"]
+pub fn from_pure_path(path: impl AsRef<foundation_nostd::path::PurePath>) -> Option<&'static str> {
+    path.as_ref().extension().and_then(from_extension)
+}

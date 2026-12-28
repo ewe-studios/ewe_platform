@@ -781,6 +781,12 @@ Feature: Chart in the component gallery
       When I compare the four monthly series
       Then Monthly Recurring Revenue starts at 39,206 and Conversion Rate starts at 2.33
       And Active Subscriptions changes in steps and Deploys marks the monthly points
+      And both monthly lines span January to December across the full plot width
+      And Active Subscriptions holds each level horizontally until the next month and then changes vertically
+      And the 12 monthly levels form 23 vertices without permanent dots
+      And Deploys connects 12 round dots with a smooth line and leaves the area below clear
+      And each dot measures 8 points across and both lines measure 2 points thick
+      And both plots show dashed horizontal grid lines
 
   Rule: The area fills end at their baselines and the two revenue series stay separate
 
@@ -822,6 +828,10 @@ Feature: Chart in the component gallery
       Then Automotive contributes 82,056,000,000 dollars through one band to Total Revenue
       And TSLA Income Statement shows FY 2025 above the diagram
       And the headline reads “$82056.0M of revenue, down 6.3% year over year”
+      And the 2025 diagram shows 11 signed changes between the amounts and account names
+      And each change shows its direction with an arrow and its sign with the number
+      And the two Other nodes show $0.86B and $0.49B
+      And the band from Total Revenue to Cost Of Revenues changes from blue to orange
 
   Rule: Each year shows its own thirteen categories and matching flow amounts without reusing the other year
 
@@ -830,6 +840,11 @@ Feature: Chart in the component gallery
       When I compare the two years
       Then each year shows its own thirteen categories and matching flow amounts without reusing the other year
       And FY 2024 shows “$87604.0M of revenue, down 3.5% year over year”
+      And the 2024 diagram shows amounts and account names without percentage changes
+      And the two Other nodes for 2024 show $1.27B and $0.10B
+      And each diagram has 13 nodes and 12 ribbons with 40 points between adjacent nodes in a column
+      And each ribbon blends from the source color to the destination color at 30% opacity before hover
+      And both diagrams keep their positions, labels and colors after Replay
 
   Rule: Complete cards move onto later rows without losing legends, dates or the final income statement
 
@@ -869,6 +884,11 @@ Feature: Chart in the component gallery
       When I compare the trace with the time scale
       Then the trace starts at 09:30 with 148.39 and ends at 14:41 with 150.00
       And the remaining time range from 14:42 to 16:00 has no price trace
+      And straight segments join 312 samples across the first 312 of 391 minute positions
+      And the lower limit lies one quarter of the observed price range below the lowest price
+      And I see time labels at 09:30, 11:40 and 13:50
+      And the fill fades to the baseline and stops at the last sample
+      And the resting trace shows no point markers and the horizontal grid lines use dashes
 
   Rule: Visitors spans its own row
 
@@ -1038,6 +1058,10 @@ Scenario: Read the two visitor series
   When I follow the two series through the period
   Then the card identifies Desktop and Mobile
   And the caption uses visitors over the last three months
+  And the smooth Desktop and Mobile curves share a zero baseline and span the plot width
+  And each fill fades continuously from 45% opacity at the top to zero at the baseline
+  And the resting curves show no permanent markers
+  And the horizontal grid lines use dashes and the dates appear at eight-day intervals
 ```
 
 <a id="scenario-reference-2"></a>
@@ -1176,6 +1200,54 @@ Scenario: Trace the Automotive contribution
   And unrelated bands fade to 9% opacity
   And all nodes keep their previous positions
 ```
+
+## Compare the original Kit drawings
+
+Use the local Kit checkout at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+Read the [story source](../research/01-source.md#evidence), its input data and the drawing code together.
+Paths below start at `crates/`. The story file is `story/src/stories/chart_story/chart_story.rs`.
+A point is a logical display unit. A ribbon connects two accounts in an income statement.
+Tesla uses the stock symbol TSLA. The statements identify each fiscal year (FY).
+
+| Card and original image | Story lines | Drawing source and visible result |
+| --- | --- | --- |
+| [1 · Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) | 482–490, 520–545 | `component/src/chart/area_chart.rs` lines 363–506 and 588–599. Draw each series independently. Show guide dots only during inspection. |
+| [27 · Active Subscriptions](../../../design/explorer-review/reference/light/13-chart-page12.jpg) | 1141–1155 | `component/src/chart/line_chart.rs` lines 458–476. Draw the horizontal part before the vertical part of each step. |
+| [28 · Deploys](../../../design/explorer-review/reference/light/13-chart-page12.jpg) | 1156–1175 | Use the same line renderer with round dots. Keep each dot circular at both widths. |
+| [32 · Intraday Price](../../../design/explorer-review/reference/light/13-chart-page14.jpg) | 1257–1284 | Use the area renderer with straight segments. Reserve all minute positions. Leave the remaining 79 positions empty. |
+| [37 · TSLA Income Statement 2025](../../../design/explorer-review/reference/light/13-chart-page17.jpg) | 1300–1368 | Read `story/src/fixtures/tsla-income-statement.json` lines 4–176. Show a change only when the account has one. |
+| [38 · TSLA Income Statement 2024](../../../design/explorer-review/reference/light/13-chart-page17.jpg) | 1300–1368 | Read the same data file at lines 178–350. Keep the 2024 values and the two-line label format. |
+
+Use `component/src/chart/mod.rs` lines 412–420 and 490–510 for the grid.
+Each dash measures four points. The gap measures two points. Keep the baseline solid.
+Use `component/src/chart/sankey_chart.rs` lines 445–528 and 600–749 for label space, ribbon colors and text.
+Center the nodes and use the square root of each amount to scale its height.
+Keep the 264-point annual plot height when the footer wraps.
+Compare the amount, optional change, account name and footer for each year.
+
+Check the local and signed server windows at the reference width of 1141 points.
+Compare the [dark opening](../../../design/explorer-review/reference/dark/13-chart.jpg) and the light images above.
+Repeat the checks at panel widths of 607 and 608 points. Check the last card in each layout.
+Record clipped numbers, label collisions and any differences from the reference separately.
+A matching amount or tooltip alone cannot establish a visual match.
+
+#### Read the complete annual figures when the panel narrows
+
+For both statements on [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg), keep numbers, signs and precision.
+The owner approves this adjustment to the reference when a numeric line does not fit.
+Keep 10 points for every account name and every figure that fits.
+For an overflowing figure, use the largest fitting size from 8 through 10 points.
+Keep every node in place. Keep the full name and amount on hover.
+If the complete change still overflows at eight points, remove just the excess space after the arrow.
+Keep the arrow and all other characters. Retain the six-point gap beside the node.
+
+| Given | When | Then |
+| --- | --- | --- |
+| The 2025 Automotive amount fits at 10 points | I narrow the panel | I still read $82.06B at 10 points. |
+| The 2025 energy change needs 54 points at the default size | I give it 43.2 points of space | I read ▲ +26.62% at 8 points. |
+| A change fits between 8 and 10 points | I resize the panel | The complete change uses the largest size that fits. |
+| The eight-point change needs 44.293 points | I give it 43.2 points | The space after the arrow decreases by 1.093 points. |
+| The two 2024 accounts are close | I read the narrow statement after Replay | I can distinguish $17.45B from $1.27B. |
 
 ## Verbs (actions)
 
@@ -1361,3 +1433,43 @@ Implementation requires owner approval. [Return to the story](../STORY.md).
 Check 24 scenarios and the four rows of the resize outline in both delivery modes.
 Reject extra controls, missing periods, incorrect data, clipped cards and an incomplete final row.
 The final row of bars at two columns contains one full-width Orders card.
+
+### Follow the selected points
+
+The owner approves the same point highlight across the Chart gallery on 21 December 2026.
+Use the [38 pointer examples](#read-values-with-the-pointer) for the targets and readings.
+A series is a set of related values. Each selected series has its own marker at its actual score.
+
+| Cards | Selection | Marker |
+| --- | --- | --- |
+| 1 | Visitors by date | Desktop and Mobile |
+| 6–9 | Nearest radar spoke | One per product, including both Alpha and Beta in the comparison |
+| 25–28 | Monthly line, step or dot | One at the selected reading |
+| 29–32 | Area by month or minute | One per series, including both years in the comparison |
+| 2–5, 10–24, 33–38 | Sector, bar, stack, candle or flow node | Retain the shape highlight and its tooltip |
+
+[Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) · [Radar](../../../design/explorer-review/reference/light/13-chart-page2.jpg) · [Monthly points](../../../design/explorer-review/reference/light/13-chart-page12.jpg) · [Area points](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+
+Given the pointer starts outside a plot, when I select a point, then its dot appears at that reading.
+The dot has an eight-point diameter and a one-point border in the background color.
+A ring in the series color grows to a diameter of 20 points at 20 percent opacity.
+When I change the selection, each dot and its ring move together without passing the new value.
+When I leave the plot, the rings shrink and all temporary markers fade.
+The six Review Grades dots and the fixed Deploys dots remain visible.
+With reduced motion, I see the final selection immediately.
+
+### Compare the desktop point markers
+
+Open the [desktop captures](../checks/04-acceptance/native/narrow-review/). Compare `radar-light.png` and `radar-dark.png`.
+Use `line-area-hover.png` for the line and area points.
+
+Read each radar row from left to right. Compare the first score, the change of spoke and the second score.
+After exit, the temporary markers disappear. The fixed dots remain on Review Grades.
+The frame after input can still show the previous position. The timed checks measure intermediate positions.
+
+### Follow the selected shape
+
+The owner approves this extension on 21 December 2026.
+Use the [sector examples](../../113-pie-chart/features/03-story.md#move-between-sectors) for cards 2 through 5.
+Use the [category examples](../../111-bar-chart/features/03-story.md#follow-a-category) for cards 10 through 24.
+The pointer readings and the order of all 38 cards stay the same.

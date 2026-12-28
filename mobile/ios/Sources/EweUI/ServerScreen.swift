@@ -113,12 +113,19 @@
       VStack {
         Text(message)
         Button("Reconnect") {
+          issue = nil
           if let recovery = connection?.store.recovery {
             Task {
               do { try await recovery.retry(); issue = nil }
-              catch { issue = error.localizedDescription }
+              catch {
+                connection = nil
+                attempt += 1
+              }
             }
-          } else { attempt += 1 }
+          } else {
+            connection = nil
+            attempt += 1
+          }
         }
       }
     }

@@ -12,8 +12,8 @@ use futures_util::StreamExt as _;
 use gpui::{AppContext as _, BackgroundExecutor, Context, Window, WindowOptions};
 
 use super::{
-    connect_remote, run_window, stream_error, Content, DesktopError, DesktopNode, DesktopStreams,
-    DesktopView, EventInput, GeneratedTheme, LaunchAssets, NativeCore, Surface, View,
+    Content, DesktopError, DesktopNode, DesktopStreams, DesktopView, EventInput, GeneratedTheme,
+    LaunchAssets, NativeCore, Surface, View, connect_remote, run_window, stream_error,
 };
 
 /// The service routes and timing policy for a live desktop window.
@@ -315,6 +315,11 @@ impl Watch {
                                     surface.external_links.clone_from(&previous.external_links);
                                     surface.exports.clone_from(&previous.exports);
                                     surface.open_link.clone_from(&previous.open_link);
+                                    surface.system_notifications =
+                                        Arc::clone(&previous.system_notifications);
+                                    surface.native_picker_backend =
+                                        Arc::clone(&previous.native_picker_backend);
+                                    surface.appearance = previous.appearance;
                                     surface.streams = Some(source.streams.clone());
                                     surface.live = Some(handle.clone());
                                     let root = cx.new(|_| surface);

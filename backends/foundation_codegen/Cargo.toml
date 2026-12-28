@@ -25,7 +25,7 @@ swc_ecma_transforms_base = { workspace = true, optional = true }
 syn = { version = "2", features = ["full", "visit", "parsing", "extra-traits"] }
 quote = "1"
 proc-macro2 = { version = "1", features = ["span-locations"] }
-walkdir = "2"
+walkdir = "3"
 toml = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 derive_more = { workspace = true }

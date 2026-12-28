@@ -15,6 +15,8 @@ mod date_picker;
 mod dialog;
 #[cfg(feature = "desktop-headless-tests")]
 mod editor_input;
+#[cfg(feature = "desktop-headless-tests")]
+mod external_links;
 mod fields;
 #[cfg(feature = "desktop-headless-tests")]
 mod forms_keyboard;

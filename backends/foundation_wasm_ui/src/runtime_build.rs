@@ -37,7 +37,73 @@ pub fn stage_tooling(destination: &Path) -> io::Result<()> {
 pub fn bundle_tools(
     runtime: &Path,
 ) -> io::Result<foundation_codegen::javascript::JavaScriptBundle> {
-    bundle(&runtime.join(TOOLS_ENTRY))
+    if !runtime.join("foundation-inspect-tools.js").is_file() || runtime.join("inspection").is_dir()
+    {
+        return bundle(&runtime.join(TOOLS_ENTRY));
+    }
+
+    // Stage the embedded inspection modules in a temporary directory so bundling
+    // never writes duplicate inspection files into the repository.
+    let staging = tempfile::tempdir()?;
+    let staged_runtime = staging.path().join("foundation_wasm_jsruntime/runtimes");
+    fs::create_dir_all(staged_runtime.join("inspection"))?;
+    for entry in fs::read_dir(runtime)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if entry.path().extension().is_some_and(|ext| ext == "js")
+            && [READABLE, MINIFIED, TOOLS, PRODUCTION]
+                .iter()
+                .all(|skip| name != *skip)
+        {
+            fs::copy(entry.path(), staged_runtime.join(&name))?;
+        }
+    }
+    for &(name, contents) in foundation_wasm_jsruntime::INSPECTION_TOOL_MODULES {
+        if name.starts_with("inspection/") {
+            fs::write(staged_runtime.join(name), contents)?;
+        }
+    }
+    let runtime_canon = runtime.canonicalize()?;
+    let backends = runtime_canon.parent().and_then(Path::parent);
+    if let Some(core_source) = backends
+        .map(|dir| dir.join("foundation_wasm/runtime/foundation-wasm.js"))
+        .filter(|path| path.is_file())
+    {
+        let staged_core = staging.path().join("foundation_wasm/runtime");
+        fs::create_dir_all(&staged_core)?;
+        fs::copy(core_source, staged_core.join("foundation-wasm.js"))?;
+    }
+
+    let mut bundled = bundle(&staged_runtime.join(TOOLS_ENTRY))?;
+    let staged_runtime_canon = staged_runtime.canonicalize()?;
+    let staged_root_canon = staging.path().canonicalize()?;
+    bundled.inputs = bundled
+        .inputs
+        .into_iter()
+        .map(|input| {
+            if let Ok(relative) = input.strip_prefix(&staged_runtime_canon) {
+                if let Ok(file) = relative.strip_prefix("inspection") {
+                    if let Some(source) = backends
+                        .map(|dir| dir.join("foundation_inspect/js").join(file))
+                        .filter(|path| path.is_file())
+                    {
+                        return source;
+                    }
+                }
+                return runtime_canon.join(relative);
+            }
+            if let Ok(relative) = input.strip_prefix(&staged_root_canon) {
+                if let Some(source) = backends
+                    .map(|dir| dir.join(relative))
+                    .filter(|path| path.is_file())
+                {
+                    return source;
+                }
+            }
+            input
+        })
+        .collect();
+    Ok(bundled)
 }
 
 fn bundle(entry: &Path) -> io::Result<foundation_codegen::javascript::JavaScriptBundle> {
@@ -46,7 +112,6 @@ fn bundle(entry: &Path) -> io::Result<foundation_codegen::javascript::JavaScript
 
 /// Generate the browser scripts or compare them with the destination files.
 pub fn generate(runtime: &Path, output: &Path, check: bool) -> io::Result<Vec<PathBuf>> {
-    sync_inspection(runtime, check)?;
     let application = bundle(&runtime.join("runtime-entry.js"))?;
     let tools = bundle_tools(runtime)?;
     let stats = fs::read(runtime.join(STATS_MODULE))?;
@@ -64,33 +129,6 @@ pub fn generate(runtime: &Path, output: &Path, check: bool) -> io::Result<Vec<Pa
     inputs.sort_unstable();
     inputs.dedup();
     Ok(inputs)
-}
-
-fn sync_inspection(runtime: &Path, check: bool) -> io::Result<()> {
-    let Some(backends) = runtime.parent().and_then(Path::parent) else {
-        return Ok(());
-    };
-    let package = backends.join("foundation_inspect/js");
-    if !package.is_dir() {
-        return Ok(());
-    }
-
-    let modules = runtime.join("inspection");
-    if !check {
-        fs::create_dir_all(&modules)?;
-    }
-    for module in [
-        "body-copy.js",
-        "browser-facts.js",
-        "mockup.js",
-        "runner.js",
-        "skipped-heading.js",
-    ] {
-        write_script(&modules, module, &fs::read(package.join(module))?, check)?;
-    }
-    let mut legacy = fs::read(package.join("named-elements.js"))?;
-    legacy.extend_from_slice(b"\nglobalThis.FoundationUiObservation = createObservationTools();\n");
-    write_script(runtime, STATS_MODULE, &legacy, check)
 }
 
 fn write_script(output: &Path, name: &str, contents: &[u8], check: bool) -> io::Result<()> {

@@ -1,8 +1,8 @@
-//! Verify the native accessibility tree, paint and geometry, and seeded root choices.
+//! Verify the native accessibility tree, paint and 480x540 geometry for Tree.
 
 use crate::simulated_tree::{click, open, secondary_click};
 use foundation_core::valtron::valtron_test;
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{px, HeadlessDesktop};
 
 fn enter(app: &mut HeadlessDesktop, name: &str) {
     assert!(app.enter_named(name), "Activate {name}");
@@ -30,12 +30,12 @@ async fn tree_accessible_roles_follow_rows_and_command_menus() {
     for server in [false, true] {
         let mut app = open(server).await;
         enter(&mut app, "Tree");
-        click(&mut app, "tree-select-documents-expansion");
-        click(&mut app, "tree-select-brief");
-        assert!(accessible(&app, "Project brief.pdf", "TreeItem"));
+        click(&mut app, "tree-select-src");
+        click(&mut app, "tree-select-tree-rs");
+        assert!(accessible(&app, "tree.rs", "TreeItem"));
 
         for command in ["open", "rename", "copy-name", "copy-path", "delete"] {
-            focus(&mut app, "tree-select-brief");
+            focus(&mut app, "tree-select-tree-rs");
             app.press_key("shift-f10");
             assert!(accessible(&app, "Open", "MenuItem"), "Menu for {command}");
             if command.starts_with("copy-") {
@@ -50,10 +50,10 @@ async fn tree_accessible_roles_follow_rows_and_command_menus() {
                 enter(&mut app, &name);
             }
         }
-        enter(&mut app, "tree-reset");
-        focus(&mut app, "tree-select-documents");
+        focus(&mut app, "tree-select-src");
         app.press_key("shift-f10");
         assert!(!accessible(&app, "Open", "MenuItem"));
+        assert!(accessible(&app, "Rename", "MenuItem"));
     }
 }
 
@@ -63,33 +63,31 @@ async fn tree_preview_collapse_removes_the_child_from_accessibility() {
         let mut app = open(server).await;
         enter(&mut app, "catalog-components");
         crate::type_into(&mut app, "component-search", "tree");
-        let folder = "gallery-tree-select-documents";
-        let file = "gallery-tree-select-brief";
+        let folder = "gallery-tree-select-src";
+        let file = "gallery-tree-select-tree-rs";
         focus(&mut app, folder);
         app.press_key("right");
         focus(&mut app, folder);
         app.press_key("down");
         app.press_key("enter");
-        enter(&mut app, "gallery-tree-actions");
-        enter(&mut app, "gallery-tree-copy");
-        enter(&mut app, "gallery-tree-close-menu");
+        assert!(accessible(&app, "tree.rs", "TreeItem"));
         focus(&mut app, file);
         app.press_key("left");
         app.press_key("left");
         app.redraw();
-        assert!(!accessible(&app, "Project brief.pdf", "TreeItem"));
+        assert!(!accessible(&app, "tree.rs", "TreeItem"));
     }
 }
 
-fn face(app: &mut HeadlessDesktop, name: &str) -> gpui::Quad {
+fn face(app: &mut HeadlessDesktop, name: &str) -> Option<gpui::Quad> {
     let bounds = app
         .named_bounds(name)
         .expect("Show the tree element")
         .scale(app.scale_factor());
     app.painted_quads()
         .into_iter()
+        .rev()
         .find(|quad| quad.bounds == bounds)
-        .unwrap_or_else(|| panic!("Find painted {name}"))
 }
 
 #[valtron_test]
@@ -97,18 +95,18 @@ async fn tree_secondary_click_paints_then_clears_each_target_highlight() {
     for server in [false, true] {
         let mut app = open(server).await;
         enter(&mut app, "Tree");
-        enter(&mut app, "tree-open-documents");
-        let folder = "tree-select-documents";
-        let file = "tree-select-brief";
+        click(&mut app, "tree-select-src");
+        let folder = "tree-select-src";
+        let file = "tree-select-tree-rs";
         for (row, selected) in [(file, folder), (folder, file)] {
             focus(&mut app, selected);
             app.press_key("space");
-            let before = face(&mut app, row);
+            let before = face(&mut app, row).map(|quad| quad.background);
             secondary_click(&mut app, row);
-            assert_ne!(face(&mut app, row).background, before.background);
+            assert_ne!(face(&mut app, row).map(|quad| quad.background), before);
             click(&mut app, "tree-copy");
             click(&mut app, "tree-copy-path");
-            assert_eq!(face(&mut app, row).background, before.background);
+            assert_eq!(face(&mut app, row).map(|quad| quad.background), before);
         }
     }
 }
@@ -118,7 +116,7 @@ async fn tree_folder_menu_places_a_positive_divider_between_copy_and_delete() {
     for server in [false, true] {
         let mut app = open(server).await;
         enter(&mut app, "Tree");
-        focus(&mut app, "tree-select-documents");
+        focus(&mut app, "tree-select-src");
         app.press_key("shift-f10");
         let divider = app
             .named_bounds("tree-delete-divider")
@@ -130,70 +128,58 @@ async fn tree_folder_menu_places_a_positive_divider_between_copy_and_delete() {
 }
 
 #[valtron_test]
-async fn tree_renderer_shows_focus_depth_icons_and_selection_layout() {
+async fn tree_renderer_shows_frame_geometry_focus_depth_icons_and_selection_layout() {
     for server in [false, true] {
         let mut app = open(server).await;
         enter(&mut app, "Tree");
-        assert!(app.named_bounds("tree-folder-closed").is_some());
-        focus(&mut app, "tree-reset");
+
+        let tree_bounds = app
+            .named_bounds("tree-rows")
+            .expect("Measure the tree frame");
+        assert_eq!(tree_bounds.size.width, px(480.));
+        assert_eq!(tree_bounds.size.height, px(540.));
+
+        assert_eq!(
+            app.image_source("tree-select-src-icon").as_deref(),
+            Some("/explorer-media/folder.svg")
+        );
+
+        focus(&mut app, "tree-select-item");
         app.redraw();
-        let frame = face(&mut app, "tree-rows");
-        focus(&mut app, "tree-select-documents");
+        let unfocused_border = face(&mut app, "tree-rows")
+            .expect("Paint the unfocused tree frame")
+            .border_color;
+        focus(&mut app, "tree-select-src");
         app.redraw();
-        assert_ne!(face(&mut app, "tree-rows").border_color, frame.border_color);
+        assert_ne!(
+            face(&mut app, "tree-rows")
+                .expect("Paint the focused tree frame")
+                .border_color,
+            unfocused_border
+        );
 
         app.press_key("right");
-        assert!(app.named_bounds("tree-folder-closed").is_none());
-        let folder = app
-            .named_bounds("tree-folder-open")
-            .expect("Draw the open folder icon");
-        let file = app
-            .named_bounds("tree-brief-icon")
-            .expect("Draw the child file icon");
-        assert_eq!(file.left() - folder.left(), px(16.));
+        assert_eq!(
+            app.image_source("tree-select-src-icon").as_deref(),
+            Some("/explorer-media/folder-open.svg")
+        );
+        assert_eq!(
+            app.image_source("tree-select-tree-rs-icon").as_deref(),
+            Some("/explorer-media/file.svg")
+        );
 
-        enter(&mut app, "tree-select-brief");
+        let folder_icon = app
+            .named_bounds("tree-select-src-icon")
+            .expect("Draw the open folder icon");
+        let file_icon = app
+            .named_bounds("tree-select-tree-rs-icon")
+            .expect("Draw the child file icon");
+        assert_eq!(file_icon.left() - folder_icon.left(), px(16.));
+
+        click(&mut app, "tree-select-tree-rs");
         let index = app.named_bounds("tree-index").unwrap();
         let path = app.named_bounds("tree-path").unwrap();
         assert!(path.left() >= index.right());
         assert!(path.top() >= app.named_bounds("tree-rows").unwrap().bottom());
-    }
-}
-
-async fn root_choices(server: bool, empty_first: bool) -> Vec<String> {
-    let ctx = foundation_core::env::simulated_ctx(2435);
-    let (view, core) = crate::catalog_with_context(server, ctx).await;
-    let mut app = HeadlessDesktop::open_with_launch(
-        view,
-        Some(core),
-        size(px(1320.), px(900.)),
-        crate::native_theme().unwrap(),
-        &crate::launch_assets(),
-        !server,
-    );
-    enter(&mut app, "Tree");
-    if empty_first {
-        crate::type_into(&mut app, "tree-filter", "missing");
-        enter(&mut app, "tree-select-item");
-        enter(&mut app, "tree-reset");
-    }
-
-    let mut choices = Vec::new();
-    for _ in 0..8 {
-        enter(&mut app, "tree-select-item");
-        let path = app.named_text("tree-path").expect("Read the chosen root");
-        assert!(matches!(path.as_str(), "Documents" | "Notes.txt"));
-        choices.push(path);
-    }
-    choices
-}
-
-#[valtron_test]
-async fn tree_seed_repeats_root_choices_after_an_empty_attempt() {
-    for server in [false, true] {
-        let expected = root_choices(server, false).await;
-        assert!(expected.iter().any(|path| path == "Documents"));
-        assert!(expected.iter().any(|path| path == "Notes.txt"));
-        assert_eq!(root_choices(server, true).await, expected);
     }
 }

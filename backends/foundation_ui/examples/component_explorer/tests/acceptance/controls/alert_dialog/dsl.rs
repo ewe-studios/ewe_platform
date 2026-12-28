@@ -49,7 +49,7 @@ impl<D: Gallery> Steps<D> {
         // Dialog applies its width property after the story style.
         near(modal.width, 448.);
         near(modal.middle(), 1141. / 2.);
-        near(modal.y, 200.);
+        near(modal.y + modal.height / 2., 2000. / 2.);
         assert!(modal.bottom() <= 2000.);
         self.optional("alert-dialog-title", e.title);
         let body = self.read("alert-dialog-message", e.body);

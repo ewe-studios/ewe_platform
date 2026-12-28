@@ -86,6 +86,7 @@ where
             assert!(bounds.width > 0. && bounds.height > 0.);
             assert!(bounds.x.is_finite() && bounds.y.is_finite());
             let coordinates = match example.source {
+                WindowSource::Web => CoordinateSpace::CssPixels,
                 WindowSource::Android => CoordinateSpace::ScreenPixels,
                 WindowSource::Ios => CoordinateSpace::ScreenPoints,
                 WindowSource::Gpui if cfg!(target_os = "macos") => CoordinateSpace::ScreenPoints,

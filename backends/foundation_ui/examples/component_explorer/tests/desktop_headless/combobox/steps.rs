@@ -16,7 +16,7 @@ pub(super) struct Steps {
     opening: Option<[SurfaceFrame; 3]>,
     settled: Option<SurfaceFrame>,
     selection: Option<super::driver::FoodSelection>,
-    food: Option<(bool, bool)>,
+    food: Option<Vec<String>>,
 }
 const FRAMEWORKS: &[&str] = &["Next.js", "SvelteKit", "Nuxt.js", "Remix", "Astro"];
 const MANY: &[&str] = &[
@@ -33,6 +33,8 @@ const INDUSTRIES: &[&str] = &[
     "Education",
     "Entertainment",
 ];
+
+const MENU_BAR_HEIGHT: f32 = 32.;
 
 impl Steps {
     pub(super) fn new(gallery: Gallery) -> Self {
@@ -105,8 +107,48 @@ impl Steps {
         Self::read(&self.page.reports[&r], &format!("{name}: {labels:?}"));
     }
 
-    pub(super) fn given_combobox_is_open(&mut self) {
+    pub(super) fn given_the_card_is_visible(&mut self) {
+        assert!(self.gallery.reveal_card());
+    }
+    pub(super) fn when_i_open_the_combobox_card(&mut self) {
+        assert!(self.gallery.open_card());
         self.capture();
+    }
+    pub(super) fn then_the_gallery_is_complete(&self) {
+        Self::read(self.page.title(), "Combobox");
+        assert_eq!(
+            self.page.frames,
+            SECTIONS
+                .iter()
+                .map(|entry| Some(entry.0))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            self.page.lines,
+            [
+                Report::Basic,
+                Report::Grouped,
+                Report::Badges,
+                Report::Count
+            ]
+            .map(Some)
+        );
+    }
+    pub(super) fn then_empty_search_stays_active(&self) {
+        assert_eq!(self.page.error, None);
+        self.then_search_has_focus(Footer);
+        self.then_empty_schools();
+        self.then_university_trigger("Harvard University");
+        self.then_reports_align();
+        self.report(Report::Badges, &["React", "Angular"]);
+        self.report(Report::Count, &MANY[..6]);
+    }
+    pub(super) fn then_list_is_above_trigger(&self) {
+        assert_eq!(self.gallery.upper_gap(), Some(6.));
+    }
+    pub(super) fn given_combobox_is_open(&mut self) {
+        self.given_the_card_is_visible();
+        self.when_i_open_the_combobox_card();
         Self::read(self.page.title(), "Combobox");
     }
     pub(super) fn when_i_open(&mut self, p: Picker) {
@@ -115,6 +157,14 @@ impl Steps {
         if p == Default {
             self.settled = Some(self.gallery.popup_frame());
         }
+    }
+    pub(super) fn when_i_click_the_background(&mut self) {
+        assert!(self.gallery.click_background());
+        self.capture();
+    }
+    pub(super) fn when_i_click_the_trigger(&mut self, p: Picker) {
+        assert!(self.gallery.show_choices(p));
+        self.capture();
     }
     pub(super) fn then_the_search_precedes_the_choices(&self, p: Picker) {
         let section = &self.page.sections[&p];
@@ -176,25 +226,30 @@ impl Steps {
             (Values, 1168.),
         ] {
             let frame = Self::rect(&self.page.sections[&p].frame);
-            assert_eq!((frame.x, frame.y, frame.right()), (271., y, 1125.), "{p:?}");
+            assert_eq!(
+                (frame.x, frame.y, frame.right()),
+                (271., y + MENU_BAR_HEIGHT, 1125.),
+                "{p:?}"
+            );
             if !matches!(p, Values) {
                 let trigger = Self::rect(&self.page.sections[&p].trigger);
-                assert_eq!((trigger.x, trigger.y), (558., y + 17.), "{p:?}");
+                assert_eq!(
+                    (trigger.x, trigger.y),
+                    (558., y + MENU_BAR_HEIGHT + 17.),
+                    "{p:?}"
+                );
             }
         }
     }
     pub(super) fn then_layout_matches(&self) {
-        // The reference sidebar ends at the inclusive pixel 254.
-        let content_start = 255.;
-
         for (i, &(p, _, _, label)) in (0u16..).zip(SECTIONS.iter()) {
             let frame = Self::rect(&self.page.sections[&p].frame);
             assert_eq!(
                 (frame.x, frame.y, frame.w),
-                (271., 203. + 157. * f32::from(i), 854.),
+                (271., 203. + MENU_BAR_HEIGHT + 157. * f32::from(i), 854.),
                 "{p:?}"
             );
-            assert_eq!(self.page.insets(p, content_start), (16., 16.));
+            assert_eq!(self.page.insets(p), (16., 16.));
             if matches!(p, Values) {
                 assert_eq!(frame.h, 162.);
                 Self::absent(&self.page.sections[&p].trigger);
@@ -220,6 +275,7 @@ impl Steps {
                 );
             }
         }
+        assert_eq!(self.page.viewport_origin(), 255.);
     }
     pub(super) fn then_page_description_matches(&self) {
         Self::read(
@@ -402,7 +458,7 @@ impl Steps {
     pub(super) fn then_university_added(&self, label: &str) {
         self.rows(Footer, &[label], &[], &[]);
         Self::absent(&self.page.sections[&Footer].empty);
-        self.then_university_trigger("Select university");
+        self.then_university_trigger("Harvard University");
         assert_eq!(self.page.sections[&Footer].query.as_deref(), Some(label));
         Self::above(
             &self.page.sections[&Footer].choices[0].entry,
@@ -513,6 +569,11 @@ impl Steps {
             &self.page.sections[&Count].count,
             &self.page.sections[&Count].label,
         );
+        assert_eq!(self.page.sections[&Count].counter_fill, Some(0xdc26_26ff));
+        assert_eq!(
+            self.page.sections[&Count].number_color.as_deref(),
+            Some("#ffffff")
+        );
         let circle = Self::rect(&self.page.sections[&Count].counter);
         assert_eq!((circle.w, circle.h), (16., 16.));
         assert_eq!(
@@ -561,27 +622,22 @@ impl Steps {
         self.then_food_is("Spinach");
         assert!(self.page.sections[&Groups].trigger_focused);
     }
-    pub(super) fn then_search_preserves_rows(&self, p: Picker) {
+    pub(super) fn then_search_filters_rows(&self, p: Picker, expected: &[&str]) {
         Self::rect(&self.page.sections[&p].clear_query);
-        match p {
-            Maximum => self.rows(p, MANY, &[], &[]),
-            Pinned => self.then_pinned_checks(false),
-            Rich => self.then_featured(false),
-            _ => panic!("Expected a custom list"),
-        }
+        self.rows(p, expected, &[], &[]);
     }
 }
 
 impl Steps {
-    pub(super) fn given_food_preview(&self) {
-        assert!(self.gallery.food_available());
+    pub(super) fn given_food_preview(&mut self) {
+        assert!(self.gallery.reveal_food());
     }
     pub(super) fn when_i_filter_food(&mut self, query: &str) {
         assert!(self.gallery.filter_food(query));
         self.food = Some(self.gallery.food_results());
     }
     pub(super) fn then_only_broccoli_is_visible(&self) {
-        assert_eq!(self.food, Some((true, false)));
+        assert_eq!(self.food.as_deref().expect("Read results"), ["broccoli"]);
     }
     pub(super) fn given_motion_is_enabled(&mut self) {
         self.gallery.allow_motion();
@@ -613,6 +669,7 @@ impl Steps {
         Self::check_settled_surface(end);
     }
 }
+
 impl Steps {
     pub(super) fn when_i_try_broccoli(&mut self) {
         self.selection = Some(self.gallery.try_broccoli());
@@ -620,6 +677,8 @@ impl Steps {
     pub(super) fn then_the_field_has_no_selection(&self) {
         let result = self.selection.as_ref().expect("Broccoli selection");
         assert!(result.reachable);
+        assert_eq!(result.enabled, Some(false));
+        assert_eq!(result.field_enabled, Some(true));
         assert_eq!(result.committed, None);
     }
 }

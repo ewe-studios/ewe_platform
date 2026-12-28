@@ -49,16 +49,39 @@ fn embedded_returns_every_browser_module() {
 #[test]
 fn embedded_returns_every_inspection_module() {
     let embedded = Embedded;
+    let inspect_dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../foundation_inspect/js");
+    let mut inspect_count = 0usize;
+    let mut tools_checked = false;
     for &(name, contents) in INSPECTION_TOOL_MODULES {
-        let actual = embedded
-            .read_utf8_for(name)
-            .unwrap_or_else(|| panic!("missing embedded inspection module {name}"));
-        assert_eq!(
-            actual,
-            contents.as_bytes(),
-            "embedded bytes differ for {name}"
-        );
+        if let Some(file) = name.strip_prefix("inspection/") {
+            let source = inspect_dir.join(file);
+            let expected = std::fs::read_to_string(&source).unwrap_or_else(|err| {
+                panic!("missing inspection source {}: {err}", source.display())
+            });
+            assert_eq!(
+                contents,
+                expected,
+                "embedded inspection module differs from {}",
+                source.display()
+            );
+            inspect_count += 1;
+        } else {
+            let actual = embedded
+                .read_utf8_for(name)
+                .unwrap_or_else(|| panic!("missing embedded inspection module {name}"));
+            assert_eq!(
+                actual,
+                contents.as_bytes(),
+                "embedded bytes differ for {name}"
+            );
+            if name == "foundation-inspect-tools.js" {
+                tools_checked = true;
+            }
+        }
     }
+    assert!(tools_checked, "missing foundation-inspect-tools.js entry");
+    assert_eq!(inspect_count, 5, "expected five foundation_inspect modules");
 }
 
 #[test]

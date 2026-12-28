@@ -118,7 +118,7 @@ async fn mount_panel(direction: &'static str) -> (std::sync::Arc<NativeCore>, De
     ctx.store(ViewIds::default());
     ctx.store(Mutex::new(PanelDocument {
         direction,
-        sheet: Sheet::new("sheet", "Sheet details", SheetEdge::End),
+        sheet: Sheet::new("sheet", "Sheet details", SheetEdge::End).with_overlay_closable(false),
         alert: AlertDialog::new("alert", "Delete draft?"),
         events: Vec::new(),
         mount: None,

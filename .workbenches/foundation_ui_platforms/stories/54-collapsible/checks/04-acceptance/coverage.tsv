@@ -1,0 +1,36 @@
+feature	line	group	scenario	method
+03-story.md	189	gallery	Open Collapsible	open_collapsible
+03-story.md	197	gallery	Read the page description in both themes	page_description
+03-story.md	204	gallery	Compare the initial frame geometry	initial_frame_geometry
+03-story.md	212	gallery	Choose Toggle details	toggle_details
+03-story.md	220	gallery	Collapse its details	collapse_details
+03-story.md	227	gallery	Click the question row away from its arrow	click_question_text
+03-story.md	235	gallery	Choose the bottom trigger	bottom_trigger
+03-story.md	244	gallery	Expand Notification settings	expand_settings
+03-story.md	251	gallery	Toggle Email notifications	toggle_email
+03-story.md	258	gallery	Expand API Keys	expand_keys
+03-story.md	266	gallery	Choose More for Development	development_more
+03-story.md	274	gallery	Collapse ui	collapse_ui
+03-story.md	281	gallery	Expand Profile	expand_profile
+03-story.md	288	gallery	Compare the visible headings and descriptions	headings_and_descriptions
+03-story.md	303	gallery	Check all disclosure states	initial_disclosures
+03-story.md	312	gallery	Turn off Push notifications	turn_off_push
+03-story.md	319	gallery	Turn on SMS notifications	turn_on_sms
+03-story.md	326	gallery	Reopen Notification settings	reopen_settings
+03-story.md	333	gallery	Read the displayed masks	displayed_masks
+03-story.md	344	gallery	Choose Add key	add_key
+03-story.md	351	gallery	Click Billing	billing
+03-story.md	358	gallery	Expand ui	expand_ui
+03-story.md	365	gallery	Hover each nested row in both themes	hover_nested_rows
+03-story.md	376	gallery	Collapse components	collapse_components
+03-story.md	383	gallery	Reopen components	reopen_components
+03-story.md	390	gallery	Open How do I reset my password?	password_answer
+03-story.md	398	gallery	Inspect the billing summary	billing_summary
+03-story.md	405	gallery	Collapse Jason Lee’s profile	collapse_profile
+03-story.md	412	gallery	Restore the profile details in order	restore_profile_details
+03-story.md	428	support	Push, Email and SMS appear below the trigger with only Push checked	reveal_notification_defaults
+03-story.md	437	support	The child row appears with its own details still hidden	restore_closed_folder
+03-story.md	449	support	Preserve the order summary during disclosure	preserve_order_summary
+01-base.md	34	base	ui stays closed above login_form.rs and main.rs	base_restore_closed_child
+01-base.md	39	base	Preserve an open child	base_restore_open_child
+02-styled-component.md	34	styled	The answer appears below the question and ChevronRight changes to ChevronDown	styled_question_in_both_themes

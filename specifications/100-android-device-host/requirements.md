@@ -86,7 +86,10 @@ Interrupt an active request while another device remains available. Check that n
 Drop the final Rust helper handle during a blocked call. Check that the child exits and the waiting call returns.
 See [verification status](progress.md) for observed results and remaining checks.
 
-## Open decisions
+## Settled decisions
 
-The owner has not selected a default host mode.
-The exact module name, packaging for each host, and the choice to depend on or adapt dadb source remain open.
+- `HostMode::Helper` is the default host mode (`HostMode::default()` and `DeviceConfig::with_selection`).
+- Both `HostMode::Helper` and `HostMode::Embedded` remain fully supported. Final owner `Drop` cleans up session resources in both modes.
+- Gradle builds the standalone Java archive (JAR) fat package from `mobile/android/device-host` (`:device-host:standaloneJar`).
+- Both `Helper` (`java`) and `Embedded` (`libjvm`) resolve the runtime in this order: explicit configuration override, `JAVA_HOME`, `PATH`, and operating system standard Java Development Kit (JDK) locations. Missing runtimes return a typed startup error.
+- The host adapter uses published Dadb 2.0.0 and Okio 3.18.1 inside `mobile/android/device-host`.

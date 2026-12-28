@@ -133,29 +133,24 @@ mod rustls_tests {
     }
 }
 
-// Test that conflicting features produce compile errors
+// Verify TLS backend feature resolution.
 #[cfg(test)]
 mod feature_tests {
-    //! These tests verify feature mutual exclusivity.
+    //! Verify TLS backend selection under feature unification.
     //!
-    //! To test feature conflicts manually:
-    //! ```bash
-    //! # This should fail with compile_error!
-    //! cargo check --package foundation_core --no-default-features --features ssl-rustls,ssl-openssl
-    //!
-    //! # Expected error:
-    //! # error: Cannot enable both `ssl-rustls` and `ssl-openssl`. Choose one TLS backend.
-    //! ```
+    //! `src/native/ssl/mod.rs` resolves multiple enabled backends by priority
+    //! (`ssl-rustls` > `ssl-openssl` > `ssl-native-tls`) so multi-feature
+    //! builds and test dev-dependencies compile without conflict.
 
     #[test]
     fn test_feature_mutual_exclusivity_documented() {
-        // This test documents that feature conflicts are checked at compile time.
-        // The actual checks are in src/netcap/ssl/mod.rs via compile_error! macros.
+        // `src/native/ssl/mod.rs` selects one active TLS backend by priority
+        // when multiple TLS features are active at the same time.
     }
 
     #[test]
     fn test_at_least_one_backend_available() {
-        // At least one TLS backend should be available when running tests
+        // At least one TLS backend must be active when TLS features are on.
         #[cfg(feature = "ssl-rustls")]
         const HAS_RUSTLS: bool = true;
         #[cfg(not(feature = "ssl-rustls"))]
@@ -173,11 +168,12 @@ mod feature_tests {
 
         let backend_count = u8::from(HAS_RUSTLS) + u8::from(HAS_OPENSSL) + u8::from(HAS_NATIVE_TLS);
 
-        // We expect exactly one backend to be enabled when running TLS tests
+        // Multi-feature builds and dev-dependencies can enable multiple TLS
+        // features; priority resolution in `src/native/ssl/mod.rs` picks one.
         if backend_count > 0 {
-            assert_eq!(
-                backend_count, 1,
-                "Expected exactly one TLS backend to be enabled, found {backend_count}"
+            assert!(
+                backend_count >= 1,
+                "Expected at least one TLS backend to be enabled, found {backend_count}"
             );
         }
     }

@@ -1,6 +1,8 @@
 # Plan for Settings behavior
 
-The original plan records approval on 15 December 2026. This correction awaits review. Product work stays paused.
+The [owner decision](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers this audited component.
+Use the [Kit image](../../../design/explorer-review/reference/light/62-settings.jpg) and [section measurements](../checks/04-acceptance/visuals.md).
+Verify each reset separately. Record each external destination without starting a browser.
 
 ## Implementation
 

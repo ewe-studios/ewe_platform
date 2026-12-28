@@ -15,6 +15,7 @@ pub struct Slider {
     scale: SliderScale,
     vertical: bool,
     value_text: Option<HtmlText>,
+    utility_classes: Option<Cow<'static, str>>,
     action: Cow<'static, str>,
 }
 
@@ -34,6 +35,7 @@ impl Slider {
             scale: SliderScale::Linear,
             vertical: false,
             value_text: None,
+            utility_classes: None,
             action: action.into(),
         }
     }
@@ -60,6 +62,13 @@ impl Slider {
         self
     }
 
+    /// Add utility classes to the rendered slider element.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
     /// Show the committed value and permit changes when enabled.
     #[must_use]
     pub fn render(&self, value: u32, enabled: bool) -> Html {
@@ -82,8 +91,14 @@ impl Slider {
         if enabled {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
-        if self.vertical {
-            props.push(("class".into(), "slider-vertical".into()));
+        let classes = match (self.vertical, self.utility_classes.as_deref()) {
+            (true, Some(extra)) if !extra.is_empty() => Some(format!("slider-vertical {extra}")),
+            (true, _) => Some(String::from("slider-vertical")),
+            (false, Some(extra)) if !extra.is_empty() => Some(String::from(extra)),
+            (false, _) => None,
+        };
+        if let Some(classes) = classes {
+            props.push(("class".into(), classes.into()));
         }
         let mut slider = Html::view_element("Slider", props, false);
         if let Some(value) = &self.value_text {
@@ -101,6 +116,7 @@ pub struct RangeSlider {
     name: Cow<'static, str>,
     label: HtmlText,
     range: SliderRange,
+    utility_classes: Option<Cow<'static, str>>,
     lower: Slider,
     upper: Slider,
 }
@@ -122,7 +138,15 @@ impl RangeSlider {
             name,
             label: label.into(),
             range,
+            utility_classes: None,
         }
+    }
+
+    /// Add utility classes to the rendered range slider element.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
     }
 
     /// Set the scale shared by both endpoints.
@@ -144,25 +168,29 @@ impl RangeSlider {
             .unwrap_or(self.range);
         upper.range = SliderRange::including_fixed(low_value, self.range.max(), self.range.step())
             .unwrap_or(self.range);
-        let mut group = Html::view_element(
-            "RangeSlider",
-            vec![
-                ("id".into(), self.name.clone().into()),
-                ("a11y_label".into(), self.label.clone()),
-                ("range_min".into(), self.range.min().to_string().into()),
-                ("range_max".into(), self.range.max().to_string().into()),
-                (
-                    "range_step".into(),
-                    self.range.step().get().to_string().into(),
-                ),
-                ("slider_scale".into(), self.lower.scale.name().into()),
-                (
-                    "enabled".into(),
-                    if enabled { "true" } else { "false" }.into(),
-                ),
-            ],
-            false,
-        );
+        let mut props = vec![
+            ("id".into(), self.name.clone().into()),
+            ("a11y_label".into(), self.label.clone()),
+            ("range_min".into(), self.range.min().to_string().into()),
+            ("range_max".into(), self.range.max().to_string().into()),
+            (
+                "range_step".into(),
+                self.range.step().get().to_string().into(),
+            ),
+            ("slider_scale".into(), self.lower.scale.name().into()),
+            (
+                "enabled".into(),
+                if enabled { "true" } else { "false" }.into(),
+            ),
+        ];
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            props.push(("class".into(), String::from(extra).into()));
+        }
+        let mut group = Html::view_element("RangeSlider", props, false);
         group.children.push(lower.render(low_value, enabled));
         group.children.push(upper.render(high_value, enabled));
         group

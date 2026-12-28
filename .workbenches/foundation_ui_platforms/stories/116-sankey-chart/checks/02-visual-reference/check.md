@@ -43,3 +43,18 @@ python3 -B checks/visual-reference/check.py --story 116-sankey-chart
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+## Shared Automotive checks
+
+Use the page 17 image at the start of this check.
+Run the [pointer and keyboard checks](../../../102-chart/checks/04-acceptance/check.md#automotive-pointer-and-keyboard-checks).
+Compare both fiscal years. Check the permanent captions separately from the tooltip.
+
+## Check the permanent captions
+
+Run the [annual caption checks](../../../102-chart/checks/04-acceptance/check.md#annual-node-captions).
+Read the two Other accounts separately in each year.
+The first account feeds Net Income. The second account receives operating expenses.
+Neither account shows a growth rate.
+The final column places selling expenses above income tax.
+Check the same five columns after Replay.

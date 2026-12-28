@@ -83,6 +83,13 @@ pub(super) fn render(
     };
     let key = ButtonFocusKey::from(node);
     let Some(handle) = surface.button_focus.get(&key) else {
+        #[cfg(feature = "desktop-headless-tests")]
+        if let Some(name) = node.name() {
+            surface
+                .label_layouts
+                .borrow_mut()
+                .insert(name.to_owned(), styled.layout().clone());
+        }
         return view.child(styled).into_any_element();
     };
     let styled = selected_text(surface, &key, text, styled);
