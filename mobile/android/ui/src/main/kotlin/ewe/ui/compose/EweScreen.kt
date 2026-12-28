@@ -83,10 +83,17 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import ewe.ui.android.AndroidDeviceNotifier
 import io.github.ewe_studios.ewe.core.NativeGraphics
 import ewe.ui.DrawingFit
 import ewe.ui.EventId
@@ -120,7 +127,6 @@ private val ABSOLUTE_POSITIONS = setOf(
     "absolute-start",
     "absolute-top-start",
     "absolute-bottom-end",
-    "toast",
 )
 
 private val LocalSuppressNegativeStartOffset = compositionLocalOf { false }
@@ -356,6 +362,21 @@ private fun RenderContent(
     val id = record.id
     if (id in LocalHiddenNodeIds.current) return
     val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    if ("system-notification-request" in classes) {
+        val context = LocalContext.current
+        val childRecords = record.children.mapNotNull(store::record)
+        val title = childRecords.firstOrNull { child ->
+            child.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("system-notification-title") == true
+        }?.text.orEmpty()
+        val body = childRecords.firstOrNull { child ->
+            child.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("system-notification-body") == true
+        }?.text.orEmpty()
+        val deliveryKey = record.props[PropId.ID]?.label ?: "${record.id}:$title:$body"
+        LaunchedEffect(deliveryKey, title, body) {
+            AndroidDeviceNotifier.post(context, deliveryKey, title, body)
+        }
+        return
+    }
     if (shouldHideTouchClass(classes)) return
     val bindings = record.behaviours.sorted().mapNotNull(style.behaviours::get)
     val hidden = record.flag(PropId.HIDDEN)
@@ -594,7 +615,9 @@ private fun RenderContent(
     }
     val hidePickerTabsChrome = isMaterial && LocalInsidePickerDialog.current && "picker-tabs" in classes
     if (!isModal && !isTextLinkButton && !hidePickerTabsChrome) {
-        if (appearance.pressShadow) m = m.shadow(2.dp, shape)
+        if (appearance.pressShadow || "notification-card" in classes) {
+            m = m.shadow(if ("notification-card" in classes) 8.dp else 2.dp, shape)
+        }
         if (appearance.clipOverflow || (record.kind == NodeKind.IMAGE && (appearance.radius != null || appearance.radiusTop != null))) {
             m = m.clip(shape)
         }
@@ -689,7 +712,56 @@ private fun RenderContent(
                             } ?: nodes.firstOrNull { it.kind == NodeKind.BUTTON }
                         } else null
                         val title = nodes.firstOrNull { it.kind == NodeKind.NAVIGATION_TITLE }
-                        if (isProgressRing) {
+                        val isFloatingNotification = record.kind == NodeKind.STACK &&
+                            isFloatingNotificationContainer(classes, appearance.position)
+                        if (isFloatingNotification) {
+                            if (record.children.isEmpty()) return@CompositionLocalProvider
+                            val isBottomToast = classes.any { it.startsWith("toast-bottom-") }
+                            val positionProvider = remember(isBottomToast) {
+                                object : PopupPositionProvider {
+                                    override fun calculatePosition(
+                                        anchorBounds: IntRect,
+                                        windowSize: IntSize,
+                                        layoutDirection: LayoutDirection,
+                                        popupContentSize: IntSize,
+                                    ): IntOffset {
+                                        val x = ((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(0)
+                                        val y = if (isBottomToast) {
+                                            (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+                                        } else {
+                                            0
+                                        }
+                                        return IntOffset(x, y)
+                                    }
+                                }
+                            }
+                            Popup(
+                                popupPositionProvider = positionProvider,
+                                properties = PopupProperties(
+                                    focusable = false,
+                                    dismissOnBackPress = false,
+                                    dismissOnClickOutside = false,
+                                    clippingEnabled = false,
+                                ),
+                            ) {
+                                val edgePad = if (isBottomToast) {
+                                    Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp)
+                                } else {
+                                    Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
+                                }
+                                Column(
+                                    modifier = edgePad
+                                        .fillMaxWidth()
+                                        .widthIn(max = 420.dp)
+                                        .testTag("ewe-notification-overlay")
+                                        .semantics { testTagsAsResourceId = true },
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    NamedForm(record) { children() }
+                                }
+                            }
+                        } else if (isProgressRing) {
                             ProgressRingView(record, appearance, m, children)
                         } else if (isHighlightedInline) {
                             val defaultColor = appearance.foreground ?: LocalContentColor.current
@@ -2103,7 +2175,20 @@ private fun BoxScope.absoluteOverlayModifier(layout: ForwardedChildLayout): Modi
 }
 
 internal fun shouldHideTouchClass(classes: List<String>): Boolean =
-    "desktop-overlay-trigger" in classes || "hover-tooltip" in classes || "hover-only" in classes
+    "desktop-overlay-trigger" in classes ||
+        "hover-tooltip" in classes ||
+        "toast-expire" in classes ||
+        ("hover-only" in classes && "notification-close" !in classes)
+
+internal fun isFloatingNotificationContainer(classes: List<String>, position: String?): Boolean =
+    position == "toast" ||
+        "notification-stack" in classes ||
+        "notification-layer" in classes ||
+        "toast-layer" in classes ||
+        "kit-notification-layer" in classes ||
+        "notification-region" in classes ||
+        "alert-dialog-notification" in classes ||
+        "notification-banner" in classes
 
 internal fun isLayoutSplitter(classes: List<String>): Boolean =
     classes.any { it.startsWith("layout-splitter") }

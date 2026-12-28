@@ -254,6 +254,89 @@ class ControlsAndBordersTest {
         }
     }
 
+    @Test
+    fun floatingNotificationHoistsIntoOverlayAndDispatchesSystemNotification() {
+        val events = mutableListOf<Pair<String, EventInput>>()
+        val posted = mutableListOf<Triple<String, String, String>>()
+        ewe.ui.android.AndroidDeviceNotifier.resetForTest()
+        ewe.ui.android.AndroidDeviceNotifier.testSink = { key, title, body ->
+            posted += Triple(key, title, body)
+        }
+        try {
+            val core = object : ActionCore {
+                override fun hello(): ByteArray = byteArrayOf()
+                override fun applyCapsFrame(frame: ByteArray) = Unit
+                override suspend fun trigger(reference: String, event: EventInput): ByteArray? {
+                    events += reference to event
+                    return null
+                }
+            }
+            val b = FlatBufferBuilder()
+            val rows = mutableListOf<Int>()
+            fun emit(type: UByte, payload: Int) {
+                val op = Operation.createOperation(b, type, payload, 0u, 0, 0u, 0, 0)
+                rows += Message.createMessage(b, op, 0, 0)
+            }
+            fun add(parent: UInt, id: UInt, kind: UShort) {
+                emit(UiOperation.CreateNode, CreateNode.createCreateNode(b, id, kind))
+                emit(UiOperation.AppendChild, AppendChild.createAppendChild(b, parent, id))
+            }
+            add(1u, 30u, NodeKind.STACK)
+            add(30u, 31u, NodeKind.STACK)
+            add(31u, 32u, NodeKind.TEXT)
+            emit(UiOperation.SetText, SetText.createSetText(b, 32u, b.createString("Saved draft")))
+            add(31u, 33u, NodeKind.BUTTON)
+            emit(UiOperation.SetText, SetText.createSetText(b, 33u, b.createString("×")))
+            add(1u, 40u, NodeKind.STACK)
+            add(40u, 41u, NodeKind.TEXT)
+            emit(UiOperation.SetText, SetText.createSetText(b, 41u, b.createString("Sync Complete")))
+            add(40u, 42u, NodeKind.TEXT)
+            emit(UiOperation.SetText, SetText.createSetText(b, 42u, b.createString("All changes backed up.")))
+            val body = FrameMessage.createFrameMessage(b, 0uL, FrameMessage.createMessagesVector(b, rows.toIntArray()))
+            Frame.finishFrameBuffer(b, Frame.createFrame(b, 1u, 0u, 0uL, FrameKind.FrameMessage, body))
+
+            val store = NodeStore({ _, _ -> Cancel {} })
+            assertTrue(store.receive(b.sizedByteArray()))
+            store.record(30u)!!.props[PropId.UTILITY_CLASSES] = Property.Text("notification-stack toast-top-right")
+            store.record(31u)!!.props[PropId.UTILITY_CLASSES] = Property.Text("notification-card")
+            store.record(33u)!!.apply {
+                props[PropId.ID] = Property.Text("notif-close-1")
+                props[PropId.UTILITY_CLASSES] = Property.Text("notification-close hover-only")
+                props[PropId.VALUE] = Property.Text("dismiss-1")
+                actions[EventId.TAP] = "local:dismiss_notif"
+            }
+            store.record(40u)!!.apply {
+                props[PropId.ID] = Property.Text("notif-system-delivery-1")
+                props[PropId.UTILITY_CLASSES] = Property.Text("system-notification-request")
+                props[PropId.HIDDEN] = Property.Flag(true)
+            }
+            store.record(41u)!!.apply {
+                props[PropId.UTILITY_CLASSES] = Property.Text("system-notification-title")
+                props[PropId.HIDDEN] = Property.Flag(true)
+            }
+            store.record(42u)!!.apply {
+                props[PropId.UTILITY_CLASSES] = Property.Text("system-notification-body")
+                props[PropId.HIDDEN] = Property.Flag(true)
+            }
+
+            val bridge = EventBridge(store, core, CoroutineScope(Dispatchers.Main.immediate + SupervisorJob()))
+            compose.setContent {
+                EweScreen(store = store, bridge = bridge)
+            }
+
+            compose.onNodeWithTag("ewe-notification-overlay").assertIsDisplayed()
+            compose.onNodeWithText("Saved draft").assertIsDisplayed()
+            compose.onNodeWithTag("notif-close-1").performClick()
+            compose.waitUntil(3_000) { events.any { it.first == "local:dismiss_notif" } }
+            compose.waitUntil(3_000) {
+                posted.contains(Triple("notif-system-delivery-1", "Sync Complete", "All changes backed up."))
+            }
+        } finally {
+            ewe.ui.android.AndroidDeviceNotifier.testSink = null
+            ewe.ui.android.AndroidDeviceNotifier.resetForTest()
+        }
+    }
+
     private fun scrollWithInsetListFrame(): ByteArray {
         val b = FlatBufferBuilder()
         val rows = mutableListOf<Int>()

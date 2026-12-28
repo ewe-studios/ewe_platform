@@ -207,7 +207,14 @@ class NodeKindControlsTest {
         assertTrue(shouldHideTouchClass(listOf("hover-only")))
         assertTrue(shouldHideTouchClass(listOf("hover-tooltip")))
         assertTrue(shouldHideTouchClass(listOf("desktop-overlay-trigger")))
+        assertTrue(shouldHideTouchClass(listOf("toast-expire")))
+        assertFalse(shouldHideTouchClass(listOf("notification-close", "hover-only")))
         assertFalse(shouldHideTouchClass(listOf("kit-button")))
+
+        assertTrue(isFloatingNotificationContainer(listOf("notification-stack", "toast-top-right"), null))
+        assertTrue(isFloatingNotificationContainer(listOf("alert-dialog-notification"), null))
+        assertTrue(isFloatingNotificationContainer(emptyList(), "toast"))
+        assertFalse(isFloatingNotificationContainer(listOf("example-block"), null))
 
         assertTrue(isLayoutSplitter(listOf("layout-splitter-horizontal")))
         assertTrue(isLayoutSplitter(listOf("layout-splitter-vertical")))
