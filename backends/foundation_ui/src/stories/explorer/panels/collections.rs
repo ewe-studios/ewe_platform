@@ -715,16 +715,12 @@ fn virtual_sample<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
-    surface: MountSurface,
+    _surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.collections;
-    let gallery = surface == MountSurface::Native
-        && matches!(site, Site::Detail)
-        && ctx
-            .get::<foundation_ui_wire::Platform>()
-            .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop);
+    let gallery = matches!(site, Site::Detail);
     let content = match key {
         "DataTable" if gallery => return state.stock_gallery.render::<SERVER>(ctx, state),
         "DataTable" => data_table::<SERVER>(state, ctx),

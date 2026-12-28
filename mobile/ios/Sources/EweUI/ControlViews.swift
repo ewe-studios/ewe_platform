@@ -28,20 +28,102 @@ import SwiftUI
 
 @MainActor struct EweSubmitButton: View {
   let node: NodeRecord
+  var expandWidth = false
   let action: () -> Void
-  var body: some View { Button(node.text ?? "", action: action).buttonStyle(.borderedProminent) }
+  @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    let labelColor: Color =
+      designStyle == .gpuiKit && colorScheme == .dark ? Color.black : Color.white
+    Button(action: action) {
+      Text(node.text ?? "")
+        .fontWeight(.semibold)
+        .lineLimit(1)
+        .fixedSize(horizontal: !expandWidth, vertical: false)
+        .padding(.horizontal, designStyle == .appleIOS ? 18 : 14)
+        .padding(.vertical, designStyle == .appleIOS ? 11 : 8)
+        .frame(maxWidth: expandWidth ? .infinity : nil, minHeight: designStyle == .appleIOS ? 44 : 34)
+        .foregroundStyle(labelColor)
+        .background {
+          if designStyle == .appleIOS {
+            Capsule().fill(Color.accentColor)
+          } else {
+            RoundedRectangle(cornerRadius: 6).fill(Color.primary)
+          }
+        }
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
 }
 
 @MainActor struct EweCancelButton: View {
   let node: NodeRecord
+  var expandWidth = false
   let action: () -> Void
-  var body: some View { Button(node.text ?? "", role: .cancel, action: action) }
+  @Environment(\.eweDesignStyle) private var designStyle
+
+  var body: some View {
+    Button(role: .cancel, action: action) {
+      Text(node.text ?? "")
+        .fontWeight(designStyle == .appleIOS ? .medium : .regular)
+        .lineLimit(1)
+        .fixedSize(horizontal: !expandWidth, vertical: false)
+        .padding(.horizontal, designStyle == .appleIOS ? 18 : 14)
+        .padding(.vertical, designStyle == .appleIOS ? 11 : 8)
+        .frame(maxWidth: expandWidth ? .infinity : nil, minHeight: designStyle == .appleIOS ? 44 : 34)
+        .foregroundStyle(.primary)
+        .background {
+          if designStyle == .appleIOS {
+            #if os(iOS)
+              Capsule().fill(Color(uiColor: .tertiarySystemFill))
+            #else
+              Capsule().fill(Color.secondary.opacity(0.16))
+            #endif
+          } else {
+            RoundedRectangle(cornerRadius: 6)
+              .stroke(Color.secondary.opacity(0.35), lineWidth: 1)
+          }
+        }
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
 }
 
 @MainActor struct EweDestructiveButton: View {
   let node: NodeRecord
+  var expandWidth = false
   let action: () -> Void
-  var body: some View { Button(node.text ?? "", role: .destructive, action: action) }
+  @Environment(\.eweDesignStyle) private var designStyle
+
+  var body: some View {
+    Button(role: .destructive, action: action) {
+      Text(node.text ?? "")
+        .fontWeight(.semibold)
+        .lineLimit(1)
+        .fixedSize(horizontal: !expandWidth, vertical: false)
+        .padding(.horizontal, designStyle == .appleIOS ? 18 : 14)
+        .padding(.vertical, designStyle == .appleIOS ? 11 : 8)
+        .frame(maxWidth: expandWidth ? .infinity : nil, minHeight: designStyle == .appleIOS ? 44 : 34)
+        .foregroundStyle(Color.white)
+        .background {
+          #if os(iOS)
+            let red = Color(uiColor: .systemRed)
+          #else
+            let red = Color.red
+          #endif
+          if designStyle == .appleIOS {
+            Capsule().fill(red)
+          } else {
+            RoundedRectangle(cornerRadius: 6).fill(red)
+          }
+        }
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
 }
 
 @MainActor struct EweCheckmarkButton: View {
@@ -65,29 +147,48 @@ import SwiftUI
 /// Native radio choice button that dispatches selection events.
 @MainActor struct EweRadio<Children: View>: View {
   let node: NodeRecord
+  let hasImageChild: Bool
   let children: Children
   let onSelect: () -> Void
 
-  init(node: NodeRecord, @ViewBuilder children: () -> Children, onSelect: @escaping () -> Void) {
+  init(
+    node: NodeRecord,
+    hasImageChild: Bool = false,
+    @ViewBuilder children: () -> Children,
+    onSelect: @escaping () -> Void
+  ) {
     self.node = node
+    self.hasImageChild = hasImageChild
     self.children = children()
     self.onSelect = onSelect
   }
 
   private var checked: Bool { node.props[.checked] == .bool(true) }
 
+  private var displayLabel: String? {
+    if let text = node.text, !text.isEmpty { return text }
+    if !hasImageChild, let a11y = node.props[.a11yLabel]?.description, !a11y.isEmpty {
+      return a11y
+    }
+    return nil
+  }
+
   var body: some View {
     Button(action: onSelect) {
       HStack(spacing: 8) {
-        Image(systemName: checked ? "largecircle.fill.circle" : "circle")
-          .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+        if !hasImageChild {
+          Image(systemName: checked ? "largecircle.fill.circle" : "circle")
+            .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+        }
         VStack(alignment: .leading, spacing: 2) {
-          if let label = node.text, !label.isEmpty {
+          if let label = displayLabel {
             Text(label)
+              .fixedSize(horizontal: false, vertical: true)
           }
           children
         }
       }
+      .padding(.vertical, 2)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -121,6 +222,8 @@ import SwiftUI
         children
         if let label = node.text, !label.isEmpty {
           Text(label)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
         }
       }
     }
@@ -129,21 +232,44 @@ import SwiftUI
   }
 }
 
-/// Multiline text editor with placeholder support.
+/// Multiline text editor with placeholder, read-only, and custom background support.
 @MainActor struct EweTextarea: View {
   let node: NodeRecord
   let bridge: EventBridge
   @State private var text = ""
+  @FocusState private var isFocused: Bool
   @Environment(\.eweSheetDraft) private var sheetDraft
+
+  private var classTokens: [Substring] {
+    (node.props[.utilityClasses]?.description ?? "").split(whereSeparator: { $0.isWhitespace })
+  }
 
   private var placeholder: String {
     node.props[.placeholder]?.description ?? ""
+  }
+
+  private var isReadOnly: Bool {
+    classTokens.contains("input-read-only")
+  }
+
+  private var wantsFocus: Bool {
+    classTokens.contains("focus-on-update")
+  }
+
+  private var resolvedMinHeight: CGFloat {
+    if case .length(let pts, "pt") = node.props[.height], pts > 0 { return CGFloat(pts) }
+    if classTokens.contains("kit-form-bio") { return 118 }
+    if classTokens.contains(where: { $0.hasPrefix("editor-") || $0.hasPrefix("kit-editor-") }) {
+      return 180
+    }
+    return 80
   }
 
   var body: some View {
     let binding = Binding<String>(
       get: { sheetDraft?.value(for: node) ?? text },
       set: { value in
+        guard !isReadOnly else { return }
         if let sheetDraft {
           sheetDraft.set(value, for: node)
         } else {
@@ -153,8 +279,20 @@ import SwiftUI
       }
     )
     ZStack(alignment: .topLeading) {
-      TextEditor(text: binding)
-        .frame(minHeight: 80)
+      if isReadOnly {
+        ScrollView {
+          Text(binding.wrappedValue)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+        }
+        .frame(minHeight: resolvedMinHeight)
+      } else {
+        TextEditor(text: binding)
+          .scrollContentBackground(.hidden)
+          .focused($isFocused)
+          .frame(minHeight: resolvedMinHeight)
+      }
       if binding.wrappedValue.isEmpty && !placeholder.isEmpty {
         Text(placeholder)
           .foregroundStyle(.secondary)
@@ -163,7 +301,10 @@ import SwiftUI
           .allowsHitTesting(false)
       }
     }
-    .onAppear { text = node.props[.value]?.description ?? "" }
+    .onAppear {
+      text = node.props[.value]?.description ?? ""
+      if wantsFocus && !isReadOnly { isFocused = true }
+    }
     .onChange(of: node.props[.value]) { _, updated in
       if sheetDraft != nil {
         sheetDraft?.set(nil, for: node)
@@ -171,6 +312,9 @@ import SwiftUI
         let next = updated?.description ?? ""
         if next != text { text = next }
       }
+    }
+    .onChange(of: wantsFocus) { _, shouldFocus in
+      if shouldFocus && !isReadOnly { isFocused = true }
     }
   }
 }
@@ -255,6 +399,7 @@ struct SliderSpec: Equatable, Sendable {
   let onChange: (String) -> Void
   @State private var current: Double = 0
   @State private var initialized = false
+  @Environment(\.eweDesignStyle) private var designStyle
 
   private var spec: SliderSpec { SliderSpec(node: node) }
 
@@ -262,51 +407,340 @@ struct SliderSpec: Equatable, Sendable {
     spec.clamp(SliderSpec.parseDouble(node.props[.value]) ?? spec.min)
   }
 
+  private var isVertical: Bool {
+    node.props[.axis] == .axis("Vertical")
+  }
+
+  private var isDisabled: Bool {
+    node.props[.enabled] == .bool(false)
+  }
+
   var body: some View {
     let activeSpec = spec
     let label = node.text ?? node.props[.a11yLabel]?.description ?? ""
-    Group {
-      if activeSpec.logarithmic {
-        Slider(
-          value: Binding(
-            get: { activeSpec.fraction(for: initialized ? current : propValue) },
-            set: { fraction in
-              let next = activeSpec.value(for: fraction)
+    if let channel = ColorChannelKind.parse(node.props[.utilityClasses]?.description ?? "") {
+      EweColorChannelSlider(
+        channel: channel,
+        spec: activeSpec,
+        value: initialized ? current : propValue,
+        disabled: isDisabled,
+        label: label
+      ) { next in
+        current = next
+        initialized = true
+        onChange(activeSpec.format(next))
+      }
+      .onAppear {
+        current = propValue
+        initialized = true
+      }
+      .onChange(of: node.props[.value]) { _, _ in
+        current = propValue
+      }
+      .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+    } else if isVertical {
+      let fraction = activeSpec.fraction(for: initialized ? current : propValue)
+      let thumbDiameter: CGFloat = designStyle == .appleIOS ? 24 : 16
+      let trackThickness: CGFloat = designStyle == .appleIOS ? 6 : 4
+      GeometryReader { proxy in
+        let usableHeight = max(1, proxy.size.height - thumbDiameter)
+        let activeHeight = CGFloat(fraction) * usableHeight
+        let thumbY = usableHeight - activeHeight
+
+        ZStack(alignment: .bottom) {
+          Capsule()
+            .fill(Color.secondary.opacity(0.24))
+            .frame(width: trackThickness)
+            .padding(.vertical, thumbDiameter / 2)
+
+          Capsule()
+            .fill(designStyle == .appleIOS ? Color.accentColor : Color.primary)
+            .frame(width: trackThickness, height: activeHeight)
+            .padding(.bottom, thumbDiameter / 2)
+
+          Circle()
+            .fill(Color.white)
+            .overlay(
+              Circle().stroke(
+                designStyle == .appleIOS ? Color.black.opacity(0.08) : Color.primary,
+                lineWidth: designStyle == .appleIOS ? 0.5 : 1.5))
+            .shadow(
+              color: designStyle == .appleIOS ? Color.black.opacity(0.18) : .clear,
+              radius: 3, x: 0, y: 1.5)
+            .frame(width: thumbDiameter, height: thumbDiameter)
+            .offset(y: -(activeHeight))
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .offset(y: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { gesture in
+              guard !isDisabled else { return }
+              let t = 1.0 - Double((gesture.location.y - thumbDiameter / 2) / usableHeight)
+              let next = activeSpec.value(for: t)
               current = next
               initialized = true
               onChange(activeSpec.format(next))
             }
-          ),
-          in: 0...1
-        ) {
-          Text(label)
-        }
-      } else {
-        Slider(
-          value: Binding(
-            get: { initialized ? current : propValue },
-            set: { next in
-              let snapped = activeSpec.snap(next)
-              current = snapped
-              initialized = true
-              onChange(activeSpec.format(snapped))
-            }
-          ),
-          in: activeSpec.min...activeSpec.max,
-          step: activeSpec.step
-        ) {
-          Text(label)
+        )
+        .onAppear {
+          _ = thumbY
+          current = propValue
+          initialized = true
         }
       }
+      .frame(width: 32, height: 140)
+      .onChange(of: node.props[.value]) { _, _ in
+        current = propValue
+      }
+      .accessibilityLabel(label)
+      .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+    } else if designStyle == .gpuiKit {
+      let fraction = activeSpec.fraction(for: initialized ? current : propValue)
+      GeometryReader { proxy in
+        let thumbSize: CGFloat = 16
+        let usableWidth = max(1, proxy.size.width - thumbSize)
+        let thumbX = CGFloat(fraction) * usableWidth
+
+        ZStack(alignment: .leading) {
+          Capsule()
+            .fill(Color.secondary.opacity(0.25))
+            .frame(height: 4)
+            .padding(.horizontal, thumbSize / 2)
+
+          Capsule()
+            .fill(Color.primary)
+            .frame(width: max(0, thumbX), height: 4)
+            .padding(.leading, thumbSize / 2)
+
+          Circle()
+            .fill(Color.white)
+            .overlay(Circle().stroke(Color.primary, lineWidth: 1.5))
+            .frame(width: thumbSize, height: thumbSize)
+            .offset(x: thumbX)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { gesture in
+              guard !isDisabled else { return }
+              let t = Double((gesture.location.x - thumbSize / 2) / usableWidth)
+              let next = activeSpec.value(for: t)
+              current = next
+              initialized = true
+              onChange(activeSpec.format(next))
+            }
+        )
+      }
+      .frame(minHeight: 28)
+      .onAppear {
+        current = propValue
+        initialized = true
+      }
+      .onChange(of: node.props[.value]) { _, _ in
+        current = propValue
+      }
+      .accessibilityLabel(label)
+      .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+    } else {
+      Group {
+        if activeSpec.logarithmic {
+          Slider(
+            value: Binding(
+              get: { activeSpec.fraction(for: initialized ? current : propValue) },
+              set: { fraction in
+                let next = activeSpec.value(for: fraction)
+                current = next
+                initialized = true
+                onChange(activeSpec.format(next))
+              }
+            ),
+            in: 0...1
+          ) {
+            Text(label)
+          }
+        } else {
+          Slider(
+            value: Binding(
+              get: { initialized ? current : propValue },
+              set: { next in
+                let snapped = activeSpec.snap(next)
+                current = snapped
+                initialized = true
+                onChange(activeSpec.format(snapped))
+              }
+            ),
+            in: activeSpec.min...activeSpec.max,
+            step: activeSpec.step
+          ) {
+            Text(label)
+          }
+        }
+      }
+      .onAppear {
+        current = propValue
+        initialized = true
+      }
+      .onChange(of: node.props[.value]) { _, _ in
+        current = propValue
+      }
+      .accessibilityValue(activeSpec.format(initialized ? current : propValue))
     }
-    .onAppear {
-      current = propValue
-      initialized = true
+  }
+}
+
+private enum ColorChannelKind {
+  case hue
+  case saturation(h: Double, l: Double)
+  case lightness(h: Double, s: Double)
+  case alpha(h: Double, s: Double, l: Double)
+
+  static func parse(_ classes: String) -> ColorChannelKind? {
+    let tokens = classes.split(whereSeparator: { $0.isWhitespace })
+    func number(prefix: String, fallback: Double) -> Double {
+      guard let token = tokens.first(where: { $0.hasPrefix(prefix) }),
+        let parsed = Double(token.dropFirst(prefix.count)), parsed.isFinite
+      else { return fallback }
+      return parsed
     }
-    .onChange(of: node.props[.value]) { _, _ in
-      current = propValue
+    if tokens.contains("picker-slider-hue") {
+      return .hue
     }
-    .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+    if tokens.contains("picker-slider-saturation") {
+      return .saturation(
+        h: number(prefix: "picker-hsla-h-", fallback: 0),
+        l: number(prefix: "picker-hsla-l-", fallback: 50))
+    }
+    if tokens.contains("picker-slider-lightness") {
+      return .lightness(
+        h: number(prefix: "picker-hsla-h-", fallback: 0),
+        s: number(prefix: "picker-hsla-s-", fallback: 100))
+    }
+    if tokens.contains("picker-slider-alpha") {
+      return .alpha(
+        h: number(prefix: "picker-hsla-h-", fallback: 0),
+        s: number(prefix: "picker-hsla-s-", fallback: 100),
+        l: number(prefix: "picker-hsla-l-", fallback: 50))
+    }
+    return nil
+  }
+
+  static func hslColor(h: Double, s: Double, l: Double, a: Double = 1.0) -> Color {
+    let hue = ((h.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360)
+    let sat = min(max(s, 0), 100) / 100.0
+    let lit = min(max(l, 0), 100) / 100.0
+    let c = (1.0 - abs(2.0 * lit - 1.0)) * sat
+    let x = c * (1.0 - abs((hue / 60.0).truncatingRemainder(dividingBy: 2.0) - 1.0))
+    let m = lit - c / 2.0
+    let (r1, g1, b1): (Double, Double, Double)
+    switch hue {
+    case ..<60: (r1, g1, b1) = (c, x, 0)
+    case ..<120: (r1, g1, b1) = (x, c, 0)
+    case ..<180: (r1, g1, b1) = (0, c, x)
+    case ..<240: (r1, g1, b1) = (0, x, c)
+    case ..<300: (r1, g1, b1) = (x, 0, c)
+    default: (r1, g1, b1) = (c, 0, x)
+    }
+    return Color(.sRGB, red: r1 + m, green: g1 + m, blue: b1 + m, opacity: min(max(a, 0), 1))
+  }
+}
+
+@MainActor private struct EweColorChannelSlider: View {
+  let channel: ColorChannelKind
+  let spec: SliderSpec
+  let value: Double
+  let disabled: Bool
+  let label: String
+  let onChange: (Double) -> Void
+
+  private var gradientColors: [Color] {
+    switch channel {
+    case .hue:
+      return stride(from: 0.0, through: 360.0, by: 60.0).map {
+        ColorChannelKind.hslColor(h: $0, s: 100, l: 50)
+      }
+    case .saturation(let h, let l):
+      return [
+        ColorChannelKind.hslColor(h: h, s: 0, l: l),
+        ColorChannelKind.hslColor(h: h, s: 100, l: l),
+      ]
+    case .lightness(let h, let s):
+      return [
+        ColorChannelKind.hslColor(h: h, s: s, l: 0),
+        ColorChannelKind.hslColor(h: h, s: s, l: 50),
+        ColorChannelKind.hslColor(h: h, s: s, l: 100),
+      ]
+    case .alpha(let h, let s, let l):
+      return [
+        ColorChannelKind.hslColor(h: h, s: s, l: l, a: 0),
+        ColorChannelKind.hslColor(h: h, s: s, l: l, a: 1),
+      ]
+    }
+  }
+
+  private var isAlpha: Bool {
+    if case .alpha = channel { return true }
+    return false
+  }
+
+  var body: some View {
+    let fraction = spec.fraction(for: value)
+    GeometryReader { proxy in
+      let thumbSize: CGFloat = 20
+      let trackHeight: CGFloat = 12
+      let usableWidth = max(1, proxy.size.width - thumbSize)
+      let thumbX = CGFloat(fraction) * usableWidth
+
+      ZStack(alignment: .leading) {
+        ZStack {
+          if isAlpha {
+            Canvas { context, size in
+              let tile: CGFloat = 4
+              let cols = Int(ceil(size.width / tile))
+              let rows = Int(ceil(size.height / tile))
+              for row in 0..<rows {
+                for col in 0..<cols {
+                  let dark = (row + col).isMultiple(of: 2)
+                  let rect = CGRect(
+                    x: CGFloat(col) * tile, y: CGFloat(row) * tile, width: tile, height: tile)
+                  context.fill(
+                    Path(rect),
+                    with: .color(dark ? Color(.sRGB, white: 0.82, opacity: 1) : .white))
+                }
+              }
+            }
+          }
+          LinearGradient(colors: gradientColors, startPoint: .leading, endPoint: .trailing)
+        }
+        .frame(height: trackHeight)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.14), lineWidth: 0.5))
+        .padding(.horizontal, thumbSize / 2)
+
+        Circle()
+          .fill(Color.white)
+          .overlay(Circle().stroke(Color.primary.opacity(0.28), lineWidth: 1.5))
+          .shadow(color: Color.black.opacity(0.22), radius: 2, x: 0, y: 1)
+          .frame(width: thumbSize, height: thumbSize)
+          .offset(x: thumbX)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { gesture in
+            guard !disabled else { return }
+            let t = Double((gesture.location.x - thumbSize / 2) / usableWidth)
+            let next = spec.value(for: t)
+            onChange(next)
+          }
+      )
+    }
+    .frame(minHeight: 28)
+    .accessibilityLabel(label)
   }
 }
 
@@ -318,6 +752,7 @@ struct SliderSpec: Equatable, Sendable {
   @State private var lowerValue: Double = 0
   @State private var upperValue: Double = 100
   @State private var initialized = false
+  @Environment(\.eweDesignStyle) private var designStyle
 
   private var spec: SliderSpec { SliderSpec(node: node, fallback: endpoints.first) }
 
@@ -337,28 +772,36 @@ struct SliderSpec: Equatable, Sendable {
     let lowFraction = activeSpec.fraction(for: low)
     let highFraction = activeSpec.fraction(for: high)
     let disabled = node.props[.enabled] == .bool(false)
+    let isIOS = designStyle == .appleIOS
+    let thumbDiameter: CGFloat = isIOS ? 26 : 16
+    let trackHeight: CGFloat = isIOS ? 6 : 4
+    let fillColor: Color = isIOS ? Color.accentColor : Color.primary
 
     GeometryReader { proxy in
-      let thumbDiameter: CGFloat = 24
       let trackWidth = max(1, proxy.size.width - thumbDiameter)
       let lowX = CGFloat(lowFraction) * trackWidth
       let highX = CGFloat(highFraction) * trackWidth
 
       ZStack(alignment: .leading) {
         Capsule()
-          .fill(Color.secondary.opacity(0.28))
-          .frame(height: 6)
+          .fill(Color.secondary.opacity(0.24))
+          .frame(height: trackHeight)
           .padding(.horizontal, thumbDiameter / 2)
 
         Capsule()
-          .fill(Color.accentColor)
-          .frame(width: max(0, highX - lowX), height: 6)
+          .fill(fillColor)
+          .frame(width: max(0, highX - lowX), height: trackHeight)
           .offset(x: lowX + thumbDiameter / 2)
 
         Circle()
           .fill(Color.white)
-          .overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
-          .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+          .overlay(
+            Circle().stroke(
+              isIOS ? Color.black.opacity(0.08) : Color.primary,
+              lineWidth: isIOS ? 0.5 : 1.5))
+          .shadow(
+            color: isIOS ? Color.black.opacity(0.18) : .clear,
+            radius: 3, x: 0, y: 1.5)
           .frame(width: thumbDiameter, height: thumbDiameter)
           .offset(x: lowX)
           .gesture(
@@ -380,8 +823,13 @@ struct SliderSpec: Equatable, Sendable {
 
         Circle()
           .fill(Color.white)
-          .overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
-          .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+          .overlay(
+            Circle().stroke(
+              isIOS ? Color.black.opacity(0.08) : Color.primary,
+              lineWidth: isIOS ? 0.5 : 1.5))
+          .shadow(
+            color: isIOS ? Color.black.opacity(0.18) : .clear,
+            radius: 3, x: 0, y: 1.5)
           .frame(width: thumbDiameter, height: thumbDiameter)
           .offset(x: highX)
           .gesture(

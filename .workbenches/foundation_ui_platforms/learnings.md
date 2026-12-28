@@ -1,5 +1,23 @@
 # Findings
 
+## Wave M2 Parity, Mobile PropId.DRAWING, and Visuals Suite on 28 December 2026 (11:23 +01:00)
+
+- **Mobile `PropId.DRAWING` columnar decoding**: Decoding `PropId.DRAWING` in both iOS (`Columnar.swift`, `NodeStore.swift`, `Operations.swift`) and Android (`Columns.kt`, `FrameApplier.kt`, `SubscriptionFrames.kt`) lets mobile clients render portable drawing commands from the shared wire protocol.
+- **Dedicated `tests/visuals/` suite with ignored `.scans/`**: Keeping golden references under `tests/visuals/references/` and ignoring `**/.scans/` in `.gitignore` separates versioned baselines from local comparison runs.
+- **Aligning `"Sync in progress"` tests across suites**: Updating `tests/integration/panels/overlays.rs` and `tests/acceptance/workflows/owned_outcomes/spec.rs` keeps integration and workflow assertions synchronized with the closeable `"Sync in progress"` alert dialog.
+
+## Wave M1 Web, iOS, and Android Parity and Sync Dialog Close on 28 December 2026 (09:39 +01:00)
+
+- **Horizontal `Attachment` strip (`axis="horizontal"`)**: Setting `axis="horizontal"` on the `Attachment` scroll container in `attachment_gallery.rs` keeps attachment chips scrolling horizontally across Web, iOS, Android, and Desktop (`110/110` pass).
+- **`"Sync in progress"` dialog dismissal**: Ensuring the `"Sync in progress"` alert dialog wires its close action in `alert_dialog_examples.rs` passes all `86/86` `AlertDialog` checks without leaving a stuck modal.
+- **Wave `M1` parity verification across all three non-desktop platforms**: Running `testServerWaveM1ParityAudit` (`70/70` iOS), `:core` (`25/25`) and `:ui` (`19/19`) on Android, and `web_visual` on Web verifies shared theme tokens and controls across all platforms.
+
+## Cross-Platform Galleries, Mobile Theme Switchers, and Interaction Parity on 28 December 2026 (08:31 +01:00)
+
+- **Unlocking desktop-gated galleries across all four platforms**: Removing desktop-only gates in `button.rs`, `checkbox.rs`, `collections.rs`, `messages.rs`, `overlays.rs`, `navigation_samples.rs`, and `settings_samples.rs` exposes the full Component Explorer (`Explorer`) galleries on Web, iOS, Android, and Desktop from one shared server.
+- **Native and `GPUIKit` mobile theme switchers**: Adding `Apple iOS`/`GPUIKit` switching on iOS and `Material`/`GPUIKit` switching on Android lets reviewers compare native platform chrome against `GPUIKit` tokens live on the same `77`-action wire tree.
+- **Systemic mobile overlay and alert interactions**: Wiring `AlertDialog`, `Alert`, compact menus, and `SearchInput` in `EweUI` (iOS) and `ewe.ui.compose` (Android) removes dead taps across all `77` Explorer actions.
+
 ## iOS Reconnect, Full-Width SearchInput, and Mobile Accordion Polish on 28 December 2026 (07:11 +01:00)
 
 - **iOS server reconnect and full-width `SearchInput`**: Handling reconnect state in `App.swift` and `ServerScreen.swift` keeps live iOS sessions attached across restarts, while `Screen.swift` and `Theme.swift` give `SearchInput` full horizontal width and clean `Accordion` padding.

@@ -236,6 +236,7 @@ struct RuleBuckets {
     placeholder: Vec<String>,
     disabled: Vec<String>,
     content_wrapper: Vec<String>,
+    checked_symbol: Option<String>,
     narrow: Vec<String>,
     wide: Vec<String>,
     grid_medium: Vec<String>,
@@ -252,6 +253,7 @@ impl RuleBuckets {
             && self.placeholder.is_empty()
             && self.disabled.is_empty()
             && self.content_wrapper.is_empty()
+            && self.checked_symbol.is_none()
             && self.narrow.is_empty()
             && self.wide.is_empty()
             && self.grid_medium.is_empty()
@@ -327,10 +329,10 @@ fn write_rule_set(out: &mut String, prefix: &str, class_name: &str, buckets: &Ru
     if !buckets.base.is_empty() {
         let _ = writeln!(out, "{scope}.{class_name}{{{}}}", buckets.base.join(";"));
     }
-    if !buckets.content_wrapper.is_empty() && prefix.is_empty() {
+    if !buckets.content_wrapper.is_empty() {
         let _ = writeln!(
             out,
-            ".button-with-content:has(>.{class_name}.button-with-content-trigger){{{}}}",
+            "{scope}.button-with-content:has(>.{class_name}.button-with-content-trigger){{{}}}",
             buckets.content_wrapper.join(";")
         );
     }
@@ -360,6 +362,13 @@ fn write_rule_set(out: &mut String, prefix: &str, class_name: &str, buckets: &Ru
             out,
             "{scope}.{class_name}:disabled{{{}}}",
             buckets.disabled.join(";")
+        );
+    }
+    if let Some(symbol) = &buckets.checked_symbol {
+        let escaped = symbol.replace('\\', "\\\\").replace('"', "\\\"");
+        let _ = writeln!(
+            out,
+            "{scope}.{class_name}[aria-pressed=\"true\"]::after{{content:\"{escaped}\";margin-inline-start:auto;padding-inline-start:8px;flex-shrink:0}}"
         );
     }
     if prefix.is_empty() {
@@ -412,12 +421,33 @@ fn collect_rules(
     let has_border_style = props.contains_key("border-style");
     let has_explicit_width = props.contains_key("width") || props.contains_key("width-percent");
     let has_explicit_height = props.contains_key("height");
+    let hides_button_label = props
+        .get("button-symbol")
+        .is_some_and(|pair| pair[mode_index].trim().is_empty());
+    let explicit_edges = ExplicitEdges::from_props(props);
     if let Some(pair) = props.get("compact-max-width") {
         buckets.compact_max_width = pair[mode_index].trim().parse::<u32>().ok();
     }
 
+    // Emit shorthand border-width before per-side border-*-width declarations so
+    // alphabetical BTreeMap ordering never overwrites per-side borders with border-width: 0.
+    if let Some(pair) = props.get("border-width") {
+        if !(only_diffs && pair[0] == pair[1]) {
+            let value = pair[mode_index].trim();
+            if !value.is_empty() {
+                push_border_width(&mut buckets, "border", value, has_border_style);
+            }
+        }
+    }
+
     for (name, pair) in props {
+        if name == "border-width" {
+            continue;
+        }
         if only_diffs && pair[0] == pair[1] {
+            continue;
+        }
+        if hides_button_label && name == "color" {
             continue;
         }
         let value = pair[mode_index].trim();
@@ -430,8 +460,16 @@ fn collect_rules(
             has_border_style,
             has_explicit_width,
             has_explicit_height,
+            explicit_edges,
             &mut buckets,
         );
+    }
+
+    if hides_button_label && !only_diffs {
+        buckets.base.push("font-size:0".to_owned());
+        buckets.base.push("color:transparent".to_owned());
+        buckets.content_wrapper.push("font-size:0".to_owned());
+        buckets.content_wrapper.push("color:transparent".to_owned());
     }
 
     if !only_diffs && props.contains_key("dot-color") {
@@ -452,12 +490,56 @@ fn collect_rules(
     buckets
 }
 
+#[derive(Clone, Copy)]
+struct ExplicitEdges(u8);
+
+impl ExplicitEdges {
+    const TOP: u8 = 1 << 0;
+    const RIGHT: u8 = 1 << 1;
+    const BOTTOM: u8 = 1 << 2;
+    const LEFT: u8 = 1 << 3;
+
+    fn from_props(props: &BTreeMap<String, [String; 2]>) -> Self {
+        let mut bits = 0;
+        if props.contains_key("top") {
+            bits |= Self::TOP;
+        }
+        if props.contains_key("right") {
+            bits |= Self::RIGHT;
+        }
+        if props.contains_key("bottom") {
+            bits |= Self::BOTTOM;
+        }
+        if props.contains_key("left") {
+            bits |= Self::LEFT;
+        }
+        Self(bits)
+    }
+
+    const fn top(self) -> bool {
+        self.0 & Self::TOP != 0
+    }
+
+    const fn right(self) -> bool {
+        self.0 & Self::RIGHT != 0
+    }
+
+    const fn bottom(self) -> bool {
+        self.0 & Self::BOTTOM != 0
+    }
+
+    const fn left(self) -> bool {
+        self.0 & Self::LEFT != 0
+    }
+}
+
 fn translate_property(
     name: &str,
     value: &str,
     has_border_style: bool,
     has_explicit_width: bool,
     has_explicit_height: bool,
+    explicit_edges: ExplicitEdges,
     buckets: &mut RuleBuckets,
 ) {
     if translate_box_and_border(name, value, has_border_style, buckets) {
@@ -468,6 +550,7 @@ fn translate_property(
         value,
         has_explicit_width,
         has_explicit_height,
+        explicit_edges,
         buckets,
     ) {
         return;
@@ -482,9 +565,13 @@ fn translate_box_and_border(
     buckets: &mut RuleBuckets,
 ) -> bool {
     match name {
-        "color" | "background" | "border-color" | "accent-color" | "caret-color"
+        "color" | "opacity" | "flex-grow" => {
+            buckets.base.push(format!("{name}:{value}"));
+            buckets.content_wrapper.push(format!("{name}:{value}"));
+        }
+        "background" | "border-color" | "accent-color" | "caret-color"
         | "border-style" | "overflow" | "text-align" | "object-fit" | "font-variant-numeric"
-        | "font-weight" | "opacity" | "flex-grow" | "flex-shrink" | "flex-wrap"
+        | "font-weight" | "flex-shrink" | "flex-wrap"
         | "flex-direction" | "align-items" | "align-self" | "justify-content" => {
             buckets.base.push(format!("{name}:{value}"));
         }
@@ -502,10 +589,16 @@ fn translate_box_and_border(
                     | "height"
                     | "min-width"
                     | "min-height"
+                    | "top"
+                    | "right"
+                    | "bottom"
+                    | "left"
                     | "padding-top"
                     | "padding-right"
                     | "padding-bottom"
                     | "padding-left"
+                    | "font-size"
+                    | "line-height"
             ) {
                 buckets.content_wrapper.push(format!("{name}:{formatted}"));
             }
@@ -584,6 +677,7 @@ fn translate_typography_and_layout(
     value: &str,
     has_explicit_width: bool,
     has_explicit_height: bool,
+    explicit_edges: ExplicitEdges,
     buckets: &mut RuleBuckets,
 ) -> bool {
     match name {
@@ -599,6 +693,9 @@ fn translate_typography_and_layout(
         "underline" => {
             let decoration = if value == "true" { "underline" } else { "none" };
             buckets.base.push(format!("text-decoration:{decoration}"));
+            buckets
+                .content_wrapper
+                .push(format!("text-decoration:{decoration}"));
         }
         "text-overflow" => {
             buckets.base.push(format!("text-overflow:{value}"));
@@ -641,7 +738,7 @@ fn translate_typography_and_layout(
             buckets.base.push("block-size:1px".to_owned());
             buckets.base.push("clip-path:inset(50%)".to_owned());
         }
-        "position" => translate_position(value, buckets),
+        "position" => translate_position(value, explicit_edges, buckets),
         "scroll-direction" if value == "horizontal" => {
             buckets.base.push("overflow-x:auto".to_owned());
             buckets.base.push("overflow-y:hidden".to_owned());
@@ -653,7 +750,10 @@ fn translate_typography_and_layout(
 
 fn translate_responsive_and_grid(name: &str, value: &str, buckets: &mut RuleBuckets) -> bool {
     match name {
-        "width-share" => buckets.base.push(format!("flex-grow:{value}")),
+        "width-share" => {
+            buckets.base.push(format!("flex-grow:{value}"));
+            buckets.content_wrapper.push(format!("flex-grow:{value}"));
+        }
         "width-wide" => buckets.wide.push(format!("width:{}", format_length(value))),
         "min-width-wide" => buckets
             .wide
@@ -698,40 +798,83 @@ fn translate_responsive_and_grid(name: &str, value: &str, buckets: &mut RuleBuck
     true
 }
 
-fn translate_position(value: &str, buckets: &mut RuleBuckets) {
+fn push_position_rule(buckets: &mut RuleBuckets, decl: &str) {
+    buckets.base.push(decl.to_owned());
+    buckets.content_wrapper.push(decl.to_owned());
+}
+
+fn translate_position(value: &str, edges: ExplicitEdges, buckets: &mut RuleBuckets) {
     match value {
         "absolute-fill" => {
-            buckets.base.push("position:absolute".to_owned());
-            buckets.base.push("inset:0".to_owned());
+            push_position_rule(buckets, "position:absolute");
+            if !edges.top() && !edges.right() && !edges.bottom() && !edges.left() {
+                push_position_rule(buckets, "inset:0");
+            } else {
+                if !edges.top() {
+                    push_position_rule(buckets, "top:0");
+                }
+                if !edges.right() {
+                    push_position_rule(buckets, "right:0");
+                }
+                if !edges.bottom() {
+                    push_position_rule(buckets, "bottom:0");
+                }
+                if !edges.left() {
+                    push_position_rule(buckets, "left:0");
+                }
+            }
         }
         "absolute-top-start" => {
-            buckets.base.push("position:absolute".to_owned());
-            buckets.base.push("inset-block-start:0".to_owned());
-            buckets.base.push("inset-inline-start:0".to_owned());
+            push_position_rule(buckets, "position:absolute");
+            if !edges.top() {
+                push_position_rule(buckets, "inset-block-start:0");
+            }
+            if !edges.left() {
+                push_position_rule(buckets, "inset-inline-start:0");
+            }
         }
         "absolute-bottom" => {
-            buckets.base.push("position:absolute".to_owned());
-            buckets.base.push("inset-block-end:0".to_owned());
-            buckets.base.push("inset-inline:0".to_owned());
+            push_position_rule(buckets, "position:absolute");
+            if !edges.bottom() {
+                push_position_rule(buckets, "inset-block-end:0");
+            }
+            if !edges.left() && !edges.right() {
+                push_position_rule(buckets, "inset-inline:0");
+            } else {
+                if !edges.left() {
+                    push_position_rule(buckets, "inset-inline-start:0");
+                }
+                if !edges.right() {
+                    push_position_rule(buckets, "inset-inline-end:0");
+                }
+            }
         }
         "absolute-bottom-end" => {
-            buckets.base.push("position:absolute".to_owned());
-            buckets.base.push("inset-block-end:0".to_owned());
-            buckets.base.push("inset-inline-end:0".to_owned());
+            push_position_rule(buckets, "position:absolute");
+            if !edges.bottom() {
+                push_position_rule(buckets, "inset-block-end:0");
+            }
+            if !edges.right() {
+                push_position_rule(buckets, "inset-inline-end:0");
+            }
         }
         "absolute-start" => {
-            buckets.base.push("position:absolute".to_owned());
-            buckets.base.push("inset-inline-start:0".to_owned());
+            push_position_rule(buckets, "position:absolute");
+            if !edges.left() {
+                push_position_rule(buckets, "inset-inline-start:0");
+            }
         }
         "absolute-end" => {
-            buckets.base.push("position:absolute".to_owned());
-            buckets.base.push("inset-inline-end:0".to_owned());
+            push_position_rule(buckets, "position:absolute");
+            if !edges.right() {
+                push_position_rule(buckets, "inset-inline-end:0");
+            }
         }
         "toast" => {
-            buckets.base.push("position:fixed".to_owned());
-            buckets.base.push("inset-block-end:16px".to_owned());
-            buckets.base.push("inset-inline-end:16px".to_owned());
-            buckets.base.push("z-index:50".to_owned());
+            push_position_rule(buckets, "position:fixed");
+            push_position_rule(buckets, "inset-block-end:16px");
+            push_position_rule(buckets, "inset-inline-end:16px");
+            push_position_rule(buckets, "z-index:50");
         }
         _ => {}
     }
@@ -748,8 +891,22 @@ fn translate_pseudo_and_tokens(name: &str, value: &str, buckets: &mut RuleBucket
         "placeholder-color" => {
             buckets.placeholder.push(format!("color:{value}"));
         }
+        "menu-checked-symbol" => {
+            buckets.checked_symbol = Some(value.to_owned());
+        }
         "hide-disabled" if value == "true" => {
             buckets.disabled.push("display:none".to_owned());
+        }
+        "carousel-arrow-offset" => {
+            buckets
+                .base
+                .push(format!("--carousel-arrow-offset:{}", format_length(value)));
+        }
+        "press-shadow" if value == "true" => {
+            buckets
+                .base
+                .push("box-shadow:0 2px 4px 0 rgb(0 0 0 / 0.14)".to_owned());
+            buckets.active.push("box-shadow:none".to_owned());
         }
         "drawing-color"
         | "drawing-grid-color"

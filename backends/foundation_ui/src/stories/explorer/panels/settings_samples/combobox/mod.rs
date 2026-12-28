@@ -246,7 +246,7 @@ pub(super) fn change<const SERVER: bool, T>(
                 return Some(Err(input_error("Open the search field before editing it")));
             }
             state.set_query(input);
-        } else if event.event_name == "tap"
+        } else if matches!(event.event_name.as_str(), "tap" | "click")
             && input.starts_with(&base)
             && Site::Detail.owns(document, input, event)
         {

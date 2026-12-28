@@ -1318,16 +1318,12 @@ fn progress_gallery<const SERVER: bool>(state: &State) -> Html {
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
-    surface: MountSurface,
+    _surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.overlays;
-    let gallery = surface == MountSurface::Native
-        && matches!(site, Site::Detail)
-        && ctx
-            .get::<foundation_ui_wire::Platform>()
-            .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop);
+    let gallery = matches!(site, Site::Detail);
     let content = match key {
         "Alert" if gallery => return state.alerts.render::<SERVER>(),
         "Alert" => state.alerts.render::<SERVER>(),

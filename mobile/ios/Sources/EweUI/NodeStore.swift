@@ -58,6 +58,15 @@ import Observation
     self.liveHost = live
   }
   public func record(_ id: UInt32) -> NodeRecord? { childStores[id]?.records[id] ?? records[id] }
+  public func record(named name: String) -> NodeRecord? {
+    if let match = records.values.first(where: { $0.props[.id] == .text(name) }) {
+      return match
+    }
+    for child in childStores.values {
+      if let match = child.record(named: name) { return match }
+    }
+    return nil
+  }
   public func cursor(stream: UInt64) -> UInt64? { cursors[stream] }
   public func setCursor(stream: UInt64, sequence: UInt64) {
     gapTasks.removeValue(forKey: stream)?.cancel()

@@ -178,4 +178,164 @@ final class ThemeTests: XCTestCase {
     XCTAssertTrue(theme.values("bad", dark: false).isEmpty)
     XCTAssertTrue(theme.values("bad", dark: true).isEmpty)
   }
+
+  func testResolveWaveM1PositionObjectFitJoinedAndBadgeTokens() throws {
+    let json = """
+      {
+        "abs-corner": {
+          "position": ["absolute-bottom-end", "absolute-bottom-end"],
+          "right": ["12", "12"],
+          "bottom": ["-20", "-20"]
+        },
+        "cover-img": {
+          "object-fit": ["cover", "cover"]
+        },
+        "shadow-btn": {
+          "press-shadow": ["true", "true"],
+          "border-radius": ["8", "8"],
+          "border-width": ["1", "1"]
+        },
+        "carousel-ctrl": {
+          "carousel-arrow-offset": ["16", "16"]
+        },
+        "bubble-button": {
+          "background": ["#00000000", "#00000000"],
+          "keep-button-palette": ["true", "true"]
+        }
+      }
+      """
+    let theme = try EweTheme(manifest: Data(json.utf8))
+
+    let abs = theme.resolve("abs-corner", dark: false)
+    XCTAssertEqual(abs.position, .absoluteBottomEnd)
+    XCTAssertEqual(abs.right, 12)
+    XCTAssertEqual(abs.bottom, -20)
+
+    let cover = theme.resolve("cover-img", dark: false)
+    XCTAssertTrue(cover.objectFitCover)
+
+    let joinedLeft = theme.resolve("shadow-btn joined-left", dark: false)
+    XCTAssertTrue(joinedLeft.pressShadow)
+    XCTAssertEqual(
+      joinedLeft.borderRadius,
+      ThemeCornerRadii(topLeading: 8, topTrailing: 0, bottomTrailing: 0, bottomLeading: 8))
+
+    let joinedRight = theme.resolve("shadow-btn joined-right", dark: false)
+    XCTAssertEqual(
+      joinedRight.borderRadius,
+      ThemeCornerRadii(topLeading: 0, topTrailing: 8, bottomTrailing: 8, bottomLeading: 0))
+    XCTAssertEqual(joinedRight.margin.leading, -1)
+
+    let ctrl = theme.resolve("carousel-ctrl", dark: false)
+    XCTAssertEqual(ctrl.carouselArrowOffset, 16)
+
+    let bubbleBtn = theme.resolve("bubble-button", dark: false)
+    XCTAssertTrue(bubbleBtn.backgroundIsTransparent)
+    XCTAssertTrue(bubbleBtn.keepButtonPalette)
+
+    let badge = theme.resolve("badge-count badge-blue badge-large", dark: false)
+    XCTAssertNotNil(badge.background)
+    XCTAssertEqual(badge.minHeight, 22)
+    XCTAssertEqual(badge.fontSize, 12)
+
+    let dot = theme.resolve("badge-dot badge-green badge-small", dark: false)
+    XCTAssertEqual(dot.width, .points(8))
+    XCTAssertEqual(dot.height, .points(8))
+  }
+
+  func testDynamicColorFillClassesResolveBackgroundAndKeepPalette() throws {
+    let theme = EweTheme()
+    let solid = theme.resolve("color-swatch color-fill-3b82f6", dark: false)
+    XCTAssertEqual(solid.background, EweTheme.color("#3b82f6"))
+    XCTAssertFalse(solid.backgroundIsTransparent)
+    XCTAssertTrue(solid.keepButtonPalette)
+
+    let alpha = theme.resolve("color-fill-10b98180", dark: true)
+    XCTAssertEqual(alpha.background, EweTheme.color("#10b98180"))
+    XCTAssertFalse(alpha.backgroundIsTransparent)
+    XCTAssertTrue(alpha.keepButtonPalette)
+
+    let clear = theme.resolve("color-fill-00000000", dark: false)
+    XCTAssertEqual(clear.background, EweTheme.color("#00000000"))
+    XCTAssertTrue(clear.backgroundIsTransparent)
+
+    let dualLight = theme.resolve("picker-tile color-fill-171717ff-fafafaff", dark: false)
+    XCTAssertEqual(dualLight.background, EweTheme.color("#171717ff"))
+    XCTAssertTrue(dualLight.keepButtonPalette)
+
+    let dualDark = theme.resolve("picker-tile color-fill-171717ff-fafafaff", dark: true)
+    XCTAssertEqual(dualDark.background, EweTheme.color("#fafafaff"))
+    XCTAssertTrue(dualDark.keepButtonPalette)
+  }
+
+  @MainActor func testWaveM3TokensMenuCheckmarkDrawingColorEmptyAndFormOverrides() throws {
+    let json = """
+      {
+        "kit-menu-checkable": {
+          "menu-checked-symbol": ["✓", "✓"],
+          "font-size": ["13", "13"]
+        },
+        "kit-empty-tile-glyph-inline": {
+          "drawing-color": ["#171717", "#fafafa"]
+        },
+        "kit-empty-header": {
+          "width": ["384", "384"],
+          "max-width": ["384", "384"]
+        },
+        "select-size-md": {
+          "padding-horizontal": ["10", "10"],
+          "min-height": ["24", "24"]
+        },
+        "kit-form-prefix-trigger": {
+          "padding-horizontal": ["0", "0"]
+        },
+        "kit-form-h-xs": {
+          "height": ["20", "20"],
+          "min-height": ["20", "20"]
+        }
+      }
+      """
+    let theme = try EweTheme(manifest: Data(json.utf8))
+
+    let checkable = theme.resolve("kit-menu-checkable", dark: false)
+    XCTAssertEqual(checkable.menuCheckedSymbol, "✓")
+
+    let glyphLight = theme.resolve("kit-empty-tile-glyph-inline", dark: false)
+    let glyphDark = theme.resolve("kit-empty-tile-glyph-inline", dark: true)
+    XCTAssertEqual(glyphLight.drawingColor, EweTheme.color("#171717"))
+    XCTAssertEqual(glyphDark.drawingColor, EweTheme.color("#fafafa"))
+
+    let emptyNode = NodeRecord(10, .stack)
+    emptyNode.props[.utilityClasses] = .text("kit-empty-header")
+    let (emptyStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: emptyNode, dark: false, compact: true)
+    XCTAssertEqual(emptyStyle.maxWidth, .percent(100))
+
+    let prefixNode = NodeRecord(11, .button)
+    prefixNode.props[.utilityClasses] = .text("kit-form-prefix-trigger select-size-md kit-form-h-xs")
+    let (prefixStyle, prefixPadding) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: prefixNode, dark: false, compact: true)
+    XCTAssertEqual(prefixPadding.leading, 0)
+    XCTAssertEqual(prefixPadding.trailing, 0)
+    XCTAssertEqual(prefixStyle.height, .points(20))
+    XCTAssertEqual(prefixStyle.minHeight, 20)
+  }
+
+  #if os(iOS)
+  @MainActor func testAppleIOSButtonsUseCapsuleAndJoinedButtonsKeepRoundedEdges() throws {
+    let theme = EweTheme()
+    let primary = NodeRecord(20, .button)
+    primary.props[.utilityClasses] = .text("button-primary")
+    let (primaryStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: primary, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(primaryStyle.borderRadius.uniform, 999)
+
+    let joinedLeft = NodeRecord(21, .button)
+    joinedLeft.props[.utilityClasses] = .text("button-primary joined-left")
+    let (joinedStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: joinedLeft, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(joinedStyle.borderRadius.topLeading, 10)
+    XCTAssertEqual(joinedStyle.borderRadius.topTrailing, 0)
+  }
+  #endif
 }

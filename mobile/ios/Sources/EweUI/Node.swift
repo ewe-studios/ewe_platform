@@ -13,6 +13,42 @@ public struct Report: Equatable, Sendable {
   public var node: UInt32? = nil
   public var name: String? = nil
 }
+public enum DrawingFit: Equatable, Sendable {
+  case stretch
+  case contain
+}
+
+public enum DrawingCommand: Equatable, Sendable {
+  case move(Float, Float)
+  case line(Float, Float)
+  case cubic(Float, Float, Float, Float, Float, Float)
+  case close
+}
+
+public struct DrawingMark: Equatable, Sendable {
+  public let name: String
+  public let color: UInt32
+  public let strokeWidth: Float
+  public let commands: [DrawingCommand]
+
+  public init(name: String, color: UInt32, strokeWidth: Float, commands: [DrawingCommand]) {
+    self.name = name
+    self.color = color
+    self.strokeWidth = strokeWidth
+    self.commands = commands
+  }
+}
+
+public struct DrawingSpec: Equatable, Sendable {
+  public let fit: DrawingFit
+  public let marks: [DrawingMark]
+
+  public init(fit: DrawingFit, marks: [DrawingMark]) {
+    self.fit = fit
+    self.marks = marks
+  }
+}
+
 public enum Value: Equatable, Sendable {
   case text(String)
   case bool(Bool)
@@ -21,6 +57,7 @@ public enum Value: Equatable, Sendable {
   case font(UInt32)
   case axis(String)
   case alignment(String)
+  case drawing(DrawingSpec)
   public var description: String {
     switch self {
     case .text(let text), .axis(let text), .alignment(let text): text
@@ -32,6 +69,7 @@ public enum Value: Equatable, Sendable {
         ? unit
         : number.formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never))
           + unit
+    case .drawing(let spec): "drawing:\(spec.marks.count)"
     }
   }
 }

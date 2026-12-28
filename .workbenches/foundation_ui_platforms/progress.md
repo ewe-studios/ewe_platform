@@ -1,5 +1,31 @@
 # Progress
 
+## Wave M2 Parity, Mobile PropId.DRAWING, and Visuals Suite on 28 December 2026 (11:23 +01:00)
+
+Wave `M2` adds the `tests/visuals/` reference suite, mobile `PropId.DRAWING` support, and cross-platform parity updates on Pull Request (`PR`) `#3045`.
+
+- **Visual reference suite (`tests/visuals/`)**: `backends/foundation_ui/examples/component_explorer/tests/visuals/`, `Cargo.toml`, and `.gitignore` (`**/.scans/`) add the committed Portable Network Graphics (`PNG`) reference suite and ignore transient scan outputs.
+- **Wave `M2` Rust panels, Web Cascading Style Sheets (`CSS`), and dialog test updates**: `settings_samples.rs`, `combobox/mod.rs`, `command/mod.rs`, `color_gallery.rs`, `stock.rs`, `native-theme.json`, `web/{theme_css.rs,shell.css,explorer.css}`, and `tests/web_visual.rs` align Wave `M2` panels and styles. `tests/integration/panels/overlays.rs` and `tests/acceptance/workflows/owned_outcomes/spec.rs` match `"Sync in progress"` dialog closure.
+- **Wave `M2` iOS `PropId.DRAWING` and tests**: `mobile/ios/Sources/EweUI/{Columnar,ContainerViews,ControlViews,Node,NodeStore,Operations,Screen,Theme}.swift`, `MobileOperationTests.swift`, `ThemeTests.swift`, and `LanguageUITests.swift` add `PropId.DRAWING` decoding and Wave `M2` parity.
+- **Wave `M2` Android `PropId.DRAWING` and tests**: `mobile/android/core/` (`Columns.kt`, `FrameApplier.kt`, `NodeRecord.kt`, `SubscriptionFrames.kt`, `RuntimeTest.kt`) and `mobile/android/ui/` (`ControlComponents.kt`, `EweScreen.kt`, `EweTheme.kt`, `EweThemeTest.kt`) add `PropId.DRAWING` support and Wave `M2` parity.
+
+## Wave M1 Web, iOS, and Android Parity and Sync Dialog Close on 28 December 2026 (09:39 +01:00)
+
+Wave `M1` completes cross-platform parity across Web, iOS, and Android on branch `foundation-ui/web-mobile-component-parity`.
+
+- **Sync dialog close and Attachment horizontal scroll**: `alert_dialog_examples.rs` and `tests/acceptance/controls/alert_dialog/spec.rs` close the `"Sync in progress"` dialog cleanly (`86/86` pass). `attachment_gallery.rs` sets `axis="horizontal"` (`110/110` pass).
+- **Web Wave `M1` parity**: `web/theme_css.rs`, `web/shell.css`, `web/explorer.css`, `tests/web_visual.rs`, and `application/build.rs` complete Web Wave `M1` theme and visual parity.
+- **iOS Wave `M1` parity (`70/70`)**: `mobile/ios/Sources/EweUI/{ContainerViews,Screen,ServerScreen,Theme}.swift`, `ThemeTests.swift`, and `LanguageUITests.swift` pass `70/70` tests plus `testServerWaveM1ParityAudit`.
+- **Android Wave `M1` parity (`25/25` and `19/19`)**: `mobile/android/ui/src/main/kotlin/ewe/ui/compose/{ControlComponents,EweScreen,EweTheme}.kt`, `EweThemeTest.kt`, and `android/app/build.gradle.kts` pass `25/25` `:core` tests and `19/19` `:ui` tests.
+
+## Cross-Platform Galleries, Mobile Theme Switchers, and Interaction Parity on 28 December 2026 (08:31 +01:00)
+
+This verified batch unlocks unified cross-platform galleries, adds native and `GPUIKit` theme switchers on mobile, and fixes systemic interactions across iOS, Android, and Web.
+
+- **Unified cross-platform panel galleries**: `button.rs`, `checkbox.rs`, `collections.rs`, `messages.rs`, `overlays.rs`, `navigation_samples.rs`, `navigation_samples/accordion.rs`, `settings_samples.rs`, and `settings_samples/native_menu.rs` unlock full gallery sections across platforms. `accordion/{dsl,spec}.rs` and `tests/web_visual.rs` match the unlocked galleries.
+- **iOS theme switcher and `77` interactive actions**: `mobile/ios/Sources/EweUI/{Theme,Screen,ControlViews,ContainerViews,Host,Presentation}.swift`, `ios/App/App.swift`, and `LanguageUITests.swift` add the `Apple iOS` and `GPUIKit` theme switcher, compact menu, `AlertDialog`, `Alert`, and `77` verified actions.
+- **Android theme switcher and `77` interactive actions**: `mobile/android/ui/src/main/kotlin/ewe/ui/compose/{ContainerComponents,ControlComponents,EweScreen,EweTheme,SearchInput}.kt` and `MainActivity.kt` add the `Material` and `GPUIKit` theme switcher, `AlertDialog`, `Alert`, and `77` verified actions.
+
 ## iOS Reconnect, Full-Width SearchInput, and Mobile Accordion Polish on 28 December 2026 (07:11 +01:00)
 
 This verified batch completes iOS reconnect recovery, full-width `SearchInput`, and mobile `Accordion` polish across iOS and Android.

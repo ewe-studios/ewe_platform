@@ -59,9 +59,11 @@ import ewe.ui.EventId
 import ewe.ui.NodeKind
 import ewe.ui.PropId
 import ewe.ui.android.AndroidResourceSource
+import ewe.ui.compose.EweDesignStyle
 import ewe.ui.compose.EweStartupView
 import ewe.ui.compose.EweTheme
 import ewe.ui.compose.LocalDarkTheme
+import ewe.ui.compose.LocalDesignStyle
 import ewe.ui.compose.LocalHiddenNodeIds
 import ewe.ui.compose.LocalInsideVerticalScroll
 import ewe.ui.compose.RemoteEweScreen
@@ -74,38 +76,83 @@ import io.github.ewe_studios.ewe.core.NativePlatform
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private val DEFAULT_EXPLORER_ACTIONS = listOf(
+    "activate_explorer_button",
+    "app_menu_command",
+    "app_menu_open",
+    "browse_explorer_carousel",
+    "change_attachment",
+    "change_explorer_checkbox",
+    "change_explorer_collection_rows",
+    "change_explorer_collection_sample",
+    "change_explorer_data_table_gallery",
+    "change_explorer_dialog",
+    "change_explorer_empty_gallery",
+    "change_explorer_language_sample",
+    "change_explorer_list_gallery",
+    "change_explorer_message_sample",
+    "change_explorer_navigation_gesture",
+    "change_explorer_navigation_sample",
+    "change_explorer_notification",
+    "change_explorer_overlay_sample",
+    "change_explorer_popover",
+    "change_explorer_sample_share",
+    "change_explorer_scrollbar_gallery",
+    "change_explorer_shell",
+    "change_explorer_status_bar",
+    "change_explorer_switch",
+    "change_explorer_virtual_list_gallery",
+    "change_explorer_visual_sample",
+    "change_interrupt_task",
+    "change_language",
     "component_catalog",
-    "select_explorer_section",
+    "edit_explorer_message_sample",
+    "explorer_form_action",
+    "explorer_forms_change",
+    "explorer_forms_command",
+    "explorer_icon_gallery",
+    "explorer_input_group_action",
+    "explorer_label_gallery",
+    "explorer_layout_direction_gallery",
+    "explorer_live_region_gallery",
+    "explorer_marker_gallery",
+    "explorer_navigation",
+    "explorer_otp_input_action",
+    "explorer_settings_change",
+    "explorer_settings_command",
+    "explorer_sheet_action",
+    "explorer_textarea_action",
+    "explorer_theme_colors_gallery",
+    "explorer_tooltip_change",
+    "inspect_explorer_welcome_link",
+    "move_visual",
+    "navigate_collection",
+    "open_collection",
+    "open_interrupt_case",
+    "open_language",
+    "open_language_file",
+    "open_message",
+    "open_order",
+    "open_settings",
+    "open_visuals",
+    "open_workspace",
+    "product_updates",
+    "refresh_language_files",
+    "refresh_message",
+    "reset_settings",
+    "scroll_explorer_message_scroller",
+    "search_explorer_catalog",
+    "search_explorer_label",
+    "select_collection_row",
     "select_explorer_category",
     "select_explorer_panel",
-    "search_explorer_catalog",
-    "change_explorer_checkbox",
-    "change_explorer_switch",
-    "activate_explorer_button",
-    "submit_explorer_input",
+    "select_explorer_section",
     "select_explorer_tab",
-    "change_explorer_dialog",
-    "open_language",
-    "change_language",
-    "refresh_language_files",
-    "open_language_file",
-    "open_settings",
-    "product_updates",
-    "reset_settings",
-    "open_order",
-    "submit_order",
-    "open_workspace",
     "select_workspace_tab",
+    "submit_explorer_input",
+    "submit_order",
+    "toggle_explorer_sidebar_tab",
+    "toggle_explorer_theme",
     "workspace_more_tabs",
-    "open_collection",
-    "navigate_collection",
-    "select_collection_row",
-    "open_visuals",
-    "move_visual",
-    "open_interrupt_case",
-    "change_interrupt_task",
-    "open_message",
-    "change_attachment",
 )
 
 class MainActivity : ComponentActivity() {
@@ -124,7 +171,11 @@ class MainActivity : ComponentActivity() {
             val theme = remember { EweTheme.fromAsset(assets, "native-theme.json") }
             val systemDark = isSystemInDarkTheme()
             var darkTheme by rememberSaveable { mutableStateOf(systemDark) }
-            CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
+            var designStyle by rememberSaveable { mutableStateOf(EweDesignStyle.MATERIAL) }
+            CompositionLocalProvider(
+                LocalDarkTheme provides darkTheme,
+                LocalDesignStyle provides designStyle,
+            ) {
                 MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
                     var address by rememberSaveable {
                         mutableStateOf(intent.getStringExtra("server") ?: defaultServer)
@@ -161,6 +212,14 @@ class MainActivity : ComponentActivity() {
                                 bridge = bridge,
                                 darkTheme = darkTheme,
                                 onToggleTheme = { darkTheme = !darkTheme },
+                                designStyle = designStyle,
+                                onToggleStyle = {
+                                    designStyle = if (designStyle == EweDesignStyle.MATERIAL) {
+                                        EweDesignStyle.GPUIKIT
+                                    } else {
+                                        EweDesignStyle.MATERIAL
+                                    }
+                                },
                                 renderNode = renderNode,
                             )
                         }
@@ -200,6 +259,8 @@ private fun MobileExplorerHost(
     bridge: EventBridge,
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
+    designStyle: EweDesignStyle,
+    onToggleStyle: () -> Unit,
     renderNode: @Composable (UInt, Modifier) -> Unit,
 ) {
     val allNodes = collectNodes(store)
@@ -230,7 +291,10 @@ private fun MobileExplorerHost(
             topBar = {
                 TopAppBar(
                     title = { Text("Component Explorer", fontWeight = FontWeight.SemiBold) },
-                    actions = { ThemeToggleAction(darkTheme, onToggleTheme) },
+                    actions = {
+                        StyleToggleAction(designStyle, onToggleStyle)
+                        ThemeToggleAction(darkTheme, onToggleTheme)
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                     ),
@@ -282,7 +346,10 @@ private fun MobileExplorerHost(
                             }
                         }
                     },
-                    actions = { ThemeToggleAction(darkTheme, onToggleTheme) },
+                    actions = {
+                        StyleToggleAction(designStyle, onToggleStyle)
+                        ThemeToggleAction(darkTheme, onToggleTheme)
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                     ),
@@ -299,7 +366,7 @@ private fun MobileExplorerHost(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(detailScroll)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                 ) {
                     renderNode(region.id, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(24.dp))
@@ -346,7 +413,10 @@ private fun MobileExplorerHost(
                         fontWeight = FontWeight.SemiBold,
                     )
                 },
-                actions = { ThemeToggleAction(darkTheme, onToggleTheme) },
+                actions = {
+                    StyleToggleAction(designStyle, onToggleStyle)
+                    ThemeToggleAction(darkTheme, onToggleTheme)
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                 ),
@@ -449,6 +519,7 @@ private fun MobileExplorerHost(
                                 title = entry.title,
                                 description = entry.description,
                                 tag = "mobile-item-${entry.key}",
+                                designStyle = designStyle,
                                 onClick = {
                                     activeDetailTitle = entry.title
                                     bridge.send(EventId.TAP, entry.openNodeId, entry.openValue)
@@ -480,6 +551,7 @@ private fun MobileExplorerHost(
                                 title = story.title,
                                 description = story.group,
                                 tag = "mobile-story-${story.nodeId}",
+                                designStyle = designStyle,
                                 onClick = {
                                     activeDetailTitle = story.title
                                     bridge.send(EventId.TAP, story.nodeId, story.value)
@@ -490,6 +562,40 @@ private fun MobileExplorerHost(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StyleToggleAction(designStyle: EweDesignStyle, onToggle: () -> Unit) {
+    val label = if (designStyle == EweDesignStyle.MATERIAL) "Material" else "GPUIKit"
+    Surface(
+        modifier = Modifier
+            .padding(end = 4.dp)
+            .testTag("mobile-style-toggle")
+            .clickable(role = Role.Button, onClick = onToggle),
+        shape = RoundedCornerShape(if (designStyle == EweDesignStyle.MATERIAL) 20.dp else 6.dp),
+        color = if (designStyle == EweDesignStyle.MATERIAL) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = if (designStyle == EweDesignStyle.MATERIAL) {
+            null
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = if (designStyle == EweDesignStyle.MATERIAL) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }
 
@@ -512,16 +618,22 @@ private fun MobileCatalogRow(
     title: String,
     description: String,
     tag: String,
+    designStyle: EweDesignStyle = EweDesignStyle.MATERIAL,
     onClick: () -> Unit,
 ) {
+    val isMaterial = designStyle == EweDesignStyle.MATERIAL
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .sizeIn(minHeight = 72.dp)
             .testTag(tag)
             .clickable(role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(if (isMaterial) 16.dp else 8.dp),
+        color = if (isMaterial) {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(

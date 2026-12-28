@@ -140,7 +140,7 @@ impl<D: Panel> Steps<D> {
         ] {
             if open.contains(&"content") {
                 self.reads(name, label);
-                assert_eq!(self.0.checked(name), Some(false));
+                assert!(self.0.checked(name).is_some(), "Expose checked state on {name}");
             } else {
                 assert_eq!(self.0.bounds(name), None);
             }

@@ -20,6 +20,20 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
+/** Selects the native Android design language for rendered Ewe surfaces and controls. */
+enum class EweDesignStyle {
+    MATERIAL,
+    GPUIKIT,
+}
+
+/** True when a color is neutral grayscale and can adapt to Material 3 surface or ink tokens. */
+internal fun Color.isNeutral(): Boolean {
+    if (alpha <= 0.01f) return true
+    val maxChannel = maxOf(red, green, blue)
+    val minChannel = minOf(red, green, blue)
+    return (maxChannel - minChannel) < 0.08f
+}
+
 /** Named utilities from the Rust theme, with optional explicit wire token mappings. */
 class EweTheme(
     val colors: Map<UInt, Color> = emptyMap(),
@@ -50,6 +64,13 @@ class EweTheme(
 
         internal fun length(text: String): Float? =
             text.removeSuffix("px").removeSuffix("pt").toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f }
+
+        internal fun cornerRadii(text: String): List<Float>? {
+            val parts = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (parts.size != 4) return null
+            val values = parts.map { length(it) ?: return null }
+            return values
+        }
 
         internal fun signedLength(text: String): Float? =
             text.removeSuffix("px").removeSuffix("pt").toFloatOrNull()?.takeIf { it.isFinite() }
@@ -125,19 +146,23 @@ class EweTheme(
         }
 
         internal fun isSupportedProperty(key: String, value: String): Boolean = when (key) {
-            "color", "background", "border-color", "accent-color", "placeholder-color" ->
+            "color", "background", "border-color", "accent-color", "placeholder-color", "drawing-color" ->
                 color(value) != null
             "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
             "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
             "gap", "font-size", "font-size-narrow", "line-height",
-            "border-width", "border-top-width", "border-bottom-width", "border-left-width", "border-right-width",
-            "border-radius", "border-radius-top",
+            "border-width", "border-top-width", "top-rule-width", "border-bottom-width", "border-left-width", "border-right-width",
+            "border-radius-top",
             "min-width", "min-height", "flex-basis" ->
                 length(value) != null
+            "border-radius" ->
+                length(value) != null || cornerRadii(value) != null
             "margin", "margin-top", "margin-bottom", "margin-left", "margin-right",
             "margin-horizontal", "margin-vertical", "margin-inline-start",
-            "letter-spacing" ->
+            "letter-spacing", "top", "right", "bottom", "left" ->
                 signedLength(value) != null
+            "carousel-arrow-offset" ->
+                length(value) != null
             "width", "height", "max-width", "max-height" ->
                 length(value) != null || fraction(value) != null
             "width-percent" ->
@@ -154,10 +179,27 @@ class EweTheme(
                 opacity(value) != null
             "flex-grow", "flex-shrink" ->
                 nonNegativeFloat(value) != null
-            "fill-width", "fill-height", "underline", "visually-hidden" ->
+            "fill-width", "fill-height", "underline", "visually-hidden",
+            "press-shadow", "keep-button-palette" ->
                 bool(value) != null
-            "layout", "layout-narrow" ->
+            "layout", "layout-narrow", "scroll-direction" ->
                 value == "horizontal" || value == "vertical"
+            "position" ->
+                value in setOf(
+                    "absolute-fill",
+                    "absolute-bottom",
+                    "absolute-end",
+                    "absolute-start",
+                    "absolute-top-start",
+                    "absolute-bottom-end",
+                    "toast",
+                )
+            "object-fit" ->
+                value in setOf("contain", "cover", "fill", "none", "scale-down")
+            "button-symbol" ->
+                true
+            "menu-checked-symbol" ->
+                value.isNotEmpty()
             "justify-content" ->
                 value in setOf("start", "center", "end", "space-between", "space-around", "space-evenly")
             "align-items", "align-self" ->
@@ -168,8 +210,8 @@ class EweTheme(
                 value == "wrap" || value == "nowrap"
             "border-style" ->
                 value == "solid" || value == "dashed"
-            "overflow" ->
-                value == "hidden" || value == "visible"
+            "overflow", "overflow-x" ->
+                value in setOf("hidden", "visible", "scroll", "auto")
             else -> false
         }
     }
@@ -179,7 +221,26 @@ class EweTheme(
         for (specific in listOf(false, true)) {
             for (word in words) {
                 if (word.isEmpty() || word.startsWith("android-") != specific) continue
-                for ((key, pair) in utilities[word.removePrefix("android-")].orEmpty()) {
+                val base = word.removePrefix("android-")
+                if (base.startsWith("color-fill-")) {
+                    val spec = base.removePrefix("color-fill-")
+                    val parts = spec.split('-')
+                    val hex = when {
+                        parts.size == 2 -> if (dark) parts[1] else parts[0]
+                        parts.size == 1 -> parts[0]
+                        else -> ""
+                    }
+                    if (hex.length in setOf(3, 4, 6, 8) && color("#$hex") != null) {
+                        put("background", "#$hex")
+                    }
+                }
+                for ((key, pair) in utilities[base].orEmpty()) {
+                    val value = if (dark) pair.second else pair.first
+                    if (isSupportedProperty(key, value)) put(key, value)
+                }
+            }
+            if (!specific && "kit-form-prefix-trigger" in words) {
+                for ((key, pair) in utilities["kit-form-prefix-trigger"].orEmpty()) {
                     val value = if (dark) pair.second else pair.first
                     if (isSupportedProperty(key, value)) put(key, value)
                 }
@@ -226,6 +287,7 @@ internal class NodeAppearance(
     val border: Color?
     val accent: Color? = values["accent-color"]?.let(EweTheme::color)
     val placeholderColor: Color? = values["placeholder-color"]?.let(EweTheme::color)
+    val drawingColor: Color? = values["drawing-color"]?.let(EweTheme::color)
 
     // Typography
     val font: TextStyle?
@@ -256,15 +318,33 @@ internal class NodeAppearance(
     val layout: String? = values["layout"]
     val gap: Float? = values["gap"]?.let(EweTheme::length)
     val clipOverflow: Boolean = values["overflow"] == "hidden"
+    val scrollDirection: String? = values["scroll-direction"]
+    val scrollHorizontal: Boolean = scrollDirection == "horizontal" ||
+        values["overflow-x"] in setOf("scroll", "auto") ||
+        values["overflow"] in setOf("scroll", "auto")
+
+    // Positioning, media, and component hints
+    val position: String? = values["position"]
+    val top: Float? = values["top"]?.let(EweTheme::signedLength)
+    val right: Float? = values["right"]?.let(EweTheme::signedLength)
+    val bottom: Float? = values["bottom"]?.let(EweTheme::signedLength)
+    val left: Float? = values["left"]?.let(EweTheme::signedLength)
+    val pressShadow: Boolean = values["press-shadow"]?.let(EweTheme::bool) == true
+    val keepButtonPalette: Boolean = values["keep-button-palette"]?.let(EweTheme::bool) == true
+    val carouselArrowOffset: Float? = values["carousel-arrow-offset"]?.let(EweTheme::length)
+    val objectFit: String? = values["object-fit"]
+    val buttonSymbol: String? = values["button-symbol"]
+    val menuCheckedSymbol: String? = values["menu-checked-symbol"]
 
     // Border and radius
     val borderWidth: Float? = values["border-width"]?.let(EweTheme::length)
-    val borderTopWidth: Float? = values["border-top-width"]?.let(EweTheme::length)
+    val borderTopWidth: Float? = (values["border-top-width"] ?: values["top-rule-width"])?.let(EweTheme::length)
     val borderBottomWidth: Float? = values["border-bottom-width"]?.let(EweTheme::length)
     val borderLeftWidth: Float? = values["border-left-width"]?.let(EweTheme::length)
     val borderRightWidth: Float? = values["border-right-width"]?.let(EweTheme::length)
     val borderStyle: String? = values["border-style"]
     val radius: Float? = values["border-radius"]?.let(EweTheme::length)
+    val cornerRadii: List<Float>? = values["border-radius"]?.let(EweTheme::cornerRadii)
     val radiusTop: Float? = values["border-radius-top"]?.let(EweTheme::length)
 
     // Opacity and visibility
@@ -284,6 +364,12 @@ internal class NodeAppearance(
 
     val shape: Shape
         get() = when {
+            cornerRadii != null && cornerRadii.size == 4 -> RoundedCornerShape(
+                topStart = cornerRadii[0].dp,
+                topEnd = cornerRadii[1].dp,
+                bottomEnd = cornerRadii[2].dp,
+                bottomStart = cornerRadii[3].dp,
+            )
             radius != null -> RoundedCornerShape(radius.dp)
             radiusTop != null -> RoundedCornerShape(topStart = radiusTop.dp, topEnd = radiusTop.dp)
             else -> RectangleShape

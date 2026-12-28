@@ -66,16 +66,18 @@ fn rows_never_decrease() {
 }
 
 #[test]
-fn native_mobile_caps_advertise_range_slider_and_slider_scale() {
+fn native_mobile_caps_advertise_drawing_and_scroll_viewport() {
     for platform in [Platform::Ios, Platform::Android] {
         let caps = ClientCaps::native_current(platform);
         assert_eq!(caps.vocabulary_version, MOBILE_VOCABULARY_VERSION);
-        assert_eq!(caps.vocabulary_version, 17);
+        assert_eq!(caps.vocabulary_version, 18);
         let vocabulary = vocab_version(caps.vocabulary_version).unwrap();
         assert_eq!(vocabulary.max_node_kind, NodeKind::RANGE_SLIDER.0);
         assert_eq!(vocabulary.max_node_kind, 36);
-        assert_eq!(vocabulary.max_prop_id, PropId::SLIDER_SCALE.0);
-        assert_eq!(vocabulary.max_prop_id, 27);
+        assert_eq!(vocabulary.max_prop_id, PropId::DRAWING.0);
+        assert_eq!(vocabulary.max_prop_id, 28);
+        assert_eq!(vocabulary.max_event_id, EventId::SCROLL_VIEWPORT.0);
+        assert_eq!(vocabulary.max_event_id, 6);
     }
     let desktop = ClientCaps::native_current(Platform::Desktop);
     assert_eq!(desktop.vocabulary_version, VOCABULARY_VERSION);

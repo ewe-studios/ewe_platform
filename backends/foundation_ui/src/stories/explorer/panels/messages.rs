@@ -246,11 +246,7 @@ fn field<const SERVER: bool, T>(
             }
         }
         let site = Site::for_panel(document, "Clipboard")?;
-        if matches!(site, Site::Detail)
-            && (ctx.surface() == MountSurface::Web
-                || (ctx.surface() == MountSurface::Native
-                    && ctx.platform() == foundation_ui_wire::Platform::Desktop))
-        {
+        if matches!(site, Site::Detail) {
             return clipboard_gallery::change::<SERVER, T>(ctx, document, event);
         }
         if event.event_name == "tap" && site.owns(document, "clipboard-copy", event) {
@@ -467,17 +463,12 @@ fn message_scroller<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
-    surface: MountSurface,
+    _surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.messages;
-    let desktop_or_web = surface == MountSurface::Web
-        || (surface == MountSurface::Native
-            && ctx
-                .get::<foundation_ui_wire::Platform>()
-                .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop));
-    let gallery = desktop_or_web && matches!(site, Site::Detail);
+    let gallery = matches!(site, Site::Detail);
     let content = match key {
         "Bubble" if gallery => return state.bubble_gallery.render::<SERVER>(),
         "Attachment" if gallery => {
