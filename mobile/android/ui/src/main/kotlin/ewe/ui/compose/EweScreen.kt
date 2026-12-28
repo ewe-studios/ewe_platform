@@ -568,6 +568,20 @@ private fun RenderContent(
                 it.startsWith("bubble-") ||
                 it.startsWith("color-fill-")
         }
+    val stackChildNodes = if (record.kind == NodeKind.STACK) record.children.mapNotNull(store::record) else emptyList()
+    val isInputWrapperStack = record.kind == NodeKind.STACK && (
+        "input-shell" in classes ||
+            "input-group" in classes ||
+            "input-group-row" in classes ||
+            "input-wrap" in classes ||
+            stackChildNodes.any { child ->
+                child.kind == NodeKind.TEXT_INPUT ||
+                    child.kind == NodeKind.SEARCH_INPUT ||
+                    child.children.mapNotNull(store::record).any {
+                        it.kind == NodeKind.TEXT_INPUT || it.kind == NodeKind.SEARCH_INPUT
+                    }
+            }
+        )
     val preserveExplicitRadius = "kit-empty-icon-tile" in classes ||
         "kit-empty-outline-panel" in classes ||
         "kit-empty-constrained-panel" in classes ||
@@ -576,6 +590,7 @@ private fun RenderContent(
     val shape = when {
         joinedShape != null -> joinedShape
         !isMaterial || preserveExplicitRadius -> appearance.shape
+        isInputWrapperStack -> RoundedCornerShape(4.dp)
         styledButton && hasVisibleButtonText && hasVisibleSurface && !isCompactPaletteControl -> RoundedCornerShape(20.dp)
         keepPalette -> appearance.shape
         isPopupSurface -> RoundedCornerShape(12.dp)
@@ -642,7 +657,6 @@ private fun RenderContent(
         NodeKind.CHECKLIST_ROW -> m.fillMaxWidth().padding(vertical = 4.dp)
         else -> m
     }
-    val stackChildNodes = if (record.kind == NodeKind.STACK) record.children.mapNotNull(store::record) else emptyList()
     val hasAbsoluteOverlays = record.kind == NodeKind.STACK &&
         !isButtonWithContentStack &&
         !isPopupSurface &&
@@ -862,14 +876,22 @@ private fun RenderContent(
                             var boxModifier = m
                                 .sizeProp(buttonTrigger.props[PropId.WIDTH], true)
                                 .sizeProp(buttonTrigger.props[PropId.HEIGHT], false)
+                            val triggerHasFaceText = faceNodes.any { face ->
+                                face.kind == NodeKind.TEXT || face.children.any { cid ->
+                                    store.record(cid)?.kind == NodeKind.TEXT
+                                }
+                            }
                             if (buttonTrigger.props[PropId.WIDTH] == null) {
                                 if (triggerAppearance.fillWidth) boxModifier = boxModifier.fillMaxWidth()
                                 triggerAppearance.width?.let { wStr ->
                                     EweTheme.length(wStr)?.let { w ->
-                                        boxModifier = if (narrow && w > 300f && !insideHorizontalScroll) {
-                                            boxModifier.fillMaxWidth().widthIn(max = w.dp)
-                                        } else {
-                                            boxModifier.width(w.dp)
+                                        boxModifier = when {
+                                            narrow && w > 300f && !insideHorizontalScroll ->
+                                                boxModifier.fillMaxWidth().widthIn(max = w.dp)
+                                            triggerHasFaceText && w < 200f ->
+                                                boxModifier.widthIn(min = w.dp)
+                                            else ->
+                                                boxModifier.width(w.dp)
                                         }
                                     } ?: EweTheme.fraction(wStr)?.let { boxModifier = boxModifier.fillMaxWidth(it) }
                                 }
@@ -908,7 +930,14 @@ private fun RenderContent(
                                 }
                                 .clickable(enabled = triggerEnabled, role = Role.Button, onClick = onTriggerTap)
                             if (triggerAppearance.paddingInsets.isNonZero) {
-                                boxModifier = boxModifier.padding(triggerAppearance.paddingInsets.toPaddingValues())
+                                val triggerWidthLen = EweTheme.length(triggerAppearance.width.orEmpty())
+                                val compactIconPad = triggerWidthLen != null && triggerWidthLen <= 32f && !triggerHasFaceText
+                                val padValues = if (compactIconPad) {
+                                    PaddingValues(4.dp)
+                                } else {
+                                    triggerAppearance.paddingInsets.toPaddingValues()
+                                }
+                                boxModifier = boxModifier.padding(padValues)
                             }
                             val isFixedIconTrigger = "att-remove" in triggerClasses ||
                                 "att-retry-image" in triggerClasses ||
@@ -1027,7 +1056,11 @@ private fun RenderContent(
                                                 indication = null,
                                                 onClick = {},
                                             ),
-                                        shape = if (isMaterial) RoundedCornerShape(28.dp) else RoundedCornerShape(8.dp),
+                                        shape = when {
+                                            !isMaterial -> RoundedCornerShape(8.dp)
+                                            centerContent -> RoundedCornerShape(28.dp)
+                                            else -> RoundedCornerShape(12.dp)
+                                        },
                                         color = if (isMaterial) {
                                             MaterialTheme.colorScheme.surfaceContainerHigh
                                         } else {
@@ -1049,7 +1082,7 @@ private fun RenderContent(
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .verticalScroll(rememberScrollState())
-                                                    .padding(16.dp),
+                                                    .padding(if (centerContent) 16.dp else 8.dp),
                                                 verticalArrangement = verticalArrangement,
                                                 horizontalAlignment = popupHorizontalAlignment,
                                             ) {
@@ -1507,9 +1540,14 @@ private fun RenderContent(
                     } else if (styledButton) {
                         val isCalendarDay = "calendar-month-day" in classes
                         val isBubblePill = "bubble-pill" in classes
+                        val isMenuItemButton = "menu-item" in classes ||
+                            "select-option" in classes ||
+                            "kit-menu-checkable" in classes ||
+                            "picker-option" in classes
                         val buttonPadding = when {
                             isCalendarDay -> PaddingValues(0.dp)
                             isBubblePill -> PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            isMenuItemButton && isMaterial -> PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                             keepPalette -> appearance.paddingInsets.toPaddingValues()
                             appearance.paddingInsets.isNonZero -> {
                                 if (hasVisibleButtonText && hasVisibleSurface) {
@@ -1539,6 +1577,7 @@ private fun RenderContent(
                         val minButtonHeight = when {
                             isCalendarDay -> 0.dp
                             isBubblePill -> 26.dp
+                            isMenuItemButton && isMaterial -> 44.dp
                             "picker-tile" in classes -> 20.dp
                             keepPalette -> (appearance.minHeight ?: 0f).dp
                             hasVisibleButtonText && hasVisibleSurface -> 38.dp
@@ -1554,12 +1593,17 @@ private fun RenderContent(
                         }
                         val effectivePadding = if (compactGlyphButton && !keepPalette) PaddingValues(4.dp) else buttonPadding
                         val buttonClipShape = if (isDismissButton) CircleShape else shape
+                        val buttonAlign = if (isMenuItemButton || appearance.justifyContent == "start") {
+                            Alignment.CenterStart
+                        } else {
+                            Alignment.Center
+                        }
                         Box(
                             m.defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
                                 .clip(buttonClipShape)
                                 .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
                                 .padding(effectivePadding),
-                            contentAlignment = Alignment.Center,
+                            contentAlignment = buttonAlign,
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -2707,7 +2751,7 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         SpinnerRingView(modifier, tint)
         return
     }
-    Canvas(modifier.defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)) {
+    Canvas(modifier.requiredSizeIn(minWidth = 14.dp, minHeight = 14.dp).defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(
