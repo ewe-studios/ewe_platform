@@ -75,13 +75,22 @@ import SwiftUI
           !forceVertical
           && (n.props[.axis] == .axis("Horizontal")
             || (n.props[.axis] == nil && resolved.layout == .horizontal))
+        let childRecords = screen.records(n)
+        let hasFlexibleChild = childRecords.contains { child in
+          if child.kind == .spacer { return true }
+          let childClasses = child.props[.utilityClasses]?.description ?? ""
+          let childStyle = screen.theme.resolve(
+            childClasses, dark: colorScheme == .dark, compact: compact)
+          return childStyle.fillWidth || (childStyle.flexGrow ?? 0) > 0
+        }
         let stack: AnyView
-        if screen.records(n).isEmpty, let icon = resolved.buttonIcon {
+        if childRecords.isEmpty, let icon = resolved.buttonIcon {
+          let symbol = icon == "arrow.right" && compact ? "chevron.right" : icon
           stack = AnyView(
-            Image(systemName: icon)
-              .font(.system(size: 16, weight: .semibold))
+            Image(systemName: symbol)
+              .font(.system(size: 14, weight: .semibold))
           )
-        } else if isHorizontal && resolved.flexWrap {
+        } else if isHorizontal && (resolved.flexWrap || (compact && !hasFlexibleChild && childRecords.count >= 2)) {
           let gap = spacing ?? 8
           stack = AnyView(
             EweWrapLayout(spacing: gap, verticalSpacing: gap) {
@@ -133,7 +142,12 @@ import SwiftUI
               screen.children(n)
             }
           })
-      case .text: content = AnyView(Text(n.text ?? ""))
+      case .text:
+        if compact, classes.split(separator: " ").contains("explorer-card-description") {
+          content = AnyView(Text(n.text ?? "").lineLimit(1).truncationMode(.tail))
+        } else {
+          content = AnyView(Text(n.text ?? ""))
+        }
       case .sheetTitle: content = AnyView(EweSheetTitle(node: n))
       case .navigationTitle: content = AnyView(EweNavigationTitle(node: n))
       case .listFooter: content = AnyView(EweListFooter(node: n))
@@ -213,19 +227,30 @@ import SwiftUI
             .accessibilityAddTraits(selectedTraits)
           )
         } else if resolved.background != nil || resolved.borderColor != nil {
+          let label = Text(n.text ?? "")
+            .lineLimit(1)
+            .fixedSize(horizontal: !resolved.fillWidth, vertical: false)
+            .contentShape(Rectangle())
           content = AnyView(
             Button {
               screen.sendButton(n, draft: sheetDraft)
             } label: {
-              Text(n.text ?? "")
-                .contentShape(Rectangle())
+              label
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selectedTraits)
           )
         } else {
-          content = AnyView(Button(n.text ?? "") { screen.sendButton(n, draft: sheetDraft) }
-            .accessibilityAddTraits(selectedTraits))
+          content = AnyView(
+            Button {
+              screen.sendButton(n, draft: sheetDraft)
+            } label: {
+              Text(n.text ?? "")
+                .lineLimit(1)
+                .fixedSize(horizontal: !resolved.fillWidth, vertical: false)
+            }
+            .accessibilityAddTraits(selectedTraits)
+          )
         }
       case .submitButton:
         content = AnyView(EweSubmitButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
@@ -234,7 +259,11 @@ import SwiftUI
       case .destructiveButton:
         content = AnyView(EweDestructiveButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
       case .toolbarButton:
-        content = AnyView(EweToolbarButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
+        if n.props[.id]?.description == "panel-back" {
+          content = AnyView(EmptyView())
+        } else {
+          content = AnyView(EweToolbarButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
+        }
       case .checkmarkButton:
         content = AnyView(EweCheckmarkButton(node: n, checked: n.props[.checked] == .bool(true)) {
           screen.sendButton(n, draft: sheetDraft)
@@ -477,6 +506,7 @@ import SwiftUI
     case nil:
       if style.justifyContent == .center || style.alignItems == .center
         || style.buttonStyle == "icon"
+        || (node.kind == .button && style.buttonStyle != "field" && node.children.isEmpty)
       {
         horizontal = .center
       } else if style.justifyContent == .end || style.alignItems == .end {

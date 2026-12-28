@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
@@ -72,8 +74,11 @@ import kotlin.math.roundToInt
 /** Overrides system dark mode for EweTheme token resolution when non-null. */
 val LocalDarkTheme = compositionLocalOf<Boolean?> { null }
 
+/** Skips rendering specific node IDs when a host provides native chrome for them. */
+val LocalHiddenNodeIds = compositionLocalOf<Set<UInt>> { emptySet() }
+
 /** Tracks whether composition is inside an unbounded vertical scroll container. */
-internal val LocalInsideVerticalScroll = compositionLocalOf { false }
+val LocalInsideVerticalScroll = compositionLocalOf { false }
 
 data class ScreenStyle(
     val colors: (UInt) -> Color?,
@@ -109,7 +114,8 @@ fun EweScreen(
             theme,
             graphics,
         )
-    NodeView(store, bridge, rootId, style, modifier.fillMaxSize())
+    val screenModifier = if (LocalInsideVerticalScroll.current) modifier.fillMaxWidth() else modifier.fillMaxSize()
+    NodeView(store, bridge, rootId, style, screenModifier)
 }
 
 internal fun NodeRecord.flag(key: UShort, fallback: Boolean = false) =
@@ -301,6 +307,7 @@ private fun RenderContent(
     modifier: Modifier,
 ) {
     val id = record.id
+    if (id in LocalHiddenNodeIds.current) return
     val bindings = record.behaviours.sorted().mapNotNull(style.behaviours::get)
     val hidden = record.flag(PropId.HIDDEN)
     if (hidden && bindings.none { it.transition }) return
@@ -341,7 +348,7 @@ private fun RenderContent(
     }
     if (record.props[PropId.HEIGHT] == null) {
         when {
-            appearance.fillHeight -> m = m.fillMaxHeight()
+            appearance.fillHeight -> if (!LocalInsideVerticalScroll.current) m = m.fillMaxHeight()
             appearance.height != null -> {
                 EweTheme.length(appearance.height)?.let { m = m.height(it.dp) }
                     ?: EweTheme.fraction(appearance.height)?.let { m = m.fillMaxHeight(it) }
@@ -391,7 +398,10 @@ private fun RenderContent(
         NodeKind.CHECKLIST_ROW -> m.fillMaxWidth().padding(vertical = 4.dp)
         else -> m
     }
-    if (appearance.paddingInsets.isNonZero) {
+    val styledButton = record.kind == NodeKind.BUTTON &&
+        parent?.kind != NodeKind.SEGMENTED_CONTROL &&
+        (appearance.background != null || appearance.border != null)
+    if (appearance.paddingInsets.isNonZero && !styledButton) {
         m = m.padding(appearance.paddingInsets.toPaddingValues())
     }
     bindings.forEach { m = m.then(it.modifier(record)) }
@@ -457,9 +467,13 @@ private fun RenderContent(
                     ) {
                         val crossAlign = align ?: appearance.alignItems
                         val verticalAlign = when (crossAlign?.lowercase()) {
+                            "start", "top" -> Alignment.Top
+                            "end", "bottom" -> Alignment.Bottom
                             "center" -> Alignment.CenterVertically
-                            "end" -> Alignment.Bottom
-                            else -> Alignment.Top
+                            else -> if (nodes.any {
+                                it.kind == NodeKind.BUTTON || it.kind == NodeKind.TOGGLE ||
+                                    it.kind == NodeKind.CHECKBOX || it.kind == NodeKind.RADIO
+                            }) Alignment.CenterVertically else Alignment.Top
                         }
                         if (appearance.flexWrap || (narrow && nodes.size > 2)) {
                             FlowRow(
@@ -522,7 +536,7 @@ private fun RenderContent(
                         }
                     }
                     val label: @Composable () -> Unit = {
-                        StyledLabel(record, appearance, enabled)
+                        StyledLabel(record, appearance, enabled, singleLine = true)
                         children()
                     }
                     if (parent?.kind == NodeKind.SEGMENTED_CONTROL) {
@@ -539,23 +553,33 @@ private fun RenderContent(
                         NodeKind.CANCEL_BUTTON -> CancelButton(onTap, m, enabled, label)
                         NodeKind.SUBMIT_BUTTON -> SubmitButton(onTap, m, enabled, label)
                         NodeKind.CHECKMARK_BUTTON -> CheckmarkButton(record, record.flag(PropId.CHECKED), onTap)
-                        else -> if (appearance.background != null || appearance.border != null) {
+                        else -> if (styledButton) {
+                            val buttonPadding = if (appearance.paddingInsets.isNonZero) {
+                                appearance.paddingInsets.toPaddingValues()
+                            } else {
+                                PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            }
+                            Box(
+                                m.defaultMinSize(minHeight = 38.dp)
+                                    .clip(shape)
+                                    .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
+                                    .padding(buttonPadding),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    label()
+                                }
+                            }
+                        } else {
                             Button(
                                 onClick = onTap,
-                                modifier = m,
+                                modifier = m.defaultMinSize(minHeight = 38.dp),
                                 enabled = enabled,
-                                shape = shape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.Transparent,
-                                    contentColor = appearance.foreground ?: MaterialTheme.colorScheme.onSurface,
-                                    disabledContainerColor = Color.Transparent,
-                                    disabledContentColor = (appearance.foreground ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.5f),
-                                ),
-                                contentPadding = PaddingValues(0.dp),
-                                elevation = null,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             ) { label() }
-                        } else {
-                            Button(onTap, m, enabled) { label() }
                         }
                     }
                 }
@@ -789,7 +813,12 @@ internal fun Modifier.eweBorder(spec: BorderSpec, shape: Shape): Modifier {
 }
 
 @Composable
-internal fun StyledLabel(record: NodeRecord, appearance: NodeAppearance, enabled: Boolean) {
+internal fun StyledLabel(
+    record: NodeRecord,
+    appearance: NodeAppearance,
+    enabled: Boolean,
+    singleLine: Boolean = false,
+) {
     val language = LocalRenderLanguage.current
     val text = record.text.orEmpty()
     // Android reads the language from a span on the text, independent of the font style.
@@ -807,5 +836,8 @@ internal fun StyledLabel(record: NodeRecord, appearance: NodeAppearance, enabled
         letterSpacing = appearance.letterSpacing?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
         lineHeight = appearance.lineHeight?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
         textAlign = appearance.textAlign,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        softWrap = !singleLine,
+        overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
     )
 }

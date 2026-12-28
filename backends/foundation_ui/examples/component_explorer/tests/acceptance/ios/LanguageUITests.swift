@@ -51,8 +51,19 @@ final class LanguageUITests: XCTestCase {
       "component_catalog,select_explorer_section,select_explorer_category,select_explorer_panel,search_explorer_catalog,change_explorer_checkbox,change_explorer_switch,activate_explorer_button,submit_explorer_input,select_explorer_tab,change_explorer_dialog,open_language,change_language,refresh_language_files,open_language_file,open_settings,product_updates,reset_settings,open_order,submit_order,open_workspace,select_workspace_tab,workspace_more_tabs,open_collection,navigate_collection,select_collection_row,open_visuals,move_visual,open_interrupt_case,change_interrupt_task,open_message,change_attachment"
     app.launch()
 
+    let accordionRow = app.buttons["Accordion"]
+    XCTAssertTrue(accordionRow.waitForExistence(timeout: 20))
+    if let catalogPath = environment["EWE_EXPLORER_IOS_CATALOG_CAPTURE"], !catalogPath.isEmpty {
+      let data = app.screenshot().pngRepresentation
+      try data.write(to: URL(fileURLWithPath: catalogPath))
+    }
+
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 10))
+    search.tap()
+    search.typeText("Checkbox")
     let checkboxRow = app.buttons["Checkbox"]
-    XCTAssertTrue(checkboxRow.waitForExistence(timeout: 20))
+    XCTAssertTrue(checkboxRow.waitForExistence(timeout: 15))
     checkboxRow.tap()
 
     let backButton = app.buttons["panel-back"]

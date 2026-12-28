@@ -50,6 +50,10 @@ fn generated_css_includes_kit_classes_and_theme_modes() {
         "Generated CSS must include media-query dark mode rules"
     );
     assert!(
+        generated.contains(":where(:root:not([data-theme=\"light\"])) body:where(:not(:has(.gallery-opposite)))"),
+        "OS dark mode rules must yield when .gallery-opposite toggles Light mode"
+    );
+    assert!(
         generated.contains(":where(:root[data-theme=\"dark\"])"),
         "Generated CSS must include explicit data-theme dark mode rules"
     );
@@ -119,6 +123,7 @@ mod browser_visual {
     /// Cross-category Explorer matrix rendered in Light and Dark modes.
     const EXPLORER_STORIES: &[(&str, Option<&str>)] = &[
         ("catalog", None),
+        ("attachment", Some("Attachment")),
         ("button", Some("Button")),
         ("checkbox", Some("Checkbox")),
         ("input", Some("Input")),
@@ -541,7 +546,58 @@ mod browser_visual {
         close_panel(&page);
         assert_no_console_or_page_errors(&page, "interactive-dialog-panel-closed");
 
+        verify_theme_toggle_light_from_dark(&page, &out_dir);
+
         drop(page);
         browser.close().expect("Close isolated Chromium instance");
+    }
+
+    fn verify_theme_toggle_light_from_dark(page: &Page<'_>, out_dir: &Path) {
+        set_theme_mode(page, "dark");
+        let dark_shell_bg = page
+            .eval("getComputedStyle(document.getElementById('component-catalog')).backgroundColor")
+            .expect("Read dark shell background");
+        assert_eq!(
+            dark_shell_bg.as_str(),
+            Some("rgb(13, 13, 13)"),
+            "Dark mode must render dark shell background before toggle"
+        );
+        click_id(page, "catalog-theme");
+        block_on_future_scoped(page.wait_for_observation(
+            "theme toggle switches dark host to light mode",
+            TIMEOUT,
+            POLL,
+            || {
+                page.eval(
+                    "document.getElementById('component-catalog')?.classList.contains('gallery-opposite') \
+                     && getComputedStyle(document.getElementById('component-catalog')).backgroundColor === 'rgb(255, 255, 255)' \
+                     && getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)'",
+                )
+                .map(|switched| (switched.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .expect("Clicking #catalog-theme in dark mode must render Light mode");
+        let light_toggle_path = out_dir.join("theme-toggle-light-from-dark.png");
+        page.screenshot(&light_toggle_path)
+            .expect("Capture Light mode toggled from Dark mode");
+        click_id(page, "catalog-theme");
+        block_on_future_scoped(page.wait_for_observation(
+            "second theme toggle returns to dark mode",
+            TIMEOUT,
+            POLL,
+            || {
+                page.eval(
+                    "!document.getElementById('component-catalog')?.classList.contains('gallery-opposite') \
+                     && getComputedStyle(document.getElementById('component-catalog')).backgroundColor === 'rgb(13, 13, 13)'",
+                )
+                .map(|returned| (returned.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .expect("Second click on #catalog-theme must return to Dark mode");
+        let dark_toggle_path = out_dir.join("theme-toggle-dark-return.png");
+        page.screenshot(&dark_toggle_path)
+            .expect("Capture Dark mode after second toggle");
+        verify_light_and_dark_pngs("theme-toggle", &light_toggle_path, &dark_toggle_path);
+        assert_no_console_or_page_errors(page, "interactive-theme-toggle");
     }
 }

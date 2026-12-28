@@ -1,5 +1,13 @@
 # Progress
 
+## Web Light Mode, Attachment Gallery, and Mobile A-Z Explorer Polish on 28 December 2026 (06:44 +01:00)
+
+This verified batch aligns Web Light mode, the `Attachment` gallery, and mobile A-Z Component Explorer (`Explorer`) navigation across iOS and Android.
+
+- **Web Light mode and `Attachment` parity**: `web/theme_css.rs`, `web/shell.css`, `web/explorer.css`, `tests/web_visual.rs`, `panels/messages.rs`, and `catalog.rs` align Web Light mode tokens, `Attachment` gallery rendering, and A-Z catalog ordering.
+- **iOS A-Z catalog and native navigation**: `ContainerViews.swift`, `Presentation.swift`, `Screen.swift`, `Theme.swift`, and `LanguageUITests.swift` add A-Z catalog sorting, native `< Components` navigation bar behavior, and clean button wrapping and alignment.
+- **Android A-Z catalog and top bar navigation**: `EweScreen.kt` and `MainActivity.kt` add A-Z catalog sorting, single `←` `TopAppBar` navigation, and balanced button proportions and alignment.
+
 ## Linux X11 Desktop CI Pass and Remaining Catalog and Chart Fixes on 28 December 2026 (06:08 +01:00)
 
 `Desktop tests (Linux x11)` passes `100%` on Pull Request (`PR`) `#3041`, and this batch fixes the remaining `6` Continuous Integration (`CI`) failures.

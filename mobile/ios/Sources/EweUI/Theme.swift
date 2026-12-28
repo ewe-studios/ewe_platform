@@ -631,6 +631,8 @@ struct EweNodeStyle: ViewModifier {
     }
     if let textAlign = style.textAlign {
       view = AnyView(view.multilineTextAlignment(textAlign))
+    } else if node.kind == .text {
+      view = AnyView(view.multilineTextAlignment(.leading))
     }
     if style.textEllipsis {
       view = AnyView(view.truncationMode(.tail))

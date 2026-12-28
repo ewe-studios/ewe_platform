@@ -99,11 +99,24 @@
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.eweToggleAppearance) private var toggleAppearance
 
+    private func findBackButton(in nodes: [NodeRecord]) -> NodeRecord? {
+      for node in nodes {
+        if node.kind == .toolbarButton, node.props[.id]?.description == "panel-back" {
+          return node
+        }
+        if let found = findBackButton(in: screen.records(node)) {
+          return found
+        }
+      }
+      return nil
+    }
+
     var body: some View {
       let children = screen.records(page) + supplemental
       let title = children.first { $0.kind == .navigationTitle }
       let count = children.first { $0.kind == .listFooter }
       let hasList = children.contains { $0.kind == .insetList }
+      let backButton = findBackButton(in: children)
       let controls = children.filter {
         $0.kind != .navigationTitle && $0.kind != .toolbarButton
           && (!hasList || $0.kind != .listFooter)
@@ -127,9 +140,24 @@
           .padding(hasList ? EdgeInsets() : style.padding.swiftUI)
         }
         .navigationTitle(title?.text ?? "")
+        .navigationBarTitleDisplayMode(backButton == nil ? .large : .inline)
         .toolbar {
+          if let backButton {
+            ToolbarItem(placement: .navigationBarLeading) {
+              Button {
+                screen.sendTap(backButton)
+              } label: {
+                HStack(spacing: 4) {
+                  Image(systemName: "chevron.left")
+                    .font(.body.weight(.semibold))
+                  Text(backButton.text ?? "Back")
+                }
+              }
+              .accessibilityIdentifier(backButton.props[.id]?.description ?? "panel-back")
+            }
+          }
           ToolbarItemGroup(placement: .primaryAction) {
-            ForEach(children.filter { $0.kind == .toolbarButton }, id: \.identity) { action in
+            ForEach(children.filter { $0.kind == .toolbarButton && $0 !== backButton }, id: \.identity) { action in
               EweToolbarButton(node: action) { screen.sendTap(action) }
                 .modifier(EweNodeStyle(theme: screen.theme, node: action))
             }

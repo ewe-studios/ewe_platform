@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +62,8 @@ import ewe.ui.android.AndroidResourceSource
 import ewe.ui.compose.EweStartupView
 import ewe.ui.compose.EweTheme
 import ewe.ui.compose.LocalDarkTheme
+import ewe.ui.compose.LocalHiddenNodeIds
+import ewe.ui.compose.LocalInsideVerticalScroll
 import ewe.ui.compose.RemoteEweScreen
 import ewe.ui.runtime.EventBridge
 import ewe.ui.runtime.NodeRecord
@@ -233,8 +237,16 @@ private fun MobileExplorerHost(
                 )
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                renderNode(1u, Modifier.fillMaxSize())
+            CompositionLocalProvider(LocalInsideVerticalScroll provides true) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    renderNode(1u, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
         return
@@ -266,7 +278,7 @@ private fun MobileExplorerHost(
                                 },
                                 modifier = Modifier.testTag("mobile-detail-back"),
                             ) {
-                                Text("← Back", fontWeight = FontWeight.Medium)
+                                Text("←", style = MaterialTheme.typography.titleLarge)
                             }
                         }
                     },
@@ -277,13 +289,21 @@ private fun MobileExplorerHost(
                 )
             },
         ) { padding ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            val detailScroll = rememberScrollState()
+            CompositionLocalProvider(
+                LocalInsideVerticalScroll provides true,
+                LocalHiddenNodeIds provides setOfNotNull(backNode?.id),
             ) {
-                renderNode(region.id, Modifier.fillMaxSize())
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(detailScroll)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    renderNode(region.id, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
         return
@@ -525,7 +545,7 @@ private fun MobileCatalogRow(
                         text = description,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -584,7 +604,7 @@ private fun extractComponentEntries(store: NodeStore, content: NodeRecord?): Lis
             ),
         )
     }
-    return entries
+    return entries.sortedBy { it.title.lowercase() }
 }
 
 private fun extractCategories(nodes: List<NodeRecord>, stories: Boolean): List<CategoryOption> {
@@ -618,7 +638,7 @@ private fun extractStoryEntries(store: NodeStore, section: NodeRecord?): List<St
             }
         }
     }
-    return entries
+    return entries.sortedBy { it.title.lowercase() }
 }
 
 private fun findBackButton(store: NodeStore, panelRegion: NodeRecord): NodeRecord? {

@@ -30,20 +30,38 @@ struct EweWrapLayout: Layout {
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    var x = bounds.minX
-    var y = bounds.minY
+    var rows: [(items: [(LayoutSubview, CGSize)], height: CGFloat)] = []
+    var currentRow: [(LayoutSubview, CGSize)] = []
+    var rowWidth: CGFloat = 0
     var rowHeight: CGFloat = 0
+    let maxWidth = bounds.width
 
     for subview in subviews {
       let size = subview.sizeThatFits(.unspecified)
-      if x > bounds.minX && x + size.width > bounds.maxX {
-        x = bounds.minX
-        y += rowHeight + verticalSpacing
-        rowHeight = 0
+      if !currentRow.isEmpty && rowWidth + spacing + size.width > maxWidth {
+        rows.append((currentRow, rowHeight))
+        currentRow = [(subview, size)]
+        rowWidth = size.width
+        rowHeight = size.height
+      } else {
+        rowWidth = currentRow.isEmpty ? size.width : rowWidth + spacing + size.width
+        rowHeight = max(rowHeight, size.height)
+        currentRow.append((subview, size))
       }
-      subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-      x += size.width + spacing
-      rowHeight = max(rowHeight, size.height)
+    }
+    if !currentRow.isEmpty {
+      rows.append((currentRow, rowHeight))
+    }
+
+    var y = bounds.minY
+    for row in rows {
+      var x = bounds.minX
+      for (subview, size) in row.items {
+        let itemY = y + (row.height - size.height) / 2
+        subview.place(at: CGPoint(x: x, y: itemY), proposal: ProposedViewSize(size))
+        x += size.width + spacing
+      }
+      y += row.height + verticalSpacing
     }
   }
 }

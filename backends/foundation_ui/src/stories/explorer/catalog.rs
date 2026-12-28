@@ -11,7 +11,9 @@ use foundation_ui_runtime::{
     view::{core_kind, template_types::Html, typed_action_reference, RenderPlatform},
 };
 use foundation_ui_wire::{
-    vocab::{vocab_version, VocabVersion, VOCABULARY_VERSION, VOCAB_VERSIONS},
+    vocab::{
+        vocab_version, VocabVersion, MOBILE_VOCABULARY_VERSION, VOCABULARY_VERSION, VOCAB_VERSIONS,
+    },
     writer::ClientCaps,
     EventId, MountSurface, Platform, PropId,
 };
@@ -158,10 +160,11 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
         };
     }
     let masthead = catalog_masthead(state, ctx);
+    let hide_ios_chrome = native_ios(ctx) && components && state.panel_open;
     foundation_ui_runtime::html! {
         <Stack id="component-catalog" class="explorer-shell" lang={locale.tag()} dir={locale.direction()}>
             {masthead.children}
-            <SegmentedControl id="catalog-sections" class="explorer-sections tabs-strip" a11y_label="Catalog sections" axis="horizontal">
+            <SegmentedControl id="catalog-sections" class="explorer-sections tabs-strip" a11y_label="Catalog sections" axis="horizontal" hidden={hide_ios_chrome}>
                 {components_tab}{stories_tab}
             </SegmentedControl>
             {title}
@@ -178,6 +181,7 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
 
 fn catalog_masthead(state: &Document, ctx: &Context) -> Html {
     let components = state.section == Section::Components;
+    let ios_detail = components && state.panel_open && native_ios(ctx);
     let hidden = components && state.panel_open && native_desktop(ctx);
     let intro = if components {
         foundation_i18n::text!(
@@ -200,10 +204,18 @@ fn catalog_masthead(state: &Document, ctx: &Context) -> Html {
             </Stack>
         };
     }
+    let nav_title = if ios_detail {
+        active_panel(state).map_or_else(
+            || foundation_i18n::text!(ctx.inner(), "Component Explorer"),
+            |panel| (panel.title)(ctx.inner()),
+        )
+    } else {
+        foundation_i18n::text!(ctx.inner(), "Component Explorer")
+    };
     foundation_ui_runtime::html! {
         <Stack>
-            <NavigationTitle id="catalog-title" class="explorer-heading" hidden={hidden}>Component Explorer</NavigationTitle>
-            <Text id="catalog-intro" class="explorer-intro" hidden={hidden}>{intro}</Text>
+            <NavigationTitle id="catalog-title" class="explorer-heading" hidden={hidden}>{nav_title}</NavigationTitle>
+            <Text id="catalog-intro" class="explorer-intro" hidden={hidden || ios_detail}>{intro}</Text>
         </Stack>
     }
 }
@@ -470,7 +482,17 @@ fn component_results<const SERVER: bool>(
     let mut matches = Vec::new();
     let vocabulary = client_vocabulary(ctx);
     let query = state.component_search.trim().to_lowercase();
-    let cards = explorer_panels()
+    let mut ordered_panels: Vec<&'static panels::Panel> = explorer_panels().collect();
+    if native_ios(ctx) {
+        let render = ctx.inner();
+        ordered_panels.sort_unstable_by(|left, right| {
+            (left.title)(render)
+                .to_lowercase()
+                .cmp(&(right.title)(render).to_lowercase())
+        });
+    }
+    let cards = ordered_panels
+        .into_iter()
         .filter_map(|panel| {
             render_component_card::<SERVER>(
                 state,
@@ -614,10 +636,13 @@ fn render_component_card<const SERVER: bool>(
 
 fn client_vocabulary(ctx: &Context) -> &'static VocabVersion {
     let caps = ctx.get::<ClientCaps>();
-    let version = ctx.client_caps().or(caps.as_deref()).map_or_else(
+    let mut version = ctx.client_caps().or(caps.as_deref()).map_or_else(
         || ClientCaps::native_current(ctx.platform()).vocabulary_version,
         |caps| caps.vocabulary_version,
     );
+    if native_ios(ctx) && version >= MOBILE_VOCABULARY_VERSION {
+        version = VOCABULARY_VERSION;
+    }
     vocab_version(version).unwrap_or(&VOCAB_VERSIONS[0])
 }
 
@@ -1255,6 +1280,7 @@ fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> Action
         }
     };
     let panel = panel_region::<SERVER>(state, &render);
+    let ios_view = native_ios(&render).then(|| catalog::<SERVER>(state, &render, true));
     let token = SERVER.then(|| state.action_value(""));
     let mount = state
         .mount
@@ -1273,6 +1299,13 @@ fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> Action
             ctx.receiver(),
             &title,
             &["catalog-title", "gallery-overview"],
+        )?;
+    } else if let Some(view) = ios_view.as_ref() {
+        mount.refresh(
+            &render,
+            ctx.receiver(),
+            view,
+            &["catalog-title", "catalog-intro", "catalog-sections"],
         )?;
     }
     mount.replace_named(
@@ -1362,7 +1395,22 @@ fn panel_detail<const SERVER: bool>(
     let description = panel.description(render.inner());
     let content = panel_content::<SERVER>(panel, state, render);
     let related = related_story::<SERVER>(state, panel.key, panel.related_story, false);
-    let body = foundation_ui_runtime::html! {
+    if native_ios(render) {
+        let body = foundation_ui_runtime::html! {
+            <Stack id="component-panel" class="explorer-detail" align="start">
+                <ToolbarButton id="panel-back" a11y_label="Components" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Components</ToolbarButton>
+                <Stack class="explorer-detail-heading" align="start">
+                    <Text class="explorer-detail-description">{description}</Text>
+                </Stack>
+                {content}
+                {related}
+            </Stack>
+        };
+        return foundation_ui_runtime::html! {
+            <Scroll id="panel-detail-scroll" class="explorer-results preserve-viewport">{body}</Scroll>
+        };
+    }
+    foundation_ui_runtime::html! {
         <Stack id="component-panel" class="explorer-detail" align="start">
             <Button id="panel-back" class="explorer-detail-back" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Back to components</Button>
             <Stack class="explorer-detail-heading" align="start">
@@ -1372,13 +1420,7 @@ fn panel_detail<const SERVER: bool>(
             {content}
             {related}
         </Stack>
-    };
-    if native_ios(render) {
-        return foundation_ui_runtime::html! {
-            <Scroll id="panel-detail-scroll" class="explorer-results preserve-viewport">{body}</Scroll>
-        };
     }
-    body
 }
 
 fn gallery_controls(key: &str) -> bool {

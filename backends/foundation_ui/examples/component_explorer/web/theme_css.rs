@@ -262,7 +262,6 @@ impl RuleBuckets {
 
 fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
     let mut dark_rules: Vec<(&str, RuleBuckets)> = Vec::new();
-    let mut light_diff_rules: Vec<(&str, RuleBuckets)> = Vec::new();
 
     for (class_name, props) in manifest {
         let light = collect_rules(props, 0, false);
@@ -273,10 +272,6 @@ fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
         let dark = collect_rules(props, 1, true);
         if !dark.is_empty() {
             dark_rules.push((class_name.as_str(), dark));
-            let light_diff = collect_rules(props, 0, true);
-            if !light_diff.is_empty() {
-                light_diff_rules.push((class_name.as_str(), light_diff));
-            }
         }
     }
 
@@ -285,7 +280,18 @@ fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
         for (class_name, buckets) in &dark_rules {
             write_rule_set(
                 out,
-                "  :where(:root:not([data-theme=\"light\"])) body ",
+                "  :where(:root:not([data-theme=\"light\"])) body:where(:not(:has(.gallery-opposite))) ",
+                class_name,
+                buckets,
+            );
+        }
+        out.push_str("}\n");
+
+        out.push_str("\n@media (prefers-color-scheme: light) {\n");
+        for (class_name, buckets) in &dark_rules {
+            write_rule_set(
+                out,
+                "  :where(:root:not([data-theme=\"dark\"])) body:where(:has(.gallery-opposite)) ",
                 class_name,
                 buckets,
             );
@@ -295,7 +301,7 @@ fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
         for (class_name, buckets) in &dark_rules {
             write_rule_set(
                 out,
-                ":where(:root[data-theme=\"dark\"]) body ",
+                ":where(:root[data-theme=\"dark\"]) body:where(:not(:has(.gallery-opposite))) ",
                 class_name,
                 buckets,
             );
@@ -304,16 +310,7 @@ fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
         for (class_name, buckets) in &dark_rules {
             write_rule_set(
                 out,
-                ":where(:root:not([data-theme=\"dark\"])) body .gallery-opposite ",
-                class_name,
-                buckets,
-            );
-        }
-
-        for (class_name, buckets) in &light_diff_rules {
-            write_rule_set(
-                out,
-                ":where(:root[data-theme=\"dark\"]) body .gallery-opposite ",
+                ":where(:root[data-theme=\"light\"]) body:where(:has(.gallery-opposite)) ",
                 class_name,
                 buckets,
             );

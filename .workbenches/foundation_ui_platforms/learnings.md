@@ -1,5 +1,11 @@
 # Findings
 
+## Web Light Mode, Attachment Gallery, and Mobile A-Z Explorer Polish on 28 December 2026 (06:44 +01:00)
+
+- **Consistent mobile A-Z catalog sorting and back navigation**: Sorting mobile catalog items alphabetically in `catalog.rs` and wiring platform-native back chrome (`< Components` on iOS, single `←` `TopAppBar` on Android) aligns mobile Explorer navigation with each operating system.
+- **Button wrapping and proportions on mobile**: Constraining button label wrapping and horizontal alignment in `ContainerViews.swift`, `Theme.swift`, and `EweScreen.kt` keeps compact mobile action bars readable without clipping.
+- **Web Light mode and `Attachment` visual parity**: Aligning Light mode Cascading Style Sheets (`CSS`) tokens in `web/theme_css.rs`, `web/shell.css`, and `web/explorer.css` alongside `panels/messages.rs` keeps `web_visual` Light and Dark captures consistent.
+
 ## Linux X11 Desktop CI Pass and Remaining Catalog and Chart Fixes on 28 December 2026 (06:08 +01:00)
 
 - **Phone-width header overflow in `.gallery-tools`**: At `390px` viewport width, `.gallery-tools` overflows the Web shell header unless `web/shell.css` constrains and wraps toolbar items cleanly.

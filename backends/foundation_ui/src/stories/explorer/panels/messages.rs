@@ -247,8 +247,9 @@ fn field<const SERVER: bool, T>(
         }
         let site = Site::for_panel(document, "Clipboard")?;
         if matches!(site, Site::Detail)
-            && ctx.surface() == MountSurface::Native
-            && ctx.platform() == foundation_ui_wire::Platform::Desktop
+            && (ctx.surface() == MountSurface::Web
+                || (ctx.surface() == MountSurface::Native
+                    && ctx.platform() == foundation_ui_wire::Platform::Desktop))
         {
             return clipboard_gallery::change::<SERVER, T>(ctx, document, event);
         }
@@ -471,11 +472,12 @@ fn render<const SERVER: bool>(
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.messages;
-    let gallery = surface == MountSurface::Native
-        && matches!(site, Site::Detail)
-        && ctx
-            .get::<foundation_ui_wire::Platform>()
-            .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop);
+    let desktop_or_web = surface == MountSurface::Web
+        || (surface == MountSurface::Native
+            && ctx
+                .get::<foundation_ui_wire::Platform>()
+                .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop));
+    let gallery = desktop_or_web && matches!(site, Site::Detail);
     let content = match key {
         "Bubble" if gallery => return state.bubble_gallery.render::<SERVER>(),
         "Attachment" if gallery => {
