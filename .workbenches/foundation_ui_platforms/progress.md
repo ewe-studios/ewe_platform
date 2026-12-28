@@ -1,5 +1,12 @@
 # Progress
 
+## iOS Reconnect, Full-Width SearchInput, and Mobile Accordion Polish on 28 December 2026 (07:11 +01:00)
+
+This verified batch completes iOS reconnect recovery, full-width `SearchInput`, and mobile `Accordion` polish across iOS and Android.
+
+- **iOS reconnect, `SearchInput`, and `Accordion`**: `ios/App/App.swift`, `ServerScreen.swift`, `Screen.swift`, and `Theme.swift` fix iOS live server reconnect, full-width `SearchInput` sizing, and `Accordion` styling.
+- **Android `Accordion` padding, icons, and toolbar**: `EweScreen.kt` aligns Android `Accordion` padding, icon alignment, and toolbar spacing.
+
 ## Mobile Button Content, Accordion, Icons, and Android Scroll Fixes on 28 December 2026 (07:01 +01:00)
 
 This verified batch completes mobile `.button-with-content`, `Accordion`, icon, select, and Android scrolling fixes across iOS and Android.

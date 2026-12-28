@@ -55,6 +55,16 @@ import SwiftUI
           return AnyView(presentation.modifier(EweNodeStyle(theme: screen.theme, node: n)))
         }
       #endif
+      if n.kind == .stack, screen.records(n).isEmpty, n.props[.hidden] != .bool(true) {
+        let classes = n.props[.utilityClasses]?.description ?? ""
+        let resolved = screen.theme.resolve(
+          classes, dark: colorScheme == .dark, compact: horizontalSizeClass == .compact)
+        if (resolved.flexGrow ?? 0) > 0, resolved.background == nil, resolved.borderColor == nil,
+          resolved.width == nil, resolved.height == nil
+        {
+          return AnyView(Spacer(minLength: 0))
+        }
+      }
       if n.kind == .overlay, !n.behaviours.contains("DIALOG") {
         return AnyView(EweOverlay(identity: n.identity) { ordinary })
       }
@@ -67,11 +77,19 @@ import SwiftUI
       let spacing = n.points(.spacing) ?? resolved.gap
       let horizontalAlign = n.horizontalAlignment(fallback: resolved.alignItems)
       let verticalAlign = n.verticalAlignment(fallback: resolved.alignItems)
+      let isGrowSpacer =
+        n.kind == .stack && screen.records(n).isEmpty && (resolved.flexGrow ?? 0) > 0
+        && resolved.background == nil && resolved.borderColor == nil
+        && resolved.width == nil && resolved.height == nil
       let content: AnyView
       switch n.kind {
       case .stack, .segmentedControl:
         let childRecords = screen.records(n)
         let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        if isGrowSpacer {
+          content = AnyView(Spacer(minLength: 0))
+          break
+        }
         if n.kind == .stack, classTokens.contains("button-with-content"),
           let trigger = childRecords.first(where: { $0.kind == .button })
         {
@@ -101,13 +119,6 @@ import SwiftUI
           .accessibilityLabel(triggerLabel)
           .accessibilityAddTraits(triggerSelected)
           content = AnyView(composite)
-          break
-        }
-        if n.kind == .stack, childRecords.isEmpty, (resolved.flexGrow ?? 0) > 0,
-          resolved.background == nil, resolved.borderColor == nil,
-          resolved.width == nil, resolved.height == nil
-        {
-          content = AnyView(Spacer(minLength: 0))
           break
         }
         let forceVertical = compact && resolved.layoutNarrow == .vertical
@@ -182,8 +193,11 @@ import SwiftUI
             }
           })
       case .text:
-        if compact, classes.split(separator: " ").contains("explorer-card-description") {
+        let tokens = classes.split(whereSeparator: { $0.isWhitespace })
+        if compact, tokens.contains("explorer-card-description") {
           content = AnyView(Text(n.text ?? "").lineLimit(1).truncationMode(.tail))
+        } else if tokens.contains("accordion-heading") {
+          content = AnyView(Text(n.text ?? "").fixedSize(horizontal: false, vertical: true).layoutPriority(1))
         } else {
           content = AnyView(Text(n.text ?? ""))
         }
@@ -353,7 +367,8 @@ import SwiftUI
       case .textInput, .searchInput:
         #if os(iOS)
           if n.kind == .searchInput {
-            content = AnyView(EweSearchField(node: n, bridge: screen.bridge))
+            content = AnyView(EweSearchField(node: n, bridge: screen.bridge)
+              .padding(.horizontal, -8))
             break
           }
         #endif
@@ -463,7 +478,8 @@ import SwiftUI
         identified = AnyView(content.accessibilityElement(children: .contain))
       default: identified = content
       }
-      let styled = identified.modifier(EweNodeStyle(theme: screen.theme, node: n, sizeNode: true))
+      let styled = identified.modifier(
+        EweNodeStyle(theme: screen.theme, node: n, sizeNode: !isGrowSpacer))
         .disabled(n.props[.enabled] == .bool(false))
         .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)")
       let accessible: AnyView

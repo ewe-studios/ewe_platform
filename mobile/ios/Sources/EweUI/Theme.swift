@@ -605,17 +605,34 @@ struct EweNodeStyle: ViewModifier {
     let compact = horizontalSizeClass == .compact
     var style = theme.resolve(classes, dark: scheme == .dark, compact: compact)
     let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
-    if compact && node.kind == .button {
-      if classTokens.contains("accordion-tool") || classTokens.contains("menu-trigger") {
-        style.minHeight = 34
-        style.padding = ThemeEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
-        style.borderRadius = ThemeCornerRadii(
-          topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
-      } else if classTokens.contains("explorer-detail-action") {
-        style.minHeight = 34
-        style.padding = ThemeEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
-        style.borderRadius = ThemeCornerRadii(
-          topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+    #if os(iOS)
+    if node.kind == .searchInput {
+      style.background = nil
+      style.borderColor = nil
+      style.borderWidth = nil
+      style.padding = ThemeEdgeInsets()
+      style.hasPadding = false
+    }
+    #endif
+    if compact {
+      if node.kind == .button {
+        if classTokens.contains("accordion-tool") || classTokens.contains("menu-trigger") {
+          style.minHeight = 34
+          style.padding = ThemeEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
+          style.borderRadius = ThemeCornerRadii(
+            topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+        } else if classTokens.contains("explorer-detail-action") {
+          style.minHeight = 34
+          style.padding = ThemeEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+          style.borderRadius = ThemeCornerRadii(
+            topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+        } else if classTokens.contains("accordion-header") {
+          style.padding = ThemeEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
+        }
+      } else if classTokens.contains("explorer-detail-sample") {
+        style.padding = ThemeEdgeInsets(top: 14, leading: 12, bottom: 14, trailing: 12)
+      } else if classTokens.contains("example-frame") {
+        style.padding = ThemeEdgeInsets(top: 10, leading: 8, bottom: 10, trailing: 8)
       }
     }
 

@@ -418,8 +418,10 @@ private fun RenderContent(
                 }
             }
         }
-        val gap = ((record.props[PropId.SPACING] as? Property.Length)?.number ?: appearance.gap ?: 0f)
-            .coerceAtLeast(0f).dp
+        val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+        val rawGap = ((record.props[PropId.SPACING] as? Property.Length)?.number ?: appearance.gap ?: 0f)
+            .coerceAtLeast(0f)
+        val gap = (if (rawGap == 0f && "accordion-end" in classes) 8f else rawGap).dp
         val spacing = Arrangement.spacedBy(gap)
         val horizontalArrangement: Arrangement.Horizontal = when (appearance.justifyContent) {
             "center" -> Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
@@ -458,6 +460,8 @@ private fun RenderContent(
                     val title = nodes.firstOrNull { it.kind == NodeKind.NAVIGATION_TITLE }
                     if (buttonTrigger != null) {
                         val faceNodes = nodes.filter { it !== buttonTrigger }
+                        val triggerAppearance = NodeAppearance(buttonTrigger, style, dark, narrow)
+                        val triggerShape = triggerAppearance.shape
                         val triggerEnabled = buttonTrigger.flag(PropId.ENABLED, true) && enabled
                         val triggerLabel = buttonTrigger.props[PropId.A11Y_LABEL]?.label
                             ?: buttonTrigger.text.orEmpty()
@@ -470,16 +474,27 @@ private fun RenderContent(
                             )
                         }
                         var boxModifier = m
+                        if (triggerAppearance.fillWidth) boxModifier = boxModifier.fillMaxWidth()
+                        triggerAppearance.minWidth?.let { if (it > 0f) boxModifier = boxModifier.widthIn(min = it.dp) }
+                        triggerAppearance.minHeight?.let { if (it > 0f) boxModifier = boxModifier.heightIn(min = it.dp) }
+                        triggerAppearance.background?.let { bg -> boxModifier = boxModifier.background(bg, triggerShape) }
+                        BorderSpec.fromAppearance(triggerAppearance)?.let { spec ->
+                            boxModifier = boxModifier.eweBorder(spec, triggerShape)
+                        }
                         if (triggerName != null) {
                             boxModifier = boxModifier.testTag(triggerName).semantics { testTagsAsResourceId = true }
                         }
                         boxModifier = boxModifier
+                            .clip(triggerShape)
                             .semantics(mergeDescendants = true) {
                                 if (triggerLabel.isNotBlank()) contentDescription = triggerLabel
                                 role = Role.Button
                                 if (!triggerEnabled) disabled()
                             }
                             .clickable(enabled = triggerEnabled, role = Role.Button, onClick = onTriggerTap)
+                        if (triggerAppearance.paddingInsets.isNonZero) {
+                            boxModifier = boxModifier.padding(triggerAppearance.paddingInsets.toPaddingValues())
+                        }
                         Box(boxModifier) {
                             if (faceNodes.size == 1) {
                                 val face = faceNodes[0]
@@ -638,8 +653,9 @@ private fun RenderContent(
                             } else {
                                 PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             }
+                            val showMenuChevron = "menu-trigger" in classes && record.children.isEmpty()
                             Box(
-                                m.defaultMinSize(minHeight = 38.dp)
+                                m.defaultMinSize(minHeight = 36.dp)
                                     .clip(shape)
                                     .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
                                     .padding(buttonPadding),
@@ -650,6 +666,12 @@ private fun RenderContent(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     label()
+                                    if (showMenuChevron) {
+                                        val chevronTint = appearance.foreground ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                        CompositionLocalProvider(LocalContentColor provides chevronTint) {
+                                            DefaultEweIcon("chevron-down", Modifier.size(14.dp))
+                                        }
+                                    }
                                 }
                             }
                         } else {
@@ -929,7 +951,7 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         "chevron-down", "chevron-up", "chevron-right", "chevron-left",
         "chevrons-up-down", "arrow-right", "arrow-left", "check", "x", "close",
         "plus", "minus", "search", "user", "shield", "help-circle", "circle-help",
-        "settings", "info", "alert-circle", "triangle-alert", "lock",
+        "settings", "gear", "eye", "inbox", "moon", "info", "alert-circle", "triangle-alert", "lock",
     )
     if (!known) {
         Spacer(modifier)
@@ -939,7 +961,7 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(
-            width = (minOf(w, h) * 0.12f).coerceIn(1.5f, 4f),
+            width = (minOf(w, h) * 0.11f).coerceIn(1.5f, 3.5f),
             cap = StrokeCap.Round,
             join = StrokeJoin.Round,
         )
@@ -1024,6 +1046,57 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
                     quadraticTo(w * 0.50f, h * 0.54f, w * 0.78f, h * 0.80f)
                 }
             }
+            "settings", "gear" -> {
+                val r = minOf(w, h)
+                drawCircle(tint, radius = r * 0.16f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                drawCircle(tint, radius = r * 0.30f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                for (i in 0 until 8) {
+                    val angle = i * (Math.PI / 4.0)
+                    val cos = kotlin.math.cos(angle).toFloat()
+                    val sin = kotlin.math.sin(angle).toFloat()
+                    drawLine(
+                        color = tint,
+                        start = Offset(w * 0.50f + cos * r * 0.30f, h * 0.50f + sin * r * 0.30f),
+                        end = Offset(w * 0.50f + cos * r * 0.42f, h * 0.50f + sin * r * 0.42f),
+                        strokeWidth = stroke.width,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            "eye" -> {
+                path {
+                    moveTo(w * 0.14f, h * 0.50f)
+                    quadraticTo(w * 0.50f, h * 0.16f, w * 0.86f, h * 0.50f)
+                    quadraticTo(w * 0.50f, h * 0.84f, w * 0.14f, h * 0.50f)
+                    close()
+                }
+                drawCircle(tint, radius = minOf(w, h) * 0.13f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+            }
+            "inbox" -> {
+                path {
+                    moveTo(w * 0.22f, h * 0.24f)
+                    lineTo(w * 0.78f, h * 0.24f)
+                    lineTo(w * 0.86f, h * 0.54f)
+                    lineTo(w * 0.86f, h * 0.78f)
+                    lineTo(w * 0.14f, h * 0.78f)
+                    lineTo(w * 0.14f, h * 0.54f)
+                    close()
+                    moveTo(w * 0.14f, h * 0.54f)
+                    lineTo(w * 0.36f, h * 0.54f)
+                    lineTo(w * 0.42f, h * 0.64f)
+                    lineTo(w * 0.58f, h * 0.64f)
+                    lineTo(w * 0.64f, h * 0.54f)
+                    lineTo(w * 0.86f, h * 0.54f)
+                }
+            }
+            "moon" -> path {
+                moveTo(w * 0.62f, h * 0.20f)
+                quadraticTo(w * 0.24f, h * 0.26f, w * 0.26f, h * 0.56f)
+                quadraticTo(w * 0.28f, h * 0.82f, w * 0.72f, h * 0.76f)
+                quadraticTo(w * 0.48f, h * 0.68f, w * 0.48f, h * 0.46f)
+                quadraticTo(w * 0.48f, h * 0.30f, w * 0.62f, h * 0.20f)
+                close()
+            }
             "shield" -> path {
                 moveTo(w * 0.50f, h * 0.16f)
                 lineTo(w * 0.80f, h * 0.28f)
@@ -1042,8 +1115,17 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
                     lineTo(w * 0.66f, h * 0.46f)
                 }
             }
+            "info" -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.36f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                path {
+                    moveTo(w * 0.50f, h * 0.34f)
+                    lineTo(w * 0.50f, h * 0.35f)
+                    moveTo(w * 0.50f, h * 0.46f)
+                    lineTo(w * 0.50f, h * 0.66f)
+                }
+            }
             else -> {
-                drawCircle(tint, radius = minOf(w, h) * 0.34f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                drawCircle(tint, radius = minOf(w, h) * 0.36f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
                 path {
                     moveTo(w * 0.50f, h * 0.34f)
                     lineTo(w * 0.50f, h * 0.54f)
