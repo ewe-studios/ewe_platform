@@ -14,8 +14,7 @@ use std::{
 use foundation_browser::{supervisor::TestBrowserProfile, web, BrowserDriver, LaunchConfig, Page};
 use foundation_core::valtron::block_on_future_scoped;
 use foundation_ui_http::http::{shared::app::HttpApp, Serve, ShutdownSignal};
-
-use super::VisualCaptureConfig;
+use foundation_ui_native::inspect::visual::{crop_png, VisualCaptureConfig, VisualCrop};
 
 static CAPTURE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -230,6 +229,85 @@ impl WebVisualPage<'_> {
         });
         let _ = fs::remove_file(&temp_path);
         bytes
+    }
+
+    /// Scroll a Cascading Style Sheets (CSS) selector into view and capture only its cropped PNG.
+    ///
+    /// Reads `element.getBoundingClientRect()` and `window.devicePixelRatio` from the
+    /// active Document Object Model (DOM), captures the viewport, and slices the element
+    /// rectangle with `crop_png`.
+    ///
+    /// # Errors
+    /// Returns an error when the selector matches no element, has empty bounds, or
+    /// cropping fails.
+    pub(crate) fn capture_element(&self, selector: &str) -> Result<Vec<u8>, String> {
+        self.page
+            .locator(selector)
+            .scroll_into_view()
+            .map_err(|error| format!("Scroll {selector} into view: {error}"))?;
+        self.settle_reactive();
+
+        let crop = self.element_crop_rect(selector)?;
+        let full_png = self.capture_png_bytes();
+        crop_png(&full_png, crop)
+    }
+
+    /// Measure a CSS selector's viewport bounds in device pixels.
+    ///
+    /// # Errors
+    /// Returns an error when the selector matches no visible element or returns
+    /// non-positive dimensions.
+    pub(crate) fn element_crop_rect(&self, selector: &str) -> Result<VisualCrop, String> {
+        let quoted = serde_json::to_string(selector)
+            .map_err(|error| format!("Encode selector {selector}: {error}"))?;
+        let script = format!(
+            "(() => {{ \
+                const el = document.querySelector({quoted}); \
+                if (!el) return null; \
+                const r = el.getBoundingClientRect(); \
+                return {{ \
+                    x: r.left, \
+                    y: r.top, \
+                    width: r.width, \
+                    height: r.height, \
+                    dpr: window.devicePixelRatio || 1 \
+                }}; \
+            }})()"
+        );
+        let value = self
+            .page
+            .eval(&script)
+            .map_err(|error| format!("Measure bounds for {selector}: {error}"))?;
+        if value.is_null() {
+            return Err(format!("Element not found for selector {selector}"));
+        }
+        let x = value
+            .get("x")
+            .and_then(serde_json::Value::as_f64)
+            .ok_or_else(|| format!("Missing numeric x bound for {selector}"))?;
+        let y = value
+            .get("y")
+            .and_then(serde_json::Value::as_f64)
+            .ok_or_else(|| format!("Missing numeric y bound for {selector}"))?;
+        let width = value
+            .get("width")
+            .and_then(serde_json::Value::as_f64)
+            .ok_or_else(|| format!("Missing numeric width bound for {selector}"))?;
+        let height = value
+            .get("height")
+            .and_then(serde_json::Value::as_f64)
+            .ok_or_else(|| format!("Missing numeric height bound for {selector}"))?;
+        let dpr = value
+            .get("dpr")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(1.0);
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "Browser devicePixelRatio fits cleanly in f32"
+        )]
+        let scale = dpr as f32;
+        VisualCrop::from_logical(x, y, width, height, scale)
+            .ok_or_else(|| format!("Element {selector} has empty bounds ({width}x{height})"))
     }
 }
 

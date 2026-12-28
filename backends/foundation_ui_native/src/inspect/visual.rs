@@ -1,5 +1,14 @@
 //! Compare rendered screenshots against golden reference images across platforms.
 
+mod acceptance;
+
+pub use acceptance::{
+    assert_motion_matches, assert_still_matches, crop_png, should_keep_scans,
+    should_update_references, MotionVisualSpec, StillVisualSpec, VisualCaptureConfig, VisualCrop,
+    VisualPlatform, VisualThemeVariant, VisualThresholds, KEEP_SCANS_ENV, KEEP_STILLS_FLAG,
+    UPDATE_REFERENCES_ENV,
+};
+
 use std::{fs, path::Path};
 
 use derive_more::{Display, Error};

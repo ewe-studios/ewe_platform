@@ -3,13 +3,16 @@
 //! Approved reference motion frames live in
 //! `tests/visuals/carousel/web/references/next-slide/`.
 
-use crate::harness::{
-    assert_motion_matches, web::with_web_session, VisualCaptureConfig, VisualPlatform, VisualSpec,
+use foundation_ui_native::inspect::visual::{
+    assert_motion_matches, MotionVisualSpec, VisualCaptureConfig, VisualPlatform,
 };
+
+use crate::harness::{visuals_root, web::with_web_session};
 
 #[test]
 fn carousel_web_next_slide_motion() {
     let config = VisualCaptureConfig::default();
+    let root = visuals_root();
     with_web_session(config, |page| {
         page.goto_path("/visuals/visual-next-image");
         page.set_theme("light");
@@ -35,7 +38,8 @@ fn carousel_web_next_slide_motion() {
         page.assert_no_errors("carousel-slide-2");
         let frame_slide_2 = page.capture_png_bytes();
 
-        let motion_spec = VisualSpec::motion("carousel", "next-slide", VisualPlatform::Web);
+        let motion_spec =
+            MotionVisualSpec::new(&root, "carousel", "next-slide", VisualPlatform::Web);
         assert_motion_matches(&motion_spec, &[frame_slide_1, frame_slide_2]);
     });
 }
