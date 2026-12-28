@@ -21,9 +21,9 @@ fn main() -> std::io::Result<()> {
     let mut resources = foundation_resources::ResourceBundler::from_manifest("resources.toml")?;
     resources.merge_resource_env()?;
     resources.generated("version.txt", env!("CARGO_PKG_VERSION"))?;
-    let theme_path = "../../../src/stories/explorer/native-theme.json";
-    println!("cargo:rerun-if-changed={theme_path}");
-    let theme_json = std::fs::read_to_string(theme_path)?;
+    let theme_path = resolve_native_theme_path()?;
+    println!("cargo:rerun-if-changed={}", theme_path.display());
+    let theme_json = std::fs::read_to_string(&theme_path)?;
     resources.generated("native-theme.json", &theme_json)?;
     let targets = resources.selected_targets()?;
 
@@ -46,4 +46,30 @@ fn main() -> std::io::Result<()> {
         foundation_resources::build::launch::stage_from_cargo(&public)?;
     }
     Ok(())
+}
+
+/// Resolve the shared native theme file from the package or repository root.
+fn resolve_native_theme_path() -> std::io::Result<std::path::PathBuf> {
+    let manifest_dir = std::path::PathBuf::from(
+        std::env::var_os("CARGO_MANIFEST_DIR")
+            .ok_or_else(|| std::io::Error::other("Missing CARGO_MANIFEST_DIR"))?,
+    );
+    let relative = manifest_dir.join("../../../src/stories/explorer/native-theme.json");
+    if relative.is_file() {
+        return Ok(relative);
+    }
+    for ancestor in manifest_dir.ancestors() {
+        let candidate =
+            ancestor.join("backends/foundation_ui/src/stories/explorer/native-theme.json");
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        format!(
+            "Could not find native-theme.json from {}",
+            manifest_dir.display()
+        ),
+    ))
 }

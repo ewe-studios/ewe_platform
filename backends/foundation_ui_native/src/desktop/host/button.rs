@@ -7,8 +7,8 @@ use foundation_ui::{
 };
 use foundation_ui_wire::NodeKind;
 use gpui::{
-    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, Role, Stateful,
-    StatefulInteractiveElement, Styled, Toggled, div, px,
+    AccessibleAction, AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement,
+    Role, Stateful, StatefulInteractiveElement, Styled, Toggled, div, px,
 };
 
 use super::{
@@ -417,12 +417,22 @@ fn bind_button_actions(
     if let Some(field) = field {
         let key_event = field.text_input_event("submit");
         let click_event = key_event.clone();
+        let a11y_event = key_event.clone();
         let submit = field.submit_action().map(str::to_owned);
         let click_submit = submit.clone();
+        let a11y_submit = submit.clone();
         let key_submit = submit;
+        let surface = cx.entity().downgrade();
         return button
             .cursor_pointer()
             .focusable()
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                if let Some(surface) = surface.upgrade() {
+                    surface.update(cx, |view, cx| {
+                        view.submit_input(&a11y_event, a11y_submit.clone(), window, cx);
+                    });
+                }
+            })
             .on_click(cx.listener(move |view, _, window, cx| {
                 view.submit_input(&click_event, click_submit.clone(), window, cx);
             }))
@@ -450,9 +460,18 @@ fn bind_button_actions(
         };
         let target = target.to_owned();
         let click_target = target.clone();
+        let a11y_target = target.clone();
+        let surface = cx.entity().downgrade();
         return button
             .cursor_pointer()
             .focusable()
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                if let Some(surface) = surface.upgrade() {
+                    surface.update(cx, |view, cx| {
+                        view.input_addon(&a11y_target, edit, window, cx);
+                    });
+                }
+            })
             .on_click(cx.listener(move |view, _, window, cx| {
                 view.input_addon(&click_target, edit, window, cx);
             }))
@@ -485,10 +504,13 @@ fn bind_tap_button_action(
 ) -> Stateful<Div> {
     let click_reference = reference.to_owned();
     let click_event = event.clone();
+    let a11y_reference = reference.to_owned();
+    let a11y_event = event.clone();
     let key_reference = reference.to_owned();
     let file_row = has_class(node, "tree-file-row");
     let selected = node.tab_selected() == Some(true);
     let on_press = has_class(node, "activate-on-press");
+    let surface = cx.entity().downgrade();
     if on_press {
         let action = click_reference.clone();
         let input = click_event.clone();
@@ -503,6 +525,13 @@ fn bind_tap_button_action(
     button
         .cursor_pointer()
         .focusable()
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            if let Some(surface) = surface.upgrade() {
+                surface.update(cx, |view, cx| {
+                    view.activate(a11y_reference.clone(), a11y_event.clone(), window, cx);
+                });
+            }
+        })
         .on_click(
             cx.listener(move |view, click: &gpui::ClickEvent, window, cx| {
                 if !on_press || !matches!(click, gpui::ClickEvent::Mouse(_)) {

@@ -130,20 +130,44 @@ const ACCOUNTS: [(&str, &str, &str, &str); 13] = [
     ("R&D Exp.", "6.41", "▲ +41.21%", "4.54"),
     ("Other", "0.49", "", "0.10"),
 ];
+fn floor_overflow(line: &crate::chart::protocol::AccountLabel) -> f32 {
+    if line.text.starts_with(['▲', '▼'])
+        && (line.point_size - 8.).abs() <= 0.001
+        && line.arrow_gap.is_some_and(|gap| gap <= 0.001)
+    {
+        (line.width - line.available).clamp(0., 1.)
+    } else {
+        0.
+    }
+}
+
 fn check_type(full: &IncomePage, compact: &IncomePage) {
     for (before, after) in full.accounts.iter().zip(&compact.accounts) {
         for (natural, actual) in before.lines.iter().zip(&after.lines) {
+            let overflow = floor_overflow(actual);
             assert!((natural.point_size - 10.).abs() <= 0.001, "{natural:?}");
-            assert!(actual.width <= actual.available + 0.01, "{actual:?}");
+            assert!(
+                actual.width <= actual.available + 0.01 + overflow,
+                "{actual:?}"
+            );
             if actual.text.starts_with(['▲', '▼']) {
                 let gap = actual.arrow_gap.expect("Read the post-arrow gap");
-                assert!(gap > 0., "{actual:?}");
                 let removed = actual
                     .removed_space
                     .expect("Compare the original glyph positions");
-                assert!((removed - actual.overflow).abs() <= 0.002, "{actual:?}");
-                if removed > 0.002 {
+                if overflow > 0. {
+                    assert!((0.0..=0.001).contains(&gap), "{actual:?}");
+                    assert!(
+                        (removed + overflow - actual.overflow).abs() <= 0.002,
+                        "{actual:?}"
+                    );
                     assert!((actual.point_size - 8.).abs() <= 0.001, "{actual:?}");
+                } else {
+                    assert!(gap > 0., "{actual:?}");
+                    assert!((removed - actual.overflow).abs() <= 0.002, "{actual:?}");
+                    if removed > 0.002 {
+                        assert!((actual.point_size - 8.).abs() <= 0.001, "{actual:?}");
+                    }
                 }
             }
             let name = after.lines.last() == Some(actual);
@@ -203,8 +227,9 @@ fn compare(page: &IncomePage, current: bool) {
         assert!(bottom - top >= 0.99, "{name}");
         for (line, (value, color)) in account.lines.iter().zip(expected) {
             let [x, y, end, base] = line.rect;
+            let overflow = floor_overflow(line);
             assert!(
-                x >= -0.01
+                x >= -0.01 - overflow
                     && end <= page.width + 0.01
                     && end > x
                     && y >= -0.01

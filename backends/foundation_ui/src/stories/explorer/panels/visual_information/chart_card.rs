@@ -168,9 +168,10 @@ pub(super) fn daily(
 
 pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) -> Html {
     let mut drawing = take_plot(&mut sample, "220");
-    drawing
-        .attributes
-        .push(("class".into(), "column-guide device-bands".into()));
+    drawing.attributes.push((
+        "class".into(),
+        "column-guide device-bands chart-flex-plot".into(),
+    ));
     let legend_items = ["Desktop", "Mobile", "Tablet", "Watch"]
         .into_iter()
         .map(|label| {
@@ -201,6 +202,7 @@ pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) 
         "Stacked by device, a custom Plot",
     )
     .with_card_classes("explorer-chart-case")
+    .with_body_classes("chart-body")
     .with_header_layout(ChartCardHeaderLayout::Stacked)
     .with_header_classes("visitor-header")
     .with_header_title_group_classes("round-item")

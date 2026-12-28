@@ -118,11 +118,11 @@ impl<D: ChartPanel> GallerySteps<D> {
             card,
             &Direction::Up,
             &[
-                0x2563_ebff,
-                0x2563_ebdb,
-                0x2563_ebb8,
-                0x2563_eb94,
-                0x2563_eb70,
+                0x1e58_e8ff,
+                0x1e58_e8db,
+                0x1e58_e8b8,
+                0x1e58_e894,
+                0x1e58_e870,
             ],
             200_000,
             &[

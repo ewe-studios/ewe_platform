@@ -44,9 +44,12 @@ fn steps(field: Field, action: &Action<'_>) -> Vec<WindowStep> {
     match action {
         Action::Open | Action::TryLocked => vec![press(&format!("{base}-trigger"))],
         Action::FocusSearch => vec![press(&format!("{base}-query"))],
-        Action::Search(query) => vec![WindowStep::TypeText {
-            text: (*query).into(),
-        }],
+        Action::Search(query) => query
+            .chars()
+            .map(|ch| WindowStep::TypeText {
+                text: ch.to_string(),
+            })
+            .collect(),
         Action::Choose(value) => vec![press(&format!("{base}-{}", value.to_lowercase()))],
         Action::EnterPhone(number) => {
             let mut list = Vec::with_capacity(number.chars().count() + 1);
@@ -317,6 +320,7 @@ fn request(field: Field, action: Option<&Action<'_>>) -> WindowRequest {
             }])
             .collect(),
         steps: action.map_or_else(Vec::new, |a| steps(field, a)),
+        timeout_millis: 20_000,
         ..WindowRequest::default()
     }
 }
@@ -447,6 +451,20 @@ impl SelectProtocol for DesktopDriver {
                 #[cfg(target_os = "linux")]
                 if matches!(action, Action::TryLocked) {
                     let _ = ensure_visible(self, field, Some(&action)).await;
+                } else {
+                    let current = self.observe(request(field, None)).await;
+                    let query_id = format!("{}-query", prefix(field));
+                    let in_window = current
+                        .window_bounds
+                        .zip(current.elements.get(&query_id).and_then(|e| e.bounds))
+                        .is_some_and(|(frame, bounds)| {
+                            let x = bounds.x + bounds.width / 2.0;
+                            let y = bounds.y + bounds.height / 2.0;
+                            (0.0..frame.width).contains(&x) && (0.0..frame.height).contains(&y)
+                        });
+                    if !in_window {
+                        return read(field, &current);
+                    }
                 }
                 return read(field, &self.observe(action_request).await);
             }

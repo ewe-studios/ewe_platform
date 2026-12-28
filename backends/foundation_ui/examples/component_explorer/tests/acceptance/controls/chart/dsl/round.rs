@@ -181,11 +181,11 @@ fn check_slices(card: &RoundCard, items: &[(&str, f32)], inner: f32, outer: f32,
     assert_eq!(card.wedges.len(), items.len());
     let mut angle = gap / 2.;
     for ((w, (name, value)), ink) in card.wedges.iter().zip(items).zip([
-        0x2563_ebff,
-        0x2563_ebdb,
-        0x2563_ebb8,
-        0x2563_eb94,
-        0x2563_eb70,
+        0x1e58_e8ff,
+        0x1e58_e8db,
+        0x1e58_e8b8,
+        0x1e58_e894,
+        0x1e58_e870,
     ]) {
         assert_eq!(w.reading, Some(format!("{name}: {value}")));
         assert_eq!(w.legend.as_deref(), Some(*name));

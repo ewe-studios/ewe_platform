@@ -1,5 +1,11 @@
 # Findings
 
+## Linux Desktop CI Fixes, Theme Path Resolution, and Chart Parity on 28 December 2026 (04:27 +01:00)
+
+- **Resolve shared theme paths via `CARGO_MANIFEST_DIR` ancestors**: Hard-coded relative paths in `component_explorer/application/build.rs` fail when builds run outside the expected working directory. Walking `CARGO_MANIFEST_DIR` ancestors keeps `native-theme.json` discovery reliable.
+- **Bind `AccessibleAction::Click` on desktop buttons**: Accessibility drivers dispatch `AccessibleAction::Click` directly to focusable buttons. Register `.on_a11y_action(AccessibleAction::Click, ...)` alongside `.on_click(...)` in `desktop/host/button.rs` for submit, addon, and tap handlers.
+- **Per-character Select search and viewport checks on Linux desktop**: Typing search strings one character at a time and skipping off-window query clicks prevents dropped input and timeouts in `select/infra/drivers/desktop.rs`.
+
 ## Web, iOS, Android Explorer Parity and Linux CI Fixes on 28 December 2026 (02:30 +01:00)
 
 - **Headless Scalable Vector Graphics (`SVG`) and image caching (`4.26x` speedup)**: Caching decoded assets in `SyncImageCache` and `read_svg_bytes` under `backends/foundation_ui_native/src/desktop/host/` cuts headless desktop test runtime by `4.26x`.

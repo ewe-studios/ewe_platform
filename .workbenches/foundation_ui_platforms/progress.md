@@ -1,5 +1,14 @@
 # Progress
 
+## Linux Desktop CI Fixes, Theme Path Resolution, and Chart Parity on 28 December 2026 (04:27 +01:00)
+
+This verified batch resolves Linux desktop Continuous Integration (`CI`) failures across application builds, accessibility clicks, Select, Calendar, and Chart tests.
+
+- **Application native theme path resolution (`application/build.rs`)**: `resolve_native_theme_path` locates `native-theme.json` from `CARGO_MANIFEST_DIR` or repository ancestors so out-of-tree and Linux builds succeed.
+- **Desktop button accessibility click actions (`desktop/host/button.rs`)**: `bind_button_actions` and `bind_tap_button_action` bind `AccessibleAction::Click` handlers for submit, input-addon, and tap buttons.
+- **Select and Calendar desktop test fixes**: `select/infra/drivers/desktop.rs` types search characters individually, raises `timeout_millis` to `20_000`, and guards off-window query clicks. `calendar_simulated_desktop.rs` aligns the three Kit frame top offsets (`235`, `608`, `1027`).
+- **Chart card and acceptance parity**: `chart_card.rs` adds `chart-flex-plot` and `chart-body` classes. `solid_bars.rs` updates regional shades to `#1e58e8` alphas. Chart acceptance Domain-Specific Language (`DSL`) and desktop replay files align captions, geometry, rounding, and solid bar checks.
+
 ## Web, iOS, Android Explorer Parity and Linux CI Fixes on 28 December 2026 (02:30 +01:00)
 
 This verified batch completes Web, iOS, and Android Component Explorer (`Explorer`) parity and fixes Linux Continuous Integration (`CI`) headless tests.

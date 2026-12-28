@@ -622,7 +622,7 @@ impl<D: ChartPanel> GallerySteps<D> {
         assert_ne!(themes[0].dark, themes[1].dark);
         for page in themes {
             let (ink, muted) = if page.dark {
-                ("#FAFAFA", "#A3A3A3")
+                ("#fafafa", "#a3a3a3")
             } else {
                 ("#171717", "#737373")
             };
