@@ -1,8 +1,17 @@
 package ewe.ui.compose
 
+import ewe.ui.AppendChild
+import ewe.ui.CreateNode
 import ewe.ui.EventId
+import ewe.ui.Frame
+import ewe.ui.FrameKind
+import ewe.ui.FrameMessage
+import ewe.ui.Message
 import ewe.ui.NodeKind
+import ewe.ui.Operation
 import ewe.ui.PropId
+import ewe.ui.UiOperation
+import ewe.ui.flatbuffers.FlatBufferBuilder
 import ewe.ui.runtime.ActionCore
 import ewe.ui.runtime.Cancel
 import ewe.ui.runtime.EventBridge
@@ -155,5 +164,41 @@ class NodeKindControlsTest {
         assertEquals(3, core.events.size)
         assertEquals("slider.change", core.events[2].first)
         assertEquals("60", core.events[2].second.value)
+    }
+
+    @Test
+    fun popupDismissTargetResolvesDirectAndWrappedAnchorTriggers() {
+        val b = FlatBufferBuilder()
+        val rows = mutableListOf<Int>()
+        fun emit(type: UByte, payload: Int) {
+            val op = Operation.createOperation(b, type, payload, 0u, 0, 0u, 0, 0)
+            rows += Message.createMessage(b, op, 0, 0)
+        }
+        emit(UiOperation.CreateNode, CreateNode.createCreateNode(b, 10u, NodeKind.STACK))
+        emit(UiOperation.AppendChild, AppendChild.createAppendChild(b, 1u, 10u))
+        emit(UiOperation.CreateNode, CreateNode.createCreateNode(b, 11u, NodeKind.BUTTON))
+        emit(UiOperation.AppendChild, AppendChild.createAppendChild(b, 10u, 11u))
+        emit(UiOperation.CreateNode, CreateNode.createCreateNode(b, 20u, NodeKind.STACK))
+        emit(UiOperation.AppendChild, AppendChild.createAppendChild(b, 1u, 20u))
+        val body = FrameMessage.createFrameMessage(b, 0uL, FrameMessage.createMessagesVector(b, rows.toIntArray()))
+        Frame.finishFrameBuffer(b, Frame.createFrame(b, 1u, 0u, 0uL, FrameKind.FrameMessage, body))
+
+        val store = testStore()
+        assertTrue(store.receive(b.sizedByteArray()))
+        store.record(10u)!!.apply {
+            props[PropId.ID] = Property.Text("color-picker-first")
+            props[PropId.UTILITY_CLASSES] = Property.Text("button-with-content")
+        }
+        store.record(11u)!!.apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("button-with-content-trigger")
+            props[PropId.VALUE] = Property.Text("first")
+            actions[EventId.TAP] = "server:explorer_forms_change"
+        }
+        val popup = store.record(20u)!!
+        val classes = listOf("picker-popover", "popup-anchor-color-picker-first", "dismiss-on-trigger")
+
+        val resolved = resolvePopupDismissTarget(popup, store, classes, "color-picker-first")
+        assertNotNull(resolved)
+        assertEquals(11u, resolved!!.id)
     }
 }

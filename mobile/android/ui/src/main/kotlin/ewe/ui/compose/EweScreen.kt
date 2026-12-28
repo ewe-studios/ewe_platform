@@ -37,6 +37,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -810,24 +811,17 @@ private fun RenderContent(
                                 if (cls.startsWith("popup-anchor-")) cls.removePrefix("popup-anchor-") else null
                             }
                             val dismissPopup: () -> Unit = {
-                                val anchorNode = anchorId?.let { targetId ->
-                                    store.nodes.firstOrNull { it.props[PropId.ID]?.label == targetId }
-                                }
-                                val dismissTarget = when {
-                                    "dismiss-on-trigger" in classes && anchorNode != null -> anchorNode
-                                    else -> findCancelAction(record, store::record)
-                                        ?: findDismissButton(record, store::record)
-                                        ?: anchorNode
-                                }
-                                dismissTarget?.let { target ->
+                                val target = resolvePopupDismissTarget(record, store, classes, anchorId)
+                                target?.let { dismissTarget ->
                                     bridge.send(
                                         EventId.TAP,
-                                        target.id,
-                                        target.props[PropId.VALUE]?.label.orEmpty(),
+                                        dismissTarget.id,
+                                        dismissTarget.props[PropId.VALUE]?.label.orEmpty(),
                                     )
                                 }
                             }
                             val centerContent = "picker-popover" in classes || "kit-dp-popup" in classes
+                            val showCloseAffordance = "picker-popover" in classes || "kit-dp-popup" in classes
                             val crossAlign = align ?: appearance.alignItems
                             val popupHorizontalAlignment = when {
                                 centerContent -> Alignment.CenterHorizontally
@@ -843,38 +837,90 @@ private fun RenderContent(
                                     dismissOnClickOutside = true,
                                 ),
                             ) {
-                                Surface(
+                                val scrimInteraction = remember { MutableInteractionSource() }
+                                val cardInteraction = remember { MutableInteractionSource() }
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp)
-                                        .widthIn(max = 380.dp),
-                                    shape = if (isMaterial) RoundedCornerShape(28.dp) else RoundedCornerShape(8.dp),
-                                    color = if (isMaterial) {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    } else {
-                                        appearance.background?.takeIf { it.alpha > 0f }
-                                            ?: MaterialTheme.colorScheme.surface
-                                    },
-                                    tonalElevation = if (isMaterial) 6.dp else 0.dp,
-                                    shadowElevation = if (isMaterial) 8.dp else 0.dp,
-                                    border = if (isMaterial) null else BorderStroke(
-                                        1.dp,
-                                        appearance.border ?: MaterialTheme.colorScheme.outlineVariant,
-                                    ),
+                                        .fillMaxSize()
+                                        .testTag("ewe-popover-backdrop")
+                                        .semantics {
+                                            testTagsAsResourceId = true
+                                            contentDescription = "Dismiss popover"
+                                        }
+                                        .clickable(
+                                            interactionSource = scrimInteraction,
+                                            indication = null,
+                                            onClick = dismissPopup,
+                                        ),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    CompositionLocalProvider(
-                                        LocalInsideVerticalScroll provides true,
-                                        LocalInsidePickerDialog provides ("picker-popover" in classes),
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp)
+                                            .widthIn(max = 380.dp)
+                                            .clickable(
+                                                interactionSource = cardInteraction,
+                                                indication = null,
+                                                onClick = {},
+                                            ),
+                                        shape = if (isMaterial) RoundedCornerShape(28.dp) else RoundedCornerShape(8.dp),
+                                        color = if (isMaterial) {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                        } else {
+                                            appearance.background?.takeIf { it.alpha > 0f }
+                                                ?: MaterialTheme.colorScheme.surface
+                                        },
+                                        tonalElevation = if (isMaterial) 6.dp else 0.dp,
+                                        shadowElevation = if (isMaterial) 8.dp else 0.dp,
+                                        border = if (isMaterial) null else BorderStroke(
+                                            1.dp,
+                                            appearance.border ?: MaterialTheme.colorScheme.outlineVariant,
+                                        ),
                                     ) {
-                                        Column(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .verticalScroll(rememberScrollState())
-                                                .padding(16.dp),
-                                            verticalArrangement = verticalArrangement,
-                                            horizontalAlignment = popupHorizontalAlignment,
+                                        CompositionLocalProvider(
+                                            LocalInsideVerticalScroll provides true,
+                                            LocalInsidePickerDialog provides ("picker-popover" in classes),
                                         ) {
-                                            NamedForm(record) { children() }
+                                            Column(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .verticalScroll(rememberScrollState())
+                                                    .padding(16.dp),
+                                                verticalArrangement = verticalArrangement,
+                                                horizontalAlignment = popupHorizontalAlignment,
+                                            ) {
+                                                if (showCloseAffordance) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(bottom = 8.dp),
+                                                        horizontalArrangement = Arrangement.End,
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(32.dp)
+                                                                .testTag("ewe-popover-close")
+                                                                .semantics {
+                                                                    testTagsAsResourceId = true
+                                                                    contentDescription = "Close"
+                                                                    role = Role.Button
+                                                                }
+                                                                .clip(CircleShape)
+                                                                .clickable(role = Role.Button, onClick = dismissPopup),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            CompositionLocalProvider(
+                                                                LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            ) {
+                                                                DefaultEweIcon("close", Modifier.size(18.dp))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                NamedForm(record) { children() }
+                                            }
                                         }
                                     }
                                 }
@@ -1304,6 +1350,7 @@ private fun RenderContent(
                         val showMenuChevron = "menu-trigger" in classes && record.children.isEmpty()
                         val minButtonHeight = when {
                             isCalendarDay -> 0.dp
+                            "picker-tile" in classes -> 20.dp
                             keepPalette -> (appearance.minHeight ?: 0f).dp
                             hasVisibleButtonText && hasVisibleSurface -> 38.dp
                             compactGlyphButton -> 28.dp
@@ -1311,6 +1358,7 @@ private fun RenderContent(
                         }
                         val minButtonWidth = when {
                             isCalendarDay -> 0.dp
+                            "picker-tile" in classes -> 20.dp
                             keepPalette -> (appearance.minWidth ?: 0f).dp
                             compactGlyphButton -> 28.dp
                             else -> 0.dp
@@ -1750,6 +1798,41 @@ internal fun StyledLabel(
         softWrap = !singleLine,
         overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
     )
+}
+
+internal fun resolvePopupDismissTarget(
+    popup: NodeRecord,
+    store: NodeStore,
+    classes: List<String>,
+    anchorId: String?,
+): NodeRecord? {
+    fun resolveTapNode(node: NodeRecord?): NodeRecord? {
+        if (node == null || !node.flag(PropId.ENABLED, true)) return null
+        if (node.actions[EventId.TAP] != null) return node
+        val queue = ArrayDeque<NodeRecord>()
+        node.children.mapNotNull(store::record).forEach(queue::addLast)
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            if (current.kind == NodeKind.BUTTON &&
+                current.actions[EventId.TAP] != null &&
+                current.flag(PropId.ENABLED, true)
+            ) {
+                return current
+            }
+            current.children.mapNotNull(store::record).forEach(queue::addLast)
+        }
+        return null
+    }
+    val anchorNode = anchorId?.let { targetId ->
+        store.nodes.firstOrNull { it.props[PropId.ID]?.label == targetId }
+    }
+    val anchorTap = resolveTapNode(anchorNode)
+    return when {
+        "dismiss-on-trigger" in classes && anchorTap != null -> anchorTap
+        else -> resolveTapNode(findCancelAction(popup, store::record))
+            ?: resolveTapNode(findDismissButton(popup, store::record))
+            ?: anchorTap
+    }
 }
 
 private fun findDismissButton(node: NodeRecord, lookup: (UInt) -> NodeRecord?): NodeRecord? {

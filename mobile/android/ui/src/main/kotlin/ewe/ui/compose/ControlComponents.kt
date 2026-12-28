@@ -385,8 +385,8 @@ internal fun SliderControl(
         record.props[PropId.SLIDER_SCALE],
     ) { SliderSpec.fromNode(record) }
     val serverValue = spec.parseValue(record)
-    var lastSent by remember(record.id, serverValue) { mutableStateOf(spec.formatValue(serverValue)) }
-    val sliderState = remember(record.id, spec) {
+    var lastSent by remember(record.renderIdentity, serverValue) { mutableStateOf(spec.formatValue(serverValue)) }
+    val sliderState = remember(record.renderIdentity, spec) {
         SliderState(
             value = spec.position(serverValue),
             trackRange = 0f..1f,
@@ -396,6 +396,15 @@ internal fun SliderControl(
         val target = spec.position(serverValue)
         if (!sliderState.isDragging && sliderState.value != target) {
             sliderState.value = target
+        }
+    }
+    val onSlide: (Float) -> Unit = { nextPosition ->
+        sliderState.value = nextPosition
+        val snapped = spec.valueAt(nextPosition)
+        val formatted = spec.formatValue(snapped)
+        if (formatted != lastSent) {
+            lastSent = formatted
+            bridge.send(EventId.CHANGE, record.id, formatted)
         }
     }
     val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
@@ -425,15 +434,7 @@ internal fun SliderControl(
         val outlineColor = MaterialTheme.colorScheme.outlineVariant
         Slider(
             state = sliderState,
-            onValueChange = { nextPosition ->
-                sliderState.value = nextPosition
-                val snapped = spec.valueAt(nextPosition)
-                val formatted = spec.formatValue(snapped)
-                if (formatted != lastSent) {
-                    lastSent = formatted
-                    bridge.send(EventId.CHANGE, record.id, formatted)
-                }
-            },
+            onValueChange = onSlide,
             modifier = modifier,
             enabled = enabled,
             thumb = {
@@ -460,15 +461,7 @@ internal fun SliderControl(
     }
     Slider(
         state = sliderState,
-        onValueChange = { nextPosition ->
-            sliderState.value = nextPosition
-            val snapped = spec.valueAt(nextPosition)
-            val formatted = spec.formatValue(snapped)
-            if (formatted != lastSent) {
-                lastSent = formatted
-                bridge.send(EventId.CHANGE, record.id, formatted)
-            }
-        },
+        onValueChange = onSlide,
         modifier = modifier,
         enabled = enabled,
     )
@@ -582,9 +575,9 @@ internal fun RangeSliderControl(
     ) { SliderSpec.fromNode(record) }
     val thumbs = record.children.mapNotNull(store::record)
     val (serverLower, serverUpper) = spec.parseRange(record, store)
-    var lastSentLower by remember(record.id, serverLower) { mutableStateOf(spec.formatValue(serverLower)) }
-    var lastSentUpper by remember(record.id, serverUpper) { mutableStateOf(spec.formatValue(serverUpper)) }
-    val rangeSliderState = remember(record.id, spec) {
+    var lastSentLower by remember(record.renderIdentity, serverLower) { mutableStateOf(spec.formatValue(serverLower)) }
+    var lastSentUpper by remember(record.renderIdentity, serverUpper) { mutableStateOf(spec.formatValue(serverUpper)) }
+    val rangeSliderState = remember(record.renderIdentity, spec) {
         RangeSliderState(
             startValue = spec.position(serverLower),
             endValue = spec.position(serverUpper),
