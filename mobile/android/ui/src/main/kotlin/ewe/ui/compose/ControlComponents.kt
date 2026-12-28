@@ -32,6 +32,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -869,22 +870,39 @@ internal fun ControlText(
         appearance.foreground ?: LocalContentColor.current
     }
     val isCodeLine = "editor-diff-code" in classes
-    Text(
-        node.text.orEmpty(),
-        modifier,
-        color = resolvedColor,
-        fontSize = appearance.fontSize?.sp ?: TextUnit.Unspecified,
-        fontWeight = appearance.fontWeight,
-        fontFamily = appearance.fontFamily,
-        letterSpacing = appearance.letterSpacing?.sp ?: TextUnit.Unspecified,
-        lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
-        textAlign = appearance.textAlign,
-        textDecoration = resolvedDecoration,
-        softWrap = !isCodeLine,
-        overflow = appearance.textOverflow ?: TextOverflow.Clip,
-        maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis || isCodeLine) 1 else Int.MAX_VALUE,
-        style = appearance.font ?: defaultStyle,
-    )
+    val inheritedStyle = LocalTextStyle.current
+    val resolvedStyle = appearance.font ?: inheritedStyle.takeIf {
+        it.fontSize != TextUnit.Unspecified || it.lineHeight != TextUnit.Unspecified || it.fontWeight != null
+    } ?: defaultStyle
+    val centerInBox = appearance.centered ||
+        appearance.alignItems == "center" ||
+        "avatar-fallback" in classes ||
+        "avatar" in classes
+    val textContent: @Composable (Modifier) -> Unit = { textMod ->
+        Text(
+            node.text.orEmpty(),
+            textMod,
+            color = resolvedColor,
+            fontSize = appearance.fontSize?.sp ?: TextUnit.Unspecified,
+            fontWeight = appearance.fontWeight,
+            fontFamily = appearance.fontFamily,
+            letterSpacing = appearance.letterSpacing?.sp ?: TextUnit.Unspecified,
+            lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
+            textAlign = appearance.textAlign ?: if (centerInBox) TextAlign.Center else null,
+            textDecoration = resolvedDecoration,
+            softWrap = !isCodeLine,
+            overflow = appearance.textOverflow ?: TextOverflow.Clip,
+            maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis || isCodeLine) 1 else Int.MAX_VALUE,
+            style = resolvedStyle,
+        )
+    }
+    if (centerInBox) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            textContent(Modifier)
+        }
+    } else {
+        textContent(modifier)
+    }
 }
 
 @Composable

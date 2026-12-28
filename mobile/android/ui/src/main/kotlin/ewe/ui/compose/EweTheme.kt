@@ -65,6 +65,13 @@ class EweTheme(
         internal fun length(text: String): Float? =
             text.removeSuffix("px").removeSuffix("pt").toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f }
 
+        internal fun cornerRadii(text: String): List<Float>? {
+            val parts = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (parts.size != 4) return null
+            val values = parts.map { length(it) ?: return null }
+            return values
+        }
+
         internal fun signedLength(text: String): Float? =
             text.removeSuffix("px").removeSuffix("pt").toFloatOrNull()?.takeIf { it.isFinite() }
 
@@ -145,9 +152,11 @@ class EweTheme(
             "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
             "gap", "font-size", "font-size-narrow", "line-height",
             "border-width", "border-top-width", "top-rule-width", "border-bottom-width", "border-left-width", "border-right-width",
-            "border-radius", "border-radius-top",
+            "border-radius-top",
             "min-width", "min-height", "flex-basis" ->
                 length(value) != null
+            "border-radius" ->
+                length(value) != null || cornerRadii(value) != null
             "margin", "margin-top", "margin-bottom", "margin-left", "margin-right",
             "margin-horizontal", "margin-vertical", "margin-inline-start",
             "letter-spacing", "top", "right", "bottom", "left" ->
@@ -335,6 +344,7 @@ internal class NodeAppearance(
     val borderRightWidth: Float? = values["border-right-width"]?.let(EweTheme::length)
     val borderStyle: String? = values["border-style"]
     val radius: Float? = values["border-radius"]?.let(EweTheme::length)
+    val cornerRadii: List<Float>? = values["border-radius"]?.let(EweTheme::cornerRadii)
     val radiusTop: Float? = values["border-radius-top"]?.let(EweTheme::length)
 
     // Opacity and visibility
@@ -354,6 +364,12 @@ internal class NodeAppearance(
 
     val shape: Shape
         get() = when {
+            cornerRadii != null && cornerRadii.size == 4 -> RoundedCornerShape(
+                topStart = cornerRadii[0].dp,
+                topEnd = cornerRadii[1].dp,
+                bottomEnd = cornerRadii[2].dp,
+                bottomStart = cornerRadii[3].dp,
+            )
             radius != null -> RoundedCornerShape(radius.dp)
             radiusTop != null -> RoundedCornerShape(topStart = radiusTop.dp, topEnd = radiusTop.dp)
             else -> RectangleShape

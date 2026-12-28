@@ -413,10 +413,17 @@ private fun RenderContent(
         "keep-button-palette" in classes ||
         "calendar-month-day" in classes ||
         "badge-icon" in classes ||
+        "avatar" in classes ||
+        "avatar-fallback" in classes ||
+        "att-frame" in classes ||
+        "explorer-detail-sample" in classes ||
+        "bubble-pill" in classes ||
         classes.any {
             it.startsWith("kit-carousel-") ||
                 it.startsWith("bubble-") ||
-                it.startsWith("color-fill-")
+                it.startsWith("color-fill-") ||
+                it.startsWith("msg-att-") ||
+                it.startsWith("msg-custom-")
         }
     val fixedSizeButton = "calendar-month-day" in classes ||
         classes.any { it.startsWith("kit-carousel-") } ||
@@ -618,7 +625,10 @@ private fun RenderContent(
         if (appearance.pressShadow || "notification-card" in classes) {
             m = m.shadow(if ("notification-card" in classes) 8.dp else 2.dp, shape)
         }
-        if (appearance.clipOverflow || (record.kind == NodeKind.IMAGE && (appearance.radius != null || appearance.radiusTop != null))) {
+        val shouldClipShape = appearance.clipOverflow ||
+            (record.kind == NodeKind.IMAGE && (appearance.radius != null || appearance.cornerRadii != null || appearance.radiusTop != null)) ||
+            (record.kind == NodeKind.TEXT && ("avatar" in classes || "avatar-fallback" in classes || appearance.radius != null || appearance.cornerRadii != null))
+        if (shouldClipShape) {
             m = m.clip(shape)
         }
         resolvedBackground?.let { color -> m = m.background(color, shape) }
@@ -691,7 +701,22 @@ private fun RenderContent(
                 }
                 NodeKind.STACK, NodeKind.SEGMENTED_CONTROL, NodeKind.CHECKLIST_ROW -> {
                     val stackContentColor = appearance.foreground ?: LocalContentColor.current
-                    CompositionLocalProvider(LocalContentColor provides stackContentColor) {
+                    val baseStackTextStyle = appearance.font ?: LocalTextStyle.current
+                    val stackTextStyle = if (appearance.font != null || appearance.fontSize != null ||
+                        appearance.lineHeight != null || appearance.fontWeight != null
+                    ) {
+                        baseStackTextStyle.copy(
+                            fontSize = appearance.fontSize?.sp ?: baseStackTextStyle.fontSize,
+                            lineHeight = appearance.lineHeight?.sp ?: baseStackTextStyle.lineHeight,
+                            fontWeight = appearance.fontWeight ?: baseStackTextStyle.fontWeight,
+                        )
+                    } else {
+                        baseStackTextStyle
+                    }
+                    CompositionLocalProvider(
+                        LocalContentColor provides stackContentColor,
+                        LocalTextStyle provides stackTextStyle,
+                    ) {
                         val align = record.props[PropId.ALIGN]?.label
                         val nodes = record.children.mapNotNull(store::record)
                         val isProgressRing = record.kind == NodeKind.STACK && "progress-ring" in classes
@@ -900,6 +925,7 @@ private fun RenderContent(
                                 "center-face" in triggerClasses ||
                                 triggerAppearance.centered ||
                                 triggerAppearance.alignItems == "center" ||
+                                (triggerAppearance.width != null && triggerAppearance.height != null) ||
                                 isFixedIconTrigger
                             val triggerContentColor = triggerAppearance.foreground ?: LocalContentColor.current
                             Box(
@@ -1180,6 +1206,10 @@ private fun RenderContent(
                                                 it == "avatar-portraits" ||
                                                 it == "picker-tabs" ||
                                                 it == "picker-channel-row" ||
+                                                it == "msg-actions-failed-footer" ||
+                                                it == "msg-hf-support-header" ||
+                                                it.startsWith("msg-hf-") ||
+                                                it.startsWith("msg-actions-") ||
                                                 it.startsWith("carousel-controls-")
                                         } ||
                                         flowNodes.any { child ->
@@ -1476,8 +1506,10 @@ private fun RenderContent(
                         }
                     } else if (styledButton) {
                         val isCalendarDay = "calendar-month-day" in classes
+                        val isBubblePill = "bubble-pill" in classes
                         val buttonPadding = when {
                             isCalendarDay -> PaddingValues(0.dp)
+                            isBubblePill -> PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             keepPalette -> appearance.paddingInsets.toPaddingValues()
                             appearance.paddingInsets.isNonZero -> {
                                 if (hasVisibleButtonText && hasVisibleSurface) {
@@ -1506,6 +1538,7 @@ private fun RenderContent(
                         val showMenuCheck = appearance.menuCheckedSymbol != null && record.flag(PropId.CHECKED)
                         val minButtonHeight = when {
                             isCalendarDay -> 0.dp
+                            isBubblePill -> 26.dp
                             "picker-tile" in classes -> 20.dp
                             keepPalette -> (appearance.minHeight ?: 0f).dp
                             hasVisibleButtonText && hasVisibleSurface -> 38.dp
@@ -2662,7 +2695,7 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         "settings", "gear", "eye", "inbox", "moon", "sun", "info", "alert-circle", "triangle-alert", "lock",
         "file-text", "refresh-cw", "ban", "loader", "spinner", "circle-check", "play", "maximize",
         "heart", "bell", "star", "asterisk",
-        "copy", "ellipsis", "calendar", "globe", "folder", "folder-open", "file", "frame",
+        "copy", "ellipsis", "calendar", "globe", "folder", "folder-open", "file", "frame", "sdk",
         "circle-user", "layout-dashboard", "palette", "square-terminal", "github",
         "external-link", "trending-up", "trending-down", "rotate-cw", "delete", "trash", "trash-2",
     )
@@ -3054,6 +3087,23 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
                 moveTo(w * 0.58f, h * 0.16f)
                 lineTo(w * 0.58f, h * 0.34f)
                 lineTo(w * 0.76f, h * 0.34f)
+            }
+            "sdk" -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.16f, h * 0.20f),
+                    size = Size(w * 0.68f, h * 0.60f),
+                    cornerRadius = CornerRadius(w * 0.08f, h * 0.08f),
+                    style = stroke,
+                )
+                drawCircle(tint, radius = minOf(w, h) * 0.08f, center = Offset(w * 0.35f, h * 0.38f), style = stroke)
+                path {
+                    moveTo(w * 0.18f, h * 0.72f)
+                    lineTo(w * 0.44f, h * 0.50f)
+                    lineTo(w * 0.60f, h * 0.64f)
+                    lineTo(w * 0.70f, h * 0.54f)
+                    lineTo(w * 0.84f, h * 0.70f)
+                }
             }
             "frame" -> path {
                 moveTo(w * 0.16f, h * 0.30f)

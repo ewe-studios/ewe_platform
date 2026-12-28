@@ -357,4 +357,39 @@ class EweThemeTest {
         assertEquals(0f, prefixApp.paddingInsets.start)
         assertEquals(0f, prefixApp.paddingInsets.end)
     }
+
+    @Test
+    fun parsesFourValueAsymmetricBorderRadius() {
+        val manifest = """
+            {
+              "sent-bubble": {
+                "border-radius": ["18 18 4 18", "18 18 4 18"]
+              },
+              "received-bubble": {
+                "border-radius": ["18px 18px 18px 4px", "18px 18px 18px 4px"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+
+        val sent = NodeRecord(40u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("sent-bubble")
+        }
+        val sentApp = NodeAppearance(sent, style(theme), dark = false)
+        assertEquals(listOf(18f, 18f, 4f, 18f), sentApp.cornerRadii)
+        assertEquals(
+            RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 4.dp, bottomStart = 18.dp),
+            sentApp.shape,
+        )
+
+        val received = NodeRecord(41u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("received-bubble")
+        }
+        val receivedApp = NodeAppearance(received, style(theme), dark = true)
+        assertEquals(listOf(18f, 18f, 18f, 4f), receivedApp.cornerRadii)
+        assertEquals(
+            RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp),
+            receivedApp.shape,
+        )
+    }
 }

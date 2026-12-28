@@ -366,7 +366,7 @@ private fun MobileExplorerHost(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(detailScroll)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                 ) {
                     renderNode(region.id, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(24.dp))
