@@ -181,6 +181,8 @@ pub struct Task {
     pub locked_by: Option<ActorPublicKey>,
     /// Lease expiration timestamp in Coordinated Universal Time (UTC) unix milliseconds.
     pub lock_expires_at: Option<u64>,
+    /// Verified public key of the actor that settled or cancelled this task, if any.
+    pub settled_by: Option<ActorPublicKey>,
 }
 
 /// Structured metadata describing a document attached to a [`Promise`].
@@ -925,6 +927,8 @@ pub struct Promise {
     pub metadata: BTreeMap<String, String>,
     /// Verified public key of the creator.
     pub requester_identity: ActorPublicKey,
+    /// Verified public key of the actor that settled or cancelled this promise, if any.
+    pub settled_by: Option<ActorPublicKey>,
     /// Nullable typed outcome payload for any terminal state.
     pub result: Option<PromisePayload>,
     /// Expiration timestamp in UTC unix milliseconds.

@@ -1291,12 +1291,33 @@ impl<'a> PromiseChildrenDsl<'a> {
         let child = self.promises.get("child").expect("child settled");
         assert_eq!(child.status, PromiseStatus::Resolved);
         assert_eq!(child.result, Some(PromisePayload::text("charged:card-1")));
+        assert_eq!(
+            child.settled_by.as_ref(),
+            Some(self.env.fixture.worker_b.public_key())
+        );
+        assert_eq!(
+            child.task.as_ref().expect("child task").settled_by.as_ref(),
+            Some(self.env.fixture.worker_b.public_key())
+        );
 
         let parent = self.promises.get("main").expect("main settled");
         assert_eq!(parent.status, PromiseStatus::Resolved);
         assert_eq!(
             parent.result,
             Some(PromisePayload::text("order-complete:charged:card-1"))
+        );
+        assert_eq!(
+            parent.settled_by.as_ref(),
+            Some(self.env.fixture.worker_a.public_key())
+        );
+        assert_eq!(
+            parent
+                .task
+                .as_ref()
+                .expect("parent task")
+                .settled_by
+                .as_ref(),
+            Some(self.env.fixture.worker_a.public_key())
         );
     }
 
@@ -1381,6 +1402,19 @@ impl<'a> PromiseChildrenDsl<'a> {
             .as_ref()
             .expect("cancelled promise captured");
         assert_eq!(cancelled.status, PromiseStatus::RejectedCancelled);
+        assert_eq!(
+            cancelled.settled_by.as_ref(),
+            Some(self.env.fixture.worker_a.public_key())
+        );
+        assert_eq!(
+            cancelled
+                .task
+                .as_ref()
+                .expect("cancelled task")
+                .settled_by
+                .as_ref(),
+            Some(self.env.fixture.worker_a.public_key())
+        );
 
         let refreshed = guard
             .refreshed_promise
@@ -1468,6 +1502,14 @@ impl<'a> PromiseChildrenDsl<'a> {
             .expect("resurrected child must exist");
         assert_eq!(child.status, PromiseStatus::Resolved);
         assert_eq!(
+            child.requester_identity,
+            *self.env.fixture.worker_a.public_key()
+        );
+        assert_eq!(
+            child.settled_by.as_ref(),
+            Some(self.env.fixture.worker_b.public_key())
+        );
+        assert_eq!(
             child.result,
             Some(PromisePayload::text("step1-done:payload"))
         );
@@ -1475,6 +1517,19 @@ impl<'a> PromiseChildrenDsl<'a> {
 
         let parent = self.promises.get("main").expect("main settled");
         assert_eq!(parent.status, PromiseStatus::Resolved);
+        assert_eq!(
+            parent.settled_by.as_ref(),
+            Some(self.env.fixture.worker_b.public_key())
+        );
+        assert_eq!(
+            parent
+                .task
+                .as_ref()
+                .expect("parent task")
+                .settled_by
+                .as_ref(),
+            Some(self.env.fixture.worker_b.public_key())
+        );
         assert_eq!(
             parent.result,
             Some(PromisePayload::text("resurrected:step1-done:payload"))
@@ -1598,6 +1653,141 @@ impl<'a> PromiseChildrenDsl<'a> {
                 .expect("query store for rejected child");
             assert!(found.is_none(), "rejected child {name} must not be stored");
         }
+    }
+
+    async fn given_three_tasks_for_settled_by_audit(&mut self) {
+        self.registry
+            .register::<charge_card>()
+            .expect("register charge_card");
+
+        let settled_root = self.env.root_alias("audit_settled");
+        let settled_handle = self
+            .env
+            .client
+            .task::<charge_card>(PromisePayload::text("ok"))
+            .with_root_id(&settled_root)
+            .schedule()
+            .await
+            .expect("schedule settled audit task");
+        assert!(settled_handle.initial_promise().settled_by.is_none());
+        assert!(settled_handle
+            .initial_promise()
+            .task
+            .as_ref()
+            .expect("task present")
+            .settled_by
+            .is_none());
+
+        let cancelled_root = self.env.root_alias("audit_cancelled");
+        let cancelled_handle = self
+            .env
+            .client
+            .task::<charge_card>(PromisePayload::text("cancel"))
+            .with_root_id(&cancelled_root)
+            .schedule()
+            .await
+            .expect("schedule cancelled audit task");
+
+        let expired_root = self.env.root_alias("audit_expired");
+        let expired_handle = self
+            .env
+            .client
+            .task::<charge_card>(PromisePayload::text("expire"))
+            .with_root_id(&expired_root)
+            .with_deadline_ms(5_000)
+            .schedule()
+            .await
+            .expect("schedule expired audit task");
+
+        self.handles
+            .insert("audit_settled".to_owned(), settled_handle);
+        self.handles
+            .insert("audit_cancelled".to_owned(), cancelled_handle);
+        self.handles
+            .insert("audit_expired".to_owned(), expired_handle);
+    }
+
+    async fn when_tasks_are_settled_cancelled_and_expired(&mut self) {
+        let settled_id = self
+            .handles
+            .get("audit_settled")
+            .expect("settled handle")
+            .id();
+        let worker_a = self.env.worker_a(self.registry.clone());
+        let settled = worker_a
+            .dispatch_promise(settled_id)
+            .await
+            .expect("settle audit task");
+        self.promises.insert("audit_settled".to_owned(), settled);
+
+        let cancelled = self
+            .handles
+            .get("audit_cancelled")
+            .expect("cancelled handle")
+            .cancel(Some(PromisePayload::text("stopped")))
+            .await
+            .expect("cancel audit task");
+        self.promises
+            .insert("audit_cancelled".to_owned(), cancelled);
+
+        let expired_id = self
+            .handles
+            .get("audit_expired")
+            .expect("expired handle")
+            .id();
+        self.env.fixture.advance_ms(6_000);
+        let expired = self
+            .env
+            .store
+            .expire_deadline(expired_id)
+            .await
+            .expect("expire audit task");
+        self.promises.insert("audit_expired".to_owned(), expired);
+    }
+
+    fn then_settled_by_matches_signer_for_settle_and_cancel_and_is_none_for_expiry(&self) {
+        let settled = self.promises.get("audit_settled").expect("audit_settled");
+        assert_eq!(settled.status, PromiseStatus::Resolved);
+        assert_eq!(
+            settled.settled_by.as_ref(),
+            Some(self.env.fixture.worker_a.public_key())
+        );
+        assert_eq!(
+            settled
+                .task
+                .as_ref()
+                .expect("settled task")
+                .settled_by
+                .as_ref(),
+            Some(self.env.fixture.worker_a.public_key())
+        );
+
+        let cancelled = self
+            .promises
+            .get("audit_cancelled")
+            .expect("audit_cancelled");
+        assert_eq!(cancelled.status, PromiseStatus::RejectedCancelled);
+        assert_eq!(
+            cancelled.settled_by.as_ref(),
+            Some(self.env.fixture.requester.public_key())
+        );
+        assert_eq!(
+            cancelled
+                .task
+                .as_ref()
+                .expect("cancelled task")
+                .settled_by
+                .as_ref(),
+            Some(self.env.fixture.requester.public_key())
+        );
+
+        let expired = self.promises.get("audit_expired").expect("audit_expired");
+        assert_eq!(expired.status, PromiseStatus::RejectedTimeout);
+        assert_eq!(expired.settled_by, None);
+        assert_eq!(
+            expired.task.as_ref().expect("expired task").settled_by,
+            None
+        );
     }
 }
 
@@ -1790,6 +1980,16 @@ impl<'a> PromiseChildrenSpec<'a> {
         self.when_worker_dispatches_main_parent().await;
         self.then_invalid_child_id_and_zero_deadline_failed_without_storing()
             .await;
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn settled_by_audit_tracks_signer_on_settle_and_cancel_and_is_none_on_expiry(
+        &mut self,
+    ) {
+        self.given_three_tasks_for_settled_by_audit().await;
+        self.when_tasks_are_settled_cancelled_and_expired().await;
+        self.then_settled_by_matches_signer_for_settle_and_cancel_and_is_none_for_expiry();
     }
 }
 

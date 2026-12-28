@@ -166,6 +166,7 @@ fn promise_store_error_display_and_std_error_formatting() {
         data_hash: Blake3Hasher::hash_bytes(&[]),
         metadata: BTreeMap::new(),
         requester_identity: TestActorSigner::from_name("req").public_key().clone(),
+        settled_by: None,
         result: None,
         deadline: 1_000,
         status: PromiseStatus::Resolved,

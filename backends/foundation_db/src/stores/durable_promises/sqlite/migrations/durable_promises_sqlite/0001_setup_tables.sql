@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     data_hash          TEXT NOT NULL,
     metadata           TEXT NOT NULL,
     requester_identity TEXT NOT NULL,
+    settled_by         TEXT,
     result             TEXT,
     result_blob        BLOB,
     deadline           BIGINT NOT NULL,
@@ -40,6 +41,7 @@ CREATE TABLE IF NOT EXISTS durable_tasks (
     fence           BIGINT NOT NULL DEFAULT 0,
     locked_by       TEXT,
     lock_expires_at BIGINT,
+    settled_by      TEXT,
     status          TEXT NOT NULL
 );
 

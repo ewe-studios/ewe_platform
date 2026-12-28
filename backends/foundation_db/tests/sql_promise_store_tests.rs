@@ -25,12 +25,12 @@ use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     ActionFuture, ActionRegistry, CancelPromiseRequest, ClientConfig, ClientError, CompactId,
-    CreatePromiseRequest, CreateTaskRequest, DocumentMetadata, DurableAction, DurableTaskClient,
-    DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest, NameLimits, NameSegment,
-    Promise, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus,
-    PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext, TaskStatus,
-    UpdateDocumentRequest, WorkerConfig, WorkerError,
+    CreatePromiseRequest, CreateTaskRequest, DocumentMetadata, DurableAction, DurableTask,
+    DurableTaskClient, DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest, NameLimits,
+    NameSegment, Promise, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload,
+    PromiseStatus, PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest,
+    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
+    TaskRunFuture, TaskStatus, UpdateDocumentRequest, WorkerConfig, WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
@@ -256,6 +256,13 @@ trait PromiseStoreDriver: Sized + Send + Sync + 'static {
 }
 
 async fn setup_driver<D: PromiseStoreDriver>(migrate: bool) -> Option<DriverContext<D>> {
+    setup_driver_with_config::<D>(migrate, PromiseConfig::default()).await
+}
+
+async fn setup_driver_with_config<D: PromiseStoreDriver>(
+    migrate: bool,
+    config: PromiseConfig,
+) -> Option<DriverContext<D>> {
     let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
     clock.advance_wall(Duration::from_secs(INITIAL_WALL_SECS));
     let ctx = Ctx::fixed(clock.clone());
@@ -271,7 +278,7 @@ async fn setup_driver<D: PromiseStoreDriver>(migrate: bool) -> Option<DriverCont
     verifier.register(&worker_b);
     verifier.register(&unrelated);
 
-    let (store, guard) = D::open_unmigrated(ctx.fork(), verifier, PromiseConfig::default()).await?;
+    let (store, guard) = D::open_unmigrated(ctx.fork(), verifier, config).await?;
 
     if migrate {
         store
@@ -3443,6 +3450,466 @@ async fn spec_durable_worker_and_macro<D: PromiseStoreDriver>() {
     fx.cleanup().await;
 }
 
+struct SqlLocalStepAction {
+    name: &'static str,
+    runs: Arc<AtomicUsize>,
+}
+
+impl DurableAction for SqlLocalStepAction {
+    fn action_name(&self) -> &str {
+        self.name
+    }
+
+    fn version(&self) -> &'static str {
+        "1.0.0"
+    }
+
+    fn run(&self, payload: PromisePayload) -> ActionFuture<'_> {
+        let name = self.name;
+        let runs = Arc::clone(&self.runs);
+        Box::pin(async move {
+            runs.fetch_add(1, Ordering::SeqCst);
+            let input = match payload {
+                PromisePayload::Text { value, .. } => value,
+                _ => String::from("empty"),
+            };
+            Ok(PromisePayload::text(format!("{name}:{input}")))
+        })
+    }
+}
+
+#[valtron::durable_task(name = "sql_child_with_sub", version = "1.0.0")]
+async fn sql_child_with_sub(
+    ctx: TaskContext,
+    payload: PromisePayload,
+) -> Result<PromisePayload, PromisePayload> {
+    let sub_runs = Arc::new(AtomicUsize::new(0));
+    let sub = ctx
+        .create(
+            SqlLocalStepAction {
+                name: "sub_step",
+                runs: sub_runs,
+            },
+            payload,
+        )
+        .with_child_id("sub")
+        .execute()
+        .await
+        .map_err(|err| PromisePayload::text(format!("sub failed: {err}")))?;
+    let sub_out = match sub.result {
+        Some(PromisePayload::Text { value, .. }) => value,
+        _ => String::from("none"),
+    };
+    Ok(PromisePayload::text(format!("remote+{sub_out}")))
+}
+
+struct SqlChildWorkflowParent {
+    local_runs: Arc<AtomicUsize>,
+    remote_child_id: Arc<Mutex<Option<PromiseId>>>,
+    observed_initial_deadline: Arc<Mutex<Option<u64>>>,
+    observed_after_detached_deadline: Arc<Mutex<Option<u64>>>,
+    observed_after_120s_deadline: Arc<Mutex<Option<u64>>>,
+    observed_parent_status_after_detached: Arc<Mutex<Option<TaskStatus>>>,
+}
+
+impl DurableTask for SqlChildWorkflowParent {
+    fn action_name(&self) -> &'static str {
+        "sql_child_workflow"
+    }
+
+    fn version(&self) -> &'static str {
+        "1.0.0"
+    }
+
+    fn run(&self, ctx: TaskContext, payload: PromisePayload) -> TaskRunFuture<'_> {
+        let local_runs = Arc::clone(&self.local_runs);
+        let remote_child_id = Arc::clone(&self.remote_child_id);
+        let observed_initial = Arc::clone(&self.observed_initial_deadline);
+        let observed_after_detached = Arc::clone(&self.observed_after_detached_deadline);
+        let observed_after_120s = Arc::clone(&self.observed_after_120s_deadline);
+        let observed_status = Arc::clone(&self.observed_parent_status_after_detached);
+
+        Box::pin(async move {
+            *observed_initial.lock().expect("lock initial deadline") = Some(ctx.deadline());
+
+            // 1. Local child via ctx.create(action, payload).execute().
+            let local = ctx
+                .create(
+                    SqlLocalStepAction {
+                        name: "validate",
+                        runs: local_runs,
+                    },
+                    payload.clone(),
+                )
+                .with_child_id("local")
+                .execute()
+                .await
+                .map_err(|err| PromisePayload::text(format!("local failed: {err}")))?;
+            let local_out = match local.result {
+                Some(PromisePayload::Text { value, .. }) => value,
+                _ => String::from("none"),
+            };
+
+            // 2. Detached child does not block parent or expand parent deadline.
+            let _detached = ctx
+                .create_remote("audit_event", "1.0.0", PromisePayload::text("audit"))
+                .with_child_id("audit")
+                .with_deadline_ms(180_000)
+                .detached()
+                .schedule()
+                .await
+                .map_err(|err| PromisePayload::text(format!("detached failed: {err}")))?;
+            let after_detached = ctx
+                .get_promise()
+                .await
+                .map_err(|err| PromisePayload::text(format!("get_promise failed: {err}")))?;
+            *observed_after_detached.lock().expect("lock after detached") =
+                Some(after_detached.deadline);
+            *observed_status.lock().expect("lock status") =
+                after_detached.task.as_ref().map(|task| task.status);
+
+            // 3. Non-detached child expands parent deadline up to max_deadline_duration_ms.
+            let remote_handle = ctx
+                .task::<sql_child_with_sub>(payload)
+                .with_child_id("parent")
+                .with_deadline_ms(120_000)
+                .schedule()
+                .await
+                .map_err(|err| PromisePayload::text(format!("remote schedule failed: {err}")))?;
+            *remote_child_id.lock().expect("lock remote child id") = Some(remote_handle.id());
+
+            let after_120s = ctx
+                .get_promise()
+                .await
+                .map_err(|err| PromisePayload::text(format!("get_promise 120s failed: {err}")))?;
+            *observed_after_120s.lock().expect("lock after 120s") = Some(after_120s.deadline);
+
+            // 4. Child beyond max_deadline_duration_ms (300s) fails with InvalidDeadline.
+            let err_600s = ctx
+                .create_remote("too_long", "1.0.0", PromisePayload::text("600s"))
+                .with_child_id("too_long")
+                .with_deadline_ms(600_000)
+                .schedule()
+                .await
+                .expect_err("child exceeding max_deadline_duration_ms must fail");
+            assert!(
+                matches!(
+                    err_600s.current_context(),
+                    WorkerError::Store(PromiseStoreError::InvalidDeadline)
+                ),
+                "expected InvalidDeadline, got {:?}",
+                err_600s.current_context()
+            );
+
+            // 5. Await remote child settlement via ChildHandle::wait().
+            let remote_settled = remote_handle
+                .wait()
+                .await
+                .map_err(|err| PromisePayload::text(format!("remote wait failed: {err}")))?;
+            let remote_out = match remote_settled.result {
+                Some(PromisePayload::Text { value, .. }) => value,
+                _ => String::from("none"),
+            };
+
+            Ok(PromisePayload::text(format!("{local_out}|{remote_out}")))
+        })
+    }
+}
+
+struct SqlResurrectParent {
+    runs: Arc<AtomicUsize>,
+}
+
+impl DurableTask for SqlResurrectParent {
+    fn action_name(&self) -> &'static str {
+        "sql_resurrect_parent"
+    }
+
+    fn version(&self) -> &'static str {
+        "1.0.0"
+    }
+
+    fn run(&self, ctx: TaskContext, payload: PromisePayload) -> TaskRunFuture<'_> {
+        let runs = Arc::clone(&self.runs);
+        Box::pin(async move {
+            let child = ctx
+                .create(
+                    SqlLocalStepAction {
+                        name: "step1",
+                        runs,
+                    },
+                    payload,
+                )
+                .with_child_id("step1")
+                .execute()
+                .await
+                .map_err(|err| PromisePayload::text(format!("resurrect failed: {err}")))?;
+            let out = match child.result {
+                Some(PromisePayload::Text { value, .. }) => value,
+                _ => String::from("none"),
+            };
+            Ok(PromisePayload::text(format!("resurrected:{out}")))
+        })
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_child_steps_and_replay<D: PromiseStoreDriver>() {
+    let config = PromiseConfig::default().with_max_deadline_duration_ms(300_000);
+    let Some(fx) = setup_driver_with_config::<D>(true, config).await else {
+        return;
+    };
+
+    let transport = Arc::new(LocalStoreTransport::new(Arc::clone(&fx.store)));
+    let requester_signer: Arc<dyn ActorSigner> = Arc::new(fx.requester.clone());
+    let client = DurableTaskClient::new(
+        Arc::clone(&transport),
+        requester_signer,
+        fx.ctx.fork(),
+        ClientConfig::default(),
+    );
+
+    let local_runs = Arc::new(AtomicUsize::new(0));
+    let remote_child_id = Arc::new(Mutex::new(None));
+    let observed_initial_deadline = Arc::new(Mutex::new(None));
+    let observed_after_detached_deadline = Arc::new(Mutex::new(None));
+    let observed_after_120s_deadline = Arc::new(Mutex::new(None));
+    let observed_parent_status_after_detached = Arc::new(Mutex::new(None));
+
+    let mut registry = ActionRegistry::new();
+    registry
+        .register::<sql_child_with_sub>()
+        .expect("register sql_child_with_sub");
+    registry
+        .register_instance(SqlChildWorkflowParent {
+            local_runs: Arc::clone(&local_runs),
+            remote_child_id: Arc::clone(&remote_child_id),
+            observed_initial_deadline: Arc::clone(&observed_initial_deadline),
+            observed_after_detached_deadline: Arc::clone(&observed_after_detached_deadline),
+            observed_after_120s_deadline: Arc::clone(&observed_after_120s_deadline),
+            observed_parent_status_after_detached: Arc::clone(
+                &observed_parent_status_after_detached,
+            ),
+        })
+        .expect("register SqlChildWorkflowParent");
+
+    let worker_transport: Arc<dyn PromiseTransport> = transport;
+    let worker_a = DurableWorker::new(
+        Arc::clone(&worker_transport),
+        Arc::new(fx.worker_a.clone()),
+        fx.ctx.fork(),
+        registry.clone(),
+        WorkerConfig::default(),
+    );
+    let worker_b = DurableWorker::new(
+        Arc::clone(&worker_transport),
+        Arc::new(fx.worker_b.clone()),
+        fx.ctx.fork(),
+        registry.clone(),
+        WorkerConfig::default(),
+    );
+
+    // 1. Schedule root parent with 60s deadline and drive until it blocks on remote child.
+    let root_handle = client
+        .create_remote("sql_child_workflow", "1.0.0", PromisePayload::text("item"))
+        .with_root_id("root")
+        .with_deadline_ms(60_000)
+        .schedule()
+        .await
+        .expect("schedule root workflow");
+
+    let mut parent_fut = worker_a.dispatch_promise(root_handle.id());
+    let waker = CountingWaker::new();
+    let _ = park_until_waiting(&mut parent_fut, &waker);
+
+    let child_id = remote_child_id
+        .lock()
+        .expect("lock remote child id")
+        .expect("remote child must be scheduled");
+
+    // 2. Worker B executes remote child `root.parent`, which creates nested `root.parent::sub`.
+    let settled_remote = worker_b
+        .dispatch_promise(child_id)
+        .await
+        .expect("remote child must settle");
+    assert_eq!(settled_remote.status, PromiseStatus::Resolved);
+    assert_eq!(
+        settled_remote.settled_by.as_ref(),
+        Some(fx.worker_b.public_key())
+    );
+    assert_eq!(
+        settled_remote
+            .task
+            .as_ref()
+            .expect("remote child task")
+            .settled_by
+            .as_ref(),
+        Some(fx.worker_b.public_key())
+    );
+
+    // 3. Parent unblocks and settles with combined local + remote + nested sub-child output.
+    let settled_root = parent_fut.await.expect("root workflow must settle");
+    assert_eq!(settled_root.status, PromiseStatus::Resolved);
+    assert_eq!(
+        settled_root.result,
+        Some(PromisePayload::text("validate:item|remote+sub_step:item"))
+    );
+    assert_eq!(
+        settled_root.settled_by.as_ref(),
+        Some(fx.worker_a.public_key())
+    );
+    assert_eq!(local_runs.load(Ordering::SeqCst), 1);
+
+    // Verify nested `::` sub-child lineage and audit fields in SQL.
+    let nested_sub = fx
+        .store
+        .get_by_name("root.parent::sub")
+        .await
+        .expect("query root.parent::sub")
+        .expect("nested sub-child must persist");
+    assert_eq!(nested_sub.root_scope, "root");
+    assert_eq!(nested_sub.root, Some(root_handle.id()));
+    assert_eq!(nested_sub.parent, Some(child_id));
+    assert_eq!(nested_sub.status, PromiseStatus::Resolved);
+    assert_eq!(
+        nested_sub.settled_by.as_ref(),
+        Some(fx.worker_b.public_key())
+    );
+
+    // Verify detached child did not block parent or expand parent deadline.
+    let detached_audit = fx
+        .store
+        .get_by_name("root.audit")
+        .await
+        .expect("query root.audit")
+        .expect("detached audit child must persist");
+    assert!(detached_audit.detached);
+    assert_eq!(detached_audit.status, PromiseStatus::Pending);
+    assert_eq!(detached_audit.settled_by, None);
+    assert_eq!(
+        *observed_parent_status_after_detached
+            .lock()
+            .expect("lock status"),
+        Some(TaskStatus::Locked)
+    );
+    let initial_dl = observed_initial_deadline
+        .lock()
+        .expect("lock initial")
+        .expect("initial deadline");
+    let after_detached_dl = observed_after_detached_deadline
+        .lock()
+        .expect("lock after detached")
+        .expect("after detached deadline");
+    let after_120s_dl = observed_after_120s_deadline
+        .lock()
+        .expect("lock after 120s")
+        .expect("after 120s deadline");
+    assert_eq!(
+        after_detached_dl, initial_dl,
+        "detached child must not expand parent deadline"
+    );
+    assert!(
+        after_120s_dl > initial_dl,
+        "non-detached 120s child must expand 60s parent deadline"
+    );
+    assert_eq!(settled_root.deadline, after_120s_dl);
+
+    // 4. Replay resurrection: Worker 1 leaves Existing(Pending) taskless child, Worker 2 resurrects.
+    let resurrect_runs = Arc::new(AtomicUsize::new(0));
+    let mut resurrect_registry = ActionRegistry::new();
+    resurrect_registry
+        .register_instance(SqlResurrectParent {
+            runs: Arc::clone(&resurrect_runs),
+        })
+        .expect("register SqlResurrectParent");
+
+    let resurrect_root = client
+        .create_remote("sql_resurrect_parent", "1.0.0", PromisePayload::text("pay"))
+        .with_root_id("resurrect_root")
+        .with_deadline_ms(60_000)
+        .schedule()
+        .await
+        .expect("schedule resurrect_root");
+
+    let locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, resurrect_root.id(), 30_000))
+        .await
+        .expect("worker_a locks resurrect_root");
+    let fence = locked.task.as_ref().expect("task present").fence;
+
+    let created_child = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CreatePromiseRequest {
+                    unique_name: "resurrect_root.step1".to_owned(),
+                    root_scope: "resurrect_root".to_owned(),
+                    parent: Some(resurrect_root.id()),
+                    parent_fence: Some(fence),
+                    detached: false,
+                    action_name: "step1".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    deadline: Some(locked.deadline),
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign worker_a pending child"),
+        )
+        .await
+        .expect("worker_a creates pending taskless child");
+    assert!(created_child.is_created());
+    assert_eq!(created_child.status(), PromiseStatus::Pending);
+    assert_eq!(created_child.promise().settled_by, None);
+
+    // Expire Worker 1's lease and let Worker 2 resurrect and settle the child and parent.
+    fx.advance_ms(35_000);
+    let _ = fx
+        .store
+        .expire_lease(resurrect_root.id())
+        .await
+        .expect("expire worker_a lease");
+
+    let resurrect_worker_b = DurableWorker::new(
+        Arc::clone(&worker_transport),
+        Arc::new(fx.worker_b.clone()),
+        fx.ctx.fork(),
+        resurrect_registry,
+        WorkerConfig::default(),
+    );
+    let settled_resurrect = resurrect_worker_b
+        .dispatch_promise(resurrect_root.id())
+        .await
+        .expect("worker_b resurrects and settles parent");
+    assert_eq!(settled_resurrect.status, PromiseStatus::Resolved);
+    assert_eq!(
+        settled_resurrect.result,
+        Some(PromisePayload::text("resurrected:step1:pay"))
+    );
+    assert_eq!(resurrect_runs.load(Ordering::SeqCst), 1);
+
+    let resurrected_child = fx
+        .store
+        .get_by_name("resurrect_root.step1")
+        .await
+        .expect("query resurrected child")
+        .expect("resurrected child must persist");
+    assert_eq!(resurrected_child.status, PromiseStatus::Resolved);
+    assert_eq!(
+        resurrected_child.requester_identity,
+        *fx.worker_a.public_key()
+    );
+    assert_eq!(
+        resurrected_child.settled_by.as_ref(),
+        Some(fx.worker_b.public_key())
+    );
+
+    fx.cleanup().await;
+}
+
 // =========================================================================
 // Suite Instantiation Macro
 // =========================================================================
@@ -3520,6 +3987,11 @@ macro_rules! define_driver_suite {
             #[valtron_test]
             async fn durable_worker_and_macro() {
                 spec_durable_worker_and_macro::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn child_steps_and_replay() {
+                spec_child_steps_and_replay::<$driver>().await;
             }
         }
     };

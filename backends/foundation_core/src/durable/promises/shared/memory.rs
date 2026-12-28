@@ -310,6 +310,7 @@ impl MemoryPromiseStore {
             data_hash,
             metadata: spec.metadata,
             requester_identity: spec.actor,
+            settled_by: None,
             result: None,
             deadline,
             status,
@@ -661,6 +662,7 @@ impl MemoryPromiseStore {
                 .get_mut(&id)
                 .ok_or(PromiseStoreError::NotFound)?;
             promise.status = req.payload.status;
+            promise.settled_by = Some(req.actor);
             promise.result = req.payload.result;
             (promise.clone(), promise.parent, promise.detached)
         };
@@ -735,7 +737,9 @@ impl MemoryPromiseStore {
             task.status = task_status;
             task.locked_by = None;
             task.lock_expires_at = None;
+            task.settled_by = Some(req.actor.clone());
             promise.status = promise_status;
+            promise.settled_by = Some(req.actor);
             promise.result = req.payload.result;
             (promise.clone(), promise.parent, promise.detached)
         };
@@ -838,7 +842,13 @@ impl MemoryPromiseStore {
 
         // Cascade cancellation downward to the target and all still-pending descendants.
         let mut wakers = Vec::new();
-        cascade_cancel_subtree(&mut state, id, req.payload.result.as_ref(), &mut wakers);
+        cascade_cancel_subtree(
+            &mut state,
+            id,
+            &req.actor,
+            req.payload.result.as_ref(),
+            &mut wakers,
+        );
 
         let (cancelled, parent_id, detached) = {
             let promise = state
@@ -1136,6 +1146,7 @@ fn build_initial_state(
             fence: 0,
             locked_by: None,
             lock_expires_at: None,
+            settled_by: None,
         };
         Ok((PromiseStatus::Pending, Some(task)))
     } else if deadline <= now {
@@ -1249,6 +1260,7 @@ fn validate_active_worker_lock(
 fn cascade_cancel_subtree(
     state: &mut MemoryState,
     root_id: PromiseId,
+    settled_by: &ActorPublicKey,
     result: Option<&PromisePayload>,
     wakers: &mut Vec<Waker>,
 ) {
@@ -1263,11 +1275,13 @@ fn cascade_cancel_subtree(
         let transitioned = if let Some(current) = state.promises_by_id.get_mut(&current_id) {
             if current.status == PromiseStatus::Pending {
                 current.status = PromiseStatus::RejectedCancelled;
+                current.settled_by = Some(settled_by.clone());
                 current.result = result.cloned();
                 if let Some(ref mut task) = current.task {
                     task.status = TaskStatus::Cancelled;
                     task.locked_by = None;
                     task.lock_expires_at = None;
+                    task.settled_by = Some(settled_by.clone());
                     task.fence = task.fence.saturating_add(1);
                 }
                 true
