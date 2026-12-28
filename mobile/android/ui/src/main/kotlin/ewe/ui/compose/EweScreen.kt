@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.animation.AnimatedVisibility
@@ -83,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.ewe_studios.ewe.core.NativeGraphics
+import ewe.ui.DrawingFit
 import ewe.ui.EventId
 import ewe.ui.NodeKind
 import ewe.ui.PropId
@@ -114,9 +116,11 @@ private val ABSOLUTE_POSITIONS = setOf(
     "absolute-start",
     "absolute-top-start",
     "absolute-bottom-end",
+    "toast",
 )
 
 private val LocalSuppressNegativeStartOffset = compositionLocalOf { false }
+private val LocalInsidePickerDialog = compositionLocalOf { false }
 
 data class ScreenStyle(
     val colors: (UInt) -> Color?,
@@ -348,7 +352,7 @@ private fun RenderContent(
     val id = record.id
     if (id in LocalHiddenNodeIds.current) return
     val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
-    if ("desktop-overlay-trigger" in classes) return
+    if ("desktop-overlay-trigger" in classes || "hover-tooltip" in classes) return
     val bindings = record.behaviours.sorted().mapNotNull(style.behaviours::get)
     val hidden = record.flag(PropId.HIDDEN)
     if (hidden && bindings.none { it.transition }) return
@@ -368,11 +372,15 @@ private fun RenderContent(
         record.kind == NodeKind.DESTRUCTIVE_BUTTON ||
         record.kind == NodeKind.TOGGLE_BUTTON
     val isButtonWithContentStack = record.kind == NodeKind.STACK && "button-with-content" in classes
-    val isPopupSurface = record.kind == NodeKind.STACK && (
+    val isFloatingPopup = record.kind == NodeKind.STACK && (
         "popover" in classes ||
-            "menu-entries" in classes ||
-            "accordion-menu" in classes ||
+            "picker-popover" in classes ||
+            "kit-dp-popup" in classes ||
             classes.any { it.startsWith("popup-anchor-") }
+        )
+    val isPopupSurface = record.kind == NodeKind.STACK && !isFloatingPopup && (
+        "menu-entries" in classes ||
+            "accordion-menu" in classes
         )
     val isModal = record.kind == NodeKind.MODAL
     val insideHorizontalScroll = LocalInsideHorizontalScroll.current
@@ -380,13 +388,19 @@ private fun RenderContent(
         "keep-button-palette" in classes ||
         "calendar-month-day" in classes ||
         "badge-icon" in classes ||
-        classes.any { it.startsWith("kit-carousel-") || it.startsWith("bubble-") }
+        classes.any {
+            it.startsWith("kit-carousel-") ||
+                it.startsWith("bubble-") ||
+                it.startsWith("color-fill-")
+        }
     val fixedSizeButton = "calendar-month-day" in classes ||
         classes.any { it.startsWith("kit-carousel-") } ||
-        (keepPalette && appearance.height != null)
+        (keepPalette && appearance.height != null && !("picker-tab" in classes) && !("picker-tile" in classes))
+    val visibleButtonText = appearance.buttonSymbol ?: record.text.orEmpty()
+    val isDismissButton = isButtonKind && ("kit-dismiss" in classes || appearance.buttonSymbol == "×")
     val compactGlyphButton = isButtonKind &&
-        record.text?.trim() in setOf("×", "✕", "✖", "x", "X", "+", "-", "←", "→", "‹", "›")
-    val hasVisibleButtonText = isButtonKind && !record.text.isNullOrBlank() && !compactGlyphButton
+        visibleButtonText.trim() in setOf("×", "✕", "✖", "x", "X", "+", "-", "←", "→", "‹", "›")
+    val hasVisibleButtonText = isButtonKind && visibleButtonText.isNotBlank() && !compactGlyphButton
     var m = modifier
     if (appearance.marginInsets.isNonZero && !isModal) {
         m = m.padding(
@@ -409,11 +423,15 @@ private fun RenderContent(
         } else {
             appearance.maxWidth
         }
+        val ignoreFixedPickerStackWidth = LocalInsidePickerDialog.current &&
+            record.kind == NodeKind.STACK &&
+            record.props[PropId.WIDTH] is Property.Length &&
+            (record.props[PropId.WIDTH] as Property.Length).number >= 200f
         m = m
             .limitSize(effectiveMaxWidth, appearance.maxHeight)
-            .sizeProp(record.props[PropId.WIDTH], true)
+            .let { if (ignoreFixedPickerStackWidth) it.fillMaxWidth() else it.sizeProp(record.props[PropId.WIDTH], true) }
             .sizeProp(record.props[PropId.HEIGHT], false)
-        if (record.props[PropId.WIDTH] == null) {
+        if (record.props[PropId.WIDTH] == null && !("picker-tile" in classes)) {
             when {
                 appearance.fillWidth -> m = m.fillMaxWidth()
                 appearance.widthPercent != null -> m = m.fillMaxWidth(appearance.widthPercent)
@@ -422,10 +440,10 @@ private fun RenderContent(
                         m = when {
                             fixedSizeButton ->
                                 m.width(w.dp)
-                            hasVisibleButtonText || isButtonWithContentStack || isPopupSurface ->
-                                m.widthIn(min = w.dp)
                             narrow && w > 300f && !insideHorizontalScroll ->
                                 m.fillMaxWidth().widthIn(max = w.dp)
+                            hasVisibleButtonText || isButtonWithContentStack || isPopupSurface ->
+                                m.widthIn(min = w.dp)
                             else ->
                                 m.width(w.dp)
                         }
@@ -433,7 +451,7 @@ private fun RenderContent(
                 }
             }
         }
-        if (record.props[PropId.HEIGHT] == null) {
+        if (record.props[PropId.HEIGHT] == null && !("picker-tile" in classes)) {
             when {
                 appearance.fillHeight -> if (!LocalInsideVerticalScroll.current) m = m.fillMaxHeight()
                 appearance.height != null -> {
@@ -447,7 +465,9 @@ private fun RenderContent(
                 }
             }
         }
-        appearance.minWidth?.let { if (it > 0f) m = m.widthIn(min = it.dp) }
+        appearance.minWidth?.let {
+            if (it > 0f && !(narrow && it > 300f && !insideHorizontalScroll)) m = m.widthIn(min = it.dp)
+        }
         appearance.minHeight?.let { if (it > 0f) m = m.heightIn(min = it.dp) }
     }
     val name = record.props[PropId.ID]?.label
@@ -469,7 +489,7 @@ private fun RenderContent(
         }
     }
     if (appearance.visuallyHidden) {
-        m = m.alpha(0f)
+        m = m.size(0.dp).alpha(0f)
     } else if (record.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("animate-pulse") == true) {
         val opacity = if (ValueAnimator.areAnimatorsEnabled()) {
             val transition = rememberInfiniteTransition(label = "Pulse")
@@ -497,7 +517,7 @@ private fun RenderContent(
         record.kind == NodeKind.TOOLBAR_BUTTON) &&
         parent?.kind != NodeKind.SEGMENTED_CONTROL &&
         !isTextLinkButton &&
-        (appearance.background != null || appearance.border != null)
+        (appearance.background != null || appearance.border != null || isDismissButton)
     val hasVisibleSurface = (appearance.background != null && appearance.background.alpha > 0f) ||
         (BorderSpec.fromAppearance(appearance)?.hasVisibleEdge == true)
     val joinedShape = joinedButtonShape(classes, appearance.radius ?: 6f)
@@ -542,7 +562,8 @@ private fun RenderContent(
             else MaterialTheme.colorScheme.onSurface
         else -> appearance.foreground
     }
-    if (!isModal && !isTextLinkButton) {
+    val hidePickerTabsChrome = isMaterial && LocalInsidePickerDialog.current && "picker-tabs" in classes
+    if (!isModal && !isTextLinkButton && !hidePickerTabsChrome) {
         if (appearance.pressShadow) m = m.shadow(2.dp, shape)
         if (appearance.clipOverflow || (record.kind == NodeKind.IMAGE && (appearance.radius != null || appearance.radiusTop != null))) {
             m = m.clip(shape)
@@ -562,8 +583,8 @@ private fun RenderContent(
     val hasAbsoluteOverlays = record.kind == NodeKind.STACK &&
         !isButtonWithContentStack &&
         !isPopupSurface &&
-        stackChildNodes.any { NodeAppearance(it, style, dark, narrow).position in ABSOLUTE_POSITIONS }
-    if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays) {
+        stackChildNodes.any { forwardedChildLayout(it, store, style, dark, narrow).position in ABSOLUTE_POSITIONS }
+    if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays && record.kind != NodeKind.TEXT_INPUT && !hidePickerTabsChrome) {
         m = m.padding(appearance.paddingInsets.toPaddingValues())
     }
     bindings.forEach { m = m.then(it.modifier(record)) }
@@ -599,9 +620,20 @@ private fun RenderContent(
         if (web != null) style.webView(web, m)
         else
             when (record.kind) {
-                NodeKind.DRAWING_SURFACE -> EweDrawingSurface(record.props[PropId.ID]?.label ?: record.id.toString(),
-                    { requireNotNull(style.graphics) { "This screen has no graphics provider" }.invoke() },
-                    { store.onError?.invoke("Graphics", it.message ?: it.toString()) }, contentDescription = label, modifier = m)
+                NodeKind.DRAWING_SURFACE -> {
+                    val drawing = record.props[PropId.DRAWING] as? Property.Drawing
+                    if (drawing != null) {
+                        DrawingCanvas(drawing.spec, label, m)
+                    } else {
+                        EweDrawingSurface(
+                            record.props[PropId.ID]?.label ?: record.id.toString(),
+                            { requireNotNull(style.graphics) { "This screen has no graphics provider" }.invoke() },
+                            { store.onError?.invoke("Graphics", it.message ?: it.toString()) },
+                            contentDescription = label,
+                            modifier = m,
+                        )
+                    }
+                }
                 NodeKind.STACK, NodeKind.SEGMENTED_CONTROL, NodeKind.CHECKLIST_ROW -> {
                     val stackContentColor = appearance.foreground ?: LocalContentColor.current
                     CompositionLocalProvider(LocalContentColor provides stackContentColor) {
@@ -673,14 +705,23 @@ private fun RenderContent(
                             var boxModifier = m
                             if (triggerAppearance.fillWidth) boxModifier = boxModifier.fillMaxWidth()
                             triggerAppearance.width?.let { wStr ->
-                                EweTheme.length(wStr)?.let { boxModifier = boxModifier.width(it.dp) }
-                                    ?: EweTheme.fraction(wStr)?.let { boxModifier = boxModifier.fillMaxWidth(it) }
+                                EweTheme.length(wStr)?.let { w ->
+                                    boxModifier = if (narrow && w > 300f && !insideHorizontalScroll) {
+                                        boxModifier.fillMaxWidth().widthIn(max = w.dp)
+                                    } else {
+                                        boxModifier.width(w.dp)
+                                    }
+                                } ?: EweTheme.fraction(wStr)?.let { boxModifier = boxModifier.fillMaxWidth(it) }
                             }
                             triggerAppearance.height?.let { hStr ->
                                 EweTheme.length(hStr)?.let { boxModifier = boxModifier.height(it.dp) }
                                     ?: EweTheme.fraction(hStr)?.let { boxModifier = boxModifier.fillMaxHeight(it) }
                             }
-                            triggerAppearance.minWidth?.let { if (it > 0f) boxModifier = boxModifier.widthIn(min = it.dp) }
+                            triggerAppearance.minWidth?.let {
+                                if (it > 0f && !(narrow && it > 300f && !insideHorizontalScroll)) {
+                                    boxModifier = boxModifier.widthIn(min = it.dp)
+                                }
+                            }
                             triggerAppearance.minHeight?.let { if (it > 0f) boxModifier = boxModifier.heightIn(min = it.dp) }
                             triggerAppearance.opacity?.let { boxModifier = boxModifier.alpha(it) }
                             if (triggerAppearance.pressShadow) boxModifier = boxModifier.shadow(2.dp, triggerShape)
@@ -691,8 +732,12 @@ private fun RenderContent(
                             if (triggerName != null) {
                                 boxModifier = boxModifier.testTag(triggerName).semantics { testTagsAsResourceId = true }
                             }
+                            val isTriggerDismiss = "kit-dismiss" in triggerClasses ||
+                                "kit-dismiss" in classes ||
+                                triggerAppearance.buttonSymbol == "×"
+                            val triggerClipShape = if (isTriggerDismiss) CircleShape else triggerShape
                             boxModifier = boxModifier
-                                .clip(triggerShape)
+                                .clip(triggerClipShape)
                                 .semantics(mergeDescendants = true) {
                                     if (triggerLabel.isNotBlank()) contentDescription = triggerLabel
                                     role = Role.Button
@@ -760,6 +805,80 @@ private fun RenderContent(
                             SegmentedControl(nodes, bridge, style, dark, m)
                         } else if (record.kind == NodeKind.CHECKLIST_ROW) {
                             ChecklistRow(record, nodes, bridge, m) { RenderNode(store, bridge, it.id, style) }
+                        } else if (isFloatingPopup) {
+                            val anchorId = classes.firstNotNullOfOrNull { cls ->
+                                if (cls.startsWith("popup-anchor-")) cls.removePrefix("popup-anchor-") else null
+                            }
+                            val dismissPopup: () -> Unit = {
+                                val anchorNode = anchorId?.let { targetId ->
+                                    store.nodes.firstOrNull { it.props[PropId.ID]?.label == targetId }
+                                }
+                                val dismissTarget = when {
+                                    "dismiss-on-trigger" in classes && anchorNode != null -> anchorNode
+                                    else -> findCancelAction(record, store::record)
+                                        ?: findDismissButton(record, store::record)
+                                        ?: anchorNode
+                                }
+                                dismissTarget?.let { target ->
+                                    bridge.send(
+                                        EventId.TAP,
+                                        target.id,
+                                        target.props[PropId.VALUE]?.label.orEmpty(),
+                                    )
+                                }
+                            }
+                            val centerContent = "picker-popover" in classes || "kit-dp-popup" in classes
+                            val crossAlign = align ?: appearance.alignItems
+                            val popupHorizontalAlignment = when {
+                                centerContent -> Alignment.CenterHorizontally
+                                crossAlign?.lowercase() == "center" -> Alignment.CenterHorizontally
+                                crossAlign?.lowercase() == "end" -> Alignment.End
+                                else -> Alignment.Start
+                            }
+                            Dialog(
+                                onDismissRequest = dismissPopup,
+                                properties = androidx.compose.ui.window.DialogProperties(
+                                    usePlatformDefaultWidth = false,
+                                    dismissOnBackPress = true,
+                                    dismissOnClickOutside = true,
+                                ),
+                            ) {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp)
+                                        .widthIn(max = 380.dp),
+                                    shape = if (isMaterial) RoundedCornerShape(28.dp) else RoundedCornerShape(8.dp),
+                                    color = if (isMaterial) {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    } else {
+                                        appearance.background?.takeIf { it.alpha > 0f }
+                                            ?: MaterialTheme.colorScheme.surface
+                                    },
+                                    tonalElevation = if (isMaterial) 6.dp else 0.dp,
+                                    shadowElevation = if (isMaterial) 8.dp else 0.dp,
+                                    border = if (isMaterial) null else BorderStroke(
+                                        1.dp,
+                                        appearance.border ?: MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                ) {
+                                    CompositionLocalProvider(
+                                        LocalInsideVerticalScroll provides true,
+                                        LocalInsidePickerDialog provides ("picker-popover" in classes),
+                                    ) {
+                                        Column(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .verticalScroll(rememberScrollState())
+                                                .padding(16.dp),
+                                            verticalArrangement = verticalArrangement,
+                                            horizontalAlignment = popupHorizontalAlignment,
+                                        ) {
+                                            NamedForm(record) { children() }
+                                        }
+                                    }
+                                }
+                            }
                         } else if (isPopupSurface) {
                             val popupShape = if (isMaterial) {
                                 RoundedCornerShape(12.dp)
@@ -818,7 +937,7 @@ private fun RenderContent(
                             )
                         } else {
                             val (overlayNodes, flowNodes) = if (hasAbsoluteOverlays) {
-                                nodes.partition { NodeAppearance(it, style, dark, narrow).position in ABSOLUTE_POSITIONS }
+                                nodes.partition { forwardedChildLayout(it, store, style, dark, narrow).position in ABSOLUTE_POSITIONS }
                             } else {
                                 emptyList<NodeRecord>() to nodes
                             }
@@ -839,7 +958,7 @@ private fun RenderContent(
                                         }) Alignment.CenterVertically else Alignment.Top
                                     }
                                     val hasFlexGrow = flowNodes.any {
-                                        (NodeAppearance(it, style, dark, narrow).flexGrow ?: 0f) > 0f
+                                        (forwardedChildLayout(it, store, style, dark, narrow).flexGrow ?: 0f) > 0f
                                     }
                                     val hasInteractiveButtons = flowNodes.any { child ->
                                         child.kind == NodeKind.BUTTON ||
@@ -853,21 +972,40 @@ private fun RenderContent(
                                     val isCarouselControlsX = "carousel-controls-x" in classes
                                     val isJoinedGroup = "button-demo-joined" in classes
                                     val isRowReverse = appearance.flexDirection == "row-reverse"
+                                    val needsNarrowHorizontalScroll = narrow && !insideHorizontalScroll && (
+                                        "kit-dt-header" in classes ||
+                                            "kit-dt-row" in classes ||
+                                            "kit-dp-cal-2" in classes
+                                        )
+                                    val useHorizontalScroll = appearance.scrollHorizontal || needsNarrowHorizontalScroll
                                     val skipAutoWrap = insideHorizontalScroll ||
                                         appearance.flexShrink == 0f ||
                                         appearance.width != null ||
                                         isCarouselControlsX ||
                                         isJoinedGroup ||
                                         isRowReverse ||
+                                        needsNarrowHorizontalScroll ||
                                         classes.any {
                                             it.startsWith("calendar-") ||
                                                 it == "avatar-portraits" ||
+                                                it == "picker-tabs" ||
+                                                it == "picker-channel-row" ||
                                                 it.startsWith("carousel-controls-")
                                         } ||
                                         flowNodes.any { child ->
-                                            child.props[PropId.UTILITY_CLASSES]?.label?.contains("calendar-") == true
+                                            val childCls = child.props[PropId.UTILITY_CLASSES]?.label.orEmpty()
+                                            childCls.contains("calendar-") || childCls.contains("picker-tile")
                                         }
-                                    val shouldWrap = !hasFlexGrow && !appearance.scrollHorizontal && !skipAutoWrap && (
+                                    val hasFlexBasis = flowNodes.any {
+                                        NodeAppearance(it, style, dark, narrow).flexBasis != null
+                                    }
+                                    val wrapIntoSingleColumn = narrow && appearance.flexWrap && !useHorizontalScroll && !skipAutoWrap && (
+                                        "explorer-chart-cases" in classes ||
+                                            flowNodes.any { (NodeAppearance(it, style, dark, narrow).flexBasis ?: 0f) >= 200f }
+                                        )
+                                    val allowWrapWithGrow = appearance.flexWrap && narrow &&
+                                        (hasFlexBasis || "explorer-chart-cases" in classes)
+                                    val shouldWrap = (!hasFlexGrow || allowWrapWithGrow) && !useHorizontalScroll && !skipAutoWrap && (
                                         appearance.flexWrap || (
                                             narrow && (
                                                 flowNodes.size > 2 ||
@@ -875,7 +1013,28 @@ private fun RenderContent(
                                                 )
                                             )
                                         )
-                                    if (shouldWrap) {
+                                    if (wrapIntoSingleColumn) {
+                                        Column(
+                                            flowMod,
+                                            verticalArrangement = Arrangement.spacedBy(gap.coerceAtLeast(12.dp)),
+                                            horizontalAlignment = Alignment.Start,
+                                        ) {
+                                            NamedForm(record) {
+                                                flowNodes.forEach { child ->
+                                                    val childApp = NodeAppearance(child, style, dark, narrow)
+                                                    val childLayout = forwardedChildLayout(child, store, style, dark, narrow)
+                                                    val childMod = if ((childLayout.flexGrow ?: 0f) > 0f || (childApp.flexBasis ?: 0f) >= 200f) {
+                                                        Modifier.fillMaxWidth()
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                    key(child.renderIdentity) {
+                                                        RenderNode(store, bridge, child.id, style, childMod)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else if (shouldWrap) {
                                         FlowRow(
                                             flowMod,
                                             horizontalArrangement = horizontalArrangement,
@@ -901,19 +1060,23 @@ private fun RenderContent(
                                                 NodeAppearance(child, style, dark, narrow).marginInsets.start.takeIf { it < 0f }
                                             }.minOrNull()
                                         } else null
+                                        val isSwatchRow = flowNodes.isNotEmpty() && flowNodes.all { child ->
+                                            child.props[PropId.UTILITY_CLASSES]?.label?.contains("picker-tile") == true
+                                        }
                                         val effectiveRowArrangement = when {
+                                            isSwatchRow -> Arrangement.spacedBy(2.dp)
                                             negativeOverlap != null -> Arrangement.spacedBy(negativeOverlap.dp)
                                             isJoinedGroup -> Arrangement.spacedBy((-1).dp)
                                             isCarouselControlsX -> Arrangement.spacedBy((appearance.carouselArrowOffset ?: 8f).dp, Alignment.CenterHorizontally)
                                             else -> horizontalArrangement
                                         }
-                                        val rowModifier = if (appearance.scrollHorizontal) {
-                                            flowMod.horizontalScroll(rememberScrollState())
-                                        } else {
-                                            flowMod
+                                        val rowModifier = when {
+                                            useHorizontalScroll -> flowMod.horizontalScroll(rememberScrollState())
+                                            isSwatchRow -> flowMod.fillMaxWidth()
+                                            else -> flowMod
                                         }
                                         CompositionLocalProvider(
-                                            LocalInsideHorizontalScroll provides (appearance.scrollHorizontal || insideHorizontalScroll),
+                                            LocalInsideHorizontalScroll provides (useHorizontalScroll || insideHorizontalScroll),
                                             LocalSuppressNegativeStartOffset provides (negativeOverlap != null),
                                         ) {
                                             Row(
@@ -935,13 +1098,17 @@ private fun RenderContent(
                                                     } else {
                                                         null
                                                     }
+                                                    val isPickerHexRow = "picker-rule" in classes &&
+                                                        flowNodes.any { it.kind == NodeKind.TEXT_INPUT }
                                                     orderedFlow.forEach { childRecord ->
                                                         val childClasses = childRecord.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
-                                                        val grow = NodeAppearance(childRecord, style, dark, narrow).flexGrow
+                                                        val grow = forwardedChildLayout(childRecord, store, style, dark, narrow).flexGrow
                                                         val childMod = when {
-                                                            grow != null && grow > 0f -> Modifier.weight(grow)
+                                                            isSwatchRow -> Modifier.weight(1f).aspectRatio(1f)
+                                                            isPickerHexRow && childRecord.kind == NodeKind.TEXT_INPUT -> Modifier.weight(1f)
+                                                            !useHorizontalScroll && grow != null && grow > 0f -> Modifier.weight(grow)
                                                             isCarouselControlsX && "carousel-viewport" in childClasses -> Modifier.weight(1f, fill = false)
-                                                            childRecord.id == flexBodyId -> Modifier.weight(1f, fill = false)
+                                                            !useHorizontalScroll && childRecord.id == flexBodyId -> Modifier.weight(1f, fill = false)
                                                             else -> Modifier
                                                         }
                                                         key(childRecord.renderIdentity) {
@@ -977,16 +1144,45 @@ private fun RenderContent(
                                             },
                                     ) {
                                         NamedForm(record) {
-                                            orderedVerticalFlow.forEach { childRecord ->
-                                                val childAlignSelf = NodeAppearance(childRecord, style, dark, narrow).alignSelf
-                                                val childMod = when (childAlignSelf?.lowercase()) {
-                                                    "start" -> Modifier.align(Alignment.Start)
-                                                    "center" -> Modifier.align(Alignment.CenterHorizontally)
-                                                    "end" -> Modifier.align(Alignment.End)
-                                                    else -> Modifier
-                                                }
-                                                key(childRecord.renderIdentity) {
-                                                    RenderNode(store, bridge, childRecord.id, style, childMod)
+                                            var idx = 0
+                                            while (idx < orderedVerticalFlow.size) {
+                                                val childRecord = orderedVerticalFlow[idx]
+                                                val childIdName = childRecord.props[PropId.ID]?.label.orEmpty()
+                                                val nextRecord = orderedVerticalFlow.getOrNull(idx + 1)
+                                                val nextIdName = nextRecord?.props?.get(PropId.ID)?.label.orEmpty()
+                                                if (childIdName.endsWith("-row-featured") && nextIdName.endsWith("-row-last") && nextRecord != null) {
+                                                    val combinedTiles = childRecord.children.mapNotNull(store::record) +
+                                                        nextRecord.children.mapNotNull(store::record)
+                                                    Row(
+                                                        Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        combinedTiles.forEach { tile ->
+                                                            key(tile.renderIdentity) {
+                                                                RenderNode(
+                                                                    store,
+                                                                    bridge,
+                                                                    tile.id,
+                                                                    style,
+                                                                    Modifier.weight(1f).aspectRatio(1f),
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    idx += 2
+                                                } else {
+                                                    val childAlignSelf = NodeAppearance(childRecord, style, dark, narrow).alignSelf
+                                                    val childMod = when (childAlignSelf?.lowercase()) {
+                                                        "start" -> Modifier.align(Alignment.Start)
+                                                        "center" -> Modifier.align(Alignment.CenterHorizontally)
+                                                        "end" -> Modifier.align(Alignment.End)
+                                                        else -> Modifier
+                                                    }
+                                                    key(childRecord.renderIdentity) {
+                                                        RenderNode(store, bridge, childRecord.id, style, childMod)
+                                                    }
+                                                    idx += 1
                                                 }
                                             }
                                         }
@@ -1004,8 +1200,8 @@ private fun RenderContent(
                                         flowContainer(innerFlowMod)
                                     }
                                     overlayNodes.forEach { overlayChild ->
-                                        val ovApp = NodeAppearance(overlayChild, style, dark, narrow)
-                                        val ovMod = absoluteOverlayModifier(ovApp)
+                                        val ovLayout = forwardedChildLayout(overlayChild, store, style, dark, narrow)
+                                        val ovMod = absoluteOverlayModifier(ovLayout)
                                         key(overlayChild.renderIdentity) {
                                             RenderNode(store, bridge, overlayChild.id, style, ovMod)
                                         }
@@ -1023,6 +1219,7 @@ private fun RenderContent(
                 NodeKind.SHEET_TITLE -> SheetTitle(record, m, appearance)
                 NodeKind.LIST_FOOTER -> ListFooter(record, m, appearance)
                 NodeKind.IMAGE -> {
+                    val drawing = record.props[PropId.DRAWING] as? Property.Drawing
                     val source = record.props[PropId.SOURCE]?.label.orEmpty()
                     val tint = appearance.foreground ?: LocalContentColor.current
                     val contentScale = when (appearance.objectFit) {
@@ -1031,7 +1228,9 @@ private fun RenderContent(
                         "fill" -> ContentScale.FillBounds
                         else -> ContentScale.Crop
                     }
-                    if ("spinner-ring" in classes) {
+                    if (drawing != null) {
+                        DrawingCanvas(drawing.spec, label, m)
+                    } else if ("spinner-ring" in classes) {
                         SpinnerRingView(m, tint)
                     } else {
                         CompositionLocalProvider(
@@ -1117,9 +1316,10 @@ private fun RenderContent(
                             else -> 0.dp
                         }
                         val effectivePadding = if (compactGlyphButton && !keepPalette) PaddingValues(4.dp) else buttonPadding
+                        val buttonClipShape = if (isDismissButton) CircleShape else shape
                         Box(
                             m.defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
-                                .clip(shape)
+                                .clip(buttonClipShape)
                                 .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
                                 .padding(effectivePadding),
                             contentAlignment = Alignment.Center,
@@ -1199,10 +1399,20 @@ private fun RenderContent(
                         keyboardActions =
                             KeyboardActions(onDone = { bridge.send(EventId.SUBMIT, id, value) }),
                         decorationBox = { innerTextField ->
+                            val innerPad = if (appearance.paddingInsets.isNonZero) {
+                                PaddingValues(
+                                    start = appearance.paddingInsets.start.coerceAtLeast(8f).dp,
+                                    top = appearance.paddingInsets.top.coerceAtLeast(4f).dp,
+                                    end = appearance.paddingInsets.end.coerceAtLeast(8f).dp,
+                                    bottom = appearance.paddingInsets.bottom.coerceAtLeast(4f).dp,
+                                )
+                            } else {
+                                PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    .padding(innerPad),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 if (value.isEmpty() && placeholderText.isNotEmpty()) {
@@ -1247,7 +1457,8 @@ private fun RenderContent(
                     }
                 }
                 NodeKind.CHECKBOX -> {
-                    val title = record.text
+                    val title = record.text?.takeIf { it.isNotEmpty() }
+                        ?: if ("checkbox-show-label" in classes) label?.takeIf { it.isNotEmpty() } else null
                     val description = label ?: title
                     val state = record.checkboxState
                     val toggleCheckbox: () -> Unit = {
@@ -1541,6 +1752,23 @@ internal fun StyledLabel(
     )
 }
 
+private fun findDismissButton(node: NodeRecord, lookup: (UInt) -> NodeRecord?): NodeRecord? {
+    val queue = ArrayDeque<NodeRecord>()
+    queue.addLast(node)
+    while (queue.isNotEmpty()) {
+        val current = queue.removeFirst()
+        if (current.kind == NodeKind.BUTTON) {
+            val id = current.props[PropId.ID]?.label.orEmpty()
+            val cls = current.props[PropId.UTILITY_CLASSES]?.label.orEmpty()
+            if ("dismiss" in cls || "close" in id.lowercase() || "dismiss" in id.lowercase()) {
+                return current
+            }
+        }
+        current.children.mapNotNull(lookup).forEach(queue::addLast)
+    }
+    return null
+}
+
 private fun reorderCarouselControls(nodes: List<NodeRecord>): List<NodeRecord> {
     val prev = nodes.filter {
         val c = it.props[PropId.UTILITY_CLASSES]?.label.orEmpty()
@@ -1566,24 +1794,134 @@ private fun joinedButtonShape(classes: List<String>, radius: Float): Shape? {
     }
 }
 
-private fun BoxScope.absoluteOverlayModifier(appearance: NodeAppearance): Modifier {
-    val base = when (appearance.position) {
+private data class ForwardedChildLayout(
+    val position: String?,
+    val top: Float?,
+    val right: Float?,
+    val bottom: Float?,
+    val left: Float?,
+    val flexGrow: Float?,
+)
+
+private fun forwardedChildLayout(
+    child: NodeRecord,
+    store: NodeStore,
+    style: ScreenStyle,
+    dark: Boolean,
+    narrow: Boolean,
+): ForwardedChildLayout {
+    val own = NodeAppearance(child, style, dark, narrow)
+    val childClasses = child.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    if (child.kind != NodeKind.STACK || "button-with-content" !in childClasses) {
+        return ForwardedChildLayout(own.position, own.top, own.right, own.bottom, own.left, own.flexGrow)
+    }
+    val childNodes = child.children.mapNotNull(store::record)
+    val trigger = childNodes.firstOrNull { node ->
+        node.kind == NodeKind.BUTTON &&
+            node.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("button-with-content-trigger") == true
+    } ?: childNodes.firstOrNull { it.kind == NodeKind.BUTTON }
+    if (trigger == null) {
+        return ForwardedChildLayout(own.position, own.top, own.right, own.bottom, own.left, own.flexGrow)
+    }
+    val trig = NodeAppearance(trigger, style, dark, narrow)
+    return ForwardedChildLayout(
+        position = own.position ?: trig.position,
+        top = own.top ?: trig.top,
+        right = own.right ?: trig.right,
+        bottom = own.bottom ?: trig.bottom,
+        left = own.left ?: trig.left,
+        flexGrow = own.flexGrow ?: trig.flexGrow,
+    )
+}
+
+private fun BoxScope.absoluteOverlayModifier(layout: ForwardedChildLayout): Modifier {
+    val base = when (layout.position) {
         "absolute-fill" -> Modifier.matchParentSize()
         "absolute-bottom" -> Modifier.align(Alignment.BottomStart)
         "absolute-end" -> Modifier.align(Alignment.TopEnd)
         "absolute-start", "absolute-top-start" -> Modifier.align(Alignment.TopStart)
         "absolute-bottom-end" -> Modifier.align(Alignment.BottomEnd)
+        "toast" -> Modifier.align(Alignment.BottomEnd).padding(16.dp)
         else -> Modifier
     }
-    val offsetX = when (appearance.position) {
-        "absolute-end", "absolute-bottom-end" -> -(appearance.right ?: 0f)
-        else -> appearance.left ?: 0f
+    val offsetX = when (layout.position) {
+        "absolute-end", "absolute-bottom-end", "toast" -> -(layout.right ?: 0f)
+        else -> layout.left ?: 0f
     }
-    val offsetY = when (appearance.position) {
-        "absolute-bottom", "absolute-bottom-end" -> -(appearance.bottom ?: 0f)
-        else -> appearance.top ?: 0f
+    val offsetY = when (layout.position) {
+        "absolute-bottom", "absolute-bottom-end", "toast" -> -(layout.bottom ?: 0f)
+        else -> layout.top ?: 0f
     }
     return if (offsetX != 0f || offsetY != 0f) base.offset(x = offsetX.dp, y = offsetY.dp) else base
+}
+
+@Composable
+private fun DrawingCanvas(
+    drawing: DrawingSpec,
+    contentDescription: String?,
+    modifier: Modifier,
+) {
+    val canvasMod = if (contentDescription != null) {
+        modifier.semantics { this.contentDescription = contentDescription }
+    } else {
+        modifier
+    }
+    Canvas(canvasMod) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val scaleX: Float
+        val scaleY: Float
+        val offsetX: Float
+        val offsetY: Float
+        if (drawing.fit == DrawingFit.Contain) {
+            val side = minOf(w, h)
+            scaleX = side
+            scaleY = side
+            offsetX = (w - side) / 2f
+            offsetY = (h - side) / 2f
+        } else {
+            scaleX = w
+            scaleY = h
+            offsetX = 0f
+            offsetY = 0f
+        }
+        val shorter = minOf(scaleX, scaleY)
+        for (mark in drawing.marks) {
+            if (mark.commands.isEmpty()) continue
+            val path = Path()
+            for (cmd in mark.commands) {
+                when (cmd) {
+                    is DrawingStep.Move -> path.moveTo(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
+                    is DrawingStep.Line -> path.lineTo(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
+                    is DrawingStep.Cubic -> path.cubicTo(
+                        offsetX + cmd.controlX * scaleX,
+                        offsetY + cmd.controlY * scaleY,
+                        offsetX + cmd.nextControlX * scaleX,
+                        offsetY + cmd.nextControlY * scaleY,
+                        offsetX + cmd.x * scaleX,
+                        offsetY + cmd.y * scaleY,
+                    )
+                    DrawingStep.Close -> path.close()
+                }
+            }
+            val r = ((mark.colorRgba shr 24) and 0xFFu).toInt()
+            val g = ((mark.colorRgba shr 16) and 0xFFu).toInt()
+            val b = ((mark.colorRgba shr 8) and 0xFFu).toInt()
+            val a = (mark.colorRgba and 0xFFu).toInt()
+            val color = Color(r, g, b, a)
+            if (mark.strokeWidth <= 0f) {
+                drawPath(path, color = color, style = Fill)
+            } else {
+                val strokePx = (mark.strokeWidth * shorter).coerceAtLeast(1f)
+                drawPath(
+                    path,
+                    color = color,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1930,6 +2268,9 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         "settings", "gear", "eye", "inbox", "moon", "sun", "info", "alert-circle", "triangle-alert", "lock",
         "file-text", "refresh-cw", "ban", "loader", "spinner", "circle-check", "play", "maximize",
         "heart", "bell", "star", "asterisk",
+        "copy", "ellipsis", "calendar", "globe", "folder", "folder-open", "file", "frame",
+        "circle-user", "layout-dashboard", "palette", "square-terminal", "github",
+        "external-link", "trending-up", "trending-down", "rotate-cw", "delete", "trash", "trash-2",
     )
     if (!known) {
         Spacer(modifier)
@@ -2234,6 +2575,217 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
                         cap = StrokeCap.Round,
                     )
                 }
+            }
+            "copy" -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.36f, h * 0.36f),
+                    size = Size(w * 0.48f, h * 0.48f),
+                    cornerRadius = CornerRadius(w * 0.08f, h * 0.08f),
+                    style = stroke,
+                )
+                path {
+                    moveTo(w * 0.24f, h * 0.64f)
+                    lineTo(w * 0.18f, h * 0.64f)
+                    lineTo(w * 0.18f, h * 0.18f)
+                    lineTo(w * 0.64f, h * 0.18f)
+                    lineTo(w * 0.64f, h * 0.24f)
+                }
+            }
+            "ellipsis" -> {
+                val r = minOf(w, h) * 0.07f
+                drawCircle(tint, radius = r, center = Offset(w * 0.24f, h * 0.50f))
+                drawCircle(tint, radius = r, center = Offset(w * 0.50f, h * 0.50f))
+                drawCircle(tint, radius = r, center = Offset(w * 0.76f, h * 0.50f))
+            }
+            "calendar" -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.18f, h * 0.26f),
+                    size = Size(w * 0.64f, h * 0.58f),
+                    cornerRadius = CornerRadius(w * 0.08f, h * 0.08f),
+                    style = stroke,
+                )
+                path {
+                    moveTo(w * 0.34f, h * 0.16f)
+                    lineTo(w * 0.34f, h * 0.32f)
+                    moveTo(w * 0.66f, h * 0.16f)
+                    lineTo(w * 0.66f, h * 0.32f)
+                    moveTo(w * 0.18f, h * 0.44f)
+                    lineTo(w * 0.82f, h * 0.44f)
+                }
+            }
+            "globe" -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.36f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                drawOval(
+                    color = tint,
+                    topLeft = Offset(w * 0.34f, h * 0.14f),
+                    size = Size(w * 0.32f, h * 0.72f),
+                    style = stroke,
+                )
+                path {
+                    moveTo(w * 0.14f, h * 0.50f)
+                    lineTo(w * 0.86f, h * 0.50f)
+                }
+            }
+            "folder" -> path {
+                moveTo(w * 0.16f, h * 0.28f)
+                lineTo(w * 0.42f, h * 0.28f)
+                lineTo(w * 0.50f, h * 0.38f)
+                lineTo(w * 0.84f, h * 0.38f)
+                lineTo(w * 0.84f, h * 0.76f)
+                lineTo(w * 0.16f, h * 0.76f)
+                close()
+            }
+            "folder-open" -> path {
+                moveTo(w * 0.16f, h * 0.28f)
+                lineTo(w * 0.42f, h * 0.28f)
+                lineTo(w * 0.50f, h * 0.38f)
+                lineTo(w * 0.80f, h * 0.38f)
+                lineTo(w * 0.80f, h * 0.48f)
+                moveTo(w * 0.16f, h * 0.28f)
+                lineTo(w * 0.16f, h * 0.76f)
+                lineTo(w * 0.76f, h * 0.76f)
+                lineTo(w * 0.86f, h * 0.48f)
+                lineTo(w * 0.28f, h * 0.48f)
+                lineTo(w * 0.16f, h * 0.76f)
+            }
+            "file" -> path {
+                moveTo(w * 0.26f, h * 0.16f)
+                lineTo(w * 0.58f, h * 0.16f)
+                lineTo(w * 0.76f, h * 0.34f)
+                lineTo(w * 0.76f, h * 0.84f)
+                lineTo(w * 0.26f, h * 0.84f)
+                close()
+                moveTo(w * 0.58f, h * 0.16f)
+                lineTo(w * 0.58f, h * 0.34f)
+                lineTo(w * 0.76f, h * 0.34f)
+            }
+            "frame" -> path {
+                moveTo(w * 0.16f, h * 0.30f)
+                lineTo(w * 0.84f, h * 0.30f)
+                moveTo(w * 0.16f, h * 0.70f)
+                lineTo(w * 0.84f, h * 0.70f)
+                moveTo(w * 0.30f, h * 0.16f)
+                lineTo(w * 0.30f, h * 0.84f)
+                moveTo(w * 0.70f, h * 0.16f)
+                lineTo(w * 0.70f, h * 0.84f)
+            }
+            "circle-user" -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.36f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                drawCircle(tint, radius = minOf(w, h) * 0.12f, center = Offset(w * 0.50f, h * 0.40f), style = stroke)
+                path {
+                    moveTo(w * 0.28f, h * 0.74f)
+                    quadraticTo(w * 0.50f, h * 0.56f, w * 0.72f, h * 0.74f)
+                }
+            }
+            "layout-dashboard" -> {
+                val r = CornerRadius(w * 0.05f, h * 0.05f)
+                drawRoundRect(tint, topLeft = Offset(w * 0.16f, h * 0.16f), size = Size(w * 0.28f, h * 0.36f), cornerRadius = r, style = stroke)
+                drawRoundRect(tint, topLeft = Offset(w * 0.56f, h * 0.16f), size = Size(w * 0.28f, h * 0.22f), cornerRadius = r, style = stroke)
+                drawRoundRect(tint, topLeft = Offset(w * 0.56f, h * 0.48f), size = Size(w * 0.28f, h * 0.36f), cornerRadius = r, style = stroke)
+                drawRoundRect(tint, topLeft = Offset(w * 0.16f, h * 0.62f), size = Size(w * 0.28f, h * 0.22f), cornerRadius = r, style = stroke)
+            }
+            "palette" -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.36f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                val dotR = minOf(w, h) * 0.055f
+                drawCircle(tint, radius = dotR, center = Offset(w * 0.36f, h * 0.38f))
+                drawCircle(tint, radius = dotR, center = Offset(w * 0.52f, h * 0.30f))
+                drawCircle(tint, radius = dotR, center = Offset(w * 0.66f, h * 0.42f))
+                drawCircle(tint, radius = dotR, center = Offset(w * 0.34f, h * 0.56f))
+            }
+            "square-terminal" -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.16f, h * 0.18f),
+                    size = Size(w * 0.68f, h * 0.64f),
+                    cornerRadius = CornerRadius(w * 0.10f, h * 0.10f),
+                    style = stroke,
+                )
+                path {
+                    moveTo(w * 0.30f, h * 0.42f)
+                    lineTo(w * 0.42f, h * 0.52f)
+                    lineTo(w * 0.30f, h * 0.62f)
+                    moveTo(w * 0.50f, h * 0.62f)
+                    lineTo(w * 0.68f, h * 0.62f)
+                }
+            }
+            "github" -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.36f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                path {
+                    moveTo(w * 0.38f, h * 0.80f)
+                    lineTo(w * 0.38f, h * 0.66f)
+                    quadraticTo(w * 0.26f, h * 0.64f, w * 0.26f, h * 0.48f)
+                    lineTo(w * 0.34f, h * 0.34f)
+                    lineTo(w * 0.42f, h * 0.40f)
+                    lineTo(w * 0.58f, h * 0.40f)
+                    lineTo(w * 0.66f, h * 0.34f)
+                    lineTo(w * 0.74f, h * 0.48f)
+                    quadraticTo(w * 0.74f, h * 0.64f, w * 0.62f, h * 0.66f)
+                    lineTo(w * 0.62f, h * 0.80f)
+                }
+            }
+            "external-link" -> path {
+                moveTo(w * 0.58f, h * 0.18f)
+                lineTo(w * 0.82f, h * 0.18f)
+                lineTo(w * 0.82f, h * 0.42f)
+                moveTo(w * 0.44f, h * 0.56f)
+                lineTo(w * 0.82f, h * 0.18f)
+                moveTo(w * 0.72f, h * 0.56f)
+                lineTo(w * 0.72f, h * 0.82f)
+                lineTo(w * 0.18f, h * 0.82f)
+                lineTo(w * 0.18f, h * 0.28f)
+                lineTo(w * 0.44f, h * 0.28f)
+            }
+            "trending-up" -> path {
+                moveTo(w * 0.16f, h * 0.70f)
+                lineTo(w * 0.42f, h * 0.44f)
+                lineTo(w * 0.58f, h * 0.60f)
+                lineTo(w * 0.84f, h * 0.30f)
+                moveTo(w * 0.64f, h * 0.30f)
+                lineTo(w * 0.84f, h * 0.30f)
+                lineTo(w * 0.84f, h * 0.50f)
+            }
+            "trending-down" -> path {
+                moveTo(w * 0.16f, h * 0.30f)
+                lineTo(w * 0.42f, h * 0.56f)
+                lineTo(w * 0.58f, h * 0.40f)
+                lineTo(w * 0.84f, h * 0.70f)
+                moveTo(w * 0.64f, h * 0.70f)
+                lineTo(w * 0.84f, h * 0.70f)
+                lineTo(w * 0.84f, h * 0.50f)
+            }
+            "rotate-cw" -> {
+                drawArc(
+                    color = tint,
+                    startAngle = -45f,
+                    sweepAngle = 290f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.20f, h * 0.20f),
+                    size = Size(w * 0.60f, h * 0.60f),
+                    style = stroke,
+                )
+                path {
+                    moveTo(w * 0.80f, h * 0.18f)
+                    lineTo(w * 0.80f, h * 0.38f)
+                    lineTo(w * 0.60f, h * 0.38f)
+                }
+            }
+            "delete", "trash", "trash-2" -> path {
+                moveTo(w * 0.18f, h * 0.28f)
+                lineTo(w * 0.82f, h * 0.28f)
+                moveTo(w * 0.36f, h * 0.28f)
+                lineTo(w * 0.36f, h * 0.18f)
+                lineTo(w * 0.64f, h * 0.18f)
+                lineTo(w * 0.64f, h * 0.28f)
+                moveTo(w * 0.26f, h * 0.28f)
+                lineTo(w * 0.30f, h * 0.82f)
+                lineTo(w * 0.70f, h * 0.82f)
+                lineTo(w * 0.74f, h * 0.28f)
+                moveTo(w * 0.42f, h * 0.42f)
+                lineTo(w * 0.42f, h * 0.68f)
+                moveTo(w * 0.58f, h * 0.42f)
+                lineTo(w * 0.58f, h * 0.68f)
             }
             else -> {
                 drawCircle(tint, radius = minOf(w, h) * 0.36f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)

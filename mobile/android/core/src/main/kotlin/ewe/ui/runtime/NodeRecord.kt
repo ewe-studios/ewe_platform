@@ -35,6 +35,61 @@ sealed interface Property {
     }
 
     data class Text(override val label: String) : Property
+
+    data class Drawing(val spec: DrawingSpec) : Property {
+        override val label: String
+            get() = spec.toAttribute()
+    }
+}
+
+sealed interface DrawingStep {
+    data class Move(val x: Float, val y: Float) : DrawingStep
+
+    data class Line(val x: Float, val y: Float) : DrawingStep
+
+    data class Cubic(
+        val controlX: Float,
+        val controlY: Float,
+        val nextControlX: Float,
+        val nextControlY: Float,
+        val x: Float,
+        val y: Float,
+    ) : DrawingStep
+
+    data object Close : DrawingStep
+}
+
+data class DrawingMarkSpec(
+    val name: String,
+    val colorRgba: UInt,
+    val strokeWidth: Float,
+    val commands: List<DrawingStep>,
+)
+
+data class DrawingSpec(
+    val fit: UByte,
+    val marks: List<DrawingMarkSpec>,
+) {
+    fun toAttribute(): String = buildString {
+        append(if (fit == ewe.ui.DrawingFit.Contain) "contain" else "stretch")
+        for (mark in marks) {
+            append('\n')
+            append(mark.name)
+            append(' ')
+            append(mark.colorRgba.toString(16).padStart(8, '0'))
+            append(' ')
+            append(mark.strokeWidth)
+            for (cmd in mark.commands) {
+                when (cmd) {
+                    is DrawingStep.Move -> append(" M ${cmd.x} ${cmd.y}")
+                    is DrawingStep.Line -> append(" L ${cmd.x} ${cmd.y}")
+                    is DrawingStep.Cubic ->
+                        append(" C ${cmd.controlX} ${cmd.controlY} ${cmd.nextControlX} ${cmd.nextControlY} ${cmd.x} ${cmd.y}")
+                    DrawingStep.Close -> append(" Z")
+                }
+            }
+        }
+    }
 }
 
 data class LiveSpec(

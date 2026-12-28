@@ -227,6 +227,144 @@ final class LanguageUITests: XCTestCase {
     goBack()
   }
 
+  func testServerWaveM2ParityAudit() throws {
+    guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
+      throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the Wave M2 parity audit.")
+    }
+    let captureDir = environment["EWE_EXPLORER_IOS_SWEEP_DIR"]
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["EWE_SERVER"] = server
+    app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
+    app.launch()
+
+    func saveScreenshot(_ name: String) throws {
+      capture(app, name)
+      if let captureDir, !captureDir.isEmpty {
+        let url = URL(fileURLWithPath: captureDir).appendingPathComponent("\(name).png")
+        try FileManager.default.createDirectory(
+          at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try app.screenshot().pngRepresentation.write(to: url)
+      }
+    }
+
+    func openComponent(_ title: String) {
+      let search = app.searchFields.firstMatch
+      XCTAssertTrue(search.waitForExistence(timeout: 15), "Search field missing before \(title)")
+      search.tap()
+      if search.buttons["Clear text"].exists {
+        search.buttons["Clear text"].tap()
+      }
+      search.typeText(title)
+      let row = app.buttons[title].firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 15), "Catalog row missing for \(title)")
+      row.tap()
+      let back = app.buttons["panel-back"]
+      XCTAssertTrue(back.waitForExistence(timeout: 15), "Detail view did not open for \(title)")
+    }
+
+    func goBack() {
+      let back = app.buttons["panel-back"]
+      XCTAssertTrue(back.waitForExistence(timeout: 10), "Back button missing")
+      back.tap()
+      XCTAssertTrue(
+        app.searchFields.firstMatch.waitForExistence(timeout: 15), "Catalog did not return")
+    }
+
+    for (title, slug) in [
+      ("Chart", "chart-ios-light"),
+      ("ColorPicker", "color-picker-ios-light"),
+      ("Clipboard", "clipboard-ios-light"),
+      ("Collapsible", "collapsible-ios-light"),
+      ("DatePicker", "date-picker-ios-light"),
+    ] {
+      openComponent(title)
+      sleep(1)
+      XCTAssertFalse(app.buttons["Reconnect"].exists, "Server disconnected on \(title)")
+      try saveScreenshot(slug)
+      goBack()
+    }
+  }
+
+  func testServerColorPickerInteractive() throws {
+    guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
+      throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the ColorPicker interactive test.")
+    }
+    let captureDir = environment["EWE_EXPLORER_IOS_SWEEP_DIR"]
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["EWE_SERVER"] = server
+    app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
+    app.launch()
+
+    func saveScreenshot(_ name: String) throws {
+      capture(app, name)
+      if let captureDir, !captureDir.isEmpty {
+        let url = URL(fileURLWithPath: captureDir).appendingPathComponent("\(name).png")
+        try FileManager.default.createDirectory(
+          at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try app.screenshot().pngRepresentation.write(to: url)
+      }
+    }
+
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 15), "Search field missing")
+    search.tap()
+    search.typeText("ColorPicker")
+    let row = app.buttons["ColorPicker"].firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 15), "ColorPicker row missing")
+    row.tap()
+    XCTAssertTrue(app.buttons["panel-back"].waitForExistence(timeout: 15), "ColorPicker did not open")
+    sleep(1)
+
+    // 1. Tap the upper Accent color swatch trigger.
+    let accentTrigger = app.buttons["color-picker-accent"].firstMatch
+    XCTAssertTrue(accentTrigger.waitForExistence(timeout: 10), "Accent color trigger missing")
+    accentTrigger.tap()
+
+    let backdrop = app.buttons["ewe-popover-backdrop"].firstMatch
+    XCTAssertTrue(backdrop.waitForExistence(timeout: 10), "Floating popover backdrop did not appear")
+    sleep(1)
+    try saveScreenshot("color-picker-open-ios")
+
+    // 2. Tap a color swatch inside the floating popover (e.g. a red/orange/green swatch).
+    let swatchPredicate = NSPredicate(format: "identifier BEGINSWITH 'color-picker-swatch-'")
+    let swatches = app.buttons.matching(swatchPredicate)
+    XCTAssertGreaterThan(swatches.count, 5, "ColorPicker swatches missing inside popover")
+    let chosenSwatch = swatches.element(boundBy: min(14, swatches.count - 1))
+    XCTAssertTrue(chosenSwatch.waitForExistence(timeout: 5), "Target swatch missing")
+    chosenSwatch.tap()
+    sleep(1)
+
+    // Popover closes after swatch confirmation and selected color updates from #6366F1.
+    XCTAssertFalse(backdrop.exists, "Popover should close after tapping a swatch")
+    let hexValue = app.staticTexts["color-picker-accent-value"].firstMatch
+    XCTAssertTrue(hexValue.waitForExistence(timeout: 5), "Accent hex value missing")
+    XCTAssertNotEqual(hexValue.label.uppercased(), "#6366F1", "Selected color did not update")
+    try saveScreenshot("color-picker-changed-ios")
+
+    // 3. Tap the lower Color Select field, switch to HSLA, then tap outside scrim to dismiss.
+    let firstField = app.buttons["color-picker-first"].firstMatch
+    XCTAssertTrue(firstField.waitForExistence(timeout: 10), "Color Select field missing")
+    if !firstField.isHittable { app.scrollViews.firstMatch.swipeUp() }
+    firstField.tap()
+    XCTAssertTrue(backdrop.waitForExistence(timeout: 10), "Color Select popover did not open")
+
+    let hslaTab = app.buttons["HSLA"].firstMatch
+    if hslaTab.waitForExistence(timeout: 5) {
+      hslaTab.tap()
+      sleep(1)
+      try saveScreenshot("color-picker-hsla-ios")
+    }
+
+    // Tap in the dimmed scrim below the navigation bar and above the centered HSLA card.
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)).tap()
+    sleep(1)
+    XCTAssertFalse(backdrop.exists, "Popover did not dismiss when tapping outside scrim")
+  }
+
   func testServerMultiComponentInteractiveSweep() throws {
     guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
       throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the multi-component interactive sweep.")
@@ -504,24 +642,36 @@ final class LanguageUITests: XCTestCase {
       XCTWaiter.wait(for: [sessionClosed], timeout: 10), .completed,
       "Session Expiry did not close on outside tap")
 
-    // 3. Sync in progress (Prevent close demo): shows toast visibly above modal AND back button works
+    // 3. Sync in progress (Prevent close demo): Wait keeps modal open with toast, Close dismisses it
     let syncBtn = app.buttons["alert-dialog-sync"]
     for _ in 0..<8 where !syncBtn.isHittable { app.swipeUp() }
     XCTAssertTrue(syncBtn.waitForExistence(timeout: 10), "Sync button missing")
     syncBtn.tap()
     XCTAssertTrue(modalTitle.waitForExistence(timeout: 10), "Sync modal did not open")
+    let waitBtn = app.buttons["alert-dialog-cancel"]
+    XCTAssertTrue(waitBtn.waitForExistence(timeout: 5), "Sync Wait button missing")
+    waitBtn.tap()
+    let toast = app.staticTexts["alert-dialog-result"]
+    XCTAssertTrue(toast.waitForExistence(timeout: 10), "Sync toast feedback missing")
+    XCTAssertEqual(toast.label, "Waiting...")
+    XCTAssertTrue(modalTitle.exists, "Sync modal closed unexpectedly on Wait")
+    try saveScreenshot("10-alert-dialog-sync-toast")
+
+    // Verify Close button dismisses the Sync modal cleanly
     let confirmBtn = app.buttons["alert-dialog-confirm"]
     XCTAssertTrue(confirmBtn.waitForExistence(timeout: 5), "Sync Close button missing")
     confirmBtn.tap()
-    let toast = app.staticTexts["alert-dialog-result"]
-    XCTAssertTrue(toast.waitForExistence(timeout: 10), "Sync toast feedback missing")
-    XCTAssertEqual(toast.label, "Cannot close: Process still running")
-    try saveScreenshot("10-alert-dialog-sync-toast")
+    let syncClosed = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == NO"), object: modalTitle)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [syncClosed], timeout: 10), .completed,
+      "Sync modal did not close on Close")
+    XCTAssertEqual(toast.label, "Sync cancelled")
 
-    // Verify user is NEVER trapped: Back button stays tappable above modal overlay
-    XCTAssertTrue(back.isHittable, "Back button blocked by modal")
+    // Return to catalog
+    XCTAssertTrue(back.isHittable, "Back button not tappable")
     back.tap()
-    XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 15), "Could not leave Sync modal")
+    XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 15), "Could not return from AlertDialog")
   }
 
   func testServerDesignStyleAndAppearanceMatrix() throws {

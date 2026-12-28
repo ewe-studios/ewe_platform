@@ -688,6 +688,13 @@ body:has(.gallery-shell) {
   pointer-events: none;
 }
 
+.button-with-content .kit-dp-clear,
+.button-with-content .button-with-content,
+.button-with-content .button-with-content > .button-with-content-trigger,
+.button-with-content .kit-combo-small-action {
+  pointer-events: auto;
+}
+
 /* App menu bar */
 .gallery-shell .app-menu-bar {
   display: flex;
@@ -1044,6 +1051,15 @@ body:has(.gallery-shell) {
   opacity: 0;
   pointer-events: none;
   transition: opacity 150ms ease;
+}
+
+.gallery-shell .hover-group .hover-tooltip {
+  position: absolute;
+  inset-block-end: calc(100% + 6px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  white-space: nowrap;
 }
 
 .gallery-shell .hover-group:hover .hover-only,
@@ -1501,5 +1517,60 @@ body:has(.gallery-shell) {
   .gallery-shell .kit-carousel-tall,
   .gallery-shell .kit-carousel-tall-item {
     inline-size: min(220px, calc(100vw - 120px));
+  }
+}
+
+/* =========================================================================
+ * Wave M2 component parity rules (Chart, Clipboard, Collapsible,
+ * ColorPicker, Combobox, Command, DataTable, DatePicker)
+ * ========================================================================= */
+
+/* ColorPicker toolbar alignment and popover surfaces */
+.gallery-shell .picker-toolbar {
+  align-items: flex-end;
+}
+
+.gallery-shell .popover,
+.gallery-shell .picker-popover,
+.gallery-shell .kit-dp-popup {
+  background: var(--gallery-surface);
+  color: var(--gallery-ink);
+  border: 1px solid var(--gallery-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.18);
+  padding: 8px;
+  z-index: 30;
+}
+
+/* Chart overflow and narrow-screen header wrapping */
+.gallery-shell .visitor-plot {
+  margin-right: 0;
+  padding-inline-end: 27px;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.gallery-shell .explorer-chart-case > .ewe-stack:has(> .chart-card-title),
+.gallery-shell .visitor-header {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  column-gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .gallery-shell .kit-dt-frame {
+    overflow-x: auto;
+    max-inline-size: 100%;
+  }
+
+  .gallery-shell .kit-dp-popup-row {
+    overflow-x: auto;
+    max-inline-size: calc(100vw - 48px);
+  }
+
+  .gallery-shell .kit-dp-cal-2 {
+    min-width: 0;
+    max-inline-size: calc(100vw - 48px);
+    overflow-x: auto;
   }
 }

@@ -1,4 +1,5 @@
 import EweWire
+import FlatBuffers
 import Foundation
 
 @MainActor extension NodeStore {
@@ -57,8 +58,21 @@ import Foundation
           value = UInt8(exactly: bits).flatMap(ewe_ui_Axis.init(rawValue:)).map {
             .axis(String(describing: $0).capitalized)
           }
-        case .enabled, .checked, .hidden, .indeterminate:
+        case .enabled, .checked, .hidden, .indeterminate, .expanded:
           value = bits <= 1 ? .bool(bits == 1) : nil
+        case .drawing:
+          if bits == 0 {
+            var buffer = ByteBuffer(bytes: Array(bytes))
+            if let drawing: ewe_ui_DrawingValue = try? getCheckedRoot(byteBuffer: &buffer),
+              let spec = decodeDrawing(drawing)
+            {
+              value = .drawing(spec)
+            } else {
+              value = nil
+            }
+          } else {
+            value = nil
+          }
         default: value = string().map(Value.text)
         }
         if let value { setProperty(node, prop, value, row) } else { report("BadFrame", row) }

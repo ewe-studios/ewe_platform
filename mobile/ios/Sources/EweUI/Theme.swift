@@ -385,6 +385,7 @@ public struct EweTheme {
     let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
     Self.applyBadgeTokens(&style, classTokens: classTokens)
     Self.applyJoinedEdgeTokens(&style, classTokens: classTokens)
+    Self.applyDynamicColorFill(&style, classTokens: classTokens, dark: dark)
     return style
   }
 
@@ -714,6 +715,30 @@ public struct EweTheme {
     }
   }
 
+  static func applyDynamicColorFill(
+    _ style: inout ResolvedStyle, classTokens: [Substring], dark: Bool = false
+  ) {
+    for token in classTokens {
+      let name = token.hasPrefix("ios-") ? token.dropFirst(4) : token
+      guard name.hasPrefix("color-fill-") else { continue }
+      let payload = name.dropFirst("color-fill-".count)
+      let parts = payload.split(separator: "-", omittingEmptySubsequences: true)
+      let hex: String
+      if parts.count == 2 {
+        hex = String(dark ? parts[1] : parts[0])
+      } else if parts.count == 1 {
+        hex = String(parts[0])
+      } else {
+        continue
+      }
+      if let parsed = color("#" + hex) {
+        style.background = parsed
+        style.backgroundIsTransparent = isTransparentColor("#" + hex)
+        style.keepButtonPalette = true
+      }
+    }
+  }
+
   static func applyJoinedEdgeTokens(_ style: inout ResolvedStyle, classTokens: [Substring]) {
     let overlap = -(style.borderWidth ?? 1)
     if classTokens.contains("joined-left") {
@@ -868,7 +893,13 @@ struct EweNodeStyle: ViewModifier {
           let r: CGFloat = designStyle == .appleIOS ? 10 : 8
           style.borderRadius = ThemeCornerRadii(
             topLeading: r, topTrailing: r, bottomTrailing: r, bottomLeading: r)
-        } else if classTokens.contains("explorer-detail-action") {
+        } else if classTokens.contains("explorer-detail-action"),
+          style.height == nil,
+          !classTokens.contains(where: {
+            $0.hasPrefix("kit-dt-") || $0.hasPrefix("kit-dp-") || $0.hasPrefix("co-")
+              || $0.hasPrefix("picker-") || $0 == "color-swatch"
+          })
+        {
           style.minHeight = designStyle == .appleIOS ? 36 : 34
           style.padding = ThemeEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
           let r: CGFloat = designStyle == .appleIOS ? 10 : 8
@@ -924,6 +955,36 @@ struct EweNodeStyle: ViewModifier {
         style.fillWidth = true
         style.padding = ThemeEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 10)
       }
+      if classTokens.contains("picker-width") || classTokens.contains("picker-field") {
+        style.maxWidth = .percent(100)
+      }
+      if classTokens.contains("picker-tile") {
+        style.width = nil
+        style.height = nil
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 3, topTrailing: 3, bottomTrailing: 3, bottomLeading: 3)
+      }
+      if classTokens.contains("picker-tabs") {
+        style.fillWidth = true
+      }
+      if classTokens.contains("picker-tab") {
+        style.width = nil
+        style.flexGrow = 1
+        style.fillWidth = true
+        style.height = .points(28)
+      }
+      if classTokens.contains("picker-rule") {
+        style.fillWidth = true
+      }
+      if classTokens.contains("picker-hex") {
+        style.width = nil
+        style.flexGrow = 1
+        style.fillWidth = true
+        style.height = .points(34)
+        style.minHeight = 34
+        style.padding = ThemeEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+        style.hasPadding = true
+      }
     }
     var padding = style.padding
     if case .length(let points, "pt") = node.props[.padding] {
@@ -976,9 +1037,16 @@ struct EweNodeStyle: ViewModifier {
         return
       }
       let isIcon = style.buttonStyle == "icon"
+      let isCompactCustomButton =
+        hasExact("color-swatch")
+        || classTokens.contains(where: {
+          $0.hasPrefix("kit-dt-") || $0.hasPrefix("kit-dp-") || $0.hasPrefix("co-")
+            || $0.hasPrefix("picker-")
+        })
       let preservePalette =
         style.keepButtonPalette
         || style.backgroundIsTransparent
+        || isCompactCustomButton
         || hasExact("keep-button-palette")
         || hasExact("bubble-button")
         || hasExact("calendar-month-day")

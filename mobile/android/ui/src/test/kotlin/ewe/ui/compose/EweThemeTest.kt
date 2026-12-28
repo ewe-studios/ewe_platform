@@ -281,4 +281,41 @@ class EweThemeTest {
         assertEquals("cover", appearance.objectFit)
         assertNull(BorderSpec.fromAppearance(appearance))
     }
+
+    @Test
+    fun parsesDynamicColorFillAndAllowsEmptyButtonSymbol() {
+        val manifest = """
+            {
+              "swatch": {
+                "button-symbol": ["", ""],
+                "width": ["24", "24"],
+                "height": ["24", "24"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+        val node = NodeRecord(21u, NodeKind.BUTTON).apply {
+            text = "#3B82F6"
+            props[PropId.UTILITY_CLASSES] = Property.Text("swatch color-fill-3b82f6")
+        }
+        val appearance = NodeAppearance(node, style(theme), dark = false)
+        assertEquals(EweTheme.color("#3b82f6"), appearance.background)
+        assertEquals("", appearance.buttonSymbol)
+
+        val alphaNode = NodeRecord(22u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("color-fill-ef444480")
+        }
+        assertEquals(EweTheme.color("#ef444480"), NodeAppearance(alphaNode, style(theme), dark = true).background)
+
+        val themedSwatch = NodeRecord(24u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("color-fill-171717ff-fafafaff")
+        }
+        assertEquals(EweTheme.color("#171717ff"), NodeAppearance(themedSwatch, style(theme), dark = false).background)
+        assertEquals(EweTheme.color("#fafafaff"), NodeAppearance(themedSwatch, style(theme), dark = true).background)
+
+        val invalidNode = NodeRecord(23u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("color-fill-zzzzzz")
+        }
+        assertNull(NodeAppearance(invalidNode, style(theme), dark = false).background)
+    }
 }

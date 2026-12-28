@@ -1314,29 +1314,39 @@ impl Gallery {
         match key {
             "id" => self.rows.sort_by(|a, b| if desc { b.id.cmp(&a.id) } else { a.id.cmp(&b.id) }),
             "symbol" => self.rows.sort_by(|a, b| {
-                if desc {
+                let ord = if desc {
                     b.symbol_code().cmp(&a.symbol_code())
                 } else {
-                    a.id.cmp(&b.id)
-                }
+                    a.symbol_code().cmp(&b.symbol_code())
+                };
+                ord.then_with(|| a.id.cmp(&b.id))
             }),
-            "change" | "change_percent" => self.rows.sort_by(|a, b| {
-                if desc {
-                    b.change
-                        .partial_cmp(&a.change)
-                        .unwrap_or(std::cmp::Ordering::Equal)
+            "change" => self.rows.sort_by(|a, b| {
+                let ord = if desc {
+                    b.change.partial_cmp(&a.change)
                 } else {
-                    a.id.cmp(&b.id)
+                    a.change.partial_cmp(&b.change)
                 }
+                .unwrap_or(std::cmp::Ordering::Equal);
+                ord.then_with(|| a.id.cmp(&b.id))
+            }),
+            "change_percent" => self.rows.sort_by(|a, b| {
+                let ord = if desc {
+                    b.change_percent.partial_cmp(&a.change_percent)
+                } else {
+                    a.change_percent.partial_cmp(&b.change_percent)
+                }
+                .unwrap_or(std::cmp::Ordering::Equal);
+                ord.then_with(|| a.id.cmp(&b.id))
             }),
             "price" => self.rows.sort_by(|a, b| {
-                if desc {
-                    b.price
-                        .partial_cmp(&a.price)
-                        .unwrap_or(std::cmp::Ordering::Equal)
+                let ord = if desc {
+                    b.price.partial_cmp(&a.price)
                 } else {
-                    a.id.cmp(&b.id)
+                    a.price.partial_cmp(&b.price)
                 }
+                .unwrap_or(std::cmp::Ordering::Equal);
+                ord.then_with(|| a.id.cmp(&b.id))
             }),
             _ => {}
         }

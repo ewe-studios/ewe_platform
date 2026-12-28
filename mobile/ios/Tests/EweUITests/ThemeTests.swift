@@ -242,4 +242,29 @@ final class ThemeTests: XCTestCase {
     XCTAssertEqual(dot.width, .points(8))
     XCTAssertEqual(dot.height, .points(8))
   }
+
+  func testDynamicColorFillClassesResolveBackgroundAndKeepPalette() throws {
+    let theme = EweTheme()
+    let solid = theme.resolve("color-swatch color-fill-3b82f6", dark: false)
+    XCTAssertEqual(solid.background, EweTheme.color("#3b82f6"))
+    XCTAssertFalse(solid.backgroundIsTransparent)
+    XCTAssertTrue(solid.keepButtonPalette)
+
+    let alpha = theme.resolve("color-fill-10b98180", dark: true)
+    XCTAssertEqual(alpha.background, EweTheme.color("#10b98180"))
+    XCTAssertFalse(alpha.backgroundIsTransparent)
+    XCTAssertTrue(alpha.keepButtonPalette)
+
+    let clear = theme.resolve("color-fill-00000000", dark: false)
+    XCTAssertEqual(clear.background, EweTheme.color("#00000000"))
+    XCTAssertTrue(clear.backgroundIsTransparent)
+
+    let dualLight = theme.resolve("picker-tile color-fill-171717ff-fafafaff", dark: false)
+    XCTAssertEqual(dualLight.background, EweTheme.color("#171717ff"))
+    XCTAssertTrue(dualLight.keepButtonPalette)
+
+    let dualDark = theme.resolve("picker-tile color-fill-171717ff-fafafaff", dark: true)
+    XCTAssertEqual(dualDark.background, EweTheme.color("#fafafaff"))
+    XCTAssertTrue(dualDark.keepButtonPalette)
+  }
 }

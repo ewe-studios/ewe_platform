@@ -226,3 +226,6 @@ codex-session-*
 
 # Local demo builds, captures, and research runs.
 /.artefacts/
+
+# Local visual acceptance scan captures and diff images stay uncommitted.
+**/.scans/

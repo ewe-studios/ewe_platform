@@ -92,8 +92,10 @@ private fun columnProp(id: UShort, unit: UInt, bits: UInt, blob: ByteArray): Pro
     val text = id in listOf(
         PropId.VALUE, PropId.PLACEHOLDER, PropId.A11Y_LABEL, PropId.SOURCE,
         PropId.UTILITY_CLASSES, PropId.ID, PropId.LANG, PropId.DIR,
+        PropId.RANGE_MIN, PropId.RANGE_MAX, PropId.RANGE_STEP, PropId.SLIDER_SCALE,
     )
-    require((length || unit == 0u) && (text || blob.isEmpty()))
+    val drawing = id == PropId.DRAWING
+    require((length || unit == 0u) && (text || drawing || blob.isEmpty()))
     return when {
         length -> {
             require(unit <= 2u)
@@ -102,6 +104,11 @@ private fun columnProp(id: UShort, unit: UInt, bits: UInt, blob: ByteArray): Pro
         text -> {
             require(bits == 0u)
             Property.Text(blob.decodeToString(throwOnInvalidSequence = true))
+        }
+        drawing -> {
+            require(bits == 0u && blob.isNotEmpty())
+            val root = DrawingValue.getRootAsDrawingValue(java.nio.ByteBuffer.wrap(blob))
+            decodeDrawingValue(root) ?: throw IllegalArgumentException("Invalid drawing")
         }
         id == PropId.AXIS -> {
             require(bits <= 1u)
@@ -113,7 +120,7 @@ private fun columnProp(id: UShort, unit: UInt, bits: UInt, blob: ByteArray): Pro
         }
         id == PropId.COLOR || id == PropId.BACKGROUND -> Property.Color(bits)
         id == PropId.FONT -> Property.Font(bits)
-        id in listOf(PropId.ENABLED, PropId.HIDDEN, PropId.CHECKED, PropId.INDETERMINATE) -> {
+        id in listOf(PropId.ENABLED, PropId.HIDDEN, PropId.CHECKED, PropId.INDETERMINATE, PropId.EXPANDED) -> {
             require(bits <= 1u)
             Property.Flag(bits == 1u)
         }

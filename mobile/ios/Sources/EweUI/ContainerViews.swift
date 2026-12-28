@@ -61,6 +61,72 @@ struct EwePercentMaxWidthLayout: Layout {
   }
 }
 
+/// Vector path canvas that renders a decoded DrawingSpec in normalized coordinates.
+@MainActor struct EweDrawingCanvas: View {
+  let drawing: DrawingSpec
+
+  var body: some View {
+    Canvas { context, size in
+      guard size.width > 0, size.height > 0 else { return }
+      let originX: CGFloat
+      let originY: CGFloat
+      let scaleX: CGFloat
+      let scaleY: CGFloat
+      switch drawing.fit {
+      case .stretch:
+        originX = 0
+        originY = 0
+        scaleX = size.width
+        scaleY = size.height
+      case .contain:
+        let side = min(size.width, size.height)
+        originX = (size.width - side) / 2
+        originY = (size.height - side) / 2
+        scaleX = side
+        scaleY = side
+      }
+      let shortSide = min(scaleX, scaleY)
+      func point(_ x: Float, _ y: Float) -> CGPoint {
+        CGPoint(x: originX + CGFloat(x) * scaleX, y: originY + CGFloat(y) * scaleY)
+      }
+      for mark in drawing.marks {
+        var path = Path()
+        for command in mark.commands {
+          switch command {
+          case .move(let x, let y):
+            path.move(to: point(x, y))
+          case .line(let x, let y):
+            path.addLine(to: point(x, y))
+          case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y):
+            path.addCurve(
+              to: point(x, y),
+              control1: point(c1x, c1y),
+              control2: point(c2x, c2y))
+          case .close:
+            path.closeSubpath()
+          }
+        }
+        let rgba = mark.color
+        let color = Color(
+          .sRGB,
+          red: Double((rgba >> 24) & 0xff) / 255.0,
+          green: Double((rgba >> 16) & 0xff) / 255.0,
+          blue: Double((rgba >> 8) & 0xff) / 255.0,
+          opacity: Double(rgba & 0xff) / 255.0)
+        if mark.strokeWidth > 0 {
+          let lineWidth = max(0.5, CGFloat(mark.strokeWidth) * shortSide)
+          context.stroke(
+            path,
+            with: .color(color),
+            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+        } else {
+          context.fill(path, with: .color(color))
+        }
+      }
+    }
+  }
+}
+
 /// Circular progress ring rendered with SwiftUI Circle().trim.
 @MainActor struct EweProgressRing: View {
   let percent: Double
@@ -296,6 +362,135 @@ extension View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .transformPreference(ScreenLayers.self) { $0.removeAll() }
+  }
+}
+
+/// A floating popover lifted above the screen with a dimmed scrim and tap-outside dismissal.
+@MainActor struct EwePopoverOverlay<Content: View>: View {
+  let screen: EweScreen
+  let node: NodeRecord
+  @ViewBuilder let content: () -> Content
+  @Environment(\.eweDesignStyle) private var designStyle
+
+  private var anchorId: String? {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    for token in classes.split(whereSeparator: { $0.isWhitespace }) {
+      if token.hasPrefix("popup-anchor-") {
+        let id = String(token.dropFirst("popup-anchor-".count))
+        if !id.isEmpty { return id }
+      }
+    }
+    return nil
+  }
+
+  private func dismissControl(in container: NodeRecord) -> NodeRecord? {
+    for child in screen.records(container) {
+      if child.kind == .cancelButton, child.actions[.tap] != nil,
+        child.props[.enabled] != .bool(false)
+      {
+        return child
+      }
+      if child.kind == .button, child.actions[.tap] != nil,
+        child.props[.enabled] != .bool(false)
+      {
+        let classes = child.props[.utilityClasses]?.description ?? ""
+        let id = child.props[.id]?.description ?? ""
+        if classes.contains("kit-dismiss") || classes.contains("kit-dialog-close")
+          || classes.contains("kit-confirm-cross")
+          || id.hasSuffix("-close") || id.hasSuffix("-cancel")
+        {
+          return child
+        }
+      }
+      if let found = dismissControl(in: child) { return found }
+    }
+    return nil
+  }
+
+  private func dismiss() {
+    if let anchorId, let anchor = screen.store.record(named: anchorId),
+      anchor.props[.enabled] != .bool(false)
+    {
+      if anchor.actions[.tap] != nil {
+        screen.bridge.send(.tap, node: anchor.id, value: anchor.props[.value]?.description ?? "")
+        return
+      }
+      if let trigger = screen.records(anchor).first(where: {
+        $0.kind == .button && $0.actions[.tap] != nil && $0.props[.enabled] != .bool(false)
+      }) {
+        screen.bridge.send(.tap, node: trigger.id, value: trigger.props[.value]?.description ?? "")
+        return
+      }
+    }
+    if let control = dismissControl(in: node) {
+      screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
+    }
+  }
+
+  var body: some View {
+    EweOverlay(identity: node.identity, zIndex: 15) {
+      GeometryReader { proxy in
+        let maxCardWidth = min(max(proxy.size.width - 32, 240), 360)
+        ZStack(alignment: .center) {
+          Color.black.opacity(0.32)
+            .ignoresSafeArea()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: dismiss)
+            .accessibilityIdentifier("ewe-popover-backdrop")
+            .accessibilityHidden(false)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Dismiss popover")
+
+          card
+            .frame(maxWidth: maxCardWidth)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 24)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      .accessibilityAction(.escape, dismiss)
+    }
+  }
+
+  @ViewBuilder private var card: some View {
+    if designStyle == .appleIOS {
+      let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+      ViewThatFits(in: .vertical) {
+        panel.padding(16).fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel.padding(16) }
+      }
+      #if os(iOS)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+        .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.45), lineWidth: 0.5))
+      #else
+        .background(.regularMaterial, in: shape)
+      #endif
+      .shadow(color: Color.black.opacity(0.20), radius: 20, x: 0, y: 10)
+    } else {
+      let shape = RoundedRectangle(cornerRadius: 8)
+      ViewThatFits(in: .vertical) {
+        panel.padding(12).fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel.padding(12) }
+      }
+      #if os(iOS)
+        .background(Color(uiColor: .systemBackground), in: shape)
+      #else
+        .background(.background, in: shape)
+      #endif
+      .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
+    }
+  }
+
+  @ViewBuilder private var panel: some View {
+    if case .text(let label) = node.props[.a11yLabel] {
+      VStack(alignment: .center, spacing: 8) { content() }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(node.props[.id]?.description ?? "ewe-node-\(node.id)")
+    } else {
+      VStack(alignment: .center, spacing: 8) { content() }
+        .accessibilityIdentifier(node.props[.id]?.description ?? "ewe-node-\(node.id)")
+    }
   }
 }
 

@@ -59,10 +59,7 @@ pub(super) fn change<const SERVER: bool, T>(
     document: &mut Document,
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
-    if ctx.surface() != foundation_ui_wire::MountSurface::Native
-        || ctx.platform() != foundation_ui_wire::Platform::Desktop
-        || !matches!(Site::for_panel(document, "Command"), Ok(Site::Detail))
-    {
+    if !matches!(Site::for_panel(document, "Command"), Ok(Site::Detail)) {
         return None;
     }
     let input = event.input_value.as_str();
@@ -71,7 +68,9 @@ pub(super) fn change<const SERVER: bool, T>(
         let name = format!("{prefix}query");
         let action = match event.event_name.as_str() {
             "change" if Site::Detail.owns(document, &name, event) => "query",
-            "tap" if input.starts_with(&prefix) && Site::Detail.owns(document, input, event) => {
+            "tap" | "click"
+                if input.starts_with(&prefix) && Site::Detail.owns(document, input, event) =>
+            {
                 &input[prefix.len()..]
             }
             _ => continue,

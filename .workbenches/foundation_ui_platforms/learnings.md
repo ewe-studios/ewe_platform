@@ -1,5 +1,11 @@
 # Findings
 
+## Wave M2 Parity, Mobile PropId.DRAWING, and Visuals Suite on 28 December 2026 (11:23 +01:00)
+
+- **Mobile `PropId.DRAWING` columnar decoding**: Decoding `PropId.DRAWING` in both iOS (`Columnar.swift`, `NodeStore.swift`, `Operations.swift`) and Android (`Columns.kt`, `FrameApplier.kt`, `SubscriptionFrames.kt`) lets mobile clients render portable drawing commands from the shared wire protocol.
+- **Dedicated `tests/visuals/` suite with ignored `.scans/`**: Keeping golden references under `tests/visuals/references/` and ignoring `**/.scans/` in `.gitignore` separates versioned baselines from local comparison runs.
+- **Aligning `"Sync in progress"` tests across suites**: Updating `tests/integration/panels/overlays.rs` and `tests/acceptance/workflows/owned_outcomes/spec.rs` keeps integration and workflow assertions synchronized with the closeable `"Sync in progress"` alert dialog.
+
 ## Wave M1 Web, iOS, and Android Parity and Sync Dialog Close on 28 December 2026 (09:39 +01:00)
 
 - **Horizontal `Attachment` strip (`axis="horizontal"`)**: Setting `axis="horizontal"` on the `Attachment` scroll container in `attachment_gallery.rs` keeps attachment chips scrolling horizontally across Web, iOS, Android, and Desktop (`110/110` pass).

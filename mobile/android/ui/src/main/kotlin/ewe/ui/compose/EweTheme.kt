@@ -144,7 +144,7 @@ class EweTheme(
             "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
             "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
             "gap", "font-size", "font-size-narrow", "line-height",
-            "border-width", "border-top-width", "border-bottom-width", "border-left-width", "border-right-width",
+            "border-width", "border-top-width", "top-rule-width", "border-bottom-width", "border-left-width", "border-right-width",
             "border-radius", "border-radius-top",
             "min-width", "min-height", "flex-basis" ->
                 length(value) != null
@@ -188,7 +188,7 @@ class EweTheme(
             "object-fit" ->
                 value in setOf("contain", "cover", "fill", "none", "scale-down")
             "button-symbol" ->
-                value.isNotEmpty()
+                true
             "justify-content" ->
                 value in setOf("start", "center", "end", "space-between", "space-around", "space-evenly")
             "align-items", "align-self" ->
@@ -210,7 +210,20 @@ class EweTheme(
         for (specific in listOf(false, true)) {
             for (word in words) {
                 if (word.isEmpty() || word.startsWith("android-") != specific) continue
-                for ((key, pair) in utilities[word.removePrefix("android-")].orEmpty()) {
+                val base = word.removePrefix("android-")
+                if (base.startsWith("color-fill-")) {
+                    val spec = base.removePrefix("color-fill-")
+                    val parts = spec.split('-')
+                    val hex = when {
+                        parts.size == 2 -> if (dark) parts[1] else parts[0]
+                        parts.size == 1 -> parts[0]
+                        else -> ""
+                    }
+                    if (hex.length in setOf(3, 4, 6, 8) && color("#$hex") != null) {
+                        put("background", "#$hex")
+                    }
+                }
+                for ((key, pair) in utilities[base].orEmpty()) {
                     val value = if (dark) pair.second else pair.first
                     if (isSupportedProperty(key, value)) put(key, value)
                 }
@@ -306,7 +319,7 @@ internal class NodeAppearance(
 
     // Border and radius
     val borderWidth: Float? = values["border-width"]?.let(EweTheme::length)
-    val borderTopWidth: Float? = values["border-top-width"]?.let(EweTheme::length)
+    val borderTopWidth: Float? = (values["border-top-width"] ?: values["top-rule-width"])?.let(EweTheme::length)
     val borderBottomWidth: Float? = values["border-bottom-width"]?.let(EweTheme::length)
     val borderLeftWidth: Float? = values["border-left-width"]?.let(EweTheme::length)
     val borderRightWidth: Float? = values["border-right-width"]?.let(EweTheme::length)

@@ -9,6 +9,47 @@ private protocol WireValue {
 extension ewe_ui_SetProp: WireValue {}
 extension ewe_ui_NativeArg: WireValue {}
 
+func decodeDrawing(_ value: ewe_ui_DrawingValue) -> DrawingSpec? {
+  let fit: DrawingFit = value.fit == .contain ? .contain : .stretch
+  var marks: [DrawingMark] = []
+  marks.reserveCapacity(Int(value.marksCount))
+  for i in 0..<value.marksCount {
+    guard let mark = value.marks(at: i) else { return nil }
+    guard mark.strokeWidth.isFinite, mark.strokeWidth >= 0, mark.strokeWidth <= 1 else {
+      return nil
+    }
+    var commands: [DrawingCommand] = []
+    commands.reserveCapacity(Int(mark.commandsCount))
+    for j in 0..<mark.commandsCount {
+      guard let cmd = mark.commands(at: j) else { return nil }
+      switch cmd.verb {
+      case .move:
+        guard cmd.x.isFinite, cmd.y.isFinite else { return nil }
+        commands.append(.move(cmd.x, cmd.y))
+      case .line:
+        guard cmd.x.isFinite, cmd.y.isFinite else { return nil }
+        commands.append(.line(cmd.x, cmd.y))
+      case .cubic:
+        guard cmd.controlX.isFinite, cmd.controlY.isFinite,
+          cmd.nextControlX.isFinite, cmd.nextControlY.isFinite,
+          cmd.x.isFinite, cmd.y.isFinite
+        else { return nil }
+        commands.append(
+          .cubic(cmd.controlX, cmd.controlY, cmd.nextControlX, cmd.nextControlY, cmd.x, cmd.y))
+      case .close:
+        commands.append(.close)
+      }
+    }
+    marks.append(
+      DrawingMark(
+        name: mark.name ?? "",
+        color: mark.color,
+        strokeWidth: mark.strokeWidth,
+        commands: commands))
+  }
+  return DrawingSpec(fit: fit, marks: marks)
+}
+
 private func value(_ op: any WireValue) -> Value? {
   switch op.valueType {
   case .text: return op.value(type: ewe_ui_TextValue.self)?.v.map(Value.text)
@@ -24,6 +65,8 @@ private func value(_ op: any WireValue) -> Value? {
   case .length:
     guard let v = op.value(type: ewe_ui_LengthValue.self)?.v, v.value.isFinite else { return nil }
     return .length(v.value, v.unit == .auto ? "auto" : v.unit == .percent ? "%" : "pt")
+  case .drawing:
+    return op.value(type: ewe_ui_DrawingValue.self).flatMap(decodeDrawing).map(Value.drawing)
   default: return nil
   }
 }

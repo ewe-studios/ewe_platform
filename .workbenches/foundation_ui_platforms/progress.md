@@ -1,5 +1,14 @@
 # Progress
 
+## Wave M2 Parity, Mobile PropId.DRAWING, and Visuals Suite on 28 December 2026 (11:23 +01:00)
+
+Wave `M2` adds the `tests/visuals/` reference suite, mobile `PropId.DRAWING` support, and cross-platform parity updates on Pull Request (`PR`) `#3045`.
+
+- **Visual reference suite (`tests/visuals/`)**: `backends/foundation_ui/examples/component_explorer/tests/visuals/`, `Cargo.toml`, and `.gitignore` (`**/.scans/`) add the committed Portable Network Graphics (`PNG`) reference suite and ignore transient scan outputs.
+- **Wave `M2` Rust panels, Web Cascading Style Sheets (`CSS`), and dialog test updates**: `settings_samples.rs`, `combobox/mod.rs`, `command/mod.rs`, `color_gallery.rs`, `stock.rs`, `native-theme.json`, `web/{theme_css.rs,shell.css,explorer.css}`, and `tests/web_visual.rs` align Wave `M2` panels and styles. `tests/integration/panels/overlays.rs` and `tests/acceptance/workflows/owned_outcomes/spec.rs` match `"Sync in progress"` dialog closure.
+- **Wave `M2` iOS `PropId.DRAWING` and tests**: `mobile/ios/Sources/EweUI/{Columnar,ContainerViews,ControlViews,Node,NodeStore,Operations,Screen,Theme}.swift`, `MobileOperationTests.swift`, `ThemeTests.swift`, and `LanguageUITests.swift` add `PropId.DRAWING` decoding and Wave `M2` parity.
+- **Wave `M2` Android `PropId.DRAWING` and tests**: `mobile/android/core/` (`Columns.kt`, `FrameApplier.kt`, `NodeRecord.kt`, `SubscriptionFrames.kt`, `RuntimeTest.kt`) and `mobile/android/ui/` (`ControlComponents.kt`, `EweScreen.kt`, `EweTheme.kt`, `EweThemeTest.kt`) add `PropId.DRAWING` support and Wave `M2` parity.
+
 ## Wave M1 Web, iOS, and Android Parity and Sync Dialog Close on 28 December 2026 (09:39 +01:00)
 
 Wave `M1` completes cross-platform parity across Web, iOS, and Android on branch `foundation-ui/web-mobile-component-parity`.

@@ -313,48 +313,222 @@ struct SliderSpec: Equatable, Sendable {
   var body: some View {
     let activeSpec = spec
     let label = node.text ?? node.props[.a11yLabel]?.description ?? ""
-    Group {
-      if activeSpec.logarithmic {
-        Slider(
-          value: Binding(
-            get: { activeSpec.fraction(for: initialized ? current : propValue) },
-            set: { fraction in
-              let next = activeSpec.value(for: fraction)
-              current = next
-              initialized = true
-              onChange(activeSpec.format(next))
-            }
-          ),
-          in: 0...1
-        ) {
-          Text(label)
-        }
-      } else {
-        Slider(
-          value: Binding(
-            get: { initialized ? current : propValue },
-            set: { next in
-              let snapped = activeSpec.snap(next)
-              current = snapped
-              initialized = true
-              onChange(activeSpec.format(snapped))
-            }
-          ),
-          in: activeSpec.min...activeSpec.max,
-          step: activeSpec.step
-        ) {
-          Text(label)
+    if let channel = ColorChannelKind.parse(node.props[.utilityClasses]?.description ?? "") {
+      EweColorChannelSlider(
+        channel: channel,
+        spec: activeSpec,
+        value: initialized ? current : propValue,
+        disabled: node.props[.enabled] == .bool(false),
+        label: label
+      ) { next in
+        current = next
+        initialized = true
+        onChange(activeSpec.format(next))
+      }
+      .onAppear {
+        current = propValue
+        initialized = true
+      }
+      .onChange(of: node.props[.value]) { _, _ in
+        current = propValue
+      }
+      .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+    } else {
+      Group {
+        if activeSpec.logarithmic {
+          Slider(
+            value: Binding(
+              get: { activeSpec.fraction(for: initialized ? current : propValue) },
+              set: { fraction in
+                let next = activeSpec.value(for: fraction)
+                current = next
+                initialized = true
+                onChange(activeSpec.format(next))
+              }
+            ),
+            in: 0...1
+          ) {
+            Text(label)
+          }
+        } else {
+          Slider(
+            value: Binding(
+              get: { initialized ? current : propValue },
+              set: { next in
+                let snapped = activeSpec.snap(next)
+                current = snapped
+                initialized = true
+                onChange(activeSpec.format(snapped))
+              }
+            ),
+            in: activeSpec.min...activeSpec.max,
+            step: activeSpec.step
+          ) {
+            Text(label)
+          }
         }
       }
+      .onAppear {
+        current = propValue
+        initialized = true
+      }
+      .onChange(of: node.props[.value]) { _, _ in
+        current = propValue
+      }
+      .accessibilityValue(activeSpec.format(initialized ? current : propValue))
     }
-    .onAppear {
-      current = propValue
-      initialized = true
+  }
+}
+
+private enum ColorChannelKind {
+  case hue
+  case saturation(h: Double, l: Double)
+  case lightness(h: Double, s: Double)
+  case alpha(h: Double, s: Double, l: Double)
+
+  static func parse(_ classes: String) -> ColorChannelKind? {
+    let tokens = classes.split(whereSeparator: { $0.isWhitespace })
+    func number(prefix: String, fallback: Double) -> Double {
+      guard let token = tokens.first(where: { $0.hasPrefix(prefix) }),
+        let parsed = Double(token.dropFirst(prefix.count)), parsed.isFinite
+      else { return fallback }
+      return parsed
     }
-    .onChange(of: node.props[.value]) { _, _ in
-      current = propValue
+    if tokens.contains("picker-slider-hue") {
+      return .hue
     }
-    .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+    if tokens.contains("picker-slider-saturation") {
+      return .saturation(
+        h: number(prefix: "picker-hsla-h-", fallback: 0),
+        l: number(prefix: "picker-hsla-l-", fallback: 50))
+    }
+    if tokens.contains("picker-slider-lightness") {
+      return .lightness(
+        h: number(prefix: "picker-hsla-h-", fallback: 0),
+        s: number(prefix: "picker-hsla-s-", fallback: 100))
+    }
+    if tokens.contains("picker-slider-alpha") {
+      return .alpha(
+        h: number(prefix: "picker-hsla-h-", fallback: 0),
+        s: number(prefix: "picker-hsla-s-", fallback: 100),
+        l: number(prefix: "picker-hsla-l-", fallback: 50))
+    }
+    return nil
+  }
+
+  static func hslColor(h: Double, s: Double, l: Double, a: Double = 1.0) -> Color {
+    let hue = ((h.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360)
+    let sat = min(max(s, 0), 100) / 100.0
+    let lit = min(max(l, 0), 100) / 100.0
+    let c = (1.0 - abs(2.0 * lit - 1.0)) * sat
+    let x = c * (1.0 - abs((hue / 60.0).truncatingRemainder(dividingBy: 2.0) - 1.0))
+    let m = lit - c / 2.0
+    let (r1, g1, b1): (Double, Double, Double)
+    switch hue {
+    case ..<60: (r1, g1, b1) = (c, x, 0)
+    case ..<120: (r1, g1, b1) = (x, c, 0)
+    case ..<180: (r1, g1, b1) = (0, c, x)
+    case ..<240: (r1, g1, b1) = (0, x, c)
+    case ..<300: (r1, g1, b1) = (x, 0, c)
+    default: (r1, g1, b1) = (c, 0, x)
+    }
+    return Color(.sRGB, red: r1 + m, green: g1 + m, blue: b1 + m, opacity: min(max(a, 0), 1))
+  }
+}
+
+@MainActor private struct EweColorChannelSlider: View {
+  let channel: ColorChannelKind
+  let spec: SliderSpec
+  let value: Double
+  let disabled: Bool
+  let label: String
+  let onChange: (Double) -> Void
+
+  private var gradientColors: [Color] {
+    switch channel {
+    case .hue:
+      return stride(from: 0.0, through: 360.0, by: 60.0).map {
+        ColorChannelKind.hslColor(h: $0, s: 100, l: 50)
+      }
+    case .saturation(let h, let l):
+      return [
+        ColorChannelKind.hslColor(h: h, s: 0, l: l),
+        ColorChannelKind.hslColor(h: h, s: 100, l: l),
+      ]
+    case .lightness(let h, let s):
+      return [
+        ColorChannelKind.hslColor(h: h, s: s, l: 0),
+        ColorChannelKind.hslColor(h: h, s: s, l: 50),
+        ColorChannelKind.hslColor(h: h, s: s, l: 100),
+      ]
+    case .alpha(let h, let s, let l):
+      return [
+        ColorChannelKind.hslColor(h: h, s: s, l: l, a: 0),
+        ColorChannelKind.hslColor(h: h, s: s, l: l, a: 1),
+      ]
+    }
+  }
+
+  private var isAlpha: Bool {
+    if case .alpha = channel { return true }
+    return false
+  }
+
+  var body: some View {
+    let fraction = spec.fraction(for: value)
+    GeometryReader { proxy in
+      let thumbSize: CGFloat = 20
+      let trackHeight: CGFloat = 12
+      let usableWidth = max(1, proxy.size.width - thumbSize)
+      let thumbX = CGFloat(fraction) * usableWidth
+
+      ZStack(alignment: .leading) {
+        ZStack {
+          if isAlpha {
+            Canvas { context, size in
+              let tile: CGFloat = 4
+              let cols = Int(ceil(size.width / tile))
+              let rows = Int(ceil(size.height / tile))
+              for row in 0..<rows {
+                for col in 0..<cols {
+                  let dark = (row + col).isMultiple(of: 2)
+                  let rect = CGRect(
+                    x: CGFloat(col) * tile, y: CGFloat(row) * tile, width: tile, height: tile)
+                  context.fill(
+                    Path(rect),
+                    with: .color(dark ? Color(.sRGB, white: 0.82, opacity: 1) : .white))
+                }
+              }
+            }
+          }
+          LinearGradient(colors: gradientColors, startPoint: .leading, endPoint: .trailing)
+        }
+        .frame(height: trackHeight)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.14), lineWidth: 0.5))
+        .padding(.horizontal, thumbSize / 2)
+
+        Circle()
+          .fill(Color.white)
+          .overlay(Circle().stroke(Color.primary.opacity(0.28), lineWidth: 1.5))
+          .shadow(color: Color.black.opacity(0.22), radius: 2, x: 0, y: 1)
+          .frame(width: thumbSize, height: thumbSize)
+          .offset(x: thumbX)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { gesture in
+            guard !disabled else { return }
+            let t = Double((gesture.location.x - thumbSize / 2) / usableWidth)
+            let next = spec.value(for: t)
+            onChange(next)
+          }
+      )
+    }
+    .frame(minHeight: 28)
+    .accessibilityLabel(label)
   }
 }
 

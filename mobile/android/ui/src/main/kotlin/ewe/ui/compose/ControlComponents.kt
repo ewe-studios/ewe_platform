@@ -1,15 +1,25 @@
 package ewe.ui.compose
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -388,6 +398,66 @@ internal fun SliderControl(
             sliderState.value = target
         }
     }
+    val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    val hslaChannel = when {
+        "picker-slider-hue" in classes -> HslaChannel.HUE
+        "picker-slider-saturation" in classes -> HslaChannel.SATURATION
+        "picker-slider-lightness" in classes -> HslaChannel.LIGHTNESS
+        "picker-slider-alpha" in classes -> HslaChannel.ALPHA
+        else -> null
+    }
+    if (hslaChannel != null) {
+        val hue = classes.firstNotNullOfOrNull {
+            if (it.startsWith("picker-hsla-h-")) it.removePrefix("picker-hsla-h-").toFloatOrNull() else null
+        } ?: if (hslaChannel == HslaChannel.HUE) serverValue else 0f
+        val sat = (classes.firstNotNullOfOrNull {
+            if (it.startsWith("picker-hsla-s-")) it.removePrefix("picker-hsla-s-").toFloatOrNull() else null
+        } ?: if (hslaChannel == HslaChannel.SATURATION) serverValue else 100f) / 100f
+        val light = (classes.firstNotNullOfOrNull {
+            if (it.startsWith("picker-hsla-l-")) it.removePrefix("picker-hsla-l-").toFloatOrNull() else null
+        } ?: if (hslaChannel == HslaChannel.LIGHTNESS) serverValue else 50f) / 100f
+        val thumbColor = when (hslaChannel) {
+            HslaChannel.HUE -> hslToColor(sliderState.value * 360f, 1f, 0.5f)
+            HslaChannel.SATURATION -> hslToColor(hue, sliderState.value, light)
+            HslaChannel.LIGHTNESS -> hslToColor(hue, sat, sliderState.value)
+            HslaChannel.ALPHA -> hslToColor(hue, sat, light, sliderState.value)
+        }
+        val outlineColor = MaterialTheme.colorScheme.outlineVariant
+        Slider(
+            state = sliderState,
+            onValueChange = { nextPosition ->
+                sliderState.value = nextPosition
+                val snapped = spec.valueAt(nextPosition)
+                val formatted = spec.formatValue(snapped)
+                if (formatted != lastSent) {
+                    lastSent = formatted
+                    bridge.send(EventId.CHANGE, record.id, formatted)
+                }
+            },
+            modifier = modifier,
+            enabled = enabled,
+            thumb = {
+                Box(
+                    Modifier
+                        .size(20.dp)
+                        .background(Color.White, CircleShape)
+                        .border(1.dp, outlineColor, CircleShape)
+                        .padding(2.5.dp)
+                        .background(thumbColor, CircleShape),
+                )
+            },
+            track = {
+                HslaSliderTrack(
+                    channel = hslaChannel,
+                    hue = hue,
+                    saturation = sat,
+                    lightness = light,
+                    outlineColor = outlineColor,
+                )
+            },
+        )
+        return
+    }
     Slider(
         state = sliderState,
         onValueChange = { nextPosition ->
@@ -402,6 +472,97 @@ internal fun SliderControl(
         modifier = modifier,
         enabled = enabled,
     )
+}
+
+private enum class HslaChannel {
+    HUE,
+    SATURATION,
+    LIGHTNESS,
+    ALPHA,
+}
+
+internal fun hslToColor(hueDegrees: Float, saturation: Float, lightness: Float, alpha: Float = 1f): Color {
+    val h = ((hueDegrees % 360f) + 360f) % 360f
+    val s = saturation.coerceIn(0f, 1f)
+    val l = lightness.coerceIn(0f, 1f)
+    val c = (1f - kotlin.math.abs(2f * l - 1f)) * s
+    val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
+    val m = l - c / 2f
+    val (r1, g1, b1) = when {
+        h < 60f -> Triple(c, x, 0f)
+        h < 120f -> Triple(x, c, 0f)
+        h < 180f -> Triple(0f, c, x)
+        h < 240f -> Triple(0f, x, c)
+        h < 300f -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    return Color(
+        red = (r1 + m).coerceIn(0f, 1f),
+        green = (g1 + m).coerceIn(0f, 1f),
+        blue = (b1 + m).coerceIn(0f, 1f),
+        alpha = alpha.coerceIn(0f, 1f),
+    )
+}
+
+@Composable
+private fun HslaSliderTrack(
+    channel: HslaChannel,
+    hue: Float,
+    saturation: Float,
+    lightness: Float,
+    outlineColor: Color,
+) {
+    val colors = remember(channel, hue, saturation, lightness) {
+        when (channel) {
+            HslaChannel.HUE -> listOf(
+                hslToColor(0f, 1f, 0.5f),
+                hslToColor(60f, 1f, 0.5f),
+                hslToColor(120f, 1f, 0.5f),
+                hslToColor(180f, 1f, 0.5f),
+                hslToColor(240f, 1f, 0.5f),
+                hslToColor(300f, 1f, 0.5f),
+                hslToColor(360f, 1f, 0.5f),
+            )
+            HslaChannel.SATURATION -> listOf(
+                hslToColor(hue, 0f, lightness),
+                hslToColor(hue, 1f, lightness),
+            )
+            HslaChannel.LIGHTNESS -> listOf(
+                Color.Black,
+                hslToColor(hue, saturation, 0.5f),
+                Color.White,
+            )
+            HslaChannel.ALPHA -> listOf(
+                hslToColor(hue, saturation, lightness, 0f),
+                hslToColor(hue, saturation, lightness, 1f),
+            )
+        }
+    }
+    val shape = RoundedCornerShape(6.dp)
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(12.dp)
+            .clip(shape)
+            .border(0.75.dp, outlineColor, shape),
+    ) {
+        if (channel == HslaChannel.ALPHA) {
+            val cell = 4.dp.toPx()
+            val cols = (size.width / cell).toInt() + 1
+            val rows = (size.height / cell).toInt() + 1
+            for (r in 0 until rows) {
+                for (c in 0 until cols) {
+                    val checker = if ((r + c) % 2 == 0) Color(0xFFFFFFFF) else Color(0xFFD4D4D4)
+                    drawRect(
+                        color = checker,
+                        topLeft = Offset(c * cell, r * cell),
+                        size = Size(cell, cell),
+                    )
+                }
+            }
+        }
+        drawRect(brush = Brush.horizontalGradient(colors))
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
