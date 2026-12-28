@@ -33,6 +33,11 @@ mod rusqlite_store;
 #[cfg(all(feature = "rusqlite", not(target_family = "wasm")))]
 pub use rusqlite_store::RusqliteStore;
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
+pub mod postgres_store;
+#[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
+pub use postgres_store::PostgresStore;
+
 pub mod json_file;
 #[cfg(feature = "libsql-local")]
 pub mod rows_stream;

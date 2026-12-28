@@ -1,0 +1,1254 @@
+//! Core data models, configuration, and signed request payloads for durable promises and tasks.
+
+use crate::durable::promises::shared::error::PromiseStoreError;
+use crate::durable::promises::shared::store::PromiseStore;
+use core::fmt;
+use core::future::Future;
+use core::pin::Pin;
+use core::time::Duration;
+use foundation_compact::crypto::{
+    ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
+};
+use foundation_compact::uuid::UuidV8;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value as JsonValue};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+/// Deterministic version eight universally unique identifier (UUID) for a [`Promise`].
+///
+/// Seeded from `unique_name` alone, never from `version`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct PromiseId(UuidV8);
+
+impl PromiseId {
+    /// Derives a deterministic promise identifier from `unique_name` via BLAKE3.
+    #[must_use]
+    pub fn from_unique_name(unique_name: &str) -> Self {
+        Self(UuidV8::from_blake3_seed(unique_name.as_bytes()))
+    }
+
+    /// Wraps an existing version eight UUID.
+    #[must_use]
+    pub const fn from_uuid(uuid: UuidV8) -> Self {
+        Self(uuid)
+    }
+
+    /// Borrows the inner version eight UUID.
+    #[must_use]
+    pub const fn as_uuid(&self) -> &UuidV8 {
+        &self.0
+    }
+}
+
+impl fmt::Display for PromiseId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+/// Deterministic version eight UUID for a [`Task`].
+///
+/// Seeded from `task::{promise_name}` alone, never from `version`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct TaskId(UuidV8);
+
+impl TaskId {
+    /// Formats the canonical linked task name for a promise name.
+    #[must_use]
+    pub fn task_name_for(promise_name: &str) -> String {
+        format!("task::{promise_name}")
+    }
+
+    /// Derives a deterministic task identifier from `task::{promise_name}` via BLAKE3.
+    #[must_use]
+    pub fn from_promise_name(promise_name: &str) -> Self {
+        let task_name = Self::task_name_for(promise_name);
+        Self(UuidV8::from_blake3_seed(task_name.as_bytes()))
+    }
+
+    /// Wraps an existing version eight UUID.
+    #[must_use]
+    pub const fn from_uuid(uuid: UuidV8) -> Self {
+        Self(uuid)
+    }
+
+    /// Borrows the inner version eight UUID.
+    #[must_use]
+    pub const fn as_uuid(&self) -> &UuidV8 {
+        &self.0
+    }
+}
+
+impl fmt::Display for TaskId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+/// Lifecycle state of a [`Promise`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PromiseStatus {
+    /// Operation has not settled yet.
+    Pending,
+    /// Operation finished with success.
+    Resolved,
+    /// Operation finished with failure details.
+    RejectedFailed,
+    /// Server expired the promise after `deadline`.
+    RejectedTimeout,
+    /// Authorized caller or worker cancelled the promise.
+    RejectedCancelled,
+}
+
+impl PromiseStatus {
+    /// Returns `true` when this status is terminal and permanent.
+    #[must_use]
+    pub const fn is_terminal(self) -> bool {
+        !matches!(self, Self::Pending)
+    }
+
+    #[must_use]
+    const fn tag_byte(self) -> u8 {
+        match self {
+            Self::Pending => 0,
+            Self::Resolved => 1,
+            Self::RejectedFailed => 2,
+            Self::RejectedTimeout => 3,
+            Self::RejectedCancelled => 4,
+        }
+    }
+}
+
+/// Lifecycle state of a [`Task`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TaskStatus {
+    /// Ready for a matching worker to claim.
+    Pending,
+    /// Exclusively owned by a worker with an active lease.
+    Locked,
+    /// Previously locked, now released or lease-expired and claimable.
+    Unlocked,
+    /// Waiting for one or more non-detached child promises to settle.
+    Blocked,
+    /// Worker completed the task successfully.
+    Fulfilled,
+    /// Worker completed the task with failure details.
+    Failed,
+    /// Server expired the task after `deadline`.
+    Expired,
+    /// Authorized caller or worker cancelled the task.
+    Cancelled,
+}
+
+impl TaskStatus {
+    /// Returns `true` when this status is terminal and permanent.
+    #[must_use]
+    pub const fn is_terminal(self) -> bool {
+        matches!(
+            self,
+            Self::Fulfilled | Self::Failed | Self::Expired | Self::Cancelled
+        )
+    }
+
+    #[must_use]
+    const fn tag_byte(self) -> u8 {
+        match self {
+            Self::Pending => 0,
+            Self::Locked => 1,
+            Self::Unlocked => 2,
+            Self::Blocked => 3,
+            Self::Fulfilled => 4,
+            Self::Failed => 5,
+            Self::Expired => 6,
+            Self::Cancelled => 7,
+        }
+    }
+}
+
+/// Optional executable task record linked one-to-one with a [`Promise`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Task {
+    /// Deterministic task identifier seeded from `task::{promise_name}`.
+    pub id: TaskId,
+    /// Linked task name (`task::{promise_name}`).
+    pub task_name: String,
+    /// Current lifecycle status.
+    pub status: TaskStatus,
+    /// Monotonically increasing concurrency fence token.
+    pub fence: u64,
+    /// Verified public key of the currently owning worker, if locked.
+    pub locked_by: Option<ActorPublicKey>,
+    /// Lease expiration timestamp in Coordinated Universal Time (UTC) unix milliseconds.
+    pub lock_expires_at: Option<u64>,
+}
+
+/// Typed payload carried as promise input `data` or terminal `result`.
+///
+/// Storage backends split text and binary formats cleanly.
+/// `Json` and `Text` store in `TEXT` with `NULL` blob.
+/// Binary formats store a JavaScript Object Notation (JSON) descriptor in `TEXT` and raw bytes in the blob column.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PromisePayload {
+    /// Structured JSON value with optional key-value metadata.
+    Json {
+        /// JSON value payload.
+        value: JsonValue,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// Plain or typed text value with optional content type and metadata.
+    Text {
+        /// UTF-8 text payload.
+        value: String,
+        /// Optional Multipurpose Internet Mail Extensions (MIME) content type.
+        content_type: Option<String>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// Raw binary bytes with optional content type and metadata.
+    Binary {
+        /// Raw binary bytes.
+        data: Vec<u8>,
+        /// Optional MIME content type.
+        content_type: Option<String>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// Protocol Buffers (Protobuf) message bytes with schema identifier.
+    Protobuf {
+        /// Fully qualified Protobuf schema or message name.
+        schema: String,
+        /// Raw Protobuf wire bytes.
+        data: Vec<u8>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// `FlatBuffers` message bytes with schema identifier.
+    Flatbuffers {
+        /// `FlatBuffers` schema or root table name.
+        schema: String,
+        /// Raw `FlatBuffers` wire bytes.
+        data: Vec<u8>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// Apache Arrow Inter-Process Communication (IPC) bytes with optional schema identifier.
+    Arrow {
+        /// Optional Arrow schema identifier.
+        schema: Option<String>,
+        /// Raw Arrow IPC bytes.
+        data: Vec<u8>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum StoredPayloadDescriptor<'a> {
+    Json {
+        value: &'a JsonValue,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Text {
+        value: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        content_type: Option<&'a str>,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Binary {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        content_type: Option<&'a str>,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Protobuf {
+        schema: &'a str,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Flatbuffers {
+        schema: &'a str,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Arrow {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        schema: Option<&'a str>,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum OwnedPayloadDescriptor {
+    Json {
+        value: JsonValue,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Text {
+        value: String,
+        #[serde(default)]
+        content_type: Option<String>,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Binary {
+        #[serde(default)]
+        content_type: Option<String>,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Protobuf {
+        schema: String,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Flatbuffers {
+        schema: String,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Arrow {
+        #[serde(default)]
+        schema: Option<String>,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+}
+
+impl Default for PromisePayload {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+impl PromisePayload {
+    /// Creates an empty JSON object payload (`{}`) with no metadata.
+    #[must_use]
+    pub fn empty() -> Self {
+        Self::Json {
+            value: json!({}),
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Json`] variant with empty metadata.
+    #[must_use]
+    pub const fn json(value: JsonValue) -> Self {
+        Self::Json {
+            value,
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Text`] variant with no content type and empty metadata.
+    #[must_use]
+    pub fn text(value: impl Into<String>) -> Self {
+        Self::Text {
+            value: value.into(),
+            content_type: None,
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Binary`] variant with no content type and empty metadata.
+    #[must_use]
+    pub fn binary(data: impl Into<Vec<u8>>) -> Self {
+        Self::Binary {
+            data: data.into(),
+            content_type: None,
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Protobuf`] variant with empty metadata.
+    #[must_use]
+    pub fn protobuf(schema: impl Into<String>, data: impl Into<Vec<u8>>) -> Self {
+        Self::Protobuf {
+            schema: schema.into(),
+            data: data.into(),
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Flatbuffers`] variant with empty metadata.
+    #[must_use]
+    pub fn flatbuffers(schema: impl Into<String>, data: impl Into<Vec<u8>>) -> Self {
+        Self::Flatbuffers {
+            schema: schema.into(),
+            data: data.into(),
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Arrow`] variant with empty metadata.
+    #[must_use]
+    pub fn arrow(schema: Option<String>, data: impl Into<Vec<u8>>) -> Self {
+        Self::Arrow {
+            schema,
+            data: data.into(),
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    fn blob_bytes(&self) -> Option<&[u8]> {
+        match self {
+            Self::Json { .. } | Self::Text { .. } => None,
+            Self::Binary { data, .. }
+            | Self::Protobuf { data, .. }
+            | Self::Flatbuffers { data, .. }
+            | Self::Arrow { data, .. } => Some(data.as_slice()),
+        }
+    }
+
+    fn encode_descriptor(&self) -> Result<String, PromiseStoreError> {
+        let descriptor = match self {
+            Self::Json { value, metadata } => StoredPayloadDescriptor::Json { value, metadata },
+            Self::Text {
+                value,
+                content_type,
+                metadata,
+            } => StoredPayloadDescriptor::Text {
+                value,
+                content_type: content_type.as_deref(),
+                metadata,
+            },
+            Self::Binary {
+                content_type,
+                metadata,
+                ..
+            } => StoredPayloadDescriptor::Binary {
+                content_type: content_type.as_deref(),
+                metadata,
+            },
+            Self::Protobuf {
+                schema, metadata, ..
+            } => StoredPayloadDescriptor::Protobuf { schema, metadata },
+            Self::Flatbuffers {
+                schema, metadata, ..
+            } => StoredPayloadDescriptor::Flatbuffers { schema, metadata },
+            Self::Arrow {
+                schema, metadata, ..
+            } => StoredPayloadDescriptor::Arrow {
+                schema: schema.as_deref(),
+                metadata,
+            },
+        };
+        serde_json::to_string(&descriptor).map_err(|err| {
+            PromiseStoreError::InvalidPayload(format!(
+                "failed to serialize payload descriptor: {err}"
+            ))
+        })
+    }
+
+    /// Splits this payload into canonical JSON text and optional raw binary bytes.
+    ///
+    /// `Json` and `Text` return `(json_text, None)`.
+    /// Binary formats return `(json_descriptor, Some(raw_bytes))` with zero Base64 overhead.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidPayload`] if JSON serialization fails.
+    pub fn encode_for_storage(&self) -> Result<(String, Option<Vec<u8>>), PromiseStoreError> {
+        let json_text = self.encode_descriptor()?;
+        let blob = self.blob_bytes().map(<[u8]>::to_vec);
+        Ok((json_text, blob))
+    }
+
+    /// Reconstructs a [`PromisePayload`] from stored JSON text and an optional raw blob.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidPayload`] if the JSON descriptor is malformed,
+    /// a binary kind is missing its blob, or a text or JSON kind carries a blob.
+    pub fn decode_from_storage(
+        json_text: &str,
+        blob: Option<Vec<u8>>,
+    ) -> Result<Self, PromiseStoreError> {
+        let descriptor: OwnedPayloadDescriptor =
+            serde_json::from_str(json_text).map_err(|err| {
+                PromiseStoreError::InvalidPayload(format!(
+                    "failed to parse payload descriptor: {err}"
+                ))
+            })?;
+        match descriptor {
+            OwnedPayloadDescriptor::Json { value, metadata } => {
+                if blob.is_some() {
+                    return Err(PromiseStoreError::InvalidPayload(String::from(
+                        "json payload must not include a binary blob",
+                    )));
+                }
+                Ok(Self::Json { value, metadata })
+            }
+            OwnedPayloadDescriptor::Text {
+                value,
+                content_type,
+                metadata,
+            } => {
+                if blob.is_some() {
+                    return Err(PromiseStoreError::InvalidPayload(String::from(
+                        "text payload must not include a binary blob",
+                    )));
+                }
+                Ok(Self::Text {
+                    value,
+                    content_type,
+                    metadata,
+                })
+            }
+            OwnedPayloadDescriptor::Binary {
+                content_type,
+                metadata,
+            } => {
+                let data = blob.ok_or_else(|| {
+                    PromiseStoreError::InvalidPayload(String::from(
+                        "binary payload requires a binary blob",
+                    ))
+                })?;
+                Ok(Self::Binary {
+                    data,
+                    content_type,
+                    metadata,
+                })
+            }
+            OwnedPayloadDescriptor::Protobuf { schema, metadata } => {
+                let data = blob.ok_or_else(|| {
+                    PromiseStoreError::InvalidPayload(String::from(
+                        "protobuf payload requires a binary blob",
+                    ))
+                })?;
+                Ok(Self::Protobuf {
+                    schema,
+                    data,
+                    metadata,
+                })
+            }
+            OwnedPayloadDescriptor::Flatbuffers { schema, metadata } => {
+                let data = blob.ok_or_else(|| {
+                    PromiseStoreError::InvalidPayload(String::from(
+                        "flatbuffers payload requires a binary blob",
+                    ))
+                })?;
+                Ok(Self::Flatbuffers {
+                    schema,
+                    data,
+                    metadata,
+                })
+            }
+            OwnedPayloadDescriptor::Arrow { schema, metadata } => {
+                let data = blob.ok_or_else(|| {
+                    PromiseStoreError::InvalidPayload(String::from(
+                        "arrow payload requires a binary blob",
+                    ))
+                })?;
+                Ok(Self::Arrow {
+                    schema,
+                    data,
+                    metadata,
+                })
+            }
+        }
+    }
+
+    /// Returns the total encoded byte length of the JSON descriptor plus any raw blob bytes.
+    #[must_use]
+    pub fn encoded_byte_len(&self) -> usize {
+        let text_len = self.encode_descriptor().map_or(0, |text| text.len());
+        let blob_len = self.blob_bytes().map_or(0, <[u8]>::len);
+        text_len.saturating_add(blob_len)
+    }
+
+    fn write_canonical_logical_bytes(&self, out: &mut Vec<u8>) -> Result<(), PromiseStoreError> {
+        push_str(out, "promise_payload:v1");
+        match self {
+            Self::Json { value, metadata } => {
+                out.push(0);
+                let canonical = serde_json::to_string(value).map_err(|err| {
+                    PromiseStoreError::InvalidPayload(format!(
+                        "failed to serialize json payload value: {err}"
+                    ))
+                })?;
+                push_str(out, &canonical);
+                push_metadata(out, metadata);
+            }
+            Self::Text {
+                value,
+                content_type,
+                metadata,
+            } => {
+                out.push(1);
+                push_str(out, value);
+                push_opt_str(out, content_type.as_deref());
+                push_metadata(out, metadata);
+            }
+            Self::Binary {
+                data,
+                content_type,
+                metadata,
+            } => {
+                out.push(2);
+                push_bytes(out, data);
+                push_opt_str(out, content_type.as_deref());
+                push_metadata(out, metadata);
+            }
+            Self::Protobuf {
+                schema,
+                data,
+                metadata,
+            } => {
+                out.push(3);
+                push_str(out, schema);
+                push_bytes(out, data);
+                push_metadata(out, metadata);
+            }
+            Self::Flatbuffers {
+                schema,
+                data,
+                metadata,
+            } => {
+                out.push(4);
+                push_str(out, schema);
+                push_bytes(out, data);
+                push_metadata(out, metadata);
+            }
+            Self::Arrow {
+                schema,
+                data,
+                metadata,
+            } => {
+                out.push(5);
+                push_opt_str(out, schema.as_deref());
+                push_bytes(out, data);
+                push_metadata(out, metadata);
+            }
+        }
+        Ok(())
+    }
+
+    /// Computes a deterministic 32-byte BLAKE3 digest over the canonical logical payload fields.
+    ///
+    /// Hashes the variant tag and logical fields directly before any storage column split.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidPayload`] if JSON serialization fails.
+    pub fn compute_blake3_hash(&self) -> Result<[u8; 32], PromiseStoreError> {
+        let mut out = Vec::new();
+        self.write_canonical_logical_bytes(&mut out)?;
+        Ok(Blake3Hasher::hash_bytes(&out))
+    }
+}
+
+/// Durable aggregate root representing an asynchronous operation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Promise {
+    /// Deterministic identifier seeded from `unique_name` alone.
+    pub id: PromiseId,
+    /// Intent-scoped unique name.
+    pub unique_name: String,
+    /// Root workflow scope.
+    pub root_scope: String,
+    /// Optional root promise identifier for non-root descendants.
+    ///
+    /// `None` for a root promise (`parent == None`).
+    /// `Some(root_id)` for a direct child or deeper descendant in the same root tree.
+    pub root: Option<PromiseId>,
+    /// Optional direct parent promise within the same root scope.
+    pub parent: Option<PromiseId>,
+    /// When `true`, this child never blocks its parent task.
+    pub detached: bool,
+    /// Action or function name.
+    pub action_name: String,
+    /// Immutable action version string.
+    pub version: String,
+    /// Typed input payload.
+    pub data: PromisePayload,
+    /// Server-computed BLAKE3 digest of `data`.
+    pub data_hash: [u8; 32],
+    /// Structured opaque key-value metadata.
+    pub metadata: BTreeMap<String, String>,
+    /// Verified public key of the creator.
+    pub requester_identity: ActorPublicKey,
+    /// Nullable typed outcome payload for any terminal state.
+    pub result: Option<PromisePayload>,
+    /// Expiration timestamp in UTC unix milliseconds.
+    pub deadline: u64,
+    /// Current lifecycle status.
+    pub status: PromiseStatus,
+    /// Optional linked task when created by `create_task`.
+    pub task: Option<Task>,
+}
+
+/// Summary handle for a created or existing [`Promise`] and its optional [`Task`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromiseHandle {
+    /// Deterministic identifier seeded from `unique_name`.
+    pub id: PromiseId,
+    /// Intent-scoped unique name.
+    pub unique_name: String,
+    /// Root workflow scope.
+    pub root_scope: String,
+    /// Optional root promise identifier for non-root descendants.
+    pub root: Option<PromiseId>,
+    /// Optional direct parent promise identifier.
+    pub parent: Option<PromiseId>,
+    /// Action or function name.
+    pub action_name: String,
+    /// Immutable action version string.
+    pub version: String,
+    /// When `true`, this child never blocks its parent task.
+    pub detached: bool,
+    /// Expiration timestamp in UTC unix milliseconds.
+    pub deadline: u64,
+    /// Current promise lifecycle status.
+    pub status: PromiseStatus,
+    /// Optional linked task identifier.
+    pub task_id: Option<TaskId>,
+    /// Optional linked task lifecycle status.
+    pub task_status: Option<TaskStatus>,
+}
+
+impl PromiseHandle {
+    /// Builds a [`PromiseHandle`] summary from a [`Promise`].
+    #[must_use]
+    pub fn from_promise(promise: &Promise) -> Self {
+        Self {
+            id: promise.id,
+            unique_name: promise.unique_name.clone(),
+            root_scope: promise.root_scope.clone(),
+            root: promise.root,
+            parent: promise.parent,
+            action_name: promise.action_name.clone(),
+            version: promise.version.clone(),
+            detached: promise.detached,
+            deadline: promise.deadline,
+            status: promise.status,
+            task_id: promise.task.as_ref().map(|task| task.id),
+            task_status: promise.task.as_ref().map(|task| task.status),
+        }
+    }
+}
+
+/// Result of `create_promise` or `create_task` distinguishing new creation from idempotent replay.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CreateOutcome {
+    /// Store persisted a new promise record.
+    Created(Promise),
+    /// Store returned an existing matching promise record unchanged.
+    Existing(Promise),
+}
+
+impl CreateOutcome {
+    /// Returns `true` when this outcome created a new record.
+    #[must_use]
+    pub const fn is_created(&self) -> bool {
+        matches!(self, Self::Created(_))
+    }
+
+    /// Returns `true` when this outcome matched an existing record.
+    #[must_use]
+    pub const fn is_existing(&self) -> bool {
+        matches!(self, Self::Existing(_))
+    }
+
+    /// Borrows the inner [`Promise`].
+    #[must_use]
+    pub const fn promise(&self) -> &Promise {
+        match self {
+            Self::Created(promise) | Self::Existing(promise) => promise,
+        }
+    }
+
+    /// Consumes this outcome and returns the inner [`Promise`].
+    #[must_use]
+    pub fn into_promise(self) -> Promise {
+        match self {
+            Self::Created(promise) | Self::Existing(promise) => promise,
+        }
+    }
+
+    /// Returns the deterministic [`PromiseId`].
+    #[must_use]
+    pub const fn id(&self) -> PromiseId {
+        self.promise().id
+    }
+
+    /// Borrows the promise's `unique_name`.
+    #[must_use]
+    pub fn unique_name(&self) -> &str {
+        &self.promise().unique_name
+    }
+
+    /// Returns the promise's current [`PromiseStatus`].
+    #[must_use]
+    pub const fn status(&self) -> PromiseStatus {
+        self.promise().status
+    }
+
+    /// Borrows the optional linked [`Task`].
+    #[must_use]
+    pub const fn task(&self) -> Option<&Task> {
+        self.promise().task.as_ref()
+    }
+
+    /// Returns the optional linked [`TaskId`].
+    #[must_use]
+    pub fn task_id(&self) -> Option<TaskId> {
+        self.promise().task.as_ref().map(|task| task.id)
+    }
+
+    /// Builds a [`PromiseHandle`] summary from this outcome.
+    #[must_use]
+    pub fn handle(&self) -> PromiseHandle {
+        PromiseHandle::from_promise(self.promise())
+    }
+
+    /// Consumes this outcome and returns a [`PromiseHandle`] summary.
+    #[must_use]
+    pub fn into_handle(self) -> PromiseHandle {
+        PromiseHandle::from_promise(&self.into_promise())
+    }
+
+    /// Converts this outcome into a future that resolves when the promise settles.
+    pub fn into_future<S: PromiseStore + 'static>(
+        self,
+        store: Arc<S>,
+    ) -> Pin<Box<dyn Future<Output = Result<Promise, PromiseStoreError>> + Send>> {
+        let id = self.id();
+        Box::pin(async move { store.wait_settled(id).await })
+    }
+}
+
+/// Configurable defaults and size limits for durable promises and tasks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PromiseConfig {
+    /// Default lifetime when a caller omits `deadline`.
+    ///
+    /// Defaults to 24 hours (`86_400` seconds), matching the Resonate TypeScript SDK.
+    pub default_deadline: Duration,
+    /// Default version for local taskless promises when omitted.
+    ///
+    /// Defaults to `"0.0.1"`.
+    pub default_taskless_version: String,
+    /// Maximum length in bytes of `unique_name`, `root_scope`, `action_name`, and `version`.
+    ///
+    /// Defaults to `1024` bytes.
+    pub max_name_bytes: usize,
+    /// Maximum size in bytes of opaque `data`.
+    ///
+    /// Defaults to `1_048_576` bytes (1 MiB), matching nginx default body size.
+    pub max_data_bytes: usize,
+    /// Maximum size in bytes of opaque `result`.
+    ///
+    /// Defaults to `1_048_576` bytes (1 MiB), matching nginx default body size.
+    pub max_result_bytes: usize,
+    /// Maximum combined size in bytes of `metadata` keys and values.
+    ///
+    /// Defaults to `65_536` bytes (64 KiB).
+    pub max_metadata_bytes: usize,
+    /// Upper cap on a single lock or renew lease duration.
+    ///
+    /// Defaults to `3_600` seconds (1 hour).
+    pub max_lease_duration: Duration,
+}
+
+impl Default for PromiseConfig {
+    fn default() -> Self {
+        Self {
+            default_deadline: Duration::from_hours(24),
+            default_taskless_version: String::from("0.0.1"),
+            max_name_bytes: 1024,
+            max_data_bytes: 1_048_576,
+            max_result_bytes: 1_048_576,
+            max_metadata_bytes: 65_536,
+            max_lease_duration: Duration::from_hours(1),
+        }
+    }
+}
+
+impl PromiseConfig {
+    /// Sets the default deadline duration.
+    #[must_use]
+    pub const fn with_default_deadline(mut self, duration: Duration) -> Self {
+        self.default_deadline = duration;
+        self
+    }
+
+    /// Sets the default version string for local taskless promises.
+    #[must_use]
+    pub fn with_default_taskless_version(mut self, version: impl Into<String>) -> Self {
+        self.default_taskless_version = version.into();
+        self
+    }
+
+    /// Sets the maximum byte length for name fields.
+    #[must_use]
+    pub const fn with_max_name_bytes(mut self, bytes: usize) -> Self {
+        self.max_name_bytes = bytes;
+        self
+    }
+
+    /// Sets the maximum byte length for `data`.
+    #[must_use]
+    pub const fn with_max_data_bytes(mut self, bytes: usize) -> Self {
+        self.max_data_bytes = bytes;
+        self
+    }
+
+    /// Sets the maximum byte length for `result`.
+    #[must_use]
+    pub const fn with_max_result_bytes(mut self, bytes: usize) -> Self {
+        self.max_result_bytes = bytes;
+        self
+    }
+
+    /// Sets the maximum combined byte length for `metadata`.
+    #[must_use]
+    pub const fn with_max_metadata_bytes(mut self, bytes: usize) -> Self {
+        self.max_metadata_bytes = bytes;
+        self
+    }
+
+    /// Sets the upper cap for a single lease duration.
+    #[must_use]
+    pub const fn with_max_lease_duration(mut self, duration: Duration) -> Self {
+        self.max_lease_duration = duration;
+        self
+    }
+}
+
+/// Deterministic canonical byte encoding for request signature generation and verification.
+pub trait CanonicalSigningPayload {
+    /// Encodes this request payload into canonical bytes for signing.
+    fn signing_bytes(&self) -> Vec<u8>;
+}
+
+/// Signed request envelope proving the caller's public-key identity.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignedRequest<T> {
+    /// Claimed actor public key.
+    pub actor: ActorPublicKey,
+    /// Typed operation payload.
+    pub payload: T,
+    /// Cryptographic signature over `payload.signing_bytes()`.
+    pub signature: RequestSignature,
+}
+
+impl<T: CanonicalSigningPayload> SignedRequest<T> {
+    /// Signs `payload` with `signer` and returns a [`SignedRequest`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SigningError`] when the signer fails.
+    pub fn sign(signer: &dyn ActorSigner, payload: T) -> Result<Self, SigningError> {
+        let bytes = payload.signing_bytes();
+        let signature = signer.sign(&bytes)?;
+        Ok(Self {
+            actor: signer.public_key().clone(),
+            payload,
+            signature,
+        })
+    }
+
+    /// Verifies this request's signature using `verifier`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidSignature`] when verification fails.
+    pub fn verify(&self, verifier: &dyn SignatureVerifier) -> Result<(), PromiseStoreError> {
+        let bytes = self.payload.signing_bytes();
+        verifier
+            .verify(&self.actor, &bytes, &self.signature)
+            .map_err(|_| PromiseStoreError::InvalidSignature)
+    }
+}
+
+/// Request payload for `create_promise`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreatePromiseRequest {
+    /// Intent-scoped unique promise name.
+    pub unique_name: String,
+    /// Root workflow scope.
+    pub root_scope: String,
+    /// Optional direct parent promise identifier.
+    pub parent: Option<PromiseId>,
+    /// Fence held by the owning worker when creating a child under a parent task.
+    pub parent_fence: Option<u64>,
+    /// When `true`, this child never blocks its parent task.
+    pub detached: bool,
+    /// Action or function name.
+    pub action_name: String,
+    /// Optional version; defaults to `PromiseConfig::default_taskless_version`.
+    pub version: Option<String>,
+    /// Typed input payload.
+    pub data: PromisePayload,
+    /// Structured opaque metadata.
+    pub metadata: BTreeMap<String, String>,
+    /// Optional expiration instant in UTC unix milliseconds.
+    pub deadline: Option<u64>,
+}
+
+/// Request payload for `create_task`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreateTaskRequest {
+    /// Intent-scoped unique promise name.
+    pub unique_name: String,
+    /// Root workflow scope.
+    pub root_scope: String,
+    /// Optional direct parent promise identifier.
+    pub parent: Option<PromiseId>,
+    /// Fence held by the owning worker when creating a child under a parent task.
+    pub parent_fence: Option<u64>,
+    /// When `true`, this child never blocks its parent task.
+    pub detached: bool,
+    /// Action or function name.
+    pub action_name: String,
+    /// Required immutable action version.
+    pub version: String,
+    /// Typed input payload.
+    pub data: PromisePayload,
+    /// Structured opaque metadata.
+    pub metadata: BTreeMap<String, String>,
+    /// Optional expiration instant in UTC unix milliseconds.
+    pub deadline: Option<u64>,
+}
+
+/// Request payload for `lock_task`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LockTaskRequest {
+    /// Identifier of the promise owning the task.
+    pub promise_id: PromiseId,
+    /// Requested lease duration in milliseconds; must be strictly positive.
+    pub lease_duration_ms: i64,
+}
+
+/// Request payload for `renew_lease`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenewLeaseRequest {
+    /// Identifier of the promise owning the task.
+    pub promise_id: PromiseId,
+    /// Expected current task fence.
+    pub fence: u64,
+    /// Requested new lease duration in milliseconds; must be strictly positive.
+    pub lease_duration_ms: i64,
+}
+
+/// Request payload for `release_lock`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReleaseLockRequest {
+    /// Identifier of the promise owning the task.
+    pub promise_id: PromiseId,
+    /// Expected current task fence.
+    pub fence: u64,
+}
+
+/// Request payload for `settle_promise` (taskless promises only).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettlePromiseRequest {
+    /// Identifier of the taskless promise.
+    pub promise_id: PromiseId,
+    /// Expected immutable promise version.
+    pub version: String,
+    /// Target terminal status (`Resolved` or `RejectedFailed` only).
+    pub status: PromiseStatus,
+    /// Optional typed outcome payload.
+    pub result: Option<PromisePayload>,
+}
+
+/// Request payload for `settle_task` (task-backed promises only).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettleTaskRequest {
+    /// Identifier of the promise owning the task.
+    pub promise_id: PromiseId,
+    /// Expected current task fence.
+    pub fence: u64,
+    /// Expected immutable promise version.
+    pub version: String,
+    /// Target terminal task status (`Fulfilled` or `Failed` only).
+    pub status: TaskStatus,
+    /// Optional typed outcome payload.
+    pub result: Option<PromisePayload>,
+}
+
+/// Request payload for `cancel`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CancelPromiseRequest {
+    /// Identifier of the target promise.
+    pub promise_id: PromiseId,
+    /// Active task fence when an owning worker cancels its own task.
+    pub fence: Option<u64>,
+    /// Optional typed cancellation detail payload.
+    pub result: Option<PromisePayload>,
+}
+
+fn push_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
+    let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    out.extend_from_slice(&len.to_be_bytes());
+    out.extend_from_slice(bytes);
+}
+
+fn push_str(out: &mut Vec<u8>, value: &str) {
+    push_bytes(out, value.as_bytes());
+}
+
+fn push_opt_promise_id(out: &mut Vec<u8>, value: Option<PromiseId>) {
+    match value {
+        Some(id) => {
+            out.push(1);
+            out.extend_from_slice(id.as_uuid().as_uuid().as_bytes());
+        }
+        None => out.push(0),
+    }
+}
+
+fn push_opt_u64(out: &mut Vec<u8>, value: Option<u64>) {
+    match value {
+        Some(num) => {
+            out.push(1);
+            out.extend_from_slice(&num.to_be_bytes());
+        }
+        None => out.push(0),
+    }
+}
+
+fn push_opt_str(out: &mut Vec<u8>, value: Option<&str>) {
+    match value {
+        Some(text) => {
+            out.push(1);
+            push_str(out, text);
+        }
+        None => out.push(0),
+    }
+}
+
+fn push_payload(out: &mut Vec<u8>, payload: &PromisePayload) {
+    let _ = payload.write_canonical_logical_bytes(out);
+}
+
+fn push_opt_payload(out: &mut Vec<u8>, payload: Option<&PromisePayload>) {
+    match payload {
+        Some(value) => {
+            out.push(1);
+            push_payload(out, value);
+        }
+        None => out.push(0),
+    }
+}
+
+fn push_metadata(out: &mut Vec<u8>, metadata: &BTreeMap<String, String>) {
+    let len = u64::try_from(metadata.len()).unwrap_or(u64::MAX);
+    out.extend_from_slice(&len.to_be_bytes());
+    for (key, value) in metadata {
+        push_str(out, key);
+        push_str(out, value);
+    }
+}
+
+impl CanonicalSigningPayload for CreatePromiseRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "create_promise:v1");
+        push_str(&mut out, &self.unique_name);
+        push_str(&mut out, &self.root_scope);
+        push_opt_promise_id(&mut out, self.parent);
+        push_opt_u64(&mut out, self.parent_fence);
+        out.push(u8::from(self.detached));
+        push_str(&mut out, &self.action_name);
+        push_opt_str(&mut out, self.version.as_deref());
+        push_payload(&mut out, &self.data);
+        push_metadata(&mut out, &self.metadata);
+        push_opt_u64(&mut out, self.deadline);
+        out
+    }
+}
+
+impl CanonicalSigningPayload for CreateTaskRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "create_task:v1");
+        push_str(&mut out, &self.unique_name);
+        push_str(&mut out, &self.root_scope);
+        push_opt_promise_id(&mut out, self.parent);
+        push_opt_u64(&mut out, self.parent_fence);
+        out.push(u8::from(self.detached));
+        push_str(&mut out, &self.action_name);
+        push_str(&mut out, &self.version);
+        push_payload(&mut out, &self.data);
+        push_metadata(&mut out, &self.metadata);
+        push_opt_u64(&mut out, self.deadline);
+        out
+    }
+}
+
+impl CanonicalSigningPayload for LockTaskRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "lock_task:v1");
+        out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
+        out.extend_from_slice(&self.lease_duration_ms.to_be_bytes());
+        out
+    }
+}
+
+impl CanonicalSigningPayload for RenewLeaseRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "renew_lease:v1");
+        out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
+        out.extend_from_slice(&self.fence.to_be_bytes());
+        out.extend_from_slice(&self.lease_duration_ms.to_be_bytes());
+        out
+    }
+}
+
+impl CanonicalSigningPayload for ReleaseLockRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "release_lock:v1");
+        out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
+        out.extend_from_slice(&self.fence.to_be_bytes());
+        out
+    }
+}
+
+impl CanonicalSigningPayload for SettlePromiseRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "settle_promise:v1");
+        out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
+        push_str(&mut out, &self.version);
+        out.push(self.status.tag_byte());
+        push_opt_payload(&mut out, self.result.as_ref());
+        out
+    }
+}
+
+impl CanonicalSigningPayload for SettleTaskRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "settle_task:v1");
+        out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
+        out.extend_from_slice(&self.fence.to_be_bytes());
+        push_str(&mut out, &self.version);
+        out.push(self.status.tag_byte());
+        push_opt_payload(&mut out, self.result.as_ref());
+        out
+    }
+}
+
+impl CanonicalSigningPayload for CancelPromiseRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "cancel_promise:v1");
+        out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
+        push_opt_u64(&mut out, self.fence);
+        push_opt_payload(&mut out, self.result.as_ref());
+        out
+    }
+}

@@ -18,6 +18,8 @@ foldhash = { version = "0.2", default-features = false }
 serde = { version = "1", optional = true, default-features = false, features = ["derive"] }
 forkguard = { version = "0.1", optional = true }
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"], optional = true }
+blake3 = { version = "1.8.5", default-features = false, optional = true }
+sha2 = { workspace = true, optional = true }
 zeroize = { workspace = true, features = ["derive"] }
 # `default-features = false` keeps `uuid` as a pure no_std value/formatting type:
 # entropy comes from `crate::entropy`, not from `uuid`'s `rng`/`js`/`getrandom` path.
@@ -81,6 +83,8 @@ global_gen = ["std", "dep:forkguard"]
 native = ["std", "global_gen"]
 msrv = []
 crypto-chacha = ["dep:chacha20poly1305"]
+crypto-blake3 = ["dep:blake3"]
+crypto-sha2 = ["dep:sha2"]
 
 [target.'cfg(not(all(target_family = "wasm", any(target_os = "unknown", target_os = "none"))))'.dev-dependencies]
 tracing = "0.1"

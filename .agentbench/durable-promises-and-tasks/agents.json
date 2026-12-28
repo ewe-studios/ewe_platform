@@ -1,9 +1,351 @@
 {
   "version": 1,
-  "revision": 3,
+  "revision": 77,
   "workbench": "durable-promises-and-tasks",
   "status": "active",
-  "agents": {},
+  "agents": {
+    "spec-adversary": {
+      "name": "spec-adversary",
+      "record": "workers/spec-adversary.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run a fresh adversarial review of Story 1 STORY.md and Feature 01 (01-promise-and-task-lifecycle.md) for blindspots, missing logic, loopholes, race conditions, and law contradictions.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "2473bd00-6d94-4b86-8a80-0f81c47d6f2b",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "ewe-skills-updater": {
+      "name": "ewe-skills-updater",
+      "record": "workers/ewe-skills-updater.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Pull origin/master in .agents (ewe-skills), create a branch, add the mandatory fresh adversarial feature review step to letsbegin skills, commit with no AI attribution, and push.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "09526463-615b-4626-a8e5-05eecd557849",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "core-researcher": {
+      "name": "core-researcher",
+      "record": "workers/core-researcher.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect backends/foundation_core (Durable Streams layout, feature gates, error/clock/entropy/context patterns) and root Cargo.toml workspace dependencies to inform Story 1 Feature 01 technical design.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "8cad11ab-f677-44c3-8f16-a6084cadfb1d",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "compact-researcher": {
+      "name": "compact-researcher",
+      "record": "workers/compact-researcher.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect backends/foundation_compact (Cargo.toml, src/lib.rs, uuid, ids, hash, rng, and ci/packages.toml) to see how custom-seeded UUID and hashing (sha2, blake3) fit cleanly.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "976d61d7-376b-4719-b6a7-99a54bc17a28",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "auth-researcher": {
+      "name": "auth-researcher",
+      "record": "workers/auth-researcher.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect backends/foundation_auth, foundation_agentrpc, and foundation_sandbox signer/verifier traits and crate dependency direction relative to foundation_core.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "3ca92510-a9ce-4a95-8c7d-5e3e5b27464e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "compact-impl": {
+      "name": "compact-impl",
+      "record": "workers/compact-impl.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Step 1 prerequisite in backends/foundation_compact: crypto-blake3, crypto-sha2, ByteHasher, ActorSigner, SignatureVerifier, UuidV8, and tests/crypto_hashing_uuid_tests.rs; verify with cargo test and clippy on Mac.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "a5497ef3-319a-482a-9525-14279682854a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "spec-writer": {
+      "name": "spec-writer",
+      "record": "workers/spec-writer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Step 2: wire foundation_core durable::promises API types/traits, infra test fixtures/signers, and all 43 Feature 01 acceptance scenarios in tests/acceptance/promise_lifecycle.rs.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "917eb215-9c4c-4957-82cd-3191ca8a5bc0",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "core-impl": {
+      "name": "core-impl",
+      "record": "workers/core-impl.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Step 3: complete MemoryPromiseStore and DurablePromises in backends/foundation_core/src/durable/promises/ to pass all 44 frozen acceptance scenarios in tests/acceptance/promise_lifecycle.rs without modifying any acceptance test or plan file.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "fdc81cfb-231b-41c4-b967-90f90089b490",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "test-suite-writer": {
+      "name": "test-suite-writer",
+      "record": "workers/test-suite-writer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Step 4: add unit tests, proptest reference model oracle, DST tests (tests/units/promise_lifecycle_units.rs), and architecture guard + Valtron wrapper tests (tests/integration/promise_architecture.rs).",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "9a98c0b4-02e5-4f0d-adea-32e1c23d77b3",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "fresh-verifier": {
+      "name": "fresh-verifier",
+      "record": "workers/fresh-verifier.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run Step 5 fresh verification for Story 1 Feature 01: rustfmt check, determinism (2x parallel runs), clippy, Mac tests, WebAssembly checks for foundation_compact and foundation_core, and Kiri Linux check if available.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "8049844a-809a-4d54-83ed-527597f2ce12",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "fmt-fixer": {
+      "name": "fmt-fixer",
+      "record": "workers/fmt-fixer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run cargo fmt on foundation_compact and foundation_core (our 10 changed files), re-verify cargo fmt --check and 56/56 tests on Mac.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": "70e33157-81c8-40b6-aeb2-1b28183c5364",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    },
+    "feature02-adversary": {
+      "name": "feature02-adversary",
+      "record": "workers/feature02-adversary.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run mandatory fresh adversarial review of Feature 02 (02-intent-scoped-naming.md) against GOAL.md, STORY.md, and Feature 01 for blindspots, loopholes, contradictions, and edge cases.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/durable-promises-and-tasks",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/durable-promises-and-tasks",
+      "worktree_name": "durable-promises-and-tasks",
+      "branch": "durable-promises-and-tasks",
+      "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+      "harness": "antigravity"
+    }
+  },
   "coordination": {
     "schedule": {
       "strategy": "repeating_backoff",
@@ -16,9 +358,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 0,
-    "last_event": 0,
-    "reviewed_through": 0,
+    "sequence": 22,
+    "last_event": 11,
+    "reviewed_through": 11,
     "remaining_work": "none",
     "events": []
   },
@@ -29,19 +371,27 @@
     "role": "main-agent",
     "assignment": "Coordinate durable-promises-and-tasks.",
     "status": "active",
-    "revision": 2,
+    "revision": 42,
     "resume_required": true,
     "pending": false,
-    "history": [],
+    "history": [
+      {
+        "session_id": "01a298f0-55fc-74c1-ba84-80947043ebec",
+        "harness": "codex",
+        "agent_id": null,
+        "resume_id": "01a298f0-55fc-74c1-ba84-80947043ebec"
+      }
+    ],
     "worktree": ".worktrees/durable-promises-and-tasks",
     "worktree_owned": false,
     "agent_id": null,
-    "resume_id": "01a298f0-55fc-74c1-ba84-80947043ebec",
+    "resume_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
     "worktree_history": [],
     "worktree_path": ".worktrees/durable-promises-and-tasks",
     "worktree_name": "durable-promises-and-tasks",
     "branch": "durable-promises-and-tasks",
-    "session_id": "01a298f0-55fc-74c1-ba84-80947043ebec",
-    "harness": "codex"
+    "session_id": "fb931ef1-57b6-416f-8100-af0336c25f31",
+    "harness": "antigravity",
+    "session_ended": false
   }
 }

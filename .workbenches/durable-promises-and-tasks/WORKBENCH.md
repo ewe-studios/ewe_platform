@@ -16,6 +16,7 @@ See the [owner goal](GOAL.md).
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
 | 01 | [Map the feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | 01-feature-map |
+| 02 | [Core durable promises and tasks](stories/01-core-durable-promises-and-tasks/STORY.md) | story | 01 | 01-promise-and-task-lifecycle, 02-story-verification |
 
 ## Skills
 
@@ -49,4 +50,4 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Discuss the core goal with the owner. See [progress](progress.md).
+Story 1 Feature 01 (`01-promise-and-task-lifecycle`) is verified across Mac, Kiri Linux, and WebAssembly in PR #3042. Ideate Story 1 Feature 02 (`02-intent-scoped-naming`) with the owner. See [progress](progress.md).

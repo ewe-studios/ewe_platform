@@ -1,0 +1,43 @@
+CREATE TABLE IF NOT EXISTS durable_promises (
+    id                 TEXT PRIMARY KEY,
+    unique_name        TEXT NOT NULL UNIQUE,
+    root_scope         TEXT NOT NULL,
+    root_id            TEXT,
+    parent_id          TEXT,
+    detached           INTEGER NOT NULL DEFAULT 0,
+    action_name        TEXT NOT NULL,
+    version            TEXT NOT NULL,
+    data               TEXT NOT NULL,
+    data_blob          BLOB,
+    data_hash          TEXT NOT NULL,
+    metadata           TEXT NOT NULL,
+    requester_identity TEXT NOT NULL,
+    result             TEXT,
+    result_blob        BLOB,
+    deadline           BIGINT NOT NULL,
+    status             TEXT NOT NULL,
+    created_at         BIGINT NOT NULL,
+    settled_at         BIGINT,
+    CHECK (result_blob IS NULL OR result IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_parent_id
+    ON durable_promises(parent_id);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_root_id
+    ON durable_promises(root_id);
+
+CREATE TABLE IF NOT EXISTS durable_tasks (
+    promise_id      TEXT PRIMARY KEY REFERENCES durable_promises(id) ON DELETE CASCADE,
+    task_id         TEXT NOT NULL UNIQUE,
+    task_name       TEXT NOT NULL UNIQUE,
+    action_name     TEXT NOT NULL,
+    version         TEXT NOT NULL,
+    fence           BIGINT NOT NULL DEFAULT 0,
+    locked_by       TEXT,
+    lock_expires_at BIGINT,
+    status          TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_durable_tasks_poll
+    ON durable_tasks(status, action_name, version);
