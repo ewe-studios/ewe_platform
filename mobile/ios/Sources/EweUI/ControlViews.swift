@@ -30,14 +30,31 @@ import SwiftUI
   let node: NodeRecord
   var expandWidth = false
   let action: () -> Void
+  @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
+
   var body: some View {
+    let labelColor: Color =
+      designStyle == .gpuiKit && colorScheme == .dark ? Color.black : Color.white
     Button(action: action) {
       Text(node.text ?? "")
+        .fontWeight(.semibold)
         .lineLimit(1)
         .fixedSize(horizontal: !expandWidth, vertical: false)
-        .frame(maxWidth: expandWidth ? .infinity : nil)
+        .padding(.horizontal, designStyle == .appleIOS ? 18 : 14)
+        .padding(.vertical, designStyle == .appleIOS ? 11 : 8)
+        .frame(maxWidth: expandWidth ? .infinity : nil, minHeight: designStyle == .appleIOS ? 44 : 34)
+        .foregroundStyle(labelColor)
+        .background {
+          if designStyle == .appleIOS {
+            Capsule().fill(Color.accentColor)
+          } else {
+            RoundedRectangle(cornerRadius: 6).fill(Color.primary)
+          }
+        }
+        .contentShape(Rectangle())
     }
-    .buttonStyle(.borderedProminent)
+    .buttonStyle(.plain)
   }
 }
 
@@ -45,12 +62,30 @@ import SwiftUI
   let node: NodeRecord
   var expandWidth = false
   let action: () -> Void
+  @Environment(\.eweDesignStyle) private var designStyle
+
   var body: some View {
     Button(role: .cancel, action: action) {
       Text(node.text ?? "")
+        .fontWeight(designStyle == .appleIOS ? .medium : .regular)
         .lineLimit(1)
         .fixedSize(horizontal: !expandWidth, vertical: false)
-        .frame(maxWidth: expandWidth ? .infinity : nil)
+        .padding(.horizontal, designStyle == .appleIOS ? 18 : 14)
+        .padding(.vertical, designStyle == .appleIOS ? 11 : 8)
+        .frame(maxWidth: expandWidth ? .infinity : nil, minHeight: designStyle == .appleIOS ? 44 : 34)
+        .foregroundStyle(.primary)
+        .background {
+          if designStyle == .appleIOS {
+            #if os(iOS)
+              Capsule().fill(Color(uiColor: .tertiarySystemFill))
+            #else
+              Capsule().fill(Color.secondary.opacity(0.16))
+            #endif
+          } else {
+            RoundedRectangle(cornerRadius: 6)
+              .stroke(Color.secondary.opacity(0.35), lineWidth: 1)
+          }
+        }
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -61,13 +96,33 @@ import SwiftUI
   let node: NodeRecord
   var expandWidth = false
   let action: () -> Void
+  @Environment(\.eweDesignStyle) private var designStyle
+
   var body: some View {
     Button(role: .destructive, action: action) {
       Text(node.text ?? "")
+        .fontWeight(.semibold)
         .lineLimit(1)
         .fixedSize(horizontal: !expandWidth, vertical: false)
-        .frame(maxWidth: expandWidth ? .infinity : nil)
+        .padding(.horizontal, designStyle == .appleIOS ? 18 : 14)
+        .padding(.vertical, designStyle == .appleIOS ? 11 : 8)
+        .frame(maxWidth: expandWidth ? .infinity : nil, minHeight: designStyle == .appleIOS ? 44 : 34)
+        .foregroundStyle(Color.white)
+        .background {
+          #if os(iOS)
+            let red = Color(uiColor: .systemRed)
+          #else
+            let red = Color.red
+          #endif
+          if designStyle == .appleIOS {
+            Capsule().fill(red)
+          } else {
+            RoundedRectangle(cornerRadius: 6).fill(red)
+          }
+        }
+        .contentShape(Rectangle())
     }
+    .buttonStyle(.plain)
   }
 }
 
@@ -344,11 +399,20 @@ struct SliderSpec: Equatable, Sendable {
   let onChange: (String) -> Void
   @State private var current: Double = 0
   @State private var initialized = false
+  @Environment(\.eweDesignStyle) private var designStyle
 
   private var spec: SliderSpec { SliderSpec(node: node) }
 
   private var propValue: Double {
     spec.clamp(SliderSpec.parseDouble(node.props[.value]) ?? spec.min)
+  }
+
+  private var isVertical: Bool {
+    node.props[.axis] == .axis("Vertical")
+  }
+
+  private var isDisabled: Bool {
+    node.props[.enabled] == .bool(false)
   }
 
   var body: some View {
@@ -359,7 +423,7 @@ struct SliderSpec: Equatable, Sendable {
         channel: channel,
         spec: activeSpec,
         value: initialized ? current : propValue,
-        disabled: node.props[.enabled] == .bool(false),
+        disabled: isDisabled,
         label: label
       ) { next in
         current = next
@@ -373,6 +437,113 @@ struct SliderSpec: Equatable, Sendable {
       .onChange(of: node.props[.value]) { _, _ in
         current = propValue
       }
+      .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+    } else if isVertical {
+      let fraction = activeSpec.fraction(for: initialized ? current : propValue)
+      let thumbDiameter: CGFloat = designStyle == .appleIOS ? 24 : 16
+      let trackThickness: CGFloat = designStyle == .appleIOS ? 6 : 4
+      GeometryReader { proxy in
+        let usableHeight = max(1, proxy.size.height - thumbDiameter)
+        let activeHeight = CGFloat(fraction) * usableHeight
+        let thumbY = usableHeight - activeHeight
+
+        ZStack(alignment: .bottom) {
+          Capsule()
+            .fill(Color.secondary.opacity(0.24))
+            .frame(width: trackThickness)
+            .padding(.vertical, thumbDiameter / 2)
+
+          Capsule()
+            .fill(designStyle == .appleIOS ? Color.accentColor : Color.primary)
+            .frame(width: trackThickness, height: activeHeight)
+            .padding(.bottom, thumbDiameter / 2)
+
+          Circle()
+            .fill(Color.white)
+            .overlay(
+              Circle().stroke(
+                designStyle == .appleIOS ? Color.black.opacity(0.08) : Color.primary,
+                lineWidth: designStyle == .appleIOS ? 0.5 : 1.5))
+            .shadow(
+              color: designStyle == .appleIOS ? Color.black.opacity(0.18) : .clear,
+              radius: 3, x: 0, y: 1.5)
+            .frame(width: thumbDiameter, height: thumbDiameter)
+            .offset(y: -(activeHeight))
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .offset(y: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { gesture in
+              guard !isDisabled else { return }
+              let t = 1.0 - Double((gesture.location.y - thumbDiameter / 2) / usableHeight)
+              let next = activeSpec.value(for: t)
+              current = next
+              initialized = true
+              onChange(activeSpec.format(next))
+            }
+        )
+        .onAppear {
+          _ = thumbY
+          current = propValue
+          initialized = true
+        }
+      }
+      .frame(width: 32, height: 140)
+      .onChange(of: node.props[.value]) { _, _ in
+        current = propValue
+      }
+      .accessibilityLabel(label)
+      .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+    } else if designStyle == .gpuiKit {
+      let fraction = activeSpec.fraction(for: initialized ? current : propValue)
+      GeometryReader { proxy in
+        let thumbSize: CGFloat = 16
+        let usableWidth = max(1, proxy.size.width - thumbSize)
+        let thumbX = CGFloat(fraction) * usableWidth
+
+        ZStack(alignment: .leading) {
+          Capsule()
+            .fill(Color.secondary.opacity(0.25))
+            .frame(height: 4)
+            .padding(.horizontal, thumbSize / 2)
+
+          Capsule()
+            .fill(Color.primary)
+            .frame(width: max(0, thumbX), height: 4)
+            .padding(.leading, thumbSize / 2)
+
+          Circle()
+            .fill(Color.white)
+            .overlay(Circle().stroke(Color.primary, lineWidth: 1.5))
+            .frame(width: thumbSize, height: thumbSize)
+            .offset(x: thumbX)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { gesture in
+              guard !isDisabled else { return }
+              let t = Double((gesture.location.x - thumbSize / 2) / usableWidth)
+              let next = activeSpec.value(for: t)
+              current = next
+              initialized = true
+              onChange(activeSpec.format(next))
+            }
+        )
+      }
+      .frame(minHeight: 28)
+      .onAppear {
+        current = propValue
+        initialized = true
+      }
+      .onChange(of: node.props[.value]) { _, _ in
+        current = propValue
+      }
+      .accessibilityLabel(label)
       .accessibilityValue(activeSpec.format(initialized ? current : propValue))
     } else {
       Group {
@@ -581,6 +752,7 @@ private enum ColorChannelKind {
   @State private var lowerValue: Double = 0
   @State private var upperValue: Double = 100
   @State private var initialized = false
+  @Environment(\.eweDesignStyle) private var designStyle
 
   private var spec: SliderSpec { SliderSpec(node: node, fallback: endpoints.first) }
 
@@ -600,28 +772,36 @@ private enum ColorChannelKind {
     let lowFraction = activeSpec.fraction(for: low)
     let highFraction = activeSpec.fraction(for: high)
     let disabled = node.props[.enabled] == .bool(false)
+    let isIOS = designStyle == .appleIOS
+    let thumbDiameter: CGFloat = isIOS ? 26 : 16
+    let trackHeight: CGFloat = isIOS ? 6 : 4
+    let fillColor: Color = isIOS ? Color.accentColor : Color.primary
 
     GeometryReader { proxy in
-      let thumbDiameter: CGFloat = 24
       let trackWidth = max(1, proxy.size.width - thumbDiameter)
       let lowX = CGFloat(lowFraction) * trackWidth
       let highX = CGFloat(highFraction) * trackWidth
 
       ZStack(alignment: .leading) {
         Capsule()
-          .fill(Color.secondary.opacity(0.28))
-          .frame(height: 6)
+          .fill(Color.secondary.opacity(0.24))
+          .frame(height: trackHeight)
           .padding(.horizontal, thumbDiameter / 2)
 
         Capsule()
-          .fill(Color.accentColor)
-          .frame(width: max(0, highX - lowX), height: 6)
+          .fill(fillColor)
+          .frame(width: max(0, highX - lowX), height: trackHeight)
           .offset(x: lowX + thumbDiameter / 2)
 
         Circle()
           .fill(Color.white)
-          .overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
-          .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+          .overlay(
+            Circle().stroke(
+              isIOS ? Color.black.opacity(0.08) : Color.primary,
+              lineWidth: isIOS ? 0.5 : 1.5))
+          .shadow(
+            color: isIOS ? Color.black.opacity(0.18) : .clear,
+            radius: 3, x: 0, y: 1.5)
           .frame(width: thumbDiameter, height: thumbDiameter)
           .offset(x: lowX)
           .gesture(
@@ -643,8 +823,13 @@ private enum ColorChannelKind {
 
         Circle()
           .fill(Color.white)
-          .overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
-          .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+          .overlay(
+            Circle().stroke(
+              isIOS ? Color.black.opacity(0.08) : Color.primary,
+              lineWidth: isIOS ? 0.5 : 1.5))
+          .shadow(
+            color: isIOS ? Color.black.opacity(0.18) : .clear,
+            radius: 3, x: 0, y: 1.5)
           .frame(width: thumbDiameter, height: thumbDiameter)
           .offset(x: highX)
           .gesture(

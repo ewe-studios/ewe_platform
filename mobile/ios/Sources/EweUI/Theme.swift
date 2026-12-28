@@ -863,7 +863,16 @@ struct EweNodeStyle: ViewModifier {
     EweTheme.applyJoinedEdgeTokens(&style, classTokens: classTokens)
     #endif
     if compact {
-      if node.kind == .button || node.kind == .cancelButton {
+      if node.kind == .submitButton || node.kind == .cancelButton || node.kind == .destructiveButton {
+        style.background = nil
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.borderRadius = ThemeCornerRadii()
+        style.padding = ThemeEdgeInsets()
+        style.hasPadding = false
+        style.minWidth = nil
+        style.minHeight = nil
+      } else if node.kind == .button {
         if style.buttonSymbol == "×" || classTokens.contains("kit-dismiss")
           || classTokens.contains("kit-confirm-cross")
           || classTokens.contains("kit-dialog-close")
@@ -1021,7 +1030,18 @@ struct EweNodeStyle: ViewModifier {
     let hasClass: (String) -> Bool = { needle in
       classTokens.contains(where: { $0 == needle || $0.contains(needle) })
     }
-    if node.kind == .button || node.kind == .cancelButton {
+    if node.kind == .submitButton || node.kind == .cancelButton || node.kind == .destructiveButton {
+      style.background = nil
+      style.borderColor = nil
+      style.borderWidth = 0
+      style.borderRadius = ThemeCornerRadii()
+      style.padding = ThemeEdgeInsets()
+      style.hasPadding = false
+      style.minWidth = nil
+      style.minHeight = nil
+      return
+    }
+    if node.kind == .button {
       if hasExact("explorer-card") || hasExact("explorer-card-details") {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.color = Color(uiColor: .label)
@@ -1084,6 +1104,8 @@ struct EweNodeStyle: ViewModifier {
         && !isMenuItem && !isAccordionHeader && !preservePalette
         && (style.background != nil || style.borderColor != nil || hasClass("menu-trigger")
           || hasClass("accordion-tool") || hasClass("outline") || hasClass("secondary"))
+      let isJoined = classTokens.contains(where: { $0.hasPrefix("joined-") })
+      let buttonRadius: CGFloat = isJoined ? 10 : 999
       if isPrimary {
         style.background = Color.accentColor
         style.color = Color.white
@@ -1091,7 +1113,8 @@ struct EweNodeStyle: ViewModifier {
         style.borderWidth = 0
         style.minHeight = max(style.minHeight ?? 0, 38)
         style.borderRadius = ThemeCornerRadii(
-          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+          topLeading: buttonRadius, topTrailing: buttonRadius,
+          bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
       } else if isDanger {
         style.background = Color(uiColor: .systemRed)
         style.color = Color.white
@@ -1099,7 +1122,8 @@ struct EweNodeStyle: ViewModifier {
         style.borderWidth = 0
         style.minHeight = max(style.minHeight ?? 0, 38)
         style.borderRadius = ThemeCornerRadii(
-          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+          topLeading: buttonRadius, topTrailing: buttonRadius,
+          bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
       } else if isDangerOutline {
         style.background = Color(uiColor: .systemRed).opacity(dark ? 0.22 : 0.12)
         style.color = Color(uiColor: .systemRed)
@@ -1107,15 +1131,17 @@ struct EweNodeStyle: ViewModifier {
         style.borderWidth = 0.5
         style.minHeight = max(style.minHeight ?? 0, 38)
         style.borderRadius = ThemeCornerRadii(
-          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+          topLeading: buttonRadius, topTrailing: buttonRadius,
+          bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
       } else if isSecondary {
         style.background = Color(uiColor: .tertiarySystemFill)
-        style.color = Color(uiColor: .label)
-        style.borderColor = Color(uiColor: .separator).opacity(0.5)
-        style.borderWidth = 0.5
+        style.color = hasClass("outline") || hasClass("secondary") ? Color.accentColor : Color(uiColor: .label)
+        style.borderColor = isJoined ? Color(uiColor: .separator).opacity(0.45) : nil
+        style.borderWidth = isJoined ? 0.5 : 0
         style.minHeight = max(style.minHeight ?? 0, 36)
         style.borderRadius = ThemeCornerRadii(
-          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+          topLeading: buttonRadius, topTrailing: buttonRadius,
+          bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
       } else if isMenuItem {
         if hasClass("selected") {
           style.background = Color.accentColor.opacity(dark ? 0.24 : 0.14)
@@ -1286,6 +1312,8 @@ struct EweNodeStyle: ViewModifier {
       styled = AnyView(styled.frame(width: 1, height: 1).opacity(0))
     } else if let opacity = style.opacity {
       styled = AnyView(styled.opacity(opacity))
+    } else if node.props[.enabled] == .bool(false) {
+      styled = AnyView(styled.opacity(0.45))
     }
 
     styled = AnyView(styled.padding(style.margin.swiftUI))

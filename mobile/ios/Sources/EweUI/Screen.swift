@@ -1040,12 +1040,22 @@ import SwiftUI
           : AnyView(focusedField.textFieldStyle(.roundedBorder))
       case .toggle:
         let hideLabel = classes.split(whereSeparator: { $0.isWhitespace }).contains("switch-bare")
-        let toggle = Toggle(
-          n.text ?? n.props[.a11yLabel]?.description ?? "",
-          isOn: Binding(
-            get: { n.props[.checked] == .bool(true) },
-            set: { screen.bridge.send(.change, node: n.id, checked: $0) }))
-        content = hideLabel ? AnyView(toggle.labelsHidden()) : AnyView(toggle)
+        let labelText = n.text ?? n.props[.a11yLabel]?.description ?? ""
+        let isOnBinding = Binding(
+          get: { n.props[.checked] == .bool(true) },
+          set: { screen.bridge.send(.change, node: n.id, checked: $0) })
+        if designStyle == .gpuiKit {
+          content = AnyView(
+            EweGpuiSwitch(label: hideLabel ? nil : labelText, isOn: isOnBinding))
+        } else {
+          let toggle = Toggle(labelText, isOn: isOnBinding)
+          #if os(iOS)
+            let tinted = toggle.tint(Color(uiColor: .systemGreen))
+          #else
+            let tinted = toggle.tint(Color.green)
+          #endif
+          content = hideLabel ? AnyView(tinted.labelsHidden()) : AnyView(tinted)
+        }
       case .checkbox:
         content = AnyView(
           EweCheckbox(node: n) { checked in
@@ -1594,21 +1604,74 @@ import SwiftUI
   }
 }
 
+private struct EweGpuiSwitch: View {
+  let label: String?
+  @Binding var isOn: Bool
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    let thumbColor: Color = isOn && colorScheme == .dark ? Color.black : Color.white
+    Button {
+      withAnimation(.easeInOut(duration: 0.15)) { isOn.toggle() }
+    } label: {
+      HStack(spacing: 8) {
+        ZStack(alignment: isOn ? .trailing : .leading) {
+          Capsule()
+            .fill(isOn ? Color.primary : Color.secondary.opacity(0.3))
+            .frame(width: 36, height: 20)
+          Circle()
+            .fill(thumbColor)
+            .frame(width: 16, height: 16)
+            .padding(2)
+        }
+        if let label, !label.isEmpty {
+          Text(label)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityRepresentation { Toggle(label ?? "", isOn: $isOn).toggleStyle(.switch) }
+  }
+}
+
 private struct EweCheckboxStyle: ToggleStyle {
   var indicatorSize: CGFloat = 16
+  @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
 
   func makeBody(configuration: Configuration) -> some View {
     let symbol =
       configuration.isMixed
       ? "minus.square.fill" : (configuration.isOn ? "checkmark.square.fill" : "square")
     let isActive = configuration.isOn || configuration.isMixed
+    let glyphColor: Color = colorScheme == .dark ? Color.black : Color.white
     Button {
       configuration.isOn = configuration.isMixed || !configuration.isOn
     } label: {
-      HStack(spacing: 8) {
-        Image(systemName: symbol)
-          .font(.system(size: indicatorSize))
-          .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+      HStack(alignment: .top, spacing: 8) {
+        if designStyle == .gpuiKit {
+          ZStack {
+            RoundedRectangle(cornerRadius: 4)
+              .fill(isActive ? Color.primary : Color.clear)
+              .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                  .stroke(isActive ? Color.primary : Color.secondary.opacity(0.6), lineWidth: 1.5))
+              .frame(width: indicatorSize, height: indicatorSize)
+            if isActive {
+              Image(systemName: configuration.isMixed ? "minus" : "checkmark")
+                .font(.system(size: max(9, indicatorSize * 0.62), weight: .bold))
+                .foregroundStyle(glyphColor)
+            }
+          }
+          .padding(.top, 2)
+        } else {
+          Image(systemName: symbol)
+            .font(.system(size: indicatorSize))
+            .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+            .padding(.top, 2)
+        }
         configuration.label
           .fixedSize(horizontal: false, vertical: true)
       }

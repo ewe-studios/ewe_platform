@@ -642,8 +642,7 @@ extension View {
     let modalStyle = screen.theme.resolve(
       modalClasses, dark: colorScheme == .dark, compact: horizontalSizeClass == .compact)
     let hasCustomSurface =
-      modalStyle.background != nil
-      || modalClasses.split(whereSeparator: { $0.isWhitespace }).contains("kit-dialog-custom-style")
+      modalClasses.split(whereSeparator: { $0.isWhitespace }).contains("kit-dialog-custom-style")
     let customPadding: EdgeInsets = {
       if case .length(let pts, "pt") = node.props[.padding] {
         let inset = CGFloat(pts)
@@ -690,23 +689,23 @@ extension View {
         .padding(.vertical, 24)
         card
       } else if designStyle == .appleIOS {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         ViewThatFits(in: .vertical) {
-          panel.padding(20).fixedSize(horizontal: false, vertical: true)
-          ScrollView { panel.padding(20) }
+          panel.padding(22).fixedSize(horizontal: false, vertical: true)
+          ScrollView { panel.padding(22) }
         }
         #if os(iOS)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
-        .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.45), lineWidth: 0.5))
+        .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.96), in: shape)
+        .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.5))
         #else
         .background(.regularMaterial, in: shape)
         #endif
-        .shadow(color: Color.black.opacity(0.22), radius: 20, x: 0, y: 10)
-        .frame(maxWidth: customWidth ?? .infinity)
+        .shadow(color: Color.black.opacity(0.22), radius: 24, x: 0, y: 12)
+        .frame(maxWidth: customWidth ?? 340)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
       } else {
-        let shape = RoundedRectangle(cornerRadius: 12)
+        let shape = RoundedRectangle(cornerRadius: 8)
         ViewThatFits(in: .vertical) {
           panel.padding(16).fixedSize(horizontal: false, vertical: true)
           ScrollView { panel.padding(16) }

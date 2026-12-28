@@ -320,4 +320,22 @@ final class ThemeTests: XCTestCase {
     XCTAssertEqual(prefixStyle.height, .points(20))
     XCTAssertEqual(prefixStyle.minHeight, 20)
   }
+
+  #if os(iOS)
+  @MainActor func testAppleIOSButtonsUseCapsuleAndJoinedButtonsKeepRoundedEdges() throws {
+    let theme = EweTheme()
+    let primary = NodeRecord(20, .button)
+    primary.props[.utilityClasses] = .text("button-primary")
+    let (primaryStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: primary, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(primaryStyle.borderRadius.uniform, 999)
+
+    let joinedLeft = NodeRecord(21, .button)
+    joinedLeft.props[.utilityClasses] = .text("button-primary joined-left")
+    let (joinedStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: joinedLeft, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(joinedStyle.borderRadius.topLeading, 10)
+    XCTAssertEqual(joinedStyle.borderRadius.topTrailing, 0)
+  }
+  #endif
 }
