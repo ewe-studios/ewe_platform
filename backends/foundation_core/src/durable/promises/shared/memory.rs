@@ -4,10 +4,10 @@ use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{NameLimits, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    Promise, PromiseConfig, PromiseDocument, PromiseId, PromiseStatus, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
-    TaskStatus, UpdateDocumentRequest,
+    validate_and_normalize_document, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseConfig, PromiseDocument, PromiseId,
+    PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -81,6 +81,7 @@ struct CreateSpec {
     data: Vec<u8>,
     metadata: BTreeMap<String, String>,
     deadline: Option<u64>,
+    document: PromiseDocument,
     is_task: bool,
 }
 
@@ -252,8 +253,10 @@ impl MemoryPromiseStore {
             return Ok(CreateOutcome::Existing(existing));
         }
 
-        // Step 5: enforce remaining limits, verify parent task lock, check deadline, and persist.
+        // Step 5: enforce remaining limits, validate document, verify parent task lock, check deadline, and persist.
         self.validate_create_limits(&spec)?;
+        let (document, _, _) =
+            validate_and_normalize_document(std::mem::take(&mut spec.document), &self.config)?;
 
         if let Some(parent_id) = spec.parent {
             let mut wakers = Vec::new();
@@ -295,7 +298,7 @@ impl MemoryPromiseStore {
             deadline,
             status,
             task,
-            document: PromiseDocument::None,
+            document,
             document_version: 0,
         };
 
@@ -859,6 +862,110 @@ impl MemoryPromiseStore {
         wake_all(wakers);
         result
     }
+
+    fn update_document_inner(
+        &self,
+        req: SignedRequest<UpdateDocumentRequest>,
+    ) -> Result<Promise, PromiseStoreError> {
+        // Step 1: verify actor signature before any state access.
+        req.verify(self.verifier.as_ref())?;
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.promise_id;
+
+        // Step 2: load promise by identifier.
+        let (promise_status, deadline, requester_identity, doc_version, task_snapshot) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            // Step 3: return AlreadySettled before checking deadline.
+            if promise.status.is_terminal() {
+                return Err(PromiseStoreError::AlreadySettled(Box::new(promise.clone())));
+            }
+            let task_snap = promise
+                .task
+                .as_ref()
+                .map(|task| (task.fence, task.locked_by.clone(), task.lock_expires_at));
+            (
+                promise.status,
+                promise.deadline,
+                promise.requester_identity.clone(),
+                promise.document_version,
+                task_snap,
+            )
+        };
+        let _ = promise_status;
+
+        // Step 4: verify actor authority and expected_fence presence before lazy expiry.
+        let expected_task_fence = match task_snapshot.as_ref() {
+            None => {
+                if req.actor != requester_identity {
+                    return Err(PromiseStoreError::NotOwner);
+                }
+                if req.payload.expected_fence.is_some() {
+                    return Err(PromiseStoreError::FenceMismatch);
+                }
+                None
+            }
+            Some((_, locked_by, _)) => {
+                if locked_by.as_ref() != Some(&req.actor) {
+                    return Err(PromiseStoreError::NotOwner);
+                }
+                let Some(expected_fence) = req.payload.expected_fence else {
+                    return Err(PromiseStoreError::FenceMismatch);
+                };
+                Some(expected_fence)
+            }
+        };
+
+        // Step 5: check deadline and expire if overdue.
+        if now >= deadline {
+            let mut wakers = Vec::new();
+            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            drop(state);
+            wake_all(wakers);
+            return Err(PromiseStoreError::DeadlineExpired);
+        }
+
+        // Step 6: for task-backed promises, check lease expiry and fence equality.
+        if let Some((current_fence, _, lock_expires_at)) = task_snapshot {
+            if lock_expires_at.is_some_and(|exp| now >= exp) {
+                expire_lease_inner(&mut state, id);
+                return Err(PromiseStoreError::LeaseExpired);
+            }
+            if expected_task_fence != Some(current_fence) {
+                return Err(PromiseStoreError::FenceMismatch);
+            }
+        }
+
+        // Step 7: check optimistic document_version.
+        if doc_version != req.payload.expected_document_version {
+            return Err(PromiseStoreError::DocumentVersionConflict {
+                expected: req.payload.expected_document_version,
+                actual: doc_version,
+            });
+        }
+
+        // Step 8: validate and normalize the incoming document.
+        let (normalized_doc, _, _) =
+            validate_and_normalize_document(req.payload.document, &self.config)?;
+
+        // Step 9: persist the document and increment document_version without changing task fields.
+        let promise = state
+            .promises_by_id
+            .get_mut(&id)
+            .ok_or(PromiseStoreError::NotFound)?;
+        promise.document = normalized_doc;
+        promise.document_version = promise.document_version.saturating_add(1);
+        debug!(
+            promise_id = %id,
+            document_version = promise.document_version,
+            "updated promise document"
+        );
+        Ok(promise.clone())
+    }
 }
 
 fn lookup_idempotent(
@@ -1240,6 +1347,7 @@ impl PromiseStore for MemoryPromiseStore {
                 data: req.payload.data,
                 metadata: req.payload.metadata,
                 deadline: req.payload.deadline,
+                document: req.payload.document,
                 is_task: false,
             })
         })
@@ -1263,6 +1371,7 @@ impl PromiseStore for MemoryPromiseStore {
                 data: req.payload.data,
                 metadata: req.payload.metadata,
                 deadline: req.payload.deadline,
+                document: req.payload.document,
                 is_task: true,
             })
         })
@@ -1329,8 +1438,8 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn update_document(
         &self,
-        _req: SignedRequest<UpdateDocumentRequest>,
+        req: SignedRequest<UpdateDocumentRequest>,
     ) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move { todo!("implemented in Step 2") })
+        Box::pin(async move { self.update_document_inner(req) })
     }
 }

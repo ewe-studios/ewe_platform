@@ -7,7 +7,7 @@ use core::future::Future;
 use core::pin::Pin;
 use core::time::Duration;
 use foundation_compact::crypto::{
-    ActorPublicKey, ActorSigner, RequestSignature, SignatureVerifier, SigningError,
+    ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
 };
 use foundation_compact::uuid::UuidV8;
 use serde::{Deserialize, Serialize};
@@ -212,6 +212,224 @@ pub enum PromiseDocument {
         /// Metadata describing `blob`.
         metadata: DocumentMetadata,
     },
+}
+
+#[derive(Serialize, Deserialize)]
+struct CanonicalDocumentMetadata {
+    content_type: String,
+    byte_length: u64,
+    content_hash: Option<String>,
+    storage_uri: Option<String>,
+    attributes: BTreeMap<String, String>,
+}
+
+fn validate_nonempty_no_control(value: &str, field: &str) -> Result<(), PromiseStoreError> {
+    if value.trim().is_empty() {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: format!("{field} must not be empty"),
+        });
+    }
+    if value.chars().any(char::is_control) {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: format!("{field} must not contain control characters"),
+        });
+    }
+    Ok(())
+}
+
+fn encode_hex32(bytes: &[u8; 32]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(64);
+    for &byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
+}
+
+fn decode_hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn decode_hex32(hex: &str) -> Result<[u8; 32], PromiseStoreError> {
+    let raw = hex.as_bytes();
+    if raw.len() != 64 {
+        return Err(PromiseStoreError::Storage(format!(
+            "expected 64-character hex content_hash, got {} bytes",
+            raw.len()
+        )));
+    }
+    let mut out = [0u8; 32];
+    for (idx, &[hi_byte, lo_byte]) in raw.as_chunks::<2>().0.iter().enumerate() {
+        let hi = decode_hex_nibble(hi_byte).ok_or_else(|| {
+            PromiseStoreError::Storage(String::from("invalid hex digit in content_hash"))
+        })?;
+        let lo = decode_hex_nibble(lo_byte).ok_or_else(|| {
+            PromiseStoreError::Storage(String::from("invalid hex digit in content_hash"))
+        })?;
+        out[idx] = (hi << 4) | lo;
+    }
+    Ok(out)
+}
+
+fn serialize_canonical_metadata(meta: &DocumentMetadata) -> Result<String, PromiseStoreError> {
+    let canonical = CanonicalDocumentMetadata {
+        content_type: meta.content_type.clone(),
+        byte_length: meta.byte_length,
+        content_hash: meta.content_hash.as_ref().map(encode_hex32),
+        storage_uri: meta.storage_uri.clone(),
+        attributes: meta.attributes.clone(),
+    };
+    serde_json::to_string(&canonical).map_err(|err| {
+        PromiseStoreError::Storage(format!("document metadata serialization failed: {err}"))
+    })
+}
+
+/// Normalized document tuple: `(document, optional inline blob, optional canonical JSON metadata)`.
+pub type NormalizedDocument = (PromiseDocument, Option<Vec<u8>>, Option<String>);
+
+/// Validates and normalizes a [`PromiseDocument`] against [`PromiseConfig`] limits.
+///
+/// Returns the normalized document, optional inline blob bytes, and optional
+/// canonical compact JavaScript Object Notation (JSON) metadata string.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidDocument`] when format, hash, or size checks fail.
+pub fn validate_and_normalize_document(
+    doc: PromiseDocument,
+    config: &PromiseConfig,
+) -> Result<NormalizedDocument, PromiseStoreError> {
+    match doc {
+        PromiseDocument::None => Ok((PromiseDocument::None, None, None)),
+        PromiseDocument::External(meta) => {
+            validate_nonempty_no_control(&meta.content_type, "content_type")?;
+            let Some(uri) = meta.storage_uri.as_deref() else {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: String::from("external document requires storage_uri"),
+                });
+            };
+            validate_nonempty_no_control(uri, "storage_uri")?;
+
+            let json = serialize_canonical_metadata(&meta)?;
+            if json.len() > config.max_document_metadata_bytes {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: format!(
+                        "document metadata exceeds maximum of {} bytes",
+                        config.max_document_metadata_bytes
+                    ),
+                });
+            }
+            Ok((PromiseDocument::External(meta), None, Some(json)))
+        }
+        PromiseDocument::Inline {
+            blob,
+            metadata: mut meta,
+        } => {
+            validate_nonempty_no_control(&meta.content_type, "content_type")?;
+            if meta.storage_uri.is_some() {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: String::from("inline document must not set storage_uri"),
+                });
+            }
+            if blob.len() > config.max_document_blob_bytes {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: format!(
+                        "inline document blob exceeds maximum of {} bytes",
+                        config.max_document_blob_bytes
+                    ),
+                });
+            }
+            let expected_len = u64::try_from(blob.len()).unwrap_or(u64::MAX);
+            if meta.byte_length != expected_len {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: format!(
+                        "inline document byte_length {} does not match blob length {}",
+                        meta.byte_length,
+                        blob.len()
+                    ),
+                });
+            }
+            let digest = Blake3Hasher::hash_bytes(&blob);
+            match meta.content_hash {
+                None => meta.content_hash = Some(digest),
+                Some(given) if given == digest => {}
+                Some(_) => {
+                    return Err(PromiseStoreError::InvalidDocument {
+                        reason: String::from("inline document content_hash does not match blob"),
+                    });
+                }
+            }
+
+            let json = serialize_canonical_metadata(&meta)?;
+            if json.len() > config.max_document_metadata_bytes {
+                return Err(PromiseStoreError::InvalidDocument {
+                    reason: format!(
+                        "document metadata exceeds maximum of {} bytes",
+                        config.max_document_metadata_bytes
+                    ),
+                });
+            }
+            let stored_blob = blob.clone();
+            Ok((
+                PromiseDocument::Inline {
+                    blob,
+                    metadata: meta,
+                },
+                Some(stored_blob),
+                Some(json),
+            ))
+        }
+    }
+}
+
+/// Decodes a stored [`PromiseDocument`] from optional blob and canonical JSON metadata.
+///
+/// Does not enforce [`PromiseConfig`] size limits so existing records remain readable.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when a blob exists without metadata or JSON is invalid.
+pub fn decode_stored_document(
+    blob: Option<Vec<u8>>,
+    metadata_json: Option<String>,
+) -> Result<PromiseDocument, PromiseStoreError> {
+    match (blob, metadata_json) {
+        (None, None) => Ok(PromiseDocument::None),
+        (Some(_), None) => Err(PromiseStoreError::Storage(String::from(
+            "document_blob present without document_metadata",
+        ))),
+        (blob_opt, Some(json)) => {
+            let canonical: CanonicalDocumentMetadata =
+                serde_json::from_str(&json).map_err(|err| {
+                    PromiseStoreError::Storage(format!("invalid document_metadata JSON: {err}"))
+                })?;
+            let content_hash = canonical
+                .content_hash
+                .as_deref()
+                .map(decode_hex32)
+                .transpose()?;
+            let metadata = DocumentMetadata {
+                content_type: canonical.content_type,
+                byte_length: canonical.byte_length,
+                content_hash,
+                storage_uri: canonical.storage_uri,
+                attributes: canonical.attributes,
+            };
+            match blob_opt {
+                Some(bytes) => Ok(PromiseDocument::Inline {
+                    blob: bytes,
+                    metadata,
+                }),
+                None => Ok(PromiseDocument::External(metadata)),
+            }
+        }
+    }
 }
 
 /// Durable aggregate root representing an asynchronous operation.

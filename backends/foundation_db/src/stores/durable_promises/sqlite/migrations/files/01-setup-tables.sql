@@ -15,7 +15,11 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     deadline           BIGINT NOT NULL,
     status             TEXT NOT NULL,
     created_at         BIGINT NOT NULL,
-    settled_at         BIGINT
+    settled_at         BIGINT,
+    document_blob      BLOB,
+    document_metadata  TEXT,
+    document_version   BIGINT NOT NULL DEFAULT 0,
+    CHECK (document_blob IS NULL OR document_metadata IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_parent_id

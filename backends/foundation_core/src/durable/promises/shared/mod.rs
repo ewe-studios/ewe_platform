@@ -14,8 +14,9 @@ pub use memory::MemoryPromiseStore;
 pub use naming::{CompactId, IntentKey, NameLimits, NameSegment, PromiseName, TaskName};
 pub use store::{PromiseFuture, PromiseStore};
 pub use types::{
-    CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, DocumentMetadata, LockTaskRequest, Promise, PromiseConfig, PromiseDocument,
+    decode_stored_document, validate_and_normalize_document, CancelPromiseRequest,
+    CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
+    DocumentMetadata, LockTaskRequest, NormalizedDocument, Promise, PromiseConfig, PromiseDocument,
     PromiseHandle, PromiseId, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
     UpdateDocumentRequest,
