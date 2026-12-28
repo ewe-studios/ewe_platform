@@ -1,5 +1,14 @@
 # Progress
 
+## Wave M1 Web, iOS, and Android Parity and Sync Dialog Close on 28 December 2026 (09:39 +01:00)
+
+Wave `M1` completes cross-platform parity across Web, iOS, and Android on branch `foundation-ui/web-mobile-component-parity`.
+
+- **Sync dialog close and Attachment horizontal scroll**: `alert_dialog_examples.rs` and `tests/acceptance/controls/alert_dialog/spec.rs` close the `"Sync in progress"` dialog cleanly (`86/86` pass). `attachment_gallery.rs` sets `axis="horizontal"` (`110/110` pass).
+- **Web Wave `M1` parity**: `web/theme_css.rs`, `web/shell.css`, `web/explorer.css`, `tests/web_visual.rs`, and `application/build.rs` complete Web Wave `M1` theme and visual parity.
+- **iOS Wave `M1` parity (`70/70`)**: `mobile/ios/Sources/EweUI/{ContainerViews,Screen,ServerScreen,Theme}.swift`, `ThemeTests.swift`, and `LanguageUITests.swift` pass `70/70` tests plus `testServerWaveM1ParityAudit`.
+- **Android Wave `M1` parity (`25/25` and `19/19`)**: `mobile/android/ui/src/main/kotlin/ewe/ui/compose/{ControlComponents,EweScreen,EweTheme}.kt`, `EweThemeTest.kt`, and `android/app/build.gradle.kts` pass `25/25` `:core` tests and `19/19` `:ui` tests.
+
 ## Cross-Platform Galleries, Mobile Theme Switchers, and Interaction Parity on 28 December 2026 (08:31 +01:00)
 
 This verified batch unlocks unified cross-platform galleries, adds native and `GPUIKit` theme switchers on mobile, and fixes systemic interactions across iOS, Android, and Web.

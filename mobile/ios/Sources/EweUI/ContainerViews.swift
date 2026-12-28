@@ -1,5 +1,164 @@
 import SwiftUI
 
+private struct InsideHorizontalScrollKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+private struct ServerBaseURLKey: EnvironmentKey {
+  static let defaultValue: URL? = nil
+}
+
+private struct InsideCarouselSlideKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+extension EnvironmentValues {
+  var eweInsideHorizontalScroll: Bool {
+    get { self[InsideHorizontalScrollKey.self] }
+    set { self[InsideHorizontalScrollKey.self] = newValue }
+  }
+
+  var eweServerBaseURL: URL? {
+    get { self[ServerBaseURLKey.self] }
+    set { self[ServerBaseURLKey.self] = newValue }
+  }
+
+  var eweInsideCarouselSlide: Bool {
+    get { self[InsideCarouselSlideKey.self] }
+    set { self[InsideCarouselSlideKey.self] = newValue }
+  }
+}
+
+/// Cap a child's width to a percentage of its proposed parent width without stretching short content.
+struct EwePercentMaxWidthLayout: Layout {
+  let fraction: CGFloat
+  let alignment: HorizontalAlignment
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let subview = subviews.first else { return .zero }
+    if let width = proposal.width, width.isFinite {
+      let cap = max(0, width * fraction)
+      let measured = subview.sizeThatFits(ProposedViewSize(width: cap, height: proposal.height))
+      return CGSize(width: min(measured.width, cap), height: measured.height)
+    }
+    return subview.sizeThatFits(proposal)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    guard let subview = subviews.first else { return }
+    let size = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: bounds.height))
+    let x: CGFloat
+    switch alignment {
+    case .trailing: x = bounds.maxX - size.width
+    case .center: x = bounds.midX - size.width / 2
+    default: x = bounds.minX
+    }
+    subview.place(
+      at: CGPoint(x: x, y: bounds.minY),
+      proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+  }
+}
+
+/// Circular progress ring rendered with SwiftUI Circle().trim.
+@MainActor struct EweProgressRing: View {
+  let percent: Double
+  let strokeColor: Color
+  let diameter: CGFloat?
+
+  private var clampedFraction: CGFloat {
+    CGFloat(min(max(percent, 0), 100) / 100.0)
+  }
+
+  var body: some View {
+    let size = diameter ?? 20
+    let lineWidth: CGFloat = size <= 28 ? 2.5 : 4
+    ZStack {
+      Circle()
+        .stroke(Color.secondary.opacity(0.22), lineWidth: lineWidth)
+      Circle()
+        .trim(from: 0, to: clampedFraction)
+        .stroke(strokeColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+        .rotationEffect(.degrees(-90))
+    }
+    .padding(lineWidth / 2)
+    .frame(width: diameter, height: diameter)
+  }
+}
+
+/// Continuous rotation modifier for spinner-ring elements.
+@MainActor struct EweSpinnerRotation: ViewModifier {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var rotating = false
+
+  func body(content: Content) -> some View {
+    content
+      .rotationEffect(.degrees(rotating ? 360 : 0))
+      .onAppear {
+        guard !reduceMotion else { return }
+        withAnimation(.linear(duration: 1.0).repeatForever(autoreverses: false)) {
+          rotating = true
+        }
+      }
+  }
+}
+
+/// Clipped horizontal or vertical slide track for carousel-viewport stacks.
+@MainActor struct EweCarouselViewport<Slide: View>: View {
+  let nodes: [NodeRecord]
+  let isVertical: Bool
+  let position: Int
+  let visible: Int
+  let gap: CGFloat
+  let preferredWidth: CGFloat?
+  let preferredHeight: CGFloat?
+  @ViewBuilder let slide: (NodeRecord) -> Slide
+
+  var body: some View {
+    let safeVisible = max(1, visible)
+    let clampedPos = max(0, min(position, max(0, nodes.count - safeVisible)))
+    GeometryReader { proxy in
+      let viewportWidth = max(1, proxy.size.width)
+      let viewportHeight = max(1, proxy.size.height)
+      if isVertical {
+        let slideHeight = max(
+          1, (viewportHeight - gap * CGFloat(safeVisible - 1)) / CGFloat(safeVisible))
+        let step = slideHeight + gap
+        VStack(alignment: .center, spacing: gap) {
+          ForEach(nodes, id: \.renderIdentity) { node in
+            slide(node)
+              .environment(\.eweInsideCarouselSlide, true)
+              .frame(width: viewportWidth, height: slideHeight)
+              .clipped()
+          }
+        }
+        .frame(width: viewportWidth, alignment: .top)
+        .offset(y: -CGFloat(clampedPos) * step)
+        .animation(.easeInOut(duration: 0.25), value: clampedPos)
+      } else {
+        let slideWidth = max(
+          1, (viewportWidth - gap * CGFloat(safeVisible - 1)) / CGFloat(safeVisible))
+        let step = slideWidth + gap
+        HStack(alignment: .center, spacing: gap) {
+          ForEach(nodes, id: \.renderIdentity) { node in
+            slide(node)
+              .environment(\.eweInsideCarouselSlide, true)
+              .frame(width: slideWidth, height: viewportHeight)
+              .clipped()
+          }
+        }
+        .frame(height: viewportHeight, alignment: .leading)
+        .offset(x: -CGFloat(clampedPos) * step)
+        .animation(.easeInOut(duration: 0.25), value: clampedPos)
+      }
+    }
+    .frame(minWidth: 0, maxWidth: preferredWidth ?? .infinity)
+    .frame(height: preferredHeight ?? 180)
+    .clipped()
+  }
+}
+
 /// Horizontal wrapping layout for utility classes with flex-wrap: wrap.
 struct EweWrapLayout: Layout {
   var spacing: CGFloat = 8

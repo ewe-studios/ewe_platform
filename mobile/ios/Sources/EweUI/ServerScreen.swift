@@ -93,9 +93,11 @@
     public var body: some View {
       Group {
         if let connection {
-          EweScreen(store: connection.store, bridge: connection, theme: theme).safeAreaInset(edge: .bottom) {
-            if let issue { connectionIssue(issue) }
-          }
+          EweScreen(store: connection.store, bridge: connection, theme: theme)
+            .environment(\.eweServerBaseURL, base)
+            .safeAreaInset(edge: .bottom) {
+              if let issue { connectionIssue(issue) }
+            }
         } else {
           EweStartupView("Connecting", issue: issue, retryTitle: "Reconnect") {
             issue = nil

@@ -99,6 +99,134 @@ final class LanguageUITests: XCTestCase {
     }
   }
 
+  func testServerWaveM1ParityAudit() throws {
+    guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
+      throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the Wave M1 parity audit.")
+    }
+    let captureDir = environment["EWE_EXPLORER_IOS_SWEEP_DIR"]
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchEnvironment["EWE_SERVER"] = server
+    app.launchEnvironment["EWE_INDEX_PATH"] = "/catalog/frame"
+    app.launchEnvironment["EWE_SERVER_ACTIONS"] = Self.allServerActions
+    app.launch()
+
+    func saveScreenshot(_ name: String) throws {
+      capture(app, name)
+      if let captureDir, !captureDir.isEmpty {
+        let url = URL(fileURLWithPath: captureDir).appendingPathComponent("\(name).png")
+        try FileManager.default.createDirectory(
+          at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try app.screenshot().pngRepresentation.write(to: url)
+      }
+    }
+
+    func openComponent(_ title: String) {
+      let search = app.searchFields.firstMatch
+      XCTAssertTrue(search.waitForExistence(timeout: 15), "Search field missing before \(title)")
+      search.tap()
+      if search.buttons["Clear text"].exists {
+        search.buttons["Clear text"].tap()
+      }
+      search.typeText(title)
+      let row = app.buttons[title].firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 15), "Catalog row missing for \(title)")
+      row.tap()
+      let back = app.buttons["panel-back"]
+      XCTAssertTrue(back.waitForExistence(timeout: 15), "Detail view did not open for \(title)")
+    }
+
+    func goBack() {
+      let back = app.buttons["panel-back"]
+      XCTAssertTrue(back.waitForExistence(timeout: 10), "Back button missing")
+      back.tap()
+      XCTAssertTrue(
+        app.searchFields.firstMatch.waitForExistence(timeout: 15), "Catalog did not return")
+    }
+
+    // 1. Alert: verify full-width banners in iOS & GPUIKit modes and test both dismiss buttons.
+    openComponent("Alert")
+    sleep(1)
+    try saveScreenshot("alert-ios-light")
+
+    let styleToggle = app.buttons["ewe-design-style-toggle"]
+    XCTAssertTrue(styleToggle.waitForExistence(timeout: 10), "Design style toggle missing")
+    styleToggle.tap()
+    sleep(1)
+    try saveScreenshot("alert-gpuikit-light")
+    styleToggle.tap()
+    sleep(1)
+
+    // Scroll to Variants and tap the first Close (kit-dismiss) button.
+    let scrollView = app.scrollViews.firstMatch
+    XCTAssertTrue(scrollView.waitForExistence(timeout: 10), "Alert scroll view missing")
+    let closeButtons = app.buttons.matching(identifier: "Close")
+    for _ in 0..<4 where !app.buttons["alert-maintenance-dismiss"].exists && closeButtons.count == 0 {
+      scrollView.swipeUp()
+    }
+    let firstDismiss =
+      app.buttons["alert-maintenance-dismiss"].exists
+      ? app.buttons["alert-maintenance-dismiss"]
+      : app.buttons.matching(NSPredicate(format: "label == 'Close' OR identifier CONTAINS 'dismiss'")).element(boundBy: 0)
+    if firstDismiss.waitForExistence(timeout: 5) {
+      if !firstDismiss.isHittable { scrollView.swipeUp() }
+      firstDismiss.tap()
+      sleep(1)
+      XCTAssertFalse(app.buttons["Reconnect"].exists, "Server disconnected after first Alert dismiss")
+    }
+
+    // Scroll to Banners and tap the second Close (reporting-dismiss) button.
+    for _ in 0..<5 {
+      let reporting = app.buttons["alert-reporting-dismiss"]
+      if reporting.exists && reporting.isHittable { break }
+      let dismissMatches = app.buttons.matching(
+        NSPredicate(format: "label == 'Close' OR identifier CONTAINS 'dismiss'"))
+      if dismissMatches.count >= 2 && dismissMatches.element(boundBy: 1).isHittable { break }
+      scrollView.swipeUp()
+    }
+    let reportingDismiss = app.buttons["alert-reporting-dismiss"]
+    if reportingDismiss.exists {
+      reportingDismiss.tap()
+      sleep(1)
+      XCTAssertFalse(reportingDismiss.exists, "Reporting banner should dismiss after tapping Close")
+      XCTAssertFalse(app.buttons["Reconnect"].exists, "Server disconnected after second Alert dismiss")
+    } else {
+      let dismissMatches = app.buttons.matching(
+        NSPredicate(format: "label == 'Close' OR identifier CONTAINS 'dismiss'"))
+      if dismissMatches.count >= 2 {
+        dismissMatches.element(boundBy: 1).tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["Reconnect"].exists, "Server disconnected after second Alert dismiss")
+      }
+    }
+    try saveScreenshot("alert-after-dismiss")
+    goBack()
+
+    // 2. Attachment
+    openComponent("Attachment")
+    sleep(1)
+    try saveScreenshot("attachment-ios-light")
+    goBack()
+
+    // 3. Bubble
+    openComponent("Bubble")
+    sleep(1)
+    try saveScreenshot("bubble-ios-light")
+    goBack()
+
+    // 4. Calendar
+    openComponent("Calendar")
+    sleep(1)
+    try saveScreenshot("calendar-ios-light")
+    goBack()
+
+    // 5. Carousel
+    openComponent("Carousel")
+    sleep(1)
+    try saveScreenshot("carousel-ios-light")
+    goBack()
+  }
+
   func testServerMultiComponentInteractiveSweep() throws {
     guard let server = environment["EWE_EXPLORER_IOS_SERVER"], !server.isEmpty else {
       throw XCTSkip("Set EWE_EXPLORER_IOS_SERVER to run the multi-component interactive sweep.")

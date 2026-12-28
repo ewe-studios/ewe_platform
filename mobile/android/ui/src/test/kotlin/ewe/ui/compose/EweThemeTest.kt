@@ -242,4 +242,43 @@ class EweThemeTest {
         }
         assertNull(BorderSpec.fromAppearance(NodeAppearance(zeroWidth, style(theme), dark = false)))
     }
+
+    @Test
+    fun parsesScrollPositionOffsetShadowCarouselObjectFitAndSkipsTransparentBorders() {
+        val manifest = """
+            {
+              "overlay-box": {
+                "scroll-direction": ["horizontal", "horizontal"],
+                "position": ["absolute-bottom-end", "absolute-bottom-end"],
+                "top": ["-4", "-4"],
+                "right": ["12", "12"],
+                "bottom": ["-20", "-20"],
+                "left": ["6", "6"],
+                "press-shadow": ["true", "true"],
+                "keep-button-palette": ["true", "true"],
+                "carousel-arrow-offset": ["16", "16"],
+                "object-fit": ["cover", "cover"],
+                "border-color": ["#00000000", "#00000000"],
+                "border-width": ["1", "1"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+        val node = NodeRecord(20u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("overlay-box")
+        }
+        val appearance = NodeAppearance(node, style(theme), dark = false)
+        assertTrue(appearance.scrollHorizontal)
+        assertEquals("horizontal", appearance.scrollDirection)
+        assertEquals("absolute-bottom-end", appearance.position)
+        assertEquals(-4f, appearance.top)
+        assertEquals(12f, appearance.right)
+        assertEquals(-20f, appearance.bottom)
+        assertEquals(6f, appearance.left)
+        assertTrue(appearance.pressShadow)
+        assertTrue(appearance.keepButtonPalette)
+        assertEquals(16f, appearance.carouselArrowOffset)
+        assertEquals("cover", appearance.objectFit)
+        assertNull(BorderSpec.fromAppearance(appearance))
+    }
 }

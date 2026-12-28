@@ -150,8 +150,10 @@ class EweTheme(
                 length(value) != null
             "margin", "margin-top", "margin-bottom", "margin-left", "margin-right",
             "margin-horizontal", "margin-vertical", "margin-inline-start",
-            "letter-spacing" ->
+            "letter-spacing", "top", "right", "bottom", "left" ->
                 signedLength(value) != null
+            "carousel-arrow-offset" ->
+                length(value) != null
             "width", "height", "max-width", "max-height" ->
                 length(value) != null || fraction(value) != null
             "width-percent" ->
@@ -168,10 +170,25 @@ class EweTheme(
                 opacity(value) != null
             "flex-grow", "flex-shrink" ->
                 nonNegativeFloat(value) != null
-            "fill-width", "fill-height", "underline", "visually-hidden" ->
+            "fill-width", "fill-height", "underline", "visually-hidden",
+            "press-shadow", "keep-button-palette" ->
                 bool(value) != null
-            "layout", "layout-narrow" ->
+            "layout", "layout-narrow", "scroll-direction" ->
                 value == "horizontal" || value == "vertical"
+            "position" ->
+                value in setOf(
+                    "absolute-fill",
+                    "absolute-bottom",
+                    "absolute-end",
+                    "absolute-start",
+                    "absolute-top-start",
+                    "absolute-bottom-end",
+                    "toast",
+                )
+            "object-fit" ->
+                value in setOf("contain", "cover", "fill", "none", "scale-down")
+            "button-symbol" ->
+                value.isNotEmpty()
             "justify-content" ->
                 value in setOf("start", "center", "end", "space-between", "space-around", "space-evenly")
             "align-items", "align-self" ->
@@ -270,8 +287,22 @@ internal class NodeAppearance(
     val layout: String? = values["layout"]
     val gap: Float? = values["gap"]?.let(EweTheme::length)
     val clipOverflow: Boolean = values["overflow"] == "hidden"
-    val scrollHorizontal: Boolean = values["overflow-x"] in setOf("scroll", "auto") ||
+    val scrollDirection: String? = values["scroll-direction"]
+    val scrollHorizontal: Boolean = scrollDirection == "horizontal" ||
+        values["overflow-x"] in setOf("scroll", "auto") ||
         values["overflow"] in setOf("scroll", "auto")
+
+    // Positioning, media, and component hints
+    val position: String? = values["position"]
+    val top: Float? = values["top"]?.let(EweTheme::signedLength)
+    val right: Float? = values["right"]?.let(EweTheme::signedLength)
+    val bottom: Float? = values["bottom"]?.let(EweTheme::signedLength)
+    val left: Float? = values["left"]?.let(EweTheme::signedLength)
+    val pressShadow: Boolean = values["press-shadow"]?.let(EweTheme::bool) == true
+    val keepButtonPalette: Boolean = values["keep-button-palette"]?.let(EweTheme::bool) == true
+    val carouselArrowOffset: Float? = values["carousel-arrow-offset"]?.let(EweTheme::length)
+    val objectFit: String? = values["object-fit"]
+    val buttonSymbol: String? = values["button-symbol"]
 
     // Border and radius
     val borderWidth: Float? = values["border-width"]?.let(EweTheme::length)

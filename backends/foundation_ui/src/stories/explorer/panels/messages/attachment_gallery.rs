@@ -161,7 +161,7 @@ pub(super) fn render<const SERVER: bool>(feedback: Option<&'static str>) -> Html
         ),
     ];
     let row = foundation_ui_runtime::html! {
-        <Scroll id="attachment-composer-row" class="att-row">
+        <Scroll id="attachment-composer-row" axis="horizontal" class="att-row">
             <Stack axis="horizontal" spacing="12" class="att-scroll-content">{cards}</Stack>
         </Scroll>
     };

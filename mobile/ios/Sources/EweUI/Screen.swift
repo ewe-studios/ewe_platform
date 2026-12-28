@@ -27,11 +27,20 @@ import SwiftUI
     #endif
     return node(1)
   }
+  private static func isDesktopOverlayTrigger(_ node: NodeRecord) -> Bool {
+    guard let classes = node.props[.utilityClasses]?.description else { return false }
+    return classes.split(whereSeparator: { $0.isWhitespace }).contains("desktop-overlay-trigger")
+  }
   func records(_ node: NodeRecord) -> [NodeRecord] {
-    node.children.compactMap(store.record).filter { $0.props[.hidden] != .bool(true) }
+    node.children.compactMap(store.record).filter {
+      $0.props[.hidden] != .bool(true) && !Self.isDesktopOverlayTrigger($0)
+    }
   }
   private func children(_ n: NodeRecord) -> some View {
-    ForEach(n.children.compactMap(store.record), id: \.renderIdentity) { child in
+    ForEach(
+      n.children.compactMap(store.record).filter { !Self.isDesktopOverlayTrigger($0) },
+      id: \.renderIdentity
+    ) { child in
       RecordView(screen: self, n: child)
     }
   }
@@ -47,6 +56,8 @@ import SwiftUI
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.eweDesignStyle) private var designStyle
+    @Environment(\.eweInsideHorizontalScroll) private var insideHorizontalScroll
+    @Environment(\.eweServerBaseURL) private var serverBaseURL
     var body: some View {
       rendered.modifier(NodeLanguage(node: n))
     }
@@ -54,6 +65,10 @@ import SwiftUI
       let compact = horizontalSizeClass == .compact
       if n.props[.hidden] != .bool(true) {
         let classes = n.props[.utilityClasses]?.description ?? ""
+        let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        if classTokens.contains("desktop-overlay-trigger") {
+          return AnyView(EmptyView())
+        }
         let resolved = screen.theme.resolve(
           classes, dark: colorScheme == .dark, compact: compact)
         if (compact && resolved.hideBelowWide) || (!compact && resolved.hideWide) {
@@ -103,6 +118,9 @@ import SwiftUI
         n.kind == .stack && screen.records(n).isEmpty && (resolved.flexGrow ?? 0) > 0
         && resolved.background == nil && resolved.borderColor == nil
         && resolved.width == nil && resolved.height == nil
+      let isCarouselViewport =
+        n.kind == .stack
+        && classes.split(whereSeparator: { $0.isWhitespace }).contains("carousel-viewport")
       let content: AnyView
       switch n.kind {
       case .stack, .segmentedControl:
@@ -112,6 +130,142 @@ import SwiftUI
           content = AnyView(Spacer(minLength: 0))
           break
         }
+        if n.kind == .stack, classTokens.contains("progress-ring") {
+          let percent = Double(n.props[.value]?.description ?? "0") ?? 0
+          let diameter: CGFloat? = {
+            if case .points(let w) = resolved.width { return w }
+            if case .points(let h) = resolved.height { return h }
+            return nil
+          }()
+          let strokeColor = resolved.accentColor ?? resolved.color ?? Color.accentColor
+          content = AnyView(
+            EweProgressRing(percent: percent, strokeColor: strokeColor, diameter: diameter)
+              .accessibilityValue("\(Int(percent.rounded()))%"))
+          break
+        }
+        if n.kind == .stack, classTokens.contains("spinner-ring"), childRecords.isEmpty {
+          let strokeColor = resolved.color ?? Color.accentColor
+          content = AnyView(
+            Circle()
+              .trim(from: 0, to: 0.72)
+              .stroke(strokeColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+              .padding(1)
+              .modifier(EweSpinnerRotation()))
+          break
+        }
+        if n.kind == .stack, classTokens.contains("badge"), childRecords.count == 2 {
+          let anchor = childRecords[0]
+          let indicator = childRecords[1]
+          let indClasses = indicator.props[.utilityClasses]?.description ?? ""
+          let indTokens = indClasses.split(whereSeparator: { $0.isWhitespace })
+          if indTokens.contains("badge-icon") && !indTokens.contains("badge-overlay") {
+            content = AnyView(
+              HStack(alignment: .center, spacing: 4) {
+                RecordView(screen: screen, n: anchor)
+                RecordView(screen: screen, n: indicator)
+              })
+          } else if indTokens.contains("badge-overlay") {
+            content = AnyView(
+              RecordView(screen: screen, n: anchor)
+                .overlay(alignment: .bottomTrailing) {
+                  RecordView(screen: screen, n: indicator)
+                    .offset(x: 4, y: 4)
+                })
+          } else {
+            let isDot = indTokens.contains("badge-dot")
+            content = AnyView(
+              RecordView(screen: screen, n: anchor)
+                .overlay(alignment: .topTrailing) {
+                  RecordView(screen: screen, n: indicator)
+                    .offset(x: isDot ? 2 : 6, y: isDot ? -2 : -6)
+                })
+          }
+          break
+        }
+        if n.kind == .stack, classTokens.contains("carousel-viewport") {
+          let isVerticalTrack = classTokens.contains("carousel-track-vertical")
+          let position =
+            classTokens.first(where: { $0.hasPrefix("carousel-position-") })
+            .flatMap { Int($0.dropFirst("carousel-position-".count)) } ?? 0
+          let visible =
+            classTokens.first(where: { $0.hasPrefix("carousel-visible-") })
+            .flatMap { Int($0.dropFirst("carousel-visible-".count)) } ?? 1
+          let gap =
+            classTokens.first(where: { $0.hasPrefix("carousel-gap-") })
+            .flatMap { Double($0.dropFirst("carousel-gap-".count)) }
+            .map { CGFloat($0) } ?? 0
+          let preferredWidth: CGFloat? =
+            if case .points(let pts) = resolved.width { pts } else { nil }
+          let preferredHeight: CGFloat? =
+            if case .points(let pts) = resolved.height { pts } else { nil }
+          content = AnyView(
+            EweCarouselViewport(
+              nodes: childRecords,
+              isVertical: isVerticalTrack,
+              position: position,
+              visible: visible,
+              gap: gap,
+              preferredWidth: preferredWidth,
+              preferredHeight: preferredHeight
+            ) { slideNode in
+              RecordView(screen: screen, n: slideNode)
+            })
+          break
+        }
+        if n.kind == .stack,
+          classTokens.contains("carousel-controls-x") || classTokens.contains("carousel-controls-y")
+        {
+          let isVerticalControls = classTokens.contains("carousel-controls-y")
+          let viewportNode = childRecords.first { child in
+            let tokens = (child.props[.utilityClasses]?.description ?? "")
+              .split(whereSeparator: { $0.isWhitespace })
+            return tokens.contains("carousel-viewport")
+          }
+          let prevNode = childRecords.first { child in
+            let tokens = (child.props[.utilityClasses]?.description ?? "")
+              .split(whereSeparator: { $0.isWhitespace })
+            return tokens.contains("carousel-arrow-left") || tokens.contains("carousel-arrow-top")
+          }
+          let nextNode = childRecords.first { child in
+            let tokens = (child.props[.utilityClasses]?.description ?? "")
+              .split(whereSeparator: { $0.isWhitespace })
+            return tokens.contains("carousel-arrow-right")
+              || tokens.contains("carousel-arrow-bottom")
+          }
+          if let viewportNode {
+            if let arrowOffset = resolved.carouselArrowOffset {
+              content = AnyView(
+                RecordView(screen: screen, n: viewportNode)
+                  .overlay(alignment: isVerticalControls ? .top : .leading) {
+                    if let prevNode {
+                      RecordView(screen: screen, n: prevNode)
+                        .padding(isVerticalControls ? .top : .leading, arrowOffset)
+                    }
+                  }
+                  .overlay(alignment: isVerticalControls ? .bottom : .trailing) {
+                    if let nextNode {
+                      RecordView(screen: screen, n: nextNode)
+                        .padding(isVerticalControls ? .bottom : .trailing, arrowOffset)
+                    }
+                  })
+            } else if isVerticalControls {
+              content = AnyView(
+                VStack(alignment: .center, spacing: 8) {
+                  if let prevNode { RecordView(screen: screen, n: prevNode).layoutPriority(1) }
+                  RecordView(screen: screen, n: viewportNode)
+                  if let nextNode { RecordView(screen: screen, n: nextNode).layoutPriority(1) }
+                })
+            } else {
+              content = AnyView(
+                HStack(alignment: .center, spacing: 8) {
+                  if let prevNode { RecordView(screen: screen, n: prevNode).layoutPriority(1) }
+                  RecordView(screen: screen, n: viewportNode)
+                  if let nextNode { RecordView(screen: screen, n: nextNode).layoutPriority(1) }
+                })
+            }
+            break
+          }
+        }
         if n.kind == .stack, classTokens.contains("button-with-content"),
           let trigger = childRecords.first(where: { $0.kind == .button })
         {
@@ -120,12 +274,29 @@ import SwiftUI
           let triggerSelected: AccessibilityTraits =
             trigger.props[.checked] == .bool(true) ? .isSelected : []
           let triggerClasses = trigger.props[.utilityClasses]?.description ?? ""
+          let triggerTokens = triggerClasses.split(whereSeparator: { $0.isWhitespace })
           let isDialogClose =
             triggerClasses.contains("kit-confirm-cross")
             || triggerClasses.contains("kit-dialog-close")
-          let (_, triggerPadding) = EweNodeStyle.resolvedCompactStyle(
+          let (triggerStyle, triggerPadding) = EweNodeStyle.resolvedCompactStyle(
             theme: screen.theme, node: trigger, dark: colorScheme == .dark, compact: compact,
             designStyle: designStyle)
+          let expandTrigger =
+            !isDialogClose
+            && (triggerStyle.fillWidth || (triggerStyle.flexGrow ?? 0) > 0
+              || triggerStyle.width == .percent(100))
+          let centerTrigger =
+            isDialogClose
+            || triggerTokens.contains("center-face")
+            || triggerTokens.contains("att-remove")
+            || triggerTokens.contains("att-retry-image")
+            || triggerTokens.contains("kit-calendar-trigger")
+            || triggerTokens.contains("kit-calendar-arrow")
+            || triggerTokens.contains("kit-carousel-button")
+            || triggerTokens.contains("calendar-month-day")
+            || triggerStyle.textAlign == .center
+            || triggerStyle.justifyContent == .center
+            || (triggerStyle.width != nil && triggerStyle.height != nil)
           let composite = Button {
             screen.sendButton(trigger, draft: sheetDraft)
           } label: {
@@ -152,7 +323,9 @@ import SwiftUI
               }
             }
             .padding(isDialogClose ? EdgeInsets() : triggerPadding.swiftUI)
-            .frame(maxWidth: isDialogClose ? nil : .infinity, alignment: isDialogClose ? .center : .leading)
+            .frame(
+              maxWidth: expandTrigger ? .infinity : nil,
+              alignment: centerTrigger ? .center : .leading)
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
@@ -165,13 +338,25 @@ import SwiftUI
           content = AnyView(composite)
           break
         }
+        var flowChildren: [NodeRecord] = []
+        var overlayChildren: [(NodeRecord, ResolvedStyle)] = []
+        for child in childRecords {
+          let childClasses = child.props[.utilityClasses]?.description ?? ""
+          let childStyle = screen.theme.resolve(
+            childClasses, dark: colorScheme == .dark, compact: compact)
+          if childStyle.position?.isAbsoluteOverlay == true {
+            overlayChildren.append((child, childStyle))
+          } else {
+            flowChildren.append(child)
+          }
+        }
         let forceVertical =
           compact && (resolved.layoutNarrow == .vertical || resolved.layoutBelowWide == .vertical)
         let isHorizontal =
           !forceVertical
           && (n.props[.axis] == .axis("Horizontal")
             || (n.props[.axis] == nil && resolved.layout == .horizontal))
-        let hasFlexibleChild = childRecords.contains { child in
+        let hasFlexibleChild = flowChildren.contains { child in
           if child.kind == .spacer { return true }
           let childClasses = child.props[.utilityClasses]?.description ?? ""
           let childStyle = screen.theme.resolve(
@@ -179,10 +364,22 @@ import SwiftUI
           return childStyle.fillWidth || (childStyle.flexGrow ?? 0) > 0
         }
         let isWideTableRow =
-          compact && isHorizontal && childRecords.count >= 4
+          compact && isHorizontal && flowChildren.count >= 4
           && classTokens.contains(where: { $0.contains("table") })
-        let stack: AnyView
-        if childRecords.isEmpty, let icon = resolved.buttonIcon {
+        let skipWrap =
+          insideHorizontalScroll
+          || resolved.flexShrink == 0
+          || resolved.width != nil
+          || resolved.justifyContent == .spaceBetween
+          || classTokens.contains(where: {
+            $0.hasPrefix("calendar-")
+              || $0.hasPrefix("kit-calendar")
+              || $0 == "avatar-portraits"
+              || $0 == "button-demo-joined"
+              || $0.hasPrefix("carousel-controls-")
+          })
+        var stack: AnyView
+        if flowChildren.isEmpty, overlayChildren.isEmpty, let icon = resolved.buttonIcon {
           let symbol = icon == "arrow.right" && compact ? "chevron.right" : icon
           stack = AnyView(
             Image(systemName: symbol)
@@ -192,25 +389,59 @@ import SwiftUI
           stack = AnyView(
             ScrollView(.horizontal, showsIndicators: isWideTableRow) {
               HStack(alignment: verticalAlign, spacing: spacing) {
-                screen.children(n)
+                ForEach(flowChildren, id: \.renderIdentity) { child in
+                  RecordView(screen: screen, n: child)
+                }
               }
-            })
-        } else if isHorizontal && (resolved.flexWrap || (compact && !hasFlexibleChild && childRecords.count >= 2)) {
+            }
+            .environment(\.eweInsideHorizontalScroll, true))
+        } else if isHorizontal && !skipWrap
+          && (resolved.flexWrap || (compact && !hasFlexibleChild && flowChildren.count >= 2))
+        {
           let gap = spacing ?? 8
           stack = AnyView(
             EweWrapLayout(spacing: gap, verticalSpacing: gap) {
-              screen.children(n)
+              ForEach(flowChildren, id: \.renderIdentity) { child in
+                RecordView(screen: screen, n: child)
+              }
+            })
+        } else if isHorizontal && resolved.flexDirection == .rowReverse {
+          let reversed = Array(flowChildren.reversed())
+          stack = AnyView(
+            HStack(alignment: verticalAlign, spacing: spacing) {
+              ForEach(Array(reversed.enumerated()), id: \.element.renderIdentity) { index, child in
+                RecordView(screen: screen, n: child)
+                  .zIndex(Double(reversed.count - index))
+              }
+            })
+        } else if isHorizontal && resolved.justifyContent == .spaceBetween {
+          stack = AnyView(
+            HStack(alignment: verticalAlign, spacing: 0) {
+              ForEach(Array(flowChildren.enumerated()), id: \.element.renderIdentity) { index, child in
+                if index > 0 { Spacer(minLength: 0) }
+                RecordView(screen: screen, n: child)
+              }
             })
         } else if isHorizontal {
           stack = AnyView(
             HStack(alignment: verticalAlign, spacing: spacing) {
-              screen.children(n)
+              ForEach(flowChildren, id: \.renderIdentity) { child in
+                RecordView(screen: screen, n: child)
+              }
+            })
+        } else if resolved.justifyContent == .spaceBetween {
+          stack = AnyView(
+            VStack(alignment: horizontalAlign, spacing: 0) {
+              ForEach(Array(flowChildren.enumerated()), id: \.element.renderIdentity) { index, child in
+                if index > 0 { Spacer(minLength: 0) }
+                verticalStackChild(child, compact: compact)
+              }
             })
         } else {
           let column = EweColumn(
-            nodes: screen.records(n), alignment: horizontalAlign, spacing: spacing
+            nodes: flowChildren, alignment: horizontalAlign, spacing: spacing
           ) { child in
-            RecordView(screen: screen, n: child)
+            verticalStackChild(child, compact: compact)
           }
           if classTokens.contains("alert-body") {
             stack = AnyView(
@@ -220,6 +451,9 @@ import SwiftUI
           } else {
             stack = AnyView(column)
           }
+        }
+        for (overlayNode, overlayStyle) in overlayChildren {
+          stack = applyAbsoluteOverlay(overlayNode, style: overlayStyle, to: stack)
         }
         let interactiveStack: AnyView
         if n.kind == .stack, n.actions[.tap] != nil {
@@ -254,7 +488,8 @@ import SwiftUI
               HStack(alignment: verticalAlign, spacing: toolbarGap) {
                 screen.children(n)
               }
-            })
+            }
+            .environment(\.eweInsideHorizontalScroll, true))
         } else if resolved.flexWrap || compact {
           content = AnyView(
             EweWrapLayout(spacing: toolbarGap, verticalSpacing: toolbarGap) {
@@ -277,7 +512,9 @@ import SwiftUI
         let horizontalScroll =
           n.props[.axis] == .axis("Horizontal") || resolved.scrollHorizontal
         if horizontalScroll {
-          content = AnyView(ScrollView(.horizontal, showsIndicators: false) { screen.children(n) })
+          content = AnyView(
+            ScrollView(.horizontal, showsIndicators: false) { screen.children(n) }
+              .environment(\.eweInsideHorizontalScroll, true))
         } else {
           content = AnyView(ScrollView { screen.children(n) })
         }
@@ -290,7 +527,9 @@ import SwiftUI
           })
       case .text:
         let tokens = classes.split(whereSeparator: { $0.isWhitespace })
-        if compact, tokens.contains("explorer-card-description") {
+        if tokens.contains("badge-dot") {
+          content = AnyView(Color.clear)
+        } else if compact, tokens.contains("explorer-card-description") {
           content = AnyView(Text(n.text ?? "").lineLimit(1).truncationMode(.tail))
         } else if tokens.contains("accordion-heading") {
           content = AnyView(Text(n.text ?? "").fixedSize(horizontal: false, vertical: true).layoutPriority(1))
@@ -309,32 +548,47 @@ import SwiftUI
       case .image:
         if case .text(let source) = n.props[.source] {
           let label = n.props[.a11yLabel]?.description ?? ""
+          let imageTokens = classes.split(whereSeparator: { $0.isWhitespace })
+          let fillContent =
+            resolved.objectFitCover || imageTokens.contains("avatar")
+            || imageTokens.contains("att-cover")
+          let isSpinner = imageTokens.contains("spinner-ring")
+          let baseImage: AnyView
           if let symbol = Self.sfSymbolName(for: source) {
-            content = AnyView(
-              Image(systemName: symbol)
-                .resizable()
-                .scaledToFit()
+            let icon = Image(systemName: symbol).resizable()
+            baseImage = AnyView(
+              (fillContent ? AnyView(icon.scaledToFill()) : AnyView(icon.scaledToFit()))
                 .accessibilityLabel(label)
             )
-          } else if let url = URL(string: source),
-            let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme)
-          {
-            content = AnyView(
+          } else if let localImage = Self.bundledExplorerMediaImage(for: source) {
+            let photo = localImage.resizable()
+            baseImage = AnyView(
+              (fillContent ? AnyView(photo.scaledToFill()) : AnyView(photo.scaledToFit()))
+                .accessibilityLabel(label)
+            )
+          } else if let url = Self.resolvedImageURL(for: source, baseURL: serverBaseURL) {
+            baseImage = AnyView(
               AsyncImage(url: url) { image in
-                image.resizable().scaledToFit()
+                if fillContent {
+                  image.resizable().scaledToFill()
+                } else {
+                  image.resizable().scaledToFit()
+                }
               } placeholder: {
                 Color.clear
               }
               .accessibilityLabel(label)
             )
           } else {
-            content = AnyView(
+            baseImage = AnyView(
               Image(systemName: "square.grid.2x2")
                 .resizable()
                 .scaledToFit()
                 .accessibilityLabel(label)
             )
           }
+          content =
+            isSpinner ? AnyView(baseImage.modifier(EweSpinnerRotation())) : baseImage
         } else {
           content = AnyView(EmptyView())
         }
@@ -473,18 +727,23 @@ import SwiftUI
             .accessibilityAddTraits(selectedTraits)
           )
         } else {
-          content = AnyView(
-            Button {
-              screen.sendButton(n, draft: sheetDraft)
-            } label: {
-              Text(buttonText)
-                .lineLimit(1)
-                .fixedSize(horizontal: !expandButton, vertical: false)
-                .padding(btnPadding.swiftUI)
-                .contentShape(Rectangle())
-            }
-            .accessibilityAddTraits(selectedTraits)
-          )
+          let buttonTokens = classes.split(whereSeparator: { $0.isWhitespace })
+          let usePlainStyle =
+            buttonTokens.contains("breadcrumb-route")
+            || buttonTokens.contains("external-link")
+            || btnStyle.keepButtonPalette
+            || btnStyle.backgroundIsTransparent
+          let plainButton = Button {
+            screen.sendButton(n, draft: sheetDraft)
+          } label: {
+            Text(buttonText)
+              .lineLimit(1)
+              .fixedSize(horizontal: !expandButton, vertical: false)
+              .padding(btnPadding.swiftUI)
+              .contentShape(Rectangle())
+          }
+          .accessibilityAddTraits(selectedTraits)
+          content = usePlainStyle ? AnyView(plainButton.buttonStyle(.plain)) : AnyView(plainButton)
         }
       case .submitButton:
         let expand = resolved.fillWidth || (resolved.flexGrow ?? 0) > 0
@@ -635,7 +894,8 @@ import SwiftUI
       }
       let styled = identified.modifier(
         EweNodeStyle(
-          theme: screen.theme, node: n, sizeNode: !isGrowSpacer, applyPadding: n.kind != .button))
+          theme: screen.theme, node: n, sizeNode: !isGrowSpacer && !isCarouselViewport,
+          applyPadding: n.kind != .button))
         .disabled(n.props[.enabled] == .bool(false))
         .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)")
       let accessible: AnyView
@@ -657,9 +917,128 @@ import SwiftUI
       }
     }
 
+    @ViewBuilder
+    private func verticalStackChild(_ child: NodeRecord, compact: Bool) -> some View {
+      let childClasses = child.props[.utilityClasses]?.description ?? ""
+      let childStyle = screen.theme.resolve(
+        childClasses, dark: colorScheme == .dark, compact: compact)
+      switch childStyle.alignSelf {
+      case .start:
+        RecordView(screen: screen, n: child)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      case .center:
+        RecordView(screen: screen, n: child)
+          .frame(maxWidth: .infinity, alignment: .center)
+      case .end:
+        RecordView(screen: screen, n: child)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+      case .stretch:
+        RecordView(screen: screen, n: child)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      case nil:
+        RecordView(screen: screen, n: child)
+      }
+    }
+
+    private func applyAbsoluteOverlay(
+      _ child: NodeRecord, style: ResolvedStyle, to base: AnyView
+    ) -> AnyView {
+      guard let position = style.position else { return base }
+      switch position {
+      case .absoluteFill:
+        return AnyView(
+          base.overlay(alignment: .center) {
+            RecordView(screen: screen, n: child)
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+          })
+      case .absoluteBottom:
+        if case .percent(let pct) = style.width {
+          return AnyView(
+            base.overlay(alignment: .bottomLeading) {
+              GeometryReader { proxy in
+                RecordView(screen: screen, n: child)
+                  .frame(width: max(0, proxy.size.width * pct / 100), alignment: .leading)
+                  .frame(maxHeight: .infinity, alignment: .bottom)
+              }
+              .offset(x: style.left ?? 0, y: -(style.bottom ?? 0))
+            })
+        }
+        let align: Alignment =
+          (style.left != nil) ? .bottomLeading : ((style.right != nil) ? .bottomTrailing : .bottom)
+        return AnyView(
+          base.overlay(alignment: align) {
+            RecordView(screen: screen, n: child)
+              .offset(
+                x: (style.left ?? 0) - (style.right ?? 0),
+                y: -(style.bottom ?? 0))
+          })
+      case .absoluteEnd:
+        return AnyView(
+          base.overlay(alignment: .topTrailing) {
+            RecordView(screen: screen, n: child)
+              .offset(x: -(style.right ?? 0), y: style.top ?? 0)
+          })
+      case .absoluteStart, .absoluteTopStart:
+        return AnyView(
+          base.overlay(alignment: .topLeading) {
+            RecordView(screen: screen, n: child)
+              .offset(x: style.left ?? 0, y: style.top ?? 0)
+          })
+      case .absoluteBottomEnd:
+        return AnyView(
+          base.overlay(alignment: .bottomTrailing) {
+            RecordView(screen: screen, n: child)
+              .offset(x: -(style.right ?? 0), y: -(style.bottom ?? 0))
+          })
+      case .toast:
+        return base
+      }
+    }
+
+    private static func bundledExplorerMediaImage(for source: String) -> Image? {
+      let prefix = "/explorer-media/"
+      guard source.hasPrefix(prefix) else { return nil }
+      let relative = String(source.dropFirst(prefix.count))
+      guard !relative.isEmpty, !relative.lowercased().hasSuffix(".svg") else { return nil }
+      guard
+        let url = Bundle.main.resourceURL?
+          .appendingPathComponent("EweResources", isDirectory: true)
+          .appendingPathComponent("explorer-media", isDirectory: true)
+          .appendingPathComponent(relative)
+      else { return nil }
+      #if canImport(UIKit)
+        guard let image = UIImage(contentsOfFile: url.path) else { return nil }
+        return Image(uiImage: image)
+      #elseif canImport(AppKit)
+        guard let image = NSImage(contentsOfFile: url.path) else { return nil }
+        return Image(nsImage: image)
+      #else
+        return nil
+      #endif
+    }
+
+    private static func resolvedImageURL(for source: String, baseURL: URL?) -> URL? {
+      if let url = URL(string: source),
+        let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme)
+      {
+        return url
+      }
+      if source.hasPrefix("/"), let baseURL,
+        let resolved = URL(string: source, relativeTo: baseURL)?.absoluteURL
+      {
+        return resolved
+      }
+      return nil
+    }
+
     private static func sfSymbolName(for source: String) -> String? {
       let lower = source.lowercased()
       if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
+        return nil
+      }
+      if lower.hasSuffix(".png") || lower.hasSuffix(".jpg") || lower.hasSuffix(".jpeg")
+        || lower.hasSuffix(".webp") || lower.hasSuffix(".gif")
+      {
         return nil
       }
       var stem = (source as NSString).lastPathComponent
@@ -671,17 +1050,22 @@ import SwiftUI
       case "chevron-down": return "chevron.down"
       case "chevron-right": return "chevron.right"
       case "chevron-left": return "chevron.left"
+      case "chevrons-up-down": return "chevron.up.chevron.down"
       case "arrow-right": return "arrow.right"
       case "arrow-left": return "arrow.left"
+      case "arrow-up": return "arrow.up"
+      case "arrow-down": return "arrow.down"
       case "check", "checkmark": return "checkmark"
+      case "circle-check": return "checkmark.circle"
       case "x", "close": return "xmark"
-      case "search": return "magnifyingglass"
+      case "search", "button-search": return "magnifyingglass"
       case "info", "circle-info": return "info.circle"
       case "alert-triangle", "triangle-alert", "warning": return "exclamationmark.triangle"
       case "circle-alert", "alert-circle": return "exclamationmark.circle"
       case "settings", "cog": return "gearshape"
       case "user", "person": return "person"
       case "bell", "notifications": return "bell"
+      case "inbox": return "tray"
       case "shield", "security": return "lock.shield"
       case "sliders", "preferences": return "slider.horizontal.3"
       case "palette", "appearance": return "paintpalette"
@@ -698,11 +1082,17 @@ import SwiftUI
       case "home": return "house"
       case "plus": return "plus"
       case "minus": return "minus"
+      case "asterisk": return "asterisk"
+      case "ban": return "nosign"
       case "copy": return "doc.on.doc"
       case "trash", "trash-2": return "trash"
       case "sun": return "sun.max"
       case "moon": return "moon"
       case "eye": return "eye"
+      case "maximize": return "arrow.up.left.and.arrow.down.right"
+      case "play": return "play.fill"
+      case "sdk": return "photo.artframe"
+      case "loader", "loader-circle", "spinner": return "arrow.triangle.2.circlepath"
       case "help-circle", "circle-help": return "questionmark.circle"
       case "layout", "layout-grid": return "square.grid.2x2"
       case "zap", "bolt": return "bolt"
@@ -710,6 +1100,7 @@ import SwiftUI
       case "code": return "chevron.left.forwardslash.chevron.right"
       case "terminal": return "terminal"
       case "link": return "link"
+      case "external-link": return "arrow.up.right.square"
       case "download": return "arrow.down.circle"
       case "upload": return "arrow.up.circle"
       case "share": return "square.and.arrow.up"
@@ -754,8 +1145,22 @@ import SwiftUI
 @MainActor struct NodeSize: ViewModifier {
   let node: NodeRecord
   var style = ResolvedStyle()
+  @Environment(\.eweInsideCarouselSlide) private var insideCarouselSlide
 
   func body(content: Content) -> some View {
+    if insideCarouselSlide {
+      let tokens = (node.props[.utilityClasses]?.description ?? "")
+        .split(whereSeparator: { $0.isWhitespace })
+      if tokens.contains("kit-carousel-card") || tokens.contains("kit-carousel-square")
+        || tokens.contains("kit-carousel-row") || tokens.contains("kit-carousel-tall")
+        || tokens.contains("kit-carousel-small-item") || tokens.contains("kit-carousel-tall-item")
+      {
+        return AnyView(
+          content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: resolvedFrameAlignment())
+            .environment(\.eweInsideCarouselSlide, false))
+      }
+    }
     let limitWidth = style.maxWidth == .percent(100)
     let limitHeight = style.maxHeight == .percent(100)
     let propWidth = node.points(.width)
@@ -806,6 +1211,13 @@ import SwiftUI
       view = applyPercentHeight(CGFloat(value), to: view)
     } else if propHeight == nil, case .percent(let value) = style.height {
       view = applyPercentHeight(value, to: view)
+    }
+    if case .percent(let value) = style.maxWidth, value < 100, !style.fillWidth {
+      let wrapped = view
+      view = AnyView(
+        EwePercentMaxWidthLayout(fraction: value / 100, alignment: frameAlignment.horizontal) {
+          wrapped
+        })
     }
     if case .percent(let value) = style.maxHeight, value < 100 {
       view = AnyView(
@@ -882,6 +1294,15 @@ import SwiftUI
     let checked: Binding<Bool>
   }
 
+  private var indicatorSize: CGFloat {
+    let tokens = (node.props[.utilityClasses]?.description ?? "")
+      .split(whereSeparator: { $0.isWhitespace })
+    if tokens.contains("checkbox-xsmall") { return 12 }
+    if tokens.contains("checkbox-small") { return 14 }
+    if tokens.contains("checkbox-large") { return 18 }
+    return 16
+  }
+
   var body: some View {
     let sources = node.checkboxValues.map { checked in
       Source(checked: Binding(get: { checked }, set: onChange))
@@ -892,21 +1313,26 @@ import SwiftUI
     #if os(macOS)
       control.toggleStyle(.checkbox)
     #else
-      control.toggleStyle(EweCheckboxStyle())
+      control.toggleStyle(EweCheckboxStyle(indicatorSize: indicatorSize))
     #endif
   }
 }
 
 private struct EweCheckboxStyle: ToggleStyle {
+  var indicatorSize: CGFloat = 16
+
   func makeBody(configuration: Configuration) -> some View {
     let symbol =
       configuration.isMixed
       ? "minus.square.fill" : (configuration.isOn ? "checkmark.square.fill" : "square")
+    let isActive = configuration.isOn || configuration.isMixed
     Button {
       configuration.isOn = configuration.isMixed || !configuration.isOn
     } label: {
       HStack(spacing: 8) {
         Image(systemName: symbol)
+          .font(.system(size: indicatorSize))
+          .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
         configuration.label
           .fixedSize(horizontal: false, vertical: true)
       }

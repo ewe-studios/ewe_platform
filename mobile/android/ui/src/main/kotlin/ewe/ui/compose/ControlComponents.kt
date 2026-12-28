@@ -614,13 +614,24 @@ internal fun ControlText(
     decoration: TextDecoration? = null,
 ) {
     val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+    val classes = node.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    val keepColor = appearance.keepButtonPalette ||
+        "keep-button-palette" in classes ||
+        classes.any {
+            it.startsWith("badge-") ||
+                it.startsWith("bubble-") ||
+                it.startsWith("calendar-") ||
+                it.startsWith("kit-carousel-")
+        }
     val resolvedDecoration = decoration ?: if (appearance.underline == true) TextDecoration.Underline else null
-    val resolvedColor = if (isMaterial && appearance.foreground != null && appearance.foreground.isNeutral()) {
+    val resolvedColor = if (isMaterial && !keepColor && appearance.foreground != null && appearance.foreground.isNeutral()) {
         val lum = (appearance.foreground.red + appearance.foreground.green + appearance.foreground.blue) / 3f
         val isMuted = lum in 0.28f..0.72f
-        if (isMuted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+        if (isMuted) MaterialTheme.colorScheme.onSurfaceVariant
+        else if (lum > 0.85f || lum < 0.15f) appearance.foreground
+        else MaterialTheme.colorScheme.onSurface
     } else {
-        appearance.foreground ?: MaterialTheme.colorScheme.onSurface
+        appearance.foreground ?: LocalContentColor.current
     }
     Text(
         node.text.orEmpty(),

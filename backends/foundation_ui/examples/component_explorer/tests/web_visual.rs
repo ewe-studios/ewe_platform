@@ -124,7 +124,13 @@ mod browser_visual {
     const EXPLORER_STORIES: &[(&str, Option<&str>)] = &[
         ("catalog", None),
         ("attachment", Some("Attachment")),
+        ("avatar", Some("Avatar")),
+        ("badge", Some("Badge")),
+        ("breadcrumb", Some("Breadcrumb")),
+        ("bubble", Some("Bubble")),
         ("button", Some("Button")),
+        ("calendar", Some("Calendar")),
+        ("carousel", Some("Carousel")),
         ("checkbox", Some("Checkbox")),
         ("input", Some("Input")),
         ("select", Some("Select")),
@@ -142,7 +148,6 @@ mod browser_visual {
         ("shimmer", Some("Shimmer")),
         ("speech", Some("Speech")),
         ("color-picker", Some("ColorPicker")),
-        ("calendar", Some("Calendar")),
         ("hover-card", Some("HoverCard")),
         ("native-menu", Some("NativeMenu")),
     ];

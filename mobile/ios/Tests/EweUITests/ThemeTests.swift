@@ -178,4 +178,68 @@ final class ThemeTests: XCTestCase {
     XCTAssertTrue(theme.values("bad", dark: false).isEmpty)
     XCTAssertTrue(theme.values("bad", dark: true).isEmpty)
   }
+
+  func testResolveWaveM1PositionObjectFitJoinedAndBadgeTokens() throws {
+    let json = """
+      {
+        "abs-corner": {
+          "position": ["absolute-bottom-end", "absolute-bottom-end"],
+          "right": ["12", "12"],
+          "bottom": ["-20", "-20"]
+        },
+        "cover-img": {
+          "object-fit": ["cover", "cover"]
+        },
+        "shadow-btn": {
+          "press-shadow": ["true", "true"],
+          "border-radius": ["8", "8"],
+          "border-width": ["1", "1"]
+        },
+        "carousel-ctrl": {
+          "carousel-arrow-offset": ["16", "16"]
+        },
+        "bubble-button": {
+          "background": ["#00000000", "#00000000"],
+          "keep-button-palette": ["true", "true"]
+        }
+      }
+      """
+    let theme = try EweTheme(manifest: Data(json.utf8))
+
+    let abs = theme.resolve("abs-corner", dark: false)
+    XCTAssertEqual(abs.position, .absoluteBottomEnd)
+    XCTAssertEqual(abs.right, 12)
+    XCTAssertEqual(abs.bottom, -20)
+
+    let cover = theme.resolve("cover-img", dark: false)
+    XCTAssertTrue(cover.objectFitCover)
+
+    let joinedLeft = theme.resolve("shadow-btn joined-left", dark: false)
+    XCTAssertTrue(joinedLeft.pressShadow)
+    XCTAssertEqual(
+      joinedLeft.borderRadius,
+      ThemeCornerRadii(topLeading: 8, topTrailing: 0, bottomTrailing: 0, bottomLeading: 8))
+
+    let joinedRight = theme.resolve("shadow-btn joined-right", dark: false)
+    XCTAssertEqual(
+      joinedRight.borderRadius,
+      ThemeCornerRadii(topLeading: 0, topTrailing: 8, bottomTrailing: 8, bottomLeading: 0))
+    XCTAssertEqual(joinedRight.margin.leading, -1)
+
+    let ctrl = theme.resolve("carousel-ctrl", dark: false)
+    XCTAssertEqual(ctrl.carouselArrowOffset, 16)
+
+    let bubbleBtn = theme.resolve("bubble-button", dark: false)
+    XCTAssertTrue(bubbleBtn.backgroundIsTransparent)
+    XCTAssertTrue(bubbleBtn.keepButtonPalette)
+
+    let badge = theme.resolve("badge-count badge-blue badge-large", dark: false)
+    XCTAssertNotNil(badge.background)
+    XCTAssertEqual(badge.minHeight, 22)
+    XCTAssertEqual(badge.fontSize, 12)
+
+    let dot = theme.resolve("badge-dot badge-green badge-small", dark: false)
+    XCTAssertEqual(dot.width, .points(8))
+    XCTAssertEqual(dot.height, .points(8))
+  }
 }

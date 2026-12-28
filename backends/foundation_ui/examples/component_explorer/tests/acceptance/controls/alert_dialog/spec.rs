@@ -212,7 +212,7 @@ impl<D: Gallery> Steps<D> {
         let e = &SYNC;
         self.open(e);
         self.0.click("alert-dialog-confirm");
-        self.remains(e, Some("Cannot close: Process still running"));
+        self.closed(e, Some("Sync cancelled"));
     }
     pub(super) fn choose_wait(&mut self) {
         let e = &SYNC;
@@ -309,13 +309,13 @@ impl<D: Gallery> Steps<D> {
         let e = &SYNC;
         self.open(e);
         self.0.key("escape");
-        self.remains(e, Some("Waiting..."));
+        self.closed(e, Some("Sync cancelled"));
     }
     pub(super) fn click_the_close_cross_while_syncing(&mut self) {
         let e = &SYNC;
         self.open(e);
         self.0.click("alert-dialog-cross");
-        self.remains(e, Some("Waiting..."));
+        self.closed(e, Some("Sync cancelled"));
     }
     pub(super) fn click_outside_the_confirmation(&mut self) {
         let e = &CONFIRMATION;
