@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 @testable import EweUI
 
@@ -28,5 +29,153 @@ final class ThemeTests: XCTestCase {
     let classes = "ios-p-lg web-only p-md ios-p-relative text-primary android-p-sm"
     XCTAssertEqual(theme.values(classes, dark: false), ["color":"#112233", "padding":"24px"])
     XCTAssertEqual(theme.values(classes, dark: true), ["color":"#aabbcc", "padding":"24px"])
+  }
+
+  func testResolveLayoutPaddingMarginGapAndSizingTokens() throws {
+    let json = """
+      {
+        "row-card": {
+          "layout": ["horizontal", "horizontal"],
+          "gap": ["12", "12"],
+          "padding": ["8", "8"],
+          "padding-horizontal": ["16", "16"],
+          "padding-top": ["4", "4"],
+          "margin-vertical": ["6", "6"],
+          "margin-inline-start": ["-4", "-4"],
+          "width": ["240", "240"],
+          "min-width": ["120", "120"],
+          "max-width": ["100%", "100%"],
+          "min-height": ["44", "44"],
+          "max-height": ["224", "224"],
+          "fill-width": ["true", "true"],
+          "fill-height": ["false", "false"],
+          "overflow": ["hidden", "hidden"]
+        },
+        "half-width": {
+          "width-percent": ["50", "50"]
+        }
+      }
+      """
+    let theme = try EweTheme(manifest: Data(json.utf8))
+    let style = theme.resolve("row-card", dark: false)
+
+    XCTAssertEqual(style.layout, .horizontal)
+    XCTAssertEqual(style.gap, 12)
+    XCTAssertTrue(style.hasPadding)
+    XCTAssertEqual(style.padding, ThemeEdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+    XCTAssertTrue(style.hasMargin)
+    XCTAssertEqual(style.margin, ThemeEdgeInsets(top: 6, leading: -4, bottom: 6, trailing: 0))
+    XCTAssertEqual(style.width, .points(240))
+    XCTAssertEqual(style.minWidth, 120)
+    XCTAssertEqual(style.maxWidth, .percent(100))
+    XCTAssertEqual(style.minHeight, 44)
+    XCTAssertEqual(style.maxHeight, .points(224))
+    XCTAssertTrue(style.fillWidth)
+    XCTAssertFalse(style.fillHeight)
+    XCTAssertTrue(style.overflowHidden)
+
+    let percentStyle = theme.resolve("half-width", dark: false)
+    XCTAssertEqual(percentStyle.width, .percent(50))
+  }
+
+  func testResolveBorderTypographyOpacityAlignmentAndFlexTokens() throws {
+    let json = """
+      {
+        "styled-box": {
+          "color": ["#111111", "#fafafa"],
+          "background": ["#ffffff", "#171717"],
+          "accent-color": ["#2457c5", "#9ab6ff"],
+          "border-color": ["#e5e5e5", "#27272a"],
+          "border-width": ["1", "1"],
+          "border-style": ["dashed", "dashed"],
+          "border-radius": ["0 6 6 0", "0 6 6 0"],
+          "font-size": ["15", "15"],
+          "font-weight": ["600", "600"],
+          "font-family": ["Menlo", "Menlo"],
+          "font-variant-numeric": ["tabular-nums", "tabular-nums"],
+          "line-height": ["20", "20"],
+          "letter-spacing": ["-1.2", "-1.2"],
+          "text-align": ["right", "right"],
+          "text-overflow": ["ellipsis", "ellipsis"],
+          "underline": ["true", "true"],
+          "opacity": ["0.75", "0.5"],
+          "box-shadow": ["medium", "medium"],
+          "justify-content": ["space-between", "space-between"],
+          "align-items": ["stretch", "stretch"],
+          "align-self": ["end", "end"],
+          "flex-grow": ["1", "1"],
+          "flex-shrink": ["0", "0"],
+          "flex-basis": ["120", "120"],
+          "flex-direction": ["row-reverse", "row-reverse"],
+          "flex-wrap": ["wrap", "wrap"]
+        },
+        "top-rounded": {
+          "border-radius-top": ["8", "8"],
+          "border-bottom-width": ["2", "2"]
+        }
+      }
+      """
+    let theme = try EweTheme(manifest: Data(json.utf8))
+    let light = theme.resolve("styled-box", dark: false)
+    let dark = theme.resolve("styled-box", dark: true)
+
+    XCTAssertEqual(light.borderWidth, 1)
+    XCTAssertEqual(light.borderStyle, .dashed)
+    XCTAssertEqual(
+      light.borderRadius,
+      ThemeCornerRadii(topLeading: 0, topTrailing: 6, bottomTrailing: 6, bottomLeading: 0)
+    )
+    XCTAssertEqual(light.fontSize, 15)
+    XCTAssertEqual(light.fontWeight, .semibold)
+    XCTAssertEqual(light.fontFamily, "Menlo")
+    XCTAssertEqual(EweTheme.fontDesign(light.fontFamily), .monospaced)
+    XCTAssertTrue(light.tabularNums)
+    XCTAssertEqual(light.lineHeight, 20)
+    XCTAssertEqual(light.letterSpacing, -1.2)
+    XCTAssertEqual(light.textAlign, .trailing)
+    XCTAssertTrue(light.textEllipsis)
+    XCTAssertTrue(light.underline)
+    XCTAssertEqual(light.opacity, 0.75)
+    XCTAssertEqual(dark.opacity, 0.5)
+    XCTAssertEqual(light.shadow, .medium)
+    XCTAssertEqual(light.justifyContent, .spaceBetween)
+    XCTAssertEqual(light.alignItems, .stretch)
+    XCTAssertEqual(light.alignSelf, .end)
+    XCTAssertEqual(light.flexGrow, 1)
+    XCTAssertEqual(light.flexShrink, 0)
+    XCTAssertEqual(light.flexBasis, 120)
+    XCTAssertEqual(light.flexDirection, .rowReverse)
+    XCTAssertTrue(light.flexWrap)
+    XCTAssertNotNil(light.color)
+    XCTAssertNotNil(light.background)
+    XCTAssertNotNil(light.accentColor)
+    XCTAssertNotNil(light.borderColor)
+
+    let topRounded = theme.resolve("top-rounded", dark: false)
+    XCTAssertEqual(
+      topRounded.borderRadius,
+      ThemeCornerRadii(topLeading: 8, topTrailing: 8, bottomTrailing: 0, bottomLeading: 0)
+    )
+    XCTAssertTrue(topRounded.hasSideBorder)
+    XCTAssertEqual(topRounded.borderBottomWidth, 2)
+  }
+
+  func testInvalidThemeTokenValuesAreRejected() throws {
+    let json = """
+      {
+        "bad": {
+          "padding": ["-4", "-4"],
+          "opacity": ["1.5", "-0.1"],
+          "flex-grow": ["-1", "-1"],
+          "border-radius": ["1 2", "1 2"],
+          "justify-content": ["invalid", "invalid"],
+          "font-weight": ["999", "999"],
+          "unknown-prop": ["42", "42"]
+        }
+      }
+      """
+    let theme = try EweTheme(manifest: Data(json.utf8))
+    XCTAssertTrue(theme.values("bad", dark: false).isEmpty)
+    XCTAssertTrue(theme.values("bad", dark: true).isEmpty)
   }
 }

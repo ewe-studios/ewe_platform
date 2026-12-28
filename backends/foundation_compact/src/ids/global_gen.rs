@@ -57,7 +57,7 @@ impl GlobalGenInner {
     }
 }
 
-/// A CSPRNG backed by our vendored `StdRng` + `SysRng` for reseeding.
+/// A cryptographically secure pseudorandom number generator (CSPRNG) backed by our vendored `StdRng` and `SysRng` for reseeding.
 #[derive(Debug)]
 struct GlobalGenRng {
     inner: crate::rng::StdRng,

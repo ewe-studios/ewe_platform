@@ -1,6 +1,8 @@
 # Plan for Native Menu behavior
 
-The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
+The [owner decision](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers this audited component.
+Review the [host behavior](03-story.md#deliver-the-host-menu) and [Kit presentation](../../../design/explorer-review/reference/light/47-nativemenu.jpg).
+Verify simulated requests separately from the live system menu.
 
 ## Implementation
 

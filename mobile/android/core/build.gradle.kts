@@ -9,7 +9,6 @@ val isolatedSources = tasks.register<Sync>("isolateFlatBuffers") {
     into(layout.buildDirectory.dir("isolated-flatbuffers"))
 }
 kotlin {
-    jvmToolchain(25)
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     sourceSets.main { kotlin.srcDir(layout.buildDirectory.dir("isolated-flatbuffers/kotlin")) }
 }

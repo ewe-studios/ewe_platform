@@ -295,96 +295,145 @@ def _result(root: Path, workbench: str, story: str, story_path: str,
     }
 
 
-def story_close(root: Path, args: argparse.Namespace) -> dict:
+def _close_story(root: Path, workbench: str, data: dict, story: str,
+                 args: argparse.Namespace, shared: set[Path]) -> dict:
     """Close one verified story and remove its verification resources."""
+    story_rel = f".workbenches/{workbench}/stories/{story}/STORY.md"
+    story_path = _safe(root, story_rel)
+    if not story_path.is_file():
+        raise ValueError(f"Story {story} has no STORY.md.")
+    selected = [agent for agent in sorted(data["agents"].values(), key=lambda a: a["name"])
+                if agent.get("story") == story]
+    claimed = cleanup.claimed_paths(root, data)
+    blocked: dict[tuple[str, str], dict] = {}
+    records: dict[str, Path] = {}
+    trees: dict[str, Path | None] = {}
+    artifacts: dict[str, Path | None] = {}
+    for agent in selected:
+        name = agent["name"]
+        if agent.get("role") not in ("worker", registry.WRITER):
+            cleanup.block(blocked, ("name", name), "Keep an unexpected agent role.", "name")
+            continue
+        if agent.get("status") != "completed":
+            cleanup.block(blocked, ("name", name), "Finish this verification agent first.", "name")
+            continue
+        number = cleanup.referenced_event(data, name, agent.get("record", ""))
+        if number is not None:
+            cleanup.block(blocked, ("name", name), f"Review report event {number} first.", "name")
+            continue
+        if any(other.get("parent") == name for other in data["agents"].values()):
+            cleanup.block(blocked, ("name", name), "Finish supervised agents first.", "name")
+            continue
+        try:
+            records[name] = cleanup.record_path(root, data, name, agent)
+            trees[name] = cleanup.worktree_path(root, agent, shared, claimed)
+            artifacts[name] = cleanup.artifact_path(root, workbench, args.session, name)
+        except ValueError as error:
+            cleanup.block(blocked, ("name", name), str(error), "name")
+    blocked_list = [blocked[key] for key in sorted(blocked)]
+    names = [agent["name"] for agent in selected]
+    revision = data["revision"]
+    if blocked_list:
+        return _result(
+            root, workbench, story, story_rel, data, args, names=[], record_paths=[],
+            resource_paths=[], blocked=blocked_list, revision=revision,
+            applied=False, closed=False,
+            next_action="Resolve the close blockers and repeat the command.",
+        )
+    record_paths = sorted(path.relative_to(root).as_posix()
+                          for path in records.values() if path.exists())
+    resource_paths = sorted([*(str(path) for path in trees.values() if path),
+                             *(str(path) for path in artifacts.values() if path)])
+    if not args.verified:
+        return _result(
+            root, workbench, story, story_rel, data, args, names=names,
+            record_paths=record_paths, resource_paths=resource_paths, blocked=[],
+            revision=revision, applied=False, closed=False,
+            next_action="Confirm the verification checks pass with --verified.",
+        )
+    routing.verify(root, data)
+    for path in sorted(tree for tree in trees.values() if tree):
+        delivery.git(root, "worktree", "remove", "--", str(path))
+    for path in sorted(folder for folder in artifacts.values() if folder):
+        shutil.rmtree(path)
+    for path in records.values():
+        if path.exists():
+            path.unlink()
+    if names:
+        for name in names:
+            del data["agents"][name]
+        registry._save(root, data, advance=True)
+        revision = data["revision"]
+    complete_story(story_path, _today())
+    stories_after = _stories(root, workbench)
+    remaining = [entry["id"] for entry in stories_after if entry["status"] != "completed"]
+    complete = bool(stories_after) and not remaining
+    next_action = ("Ask the owner whether to run letsagent stop." if complete
+                   else "Verify the remaining stories.")
+    return _result(
+        root, workbench, story, story_rel, data, args, names=names,
+        record_paths=record_paths, resource_paths=resource_paths, blocked=[],
+        revision=revision, applied=True, closed=True, next_action=next_action,
+    )
+
+
+def story_close(root: Path, args: argparse.Namespace) -> dict:
+    """Close one verified story or all stories in one workbench."""
     root = root.resolve()
     delivery.branch(root)
+    all_stories = bool(getattr(args, "all", False))
+    story_arg = getattr(args, "story", None)
+    if story_arg is not None and all_stories:
+        raise ValueError("Use --story or --all, not both.")
+    if story_arg is None and not all_stories:
+        raise ValueError("Specify --story or --all.")
     with registry.locked(root):
         workbench, data = _load_workbench(root, args)
         if data["status"] != "active":
             raise ValueError("Resume the active workbench before closing a story.")
-        story = registry.checked_name(args.story)
         stories = _stories(root, workbench)
-        if story not in [entry["id"] for entry in stories]:
-            raise ValueError(f"Unknown story: {story}")
-        story_rel = f".workbenches/{workbench}/stories/{story}/STORY.md"
-        story_path = _safe(root, story_rel)
-        if not story_path.is_file():
-            raise ValueError(f"Story {story} has no STORY.md.")
-        selected = [agent for agent in sorted(data["agents"].values(), key=lambda a: a["name"])
-                    if agent.get("story") == story]
+        ids = [entry["id"] for entry in stories]
         shared = routing.protected(root, workbench)
-        claimed = cleanup.claimed_paths(root, data)
-        blocked: dict[tuple[str, str], dict] = {}
-        records: dict[str, Path] = {}
-        trees: dict[str, Path | None] = {}
-        artifacts: dict[str, Path | None] = {}
-        for agent in selected:
-            name = agent["name"]
-            if agent.get("role") not in ("worker", registry.WRITER):
-                cleanup.block(blocked, ("name", name), "Keep an unexpected agent role.", "name")
-                continue
-            if agent.get("status") != "completed":
-                cleanup.block(blocked, ("name", name), "Finish this verification agent first.", "name")
-                continue
-            number = cleanup.referenced_event(data, name, agent.get("record", ""))
-            if number is not None:
-                cleanup.block(blocked, ("name", name), f"Review report event {number} first.", "name")
-                continue
-            if any(other.get("parent") == name for other in data["agents"].values()):
-                cleanup.block(blocked, ("name", name), "Finish supervised agents first.", "name")
-                continue
-            try:
-                records[name] = cleanup.record_path(root, data, name, agent)
-                trees[name] = cleanup.worktree_path(root, agent, shared, claimed)
-                artifacts[name] = cleanup.artifact_path(root, workbench, args.session, name)
-            except ValueError as error:
-                cleanup.block(blocked, ("name", name), str(error), "name")
-        blocked_list = [blocked[key] for key in sorted(blocked)]
-        names = [agent["name"] for agent in selected]
-        revision = data["revision"]
-        if blocked_list:
-            return _result(
-                root, workbench, story, story_rel, data, args, names=[], record_paths=[],
-                resource_paths=[], blocked=blocked_list, revision=revision,
-                applied=False, closed=False,
-                next_action="Resolve the close blockers and repeat the command.",
-            )
-        record_paths = sorted(path.relative_to(root).as_posix()
-                              for path in records.values() if path.exists())
-        resource_paths = sorted([*(str(path) for path in trees.values() if path),
-                                 *(str(path) for path in artifacts.values() if path)])
-        if not args.verified:
-            return _result(
-                root, workbench, story, story_rel, data, args, names=names,
-                record_paths=record_paths, resource_paths=resource_paths, blocked=[],
-                revision=revision, applied=False, closed=False,
-                next_action="Confirm the verification checks pass with --verified.",
-            )
-        routing.verify(root, data)
-        for path in sorted(tree for tree in trees.values() if tree):
-            delivery.git(root, "worktree", "remove", "--", str(path))
-        for path in sorted(folder for folder in artifacts.values() if folder):
-            shutil.rmtree(path)
-        for path in records.values():
-            if path.exists():
-                path.unlink()
-        if names:
-            for name in names:
-                del data["agents"][name]
-            registry._save(root, data, advance=True)
-            revision = data["revision"]
-        complete_story(story_path, _today())
+        if not all_stories:
+            story = registry.checked_name(story_arg)
+            if story not in ids:
+                raise ValueError(f"Unknown story: {story}")
+            return _close_story(root, workbench, data, story, args, shared)
+        if not stories:
+            raise ValueError("No stories found in the workbench.")
+        for story in ids:
+            story_rel = f".workbenches/{workbench}/stories/{story}/STORY.md"
+            if not _safe(root, story_rel).is_file():
+                raise ValueError(f"Story {story} has no STORY.md.")
+        results = [_close_story(root, workbench, data, story, args, shared) for story in ids]
         stories_after = _stories(root, workbench)
         remaining = [entry["id"] for entry in stories_after if entry["status"] != "completed"]
         complete = bool(stories_after) and not remaining
-        next_action = ("Ask the owner whether to run letsagent stop." if complete
-                       else "Verify the remaining stories.")
-        return _result(
-            root, workbench, story, story_rel, data, args, names=names,
-            record_paths=record_paths, resource_paths=resource_paths, blocked=[],
-            revision=revision, applied=True, closed=True, next_action=next_action,
-        )
+        all_blocked = [entry for item in results for entry in item["blocked"]]
+        if all_blocked:
+            next_action = "Resolve the close blockers and repeat the command."
+        elif not args.verified:
+            next_action = "Confirm the verification checks pass with --verified."
+        elif complete:
+            next_action = "Ask the owner whether to run letsagent stop."
+        else:
+            next_action = "Verify the remaining stories."
+        return {
+            "workbench": workbench,
+            "all": True,
+            "stories": results,
+            "closed_stories": [item["story"] for item in results if item["closed"]],
+            "applied": any(item["applied"] for item in results),
+            "closed": bool(results) and all(item["closed"] for item in results),
+            "agents": sorted(name for item in results for name in item["agents"]),
+            "records": sorted(path for item in results for path in item["records"]),
+            "paths": sorted(path for item in results for path in item["paths"]),
+            "blocked": all_blocked,
+            "revision": data["revision"],
+            "workbench_complete": complete,
+            "remaining_stories": remaining,
+            "next": next_action,
+        }
 
 
 def add_commands(subparsers, session: str | None = None) -> None:
@@ -404,7 +453,9 @@ def add_commands(subparsers, session: str | None = None) -> None:
     verify_action.set_defaults(handler=verify)
     close_action = actions.add_parser("close")
     close_action.add_argument("--workbench", required=True)
-    close_action.add_argument("--story", required=True)
+    close_target = close_action.add_mutually_exclusive_group(required=True)
+    close_target.add_argument("--story")
+    close_target.add_argument("--all", action="store_true")
     close_action.add_argument("--session", default=session)
     close_action.add_argument("--verified", action="store_true",
                               help="Confirm the story verification checks pass")

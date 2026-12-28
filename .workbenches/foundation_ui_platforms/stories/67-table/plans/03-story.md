@@ -1,6 +1,6 @@
 # Table — Story plan
 
-The original plan records approval on 15 December 2026. These revisions await review. Product work remains paused.
+The [owner decision](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers this audited component.
 
 ## Test plan
 
@@ -23,3 +23,17 @@ Run [all fifteen examples](../features/03-story.md#scenarios) in local and in-pr
 Compare [each section](../checks/04-acceptance/visuals.md) at Medium before changing sizes.
 Check the selected menu item, spacing, fixed tag size and hover recovery.
 Reject obsolete style and reset controls. Keep the source width check separate from the capture comparison.
+
+## Desktop comparison
+
+The single file row omits the invoice summary.
+Compare the [Kit page](../../../design/explorer-review/reference/light/74-table.jpg) and [section measurements](../checks/04-acceptance/visuals.md).
+Use the [audit](../../../checks/explorer-coverage/kit-audit.md) and [gallery examples](../features/03-story.md#scenarios).
+
+1. Show seven invoices in Default and six in Bordered. Keep their original order.
+2. Compare the merged Status heading with the separate Method heading. Right-align the $2,250.00 total.
+3. Compare alternating backgrounds. Move between rows in different tables and check hover recovery.
+4. Change all sizes and retain the status tag size. Keep a multiline method in its invoice.
+5. Start each case with a visible gallery. Use named targets and check local and signed server views.
+6. Keep setup, input and measurements in the driver. Compare observations only in explicit Then steps.
+7. Record the result of each example. Keep missing platform evidence open.

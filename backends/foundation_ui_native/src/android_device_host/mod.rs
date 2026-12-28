@@ -1,8 +1,12 @@
 //! Open one Android device with an explicitly selected host runtime.
 
+mod discovery;
 mod embedded;
 mod helper;
 mod protocol;
+
+use discovery::ResolvedMode;
+pub use discovery::RuntimeDiscovery;
 
 use std::{
     future::Future,
@@ -21,12 +25,62 @@ use foundation_context::{env::IdSource, Ctx};
 use futures_lite::future::race;
 
 /// The runtime used for every operation in this session.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HostMode {
     /// Launch a separate Java process for the session.
-    Helper { java: PathBuf, jar: PathBuf },
+    Helper {
+        java: Option<PathBuf>,
+        jar: Option<PathBuf>,
+    },
     /// Load a Java Virtual Machine (JVM) in this Rust process.
-    Embedded { jvm: PathBuf, jar: PathBuf },
+    Embedded {
+        jvm: Option<PathBuf>,
+        jar: Option<PathBuf>,
+    },
+}
+
+impl Default for HostMode {
+    fn default() -> Self {
+        Self::Helper {
+            java: None,
+            jar: None,
+        }
+    }
+}
+
+impl HostMode {
+    /// Select the default helper mode with automatic runtime and JAR discovery.
+    #[must_use]
+    pub fn helper() -> Self {
+        Self::default()
+    }
+
+    /// Select helper mode with explicit Java executable and standalone JAR paths.
+    #[must_use]
+    pub fn helper_with(java: impl Into<PathBuf>, jar: impl Into<PathBuf>) -> Self {
+        Self::Helper {
+            java: Some(java.into()),
+            jar: Some(jar.into()),
+        }
+    }
+
+    /// Select embedded JVM mode with automatic runtime and JAR discovery.
+    #[must_use]
+    pub fn embedded() -> Self {
+        Self::Embedded {
+            jvm: None,
+            jar: None,
+        }
+    }
+
+    /// Select embedded JVM mode with explicit JVM library and standalone JAR paths.
+    #[must_use]
+    pub fn embedded_with(jvm: impl Into<PathBuf>, jar: impl Into<PathBuf>) -> Self {
+        Self::Embedded {
+            jvm: Some(jvm.into()),
+            jar: Some(jar.into()),
+        }
+    }
 }
 
 /// The device identity that stays fixed throughout the session.
@@ -71,6 +125,57 @@ impl DeviceConfig {
             frame_limit: 64 * 1024,
             queue_capacity: 1,
         }
+    }
+
+    /// Create a session configuration using the default host mode (`HostMode::Helper`).
+    #[must_use]
+    pub fn with_selection(selection: DeviceSelection) -> Self {
+        Self::new(HostMode::default(), selection)
+    }
+
+    /// Return the configured host mode.
+    #[must_use]
+    pub fn mode(&self) -> &HostMode {
+        &self.mode
+    }
+
+    /// Override the host mode.
+    #[must_use]
+    pub fn with_mode(mut self, mode: HostMode) -> Self {
+        self.mode = mode;
+        self
+    }
+
+    /// Override the standalone device-host JAR path.
+    #[must_use]
+    pub fn jar(mut self, path: impl Into<PathBuf>) -> Self {
+        let path = Some(path.into());
+        match &mut self.mode {
+            HostMode::Helper { jar, .. } | HostMode::Embedded { jar, .. } => *jar = path,
+        }
+        self
+    }
+
+    /// Override the Java executable path and select helper mode.
+    #[must_use]
+    pub fn java(mut self, path: impl Into<PathBuf>) -> Self {
+        let path = Some(path.into());
+        let jar = match self.mode {
+            HostMode::Helper { jar, .. } | HostMode::Embedded { jar, .. } => jar,
+        };
+        self.mode = HostMode::Helper { java: path, jar };
+        self
+    }
+
+    /// Override the JVM shared library path and select embedded mode.
+    #[must_use]
+    pub fn jvm(mut self, path: impl Into<PathBuf>) -> Self {
+        let path = Some(path.into());
+        let jar = match self.mode {
+            HostMode::Helper { jar, .. } | HostMode::Embedded { jar, .. } => jar,
+        };
+        self.mode = HostMode::Embedded { jvm: path, jar };
+        self
     }
 
     /// Set the time that Rust waits for the runtime to open the device.
@@ -222,6 +327,7 @@ impl DeviceSession {
             return Err(DeviceError::InvalidConfig);
         }
         let env = ctx.require_env().map_err(|_| DeviceError::InvalidConfig)?;
+        let resolved_mode = RuntimeDiscovery::system().resolve_mode(&config.mode)?;
         let deadline = ctx
             .clock()
             .now()
@@ -232,16 +338,15 @@ impl DeviceSession {
         let abandon_shell = Arc::new(AtomicBool::new(false));
         let dropped_shell = abandon_shell.clone();
         let limit = config.frame_limit;
-        let mode = config.mode.clone();
-        let runtime = blocking::unblock(move || match mode {
-            HostMode::Helper { java, jar } => {
+        let runtime = blocking::unblock(move || match resolved_mode {
+            ResolvedMode::Helper { java, jar } => {
                 let (process, mut pipes) = helper::Process::spawn(&java, &jar, limit)?;
                 start_worker(receiver, dropped_shell, move |request| {
                     pipes.exchange(request)
                 })?;
                 Ok(Runtime::Helper(process))
             }
-            HostMode::Embedded { jvm, jar } => {
+            ResolvedMode::Embedded { jvm, jar } => {
                 let runtime = embedded::Runtime::new(&jvm, &jar, limit)?;
                 let worker = runtime.worker();
                 start_worker(receiver, dropped_shell, move |request| {

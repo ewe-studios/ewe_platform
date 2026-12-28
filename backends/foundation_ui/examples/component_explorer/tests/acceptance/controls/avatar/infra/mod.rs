@@ -1,3 +1,2 @@
 mod drivers;
-
-pub(super) use drivers::desktop::SimulatedAvatar;
+pub(crate) use drivers::desktop::{with_each_desktop, Screen, SimulatedAvatar};

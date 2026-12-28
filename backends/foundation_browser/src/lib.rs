@@ -20,6 +20,7 @@
 
 #![allow(clippy::module_name_repetitions)]
 
+pub mod accessibility;
 pub(crate) mod backend;
 pub(crate) mod bidi;
 pub mod browser;
@@ -30,24 +31,45 @@ pub mod geometry;
 pub mod jsonrpc;
 pub mod locator;
 pub mod observation;
+pub mod overlay_scan;
 pub mod pause;
 pub mod runtime;
+pub mod screenshots;
+pub mod snapshot_dom;
 pub mod storage;
 pub mod supervisor;
 #[cfg(unix)]
 pub mod test;
 pub mod web;
 
+pub use accessibility::{
+    extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityNode,
+    AccessibilityState, AccessibilityTree, DomNodeMetadata,
+};
 pub use browser::{
-    BrowserDriver, BrowserRequest, CollectionElement, CollectionObservation, DocumentObservation,
-    ElementObservation, ImageObservation, Page, RequestRecording,
+    BrowserDriver, BrowserRequest, BrowserScriptError, CollectionElement, CollectionObservation,
+    DocumentObservation, ElementObservation, ImageObservation, Page, RequestRecording,
 };
 pub use cdp::launch::{resolve_browser, Browser, LaunchConfig};
 pub use error::{BrowserError, Result};
 pub use geometry::Rect;
 pub use jsonrpc::{RpcEngine, RpcEngineConfig, WireProtocol};
 pub use locator::{Locator, LocatorAssertions};
+pub use overlay_scan::{
+    OffscreenEnvelope, OffscreenMessage, OffscreenSessionConfig, OffscreenSessionManager,
+    OffscreenSessionRecord, OffscreenSessionState, OverlayConfig, OverlayFindingMarker,
+    OverlayState, VariantDiff, VariantLoop, VariantLoopStatus, VariantRecord,
+    OVERLAY_DATA_ATTRIBUTE, OVERLAY_JS,
+};
 pub use pause::WaitConfig;
+pub use screenshots::{
+    decode_png_dimensions, normalize_clip, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
+};
+pub use snapshot_dom::{
+    parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
+    SnapshotDom, SnapshotDomLimits, SnapshotElement, SnapshotElementMetrics, SnapshotMediaData,
+    SnapshotStats, NATIVES_STASH_JS, SNAPSHOT_PROBE_JS,
+};
 
 /// `#[wasm_ui_server]` — boot a server + browser for a test, with deterministic
 /// teardown (see the macro docs).

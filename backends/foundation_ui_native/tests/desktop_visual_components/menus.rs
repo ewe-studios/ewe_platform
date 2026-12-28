@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use foundation_core::valtron::valtron_test;
 use foundation_ui::{
     components::{
-        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
+        menus::{AppMenuBar, DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
         Button,
     },
     gpui::NativeMenuCommand,
@@ -31,6 +31,8 @@ enum Kind {
     LockedSplit,
     #[cfg(feature = "desktop-headless-tests")]
     Keyboard,
+    #[cfg(feature = "desktop-headless-tests")]
+    AppBar,
 }
 
 struct MenuFixture(Mutex<State>);
@@ -98,6 +100,20 @@ fn view(state: State) -> Html {
             .render(state.open)
         }
 
+        #[cfg(feature = "desktop-headless-tests")]
+        Kind::AppBar => {
+            let bar = app_menu_bar_fixture(Some(1)).render();
+            let result = state.result;
+            let count = state.count.to_string();
+            return html! {
+                <Stack id="app-bar-fixture">
+                    {bar}
+                    <Button id="outside-focus" class="button-passive">Outside</Button>
+                    <Text id="result">{result}</Text>
+                    <Text id="count">{count}</Text>
+                </Stack>
+            };
+        }
         Kind::Split | Kind::LockedSplit => {
             let options = Menu::new(
                 "export-menu",
@@ -470,4 +486,153 @@ async fn native_menu_installs_the_projected_menu_and_dispatches_one_nested_actio
     host.dispatch_action(enabled.boxed_clone());
     assert_eq!(host.named_text("result").as_deref(), Some("PDF selected"));
     assert_eq!(host.named_text("count").as_deref(), Some("1"));
+}
+
+fn app_menu_bar_fixture(active: Option<usize>) -> AppMenuBar {
+    let choose = "host:desktop_menu_fixture_choose";
+    let sub = Menu::new(
+        "language",
+        "Language",
+        Button::passive("language-trigger", "Language"),
+        vec![MenuEntry::Command(
+            MenuCommand::new("lang-fr", "Français", choose, "pdf").with_checked(true),
+        )],
+    );
+    let file = Menu::new(
+        "file",
+        "File",
+        Button::passive("file-trigger", "File"),
+        vec![
+            MenuEntry::Command(
+                MenuCommand::new("open-menu-item", "Open...", choose, "search")
+                    .with_shortcut("primary-o"),
+            ),
+            MenuEntry::Submenu(sub, false),
+            MenuEntry::Separator,
+            MenuEntry::Command(
+                MenuCommand::new("locked-menu-item", "Locked", choose, "locked")
+                    .with_enabled(false),
+            ),
+        ],
+    );
+    let edit = Menu::new(
+        "edit",
+        "Edit",
+        Button::passive("edit-trigger", "Edit"),
+        vec![MenuEntry::Command(MenuCommand::new(
+            "pdf-menu-item",
+            "Copy",
+            choose,
+            "pdf",
+        ))],
+    );
+    AppMenuBar::new("app-bar", "Application menu", vec![file, edit]).with_active(active)
+}
+
+// WHY: Base AppMenuBar behavior must work without a renderer and keep at most one menu open.
+// WHAT: Start with File open, move right once so Edit opens and File closes, then press Escape.
+#[test]
+fn app_menu_bar_base_moves_right_from_file_to_edit_and_escapes() {
+    let mut bar = app_menu_bar_fixture(Some(0));
+    assert_eq!(bar.active(), Some(0));
+    assert!(bar.is_menu_open("file"));
+    assert!(!bar.is_menu_open("edit"));
+
+    assert_eq!(bar.move_right(), Some(1));
+    assert_eq!(bar.active(), Some(1));
+    assert!(bar.is_menu_open("edit"));
+    assert!(!bar.is_menu_open("file"));
+
+    assert!(bar.escape());
+    assert_eq!(bar.active(), None);
+    assert!(!bar.is_menu_open("edit"));
+    assert!(!bar.is_menu_open("file"));
+}
+
+// WHY: AppMenuBar must project system menus, move between headings, restore focus on Escape,
+//      respect disabled items, and route primary shortcuts through the mounted command.
+// WHAT: Mount an AppMenuBar view in HeadlessDesktop and verify projection, keyboard, and shortcut.
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn app_menu_bar_projects_system_menus_and_routes_keyboard_and_shortcuts() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    use gpui::OwnedMenuItem;
+
+    let (core, view) = mount(Kind::AppBar).await;
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(640.0), px(360.0)));
+    host.redraw();
+
+    // Verify system menus projected automatically from AppMenuBar.
+    let menus = host.system_menus();
+    let names: Vec<_> = menus.iter().map(|menu| menu.name.to_string()).collect();
+    assert_eq!(names, vec!["File", "Edit"]);
+    let [OwnedMenuItem::Action {
+        disabled: false, ..
+    }, OwnedMenuItem::Submenu(_), OwnedMenuItem::Separator, OwnedMenuItem::Action {
+        action: locked,
+        disabled: true,
+        ..
+    }] = menus[0].items.as_slice()
+    else {
+        panic!("Expected Open..., Language submenu, separator, and disabled Locked in File menu");
+    };
+
+    // Initial state: Edit is open, File is closed.
+    assert!(host.named_bounds("edit-entries").is_some());
+    assert!(host.named_bounds("file-entries").is_none());
+
+    // Escape closes Edit without running any action.
+    assert!(host.focus_named("edit-trigger"));
+    host.press_key("escape");
+    host.redraw();
+    assert!(host.named_bounds("edit-entries").is_none());
+    assert_eq!(host.action_count(), 0);
+
+    // Focus Outside, click File, move right to Edit, then Escape restores focus to Outside.
+    assert!(host.focus_named("outside-focus"));
+    host.redraw();
+    let file_pt = host.named_bounds("file-trigger").unwrap().center();
+    host.pointer_press(file_pt);
+    host.pointer_release(file_pt);
+    host.redraw();
+    assert!(host.named_bounds("file-entries").is_some());
+    assert!(host.named_bounds("edit-entries").is_none());
+    assert_eq!(host.action_count(), 0);
+
+    // Clicking a submenu trigger inside File opens the submenu popup.
+    let lang_pt = host.named_bounds("language-trigger").unwrap().center();
+    host.pointer_press(lang_pt);
+    host.pointer_release(lang_pt);
+    host.redraw();
+    assert!(
+        host.named_bounds("lang-fr").is_some(),
+        "Expected submenu item lang-fr to be visible"
+    );
+
+    host.press_key("right");
+    host.redraw();
+    assert!(host.named_bounds("edit-entries").is_some());
+    assert!(host.named_bounds("file-entries").is_none());
+    assert_eq!(host.action_count(), 0);
+
+    host.press_key("escape");
+    host.redraw();
+    assert!(host.named_bounds("edit-entries").is_none());
+    assert_eq!(host.focused_name().as_deref(), Some("outside-focus"));
+    assert_eq!(host.action_count(), 0);
+
+    // Disabled system menu action does nothing.
+    host.dispatch_action(locked.boxed_clone());
+    host.redraw();
+    assert_eq!(host.action_count(), 0);
+
+    // Primary shortcut dispatches Open... once.
+    let shortcut = if cfg!(target_os = "macos") {
+        "cmd-o"
+    } else {
+        "ctrl-o"
+    };
+    host.press_key(shortcut);
+    host.redraw();
+    assert_eq!(host.action_count(), 1);
 }

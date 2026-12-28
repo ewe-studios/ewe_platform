@@ -210,7 +210,7 @@ impl ImageStore {
     }
 
     /// The configured or discovered `mkfs.ext4` program.
-    async fn mkfs_path(&self, files: &NativeFs) -> SandboxResult<PathBuf> {
+    pub(crate) async fn mkfs_path(&self, files: &NativeFs) -> SandboxResult<PathBuf> {
         // An explicit path is the only choice: a caller that sets
         // `EWE_MKFS_EXT4` gets that program or the error.
         if let Some(path) = &self.host.config.mkfs_ext4_path {

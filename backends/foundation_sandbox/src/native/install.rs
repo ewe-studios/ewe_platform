@@ -103,9 +103,8 @@ pub async fn run(task: &TaskContext, request: InstallRequest) -> InstallResult {
             {
                 let _ = args;
                 Err(failure(format!(
-                    "{} {} requires a configured execution host. Run `agent_sandbox install` on a Linux host. \
-                     On that host, start `agent_sandbox serve --listen tcp:<host>:<port> --token-file <file>`. \
-                     Then run `agent_sandbox install --connect tcp:<host>:<port> --token-file <file>` here.",
+                    "{} {} requires a configured execution host. Run `ewe_sandbox install` on the Linux host. \
+                     See https://ewe-studios.github.io/ewe-sandbox/#host-setup",
                     std::env::consts::OS,
                     std::env::consts::ARCH
                 )))

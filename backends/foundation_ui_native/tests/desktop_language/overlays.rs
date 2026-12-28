@@ -178,7 +178,10 @@ async fn sheet_preserves_end_placement_in_right_to_left_content() {
         .expect("Open sheet");
     let (core, mut view, limits) = mount(html! { <Stack dir="rtl">{sheet}</Stack> }).await;
     let sheet = find(view.root(), "preferences-sheet").unwrap();
-    assert_eq!(sheet.classes(), "sheet sheet-end");
+    assert_eq!(
+        sheet.classes(),
+        "sheet sheet-end sheet-overlay sheet-overlay-closable"
+    );
     tap(&core, &mut view, "sheet-done", &limits).await;
     assert!(find(view.root(), "preferences-sheet").is_none());
 }
@@ -194,7 +197,10 @@ async fn shimmer_replay_preserves_the_loading_label_in_reduced_motion() {
     let (_, view, _) = mount_with_opener(shimmer.render()).await;
     let loading = find(view.root(), "orders-loading").unwrap();
     assert_eq!(loading.label(), Some("Loading orders"));
-    assert_eq!(loading.classes(), "shimmer shimmer-static");
+    assert_eq!(
+        loading.classes(),
+        "shimmer shimmer-static shimmer-color-auto shimmer-spread-rel-300 shimmer-forward shimmer-duration-ms-2000"
+    );
     assert!(!shimmer.replay());
 }
 

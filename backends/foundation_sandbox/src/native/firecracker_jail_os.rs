@@ -83,6 +83,15 @@ impl Policy {
         Ok(policy)
     }
 
+    /// Check host permissions and mount options without creating a jail.
+    pub(crate) fn check_host(&self) -> io::Result<()> {
+        authorized_account()?;
+        self.validate_shape()?;
+        protected_root(&self.root)?;
+        check_device_mount(&self.root)?;
+        protected_root(&Path::new("/sys/fs/cgroup").join(&self.cgroup))
+    }
+
     fn validate_shape(&self) -> io::Result<()> {
         if !self.root.is_absolute()
             || self.cgroup.as_os_str().is_empty()
@@ -555,13 +564,18 @@ fn stop_group(cgroup: &Path) -> io::Result<()> {
     fs::remove_dir(cgroup)
 }
 
-fn supervisor_channel() -> io::Result<UnixStream> {
+fn authorized_account() -> io::Result<()> {
     // SAFETY: This call only reads the effective user identifier.
     if unsafe { libc::geteuid() } != 0 {
         return Err(invalid(
             "linked Firecracker jailer requires the authorized host account",
         ));
     }
+    Ok(())
+}
+
+fn supervisor_channel() -> io::Result<UnixStream> {
+    authorized_account()?;
     // SAFETY: This only checks the inherited descriptor number.
     if unsafe { libc::fcntl(CONTROL_DESCRIPTOR, libc::F_GETFD) } < 0 {
         return Err(invalid("missing linked jail controller channel"));

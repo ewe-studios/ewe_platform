@@ -1,5 +1,71 @@
 import SwiftUI
 
+/// Horizontal wrapping layout for utility classes with flex-wrap: wrap.
+struct EweWrapLayout: Layout {
+  var spacing: CGFloat = 8
+  var verticalSpacing: CGFloat = 8
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let maxWidth = proposal.width ?? .greatestFiniteMagnitude
+    var rowWidth: CGFloat = 0
+    var rowHeight: CGFloat = 0
+    var totalHeight: CGFloat = 0
+    var maxRowWidth: CGFloat = 0
+
+    for subview in subviews {
+      let size = subview.sizeThatFits(.unspecified)
+      if rowWidth > 0 && rowWidth + spacing + size.width > maxWidth {
+        totalHeight += rowHeight + verticalSpacing
+        maxRowWidth = max(maxRowWidth, rowWidth)
+        rowWidth = size.width
+        rowHeight = size.height
+      } else {
+        rowWidth = rowWidth > 0 ? rowWidth + spacing + size.width : size.width
+        rowHeight = max(rowHeight, size.height)
+      }
+    }
+    totalHeight += rowHeight
+    maxRowWidth = max(maxRowWidth, rowWidth)
+    return CGSize(width: proposal.width ?? maxRowWidth, height: totalHeight)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    var rows: [(items: [(LayoutSubview, CGSize)], height: CGFloat)] = []
+    var currentRow: [(LayoutSubview, CGSize)] = []
+    var rowWidth: CGFloat = 0
+    var rowHeight: CGFloat = 0
+    let maxWidth = bounds.width
+
+    for subview in subviews {
+      let size = subview.sizeThatFits(.unspecified)
+      if !currentRow.isEmpty && rowWidth + spacing + size.width > maxWidth {
+        rows.append((currentRow, rowHeight))
+        currentRow = [(subview, size)]
+        rowWidth = size.width
+        rowHeight = size.height
+      } else {
+        rowWidth = currentRow.isEmpty ? size.width : rowWidth + spacing + size.width
+        rowHeight = max(rowHeight, size.height)
+        currentRow.append((subview, size))
+      }
+    }
+    if !currentRow.isEmpty {
+      rows.append((currentRow, rowHeight))
+    }
+
+    var y = bounds.minY
+    for row in rows {
+      var x = bounds.minX
+      for (subview, size) in row.items {
+        let itemY = y + (row.height - size.height) / 2
+        subview.place(at: CGPoint(x: x, y: itemY), proposal: ProposedViewSize(size))
+        x += size.width + spacing
+      }
+      y += row.height + verticalSpacing
+    }
+  }
+}
+
 /// A trailing panel uses its measured height. The other children share the available space.
 @MainActor struct EweColumn<Child: View>: View {
   let nodes: [NodeRecord]
@@ -126,12 +192,17 @@ extension View {
 }
 
 @Observable @MainActor final class SheetDraft {
-  private var values: [String: String] = [:]
+  private enum Key: Hashable {
+    case named(String)
+    case instance(ObjectIdentifier)
+  }
 
-  /// A named field keeps its draft across a named swap of its node.
-  private func key(_ field: NodeRecord) -> String {
-    if case .text(let name) = field.props[.id] { return name }
-    return "ewe-node-\(field.id)"
+  private var values: [Key: String] = [:]
+
+  /// Keep a named field draft across a named swap, and isolate unnamed node instances.
+  private func key(_ field: NodeRecord) -> Key {
+    if case .text(let name) = field.props[.id] { return .named(name) }
+    return .instance(field.identity)
   }
 
   func set(_ value: String?, for field: NodeRecord) {

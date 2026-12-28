@@ -62,6 +62,14 @@ final class ContainerViewTests: XCTestCase {
     store.remove(field.id, 0)
     let replacement = try XCTUnwrap(store.make(field.id, .textInput, 0))
     XCTAssertEqual(draft.value(for: replacement), "")
+
+    let namedField = try XCTUnwrap(store.make(20, .textInput, 0))
+    namedField.props[.id] = .text("item-title")
+    draft.set("Bread", for: namedField)
+    store.remove(namedField.id, 0)
+    let namedReplacement = try XCTUnwrap(store.make(21, .textInput, 0))
+    namedReplacement.props[.id] = .text("item-title")
+    XCTAssertEqual(draft.value(for: namedReplacement), "Bread")
   }
 
   @MainActor func testSubmitButtonSendsOneEventWithTheFieldState() async throws {

@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 @MainActor struct EweNavigationTitle: View {
@@ -58,5 +59,493 @@ import SwiftUI
     .buttonStyle(.borderless)
     .disabled(node.props[.enabled] == .bool(false))
     .accessibilityLabel(node.props[.a11yLabel]?.description ?? node.text ?? "")
+  }
+}
+
+/// Native radio choice button that dispatches selection events.
+@MainActor struct EweRadio<Children: View>: View {
+  let node: NodeRecord
+  let children: Children
+  let onSelect: () -> Void
+
+  init(node: NodeRecord, @ViewBuilder children: () -> Children, onSelect: @escaping () -> Void) {
+    self.node = node
+    self.children = children()
+    self.onSelect = onSelect
+  }
+
+  private var checked: Bool { node.props[.checked] == .bool(true) }
+
+  var body: some View {
+    Button(action: onSelect) {
+      HStack(spacing: 8) {
+        Image(systemName: checked ? "largecircle.fill.circle" : "circle")
+          .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+        VStack(alignment: .leading, spacing: 2) {
+          if let label = node.text, !label.isEmpty {
+            Text(label)
+          }
+          children
+        }
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(checked ? .isSelected : [])
+    .accessibilityValue(checked ? "Selected" : "Unselected")
+  }
+}
+
+/// Native pressable toggle button with pressed state.
+@MainActor struct EweToggleButton<Children: View>: View {
+  let node: NodeRecord
+  let children: Children
+  let onToggle: (Bool) -> Void
+
+  init(node: NodeRecord, @ViewBuilder children: () -> Children, onToggle: @escaping (Bool) -> Void) {
+    self.node = node
+    self.children = children()
+    self.onToggle = onToggle
+  }
+
+  private var checked: Bool { node.props[.checked] == .bool(true) }
+
+  var body: some View {
+    Toggle(
+      isOn: Binding(
+        get: { checked },
+        set: { next in onToggle(next) }
+      )
+    ) {
+      HStack(spacing: 6) {
+        children
+        if let label = node.text, !label.isEmpty {
+          Text(label)
+        }
+      }
+    }
+    .toggleStyle(.button)
+    .accessibilityAddTraits(checked ? .isSelected : [])
+  }
+}
+
+/// Multiline text editor with placeholder support.
+@MainActor struct EweTextarea: View {
+  let node: NodeRecord
+  let bridge: EventBridge
+  @State private var text = ""
+  @Environment(\.eweSheetDraft) private var sheetDraft
+
+  private var placeholder: String {
+    node.props[.placeholder]?.description ?? ""
+  }
+
+  var body: some View {
+    let binding = Binding<String>(
+      get: { sheetDraft?.value(for: node) ?? text },
+      set: { value in
+        if let sheetDraft {
+          sheetDraft.set(value, for: node)
+        } else {
+          text = value
+        }
+        bridge.send(.change, node: node.id, value: value)
+      }
+    )
+    ZStack(alignment: .topLeading) {
+      TextEditor(text: binding)
+        .frame(minHeight: 80)
+      if binding.wrappedValue.isEmpty && !placeholder.isEmpty {
+        Text(placeholder)
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 5)
+          .padding(.vertical, 8)
+          .allowsHitTesting(false)
+      }
+    }
+    .onAppear { text = node.props[.value]?.description ?? "" }
+    .onChange(of: node.props[.value]) { _, updated in
+      if sheetDraft != nil {
+        sheetDraft?.set(nil, for: node)
+      } else {
+        let next = updated?.description ?? ""
+        if next != text { text = next }
+      }
+    }
+  }
+}
+
+/// Bounds, step, and scale rules for sliders and range sliders.
+struct SliderSpec: Equatable, Sendable {
+  let min: Double
+  let max: Double
+  let step: Double
+  let logarithmic: Bool
+
+  init(min: Double = 0, max: Double = 100, step: Double = 1, logarithmic: Bool = false) {
+    let validMin = min.isFinite ? min : 0
+    let validMax = max.isFinite && max > validMin ? max : validMin + 100
+    let validStep = step.isFinite && step > 0 ? step : 1
+    self.min = validMin
+    self.max = validMax
+    self.step = validStep
+    self.logarithmic = logarithmic && validMin > 0 && validMax > validMin
+  }
+
+  @MainActor init(node: NodeRecord, fallback: NodeRecord? = nil) {
+    let minVal = Self.parseDouble(node.props[.rangeMin] ?? fallback?.props[.rangeMin]) ?? 0
+    let maxVal = Self.parseDouble(node.props[.rangeMax] ?? fallback?.props[.rangeMax]) ?? 100
+    let stepVal = Self.parseDouble(node.props[.rangeStep] ?? fallback?.props[.rangeStep]) ?? 1
+    let scaleName = (node.props[.sliderScale] ?? fallback?.props[.sliderScale])?.description.lowercased()
+    self.init(min: minVal, max: maxVal, step: stepVal, logarithmic: scaleName == "logarithmic")
+  }
+
+  static func parseDouble(_ value: Value?) -> Double? {
+    guard let text = value?.description, let parsed = Double(text), parsed.isFinite else {
+      return nil
+    }
+    return parsed
+  }
+
+  func clamp(_ value: Double) -> Double {
+    Swift.min(Swift.max(value, min), max)
+  }
+
+  func snap(_ value: Double) -> Double {
+    let clamped = clamp(value)
+    let steps = ((clamped - min) / step).rounded()
+    return clamp(min + steps * step)
+  }
+
+  func fraction(for value: Double) -> Double {
+    let clamped = clamp(value)
+    if logarithmic {
+      let denom = log(max) - log(min)
+      guard denom > 0 else { return 0 }
+      return Swift.min(Swift.max((log(clamped) - log(min)) / denom, 0), 1)
+    }
+    let span = max - min
+    guard span > 0 else { return 0 }
+    return Swift.min(Swift.max((clamped - min) / span, 0), 1)
+  }
+
+  func value(for fraction: Double) -> Double {
+    let t = Swift.min(Swift.max(fraction, 0), 1)
+    let raw: Double
+    if logarithmic {
+      raw = exp(log(min) + t * (log(max) - log(min)))
+    } else {
+      raw = min + t * (max - min)
+    }
+    return snap(raw)
+  }
+
+  func format(_ value: Double) -> String {
+    let snapped = snap(value)
+    if snapped.rounded() == snapped && step.rounded() == step {
+      return String(Int64(snapped))
+    }
+    return String(format: "%g", snapped)
+  }
+}
+
+/// Native single-thumb slider wired to wire bounds and change events.
+@MainActor struct EweSlider: View {
+  let node: NodeRecord
+  let onChange: (String) -> Void
+  @State private var current: Double = 0
+  @State private var initialized = false
+
+  private var spec: SliderSpec { SliderSpec(node: node) }
+
+  private var propValue: Double {
+    spec.clamp(SliderSpec.parseDouble(node.props[.value]) ?? spec.min)
+  }
+
+  var body: some View {
+    let activeSpec = spec
+    let label = node.text ?? node.props[.a11yLabel]?.description ?? ""
+    Group {
+      if activeSpec.logarithmic {
+        Slider(
+          value: Binding(
+            get: { activeSpec.fraction(for: initialized ? current : propValue) },
+            set: { fraction in
+              let next = activeSpec.value(for: fraction)
+              current = next
+              initialized = true
+              onChange(activeSpec.format(next))
+            }
+          ),
+          in: 0...1
+        ) {
+          Text(label)
+        }
+      } else {
+        Slider(
+          value: Binding(
+            get: { initialized ? current : propValue },
+            set: { next in
+              let snapped = activeSpec.snap(next)
+              current = snapped
+              initialized = true
+              onChange(activeSpec.format(snapped))
+            }
+          ),
+          in: activeSpec.min...activeSpec.max,
+          step: activeSpec.step
+        ) {
+          Text(label)
+        }
+      }
+    }
+    .onAppear {
+      current = propValue
+      initialized = true
+    }
+    .onChange(of: node.props[.value]) { _, _ in
+      current = propValue
+    }
+    .accessibilityValue(activeSpec.format(initialized ? current : propValue))
+  }
+}
+
+/// Native dual-thumb range slider that updates its lower and upper child endpoints.
+@MainActor struct EweRangeSlider: View {
+  let node: NodeRecord
+  let endpoints: [NodeRecord]
+  let onChange: (UInt32, String) -> Void
+  @State private var lowerValue: Double = 0
+  @State private var upperValue: Double = 100
+  @State private var initialized = false
+
+  private var spec: SliderSpec { SliderSpec(node: node, fallback: endpoints.first) }
+
+  private func endpointBounds(spec: SliderSpec) -> (Double, Double) {
+    let rawLower = SliderSpec.parseDouble(endpoints.first?.props[.value]) ?? spec.min
+    let rawUpper = SliderSpec.parseDouble(endpoints.dropFirst().first?.props[.value]) ?? spec.max
+    let clampedLower = spec.clamp(rawLower)
+    let clampedUpper = Swift.max(clampedLower, spec.clamp(rawUpper))
+    return (clampedLower, clampedUpper)
+  }
+
+  var body: some View {
+    let activeSpec = spec
+    let bounds = endpointBounds(spec: activeSpec)
+    let low = initialized ? lowerValue : bounds.0
+    let high = initialized ? upperValue : bounds.1
+    let lowFraction = activeSpec.fraction(for: low)
+    let highFraction = activeSpec.fraction(for: high)
+    let disabled = node.props[.enabled] == .bool(false)
+
+    GeometryReader { proxy in
+      let thumbDiameter: CGFloat = 24
+      let trackWidth = max(1, proxy.size.width - thumbDiameter)
+      let lowX = CGFloat(lowFraction) * trackWidth
+      let highX = CGFloat(highFraction) * trackWidth
+
+      ZStack(alignment: .leading) {
+        Capsule()
+          .fill(Color.secondary.opacity(0.28))
+          .frame(height: 6)
+          .padding(.horizontal, thumbDiameter / 2)
+
+        Capsule()
+          .fill(Color.accentColor)
+          .frame(width: max(0, highX - lowX), height: 6)
+          .offset(x: lowX + thumbDiameter / 2)
+
+        Circle()
+          .fill(Color.white)
+          .overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
+          .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+          .frame(width: thumbDiameter, height: thumbDiameter)
+          .offset(x: lowX)
+          .gesture(
+            DragGesture(minimumDistance: 0)
+              .onChanged { gesture in
+                guard !disabled, let lowerNode = endpoints.first else { return }
+                let fraction = Double((gesture.location.x - thumbDiameter / 2) / trackWidth)
+                let candidate = Swift.min(activeSpec.value(for: fraction), high)
+                if candidate != lowerValue || !initialized {
+                  lowerValue = candidate
+                  upperValue = high
+                  initialized = true
+                  onChange(lowerNode.id, activeSpec.format(candidate))
+                }
+              }
+          )
+          .accessibilityLabel(endpoints.first?.props[.a11yLabel]?.description ?? "Minimum")
+          .accessibilityValue(activeSpec.format(low))
+
+        Circle()
+          .fill(Color.white)
+          .overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
+          .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+          .frame(width: thumbDiameter, height: thumbDiameter)
+          .offset(x: highX)
+          .gesture(
+            DragGesture(minimumDistance: 0)
+              .onChanged { gesture in
+                guard !disabled, let upperNode = endpoints.dropFirst().first else { return }
+                let fraction = Double((gesture.location.x - thumbDiameter / 2) / trackWidth)
+                let candidate = Swift.max(activeSpec.value(for: fraction), low)
+                if candidate != upperValue || !initialized {
+                  lowerValue = low
+                  upperValue = candidate
+                  initialized = true
+                  onChange(upperNode.id, activeSpec.format(candidate))
+                }
+              }
+          )
+          .accessibilityLabel(endpoints.dropFirst().first?.props[.a11yLabel]?.description ?? "Maximum")
+          .accessibilityValue(activeSpec.format(high))
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+    .frame(minHeight: 32)
+    .onAppear {
+      lowerValue = bounds.0
+      upperValue = bounds.1
+      initialized = true
+    }
+    .onChange(of: endpoints.first?.props[.value]) { _, _ in
+      let updated = endpointBounds(spec: spec)
+      lowerValue = updated.0
+      upperValue = updated.1
+    }
+    .onChange(of: endpoints.dropFirst().first?.props[.value]) { _, _ in
+      let updated = endpointBounds(spec: spec)
+      lowerValue = updated.0
+      upperValue = updated.1
+    }
+  }
+}
+
+/// Native select picker when options carry values, or a child container otherwise.
+@MainActor struct EweSelect<Children: View>: View {
+  let node: NodeRecord
+  let optionNodes: [NodeRecord]
+  let children: Children
+  let spacing: CGFloat?
+  let alignment: HorizontalAlignment
+  let onSelect: (String) -> Void
+
+  init(
+    node: NodeRecord,
+    optionNodes: [NodeRecord],
+    spacing: CGFloat?,
+    alignment: HorizontalAlignment,
+    onSelect: @escaping (String) -> Void,
+    @ViewBuilder children: () -> Children
+  ) {
+    self.node = node
+    self.optionNodes = optionNodes
+    self.spacing = spacing
+    self.alignment = alignment
+    self.onSelect = onSelect
+    self.children = children()
+  }
+
+  private var usesNativeMenu: Bool {
+    node.actions[.change] != nil
+      && !optionNodes.isEmpty
+      && optionNodes.allSatisfy { $0.props[.value] != nil && $0.actions[.tap] == nil }
+  }
+
+  var body: some View {
+    if usesNativeMenu {
+      let selectedValue = node.props[.value]?.description ?? ""
+      let selectedLabel =
+        optionNodes.first(where: { $0.props[.value]?.description == selectedValue })?.text
+        ?? node.props[.placeholder]?.description
+        ?? node.text
+        ?? selectedValue
+      Menu {
+        ForEach(optionNodes, id: \.renderIdentity) { option in
+          let optionValue = option.props[.value]?.description ?? ""
+          Button {
+            onSelect(optionValue)
+          } label: {
+            if optionValue == selectedValue {
+              Label(option.text ?? optionValue, systemImage: "checkmark")
+            } else {
+              Text(option.text ?? optionValue)
+            }
+          }
+          .disabled(option.props[.enabled] == .bool(false))
+        }
+      } label: {
+        HStack(spacing: 6) {
+          Text(selectedLabel)
+            .lineLimit(1)
+          Image(systemName: "chevron.up.chevron.down")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .frame(minHeight: 36)
+        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+      }
+      .accessibilityValue(selectedLabel)
+    } else {
+      VStack(alignment: alignment, spacing: spacing) {
+        children
+      }
+      .accessibilityValue(node.props[.value]?.description ?? "")
+    }
+  }
+}
+
+/// Native combobox that renders its children or a standalone editable text field.
+@MainActor struct EweCombobox<Children: View>: View {
+  let node: NodeRecord
+  let hasChildren: Bool
+  let spacing: CGFloat?
+  let alignment: HorizontalAlignment
+  let bridge: EventBridge
+  let children: Children
+  @State private var query = ""
+
+  init(
+    node: NodeRecord,
+    hasChildren: Bool,
+    spacing: CGFloat?,
+    alignment: HorizontalAlignment,
+    bridge: EventBridge,
+    @ViewBuilder children: () -> Children
+  ) {
+    self.node = node
+    self.hasChildren = hasChildren
+    self.spacing = spacing
+    self.alignment = alignment
+    self.bridge = bridge
+    self.children = children()
+  }
+
+  var body: some View {
+    if hasChildren {
+      VStack(alignment: alignment, spacing: spacing) {
+        children
+      }
+      .accessibilityValue(node.props[.value]?.description ?? "")
+    } else {
+      let binding = Binding<String>(
+        get: { query },
+        set: { value in
+          query = value
+          bridge.send(.change, node: node.id, value: value)
+        }
+      )
+      TextField(node.props[.placeholder]?.description ?? node.text ?? "", text: binding)
+        .textFieldStyle(.roundedBorder)
+        .onSubmit { bridge.send(.submit, node: node.id, value: query) }
+        .onAppear { query = node.props[.value]?.description ?? "" }
+        .onChange(of: node.props[.value]) { _, updated in
+          let next = updated?.description ?? ""
+          if next != query { query = next }
+        }
+    }
   }
 }

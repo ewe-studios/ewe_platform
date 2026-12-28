@@ -58,10 +58,7 @@ fn typed_queries_rollback_and_reopen_an_earlier_gallery_database() {
         .expect("Create the browser profile fixture directory");
     let profile = TestBrowserProfile::create(fixture.path(), &context)
         .expect("Reserve a private browser profile");
-    let browser = LaunchConfig::chromium()
-        .ctx(context)
-        .headless(!web::is_headful())
-        .test_profile(profile);
+    let browser = chromium_config(context, profile);
     let driver =
         BrowserDriver::launch(browser.clone()).expect("Launch Chromium for the Turso contract");
     {
@@ -93,10 +90,7 @@ fn two_tabs_share_the_database_and_release_cursors() {
         .expect("Create the browser profile fixture directory");
     let profile = TestBrowserProfile::create(fixture.path(), &context)
         .expect("Reserve a private browser profile");
-    let browser = LaunchConfig::chromium()
-        .ctx(context)
-        .headless(!web::is_headful())
-        .test_profile(profile);
+    let browser = chromium_config(context, profile);
     let origin = server.endpoint();
     let driver = BrowserDriver::launch(browser.clone()).expect("Launch isolated Chromium");
     {
@@ -143,6 +137,23 @@ fn two_tabs_share_the_database_and_release_cursors() {
         .close()
         .expect("Close the recovered Chromium process");
     block_on_future_scoped(server.shutdown()).expect("Shut down the Turso fixture server");
+}
+
+fn chromium_config(
+    context: foundation_core::valtron::Ctx,
+    profile: TestBrowserProfile,
+) -> LaunchConfig {
+    let mut browser = LaunchConfig::chromium()
+        .ctx(context)
+        .headless(!web::is_headful())
+        .test_profile(profile);
+    // Keep background tabs from throttling the idle cursor timer.
+    browser.extra_args = vec![
+        "--disable-background-timer-throttling".into(),
+        "--disable-renderer-backgrounding".into(),
+        "--disable-backgrounding-occluded-windows".into(),
+    ];
+    browser
 }
 
 fn serve_contract(context: foundation_core::valtron::Ctx) -> ServerStub {

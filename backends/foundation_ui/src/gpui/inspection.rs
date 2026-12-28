@@ -4,6 +4,8 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(all(feature = "gpui-inspection", feature = "inspection-driver"))]
+pub mod driver;
 #[cfg(target_os = "linux")]
 pub mod linux;
 
@@ -97,7 +99,6 @@ pub enum WindowStep {
         id: String,
     },
     /// Turn the mouse wheel at a named element. Positive notches scroll down.
-    #[cfg(target_os = "linux")]
     Scroll {
         /// The identifier of the element under the pointer.
         id: String,

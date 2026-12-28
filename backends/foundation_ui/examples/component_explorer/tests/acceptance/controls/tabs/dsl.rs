@@ -226,6 +226,7 @@ pub(super) fn disabled_profile(row: Row, attempt: Attempt) -> TabsCase {
 fn wide_license() -> Vec<Step> {
     vec![
         read([Selected(ACCOUNT, true)]),
+        input(Activate(OptionsMenu), []),
         input(Activate(ShowMore), [Visible(LICENSE, true)]),
         input(Click(LICENSE), [Selected(LICENSE, true)]),
         input(Focus(LICENSE), [Focused(LICENSE)]),
@@ -577,7 +578,12 @@ pub(super) enum MenuAction {
 pub(super) fn only_static_rows_have_more() -> TabsCase {
     let hidden = STATIC_ROWS.map(|row| Visible(More(row), false));
     case(
-        [read(hidden), input(Activate(ShowMore), [])],
+        [
+            read(hidden),
+            input(Activate(OptionsMenu), []),
+            input(Activate(ShowMore), []),
+            input(Activate(MaxWidthMenu), []),
+        ],
         input(
             Activate(Width(60)),
             [Visible(More(DynamicRow), false), Visible(More(Fill), false)],
@@ -588,7 +594,9 @@ pub(super) fn only_static_rows_have_more() -> TabsCase {
 pub(super) fn more_menu(row: Row, action: MenuAction) -> TabsCase {
     let mut given = vec![
         read([Visible(More(row), false)]),
+        input(Activate(OptionsMenu), []),
         input(Activate(ShowMore), []),
+        input(Activate(MaxWidthMenu), []),
         input(Activate(Width(60)), [Visible(More(row), true)]),
     ];
     let when = match action {
@@ -729,6 +737,15 @@ fn select_filling_profile() -> Step {
     input(Activate(PROFILE_FILL), [Selected(PROFILE_FILL, true)])
 }
 
+fn size_label(size: Size) -> &'static str {
+    match size {
+        Size::ExtraSmall => "Size: XSmall",
+        Size::Small => "Size: Small",
+        Size::Medium => "Size: Medium",
+        Size::Large => "Size: Large",
+    }
+}
+
 pub(super) fn size_change(size: Size) -> TabsCase {
     let mut given = vec![select_filling_profile()];
     let prior = match size {
@@ -736,8 +753,13 @@ pub(super) fn size_change(size: Size) -> TabsCase {
         Size::Medium => Size::Large,
         _ => Size::Medium,
     };
+    given.push(input(Activate(SizeMenu), []));
     given.push(input(
         Activate(Target::Size(prior)),
+        [Label(SizeMenu, size_label(prior))],
+    ));
+    given.push(input(
+        Activate(SizeMenu),
         [Selected(Target::Size(prior), true)],
     ));
     case(
@@ -745,7 +767,7 @@ pub(super) fn size_change(size: Size) -> TabsCase {
         input(
             Activate(Target::Size(size)),
             [
-                Selected(Target::Size(size), true),
+                Label(SizeMenu, size_label(size)),
                 Selected(PROFILE_FILL, true),
             ],
         ),
@@ -762,18 +784,30 @@ pub(super) fn width_change(cap: Option<u16>) -> TabsCase {
         ]),
         select_filling_profile(),
     ];
-    let target = if let Some(cap) = cap {
-        Width(cap)
+    let (target, expected_label) = if let Some(cap) = cap {
+        let label = match cap {
+            60 => "Max width: 60px",
+            90 => "Max width: 90px",
+            120 => "Max width: 120px",
+            160 => "Max width: 160px",
+            _ => unreachable!("Supported width cap"),
+        };
+        (Width(cap), label)
     } else {
-        given.push(input(Activate(Width(160)), [Selected(Width(160), true)]));
-        UnlimitedWidth
+        given.push(input(Activate(MaxWidthMenu), []));
+        given.push(input(
+            Activate(Width(160)),
+            [Label(MaxWidthMenu, "Max width: 160px")],
+        ));
+        (UnlimitedWidth, "Max width: Unlimited")
     };
+    given.push(input(Activate(MaxWidthMenu), []));
     case(
         given,
         input(
             Activate(target),
             [
-                Selected(target, true),
+                Label(MaxWidthMenu, expected_label),
                 Label(pill, "Documents & Files"),
                 Selected(PROFILE_FILL, true),
             ],

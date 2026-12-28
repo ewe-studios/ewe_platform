@@ -1,12 +1,13 @@
 //! Show a named image and its fallback through the native image loader.
 
+use foundation_theme::compiled::{KnownProp, StyleKeyword, StyleValue};
 use foundation_ui::shared::avatar::avatar_initials;
 use gpui::{
-    div, img, AnyElement, Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, Role,
-    Stateful, StatefulInteractiveElement, Styled, StyledImage,
+    AnyElement, Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, Role, Stateful,
+    StatefulInteractiveElement, Styled, StyledImage, div, img,
 };
 
-use super::{find_node_id, image_path, style, DesktopNode, Surface};
+use super::{DesktopNode, Surface, find_node_id, style};
 
 #[cfg(feature = "desktop-headless-tests")]
 pub(super) type ObservedFallbacks =
@@ -17,6 +18,7 @@ pub(super) fn render(
     node: &DesktopNode,
     surface: &Surface,
     viewport: style::Viewport,
+    in_picture_with_description: bool,
     reduced: bool,
 ) -> AnyElement {
     let mut image = style::apply(view.role(Role::Image), node, &surface.utilities, viewport);
@@ -35,7 +37,7 @@ pub(super) fn render(
             .justify_center()
             .overflow_hidden();
     }
-    let text = fallback_text(node, surface, avatar);
+    let text = fallback_text(node, in_picture_with_description, avatar);
     let fallback = ImageFallback {
         text,
         #[cfg(feature = "desktop-headless-tests")]
@@ -43,18 +45,32 @@ pub(super) fn render(
         #[cfg(feature = "desktop-headless-tests")]
         observed: surface.image_fallbacks.clone(),
     };
-    if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
+    if let Some(path) = surface
+        .clipboard
+        .source(node)
+        .and_then(|source| surface.image_paths.as_ref()?(source))
+    {
         if let Some(icon) = tinted_icon(&path, node, surface, viewport.dark, reduced) {
             return image.child(icon).into_any_element();
         }
-        let fit = if style::value(node, &surface.utilities, "object-fit", viewport.dark)
-            == Some("contain")
+        let fit = if style::keyword(
+            node,
+            &surface.utilities,
+            KnownProp::ObjectFit,
+            viewport.dark,
+        ) == Some(StyleKeyword::Contain)
         {
             ObjectFit::Contain
         } else {
             ObjectFit::Cover
         };
         let portrait = img(path).size_full().object_fit(fit);
+        #[cfg(feature = "desktop-headless-tests")]
+        let portrait = if let Some(cache) = surface.headless_image_cache.as_ref() {
+            portrait.image_cache(cache)
+        } else {
+            portrait
+        };
         let portrait = if avatar {
             // A stable child identifier lets the image loader schedule a redraw during loading.
             let loading = fallback.text.clone();
@@ -63,8 +79,7 @@ pub(super) fn render(
                 .aspect_square()
                 .with_loading(move || centered_fallback(loading.clone()));
             // Match the image corners to the frame, including custom portrait shapes.
-            match style::value(node, &surface.utilities, "border-radius", viewport.dark)
-                .and_then(style::points)
+            match style::resolve_points(node, &surface.utilities, KnownProp::BorderRadius, viewport)
             {
                 Some(radius) => portrait.rounded(radius),
                 None => portrait.rounded_full(),
@@ -74,13 +89,15 @@ pub(super) fn render(
         } else {
             // The loader tracks pending images by child identity and schedules a redraw.
             let portrait = portrait.id(("content-image", node.id() as usize));
-            let portrait =
-                match style::value(node, &surface.utilities, "border-radius", viewport.dark)
-                    .and_then(style::points)
-                {
-                    Some(radius) => portrait.rounded(radius),
-                    None => portrait,
-                };
+            let portrait = match style::resolve_points(
+                node,
+                &surface.utilities,
+                KnownProp::BorderRadius,
+                viewport,
+            ) {
+                Some(radius) => portrait.rounded(radius),
+                None => portrait,
+            };
             portrait
                 .with_fallback(move || fallback.render())
                 .into_any_element()
@@ -92,7 +109,11 @@ pub(super) fn render(
     image.into_any_element()
 }
 
-pub(super) fn color<'a>(node: &DesktopNode, surface: &'a Surface, dark: bool) -> Option<&'a str> {
+pub(super) fn color_value<'a>(
+    node: &DesktopNode,
+    surface: &'a Surface,
+    dark: bool,
+) -> Option<&'a StyleValue> {
     let source = surface
         .rating_hover
         .and_then(|id| {
@@ -111,7 +132,7 @@ pub(super) fn color<'a>(node: &DesktopNode, surface: &'a Surface, dark: bool) ->
                 })
         })
         .unwrap_or(node);
-    style::value(source, &surface.utilities, "color", dark)
+    style::prop(source, &surface.utilities, KnownProp::Color, dark)
 }
 
 fn has_class(node: &DesktopNode, name: &str) -> bool {
@@ -147,18 +168,32 @@ fn centered_fallback(text: Option<String>) -> AnyElement {
         .into_any_element()
 }
 
-fn fallback_text(node: &DesktopNode, surface: &Surface, avatar: bool) -> Option<String> {
+fn fallback_text(
+    node: &DesktopNode,
+    in_picture_with_description: bool,
+    avatar: bool,
+) -> Option<String> {
     if avatar {
         Some(avatar_initials(node.label().unwrap_or_default()))
-    } else if find_node_id(surface.view.root(), node.parent())
-        .is_some_and(|parent| has_class(parent, "picture-with-description"))
-    {
+    } else if in_picture_with_description {
         None
     } else {
         node.label()
             .filter(|label| !label.is_empty())
             .map(str::to_owned)
     }
+}
+
+pub(super) fn svg_from_path(path: &std::path::Path, surface: &Surface) -> gpui::Svg {
+    #[cfg(feature = "desktop-headless-tests")]
+    if surface.headless_image_cache.is_some() {
+        if let Some(bytes) = super::headless::read_svg_bytes(path) {
+            return gpui::svg().data(&bytes);
+        }
+    }
+    #[cfg(not(feature = "desktop-headless-tests"))]
+    let _ = surface;
+    gpui::svg().external_path(path.to_string_lossy().into_owned())
 }
 
 fn tinted_icon(
@@ -170,10 +205,9 @@ fn tinted_icon(
 ) -> Option<AnyElement> {
     if has_class(node, "icon-tint") && path.extension().is_some_and(|extension| extension == "svg")
     {
-        let tone = color(node, surface, dark).and_then(|value| gpui::Rgba::try_from(value).ok());
-        if let (Some(color), Some(file)) = (tone, path.to_str()) {
-            let glyph = gpui::svg()
-                .external_path(file.to_owned())
+        let tone = color_value(node, surface, dark).and_then(style::as_color);
+        if let (Some(color), Some(_)) = (tone, path.to_str()) {
+            let glyph = svg_from_path(path, surface)
                 .size_full()
                 .text_color(color);
             let glyph = if let Some(angle) = node
@@ -190,10 +224,17 @@ fn tinted_icon(
             } else {
                 glyph
             };
-            if !reduced && has_class(node, "spinner-ring") {
+            if !reduced && !has_class(node, "static-preview") && has_class(node, "spinner-ring") {
                 use gpui::AnimationExt as _;
                 let mut spin = gpui::Animation::new(std::time::Duration::from_millis(800)).repeat();
-                if has_class(node, "spinner-eased") {
+                if has_class(node, "spinner-bounce") {
+                    spin = spin.with_easing(|t| {
+                        let u = if t < 0.5 { t * 2.0 } else { (1.0 - t) * 2.0 };
+                        gpui::ease_in_out(u)
+                    });
+                } else if has_class(node, "spinner-ease-out-quint") {
+                    spin = spin.with_easing(|t| 1.0 - (1.0 - t).powi(5));
+                } else {
                     spin = spin.with_easing(gpui::ease_in_out);
                 }
                 let icon =

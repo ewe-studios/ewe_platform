@@ -238,15 +238,18 @@ async fn observe_simulator(
         .expect("export the visible text");
     if let Some(output) = std::env::var_os("EWE_HELLO_CAPTURES") {
         let output = PathBuf::from(output);
-        fs::create_dir_all(&output).expect("create the capture directory");
-        fs::copy(
-            simulator
-                .export_attachment(&root.join("screenshot"), &result, "EweRenderedScreen*")
-                .await
-                .expect("export the host screenshot"),
-            output.join("hello-ios.png"),
-        )
-        .expect("save the iOS host screenshot");
+        simulator
+            .export_named_attachments(
+                root,
+                &result,
+                &output,
+                &[
+                    ("hello-ios.png", "EweRenderedScreen*"),
+                    ("hello-ios.json", "EweInspectionEweRenderedText*"),
+                ],
+            )
+            .await
+            .expect("export the iOS host screenshot and inspection report");
     }
 
     if let Some(output) = std::env::var_os("EWE_HELLO_DEMO_APPS") {
@@ -422,25 +425,27 @@ impl RemoteApplication for RemoteIosDriver {
             .expect("complete the iOS simulator test");
         if let Some(output) = std::env::var_os("EWE_HELLO_SERVER_CAPTURES") {
             let output = PathBuf::from(output);
-            fs::create_dir_all(&output).expect("create the selected-window capture directory");
             let root = session
                 .fixture
                 .as_ref()
                 .expect("the simulator fixture remains open")
                 .path();
             let result = root.join("Render.xcresult");
-            for (name, filter) in [
-                ("server-ios-initial.png", "EweServerInitialScreen_*.png"),
-                ("server-ios-updated.png", "EweServerUpdatedScreen_*.png"),
-            ] {
-                let directory = root.join(format!("export-{name}"));
-                let attachment = session
-                    .simulator
-                    .export_attachment(&directory, &result, filter)
-                    .await
-                    .expect("export the selected-window screenshot");
-                fs::copy(attachment, output.join(name)).expect("save selected-window screenshot");
-            }
+            session
+                .simulator
+                .export_named_attachments(
+                    root,
+                    &result,
+                    &output,
+                    &[
+                        ("server-ios-initial.png", "EweServerInitialScreen_*.png"),
+                        ("server-ios-initial.json", "EweInspectionEweServerInitial*"),
+                        ("server-ios-updated.png", "EweServerUpdatedScreen_*.png"),
+                        ("server-ios-updated.json", "EweInspectionEweServerUpdated*"),
+                    ],
+                )
+                .await
+                .expect("export the selected-window screenshots and inspection reports");
         }
         self._finished_fixture = session.fixture.take();
     }

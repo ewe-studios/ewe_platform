@@ -115,3 +115,22 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+### Move between sectors
+
+[Compare the circular charts](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+
+```gherkin
+Rule: Each sector moves independently on selection and release
+Scenario: Move between regional sectors
+  Given I see all sectors in Revenue by Region
+  When I point to Europe
+  Then its outer edge extends by six points
+  And the other sectors fade to 65 percent of their original opacity
+  When I move to another sector
+  Then the previous sector returns while the new sector extends
+  When I leave the plot
+  Then all sectors return to their original sizes and colors
+```
+
+The hole and the spaces between sectors do not select a value.

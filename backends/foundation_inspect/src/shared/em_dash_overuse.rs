@@ -38,6 +38,12 @@ pub(super) fn evaluate(snapshot: &Snapshot, settings: &RuleSettings) -> CheckRes
         return result;
     };
 
+    if let Some(reason) = &copy.truncated_reason {
+        result.status = Status::Unknown;
+        result.notes.push(reason.clone());
+        return result;
+    }
+
     if !copy.separator_limits.is_empty() {
         result.status = Status::Unknown;
         result.inputs["separator_limits"] = json!(copy.separator_limits);

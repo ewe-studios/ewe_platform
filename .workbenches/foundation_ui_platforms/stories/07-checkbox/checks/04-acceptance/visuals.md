@@ -87,7 +87,7 @@ Reject centered indicators between lines, help under the square, a clipped final
 ## Evidence limits
 
 The desktop checks compare named text, control bounds, painted square sizes, borders, corner radii, focus, accessible states and actions.
-The heading check needs named section titles and descriptions. The current view lacks those names.
+Check the page heading and each named section title and description in both modes.
 Inspect actual glyph paths, offsets, fade, font weights and sizes, color contrast, opacity and frame outlines in both captures.
 Also inspect frame padding, toolbar placement, extra menu entries, text baselines, final word placement, link underline and clipping.
 The desktop host does not expose these details together. A mixed accessible value alone cannot prove a visible Minus.

@@ -1,0 +1,89 @@
+test	result	evidence
+collapsible::desktop::desktop_local::open_collapsible	ok	unchanged
+collapsible::desktop::desktop_local::page_description	ok	phase correction
+collapsible::desktop::desktop_local::initial_frame_geometry	ok	unchanged
+collapsible::desktop::desktop_local::toggle_details	ok	phase correction
+collapsible::desktop::desktop_local::collapse_details	ok	unchanged
+collapsible::desktop::desktop_local::click_question_text	ok	phase correction
+collapsible::desktop::desktop_local::bottom_trigger	ok	phase correction
+collapsible::desktop::desktop_local::expand_settings	ok	unchanged
+collapsible::desktop::desktop_local::toggle_email	ok	phase correction
+collapsible::desktop::desktop_local::expand_keys	ok	unchanged
+collapsible::desktop::desktop_local::development_more	ok	phase correction
+collapsible::desktop::desktop_local::collapse_ui	ok	unchanged
+collapsible::desktop::desktop_local::expand_profile	ok	unchanged
+collapsible::desktop::desktop_local::headings_and_descriptions	ok	unchanged
+collapsible::desktop::desktop_local::initial_disclosures	ok	unchanged
+collapsible::desktop::desktop_local::turn_off_push	ok	phase correction
+collapsible::desktop::desktop_local::turn_on_sms	ok	phase correction
+collapsible::desktop::desktop_local::reopen_settings	ok	unchanged
+collapsible::desktop::desktop_local::displayed_masks	ok	unchanged
+collapsible::desktop::desktop_local::add_key	ok	phase correction
+collapsible::desktop::desktop_local::billing	ok	phase correction
+collapsible::desktop::desktop_local::expand_ui	ok	unchanged
+collapsible::desktop::desktop_local::hover_nested_rows	ok	unchanged
+collapsible::desktop::desktop_local::collapse_components	ok	unchanged
+collapsible::desktop::desktop_local::reopen_components	ok	unchanged
+collapsible::desktop::desktop_local::password_answer	ok	phase correction
+collapsible::desktop::desktop_local::billing_summary	ok	unchanged
+collapsible::desktop::desktop_local::collapse_profile	ok	phase correction
+collapsible::desktop::desktop_local::restore_profile_details	ok	unchanged
+collapsible::desktop::desktop_local::reveal_notification_defaults	ok	unchanged
+collapsible::desktop::desktop_local::restore_closed_folder	ok	unchanged
+collapsible::desktop::desktop_local::preserve_order_summary	ok	phase correction
+collapsible::desktop::desktop_local::base_restore_closed_child	ok	unchanged
+collapsible::desktop::desktop_local::base_restore_open_child	ok	unchanged
+collapsible::desktop::desktop_local::styled_question_in_both_themes	ok	phase correction
+sample_workflows::desktop::desktop_local::opening_nested_section_shows_its_content	ok	unchanged
+sample_workflows::desktop::desktop_local::closing_outer_section_hides_its_child	ok	unchanged
+sample_workflows::desktop::desktop_local::reopening_outer_section_restores_the_open_child	ok	unchanged
+sample_workflows::desktop::desktop_local::resetting_collapsible_hides_the_child	ok	unchanged
+sample_workflows::desktop::desktop_local::returning_from_collapsible_restores_its_component_card_focus	ok	unchanged
+sample_workflows::desktop::desktop_local::collapsed_outer_section_rejects_child_activation	ok	unchanged
+sample_workflows::desktop::desktop_local::opening_child_after_its_parent_reveals_child_content	ok	unchanged
+sample_workflows::desktop::desktop_local::closing_outer_section_rejects_child_activation_again	ok	unchanged
+collapsible::desktop::desktop_in_process_server::open_collapsible	ok	unchanged
+collapsible::desktop::desktop_in_process_server::page_description	ok	phase correction
+collapsible::desktop::desktop_in_process_server::initial_frame_geometry	ok	unchanged
+collapsible::desktop::desktop_in_process_server::toggle_details	ok	phase correction
+collapsible::desktop::desktop_in_process_server::collapse_details	ok	unchanged
+collapsible::desktop::desktop_in_process_server::click_question_text	ok	phase correction
+collapsible::desktop::desktop_in_process_server::bottom_trigger	ok	phase correction
+collapsible::desktop::desktop_in_process_server::expand_settings	ok	unchanged
+collapsible::desktop::desktop_in_process_server::toggle_email	ok	phase correction
+collapsible::desktop::desktop_in_process_server::expand_keys	ok	unchanged
+collapsible::desktop::desktop_in_process_server::development_more	ok	phase correction
+collapsible::desktop::desktop_in_process_server::collapse_ui	ok	unchanged
+collapsible::desktop::desktop_in_process_server::expand_profile	ok	unchanged
+collapsible::desktop::desktop_in_process_server::headings_and_descriptions	ok	unchanged
+collapsible::desktop::desktop_in_process_server::initial_disclosures	ok	unchanged
+collapsible::desktop::desktop_in_process_server::turn_off_push	ok	phase correction
+collapsible::desktop::desktop_in_process_server::turn_on_sms	ok	phase correction
+collapsible::desktop::desktop_in_process_server::reopen_settings	ok	unchanged
+collapsible::desktop::desktop_in_process_server::displayed_masks	ok	unchanged
+collapsible::desktop::desktop_in_process_server::add_key	ok	phase correction
+collapsible::desktop::desktop_in_process_server::billing	ok	phase correction
+collapsible::desktop::desktop_in_process_server::expand_ui	ok	unchanged
+collapsible::desktop::desktop_in_process_server::hover_nested_rows	ok	unchanged
+collapsible::desktop::desktop_in_process_server::collapse_components	ok	unchanged
+collapsible::desktop::desktop_in_process_server::reopen_components	ok	unchanged
+collapsible::desktop::desktop_in_process_server::password_answer	ok	phase correction
+collapsible::desktop::desktop_in_process_server::billing_summary	ok	unchanged
+collapsible::desktop::desktop_in_process_server::collapse_profile	ok	phase correction
+collapsible::desktop::desktop_in_process_server::restore_profile_details	ok	unchanged
+collapsible::desktop::desktop_in_process_server::reveal_notification_defaults	ok	unchanged
+collapsible::desktop::desktop_in_process_server::restore_closed_folder	ok	unchanged
+collapsible::desktop::desktop_in_process_server::preserve_order_summary	ok	phase correction
+collapsible::desktop::desktop_in_process_server::base_restore_closed_child	ok	unchanged
+collapsible::desktop::desktop_in_process_server::base_restore_open_child	ok	unchanged
+collapsible::desktop::desktop_in_process_server::styled_question_in_both_themes	ok	phase correction
+sample_workflows::desktop::desktop_in_process_server::opening_nested_section_shows_its_content	ok	unchanged
+sample_workflows::desktop::desktop_in_process_server::closing_outer_section_hides_its_child	ok	unchanged
+sample_workflows::desktop::desktop_in_process_server::reopening_outer_section_restores_the_open_child	ok	unchanged
+sample_workflows::desktop::desktop_in_process_server::resetting_collapsible_hides_the_child	ok	unchanged
+sample_workflows::desktop::desktop_in_process_server::returning_from_collapsible_restores_its_component_card_focus	ok	unchanged
+sample_workflows::desktop::desktop_in_process_server::collapsed_outer_section_rejects_child_activation	ok	unchanged
+sample_workflows::desktop::desktop_in_process_server::opening_child_after_its_parent_reveals_child_content	ok	unchanged
+sample_workflows::desktop::desktop_in_process_server::closing_outer_section_rejects_child_activation_again	ok	unchanged
+sample_routes_integration::navigation_component_routes_draw_and_restore_each_card_in_one_session	ok	unchanged
+sample_routes_integration::sibling_sample_controls_keep_their_native_targets	ok	unchanged

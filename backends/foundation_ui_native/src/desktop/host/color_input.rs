@@ -13,11 +13,32 @@ pub(super) struct Preview {
     value: String,
 }
 
+// A themed swatch sends the appearance used for the current frame.
+pub(super) fn tap(node: &DesktopNode, dark: bool) -> Option<(&str, crate::EventInput)> {
+    let (reference, mut event) = node.tap_action()?;
+    if dark && has_class(node, "themed-swatch") {
+        event.value.push_str("/dark");
+    }
+    Some((reference, event))
+}
+
 pub(super) fn swatch(
     view: Stateful<Div>,
     node: &DesktopNode,
+    dark: bool,
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
+    if has_class(node, "preview-on-hover") {
+        if let Some((reference, mut event)) = tap(node, dark) {
+            let action = reference.to_owned();
+            "preview".clone_into(&mut event.event_name);
+            return view.on_hover(cx.listener(move |surface, entered: &bool, window, cx| {
+                if *entered {
+                    surface.activate(action.clone(), event.clone(), window, cx);
+                }
+            }));
+        }
+    }
     let Some(color) = node
         .classes()
         .split_ascii_whitespace()

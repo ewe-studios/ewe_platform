@@ -1,6 +1,19 @@
 # Plan for Styled Checkbox
 
-The original plan records approval on 15 December 2026. The revised checks await review. Product work remains on hold.
+The [20 December decision](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) approves desktop implementation after the [Kit audit](../../../checks/explorer-coverage/kit-audit.md).
+The earlier pause in [issue 2595](https://github.com/ewe-studios/ewe_platform/issues/2595) predates this approval.
+
+Review the [light image](../../../design/explorer-review/reference/light/14-checkbox.jpg), [dark image](../../../design/explorer-review/reference/dark/14-checkbox.jpg) and [measurements](../checks/04-acceptance/visuals.md).
+Use the pinned [Kit source](../research/01-source.md) and the [acceptance checklist](../../../checks/acceptance-rework/check.md).
+Record a failing example before each correction.
+
+## Desktop checks for issue 2595
+
+1. Compare [Check](../../../design/kit-icons/check.svg) and [Minus](../../../design/kit-icons/minus.svg) with the pinned paths.
+2. Check square sides of 12, 14, 16 and 18 points. Check icon sides of 8, 10, 12 and 14 points.
+3. Check the one-point border, corners, first-line alignment and muted disabled values in both themes.
+4. Check the incoming mark and the outgoing mark during the fade. Reduced motion shows the final state directly.
+5. Verify focus and the accessible names and states, including mixed, disabled and the bare box. Preserve other native checkbox users.
 
 ## Implementation
 

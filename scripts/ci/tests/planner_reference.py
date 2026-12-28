@@ -132,6 +132,9 @@ class Settings:
     # Cargo test targets that need a desktop session. They add one unit to the
     # shard weight, and they fill the `desktop-packages` output.
     desktop_tests: list[dict]
+    # Cargo test targets that run headless desktop suites. They fill the
+    # `desktop-headless-packages` output.
+    desktop_headless_tests: list[dict]
     timeout_minutes: int
     # Most failure lines kept per command for the end-of-run summary. The
     # `failure-lines` setting; the default is 200.
@@ -478,6 +481,7 @@ def settings_for(name: str, defaults: dict, package: dict, graph: dict | None = 
         wasm_deny_warnings=bool(merged.get("wasm-deny-warnings", False)),
         test_args=list(merged.get("test-args", [])),
         desktop_tests=list(merged.get("desktop-tests", [])),
+        desktop_headless_tests=list(merged.get("desktop-headless-tests", [])),
         timeout_minutes=int(merged.get("timeout-minutes", 60)),
         # Default 200 lines: enough for many failed tests, small for a log tail.
         failure_lines=int(merged.get("failure-lines", 200)),
@@ -1446,7 +1450,7 @@ def cmd_list(_: argparse.Namespace) -> int:
 
 def package_weight(s: Settings, plat: str) -> int:
     """The weight of a package for sharding: its test runs and desktop suites."""
-    return len(s.platform_runs(plat) or []) + len(s.desktop_tests)
+    return len(s.platform_runs(plat) or []) + len(s.desktop_tests) + len(s.desktop_headless_tests)
 
 
 def split_shards(items: list[dict], count: int) -> list[list[dict]]:
@@ -1533,6 +1537,13 @@ def cmd_plan(args: argparse.Namespace) -> int:
         if settings[item["package"]].test != "off"
         and settings[item["package"]].desktop_tests
     )
+    # The packages whose headless desktop test targets run in the headless desktop job.
+    desktop_headless_packages = " ".join(
+        item["package"]
+        for item in include
+        if settings[item["package"]].test != "off"
+        and settings[item["package"]].desktop_headless_tests
+    )
     # The macOS and Windows test matrices: every selected package that has a
     # run for that OS, so every package except the opted-out ones. GitHub allows
     # 256 jobs per matrix; the workspace has about 110 packages, so it fits. If
@@ -1572,6 +1583,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
         with open(out, "a") as fh:
             fh.write(f"matrix={matrix}\ncount={len(include)}\n")
             fh.write(f"desktop-packages={desktop_packages}\n")
+            fh.write(f"desktop-headless-packages={desktop_headless_packages}\n")
             fh.write(f"macos-matrix={macos_matrix}\nmacos-count={len(macos_include)}\n")
             fh.write(f"macos-shard-count={len(macos_shards)}\n")
             fh.write(f"windows-matrix={windows_matrix}\nwindows-count={len(windows_include)}\n")

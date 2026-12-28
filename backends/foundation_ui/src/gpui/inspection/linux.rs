@@ -6,11 +6,14 @@ mod display;
 use std::{error::Error, fmt, time::Duration};
 
 use foundation_context::{
-    timer::{sleep_for, sleep_until},
     Ctx, Instant,
+    timer::{sleep_for, sleep_until},
 };
 
-use self::{accessibility::Accessibility, display::Display};
+use self::{
+    accessibility::{Accessibility, Activation},
+    display::Display,
+};
 use super::{
     ElementBounds, ElementObservation, ElementRole, WindowObservation, WindowRequest, WindowStep,
 };
@@ -20,7 +23,7 @@ type BoxError = Box<dyn Error + Send + Sync>;
 /// Timing for the display and accessibility services.
 #[derive(Clone, Copy, Debug)]
 pub struct LinuxInspectionTiming {
-    /// Maximum time for each display command. The default is three seconds.
+    /// Maximum time for each display command. The default is eight seconds.
     pub display_command: Duration,
     /// Maximum time for each accessibility request. The default is one second.
     pub accessibility_request: Duration,
@@ -31,7 +34,7 @@ pub struct LinuxInspectionTiming {
 impl Default for LinuxInspectionTiming {
     fn default() -> Self {
         Self {
-            display_command: Duration::from_secs(3),
+            display_command: Duration::from_secs(8),
             accessibility_request: Duration::from_secs(1),
             poll_interval: Duration::from_millis(50),
         }
@@ -210,68 +213,32 @@ async fn perform_steps(
                     detail: format!("Process {pid} has more than one matching native window"),
                 });
             }
-            let target = accessibility
-                .window(pid, &window.title)
-                .await
-                .map_err(LinuxInspectionError::Setup)?;
+            let target = match accessibility.window(pid, &window.title).await {
+                Ok(target) => target,
+                Err(error) if accessibility::is_stale_error(&error) => None,
+                Err(error) => return Err(LinuxInspectionError::Setup(error)),
+            };
             if let Some(target) = target {
                 display
                     .focus(window.id, timing.display_command)
                     .await
                     .map_err(|error| LinuxInspectionError::Setup(error.into()))?;
                 let mut ready = true;
-                let origin = window.origin();
                 for step in &request.steps {
-                    match step {
-                        WindowStep::Press { id } | WindowStep::Scroll { id, .. } => {
-                            let bounds = accessibility
-                                .element_window_bounds(&target, id)
-                                .await
-                                .map_err(LinuxInspectionError::Setup)?;
-                            let Some(bounds) = bounds else {
-                                ready = false;
-                                break;
-                            };
-                            let point = (
-                                bounds.x + bounds.width / 2.0,
-                                bounds.y + bounds.height / 2.0,
-                            );
-                            let send = |button| {
-                                display.pointer(
-                                    window.id,
-                                    origin,
-                                    point,
-                                    button,
-                                    timing.display_command,
-                                )
-                            };
-                            match (display, step) {
-                                (_, WindowStep::Scroll { notches, .. }) => {
-                                    let button = if *notches > 0 { "5" } else { "4" };
-                                    for _ in 0..notches.unsigned_abs() {
-                                        if ctx.clock().now() >= deadline {
-                                            return Err(LinuxInspectionError::TimedOut {
-                                                detail: format!("Scroll at {id:?}"),
-                                            });
-                                        }
-                                        send(button).await.map_err(|error| {
-                                            LinuxInspectionError::Setup(error.into())
-                                        })?;
-                                    }
-                                }
-                                (Display::X11, _) => send("1")
-                                    .await
-                                    .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
-                                (Display::Sway, _) => accessibility
-                                    .activate_element(&target, id)
-                                    .await
-                                    .map_err(LinuxInspectionError::Setup)?,
-                            }
-                        }
-                        WindowStep::TypeText { text } => display
-                            .type_text(text, timing.display_command)
-                            .await
-                            .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
+                    if !perform_step(
+                        display,
+                        accessibility,
+                        &window,
+                        &target,
+                        step,
+                        timing,
+                        deadline,
+                        ctx,
+                    )
+                    .await?
+                    {
+                        ready = false;
+                        break;
                     }
                     sleep_for(Duration::from_millis(120), ctx).await;
                 }
@@ -288,6 +255,75 @@ async fn perform_steps(
         }
         sleep_for(Duration::from_millis(50), ctx).await;
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn perform_step(
+    display: Display,
+    accessibility: &Accessibility,
+    window: &display::Window,
+    target: &atspi::proxy::accessible::AccessibleProxy<'_>,
+    step: &WindowStep,
+    timing: LinuxInspectionTiming,
+    deadline: Instant,
+    ctx: &Ctx,
+) -> Result<bool, LinuxInspectionError> {
+    match step {
+        WindowStep::Press { id } | WindowStep::Scroll { id, .. } => {
+            let bounds = match accessibility.element_window_bounds(target, id).await {
+                Ok(bounds) => bounds,
+                Err(error) if accessibility::is_stale_error(&error) => None,
+                Err(error) => return Err(LinuxInspectionError::Setup(error)),
+            };
+            let Some(bounds) = bounds else {
+                return Ok(false);
+            };
+            let point = (
+                bounds.x + bounds.width / 2.0,
+                bounds.y + bounds.height / 2.0,
+            );
+            let in_window = (0.0..window.bounds.width).contains(&point.0)
+                && (0.0..window.bounds.height).contains(&point.1);
+            let origin = window.origin();
+            let send =
+                |button| display.pointer(window.id, origin, point, button, timing.display_command);
+            match (display, step) {
+                (_, WindowStep::Scroll { notches, .. }) => {
+                    let button = if *notches > 0 { "5" } else { "4" };
+                    for _ in 0..notches.unsigned_abs() {
+                        if ctx.clock().now() >= deadline {
+                            return Err(LinuxInspectionError::TimedOut {
+                                detail: format!("Scroll at {id:?}"),
+                            });
+                        }
+                        send(button)
+                            .await
+                            .map_err(|error| LinuxInspectionError::Setup(error.into()))?;
+                    }
+                }
+                (Display::X11, _) if in_window => send("1")
+                    .await
+                    .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
+                (Display::X11 | Display::Sway, _) => {
+                    match accessibility.activate_element(target, id).await {
+                        Ok(Activation::Activated) => {}
+                        // Fall back to a pointer click when a disabled control has no action.
+                        Ok(Activation::NoAction) => send("1")
+                            .await
+                            .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
+                        Ok(Activation::NotFound) => return Ok(false),
+                        Err(error) if accessibility::is_stale_error(&error) => return Ok(false),
+                        Err(error) => return Err(LinuxInspectionError::Setup(error)),
+                    }
+                }
+            }
+        }
+        WindowStep::TypeText { text } => display
+            .type_text(text, timing.display_command)
+            .await
+            .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
+    }
+    Ok(true)
 }
 
 async fn observe_once(
@@ -460,13 +496,18 @@ fn sample_borders(
             .ok_or_else(|| format!("The requested element {:?} has no bounds", selector.id))?;
         let y = coordinate(bounds.y + bounds.height / 2.0);
         let mut actual = None;
-        for offset in [1.0, 2.0, 3.0] {
-            let x = coordinate(bounds.x + offset);
+        // Sample the exact left edge first so 1-pixel borders match before interior fill pixels.
+        for offset in [0.0, 1.0, 2.0, 3.0, -1.0] {
+            let candidate = bounds.x + offset;
+            if candidate < 0.0 {
+                continue;
+            }
+            let x = coordinate(candidate);
             if x >= pixels.width() || y >= pixels.height() {
                 continue;
             }
             let color = pixels.get_pixel(x, y).0;
-            actual = Some(color);
+            actual.get_or_insert(color);
             if sample.colors.iter().any(|rgb| {
                 color
                     .iter()

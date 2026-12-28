@@ -14,8 +14,7 @@
     "./runner": "./runner.js",
     "./skipped-heading": "./skipped-heading.js",
     "./browser-facts": "./browser-facts.js",
-    "./wasm": "./wasm.js",
-    "./named-elements": "./named-elements.js"
+    "./wasm": "./wasm.js"
   },
   "files": [
     "index.js",
@@ -24,7 +23,6 @@
     "browser-facts.js",
     "mockup.js",
     "wasm.js",
-    "named-elements.js",
     "body-copy.js"
   ]
 }

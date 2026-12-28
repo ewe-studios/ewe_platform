@@ -17,6 +17,27 @@ impl<'a, D: GalleryDetailPanel> GalleryDetailSpec<'a, D> {
         }
     }
 
+    pub(super) async fn rapid_search_shows_chart_and_hides_partial_matches(&mut self) {
+        self.gallery.given_catalog_masthead_is_shown().await;
+        self.gallery.when_i_type_chart_without_waiting().await;
+        self.gallery
+            .then_i_see_chart_without_the_partial_matches()
+            .await;
+    }
+
+    pub(super) async fn rapid_search_finishes_after_tab(&mut self) {
+        self.gallery.given_catalog_masthead_is_shown().await;
+        self.gallery.when_i_type_chart_and_tab_away().await;
+        self.gallery
+            .then_i_see_chart_without_the_partial_matches()
+            .await;
+        self.gallery.then_search_does_not_take_focus_back().await;
+    }
+    pub(super) async fn rapid_search_clears_the_filter(&mut self) {
+        self.gallery.given_catalog_masthead_is_shown().await;
+        self.gallery.when_i_type_chart_and_clear_the_search().await;
+        self.gallery.then_the_catalog_returns().await;
+    }
     pub(super) async fn searching_the_catalog_for_calendar_hides_button(&mut self) {
         self.gallery.given_catalog_masthead_is_shown().await;
         self.gallery

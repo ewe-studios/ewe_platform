@@ -75,6 +75,9 @@ fn target_name(target: Target) -> String {
             Icon::FolderCloseMail => "tabs-folder-close-mail",
         }
         .into(),
+        Target::SizeMenu => "tabs-size".into(),
+        Target::MaxWidthMenu => "tabs-max-width".into(),
+        Target::OptionsMenu => "tabs-options".into(),
         Target::ShowMore => "tabs-show-more".into(),
         Target::Size(size) => match size {
             Size::ExtraSmall => "tabs-size-xsmall",

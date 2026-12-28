@@ -1,9 +1,6 @@
 //! Identify Chart targets and send shared desktop input.
 
-use foundation_ui_native::desktop::HeadlessDesktop;
-
-use crate::chart::protocol::{AnnualReport, Example, Flow, IncomeItem, Input};
-use crate::chart_desktop::reveal;
+use crate::chart::protocol::{AnnualReport, Example, Flow, IncomeItem};
 
 pub(crate) fn example_name(example: Example) -> &'static str {
     match example {
@@ -17,7 +14,7 @@ pub(crate) fn example_name(example: Example) -> &'static str {
         Example::RadarWithDots => "radar-dots",
         Example::RadarWithLines => "radar-lines-only",
         Example::Bar => "bar",
-        Example::SignedBar => "signed",
+        Example::RegionalBars => "bar-regions",
         Example::StackedBar => "stacked",
         Example::RoundedBar => "bar-rounded",
         Example::BarFromBottom => "bar-bottom",
@@ -53,9 +50,6 @@ pub(crate) fn plot_name(example: Example) -> String {
 }
 
 pub(crate) fn summary_name(example: Example) -> String {
-    if example == Example::SignedBar {
-        return "chart-visit-summary".to_owned();
-    }
     format!("chart-{}-summary", example_name(example))
 }
 
@@ -84,27 +78,4 @@ pub(crate) fn flow_name(report: AnnualReport, flow: Flow) -> String {
         example_name(Example::Annual(report)),
         flow.offset()
     )
-}
-
-pub(crate) fn increase_tuesday(host: &mut HeadlessDesktop, input: Input) -> bool {
-    let name = "chart-update";
-    reveal(host, name);
-    let activated = match input {
-        Input::Pointer => {
-            let point = host
-                .named_bounds(name)
-                .expect("Find the update button")
-                .center();
-            host.pointer_press(point);
-            host.pointer_release(point);
-            true
-        }
-        Input::Keyboard => host.enter_named(name),
-    };
-    host.redraw();
-    activated
-}
-
-pub(crate) fn reset(host: &mut HeadlessDesktop) -> bool {
-    host.enter_named("chart-reset")
 }

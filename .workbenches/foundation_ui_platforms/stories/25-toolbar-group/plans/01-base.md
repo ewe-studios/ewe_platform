@@ -18,3 +18,11 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Check Toolbar Group in its host
+
+Use the [feature](../features/01-base.md) and [Toolbar source](../research/01-source.md).
+The [Kit view](../../../design/explorer-review/reference/light/81-toolbar.jpg) shows the initial groups.
+Start with Bold and Italic clear. Activate Italic through the public control without a renderer.
+Check both values. Only Italic becomes pressed.
+Use Given, When and Then steps. Keep setup, input and measurement in the driver.

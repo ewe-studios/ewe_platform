@@ -1,7 +1,7 @@
 use super::protocol::{CalendarPanel, Check, Example, Input, Item};
 use crate::simulated_calendar::{center, click, narrow, open, reveal, scroll};
-use foundation_ui_native::desktop::{px, HeadlessDesktop};
-use std::future::{ready, Future};
+use foundation_ui_native::desktop::{HeadlessDesktop, px};
+use std::future::{Future, ready};
 
 pub(super) struct SimulatedCalendar(HeadlessDesktop);
 
@@ -179,9 +179,10 @@ impl CalendarPanel for SimulatedCalendar {
                         "{name}"
                     );
                 }
-                assert!(d
-                    .named_bounds(&Item::Day(example, year, month, count + 1).name())
-                    .is_none());
+                assert!(
+                    d.named_bounds(&Item::Day(example, year, month, count + 1).name())
+                        .is_none()
+                );
             }
             Check::Week(days) => {
                 let points = days.map(|item| {
@@ -366,7 +367,7 @@ fn today_face(d: &mut HeadlessDesktop, example: Example, selected: Option<u8>) {
     reveal(d, &format!("{}-heading", example.prefix()));
     // Kit default-theme.json supplies the accent and primary color pairs.
     let (accent, primary) = if d.is_dark() {
-        ((0x26_2626, "#fafafa"), (0xfa_fafa, "#171717"))
+        ((0x22_2222, "#fafafa"), (0xfa_fafa, "#171717"))
     } else {
         ((0xf5_f5f5, "#171717"), (0x17_1717, "#fafafa"))
     };

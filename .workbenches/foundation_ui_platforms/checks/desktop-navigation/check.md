@@ -65,3 +65,33 @@ The evidence directory on Dark Tower is `~/EweStore/foundation_ui/desktop-observ
 - `select-final.log` records both Select timeouts and their call stacks.
 
 Verification covers Linux X11. Wayland, macOS, and Windows still need runtime verification.
+
+## Rapid entry plan for issue 2505
+
+Use the [approved desktop layout](../../design/gallery/desktop-review-proposal.png).
+The [navigation scenarios](../explorer-test-migration/gallery-detail.md) require the visible cards to match the search.
+Hold the first reply for `c`. Type `hart` before the reply arrives.
+Release the reply. Check that the query reads `chart` and Chart appears.
+Check that Checkbox and Switch disappear. Both names match the first letter.
+Repeat in Local and signed Server modes.
+Discard an unfinished edit if its field leaves the current view or the action fails.
+Repeat after moving focus with Tab. The result must update without returning focus to search.
+Repeat after deleting every letter. The full list must return.
+
+### Reproduce the Mac result
+
+Run the same three examples in the local and in-process signed server desktops.
+
+```sh
+cargo test --profile uat --locked -p component_explorer --features desktop-headless-acceptance \
+  --test desktop_headless -- rapid_search_
+```
+
+Before the change, all six examples reported `c` as the accepted query.
+Four required `chart`. Two required an empty query after deleting the text.
+The driver waits for the first reply before typing the remaining letters. It releases that reply after the last key.
+These checks read the catalog value and the matching cards independently of the displayed draft.
+
+After the fix all six rapid entry examples pass on the Mac.
+The two delivery modes also pass the Calendar filter and the return from Button.
+These ten headless desktop checks do not verify a separate remote window.

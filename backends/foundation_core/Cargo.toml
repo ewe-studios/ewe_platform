@@ -46,7 +46,7 @@ derive_more = { version = "2.0", features = ["from", "debug", "error", "display"
 serde = { version = "1", features = ["derive"] }
 base64 = "0.22"
 concurrent-queue = { version = "2.5.0" }
-toml_datetime = { version = "0.7" }
+toml_datetime = { version = "1.1" }
 serde_json = { version = "1" }
 toml = { version = "0.9" }
 tracing = { version = "0.1.41" }

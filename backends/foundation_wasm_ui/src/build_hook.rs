@@ -36,6 +36,17 @@ pub fn generate_from_cargo() -> io::Result<()> {
     let inputs = inputs.canonicalize()?;
     for input in generate(&inputs, Path::new(&output), false)? {
         if let Ok(relative) = input.strip_prefix(&inputs) {
+            if let Ok(file) = relative.strip_prefix("inspection") {
+                if let Some(source) = runtime
+                    .parent()
+                    .and_then(Path::parent)
+                    .map(|backends| backends.join("foundation_inspect/js").join(file))
+                    .filter(|path| path.is_file())
+                {
+                    std::println!("cargo:rerun-if-changed={}", source.display());
+                }
+                continue;
+            }
             std::println!(
                 "cargo:rerun-if-changed={}",
                 runtime.join(relative).display()
@@ -59,10 +70,9 @@ fn copy_runtime(runtime: &Path, destination: &Path) -> io::Result<()> {
     }
     let output = destination.join("inspection");
     fs::create_dir_all(&output)?;
-    for entry in fs::read_dir(runtime.join("inspection"))? {
-        let entry = entry?;
-        if entry.path().extension().is_some_and(|ext| ext == "js") {
-            fs::copy(entry.path(), output.join(entry.file_name()))?;
+    for &(name, contents) in foundation_wasm_jsruntime::INSPECTION_TOOL_MODULES {
+        if name.starts_with("inspection/") {
+            fs::write(destination.join(name), contents)?;
         }
     }
     Ok(())

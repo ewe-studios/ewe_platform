@@ -1,5 +1,5 @@
-use super::super::super::protocol::{Chart, Control, Gallery, ImagePanel, Vector, Viewport};
-use crate::simulated_image::{click, open_gallery};
+use super::super::super::protocol::{Control, Gallery, ImagePanel, Vector, Viewport};
+use crate::simulated_image::open_gallery;
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use std::future::{ready, Future};
 
@@ -20,13 +20,7 @@ impl<const SERVER: bool> SimulatedImage<SERVER> {
 fn control_name(control: Control) -> &'static str {
     match control {
         Control::Open => "Image",
-        Control::Previous => "image-previous",
-        Control::Next => "image-next",
-        Control::Fail => "image-fail",
-        Control::Retry => "image-retry",
-        Control::Reset => "image-reset",
         Control::Back => "panel-back",
-        Control::FailPreview => "gallery-image-fail",
     }
 }
 
@@ -50,18 +44,14 @@ impl ImagePanel for DesktopImage {
 
     fn click(&mut self, control: Control) -> impl Future<Output = ()> {
         let name = control_name(control);
-        if matches!(control, Control::Open) {
-            let point = self
-                .0
-                .named_bounds(name)
-                .expect("Draw the Image chevron")
-                .center();
-            self.0.pointer_press(point);
-            self.0.pointer_release(point);
-            self.0.redraw();
-        } else {
-            click(&mut self.0, name);
-        }
+        let point = self
+            .0
+            .named_bounds(name)
+            .expect("Draw the Image control")
+            .center();
+        self.0.pointer_press(point);
+        self.0.pointer_release(point);
+        self.0.redraw();
         ready(())
     }
 
@@ -73,17 +63,11 @@ impl ImagePanel for DesktopImage {
         self.0.resize(size(px(width), px(height)));
     }
 
-    fn chart(&mut self) -> impl Future<Output = Chart> {
-        ready(Chart {
-            position: self.0.named_text("image-position"),
-            description: self.0.named_text("image-description"),
-        })
-    }
-
     fn vector(&mut self) -> impl Future<Output = Vector> {
         ready(Vector {
             title: self.0.named_text("image-svg-title"),
             help: self.0.named_text("image-svg-help"),
+            source: self.0.image_source("image-svg"),
         })
     }
 
@@ -93,7 +77,7 @@ impl ImagePanel for DesktopImage {
             image_visible: self.0.named_bounds("gallery-card-Image").is_some(),
             focus: self.0.focused_name(),
             filter: self.0.named_value("component-search"),
-            description: self.0.named_text("gallery-image-description"),
+            source: self.0.image_source("gallery-image-sample"),
         })
     }
 }

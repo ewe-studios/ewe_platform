@@ -81,7 +81,7 @@ async fn date_picker_commits_only_a_complete_valid_range() {
     let (_, view, _) = mount(html! { <Stack>{control}</Stack> }).await;
     let picker = find(view.root(), "delivery").unwrap();
     assert_eq!(picker.label(), Some("Delivery range"));
-    assert_eq!(picker.value(), Some("2028-02-29 – 2028-03-02"));
+    assert_eq!(picker.value(), Some("2028/02/29 - 2028/03/02"));
     assert_eq!(picker.kind(), NodeKind::TEXT_INPUT);
 }
 

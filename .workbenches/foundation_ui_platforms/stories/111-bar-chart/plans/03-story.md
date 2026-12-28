@@ -31,3 +31,14 @@ Record input, observed result and comparison for each case. Report any mismatch 
 This example shares `ChartStory`. Kit has no separate BarChart registration. Compare signed, stacked, rounded and mixed bars. Check all four alignments and the diagonal and per-bar gradients.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+### Highlight the selected category
+
+The owner approves the [category examples](../features/03-story.md#follow-a-category) on 21 December 2026.
+Compare the [original category selection](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/bar_chart.rs#L1105-L1207).
+
+1. Use the foreground color at eight percent opacity. Keep the band inside the plot.
+2. Follow the category axis with the original spring. Keep all text and gradient stops.
+3. Verify selection on horizontal, vertical, reversed and signed bars in both desktop modes.
+4. Check the complete device stack separately. Keep its four readings and total.
+5. Check travel, release and reduced motion with the shared frame checks.

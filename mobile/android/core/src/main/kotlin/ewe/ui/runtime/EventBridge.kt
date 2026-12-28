@@ -73,8 +73,9 @@ class EventBridge(
         val reference = record.actions[event] ?: return
         val name = Names.eventId[event]?.lowercase() ?: return
         val isCheckbox = record.kind == NodeKind.CHECKBOX
-        val checkedChange = (record.kind == NodeKind.TOGGLE || isCheckbox) &&
-            event == EventId.CHANGE && json == null
+        val checkedChange =
+            (record.kind == NodeKind.TOGGLE || isCheckbox || record.kind == NodeKind.TOGGLE_BUTTON) &&
+                event == EventId.CHANGE && json == null
         if (checkedChange) {
             val mixed = isCheckbox && record.props[PropId.INDETERMINATE] == Property.Flag(true)
             val current = record.props[PropId.CHECKED] == Property.Flag(true)

@@ -18,6 +18,9 @@ pub mod graphics;
 mod host;
 #[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
 pub mod infrastructure;
+#[cfg(all(feature = "visual-inspect", not(target_family = "wasm")))]
+pub mod inspect;
+pub mod inspection_activation;
 #[cfg(not(target_family = "wasm"))]
 pub mod resources;
 pub mod rpc;
@@ -32,6 +35,9 @@ pub use host::{
 /// Keep the previous import path for shared test fixtures.
 #[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
 pub use infrastructure::testing as test_infrastructure;
+pub use inspection_activation::{
+    resolve_inspection_launch, ActivationError, InspectionLaunchState, INSPECTION_DRIVER_FLAG,
+};
 
 #[cfg(feature = "app")]
 mod sink;
