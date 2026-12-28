@@ -1,10 +1,12 @@
 //! Core module — shared between native and wasm targets.
 
-pub mod auth_store;
-pub mod cleanup;
-pub mod do_sql;
+pub mod backends;
+pub mod crypto;
 pub mod errors;
-pub(crate) mod rate_limit;
+pub mod schema;
+pub mod storage_provider;
+
+pub use crate::engines::sqlite::cf_do as do_sql;
 #[cfg(any(
     all(feature = "rusqlite", not(target_family = "wasm")),
     all(
@@ -13,13 +15,10 @@ pub(crate) mod rate_limit;
         target_os = "unknown"
     )
 ))]
-pub(crate) mod rusqlite;
-pub mod storage_provider;
-
-pub mod backends;
-pub mod crypto;
-pub mod schema;
-pub mod state;
+pub(crate) use crate::engines::sqlite::rusqlite_common as rusqlite;
+pub use crate::stores::auth::shared::{auth_store, cleanup};
+pub(crate) use crate::stores::rate_limit::rate_limit;
+pub use crate::stores::state;
 
 pub use auth_store::*;
 pub use backends::*;

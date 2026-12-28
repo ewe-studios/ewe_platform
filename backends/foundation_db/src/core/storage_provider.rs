@@ -292,10 +292,201 @@ impl futures_core::Stream for AsyncListStream {
     }
 }
 
+/// Structured Query Language (SQL) dialect supported by a [`QueryStore`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SqlDialect {
+    /// SQLite-compatible dialect.
+    Sqlite,
+    /// PostgreSQL dialect.
+    Postgres,
+}
+
+impl SqlDialect {
+    /// Return the parameter placeholder for 1-based position `index`.
+    #[must_use]
+    pub fn placeholder(self, index: usize) -> String {
+        match self {
+            Self::Sqlite => "?".to_string(),
+            Self::Postgres => format!("${index}"),
+        }
+    }
+
+    /// Rewrite unquoted `?` parameter placeholders for this dialect.
+    ///
+    /// For `Sqlite`, this method returns `sql` unchanged.
+    /// For `Postgres`, this method replaces each unquoted `?` outside `'...'`,
+    /// `"..."`, `--...\n`, `/*...*/`, and `$$...$$` with `$1`, `$2`, and so on.
+    #[must_use]
+    pub fn rewrite_placeholders(self, sql: &str) -> String {
+        match self {
+            Self::Sqlite => sql.to_string(),
+            Self::Postgres => rewrite_postgres_placeholders(sql),
+        }
+    }
+}
+
+/// Parse a PostgreSQL dollar-quote delimiter (`$$` or `$tag$`) at `start`.
+pub(crate) fn parse_dollar_tag(bytes: &[u8], start: usize) -> Option<&[u8]> {
+    if bytes.get(start) != Some(&b'$') {
+        return None;
+    }
+    if bytes.get(start + 1) == Some(&b'$') {
+        return Some(&bytes[start..start + 2]);
+    }
+    let first = *bytes.get(start + 1)?;
+    if !(first.is_ascii_alphabetic() || first == b'_') {
+        return None;
+    }
+    let mut end = start + 2;
+    while let Some(&byte) = bytes.get(end) {
+        if byte == b'$' {
+            return Some(&bytes[start..=end]);
+        }
+        if !(byte.is_ascii_alphanumeric() || byte == b'_') {
+            return None;
+        }
+        end += 1;
+    }
+    None
+}
+
+#[derive(Clone, Copy)]
+enum RewriteState<'a> {
+    Normal,
+    Single,
+    Double,
+    LineComment,
+    BlockComment(usize),
+    DollarQuote(&'a [u8]),
+}
+
+fn advance_quoted_or_comment<'a>(
+    bytes: &'a [u8],
+    index: usize,
+    state: RewriteState<'a>,
+) -> (usize, RewriteState<'a>) {
+    let byte = bytes[index];
+    match state {
+        RewriteState::Single => {
+            if byte == b'\'' {
+                if bytes.get(index + 1) == Some(&b'\'') {
+                    (index + 2, RewriteState::Single)
+                } else {
+                    (index + 1, RewriteState::Normal)
+                }
+            } else {
+                (index + 1, RewriteState::Single)
+            }
+        }
+        RewriteState::Double => {
+            if byte == b'"' {
+                if bytes.get(index + 1) == Some(&b'"') {
+                    (index + 2, RewriteState::Double)
+                } else {
+                    (index + 1, RewriteState::Normal)
+                }
+            } else {
+                (index + 1, RewriteState::Double)
+            }
+        }
+        RewriteState::LineComment => {
+            let next_state = if byte == b'\n' {
+                RewriteState::Normal
+            } else {
+                RewriteState::LineComment
+            };
+            (index + 1, next_state)
+        }
+        RewriteState::BlockComment(depth) => {
+            if byte == b'/' && bytes.get(index + 1) == Some(&b'*') {
+                (index + 2, RewriteState::BlockComment(depth + 1))
+            } else if byte == b'*' && bytes.get(index + 1) == Some(&b'/') {
+                let next_state = if depth == 1 {
+                    RewriteState::Normal
+                } else {
+                    RewriteState::BlockComment(depth - 1)
+                };
+                (index + 2, next_state)
+            } else {
+                (index + 1, RewriteState::BlockComment(depth))
+            }
+        }
+        RewriteState::DollarQuote(tag) => {
+            if bytes[index..].starts_with(tag) {
+                (index + tag.len(), RewriteState::Normal)
+            } else {
+                (index + 1, RewriteState::DollarQuote(tag))
+            }
+        }
+        RewriteState::Normal => (index + 1, RewriteState::Normal),
+    }
+}
+
+fn rewrite_postgres_placeholders(sql: &str) -> String {
+    use std::fmt::Write as _;
+
+    let bytes = sql.as_bytes();
+    let mut state = RewriteState::Normal;
+    let mut out = String::with_capacity(sql.len() + 16);
+    let mut last_copy = 0usize;
+    let mut param_index = 0usize;
+    let mut index = 0usize;
+
+    while index < bytes.len() {
+        if !matches!(state, RewriteState::Normal) {
+            (index, state) = advance_quoted_or_comment(bytes, index, state);
+            continue;
+        }
+        match bytes[index] {
+            b'\'' => {
+                state = RewriteState::Single;
+                index += 1;
+            }
+            b'"' => {
+                state = RewriteState::Double;
+                index += 1;
+            }
+            b'-' if bytes.get(index + 1) == Some(&b'-') => {
+                state = RewriteState::LineComment;
+                index += 2;
+            }
+            b'/' if bytes.get(index + 1) == Some(&b'*') => {
+                state = RewriteState::BlockComment(1);
+                index += 2;
+            }
+            b'$' => {
+                if let Some(tag) = parse_dollar_tag(bytes, index) {
+                    state = RewriteState::DollarQuote(tag);
+                    index += tag.len();
+                } else {
+                    index += 1;
+                }
+            }
+            b'?' => {
+                out.push_str(&sql[last_copy..index]);
+                param_index += 1;
+                let _ = write!(out, "${param_index}");
+                index += 1;
+                last_copy = index;
+            }
+            _ => {
+                index += 1;
+            }
+        }
+    }
+
+    out.push_str(&sql[last_copy..]);
+    out
+}
+
 /// Async SQL query operations — for wasm backends (D1) where the underlying
 /// JS APIs are Promise-based and cannot be called synchronously.
 #[async_trait::async_trait]
 pub trait QueryStore: Send + Sync {
+    /// Return the Structured Query Language (SQL) dialect of this store.
+    fn dialect(&self) -> SqlDialect {
+        SqlDialect::Sqlite
+    }
     /// Execute a query that returns rows as an async stream.
     ///
     /// For Turso/Libsql: yields rows one at a time as they're fetched.

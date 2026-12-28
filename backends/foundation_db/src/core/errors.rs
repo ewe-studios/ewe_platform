@@ -70,6 +70,10 @@ pub enum StorageError {
     #[from(ignore)]
     SqlConversion(String),
 
+    /// PostgreSQL error.
+    #[from(ignore)]
+    Postgres(String),
+
     /// A conditional write's precondition failed (e.g. `If-None-Match: *`
     /// against an existing object, or a stale `If-Match` `ETag`).
     #[from(ignore)]
@@ -161,6 +165,7 @@ impl core::fmt::Display for StorageError {
             Self::Migration(s) => write!(f, "Migration error: {s}"),
             Self::Generic(s) => write!(f, "Storage error: {s}"),
             Self::SqlConversion(s) => write!(f, "SQL conversion error: {s}"),
+            Self::Postgres(s) => write!(f, "PostgreSQL error: {s}"),
             Self::PreconditionFailed(s) => write!(f, "Precondition failed: {s}"),
             Self::Unsupported(op) => write!(f, "Unsupported operation: {op}"),
             Self::LockTimeout { mode, waited } => write!(

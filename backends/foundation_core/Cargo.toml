@@ -22,7 +22,7 @@ crate-type = ["rlib"]
 # foundation_compact's vendored entropy — NOT upstream rand/getrandom — so wasm
 # builds never drag getrandom's wasm-bindgen backend into the OWNED path
 # (decision 031 / feature 14). std is followed from this crate's `std` feature.
-foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["crypto-blake3", "serde"] }
 # The shared context (`Ctx`, `Clock`, ...). `valtron` re-exports it.
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # Proc macros this crate re-exports (#[valtron], #[valtron_test] from
@@ -64,6 +64,7 @@ web-sys = { workspace = true, optional = true, features = [
 [dev-dependencies]
 # The retry tests take a random run seed. The engine itself reads no global
 # entropy; it draws from the seed of the run.
+ewe_specs = { workspace = true }
 fastrand = "2.3.0"
 wasm-bindgen-test.workspace = true
 tracing-test = { version = "0.2", features = ["no-env-filter"] }
@@ -79,6 +80,7 @@ serial_test = { workspace = true }
 # rusty-fork and wait-timeout, which do not build for wasm32; keeping the
 # dependency native means the wasm `--tests` check never sees them.
 proptest = { workspace = true }
+criterion = { workspace = true }
 # The external reference Durable Streams client needs tokio in the cross-run
 # test. No shipped code uses it.
 tokio = { version = "1.53.1", features = ["macros", "rt"] }
@@ -145,6 +147,41 @@ required-features = ["valtron"]
 [[example]]
 name = "valtron_traffic_light"
 required-features = ["valtron"]
+
+[[test]]
+name = "promise_lifecycle"
+path = "tests/acceptance/promise_lifecycle.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
+name = "promise_naming"
+path = "tests/acceptance/promise_naming.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
+name = "promise_documents"
+path = "tests/acceptance/promise_documents.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
+name = "promise_lifecycle_units"
+path = "tests/units/promise_lifecycle_units.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
+name = "promise_naming_units"
+path = "tests/units/promise_naming_units.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
+name = "promise_architecture"
+path = "tests/integration/promise_architecture.rs"
+required-features = ["valtron", "test-clock"]
+
+[[bench]]
+name = "durable_promises"
+harness = false
+required-features = ["valtron", "test-clock"]
 
 [build-dependencies]
 foundation_buildtools = { path = "../foundation_buildtools", version = "0.0.3" }
