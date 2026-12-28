@@ -30,6 +30,9 @@ extern crate libsql_backend as libsql;
 // Shared — always compiled
 pub mod core;
 
+// Low-level storage engine drivers
+pub mod engines;
+
 // Purpose-scoped storage backends organized by shared logic, dialect, and engine
 pub mod stores;
 

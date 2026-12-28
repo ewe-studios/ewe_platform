@@ -1,50 +1,34 @@
 //! Native module — non-wasm targets, plus wasm with the WebAssembly System
 //! Interface (WASI) for `json_file`.
 
-#[cfg(any(feature = "turso", feature = "libsql-local"))]
-pub(crate) mod conn_gate;
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(feature = "turso", feature = "libsql-local")
+))]
+pub(crate) use crate::engines::sqlite::conn_gate;
 
-#[cfg(feature = "turso")]
-pub mod turso_backend;
+#[cfg(all(not(target_arch = "wasm32"), feature = "turso"))]
+pub use crate::engines::sqlite::{turso_backend, TursoStorage};
 
-#[cfg(feature = "libsql-local")]
-pub mod libsql_store;
+#[cfg(all(not(target_arch = "wasm32"), feature = "libsql-local"))]
+pub use crate::engines::sqlite::{libsql_store, LibsqlStore};
 
-#[cfg(feature = "d1")]
-pub mod d1_kvstore;
+#[cfg(all(not(target_family = "wasm"), feature = "d1"))]
+pub use crate::engines::sqlite::{d1_kvstore, D1Store};
 
-#[cfg(feature = "r2")]
-pub mod r2_blobstore;
-
-#[cfg(feature = "turso")]
-pub use turso_backend::TursoStorage;
-
-#[cfg(feature = "libsql-local")]
-pub use libsql_store::LibsqlStore;
-
-#[cfg(feature = "d1")]
-pub use d1_kvstore::D1Store;
-
-#[cfg(feature = "r2")]
-pub use r2_blobstore::R2Store;
+#[cfg(all(not(target_arch = "wasm32"), feature = "r2"))]
+pub use crate::engines::cf_r2::{r2_blobstore, R2Store};
 
 #[cfg(all(feature = "rusqlite", not(target_family = "wasm")))]
-mod rusqlite_store;
-#[cfg(all(feature = "rusqlite", not(target_family = "wasm")))]
-pub use rusqlite_store::RusqliteStore;
+pub use crate::engines::sqlite::RusqliteStore;
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
-pub mod postgres_store;
-#[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
-pub use postgres_store::PostgresStore;
+pub use crate::engines::postgres::{postgres_store, PostgresStore};
 
-pub mod json_file;
-#[cfg(feature = "libsql-local")]
-pub mod rows_stream;
+pub use crate::engines::json_file::*;
 
-pub use json_file::*;
-#[cfg(feature = "libsql-local")]
-pub use rows_stream::*;
+#[cfg(all(not(target_arch = "wasm32"), feature = "libsql-local"))]
+pub use crate::engines::sqlite::rows_stream::{self, *};
 
 use crate::core::state::file::FileStateStore;
 use crate::core::state::traits::StateStore;

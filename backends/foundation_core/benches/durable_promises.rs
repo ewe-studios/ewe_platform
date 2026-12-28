@@ -18,8 +18,8 @@ use foundation_compact::crypto::{
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     CompactId, CreateTaskRequest, IntentKey, LockTaskRequest, MemoryPromiseStore, NameLimits,
-    NameSegment, PromiseConfig, PromiseId, PromiseName, PromisePayload, PromiseStore,
-    SettleTaskRequest, SignedRequest, TaskStatus,
+    NameSegment, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload,
+    PromiseStore, SettleTaskRequest, SignedRequest, TaskStatus,
 };
 use foundation_core::valtron::{block_on_future_scoped, SimulatedClock};
 use std::collections::BTreeMap;
@@ -179,6 +179,7 @@ fn bench_memory_store_task_cycle(c: &mut Criterion) {
             data: PromisePayload::text(unique_name),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign create_task");

@@ -11,8 +11,9 @@ mod infra;
 use crate::infra::fixtures::promise_fixture::PromiseFixture;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    MemoryPromiseStore, PromiseConfig, PromisePayload, PromiseStatus, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
+    MemoryPromiseStore, PromiseConfig, PromiseDocument, PromisePayload, PromiseStatus,
+    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TaskStatus,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
 use foundation_core::valtron::valtron_test;
@@ -104,6 +105,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     data: PromisePayload::binary(b"input"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -160,6 +162,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     data: PromisePayload::binary(b"work"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -304,6 +307,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(fixture.now_ms() + 10_000),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),
@@ -348,6 +352,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(fixture.now_ms() + 2_000),
+                    document: PromiseDocument::None,
                 },
             )
             .expect("sign"),

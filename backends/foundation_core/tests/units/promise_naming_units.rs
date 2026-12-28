@@ -17,9 +17,9 @@ use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CompactId, CreatePromiseRequest, CreateTaskRequest, IntentKey,
     LockTaskRequest, MemoryPromiseStore, NameLimits, NameSegment, Promise, PromiseConfig,
-    PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError,
-    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TaskStatus,
+    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
+    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskStatus,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
 use foundation_core::valtron::valtron_test;
@@ -87,6 +87,7 @@ fn sign_root_promise(
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         },
     )
     .expect("sign root promise")
@@ -111,6 +112,7 @@ fn sign_root_task(
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
+            document: PromiseDocument::None,
         },
     )
     .expect("sign root task")
@@ -140,6 +142,7 @@ fn sign_child_task(
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign child task")
@@ -169,6 +172,7 @@ fn sign_child_promise(
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign child promise")
@@ -786,6 +790,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -812,6 +817,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");
@@ -838,6 +844,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
+            document: PromiseDocument::None,
         },
     )
     .expect("sign");

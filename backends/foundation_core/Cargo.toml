@@ -159,6 +159,11 @@ path = "tests/acceptance/promise_naming.rs"
 required-features = ["valtron", "test-clock"]
 
 [[test]]
+name = "promise_documents"
+path = "tests/acceptance/promise_documents.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
 name = "promise_lifecycle_units"
 path = "tests/units/promise_lifecycle_units.rs"
 required-features = ["valtron", "test-clock"]

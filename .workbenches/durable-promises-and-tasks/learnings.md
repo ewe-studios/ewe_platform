@@ -11,6 +11,7 @@
 | L5 | Parent-child automatic blocking and downward cancel cascade | Story 1 | 2026-12-25 |
 | L6 | Feature 02 intent-scoped naming, compact IDs, backend NameLimits, and WASM-safe benchmarks | Story 1 | 2026-12-27 |
 | L7 | Lowercase Base32 CompactId and SQL PromiseStore across SQLite engines and PostgreSQL | Story 1 | 2026-12-27 |
+| L8 | Story 2 attached documents, monotonic document_version replay guard, and SQL CHECK constraint | Story 2 | 2026-12-28 |
 
 ## L1
 
@@ -82,3 +83,13 @@ Story 1 SQL backend and naming normalization settled these lessons:
 - Adding `SqlDialect` (`Sqlite`, `Postgres`) to `QueryStore` and making `MigrationRunner` dialect-aware lets one `SqlPromiseStore<Q: QueryStore>` serve Turso, Rusqlite, Libsql, D1, Durable Object SQLite, and PostgreSQL with module-scoped migrations under `backends/foundation_db/src/stores/durable_promises/`.
 - Channel-backed database engines (`RusqliteStore`, `LibsqlStore`, `PostgresStore`) run queries on a dedicated worker thread with zero Tokio runtime requirement on callers, and real `transaction()` batching.
 - Testing one shared `PromiseStoreDriver` spec against real Turso, Rusqlite, Libsql, and live Kiri `postgres:16-alpine` (isolated per-test schemas) proves zero-mock conformance across all supported SQL engines.
+
+## L8
+
+Story 2 (`02-attached-documents`) settled and verified these rules:
+
+- `PromiseDocument` (`None`, `External(DocumentMetadata)`, `Inline { blob, metadata }`) persists into `document_blob`, `document_metadata`, and `document_version` in `01-setup-tables.sql` (SQLite and PostgreSQL) with `CHECK (document_blob IS NULL OR document_metadata IS NOT NULL)`.
+- BLAKE3 `content_hash` alone is the first-class checksum on `DocumentMetadata` (auto-computed for `Inline` when omitted, verified when supplied); optional object-store checksums like `CRC-32C` fit inside `attributes`.
+- `Promise.document_version` (starts at `0`, increments by `1` per update) and signed `expected_document_version` in `UpdateDocumentRequest` prevent replay of older signed document updates on taskless promises or within a single task lock.
+- `Update document` checks `AlreadySettled(existing_promise)` before `deadline`, verifies actor authority before lazy deadline or lease expiry, and guards SQL updates with `WHERE id = ? AND status = 'pending' AND document_version = ?`.
+- Duplicate `Create promise` and `Create task` never compare `document` and return `CreateOutcome::Existing` with the stored promise's current document unchanged.
