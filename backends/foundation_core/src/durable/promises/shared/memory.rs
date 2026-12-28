@@ -4,11 +4,11 @@ use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{NameLimits, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    validate_and_normalize_document, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
-    CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
-    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
-    TaskStatus, UpdateDocumentRequest,
+    validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
+    Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromisePayload,
+    PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -17,17 +17,34 @@ use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_compact::time::unix_millis;
 use foundation_context::sync::Mutex;
 use foundation_context::Ctx;
+use serde_json::json;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use tracing::{debug, info, warn};
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct MemoryState {
     promises_by_id: BTreeMap<PromiseId, Promise>,
     ids_by_name: BTreeMap<String, PromiseId>,
     children_by_parent: BTreeMap<PromiseId, Vec<PromiseId>>,
     created_at_by_id: BTreeMap<PromiseId, u64>,
     waiters: BTreeMap<PromiseId, Vec<Waker>>,
+    audit_events: Vec<PromiseAuditEvent>,
+    next_audit_seq: u64,
+}
+
+impl Default for MemoryState {
+    fn default() -> Self {
+        Self {
+            promises_by_id: BTreeMap::new(),
+            ids_by_name: BTreeMap::new(),
+            children_by_parent: BTreeMap::new(),
+            created_at_by_id: BTreeMap::new(),
+            waiters: BTreeMap::new(),
+            audit_events: Vec::new(),
+            next_audit_seq: 1,
+        }
+    }
 }
 
 impl MemoryState {
@@ -36,6 +53,78 @@ impl MemoryState {
             out.extend(wakers);
         }
     }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record_audit_event(
+        &mut self,
+        promise_id: PromiseId,
+        root_scope: String,
+        task_id: Option<TaskId>,
+        event_type: AuditEventType,
+        actor_identity: Option<ActorPublicKey>,
+        fence: Option<u64>,
+        from_status: Option<&str>,
+        to_status: &str,
+        occurred_at: u64,
+        details: serde_json::Value,
+    ) {
+        let seq = self.next_audit_seq;
+        self.next_audit_seq = self.next_audit_seq.saturating_add(1);
+        let event_id = PromiseAuditEvent::derive_event_id(promise_id, seq, event_type);
+        self.audit_events.push(PromiseAuditEvent {
+            seq,
+            event_id,
+            promise_id,
+            root_scope,
+            task_id,
+            event_type,
+            actor_identity,
+            fence,
+            from_status: from_status.map(str::to_owned),
+            to_status: to_status.to_owned(),
+            occurred_at,
+            details,
+        });
+    }
+}
+
+const fn promise_status_str(status: PromiseStatus) -> &'static str {
+    match status {
+        PromiseStatus::Pending => "pending",
+        PromiseStatus::Resolved => "resolved",
+        PromiseStatus::RejectedFailed => "rejected_failed",
+        PromiseStatus::RejectedTimeout => "rejected_timeout",
+        PromiseStatus::RejectedCancelled => "rejected_cancelled",
+    }
+}
+
+const fn task_status_str(status: TaskStatus) -> &'static str {
+    match status {
+        TaskStatus::Pending => "pending",
+        TaskStatus::Locked => "locked",
+        TaskStatus::Unlocked => "unlocked",
+        TaskStatus::Blocked => "blocked",
+        TaskStatus::Fulfilled => "fulfilled",
+        TaskStatus::Failed => "failed",
+        TaskStatus::Expired => "expired",
+        TaskStatus::Cancelled => "cancelled",
+    }
+}
+
+fn document_content_hash_hex(doc: &PromiseDocument) -> Option<String> {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let hash = match doc {
+        PromiseDocument::None => None,
+        PromiseDocument::External(meta) | PromiseDocument::Inline { metadata: meta, .. } => {
+            meta.content_hash.as_ref()
+        }
+    }?;
+    let mut out = String::with_capacity(64);
+    for &byte in hash {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    Some(out)
 }
 
 fn wake_all(wakers: Vec<Waker>) {
@@ -320,11 +409,14 @@ impl MemoryPromiseStore {
             document_version: 0,
         };
 
-        for anc_id in ancestors_to_expand {
-            if let Some(anc) = state.promises_by_id.get_mut(&anc_id) {
-                anc.deadline = deadline;
-            }
-        }
+        expand_ancestors_and_audit(
+            &mut state,
+            &ancestors_to_expand,
+            deadline,
+            promise.id,
+            &promise.requester_identity,
+            now,
+        );
 
         state.ids_by_name.insert(spec.unique_name, promise_id);
         state.promises_by_id.insert(promise_id, promise.clone());
@@ -339,6 +431,8 @@ impl MemoryPromiseStore {
                 spec.detached,
             );
         }
+
+        record_created_audit(&mut state, &promise, now);
 
         info!(
             promise_id = %promise.id,
@@ -404,11 +498,11 @@ impl MemoryPromiseStore {
         let (effective_status, is_currently_owned) = if lock_expired {
             match task_status {
                 TaskStatus::Locked => {
-                    expire_lease_inner(&mut state, id);
+                    expire_lease_inner(&mut state, id, now);
                     (TaskStatus::Unlocked, false)
                 }
                 TaskStatus::Blocked => {
-                    expire_lease_inner(&mut state, id);
+                    expire_lease_inner(&mut state, id, now);
                     (TaskStatus::Blocked, false)
                 }
                 other => (other, locked_by_some),
@@ -441,23 +535,15 @@ impl MemoryPromiseStore {
 
         let lock_expires_at =
             self.compute_lock_expiry(now, req.payload.lease_duration_ms, deadline)?;
-        let promise = state
-            .promises_by_id
-            .get_mut(&id)
-            .ok_or(PromiseStoreError::NotFound)?;
-        let task = promise.task.as_mut().ok_or(PromiseStoreError::NotFound)?;
-        task.status = target_status;
-        task.locked_by = Some(req.actor);
-        task.lock_expires_at = Some(lock_expires_at);
-        task.fence = task.fence.saturating_add(1);
-        debug!(
-            promise_id = %id,
-            status = ?task.status,
-            fence = task.fence,
+        apply_task_lock_and_audit(
+            &mut state,
+            id,
+            effective_status,
+            target_status,
+            req.actor,
             lock_expires_at,
-            "worker locked task"
-        );
-        Ok(promise.clone())
+            now,
+        )
     }
 
     fn renew_lease_inner(
@@ -495,19 +581,46 @@ impl MemoryPromiseStore {
             .deadline;
         let new_exp = self.compute_lock_expiry(now, req.payload.lease_duration_ms, deadline)?;
 
-        let promise = state
-            .promises_by_id
-            .get_mut(&id)
-            .ok_or(PromiseStoreError::NotFound)?;
-        let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
-        task.lock_expires_at = Some(new_exp);
+        let (updated, root_scope, task_id, task_status, fence) = {
+            let promise = state
+                .promises_by_id
+                .get_mut(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            let (task_id, task_status, fence) = {
+                let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
+                task.lock_expires_at = Some(new_exp);
+                (task.id, task.status, task.fence)
+            };
+            (
+                promise.clone(),
+                promise.root_scope.clone(),
+                task_id,
+                task_status,
+                fence,
+            )
+        };
+        if self.config.audit_heartbeats {
+            let status_str = task_status_str(task_status);
+            state.record_audit_event(
+                id,
+                root_scope,
+                Some(task_id),
+                AuditEventType::Heartbeated,
+                Some(req.actor.clone()),
+                Some(fence),
+                Some(status_str),
+                status_str,
+                now,
+                json!({ "lock_expires_at": new_exp }),
+            );
+        }
         debug!(
             promise_id = %id,
-            fence = task.fence,
+            fence,
             lock_expires_at = new_exp,
             "worker renewed task lease"
         );
-        Ok(promise.clone())
+        Ok(updated)
     }
 
     fn release_lock_inner(
@@ -535,24 +648,50 @@ impl MemoryPromiseStore {
             return Err(err);
         }
 
-        let promise = state
-            .promises_by_id
-            .get_mut(&id)
-            .ok_or(PromiseStoreError::NotFound)?;
-        let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
-        task.locked_by = None;
-        task.lock_expires_at = None;
-        task.fence = task.fence.saturating_add(1);
-        if task.status == TaskStatus::Locked {
-            task.status = TaskStatus::Unlocked;
-        }
+        let (updated, root_scope, task_id, prior_status, new_status, new_fence) = {
+            let promise = state
+                .promises_by_id
+                .get_mut(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            let (task_id, prior_status, new_status, new_fence) = {
+                let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
+                let prior_status = task.status;
+                task.locked_by = None;
+                task.lock_expires_at = None;
+                task.fence = task.fence.saturating_add(1);
+                if task.status == TaskStatus::Locked {
+                    task.status = TaskStatus::Unlocked;
+                }
+                (task.id, prior_status, task.status, task.fence)
+            };
+            (
+                promise.clone(),
+                promise.root_scope.clone(),
+                task_id,
+                prior_status,
+                new_status,
+                new_fence,
+            )
+        };
+        state.record_audit_event(
+            id,
+            root_scope,
+            Some(task_id),
+            AuditEventType::Unlocked,
+            Some(req.actor.clone()),
+            Some(new_fence),
+            Some(task_status_str(prior_status)),
+            task_status_str(new_status),
+            now,
+            json!({}),
+        );
         debug!(
             promise_id = %id,
-            status = ?task.status,
-            fence = task.fence,
+            status = ?new_status,
+            fence = new_fence,
             "worker released task lock"
         );
-        Ok(promise.clone())
+        Ok(updated)
     }
 
     fn expire_lease_op(&self, id: PromiseId) -> Result<Promise, PromiseStoreError> {
@@ -587,7 +726,7 @@ impl MemoryPromiseStore {
         }
 
         if should_expire_lease {
-            expire_lease_inner(&mut state, id);
+            expire_lease_inner(&mut state, id, now);
         }
 
         state
@@ -668,6 +807,19 @@ impl MemoryPromiseStore {
             (promise.clone(), promise.parent, promise.detached)
         };
 
+        state.record_audit_event(
+            id,
+            updated.root_scope.clone(),
+            None,
+            AuditEventType::Settled,
+            updated.settled_by.clone(),
+            None,
+            Some("pending"),
+            promise_status_str(updated.status),
+            now,
+            json!({}),
+        );
+
         if !detached {
             if let Some(pid) = parent_id {
                 unblock_parent_if_ready(&mut state, pid, now);
@@ -744,6 +896,19 @@ impl MemoryPromiseStore {
             promise.result = req.payload.result;
             (promise.clone(), promise.parent, promise.detached)
         };
+
+        state.record_audit_event(
+            id,
+            updated.root_scope.clone(),
+            updated.task.as_ref().map(|t| t.id),
+            AuditEventType::Settled,
+            updated.settled_by.clone(),
+            updated.task.as_ref().map(|t| t.fence),
+            Some("pending"),
+            promise_status_str(updated.status),
+            now,
+            json!({}),
+        );
 
         if !detached {
             if let Some(pid) = parent_id {
@@ -829,7 +994,7 @@ impl MemoryPromiseStore {
                 });
             match worker_check {
                 Some((true, true, _, _)) => {
-                    expire_lease_inner(&mut state, id);
+                    expire_lease_inner(&mut state, id, now);
                     return Err(PromiseStoreError::LeaseExpired);
                 }
                 Some((true, false, true, current_fence)) => {
@@ -848,6 +1013,7 @@ impl MemoryPromiseStore {
             id,
             &req.actor,
             req.payload.result.as_ref(),
+            now,
             &mut wakers,
         );
 
@@ -980,7 +1146,7 @@ impl MemoryPromiseStore {
         // Step 6: for task-backed promises, check lease expiry and fence equality.
         if let Some((current_fence, _, lock_expires_at)) = task_snapshot {
             if lock_expires_at.is_some_and(|exp| now >= exp) {
-                expire_lease_inner(&mut state, id);
+                expire_lease_inner(&mut state, id, now);
                 return Err(PromiseStoreError::LeaseExpired);
             }
             if expected_task_fence != Some(current_fence) {
@@ -1001,19 +1167,209 @@ impl MemoryPromiseStore {
             validate_and_normalize_document(req.payload.document, &self.config)?;
 
         // Step 9: persist the document and increment document_version without changing task fields.
+        let updated = {
+            let promise = state
+                .promises_by_id
+                .get_mut(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            promise.document = normalized_doc;
+            promise.document_version = promise.document_version.saturating_add(1);
+            promise.clone()
+        };
+        let content_hash = document_content_hash_hex(&updated.document);
+        state.record_audit_event(
+            id,
+            updated.root_scope.clone(),
+            updated.task.as_ref().map(|t| t.id),
+            AuditEventType::DocumentUpdated,
+            Some(req.actor),
+            updated.task.as_ref().map(|t| t.fence),
+            Some("pending"),
+            "pending",
+            now,
+            json!({
+                "document_version": updated.document_version,
+                "content_hash": content_hash,
+            }),
+        );
+        debug!(
+            promise_id = %id,
+            document_version = updated.document_version,
+            "updated promise document"
+        );
+        Ok(updated)
+    }
+
+    fn list_audit_events_inner(
+        &self,
+        query: AuditEventQuery,
+    ) -> Result<AuditEventPage, PromiseStoreError> {
+        let effective_limit = query
+            .limit
+            .unwrap_or(self.config.max_audit_page_size)
+            .min(self.config.max_audit_page_size);
+        if effective_limit == 0 {
+            return Ok(AuditEventPage {
+                events: Vec::new(),
+                next_after_seq: None,
+            });
+        }
+
+        let normalized_scope = query.root_scope.map(|scope| scope.to_lowercase());
+        let state = self.lock_state()?;
+        let take_limit = effective_limit.saturating_add(1);
+        let mut matched: Vec<PromiseAuditEvent> = state
+            .audit_events
+            .iter()
+            .filter(|ev| {
+                if let Some(pid) = query.promise_id {
+                    if ev.promise_id != pid {
+                        return false;
+                    }
+                }
+                if let Some(ref scope) = normalized_scope {
+                    if ev.root_scope != *scope {
+                        return false;
+                    }
+                }
+                if let Some(after) = query.after_seq {
+                    if ev.seq <= after {
+                        return false;
+                    }
+                }
+                true
+            })
+            .take(take_limit)
+            .cloned()
+            .collect();
+
+        let has_more = matched.len() > effective_limit;
+        if has_more {
+            matched.truncate(effective_limit);
+        }
+        let next_after_seq = if has_more {
+            matched.last().map(|ev| ev.seq)
+        } else {
+            None
+        };
+        Ok(AuditEventPage {
+            events: matched,
+            next_after_seq,
+        })
+    }
+}
+
+fn record_created_audit(state: &mut MemoryState, promise: &Promise, now: u64) {
+    state.record_audit_event(
+        promise.id,
+        promise.root_scope.clone(),
+        promise.task.as_ref().map(|t| t.id),
+        AuditEventType::Created,
+        Some(promise.requester_identity.clone()),
+        promise.task.as_ref().map(|t| t.fence),
+        None,
+        promise_status_str(promise.status),
+        now,
+        json!({
+            "detached": promise.detached,
+            "has_task": promise.task.is_some(),
+        }),
+    );
+}
+
+fn expand_ancestors_and_audit(
+    state: &mut MemoryState,
+    ancestors_to_expand: &[PromiseId],
+    new_deadline: u64,
+    trigger_child_id: PromiseId,
+    actor: &ActorPublicKey,
+    now: u64,
+) {
+    let child_id_str = trigger_child_id.to_string();
+    for &anc_id in ancestors_to_expand {
+        let expanded = if let Some(anc) = state.promises_by_id.get_mut(&anc_id) {
+            let old_deadline = anc.deadline;
+            anc.deadline = new_deadline;
+            Some((
+                anc.root_scope.clone(),
+                anc.task.as_ref().map(|t| t.id),
+                anc.task.as_ref().map(|t| t.fence),
+                promise_status_str(anc.status),
+                old_deadline,
+            ))
+        } else {
+            None
+        };
+        if let Some((root_scope, task_id, fence, status_str, old_deadline)) = expanded {
+            state.record_audit_event(
+                anc_id,
+                root_scope,
+                task_id,
+                AuditEventType::DeadlineExpanded,
+                Some(actor.clone()),
+                fence,
+                Some(status_str),
+                status_str,
+                now,
+                json!({
+                    "old_deadline": old_deadline,
+                    "new_deadline": new_deadline,
+                    "trigger_child_id": child_id_str,
+                }),
+            );
+        }
+    }
+}
+
+fn apply_task_lock_and_audit(
+    state: &mut MemoryState,
+    id: PromiseId,
+    effective_status: TaskStatus,
+    target_status: TaskStatus,
+    actor: ActorPublicKey,
+    lock_expires_at: u64,
+    now: u64,
+) -> Result<Promise, PromiseStoreError> {
+    let (updated, root_scope, task_id, new_fence) = {
         let promise = state
             .promises_by_id
             .get_mut(&id)
             .ok_or(PromiseStoreError::NotFound)?;
-        promise.document = normalized_doc;
-        promise.document_version = promise.document_version.saturating_add(1);
-        debug!(
-            promise_id = %id,
-            document_version = promise.document_version,
-            "updated promise document"
-        );
-        Ok(promise.clone())
-    }
+        let (task_id, new_fence) = {
+            let task = promise.task.as_mut().ok_or(PromiseStoreError::NotFound)?;
+            task.status = target_status;
+            task.locked_by = Some(actor.clone());
+            task.lock_expires_at = Some(lock_expires_at);
+            task.fence = task.fence.saturating_add(1);
+            (task.id, task.fence)
+        };
+        (
+            promise.clone(),
+            promise.root_scope.clone(),
+            task_id,
+            new_fence,
+        )
+    };
+    state.record_audit_event(
+        id,
+        root_scope,
+        Some(task_id),
+        AuditEventType::Locked,
+        Some(actor),
+        Some(new_fence),
+        Some(task_status_str(effective_status)),
+        task_status_str(target_status),
+        now,
+        json!({ "lock_expires_at": lock_expires_at }),
+    );
+    debug!(
+        promise_id = %id,
+        status = ?target_status,
+        fence = new_fence,
+        lock_expires_at,
+        "worker locked task"
+    );
+    Ok(updated)
 }
 
 fn lookup_idempotent(
@@ -1234,7 +1590,7 @@ fn validate_active_worker_lock(
 
     // L4: lazily expire lease once lock_expires_at passes.
     if locked_by.is_some() && lock_expires_at.is_some_and(|exp| now >= exp) {
-        expire_lease_inner(state, id);
+        expire_lease_inner(state, id, now);
         return Err(PromiseStoreError::LeaseExpired);
     }
 
@@ -1263,17 +1619,23 @@ fn cascade_cancel_subtree(
     root_id: PromiseId,
     settled_by: &ActorPublicKey,
     result: Option<&PromisePayload>,
+    now: u64,
     wakers: &mut Vec<Waker>,
 ) {
     let mut queue = VecDeque::new();
     queue.push_back(root_id);
     while let Some(current_id) = queue.pop_front() {
-        if let Some(children) = state.children_by_parent.get(&current_id).cloned() {
+        if let Some(mut children) = state.children_by_parent.get(&current_id).cloned() {
+            children.sort_by(|a, b| {
+                let ca = state.created_at_by_id.get(a).copied().unwrap_or(0);
+                let cb = state.created_at_by_id.get(b).copied().unwrap_or(0);
+                ca.cmp(&cb).then_with(|| a.to_string().cmp(&b.to_string()))
+            });
             for child_id in children {
                 queue.push_back(child_id);
             }
         }
-        let transitioned = if let Some(current) = state.promises_by_id.get_mut(&current_id) {
+        let cancelled_meta = if let Some(current) = state.promises_by_id.get_mut(&current_id) {
             if current.status == PromiseStatus::Pending {
                 current.status = PromiseStatus::RejectedCancelled;
                 current.settled_by = Some(settled_by.clone());
@@ -1285,22 +1647,39 @@ fn cascade_cancel_subtree(
                     task.settled_by = Some(settled_by.clone());
                     task.fence = task.fence.saturating_add(1);
                 }
-                true
+                Some((
+                    current.root_scope.clone(),
+                    current.task.as_ref().map(|t| t.id),
+                    current.task.as_ref().map(|t| t.fence),
+                ))
             } else {
-                false
+                None
             }
         } else {
-            false
+            None
         };
-        if transitioned {
+        if let Some((root_scope, task_id, fence)) = cancelled_meta {
+            state.record_audit_event(
+                current_id,
+                root_scope,
+                task_id,
+                AuditEventType::Cancelled,
+                Some(settled_by.clone()),
+                fence,
+                Some("pending"),
+                "rejected_cancelled",
+                now,
+                json!({}),
+            );
             state.drain_waiters(current_id, wakers);
         }
     }
 }
 
-fn expire_lease_inner(state: &mut MemoryState, id: PromiseId) {
-    if let Some(promise) = state.promises_by_id.get_mut(&id) {
+fn expire_lease_inner(state: &mut MemoryState, id: PromiseId, now: u64) {
+    let expired_meta = if let Some(promise) = state.promises_by_id.get_mut(&id) {
         if let Some(ref mut task) = promise.task {
+            let prior_status = task.status;
             task.locked_by = None;
             task.lock_expires_at = None;
             task.fence = task.fence.saturating_add(1);
@@ -1313,7 +1692,32 @@ fn expire_lease_inner(state: &mut MemoryState, id: PromiseId) {
                 fence = task.fence,
                 "expired task lease"
             );
+            Some((
+                promise.root_scope.clone(),
+                task.id,
+                task.fence,
+                prior_status,
+                task.status,
+            ))
+        } else {
+            None
         }
+    } else {
+        None
+    };
+    if let Some((root_scope, task_id, fence, prior_status, new_status)) = expired_meta {
+        state.record_audit_event(
+            id,
+            root_scope,
+            Some(task_id),
+            AuditEventType::LeaseExpired,
+            None,
+            Some(fence),
+            Some(task_status_str(prior_status)),
+            task_status_str(new_status),
+            now,
+            json!({}),
+        );
     }
 }
 
@@ -1323,7 +1727,7 @@ fn expire_deadline_inner(
     now: u64,
     wakers: &mut Vec<Waker>,
 ) {
-    let (parent_id, detached) = {
+    let (parent_id, detached, root_scope, task_id, fence) = {
         let Some(promise) = state.promises_by_id.get_mut(&id) else {
             return;
         };
@@ -1342,9 +1746,27 @@ fn expire_deadline_inner(
             promise_id = %id,
             "expired overdue promise and task"
         );
-        (promise.parent, promise.detached)
+        (
+            promise.parent,
+            promise.detached,
+            promise.root_scope.clone(),
+            promise.task.as_ref().map(|t| t.id),
+            promise.task.as_ref().map(|t| t.fence),
+        )
     };
 
+    state.record_audit_event(
+        id,
+        root_scope,
+        task_id,
+        AuditEventType::Expired,
+        None,
+        fence,
+        Some("pending"),
+        "rejected_timeout",
+        now,
+        json!({}),
+    );
     state.drain_waiters(id, wakers);
 
     if !detached {
@@ -1542,7 +1964,7 @@ impl PromiseStore for MemoryPromiseStore {
         Box::pin(async move { self.update_document_inner(req) })
     }
 
-    fn list_audit_events(&self, _query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
-        Box::pin(async { todo!("Story 6 Step 2") })
+    fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
+        Box::pin(async move { self.list_audit_events_inner(query) })
     }
 }

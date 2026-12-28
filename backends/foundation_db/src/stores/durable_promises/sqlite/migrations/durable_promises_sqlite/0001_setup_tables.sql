@@ -47,3 +47,24 @@ CREATE TABLE IF NOT EXISTS durable_tasks (
 
 CREATE INDEX IF NOT EXISTS idx_durable_tasks_poll
     ON durable_tasks(status, action_name, version);
+
+CREATE TABLE IF NOT EXISTS durable_promise_audit_events (
+    seq            BIGINT PRIMARY KEY,
+    event_id       TEXT NOT NULL UNIQUE,
+    promise_id     TEXT NOT NULL REFERENCES durable_promises(id) ON DELETE RESTRICT,
+    root_scope     TEXT NOT NULL,
+    task_id        TEXT,
+    event_type     TEXT NOT NULL,
+    actor_identity TEXT,
+    fence          BIGINT,
+    from_status    TEXT,
+    to_status      TEXT NOT NULL,
+    occurred_at    BIGINT NOT NULL,
+    details        TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_promise_seq
+    ON durable_promise_audit_events(promise_id, seq);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_root_scope_seq
+    ON durable_promise_audit_events(root_scope, seq);
