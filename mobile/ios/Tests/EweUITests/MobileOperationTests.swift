@@ -148,4 +148,20 @@ final class MobileOperationTests: XCTestCase {
     XCTAssertTrue(store.reports.isEmpty)
     XCTAssertEqual(columnarNode.props[.drawing], .drawing(expected))
   }
+
+  @MainActor func testExternalLinkDispatchesOpenUrlCommand() throws {
+    @MainActor final class NoopCore: ActionCore {
+      func applyCapsFrame(_ frame: Data) throws {}
+      func trigger(reference: String, event: EventInput) async throws -> Data? { nil }
+    }
+    let host = RecordingCommands()
+    let store = NodeStore(commands: host)
+    let bridge = EventBridge(store: store, core: NoopCore())
+    let screen = EweScreen(store: store, bridge: bridge)
+    let link = try XCTUnwrap(store.make(90, .button, 0))
+    link.props[.utilityClasses] = .text("description-link external-link")
+    link.props[.value] = .text("https://example.com/docs")
+    screen.sendButton(link, draft: nil)
+    XCTAssertEqual(host.seen, [.openUrl])
+  }
 }

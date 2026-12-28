@@ -151,6 +151,7 @@ struct ResolvedStyle: Equatable {
   var buttonStyle: String?
   var buttonIcon: String?
   var buttonSymbol: String?
+  var menuCheckedSymbol: String?
 
   var padding = ThemeEdgeInsets()
   var hasPadding = false
@@ -175,6 +176,7 @@ struct ResolvedStyle: Equatable {
   var backgroundIsTransparent = false
   var keepButtonPalette = false
   var accentColor: Color?
+  var drawingColor: Color?
   var placeholderColor: Color?
   var caretColor: Color?
 
@@ -302,6 +304,7 @@ public struct EweTheme {
     style.buttonStyle = raw["button-style"]
     style.buttonIcon = raw["button-icon"]
     style.buttonSymbol = raw["button-symbol"]
+    style.menuCheckedSymbol = raw["menu-checked-symbol"]
     if let value = raw["flex-direction"] {
       style.flexDirection = ThemeFlexDirection(rawValue: value)
     }
@@ -337,6 +340,7 @@ public struct EweTheme {
     }
     style.keepButtonPalette = raw["keep-button-palette"] == "true"
     style.accentColor = raw["accent-color"].flatMap(Self.color)
+    style.drawingColor = raw["drawing-color"].flatMap(Self.color)
     style.placeholderColor = raw["placeholder-color"].flatMap(Self.color)
     style.caretColor = raw["caret-color"].flatMap(Self.color)
 
@@ -461,8 +465,9 @@ public struct EweTheme {
 
   private static func supports(_ property: String, _ value: String) -> Bool {
     switch property {
-    case "color", "background", "border-color", "accent-color", "placeholder-color",
-      "caret-color", "hover-background", "active-background", "top-rule-color":
+    case "color", "background", "border-color", "accent-color", "drawing-color",
+      "placeholder-color", "caret-color", "hover-background", "active-background",
+      "top-rule-color":
       color(value) != nil
     case "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
       "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
@@ -508,7 +513,7 @@ public struct EweTheme {
       Int(value).map { $0 > 0 } ?? false
     case "button-style", "button-icon":
       !value.trimmingCharacters(in: .whitespaces).isEmpty
-    case "button-symbol":
+    case "button-symbol", "menu-checked-symbol":
       true
     case "justify-content":
       ThemeJustify(rawValue: value) != nil
@@ -955,7 +960,10 @@ struct EweNodeStyle: ViewModifier {
         style.fillWidth = true
         style.padding = ThemeEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 10)
       }
-      if classTokens.contains("picker-width") || classTokens.contains("picker-field") {
+      if classTokens.contains("picker-width") || classTokens.contains("picker-field")
+        || classTokens.contains("kit-empty-header")
+        || classTokens.contains("kit-empty-description")
+      {
         style.maxWidth = .percent(100)
       }
       if classTokens.contains("picker-tile") {
@@ -985,6 +993,15 @@ struct EweNodeStyle: ViewModifier {
         style.padding = ThemeEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
         style.hasPadding = true
       }
+    }
+    if classTokens.contains("kit-form-prefix-trigger") {
+      style.padding.leading = 0
+      style.padding.trailing = 0
+      style.hasPadding = true
+    }
+    if classTokens.contains("kit-form-h-xs") {
+      style.height = .points(20)
+      style.minHeight = 20
     }
     var padding = style.padding
     if case .length(let points, "pt") = node.props[.padding] {
@@ -1041,7 +1058,8 @@ struct EweNodeStyle: ViewModifier {
         hasExact("color-swatch")
         || classTokens.contains(where: {
           $0.hasPrefix("kit-dt-") || $0.hasPrefix("kit-dp-") || $0.hasPrefix("co-")
-            || $0.hasPrefix("picker-")
+            || $0.hasPrefix("picker-") || $0.hasPrefix("kit-form-")
+            || $0.hasPrefix("dropdown-") || $0.hasPrefix("kit-dock-")
         })
       let preservePalette =
         style.keepButtonPalette

@@ -64,6 +64,7 @@ struct EwePercentMaxWidthLayout: Layout {
 /// Vector path canvas that renders a decoded DrawingSpec in normalized coordinates.
 @MainActor struct EweDrawingCanvas: View {
   let drawing: DrawingSpec
+  var tintColor: Color? = nil
 
   var body: some View {
     Canvas { context, size in
@@ -107,12 +108,18 @@ struct EwePercentMaxWidthLayout: Layout {
           }
         }
         let rgba = mark.color
-        let color = Color(
-          .sRGB,
-          red: Double((rgba >> 24) & 0xff) / 255.0,
-          green: Double((rgba >> 16) & 0xff) / 255.0,
-          blue: Double((rgba >> 8) & 0xff) / 255.0,
-          opacity: Double(rgba & 0xff) / 255.0)
+        let alpha = Double(rgba & 0xff) / 255.0
+        let color: Color
+        if let tintColor {
+          color = alpha < 1.0 ? tintColor.opacity(alpha) : tintColor
+        } else {
+          color = Color(
+            .sRGB,
+            red: Double((rgba >> 24) & 0xff) / 255.0,
+            green: Double((rgba >> 16) & 0xff) / 255.0,
+            blue: Double((rgba >> 8) & 0xff) / 255.0,
+            opacity: alpha)
+        }
         if mark.strokeWidth > 0 {
           let lineWidth = max(0.5, CGFloat(mark.strokeWidth) * shortSide)
           context.stroke(
@@ -124,6 +131,23 @@ struct EwePercentMaxWidthLayout: Layout {
         }
       }
     }
+  }
+}
+
+/// Requests keyboard focus when focus-on-update is active on an input control.
+@MainActor struct EweFocusOnUpdate: ViewModifier {
+  let active: Bool
+  @FocusState private var isFocused: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .focused($isFocused)
+      .onAppear {
+        if active { isFocused = true }
+      }
+      .onChange(of: active) { _, shouldFocus in
+        if shouldFocus { isFocused = true }
+      }
   }
 }
 
@@ -229,6 +253,7 @@ struct EwePercentMaxWidthLayout: Layout {
 struct EweWrapLayout: Layout {
   var spacing: CGFloat = 8
   var verticalSpacing: CGFloat = 8
+  var alignment: HorizontalAlignment = .leading
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let maxWidth = proposal.width ?? .greatestFiniteMagnitude
@@ -259,7 +284,7 @@ struct EweWrapLayout: Layout {
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    var rows: [(items: [(LayoutSubview, CGSize)], height: CGFloat)] = []
+    var rows: [(items: [(LayoutSubview, CGSize)], width: CGFloat, height: CGFloat)] = []
     var currentRow: [(LayoutSubview, CGSize)] = []
     var rowWidth: CGFloat = 0
     var rowHeight: CGFloat = 0
@@ -272,7 +297,7 @@ struct EweWrapLayout: Layout {
         ? subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
         : unconstrained
       if !currentRow.isEmpty && rowWidth + spacing + size.width > maxWidth {
-        rows.append((currentRow, rowHeight))
+        rows.append((currentRow, rowWidth, rowHeight))
         currentRow = [(subview, size)]
         rowWidth = size.width
         rowHeight = size.height
@@ -283,12 +308,17 @@ struct EweWrapLayout: Layout {
       }
     }
     if !currentRow.isEmpty {
-      rows.append((currentRow, rowHeight))
+      rows.append((currentRow, rowWidth, rowHeight))
     }
 
     var y = bounds.minY
     for row in rows {
-      var x = bounds.minX
+      var x: CGFloat
+      switch alignment {
+      case .center: x = bounds.minX + max(0, (bounds.width - row.width) / 2)
+      case .trailing: x = bounds.maxX - row.width
+      default: x = bounds.minX
+      }
       for (subview, size) in row.items {
         let itemY = y + (row.height - size.height) / 2
         subview.place(at: CGPoint(x: x, y: itemY), proposal: ProposedViewSize(size))
@@ -481,14 +511,54 @@ extension View {
     }
   }
 
+  private var isPickerPopover: Bool {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    return classes.split(whereSeparator: { $0.isWhitespace }).contains("picker-popover")
+  }
+
+  @ViewBuilder private var closeButton: some View {
+    Button(action: dismiss) {
+      if designStyle == .appleIOS {
+        Image(systemName: "xmark.circle.fill")
+          .symbolRenderingMode(.hierarchical)
+          .font(.system(size: 22))
+          .foregroundStyle(.secondary)
+          .frame(width: 28, height: 28)
+          .contentShape(Circle())
+          .clipShape(Circle())
+      } else {
+        Image(systemName: "xmark")
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(.secondary)
+          .frame(width: 26, height: 26)
+          .background(Color.secondary.opacity(0.12), in: Circle())
+          .contentShape(Circle())
+          .clipShape(Circle())
+      }
+    }
+    .buttonStyle(.plain)
+    .clipShape(Circle())
+    .accessibilityIdentifier("ewe-popover-close")
+    .accessibilityLabel("Close")
+  }
+
   @ViewBuilder private var panel: some View {
+    let bodyStack = VStack(alignment: .center, spacing: 8) {
+      if isPickerPopover {
+        HStack {
+          Spacer(minLength: 0)
+          closeButton
+        }
+      }
+      content()
+    }
     if case .text(let label) = node.props[.a11yLabel] {
-      VStack(alignment: .center, spacing: 8) { content() }
+      bodyStack
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(node.props[.id]?.description ?? "ewe-node-\(node.id)")
     } else {
-      VStack(alignment: .center, spacing: 8) { content() }
+      bodyStack
         .accessibilityIdentifier(node.props[.id]?.description ?? "ewe-node-\(node.id)")
     }
   }
@@ -500,6 +570,8 @@ extension View {
   let node: NodeRecord
   @ViewBuilder let content: () -> Content
   @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   var body: some View {
     #if os(iOS)
@@ -566,7 +638,27 @@ extension View {
   }
 
   private var surface: some View {
-    ZStack(alignment: bottomAligned ? .bottom : .center) {
+    let modalClasses = node.props[.utilityClasses]?.description ?? ""
+    let modalStyle = screen.theme.resolve(
+      modalClasses, dark: colorScheme == .dark, compact: horizontalSizeClass == .compact)
+    let hasCustomSurface =
+      modalStyle.background != nil
+      || modalClasses.split(whereSeparator: { $0.isWhitespace }).contains("kit-dialog-custom-style")
+    let customPadding: EdgeInsets = {
+      if case .length(let pts, "pt") = node.props[.padding] {
+        let inset = CGFloat(pts)
+        return EdgeInsets(top: inset, leading: inset, bottom: inset, trailing: inset)
+      }
+      if modalStyle.hasPadding { return modalStyle.padding.swiftUI }
+      return EdgeInsets(top: 24, leading: 24, bottom: 24, trailing: 24)
+    }()
+    let customWidth: CGFloat? = {
+      if case .length(let pts, "pt") = node.props[.width] { return CGFloat(pts) }
+      if case .points(let pts) = modalStyle.width { return pts }
+      return nil
+    }()
+
+    return ZStack(alignment: bottomAligned ? .bottom : .center) {
       Color.black.opacity(0.32)
         .ignoresSafeArea(edges: .bottom)
         .contentShape(Rectangle())
@@ -577,6 +669,26 @@ extension View {
         .accessibilityLabel("Dismiss dialog")
       if bottomAligned {
         panel
+      } else if hasCustomSurface {
+        let shape = UnevenRoundedRectangle(
+          cornerRadii: modalStyle.borderRadius.isZero
+            ? RectangleCornerRadii(topLeading: 12, bottomLeading: 12, bottomTrailing: 12, topTrailing: 12)
+            : modalStyle.borderRadius.rectangleRadii,
+          style: .continuous)
+        let card = ViewThatFits(in: .vertical) {
+          panel.padding(customPadding).fixedSize(horizontal: false, vertical: true)
+          ScrollView { panel.padding(customPadding) }
+        }
+        .foregroundColor(modalStyle.color)
+        .background(modalStyle.background ?? Color.clear, in: shape)
+        .overlay(
+          shape.stroke(
+            modalStyle.borderColor ?? Color.clear,
+            lineWidth: modalStyle.borderWidth ?? (modalStyle.borderColor != nil ? 1 : 0)))
+        .frame(maxWidth: customWidth ?? .infinity)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 24)
+        card
       } else if designStyle == .appleIOS {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         ViewThatFits(in: .vertical) {
@@ -590,6 +702,7 @@ extension View {
         .background(.regularMaterial, in: shape)
         #endif
         .shadow(color: Color.black.opacity(0.22), radius: 20, x: 0, y: 10)
+        .frame(maxWidth: customWidth ?? .infinity)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
       } else {
@@ -604,6 +717,7 @@ extension View {
         .background(.background, in: shape)
         #endif
         .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
+        .frame(maxWidth: customWidth ?? .infinity)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
       }
@@ -730,6 +844,15 @@ extension EnvironmentValues {
 
 @MainActor extension EweScreen {
   func sendButton(_ button: NodeRecord, draft: SheetDraft?) {
+    let classes = button.props[.utilityClasses]?.description ?? ""
+    if classes.split(whereSeparator: { $0.isWhitespace }).contains("external-link") {
+      let candidate = button.props[.value]?.description ?? button.props[.source]?.description ?? ""
+      if let url = URL(string: candidate),
+        let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme)
+      {
+        _ = store.commands?.run(.openUrl, args: ["url": .text(candidate)])
+      }
+    }
     guard let draft, button.kind == .submitButton else {
       bridge.send(.tap, node: button.id, value: button.props[.value]?.description ?? "")
       return

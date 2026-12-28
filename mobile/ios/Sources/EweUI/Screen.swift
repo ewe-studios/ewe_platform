@@ -30,6 +30,9 @@ import SwiftUI
   private static func isHiddenDesktopElement(_ node: NodeRecord) -> Bool {
     guard let classes = node.props[.utilityClasses]?.description else { return false }
     let tokens = classes.split(whereSeparator: { $0.isWhitespace })
+    #if os(iOS)
+      if tokens.contains("hover-only") { return true }
+    #endif
     return tokens.contains("desktop-overlay-trigger") || tokens.contains("hover-tooltip")
   }
   func records(_ node: NodeRecord) -> [NodeRecord] {
@@ -89,6 +92,11 @@ import SwiftUI
         if classTokens.contains("desktop-overlay-trigger") || classTokens.contains("hover-tooltip") {
           return AnyView(EmptyView())
         }
+        #if os(iOS)
+          if classTokens.contains("hover-only") {
+            return AnyView(EmptyView())
+          }
+        #endif
         let resolved = screen.theme.resolve(
           classes, dark: colorScheme == .dark, compact: compact)
         if (compact && resolved.hideBelowWide) || (!compact && resolved.hideWide) {
@@ -160,6 +168,31 @@ import SwiftUI
         let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
         if isGrowSpacer {
           content = AnyView(Spacer(minLength: 0))
+          break
+        }
+        if n.kind == .stack, classTokens.contains("label-highlighted"), !childRecords.isEmpty,
+          childRecords.allSatisfy({ $0.kind == .text })
+        {
+          let combined = childRecords.reduce(Text("")) { partial, span in
+            let spanClasses = span.props[.utilityClasses]?.description ?? ""
+            let spanTokens = spanClasses.split(whereSeparator: { $0.isWhitespace })
+            let spanStyle = screen.theme.resolve(
+              spanClasses, dark: colorScheme == .dark, compact: compact)
+            var piece = Text(span.text ?? "")
+            if let weight = spanStyle.fontWeight {
+              piece = piece.fontWeight(weight)
+            } else if spanTokens.contains("label-strong") {
+              piece = piece.fontWeight(.semibold)
+            }
+            if let color = spanStyle.color {
+              piece = piece.foregroundColor(color)
+            }
+            if spanStyle.underline {
+              piece = piece.underline(true)
+            }
+            return partial + piece
+          }
+          content = AnyView(combined.fixedSize(horizontal: false, vertical: true))
           break
         }
         if n.kind == .stack, classTokens.contains("progress-ring") {
@@ -396,7 +429,9 @@ import SwiftUI
           }
         }
         let forceVertical =
-          compact && (resolved.layoutNarrow == .vertical || resolved.layoutBelowWide == .vertical)
+          compact
+          && (resolved.layoutNarrow == .vertical || resolved.layoutBelowWide == .vertical
+            || (classTokens.contains("form-row") && flowChildren.count >= 2))
         let isHorizontal =
           !forceVertical
           && (n.props[.axis] == .axis("Horizontal")
@@ -500,8 +535,12 @@ import SwiftUI
           && (resolved.flexWrap || (compact && !hasFlexibleChild && flowChildren.count >= 2))
         {
           let gap = spacing ?? 8
+          let wrapAlign: HorizontalAlignment =
+            resolved.justifyContent == .center || horizontalAlign == .center
+            ? .center
+            : (resolved.justifyContent == .end || horizontalAlign == .trailing ? .trailing : .leading)
           stack = AnyView(
-            EweWrapLayout(spacing: gap, verticalSpacing: gap) {
+            EweWrapLayout(spacing: gap, verticalSpacing: gap, alignment: wrapAlign) {
               ForEach(flowChildren, id: \.renderIdentity) { child in
                 RecordView(screen: screen, n: child)
               }
@@ -634,9 +673,15 @@ import SwiftUI
           EweSheetChildren(nodes: screen.records(n)) { RecordView(screen: screen, n: $0) }
         })
       case .scroll:
+        let scrollTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        let bothAxes = scrollTokens.contains("scrollbar-both")
         let horizontalScroll =
           n.props[.axis] == .axis("Horizontal") || resolved.scrollHorizontal
-        if horizontalScroll {
+        if bothAxes {
+          content = AnyView(
+            ScrollView([.horizontal, .vertical]) { screen.children(n) }
+              .environment(\.eweInsideHorizontalScroll, true))
+        } else if horizontalScroll {
           content = AnyView(
             ScrollView(.horizontal, showsIndicators: false) { screen.children(n) }
               .environment(\.eweInsideHorizontalScroll, true))
@@ -654,6 +699,11 @@ import SwiftUI
         let tokens = classes.split(whereSeparator: { $0.isWhitespace })
         if tokens.contains("badge-dot") {
           content = AnyView(Color.clear)
+        } else if tokens.contains("editor-diff-code") {
+          content = AnyView(
+            Text(n.text ?? "")
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false))
         } else if (compact && tokens.contains("explorer-card-description"))
           || tokens.contains("co-mask")
         {
@@ -669,7 +719,7 @@ import SwiftUI
       case .drawingSurface:
         if case .drawing(let spec) = n.props[.drawing] {
           let label = n.props[.a11yLabel]?.description ?? ""
-          let canvas = EweDrawingCanvas(drawing: spec)
+          let canvas = EweDrawingCanvas(drawing: spec, tintColor: resolved.drawingColor)
           content = label.isEmpty ? AnyView(canvas) : AnyView(canvas.accessibilityLabel(label))
         } else {
           #if os(iOS)
@@ -685,7 +735,7 @@ import SwiftUI
         let isSpinner = imageTokens.contains("spinner-ring")
         if case .drawing(let spec) = n.props[.drawing] {
           let label = n.props[.a11yLabel]?.description ?? ""
-          let base = EweDrawingCanvas(drawing: spec)
+          let base = EweDrawingCanvas(drawing: spec, tintColor: resolved.drawingColor)
           let labeled = label.isEmpty ? AnyView(base) : AnyView(base.accessibilityLabel(label))
           content = isSpinner ? AnyView(labeled.modifier(EweSpinnerRotation())) : labeled
         } else if case .text(let source) = n.props[.source] {
@@ -840,7 +890,10 @@ import SwiftUI
             .buttonStyle(.plain)
             .accessibilityAddTraits(selectedTraits)
           )
-        } else if classes.split(whereSeparator: { $0.isWhitespace }).contains("menu-trigger") {
+        } else if classes.split(whereSeparator: { $0.isWhitespace }).contains(where: {
+          $0 == "select-trigger" || $0 == "kit-select-trigger"
+            || $0 == "kit-combo-trigger" || $0 == "explorer-category-trigger"
+        }) {
           content = AnyView(
             Button {
               screen.sendButton(n, draft: sheetDraft)
@@ -854,6 +907,30 @@ import SwiftUI
                   .foregroundStyle(.secondary)
               }
               .padding(btnPadding.swiftUI)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selectedTraits)
+          )
+        } else if btnStyle.menuCheckedSymbol != nil {
+          let isChecked = n.props[.checked] == .bool(true)
+          content = AnyView(
+            Button {
+              screen.sendButton(n, draft: sheetDraft)
+            } label: {
+              HStack(spacing: 8) {
+                Text(buttonText)
+                  .lineLimit(1)
+                  .fixedSize(horizontal: !expandButton, vertical: false)
+                if expandButton { Spacer(minLength: 8) }
+                if isChecked {
+                  Image(systemName: "checkmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                }
+              }
+              .padding(btnPadding.swiftUI)
+              .frame(maxWidth: expandButton ? .infinity : nil, alignment: .leading)
               .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -953,11 +1030,14 @@ import SwiftUI
               if next != input { input = next }
             }
           }
-        let isPickerHex = classes.split(whereSeparator: { $0.isWhitespace }).contains("picker-hex")
+        let inputTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        let isPickerHex = inputTokens.contains("picker-hex")
+        let wantsFocus = inputTokens.contains("focus-on-update")
+        let focusedField = field.modifier(EweFocusOnUpdate(active: wantsFocus))
         content =
           (sheetDraft == nil || isPickerHex)
-          ? AnyView(field)
-          : AnyView(field.textFieldStyle(.roundedBorder))
+          ? AnyView(focusedField)
+          : AnyView(focusedField.textFieldStyle(.roundedBorder))
       case .toggle:
         let hideLabel = classes.split(whereSeparator: { $0.isWhitespace }).contains("switch-bare")
         let toggle = Toggle(
@@ -994,10 +1074,27 @@ import SwiftUI
       case .textarea:
         content = AnyView(EweTextarea(node: n, bridge: screen.bridge))
       case .slider:
-        content = AnyView(
-          EweSlider(node: n) { value in
-            screen.bridge.send(.change, node: n.id, value: value)
-          })
+        let sliderTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        if sliderTokens.contains(where: { $0.hasPrefix("layout-splitter-") }) {
+          if sliderTokens.contains("layout-splitter-hidden") {
+            content = AnyView(EmptyView())
+          } else if sliderTokens.contains("layout-splitter-vertical") {
+            content = AnyView(
+              Color.secondary.opacity(0.28)
+                .frame(maxWidth: .infinity)
+                .frame(height: 1))
+          } else {
+            content = AnyView(
+              Color.secondary.opacity(0.28)
+                .frame(width: 1)
+                .frame(maxHeight: .infinity))
+          }
+        } else {
+          content = AnyView(
+            EweSlider(node: n) { value in
+              screen.bridge.send(.change, node: n.id, value: value)
+            })
+        }
       case .select:
         content = AnyView(
           EweSelect(

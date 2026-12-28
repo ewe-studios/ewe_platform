@@ -267,4 +267,57 @@ final class ThemeTests: XCTestCase {
     XCTAssertEqual(dualDark.background, EweTheme.color("#fafafaff"))
     XCTAssertTrue(dualDark.keepButtonPalette)
   }
+
+  @MainActor func testWaveM3TokensMenuCheckmarkDrawingColorEmptyAndFormOverrides() throws {
+    let json = """
+      {
+        "kit-menu-checkable": {
+          "menu-checked-symbol": ["✓", "✓"],
+          "font-size": ["13", "13"]
+        },
+        "kit-empty-tile-glyph-inline": {
+          "drawing-color": ["#171717", "#fafafa"]
+        },
+        "kit-empty-header": {
+          "width": ["384", "384"],
+          "max-width": ["384", "384"]
+        },
+        "select-size-md": {
+          "padding-horizontal": ["10", "10"],
+          "min-height": ["24", "24"]
+        },
+        "kit-form-prefix-trigger": {
+          "padding-horizontal": ["0", "0"]
+        },
+        "kit-form-h-xs": {
+          "height": ["20", "20"],
+          "min-height": ["20", "20"]
+        }
+      }
+      """
+    let theme = try EweTheme(manifest: Data(json.utf8))
+
+    let checkable = theme.resolve("kit-menu-checkable", dark: false)
+    XCTAssertEqual(checkable.menuCheckedSymbol, "✓")
+
+    let glyphLight = theme.resolve("kit-empty-tile-glyph-inline", dark: false)
+    let glyphDark = theme.resolve("kit-empty-tile-glyph-inline", dark: true)
+    XCTAssertEqual(glyphLight.drawingColor, EweTheme.color("#171717"))
+    XCTAssertEqual(glyphDark.drawingColor, EweTheme.color("#fafafa"))
+
+    let emptyNode = NodeRecord(10, .stack)
+    emptyNode.props[.utilityClasses] = .text("kit-empty-header")
+    let (emptyStyle, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: emptyNode, dark: false, compact: true)
+    XCTAssertEqual(emptyStyle.maxWidth, .percent(100))
+
+    let prefixNode = NodeRecord(11, .button)
+    prefixNode.props[.utilityClasses] = .text("kit-form-prefix-trigger select-size-md kit-form-h-xs")
+    let (prefixStyle, prefixPadding) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: prefixNode, dark: false, compact: true)
+    XCTAssertEqual(prefixPadding.leading, 0)
+    XCTAssertEqual(prefixPadding.trailing, 0)
+    XCTAssertEqual(prefixStyle.height, .points(20))
+    XCTAssertEqual(prefixStyle.minHeight, 20)
+  }
 }

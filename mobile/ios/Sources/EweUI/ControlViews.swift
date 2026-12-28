@@ -177,21 +177,44 @@ import SwiftUI
   }
 }
 
-/// Multiline text editor with placeholder support.
+/// Multiline text editor with placeholder, read-only, and custom background support.
 @MainActor struct EweTextarea: View {
   let node: NodeRecord
   let bridge: EventBridge
   @State private var text = ""
+  @FocusState private var isFocused: Bool
   @Environment(\.eweSheetDraft) private var sheetDraft
+
+  private var classTokens: [Substring] {
+    (node.props[.utilityClasses]?.description ?? "").split(whereSeparator: { $0.isWhitespace })
+  }
 
   private var placeholder: String {
     node.props[.placeholder]?.description ?? ""
+  }
+
+  private var isReadOnly: Bool {
+    classTokens.contains("input-read-only")
+  }
+
+  private var wantsFocus: Bool {
+    classTokens.contains("focus-on-update")
+  }
+
+  private var resolvedMinHeight: CGFloat {
+    if case .length(let pts, "pt") = node.props[.height], pts > 0 { return CGFloat(pts) }
+    if classTokens.contains("kit-form-bio") { return 118 }
+    if classTokens.contains(where: { $0.hasPrefix("editor-") || $0.hasPrefix("kit-editor-") }) {
+      return 180
+    }
+    return 80
   }
 
   var body: some View {
     let binding = Binding<String>(
       get: { sheetDraft?.value(for: node) ?? text },
       set: { value in
+        guard !isReadOnly else { return }
         if let sheetDraft {
           sheetDraft.set(value, for: node)
         } else {
@@ -201,8 +224,20 @@ import SwiftUI
       }
     )
     ZStack(alignment: .topLeading) {
-      TextEditor(text: binding)
-        .frame(minHeight: 80)
+      if isReadOnly {
+        ScrollView {
+          Text(binding.wrappedValue)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+        }
+        .frame(minHeight: resolvedMinHeight)
+      } else {
+        TextEditor(text: binding)
+          .scrollContentBackground(.hidden)
+          .focused($isFocused)
+          .frame(minHeight: resolvedMinHeight)
+      }
       if binding.wrappedValue.isEmpty && !placeholder.isEmpty {
         Text(placeholder)
           .foregroundStyle(.secondary)
@@ -211,7 +246,10 @@ import SwiftUI
           .allowsHitTesting(false)
       }
     }
-    .onAppear { text = node.props[.value]?.description ?? "" }
+    .onAppear {
+      text = node.props[.value]?.description ?? ""
+      if wantsFocus && !isReadOnly { isFocused = true }
+    }
     .onChange(of: node.props[.value]) { _, updated in
       if sheetDraft != nil {
         sheetDraft?.set(nil, for: node)
@@ -219,6 +257,9 @@ import SwiftUI
         let next = updated?.description ?? ""
         if next != text { text = next }
       }
+    }
+    .onChange(of: wantsFocus) { _, shouldFocus in
+      if shouldFocus && !isReadOnly { isFocused = true }
     }
   }
 }
