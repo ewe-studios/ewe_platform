@@ -9,6 +9,7 @@ pub mod memory;
 pub mod naming;
 pub mod store;
 pub mod types;
+pub mod worker;
 
 pub use client::{
     ActionFuture, ClientConfig, ClientError, ClientFuture, DurableAction, DurableTaskClient,
@@ -25,4 +26,8 @@ pub use types::{
     PromiseHandle, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
     UpdateDocumentRequest,
+};
+pub use worker::{
+    ActionRegistry, DurableTask, DurableWorker, TaskContext, TaskRunFuture, WorkerConfig,
+    WorkerError, WorkerFuture,
 };

@@ -171,6 +171,11 @@ path = "tests/acceptance/promise_client.rs"
 required-features = ["valtron", "test-clock"]
 
 [[test]]
+name = "promise_worker"
+path = "tests/acceptance/promise_worker.rs"
+required-features = ["valtron", "test-clock"]
+
+[[test]]
 name = "promise_lifecycle_units"
 path = "tests/units/promise_lifecycle_units.rs"
 required-features = ["valtron", "test-clock"]

@@ -4,14 +4,15 @@
 //! Valtron dependency. This module pairs a [`PromiseStore`] with a Valtron [`Ctx`].
 
 use crate::durable::promises::shared::{
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    NameLimits, Promise, PromiseHandle, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError,
-    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    Task, TaskId, UpdateDocumentRequest,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, DurableWorker,
+    LockTaskRequest, NameLimits, Promise, PromiseHandle, PromiseId, PromiseStatus, PromiseStore,
+    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, Task, TaskId, UpdateDocumentRequest, WorkerError,
 };
-use crate::valtron::Ctx;
+use crate::valtron::{Ctx, TaskIterator};
 use core::future::Future;
 use core::pin::Pin;
+use foundation_errstacks::ErrorTrace;
 use std::sync::Arc;
 
 /// Store-bound create outcome returned by [`DurablePromises`].
@@ -307,5 +308,17 @@ impl<S: PromiseStore> DurablePromises<S> {
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> Result<Promise, PromiseStoreError> {
         self.store.update_document(req).await
+    }
+}
+
+impl DurableWorker {
+    /// Wraps [`DurableWorker::dispatch_promise_owned`] in a Valtron [`TaskIterator`].
+    pub fn task_for(
+        &self,
+        promise_id: PromiseId,
+    ) -> impl TaskIterator<Ready = Result<Promise, ErrorTrace<WorkerError>>, Pending = ()>
+           + Send
+           + 'static {
+        crate::valtron::from_future(self.clone().dispatch_promise_owned(promise_id))
     }
 }

@@ -14,6 +14,7 @@ use crate::durable::promises::shared::types::{
     PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
     SettleTaskRequest, SignedRequest, TaskId, UpdateDocumentRequest,
 };
+use crate::durable::promises::shared::worker::DurableTask;
 use core::future::Future;
 use core::pin::Pin;
 use core::task::{Context, Poll};
@@ -521,6 +522,16 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
             version: version.into(),
             options: BuilderOptions::new(payload),
         }
+    }
+
+    /// Starts a [`RemoteScheduleBuilder`] for a default-constructible [`DurableTask`].
+    #[must_use]
+    pub fn task<D: DurableTask + Default>(
+        &self,
+        payload: PromisePayload,
+    ) -> RemoteScheduleBuilder<'_, T> {
+        let task = D::default();
+        self.create_remote(task.action_name(), task.version(), payload)
     }
 
     /// Looks up a promise by `unique_name`.
