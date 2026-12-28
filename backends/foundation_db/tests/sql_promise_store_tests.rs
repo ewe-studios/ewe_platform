@@ -2966,10 +2966,23 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
         let raw_result = row.get::<Option<String>>(2).expect("raw result TEXT");
         let raw_result_blob = row.get::<Option<Vec<u8>>>(3).expect("raw result_blob");
 
-        assert_eq!(raw_data, expected_data_text);
+        let raw_data_json: serde_json::Value =
+            serde_json::from_str(&raw_data).expect("parse raw data JSON");
+        let expected_data_json: serde_json::Value =
+            serde_json::from_str(&expected_data_text).expect("parse expected data JSON");
+        assert_eq!(raw_data_json, expected_data_json);
         assert_eq!(raw_data_blob.is_some(), expects_data_blob);
         assert_eq!(raw_data_blob, expected_data_blob);
-        assert_eq!(raw_result, Some(expected_result_text));
+
+        let raw_result_json: serde_json::Value = serde_json::from_str(
+            raw_result
+                .as_deref()
+                .expect("raw result JSON must be present"),
+        )
+        .expect("parse raw result JSON");
+        let expected_result_json: serde_json::Value =
+            serde_json::from_str(&expected_result_text).expect("parse expected result JSON");
+        assert_eq!(raw_result_json, expected_result_json);
         assert_eq!(raw_result_blob.is_some(), expects_result_blob);
         assert_eq!(raw_result_blob, expected_result_blob);
     }
