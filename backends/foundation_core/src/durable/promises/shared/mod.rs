@@ -17,7 +17,7 @@ pub use types::{
     decode_stored_document, validate_and_normalize_document, CancelPromiseRequest,
     CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
     DocumentMetadata, LockTaskRequest, NormalizedDocument, Promise, PromiseConfig, PromiseDocument,
-    PromiseHandle, PromiseId, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
+    PromiseHandle, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
     UpdateDocumentRequest,
 };

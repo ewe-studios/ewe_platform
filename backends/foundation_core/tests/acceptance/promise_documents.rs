@@ -23,7 +23,7 @@ use foundation_compact::rng::SysRng;
 use foundation_core::durable::promises::shared::{
     CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
     DocumentMetadata, LockTaskRequest, MemoryPromiseStore, Promise, PromiseConfig, PromiseDocument,
-    PromiseId, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
+    PromiseId, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus, UpdateDocumentRequest,
 };
 use std::collections::BTreeMap;
@@ -337,7 +337,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             detached: false,
             action_name: DEFAULT_ACTION.to_owned(),
             version: Some(DEFAULT_VERSION.to_owned()),
-            data: b"payload".to_vec(),
+            data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
             deadline,
             document,
@@ -357,7 +357,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             detached: false,
             action_name: DEFAULT_ACTION.to_owned(),
             version: DEFAULT_VERSION.to_owned(),
-            data: b"payload".to_vec(),
+            data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
             deadline,
             document,
@@ -1210,7 +1210,7 @@ mod memory {
                     detached: false,
                     action_name: DEFAULT_ACTION.to_owned(),
                     version: Some(DEFAULT_VERSION.to_owned()),
-                    data: b"child".to_vec(),
+                    data: PromisePayload::binary(b"child"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -1562,7 +1562,7 @@ mod memory {
                     promise_id: p.id,
                     version: DEFAULT_VERSION.to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"ok".to_vec()),
+                    result: Some(PromisePayload::binary(b"ok")),
                 },
             )
             .await
@@ -1607,7 +1607,7 @@ mod memory {
                     fence,
                     version: DEFAULT_VERSION.to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .await

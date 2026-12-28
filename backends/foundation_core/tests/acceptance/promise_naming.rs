@@ -24,9 +24,9 @@ use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CanonicalSigningPayload, CompactId, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
     IntentKey, LockTaskRequest, MemoryPromiseStore, NameLimits, NameSegment, Promise,
-    PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromiseName, PromiseStatus,
-    PromiseStore, PromiseStoreError, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TaskId, TaskStatus,
+    PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromiseName, PromisePayload,
+    PromiseStatus, PromiseStore, PromiseStoreError, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TaskId, TaskStatus,
 };
 use foundation_core::durable::promises::valtron::{BoundCreateOutcome, DurablePromises};
 use std::collections::BTreeMap;
@@ -317,7 +317,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     detached: false,
                     action_name: DEFAULT_ACTION.to_owned(),
                     version: DEFAULT_VERSION.to_owned(),
-                    data: b"root".to_vec(),
+                    data: PromisePayload::binary(b"root"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -374,7 +374,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     detached: false,
                     action_name: DEFAULT_ACTION.to_owned(),
                     version: DEFAULT_VERSION.to_owned(),
-                    data: b"child".to_vec(),
+                    data: PromisePayload::binary(b"child"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -591,7 +591,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: None,
-                data: b"same-payload".to_vec(),
+                data: PromisePayload::binary(b"same-payload"),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -636,7 +636,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: None,
-                data: b"same-payload".to_vec(),
+                data: PromisePayload::binary(b"same-payload"),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -919,7 +919,7 @@ mod memory {
                     detached: false,
                     action_name: DEFAULT_ACTION.to_owned(),
                     version: None,
-                    data: b"stored".to_vec(),
+                    data: PromisePayload::binary(b"stored"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -1061,7 +1061,7 @@ mod memory {
             detached: false,
             action_name: DEFAULT_ACTION.to_owned(),
             version: None,
-            data: b"same".to_vec(),
+            data: PromisePayload::binary(b"same"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -1091,7 +1091,7 @@ mod memory {
             detached: false,
             action_name: DEFAULT_ACTION.to_owned(),
             version: DEFAULT_VERSION.to_owned(),
-            data: b"task-same".to_vec(),
+            data: PromisePayload::binary(b"task-same"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -1131,7 +1131,7 @@ mod memory {
                     detached: false,
                     action_name: DEFAULT_ACTION.to_owned(),
                     version: None,
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -1154,7 +1154,7 @@ mod memory {
                     detached: false,
                     action_name: DEFAULT_ACTION.to_owned(),
                     version: DEFAULT_VERSION.to_owned(),
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -1183,7 +1183,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: None,
-                data: Vec::new(),
+                data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1205,7 +1205,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: DEFAULT_VERSION.to_owned(),
-                data: Vec::new(),
+                data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1234,7 +1234,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: None,
-                data: Vec::new(),
+                data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1254,7 +1254,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: DEFAULT_VERSION.to_owned(),
-                data: Vec::new(),
+                data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1284,7 +1284,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: DEFAULT_VERSION.to_owned(),
-                data: Vec::new(),
+                data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1326,7 +1326,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: DEFAULT_VERSION.to_owned(),
-                data: Vec::new(),
+                data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1367,7 +1367,7 @@ mod memory {
                 detached: false,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: DEFAULT_VERSION.to_owned(),
-                data: Vec::new(),
+                data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1413,7 +1413,7 @@ mod memory {
                 detached: true,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: DEFAULT_VERSION.to_owned(),
-                data: b"detached-branch".to_vec(),
+                data: PromisePayload::binary(b"detached-branch"),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1477,7 +1477,7 @@ mod memory {
                 detached: true,
                 action_name: DEFAULT_ACTION.to_owned(),
                 version: DEFAULT_VERSION.to_owned(),
-                data: Vec::new(),
+                data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
                 deadline: Some(deadline),
                 document: PromiseDocument::None,
@@ -1507,7 +1507,7 @@ mod memory {
                     detached: false,
                     action_name: DEFAULT_ACTION.to_owned(),
                     version: None,
-                    data: b"wait-me".to_vec(),
+                    data: PromisePayload::binary(b"wait-me"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -1531,7 +1531,7 @@ mod memory {
                 promise_id: handle.id,
                 version: handle.version.clone(),
                 status: PromiseStatus::Resolved,
-                result: Some(b"resolved-value".to_vec()),
+                result: Some(PromisePayload::binary(b"resolved-value")),
             },
         );
         let wait_fut = bound_p.into_future();
@@ -1541,8 +1541,8 @@ mod memory {
         let settled_p = settled.expect("settle_promise must succeed");
         assert_eq!(waited_p.status, PromiseStatus::Resolved);
         assert_eq!(
-            waited_p.result.as_deref(),
-            Some(b"resolved-value".as_slice())
+            waited_p.result.as_ref(),
+            Some(&PromisePayload::binary(b"resolved-value"))
         );
         assert_eq!(waited_p, settled_p);
 
@@ -1558,7 +1558,7 @@ mod memory {
                     detached: false,
                     action_name: DEFAULT_ACTION.to_owned(),
                     version: DEFAULT_VERSION.to_owned(),
-                    data: b"work".to_vec(),
+                    data: PromisePayload::binary(b"work"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -1589,7 +1589,7 @@ mod memory {
                 fence,
                 version: DEFAULT_VERSION.to_owned(),
                 status: TaskStatus::Fulfilled,
-                result: Some(b"task-done".to_vec()),
+                result: Some(PromisePayload::binary(b"task-done")),
             },
         );
         let (waited_t, settled_t) =
@@ -1598,7 +1598,10 @@ mod memory {
         let waited_t = waited_t.expect("task into_future must resolve");
         let settled_t = settled_t.expect("settle_task must succeed");
         assert_eq!(waited_t.status, PromiseStatus::Resolved);
-        assert_eq!(waited_t.result.as_deref(), Some(b"task-done".as_slice()));
+        assert_eq!(
+            waited_t.result.as_ref(),
+            Some(&PromisePayload::binary(b"task-done"))
+        );
         assert_eq!(waited_t, settled_t);
     }
 }

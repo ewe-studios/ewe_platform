@@ -110,6 +110,10 @@ pub enum PromiseStoreError {
     #[display("configured limit exceeded")]
     LimitExceeded,
 
+    /// Payload encoding, decoding, or structure is invalid.
+    #[display("invalid payload: {_0}")]
+    InvalidPayload(#[error(ignore)] String),
+
     /// Attached document fails format, hash, or size validation.
     #[display("invalid attached document: {reason}")]
     InvalidDocument {

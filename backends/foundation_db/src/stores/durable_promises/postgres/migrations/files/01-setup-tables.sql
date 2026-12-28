@@ -7,11 +7,13 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     detached           INTEGER NOT NULL DEFAULT 0,
     action_name        TEXT NOT NULL,
     version            TEXT NOT NULL,
-    data               BYTEA NOT NULL,
+    data               TEXT NOT NULL,
+    data_blob          BYTEA,
     data_hash          TEXT NOT NULL,
     metadata           TEXT NOT NULL,
     requester_identity TEXT NOT NULL,
-    result             BYTEA,
+    result             TEXT,
+    result_blob        BYTEA,
     deadline           BIGINT NOT NULL,
     status             TEXT NOT NULL,
     created_at         BIGINT NOT NULL,
@@ -19,6 +21,7 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     document_blob      BYTEA,
     document_metadata  TEXT,
     document_version   BIGINT NOT NULL DEFAULT 0,
+    CHECK (result_blob IS NULL OR result IS NOT NULL),
     CHECK (document_blob IS NULL OR document_metadata IS NOT NULL)
 );
 

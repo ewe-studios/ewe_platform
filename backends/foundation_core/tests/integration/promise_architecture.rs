@@ -11,8 +11,9 @@ mod infra;
 use crate::infra::fixtures::promise_fixture::PromiseFixture;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    MemoryPromiseStore, PromiseConfig, PromiseDocument, PromiseStatus, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
+    MemoryPromiseStore, PromiseConfig, PromiseDocument, PromisePayload, PromiseStatus,
+    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TaskStatus,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
 use foundation_core::valtron::valtron_test;
@@ -101,7 +102,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     detached: false,
                     action_name: "local_act".to_owned(),
                     version: None,
-                    data: b"input".to_vec(),
+                    data: PromisePayload::binary(b"input"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -136,7 +137,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     promise_id: created_promise.id,
                     version: created_promise.version.clone(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"ok".to_vec()),
+                    result: Some(PromisePayload::binary(b"ok")),
                 },
             )
             .expect("sign"),
@@ -158,7 +159,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     detached: false,
                     action_name: "task_act".to_owned(),
                     version: "1.0.0".to_owned(),
-                    data: b"work".to_vec(),
+                    data: PromisePayload::binary(b"work"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -277,7 +278,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     fence: final_fence,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .expect("sign"),
@@ -303,7 +304,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     detached: false,
                     action_name: "cancel_act".to_owned(),
                     version: "1.0.0".to_owned(),
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(fixture.now_ms() + 10_000),
                     document: PromiseDocument::None,
@@ -322,7 +323,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                 CancelPromiseRequest {
                     promise_id: cancel_target.id,
                     fence: None,
-                    result: Some(b"stop".to_vec()),
+                    result: Some(PromisePayload::binary(b"stop")),
                 },
             )
             .expect("sign"),
@@ -348,7 +349,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     detached: false,
                     action_name: "timeout_act".to_owned(),
                     version: "1.0.0".to_owned(),
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(fixture.now_ms() + 2_000),
                     document: PromiseDocument::None,

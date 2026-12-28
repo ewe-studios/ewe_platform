@@ -17,9 +17,9 @@ use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CompactId, CreatePromiseRequest, CreateTaskRequest, IntentKey,
     LockTaskRequest, MemoryPromiseStore, NameLimits, NameSegment, Promise, PromiseConfig,
-    PromiseDocument, PromiseId, PromiseName, PromiseStatus, PromiseStore, PromiseStoreError,
-    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TaskStatus,
+    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
+    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskStatus,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
 use foundation_core::valtron::valtron_test;
@@ -84,7 +84,7 @@ fn sign_root_promise(
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
             document: PromiseDocument::None,
@@ -109,7 +109,7 @@ fn sign_root_task(
             detached: false,
             action_name: "run_task".to_owned(),
             version: "1.0.0".to_owned(),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
             document: PromiseDocument::None,
@@ -139,7 +139,7 @@ fn sign_child_task(
             detached,
             action_name: "child_task".to_owned(),
             version: "1.0.0".to_owned(),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -169,7 +169,7 @@ fn sign_child_promise(
             detached,
             action_name: "child_promise".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -242,7 +242,7 @@ async fn edge_case_1_exact_deadline_and_lease_boundary_ticks() {
                     promise_id: p_ok.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"in-time".to_vec()),
+                    result: Some(PromisePayload::binary(b"in-time")),
                 },
             )
             .expect("sign settle"),
@@ -263,7 +263,7 @@ async fn edge_case_1_exact_deadline_and_lease_boundary_ticks() {
                     promise_id: p_exp.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"too-late".to_vec()),
+                    result: Some(PromisePayload::binary(b"too-late")),
                 },
             )
             .expect("sign settle"),
@@ -344,7 +344,7 @@ async fn edge_case_1_exact_deadline_and_lease_boundary_ticks() {
                     fence: fence1,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"late".to_vec()),
+                    result: Some(PromisePayload::binary(b"late")),
                 },
             )
             .expect("sign settle"),
@@ -432,7 +432,7 @@ async fn edge_case_2_blocked_lease_expiry_and_dual_unblock_paths() {
                     promise_id: child_a.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .expect("sign settle"),
@@ -513,7 +513,7 @@ async fn edge_case_2_blocked_lease_expiry_and_dual_unblock_paths() {
                     promise_id: child_b.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .expect("sign settle"),
@@ -677,7 +677,7 @@ async fn edge_case_3_stale_worker_fencing_race_across_all_mutators() {
                     fence: stale_fence,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"stale".to_vec()),
+                    result: Some(PromisePayload::binary(b"stale")),
                 },
             )
             .expect("sign"),
@@ -698,7 +698,7 @@ async fn edge_case_3_stale_worker_fencing_race_across_all_mutators() {
                 CancelPromiseRequest {
                     promise_id: root.id,
                     fence: Some(stale_fence),
-                    result: Some(b"stale-cancel".to_vec()),
+                    result: Some(PromisePayload::binary(b"stale-cancel")),
                 },
             )
             .expect("sign"),
@@ -748,7 +748,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
                     promise_id: created_p.id(),
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"settled-val".to_vec()),
+                    result: Some(PromisePayload::binary(b"settled-val")),
                 },
             )
             .expect("sign"),
@@ -787,7 +787,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             detached: false,
             action_name: "other_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: b"payload-1".to_vec(),
+            data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -814,7 +814,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("2.0.0".to_owned()),
-            data: b"payload-1".to_vec(),
+            data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -841,7 +841,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             detached: false,
             action_name: "run_action".to_owned(),
             version: "1.0.0".to_owned(),
-            data: b"payload-1".to_vec(),
+            data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -880,7 +880,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
                     fence: locked_t.task.as_ref().expect("task").fence,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
-                    result: Some(b"boom".to_vec()),
+                    result: Some(PromisePayload::binary(b"boom")),
                 },
             )
             .expect("sign"),
@@ -972,7 +972,7 @@ async fn edge_case_5_deep_mixed_cancel_cascade() {
                     promise_id: c1_done.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"kept-result".to_vec()),
+                    result: Some(PromisePayload::binary(b"kept-result")),
                 },
             )
             .expect("sign"),
@@ -1045,7 +1045,7 @@ async fn edge_case_5_deep_mixed_cancel_cascade() {
                 CancelPromiseRequest {
                     promise_id: c1.id,
                     fence: None,
-                    result: Some(b"cancel-c1".to_vec()),
+                    result: Some(PromisePayload::binary(b"cancel-c1")),
                 },
             )
             .expect("sign cancel"),
@@ -1078,8 +1078,8 @@ async fn edge_case_5_deep_mixed_cancel_cascade() {
         .expect("done");
     assert_eq!(done_after.status, PromiseStatus::Resolved);
     assert_eq!(
-        done_after.result.as_deref(),
-        Some(b"kept-result".as_slice())
+        done_after.result.as_ref(),
+        Some(&PromisePayload::binary(b"kept-result"))
     );
 
     // Root R is unblocked (Locked for worker_a), never cancelled.
@@ -1131,7 +1131,7 @@ async fn edge_case_6_create_outcome_and_bound_outcome_future_wakeups() {
                     promise_id: created.id(),
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"ready".to_vec()),
+                    result: Some(PromisePayload::binary(b"ready")),
                 },
             )
             .expect("sign"),
@@ -1199,7 +1199,7 @@ async fn edge_case_6_create_outcome_and_bound_outcome_future_wakeups() {
                     promise_id: resolve_id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"ok".to_vec()),
+                    result: Some(PromisePayload::binary(b"ok")),
                 },
             )
             .expect("sign"),
@@ -1242,7 +1242,7 @@ async fn edge_case_6_create_outcome_and_bound_outcome_future_wakeups() {
                     fence: locked.task.as_ref().expect("task").fence,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
-                    result: Some(b"err".to_vec()),
+                    result: Some(PromisePayload::binary(b"err")),
                 },
             )
             .expect("sign"),
@@ -1279,7 +1279,7 @@ async fn edge_case_6_create_outcome_and_bound_outcome_future_wakeups() {
                 CancelPromiseRequest {
                     promise_id: cancel_id,
                     fence: None,
-                    result: Some(b"cancelled".to_vec()),
+                    result: Some(PromisePayload::binary(b"cancelled")),
                 },
             )
             .expect("sign"),
@@ -2476,7 +2476,7 @@ mod proptest_suite {
                                         } else {
                                             PromiseStatus::RejectedFailed
                                         },
-                                        result: Some(b"res".to_vec()),
+                                        result: Some(PromisePayload::binary(b"res")),
                                     },
                                 )
                                 .expect("sign");
@@ -2516,7 +2516,7 @@ mod proptest_suite {
                                         } else {
                                             TaskStatus::Failed
                                         },
-                                        result: Some(b"res".to_vec()),
+                                        result: Some(PromisePayload::binary(b"res")),
                                     },
                                 )
                                 .expect("sign");
@@ -2544,7 +2544,7 @@ mod proptest_suite {
                                     CancelPromiseRequest {
                                         promise_id: id,
                                         fence,
-                                        result: Some(b"cancel".to_vec()),
+                                        result: Some(PromisePayload::binary(b"cancel")),
                                     },
                                 )
                                 .expect("sign");

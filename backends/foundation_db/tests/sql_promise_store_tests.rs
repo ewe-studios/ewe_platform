@@ -26,9 +26,9 @@ use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CompactId, CreatePromiseRequest, CreateTaskRequest, DocumentMetadata,
     IntentKey, LockTaskRequest, NameLimits, NameSegment, Promise, PromiseConfig, PromiseDocument,
-    PromiseId, PromiseName, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
-    UpdateDocumentRequest,
+    PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError,
+    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TaskStatus, UpdateDocumentRequest,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
 use foundation_core::valtron::{valtron_test, SimulatedClock};
@@ -310,7 +310,7 @@ fn sign_root_promise(
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
             document: PromiseDocument::None,
@@ -335,7 +335,7 @@ fn sign_root_task(
             detached: false,
             action_name: "run_task".to_owned(),
             version: "1.0.0".to_owned(),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
             document: PromiseDocument::None,
@@ -365,7 +365,7 @@ fn sign_child_task(
             detached,
             action_name: "child_task".to_owned(),
             version: "1.0.0".to_owned(),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -395,7 +395,7 @@ fn sign_child_promise(
             detached,
             action_name: "child_promise".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -769,7 +769,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     promise_id: created.id(),
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"ready".to_vec()),
+                    result: Some(PromisePayload::binary(b"ready")),
                 },
             )
             .expect("sign"),
@@ -819,7 +819,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     promise_id: resolve_id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"ok".to_vec()),
+                    result: Some(PromisePayload::binary(b"ok")),
                 },
             )
             .expect("sign"),
@@ -865,7 +865,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     fence: locked.task.as_ref().expect("task").fence,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
-                    result: Some(b"err".to_vec()),
+                    result: Some(PromisePayload::binary(b"err")),
                 },
             )
             .expect("sign"),
@@ -901,7 +901,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                 CancelPromiseRequest {
                     promise_id: cancel_id,
                     fence: None,
-                    result: Some(b"cancelled".to_vec()),
+                    result: Some(PromisePayload::binary(b"cancelled")),
                 },
             )
             .expect("sign"),
@@ -1015,7 +1015,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     promise_id: child.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .expect("sign"),
@@ -1033,7 +1033,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     fence: f3,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"root-done".to_vec()),
+                    result: Some(PromisePayload::binary(b"root-done")),
                 },
             )
             .expect("sign"),
@@ -1141,7 +1141,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: b"x".to_vec(),
+            data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -1167,7 +1167,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: b"x".to_vec(),
+            data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -1192,7 +1192,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: b"x".to_vec(),
+            data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -1371,7 +1371,7 @@ async fn spec_edge_case_1_exact_boundary_ticks<D: PromiseStoreDriver>() {
                     promise_id: p_ok.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"in-time".to_vec()),
+                    result: Some(PromisePayload::binary(b"in-time")),
                 },
             )
             .expect("sign"),
@@ -1392,7 +1392,7 @@ async fn spec_edge_case_1_exact_boundary_ticks<D: PromiseStoreDriver>() {
                     promise_id: p_exp.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"too-late".to_vec()),
+                    result: Some(PromisePayload::binary(b"too-late")),
                 },
             )
             .expect("sign"),
@@ -1473,7 +1473,7 @@ async fn spec_edge_case_1_exact_boundary_ticks<D: PromiseStoreDriver>() {
                     fence: fence1,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"late".to_vec()),
+                    result: Some(PromisePayload::binary(b"late")),
                 },
             )
             .expect("sign"),
@@ -1559,7 +1559,7 @@ async fn spec_edge_case_2_blocked_dual_unblock_paths<D: PromiseStoreDriver>() {
                     promise_id: child_a.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .expect("sign"),
@@ -1633,7 +1633,7 @@ async fn spec_edge_case_2_blocked_dual_unblock_paths<D: PromiseStoreDriver>() {
                     promise_id: child_b.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .expect("sign"),
@@ -1795,7 +1795,7 @@ async fn spec_edge_case_3_stale_worker_fencing_all_mutators<D: PromiseStoreDrive
                     fence: stale_fence,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"stale".to_vec()),
+                    result: Some(PromisePayload::binary(b"stale")),
                 },
             )
             .expect("sign"),
@@ -1816,7 +1816,7 @@ async fn spec_edge_case_3_stale_worker_fencing_all_mutators<D: PromiseStoreDrive
                 CancelPromiseRequest {
                     promise_id: root.id,
                     fence: Some(stale_fence),
-                    result: Some(b"stale-cancel".to_vec()),
+                    result: Some(PromisePayload::binary(b"stale-cancel")),
                 },
             )
             .expect("sign"),
@@ -1864,7 +1864,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
                     promise_id: created_p.id(),
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"settled-val".to_vec()),
+                    result: Some(PromisePayload::binary(b"settled-val")),
                 },
             )
             .expect("sign"),
@@ -1901,7 +1901,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             detached: false,
             action_name: "other_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: b"payload-1".to_vec(),
+            data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -1927,7 +1927,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("2.0.0".to_owned()),
-            data: b"payload-1".to_vec(),
+            data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -1953,7 +1953,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             detached: false,
             action_name: "run_action".to_owned(),
             version: "1.0.0".to_owned(),
-            data: b"payload-1".to_vec(),
+            data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -1991,7 +1991,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
                     fence: locked_t.task.as_ref().expect("task").fence,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
-                    result: Some(b"boom".to_vec()),
+                    result: Some(PromisePayload::binary(b"boom")),
                 },
             )
             .expect("sign"),
@@ -2075,7 +2075,7 @@ async fn spec_edge_case_5_deep_mixed_cancel_cascade<D: PromiseStoreDriver>() {
                     promise_id: c1_done.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"kept-result".to_vec()),
+                    result: Some(PromisePayload::binary(b"kept-result")),
                 },
             )
             .expect("sign"),
@@ -2145,7 +2145,7 @@ async fn spec_edge_case_5_deep_mixed_cancel_cascade<D: PromiseStoreDriver>() {
                 CancelPromiseRequest {
                     promise_id: c1.id,
                     fence: None,
-                    result: Some(b"cancel-c1".to_vec()),
+                    result: Some(PromisePayload::binary(b"cancel-c1")),
                 },
             )
             .expect("sign cancel"),
@@ -2171,8 +2171,8 @@ async fn spec_edge_case_5_deep_mixed_cancel_cascade<D: PromiseStoreDriver>() {
         .expect("done");
     assert_eq!(done_after.status, PromiseStatus::Resolved);
     assert_eq!(
-        done_after.result.as_deref(),
-        Some(b"kept-result".as_slice())
+        done_after.result.as_ref(),
+        Some(&PromisePayload::binary(b"kept-result"))
     );
 
     let root_after = fx
@@ -2424,7 +2424,7 @@ async fn spec_conformance_invariants_trace<D: PromiseStoreDriver>() {
                 CancelPromiseRequest {
                     promise_id: child_t.id,
                     fence: None,
-                    result: Some(b"abort".to_vec()),
+                    result: Some(PromisePayload::binary(b"abort")),
                 },
             )
             .expect("sign"),
@@ -2445,7 +2445,7 @@ async fn spec_conformance_invariants_trace<D: PromiseStoreDriver>() {
                     fence: fence1,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"complete".to_vec()),
+                    result: Some(PromisePayload::binary(b"complete")),
                 },
             )
             .expect("sign"),
@@ -2509,7 +2509,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: b"in".to_vec(),
+            data: PromisePayload::binary(b"in"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::Inline {
@@ -2564,7 +2564,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: b"in".to_vec(),
+            data: PromisePayload::binary(b"in"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -2597,7 +2597,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             detached: false,
             action_name: "run_action".to_owned(),
             version: Some("1.0.0".to_owned()),
-            data: b"ext".to_vec(),
+            data: PromisePayload::binary(b"ext"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::External(ext_meta.clone()),
@@ -2743,7 +2743,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
                     promise_id: created_inline.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .expect("sign settle"),
@@ -2792,6 +2792,187 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
         "{}: SQL CHECK constraint must reject document_blob without document_metadata",
         D::name()
     );
+
+    fx.cleanup().await;
+}
+
+/// Verifies all six [`PromisePayload`] variants round-trip with `NULL` blobs for
+/// `Json`/`Text` and raw binary blobs for `Binary`/`Protobuf`/`Flatbuffers`/`Arrow`.
+#[allow(clippy::too_many_lines)]
+async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+
+    let deadline = fx.now_ms() + 60_000;
+    let mut meta = BTreeMap::new();
+    meta.insert("env".to_owned(), "test".to_owned());
+
+    let cases = vec![
+        (
+            "payload-json",
+            false,
+            PromisePayload::Json {
+                value: serde_json::json!({"amount": 100, "currency": "USD"}),
+                metadata: meta.clone(),
+            },
+            PromisePayload::text("settled-text"),
+            false,
+        ),
+        (
+            "payload-text",
+            false,
+            PromisePayload::Text {
+                value: "plain text body".to_owned(),
+                content_type: Some("text/plain".to_owned()),
+                metadata: meta.clone(),
+            },
+            PromisePayload::json(serde_json::json!({"ok": true})),
+            false,
+        ),
+        (
+            "payload-binary",
+            true,
+            PromisePayload::Binary {
+                data: vec![0x00, 0xFF, 0x10, 0x20],
+                content_type: Some("application/octet-stream".to_owned()),
+                metadata: meta.clone(),
+            },
+            PromisePayload::binary(vec![0xDE, 0xAD, 0xBE, 0xEF]),
+            true,
+        ),
+        (
+            "payload-protobuf",
+            true,
+            PromisePayload::Protobuf {
+                schema: "ewe.test.v1.Request".to_owned(),
+                data: vec![0x08, 0x96, 0x01],
+                metadata: meta.clone(),
+            },
+            PromisePayload::protobuf("ewe.test.v1.Response", vec![0x10, 0x01]),
+            true,
+        ),
+        (
+            "payload-flatbuffers",
+            true,
+            PromisePayload::Flatbuffers {
+                schema: "ewe.test.v1.FbRoot".to_owned(),
+                data: vec![0x14, 0x00, 0x00, 0x00, 0x01, 0x02],
+                metadata: meta.clone(),
+            },
+            PromisePayload::flatbuffers("ewe.test.v1.FbReply", vec![0x0C, 0x00, 0x00, 0x00]),
+            true,
+        ),
+        (
+            "payload-arrow",
+            true,
+            PromisePayload::Arrow {
+                schema: Some("ewe.test.v1.ArrowBatch".to_owned()),
+                data: vec![b'A', b'R', b'R', b'O', b'W', b'1'],
+                metadata: meta,
+            },
+            PromisePayload::arrow(None, vec![0xFF, 0xFF, 0xFF, 0xFF]),
+            true,
+        ),
+    ];
+
+    let query_store = fx.store.query_store();
+    let sql = query_store.dialect().rewrite_placeholders(
+        "SELECT data, data_blob, result, result_blob FROM durable_promises WHERE id = ?",
+    );
+
+    for (name, expects_data_blob, input_payload, result_payload, expects_result_blob) in cases {
+        let expected_hash = input_payload
+            .compute_blake3_hash()
+            .expect("compute input payload hash");
+        let (expected_data_text, expected_data_blob) = input_payload
+            .encode_for_storage()
+            .expect("encode input payload");
+        let (expected_result_text, expected_result_blob) = result_payload
+            .encode_for_storage()
+            .expect("encode result payload");
+
+        let created = fx
+            .store
+            .create_promise(
+                SignedRequest::sign(
+                    &fx.requester,
+                    CreatePromiseRequest {
+                        unique_name: name.to_owned(),
+                        root_scope: name.to_owned(),
+                        parent: None,
+                        parent_fence: None,
+                        detached: false,
+                        action_name: "payload_check".to_owned(),
+                        version: None,
+                        data: input_payload.clone(),
+                        metadata: BTreeMap::new(),
+                        deadline: Some(deadline),
+                        document: PromiseDocument::None,
+                    },
+                )
+                .expect("sign create_promise"),
+            )
+            .await
+            .expect("create_promise")
+            .into_promise();
+        assert_eq!(created.data, input_payload);
+        assert_eq!(created.data_hash, expected_hash);
+
+        let settled = fx
+            .store
+            .settle_promise(
+                SignedRequest::sign(
+                    &fx.requester,
+                    SettlePromiseRequest {
+                        promise_id: created.id,
+                        version: created.version.clone(),
+                        status: PromiseStatus::Resolved,
+                        result: Some(result_payload.clone()),
+                    },
+                )
+                .expect("sign settle_promise"),
+            )
+            .await
+            .expect("settle_promise");
+        assert_eq!(settled.result.as_ref(), Some(&result_payload));
+
+        let loaded = fx
+            .store
+            .get_by_id(created.id)
+            .await
+            .expect("get_by_id")
+            .expect("stored promise");
+        assert_eq!(loaded.data, input_payload);
+        assert_eq!(loaded.data_hash, expected_hash);
+        assert_eq!(loaded.result.as_ref(), Some(&result_payload));
+
+        let rows = query_store
+            .query(
+                &sql,
+                &[foundation_db::DataValue::Text(
+                    created.id.as_uuid().to_string(),
+                )],
+            )
+            .await
+            .expect("query raw columns")
+            .collect_all()
+            .await
+            .expect("collect raw columns");
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        let raw_data = row.get::<String>(0).expect("raw data TEXT");
+        let raw_data_blob = row.get::<Option<Vec<u8>>>(1).expect("raw data_blob");
+        let raw_result = row.get::<Option<String>>(2).expect("raw result TEXT");
+        let raw_result_blob = row.get::<Option<Vec<u8>>>(3).expect("raw result_blob");
+
+        assert_eq!(raw_data, expected_data_text);
+        assert_eq!(raw_data_blob.is_some(), expects_data_blob);
+        assert_eq!(raw_data_blob, expected_data_blob);
+        assert_eq!(raw_result, Some(expected_result_text));
+        assert_eq!(raw_result_blob.is_some(), expects_result_blob);
+        assert_eq!(raw_result_blob, expected_result_blob);
+    }
 
     fx.cleanup().await;
 }
@@ -2858,6 +3039,11 @@ macro_rules! define_driver_suite {
             #[valtron_test]
             async fn attached_documents() {
                 spec_attached_documents::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn payload_variants_round_trip() {
+                spec_payload_variants_round_trip::<$driver>().await;
             }
         }
     };

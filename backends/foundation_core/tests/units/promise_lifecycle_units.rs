@@ -15,9 +15,9 @@ use foundation_compact::crypto::{ActorSigner, Blake3Hasher};
 use foundation_compact::uuid::UuidV8;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
-    PromiseConfig, PromiseDocument, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError,
-    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TaskId, TaskStatus,
+    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStore,
+    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
 };
 use foundation_core::valtron::valtron_test;
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,7 +40,7 @@ fn sign_create_promise(
             detached: false,
             action_name: "run_action".to_owned(),
             version: None,
-            data: b"payload".to_vec(),
+            data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
             deadline,
             document: PromiseDocument::None,
@@ -65,7 +65,7 @@ fn sign_create_task(
             detached: false,
             action_name: "run_task".to_owned(),
             version: "1.0.0".to_owned(),
-            data: b"task-payload".to_vec(),
+            data: PromisePayload::binary(b"task-payload"),
             metadata: BTreeMap::new(),
             deadline,
             document: PromiseDocument::None,
@@ -169,7 +169,7 @@ fn promise_store_error_display_and_std_error_formatting() {
         detached: false,
         action_name: "act".to_owned(),
         version: "1.0.0".to_owned(),
-        data: Vec::new(),
+        data: PromisePayload::empty(),
         data_hash: Blake3Hasher::hash_bytes(&[]),
         metadata: BTreeMap::new(),
         requester_identity: TestActorSigner::from_name("req").public_key().clone(),
@@ -267,8 +267,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         .with_default_deadline(Duration::from_secs(60))
         .with_default_taskless_version("9.9.9")
         .with_max_name_bytes(16)
-        .with_max_data_bytes(8)
-        .with_max_result_bytes(6)
+        .with_max_data_bytes(32)
+        .with_max_result_bytes(24)
         .with_max_metadata_bytes(10)
         .with_max_lease_duration(Duration::from_millis(500));
     let fixture = PromiseFixture::with_config(config.clone());
@@ -339,7 +339,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             detached: false,
             action_name: "action_name_exceeds_sixteen".to_owned(),
             version: None,
-            data: Vec::new(),
+            data: PromisePayload::empty(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -362,7 +362,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             detached: false,
             action_name: "act".to_owned(),
             version: "1.2.3.4.5.6.7.8.9.0".to_owned(),
-            data: Vec::new(),
+            data: PromisePayload::empty(),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -385,7 +385,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             detached: false,
             action_name: "act".to_owned(),
             version: None,
-            data: vec![1u8; 9],
+            data: PromisePayload::binary(vec![1u8; 33]),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -410,7 +410,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             detached: false,
             action_name: "act".to_owned(),
             version: None,
-            data: Vec::new(),
+            data: PromisePayload::empty(),
             metadata: big_meta,
             deadline: Some(deadline),
             document: PromiseDocument::None,
@@ -445,7 +445,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             promise_id: created.id,
             version: "9.9.9".to_owned(),
             status: PromiseStatus::Resolved,
-            result: Some(vec![b'x'; 7]),
+            result: Some(PromisePayload::binary(vec![b'x'; 25])),
         },
     )
     .expect("sign");
@@ -460,7 +460,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
         CancelPromiseRequest {
             promise_id: created.id,
             fence: None,
-            result: Some(vec![b'c'; 7]),
+            result: Some(PromisePayload::binary(vec![b'c'; 25])),
         },
     )
     .expect("sign");
@@ -483,7 +483,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
                     detached: false,
                     action_name: "act".to_owned(),
                     version: "1.0.0".to_owned(),
-                    data: b"ok".to_vec(),
+                    data: PromisePayload::binary(b"ok"),
                     metadata: BTreeMap::new(),
                     deadline: Some(fixture.now_ms() + 10_000),
                     document: PromiseDocument::None,
@@ -543,7 +543,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             fence: task.fence,
             version: "1.0.0".to_owned(),
             status: TaskStatus::Fulfilled,
-            result: Some(vec![b'z'; 7]),
+            result: Some(PromisePayload::binary(vec![b'z'; 25])),
         },
     )
     .expect("sign");
@@ -607,7 +607,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     detached: false,
                     action_name: "child_act".to_owned(),
                     version: "1.0.0".to_owned(),
-                    data: b"c".to_vec(),
+                    data: PromisePayload::binary(b"c"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -651,7 +651,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     detached: false,
                     action_name: "grandchild_act".to_owned(),
                     version: "1.0.0".to_owned(),
-                    data: b"g".to_vec(),
+                    data: PromisePayload::binary(b"g"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -695,7 +695,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     detached: false,
                     action_name: "ggc_act".to_owned(),
                     version: Some("1.0.0".to_owned()),
-                    data: b"gg".to_vec(),
+                    data: PromisePayload::binary(b"gg"),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -719,7 +719,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     promise_id: great_grandchild.id,
                     version: "1.0.0".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"gg-ok".to_vec()),
+                    result: Some(PromisePayload::binary(b"gg-ok")),
                 },
             )
             .expect("sign"),
@@ -775,7 +775,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     fence: gc_fence,
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"g-ok".to_vec()),
+                    result: Some(PromisePayload::binary(b"g-ok")),
                 },
             )
             .expect("sign"),
@@ -822,7 +822,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     detached: false,
                     action_name: "b2".to_owned(),
                     version: "1.0.0".to_owned(),
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -860,7 +860,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     detached: false,
                     action_name: "b3".to_owned(),
                     version: "1.0.0".to_owned(),
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -883,7 +883,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                 CancelPromiseRequest {
                     promise_id: root.id,
                     fence: None,
-                    result: Some(b"abort".to_vec()),
+                    result: Some(PromisePayload::binary(b"abort")),
                 },
             )
             .expect("sign"),
@@ -899,7 +899,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
             .expect("get")
             .expect("some");
         assert_eq!(p.status, PromiseStatus::RejectedCancelled);
-        assert_eq!(p.result.as_deref(), Some(b"abort".as_slice()));
+        assert_eq!(p.result.as_ref(), Some(&PromisePayload::binary(b"abort")));
         let t = p.task.expect("task");
         assert_eq!(t.status, TaskStatus::Cancelled);
         assert!(t.locked_by.is_none());
@@ -1170,7 +1170,7 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
                     detached: false,
                     action_name: "child".to_owned(),
                     version: Some("0.0.1".to_owned()),
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
@@ -1229,7 +1229,7 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
                     promise_id: child.id,
                     version: "0.0.1".to_owned(),
                     status: PromiseStatus::Resolved,
-                    result: Some(b"done".to_vec()),
+                    result: Some(PromisePayload::binary(b"done")),
                 },
             )
             .expect("sign"),
@@ -1320,7 +1320,10 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                         detached,
                                         action_name: "child_act".to_owned(),
                                         version: "1.0.0".to_owned(),
-                                        data: vec![u8::try_from(step % 251).unwrap_or(0)],
+                                        data: PromisePayload::binary(vec![u8::try_from(
+                                            step % 251,
+                                        )
+                                        .unwrap_or(0)]),
                                         metadata: BTreeMap::new(),
                                         deadline: Some(now + 4_000),
                                         document: PromiseDocument::None,
@@ -1410,9 +1413,9 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                             fence: t.fence,
                                             version: p.version.clone(),
                                             status,
-                                            result: Some(vec![
-                                                u8::try_from(step % 251).unwrap_or(0)
-                                            ]),
+                                            result: Some(PromisePayload::binary(vec![
+                                                u8::try_from(step % 251).unwrap_or(0),
+                                            ])),
                                         },
                                     )
                                     .expect("sign"),
@@ -1433,9 +1436,9 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                             promise_id: p.id,
                                             version: p.version.clone(),
                                             status,
-                                            result: Some(vec![
-                                                u8::try_from(step % 251).unwrap_or(0)
-                                            ]),
+                                            result: Some(PromisePayload::binary(vec![
+                                                u8::try_from(step % 251).unwrap_or(0),
+                                            ])),
                                         },
                                     )
                                     .expect("sign"),
@@ -1456,7 +1459,7 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                     CancelPromiseRequest {
                                         promise_id: p.id,
                                         fence,
-                                        result: Some(b"cancel".to_vec()),
+                                        result: Some(PromisePayload::binary(b"cancel")),
                                     },
                                 )
                                 .expect("sign"),
@@ -1996,7 +1999,7 @@ mod property_oracle {
                                     } else {
                                         "1.0.0".to_owned()
                                     }),
-                                    data: vec![data_byte],
+                                    data: PromisePayload::binary(vec![data_byte]),
                                     metadata: BTreeMap::new(),
                                     deadline: Some(deadline),
                                     document: PromiseDocument::None,
@@ -2035,7 +2038,7 @@ mod property_oracle {
                                     } else {
                                         "1.0.0".to_owned()
                                     },
-                                    data: vec![data_byte],
+                                    data: PromisePayload::binary(vec![data_byte]),
                                     metadata: BTreeMap::new(),
                                     deadline: Some(deadline),
                                     document: PromiseDocument::None,
@@ -2080,7 +2083,7 @@ mod property_oracle {
                                     detached: false,
                                     action_name: "child_act".to_owned(),
                                     version: "1.0.0".to_owned(),
-                                    data: vec![slot],
+                                    data: PromisePayload::binary(vec![slot]),
                                     metadata: BTreeMap::new(),
                                     deadline: Some(fixture.now_ms() + 3_000),
                                     document: PromiseDocument::None,
@@ -2127,7 +2130,7 @@ mod property_oracle {
                                         detached: true,
                                         action_name: "det_task".to_owned(),
                                         version: "1.0.0".to_owned(),
-                                        data: vec![slot],
+                                        data: PromisePayload::binary(vec![slot]),
                                         metadata: BTreeMap::new(),
                                         deadline: Some(fixture.now_ms() + 3_000),
                                         document: PromiseDocument::None,
@@ -2148,7 +2151,7 @@ mod property_oracle {
                                         detached: true,
                                         action_name: "det_prom".to_owned(),
                                         version: Some("1.0.0".to_owned()),
-                                        data: vec![slot],
+                                        data: PromisePayload::binary(vec![slot]),
                                         metadata: BTreeMap::new(),
                                         deadline: Some(fixture.now_ms() + 3_000),
                                         document: PromiseDocument::None,
@@ -2266,7 +2269,7 @@ mod property_oracle {
                                     } else {
                                         PromiseStatus::RejectedFailed
                                     },
-                                    result: Some(vec![slot]),
+                                    result: Some(PromisePayload::binary(vec![slot])),
                                 },
                             )
                             .expect("sign");
@@ -2305,7 +2308,7 @@ mod property_oracle {
                                     } else {
                                         TaskStatus::Failed
                                     },
-                                    result: Some(vec![slot]),
+                                    result: Some(PromisePayload::binary(vec![slot])),
                                 },
                             )
                             .expect("sign");
@@ -2333,7 +2336,7 @@ mod property_oracle {
                                 CancelPromiseRequest {
                                     promise_id: id,
                                     fence,
-                                    result: Some(b"cancelled".to_vec()),
+                                    result: Some(PromisePayload::binary(b"cancelled")),
                                 },
                             )
                             .expect("sign");
@@ -2353,4 +2356,108 @@ mod property_oracle {
             });
         }
     }
+}
+
+#[test]
+fn promise_payload_all_six_variants_round_trip_and_validate() {
+    let mut meta = BTreeMap::new();
+    meta.insert("trace_id".to_owned(), "abc-123".to_owned());
+    meta.insert("source".to_owned(), "unit-test".to_owned());
+
+    let empty = PromisePayload::default();
+    assert_eq!(empty, PromisePayload::empty());
+
+    let variants = vec![
+        (
+            "json",
+            false,
+            PromisePayload::Json {
+                value: serde_json::json!({"order_id": 42, "items": ["a", "b"]}),
+                metadata: meta.clone(),
+            },
+        ),
+        (
+            "text",
+            false,
+            PromisePayload::Text {
+                value: "hello durable promises".to_owned(),
+                content_type: Some("text/plain; charset=utf-8".to_owned()),
+                metadata: meta.clone(),
+            },
+        ),
+        (
+            "binary",
+            true,
+            PromisePayload::Binary {
+                data: vec![0x00, 0x01, 0xFE, 0xFF],
+                content_type: Some("application/octet-stream".to_owned()),
+                metadata: meta.clone(),
+            },
+        ),
+        (
+            "protobuf",
+            true,
+            PromisePayload::Protobuf {
+                schema: "ewe.orders.v1.CreateOrder".to_owned(),
+                data: vec![0x0A, 0x05, b'o', b'r', b'd', b'e', b'r'],
+                metadata: meta.clone(),
+            },
+        ),
+        (
+            "flatbuffers",
+            true,
+            PromisePayload::Flatbuffers {
+                schema: "ewe.orders.v1.OrderTable".to_owned(),
+                data: vec![0x10, 0x00, 0x00, 0x00, 0xAA, 0xBB],
+                metadata: meta.clone(),
+            },
+        ),
+        (
+            "arrow",
+            true,
+            PromisePayload::Arrow {
+                schema: Some("ewe.analytics.v1.Batch".to_owned()),
+                data: vec![b'A', b'R', b'R', b'O', b'W', b'1', 0x00, 0x01],
+                metadata: meta,
+            },
+        ),
+    ];
+
+    let mut seen_hashes = BTreeSet::new();
+    for (expected_kind, expects_blob, payload) in variants {
+        let (json_text, blob) = payload.encode_for_storage().expect("encode_for_storage");
+        let parsed_json: serde_json::Value =
+            serde_json::from_str(&json_text).expect("valid descriptor JSON");
+        assert_eq!(parsed_json["kind"], expected_kind);
+        assert_eq!(blob.is_some(), expects_blob);
+        assert_eq!(
+            payload.encoded_byte_len(),
+            json_text.len() + blob.as_ref().map_or(0, Vec::len)
+        );
+
+        let decoded =
+            PromisePayload::decode_from_storage(&json_text, blob.clone()).expect("decode");
+        assert_eq!(decoded, payload);
+
+        let hash = payload.compute_blake3_hash().expect("compute_blake3_hash");
+        assert_eq!(
+            hash,
+            decoded.compute_blake3_hash().expect("decoded hash matches")
+        );
+        assert!(seen_hashes.insert(hash), "each variant hash must be unique");
+
+        if expects_blob {
+            let err = PromisePayload::decode_from_storage(&json_text, None)
+                .expect_err("binary kind without blob must fail");
+            assert!(matches!(err, PromiseStoreError::InvalidPayload(_)));
+        } else {
+            let err = PromisePayload::decode_from_storage(&json_text, Some(vec![1, 2, 3]))
+                .expect_err("text/json kind with unexpected blob must fail");
+            assert!(matches!(err, PromiseStoreError::InvalidPayload(_)));
+        }
+    }
+
+    let bad_json = PromisePayload::decode_from_storage("not-json", None)
+        .expect_err("malformed JSON must fail");
+    assert!(matches!(bad_json, PromiseStoreError::InvalidPayload(_)));
 }

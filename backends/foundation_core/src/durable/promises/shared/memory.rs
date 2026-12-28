@@ -6,13 +6,13 @@ use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     validate_and_normalize_document, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
     CreateTaskRequest, LockTaskRequest, Promise, PromiseConfig, PromiseDocument, PromiseId,
-    PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
+    PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
 use core::task::{Context, Poll, Waker};
-use foundation_compact::crypto::{ActorPublicKey, Blake3Hasher, SignatureVerifier};
+use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_compact::time::unix_millis;
 use foundation_context::sync::Mutex;
 use foundation_context::Ctx;
@@ -78,7 +78,7 @@ struct CreateSpec {
     detached: bool,
     action_name: String,
     version: String,
-    data: Vec<u8>,
+    data: PromisePayload,
     metadata: BTreeMap<String, String>,
     deadline: Option<u64>,
     document: PromiseDocument,
@@ -196,7 +196,7 @@ impl MemoryPromiseStore {
         if spec.root_scope.contains('.') {
             return Err(PromiseStoreError::InvalidLineage);
         }
-        if spec.data.len() > self.config.max_data_bytes {
+        if spec.data.encoded_byte_len() > self.config.max_data_bytes {
             return Err(PromiseStoreError::LimitExceeded);
         }
         let metadata_bytes: usize = spec
@@ -210,9 +210,12 @@ impl MemoryPromiseStore {
         Ok(())
     }
 
-    fn validate_result_limit(&self, result: Option<&[u8]>) -> Result<(), PromiseStoreError> {
-        if let Some(bytes) = result {
-            if bytes.len() > self.config.max_result_bytes {
+    fn validate_result_limit(
+        &self,
+        result: Option<&PromisePayload>,
+    ) -> Result<(), PromiseStoreError> {
+        if let Some(payload) = result {
+            if payload.encoded_byte_len() > self.config.max_result_bytes {
                 return Err(PromiseStoreError::LimitExceeded);
             }
         }
@@ -242,7 +245,7 @@ impl MemoryPromiseStore {
 
         let mut state = self.lock_state()?;
         let now = self.now_ms();
-        let data_hash = Blake3Hasher::hash_bytes(&spec.data);
+        let data_hash = spec.data.compute_blake3_hash()?;
         let promise_id = parsed.promise_id();
 
         // Step 3: verify lineage consistency (root_scope, parent existence, parent_name).
@@ -563,7 +566,7 @@ impl MemoryPromiseStore {
         req: SignedRequest<SettlePromiseRequest>,
     ) -> Result<Promise, PromiseStoreError> {
         req.verify(self.verifier.as_ref())?;
-        self.validate_result_limit(req.payload.result.as_deref())?;
+        self.validate_result_limit(req.payload.result.as_ref())?;
 
         let mut state = self.lock_state()?;
         let now = self.now_ms();
@@ -652,7 +655,7 @@ impl MemoryPromiseStore {
         req: SignedRequest<SettleTaskRequest>,
     ) -> Result<Promise, PromiseStoreError> {
         req.verify(self.verifier.as_ref())?;
-        self.validate_result_limit(req.payload.result.as_deref())?;
+        self.validate_result_limit(req.payload.result.as_ref())?;
 
         let mut state = self.lock_state()?;
         let now = self.now_ms();
@@ -727,7 +730,7 @@ impl MemoryPromiseStore {
         req: &SignedRequest<CancelPromiseRequest>,
     ) -> Result<Promise, PromiseStoreError> {
         req.verify(self.verifier.as_ref())?;
-        self.validate_result_limit(req.payload.result.as_deref())?;
+        self.validate_result_limit(req.payload.result.as_ref())?;
 
         let mut state = self.lock_state()?;
         let now = self.now_ms();
@@ -801,7 +804,7 @@ impl MemoryPromiseStore {
 
         // Cascade cancellation downward to the target and all still-pending descendants.
         let mut wakers = Vec::new();
-        cascade_cancel_subtree(&mut state, id, req.payload.result.as_deref(), &mut wakers);
+        cascade_cancel_subtree(&mut state, id, req.payload.result.as_ref(), &mut wakers);
 
         let (cancelled, parent_id, detached) = {
             let promise = state
@@ -1180,7 +1183,7 @@ fn validate_active_worker_lock(
 fn cascade_cancel_subtree(
     state: &mut MemoryState,
     root_id: PromiseId,
-    result: Option<&[u8]>,
+    result: Option<&PromisePayload>,
     wakers: &mut Vec<Waker>,
 ) {
     let mut queue = VecDeque::new();
@@ -1194,7 +1197,7 @@ fn cascade_cancel_subtree(
         let transitioned = if let Some(current) = state.promises_by_id.get_mut(&current_id) {
             if current.status == PromiseStatus::Pending {
                 current.status = PromiseStatus::RejectedCancelled;
-                current.result = result.map(ToOwned::to_owned);
+                current.result = result.cloned();
                 if let Some(ref mut task) = current.task {
                     task.status = TaskStatus::Cancelled;
                     task.locked_by = None;
