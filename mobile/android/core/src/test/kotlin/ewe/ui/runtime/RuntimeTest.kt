@@ -625,4 +625,79 @@ class RuntimeTest {
                 .map { it.getValue("row").toString().toInt() },
         )
     }
+
+    @OptIn(ExperimentalUnsignedTypes::class)
+    @Test
+    fun drawingPropertyDecodesFromSetPropAndColumnarFrames() {
+        val store = NodeStore(Clock())
+        fun buildDrawing(b: FlatBufferBuilder, fit: UByte, color: UInt, strokeWidth: Float): Int {
+            val name = b.createString("series_a")
+            DrawingMark.startCommandsVector(b, 4)
+            DrawingCommand.createDrawingCommand(b, DrawingVerb.Close, 0f, 0f, 0f, 0f, 0f, 0f)
+            DrawingCommand.createDrawingCommand(b, DrawingVerb.Cubic, 0.9f, 0.2f, 0.3f, 0.4f, 0.6f, 0.8f)
+            DrawingCommand.createDrawingCommand(b, DrawingVerb.Line, 0.5f, 0.5f, 0f, 0f, 0f, 0f)
+            DrawingCommand.createDrawingCommand(b, DrawingVerb.Move, 0.1f, 0.2f, 0f, 0f, 0f, 0f)
+            val cmds = b.endVector()
+            val mark = DrawingMark.createDrawingMark(b, name, color, strokeWidth, cmds)
+            val marks = DrawingValue.createMarksVector(b, intArrayOf(mark))
+            return DrawingValue.createDrawingValue(b, fit, marks)
+        }
+
+        assertTrue(
+            store.receive(
+                frame(
+                    shared(UiOperation.CreateNode) {
+                        CreateNode.createCreateNode(it, 60u, NodeKind.DRAWING_SURFACE)
+                    },
+                    shared(UiOperation.SetProp) { b ->
+                        val dv = buildDrawing(b, DrawingFit.Stretch, 0x3b82f6ffu, 0.02f)
+                        SetProp.createSetProp(b, 60u, PropId.DRAWING, PropValue.Drawing, dv)
+                    },
+                    seq = 1u,
+                )
+            )
+        )
+        assertTrue(store.reports.isEmpty())
+        val first = store.record(60u)?.props?.get(PropId.DRAWING) as? Property.Drawing
+        assertNotNull(first)
+        assertEquals(DrawingFit.Stretch, first!!.spec.fit)
+        assertEquals(1, first.spec.marks.size)
+        val mark = first.spec.marks.single()
+        assertEquals("series_a", mark.name)
+        assertEquals(0x3b82f6ffu, mark.colorRgba)
+        assertEquals(0.02f, mark.strokeWidth)
+        assertEquals(
+            listOf(
+                DrawingStep.Move(0.1f, 0.2f),
+                DrawingStep.Line(0.5f, 0.5f),
+                DrawingStep.Cubic(0.3f, 0.4f, 0.6f, 0.8f, 0.9f, 0.2f),
+                DrawingStep.Close,
+            ),
+            mark.commands,
+        )
+
+        val blobBuilder = FlatBufferBuilder()
+        blobBuilder.finish(buildDrawing(blobBuilder, DrawingFit.Contain, 0xef4444ffu, 0f))
+        val drawingBlob = blobBuilder.sizedByteArray()
+        val columnRow: Row = { b ->
+            val batch = ColumnarBatch.createColumnarBatch(
+                b,
+                ColumnarBatch.createOpCodesVector(b, ubyteArrayOf(UiOperation.SetProp)),
+                ColumnarBatch.createNodeIdsVector(b, uintArrayOf(60u)),
+                ColumnarBatch.createArgAVector(b, uintArrayOf(PropId.DRAWING.toUInt())),
+                ColumnarBatch.createArgBVector(b, uintArrayOf(0u)),
+                ColumnarBatch.createBlobAOffVector(b, uintArrayOf(0u, drawingBlob.size.toUInt())),
+                ColumnarBatch.createBlobBOffVector(b, uintArrayOf(0u, 0u)),
+                ColumnarBatch.createBlobBytesVector(b, drawingBlob.asUByteArray()),
+            )
+            Message.createMessage(b, Operation.createOperation(b, 0u, 0, 0u, 0, 0u, 0, batch), 0, 0)
+        }
+        assertTrue(store.receive(frame(columnRow, seq = 2u)))
+        assertTrue(store.reports.isEmpty())
+        val second = store.record(60u)?.props?.get(PropId.DRAWING) as? Property.Drawing
+        assertNotNull(second)
+        assertEquals(DrawingFit.Contain, second!!.spec.fit)
+        assertEquals(0xef4444ffu, second.spec.marks.single().colorRgba)
+        assertEquals(0f, second.spec.marks.single().strokeWidth)
+    }
 }

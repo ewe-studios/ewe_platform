@@ -57,6 +57,7 @@ abstract class StageAppResources @Inject constructor(
     @get:Input @get:Optional abstract val preparedLaunch: Property<String>
     @get:OutputDirectory abstract val launchRes: DirectoryProperty
     @get:InputFile abstract val themeManifest: RegularFileProperty
+    @get:Internal abstract val explorerMediaDirectory: DirectoryProperty
 
 
     @TaskAction
@@ -93,6 +94,14 @@ abstract class StageAppResources @Inject constructor(
         check(res.isDirectory) { "Missing launch resources at $res" }
         files.sync { from(res); into(launchRes.get().asFile) }
         themeManifest.get().asFile.copyTo(assets.file("native-theme.json").get().asFile, overwrite = true)
+        val mediaSource = explorerMediaDirectory.get().asFile
+        if (mediaSource.isDirectory) {
+            files.sync {
+                from(mediaSource)
+                include("*.png", "*.jpg", "*.jpeg", "*.webp")
+                into(assets.dir("explorer-media").get().asFile)
+            }
+        }
     }
 }
 
@@ -109,6 +118,7 @@ extensions.getByType<ApplicationAndroidComponentsExtension>().onVariants { varia
         assets.set(layout.buildDirectory.dir("generated/ewe-assets/${variant.name}"))
         launchRes.set(layout.buildDirectory.dir("generated/ewe-launch/${variant.name}/res"))
         themeManifest.set(layout.projectDirectory.file("../../../../src/stories/explorer/native-theme.json"))
+        explorerMediaDirectory.set(layout.projectDirectory.dir("../../../../assets/explorer-media"))
         // Cargo tracks the manifest, directories and generated inputs.
         outputs.upToDateWhen { false }
     }

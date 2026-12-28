@@ -1,6 +1,29 @@
 import Foundation
 import SwiftUI
 
+/// Visual design system preset for native screens.
+public enum EweDesignStyle: String, CaseIterable, Sendable {
+  /// Native Apple iOS Human Interface Guidelines (HIG) surfaces, colors, and controls.
+  case appleIOS = "iOS"
+  /// Desktop GPUIKit flat surfaces, hairline borders, and hex palette.
+  case gpuiKit = "GPUIKit"
+}
+
+private struct DesignStyleKey: EnvironmentKey {
+  #if os(iOS)
+    static let defaultValue: EweDesignStyle = .appleIOS
+  #else
+    static let defaultValue: EweDesignStyle = .gpuiKit
+  #endif
+}
+
+public extension EnvironmentValues {
+  var eweDesignStyle: EweDesignStyle {
+    get { self[DesignStyleKey.self] }
+    set { self[DesignStyleKey.self] = newValue }
+  }
+}
+
 /// Length value parsed from a theme token.
 enum ThemeDimension: Equatable, Sendable {
   case points(CGFloat)
@@ -42,6 +65,21 @@ enum ThemeFlexDirection: String, Equatable, Sendable {
 enum ThemeBorderStyle: String, Equatable, Sendable {
   case solid
   case dashed
+}
+
+/// Positioning mode parsed from position.
+enum ThemePosition: String, Equatable, Sendable {
+  case absoluteFill = "absolute-fill"
+  case absoluteBottom = "absolute-bottom"
+  case absoluteEnd = "absolute-end"
+  case absoluteStart = "absolute-start"
+  case absoluteTopStart = "absolute-top-start"
+  case absoluteBottomEnd = "absolute-bottom-end"
+  case toast = "toast"
+
+  var isAbsoluteOverlay: Bool {
+    self != .toast
+  }
 }
 
 /// Drop shadow preset parsed from box-shadow.
@@ -99,6 +137,11 @@ struct ThemeEdgeInsets: Equatable, Sendable {
 struct ResolvedStyle: Equatable {
   var layout: ThemeLayoutAxis?
   var layoutNarrow: ThemeLayoutAxis?
+  var layoutBelowWide: ThemeLayoutAxis?
+  var scrollHorizontal = false
+  var hideBelowWide = false
+  var hideWide = false
+  var gridColumns: Int?
   var flexDirection: ThemeFlexDirection?
   var flexWrap = false
   var flexGrow: CGFloat?
@@ -107,6 +150,8 @@ struct ResolvedStyle: Equatable {
   var gap: CGFloat?
   var buttonStyle: String?
   var buttonIcon: String?
+  var buttonSymbol: String?
+  var menuCheckedSymbol: String?
 
   var padding = ThemeEdgeInsets()
   var hasPadding = false
@@ -128,7 +173,10 @@ struct ResolvedStyle: Equatable {
 
   var color: Color?
   var background: Color?
+  var backgroundIsTransparent = false
+  var keepButtonPalette = false
   var accentColor: Color?
+  var drawingColor: Color?
   var placeholderColor: Color?
   var caretColor: Color?
 
@@ -154,7 +202,19 @@ struct ResolvedStyle: Equatable {
   var opacity: Double?
   var overflowHidden = false
   var visuallyHidden = false
+  var position: ThemePosition?
+  var top: CGFloat?
+  var right: CGFloat?
+  var bottom: CGFloat?
+  var left: CGFloat?
+  var objectFitCover = false
+  var pressShadow = false
+  var carouselArrowOffset: CGFloat?
   var shadow: ThemeShadow?
+
+  var isToast: Bool {
+    position == .toast
+  }
 
   var hasSideBorder: Bool {
     (borderTopWidth ?? 0) > 0 || (borderRightWidth ?? 0) > 0
@@ -223,14 +283,28 @@ public struct EweTheme {
     if let value = raw["layout"] {
       style.layout = value == "horizontal" ? .horizontal : .vertical
     }
+    if let value = raw["layout-below-wide"] {
+      style.layoutBelowWide = value == "horizontal" ? .horizontal : .vertical
+      if compact {
+        style.layout = style.layoutBelowWide
+      }
+    }
     if let value = raw["layout-narrow"] {
       style.layoutNarrow = value == "horizontal" ? .horizontal : .vertical
       if compact {
         style.layout = style.layoutNarrow
       }
     }
+    style.scrollHorizontal = raw["scroll-direction"] == "horizontal"
+    style.hideBelowWide = raw["hide-below-wide"] == "true"
+    style.hideWide = raw["hide-wide"] == "true"
+    if let columns = raw["grid-columns"].flatMap(Int.init), columns > 0 {
+      style.gridColumns = columns
+    }
     style.buttonStyle = raw["button-style"]
     style.buttonIcon = raw["button-icon"]
+    style.buttonSymbol = raw["button-symbol"]
+    style.menuCheckedSymbol = raw["menu-checked-symbol"]
     if let value = raw["flex-direction"] {
       style.flexDirection = ThemeFlexDirection(rawValue: value)
     }
@@ -260,8 +334,13 @@ public struct EweTheme {
     style.alignSelf = raw["align-self"].flatMap(ThemeAlign.init(rawValue:))
 
     style.color = raw["color"].flatMap(Self.color)
-    style.background = raw["background"].flatMap(Self.color)
+    if let bgRaw = raw["background"] {
+      style.background = Self.color(bgRaw)
+      style.backgroundIsTransparent = Self.isTransparentColor(bgRaw)
+    }
+    style.keepButtonPalette = raw["keep-button-palette"] == "true"
     style.accentColor = raw["accent-color"].flatMap(Self.color)
+    style.drawingColor = raw["drawing-color"].flatMap(Self.color)
     style.placeholderColor = raw["placeholder-color"].flatMap(Self.color)
     style.caretColor = raw["caret-color"].flatMap(Self.color)
 
@@ -298,7 +377,19 @@ public struct EweTheme {
     style.opacity = raw["opacity"].flatMap(Self.opacity)
     style.overflowHidden = raw["overflow"] == "hidden"
     style.visuallyHidden = raw["visually-hidden"] == "true"
+    style.position = raw["position"].flatMap(ThemePosition.init(rawValue:))
+    style.top = raw["top"].flatMap(Self.signedLength)
+    style.right = raw["right"].flatMap(Self.signedLength)
+    style.bottom = raw["bottom"].flatMap(Self.signedLength)
+    style.left = raw["left"].flatMap(Self.signedLength)
+    style.objectFitCover = raw["object-fit"] == "cover"
+    style.pressShadow = raw["press-shadow"] == "true"
+    style.carouselArrowOffset = raw["carousel-arrow-offset"].flatMap(Self.signedLength)
     style.shadow = raw["box-shadow"].flatMap(ThemeShadow.init(rawValue:))
+    let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+    Self.applyBadgeTokens(&style, classTokens: classTokens)
+    Self.applyJoinedEdgeTokens(&style, classTokens: classTokens)
+    Self.applyDynamicColorFill(&style, classTokens: classTokens, dark: dark)
     return style
   }
 
@@ -374,8 +465,9 @@ public struct EweTheme {
 
   private static func supports(_ property: String, _ value: String) -> Bool {
     switch property {
-    case "color", "background", "border-color", "accent-color", "placeholder-color",
-      "caret-color", "hover-background", "active-background", "top-rule-color":
+    case "color", "background", "border-color", "accent-color", "drawing-color",
+      "placeholder-color", "caret-color", "hover-background", "active-background",
+      "top-rule-color":
       color(value) != nil
     case "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
       "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
@@ -385,7 +477,7 @@ public struct EweTheme {
       length(value) != nil
     case "margin", "margin-top", "margin-bottom", "margin-left", "margin-right",
       "margin-horizontal", "margin-vertical", "margin-inline-start",
-      "letter-spacing", "top", "right", "bottom", "left":
+      "letter-spacing", "top", "right", "bottom", "left", "carousel-arrow-offset":
       signedLength(value) != nil
     case "width", "height", "max-width", "max-height":
       dimension(value) != nil
@@ -413,19 +505,30 @@ public struct EweTheme {
       ThemeFlexDirection(rawValue: value) != nil
     case "flex-wrap":
       value == "wrap" || value == "nowrap"
-    case "layout", "layout-narrow":
+    case "layout", "layout-narrow", "layout-below-wide":
       value == "horizontal" || value == "vertical"
+    case "scroll-direction":
+      value == "horizontal" || value == "vertical"
+    case "grid-columns":
+      Int(value).map { $0 > 0 } ?? false
     case "button-style", "button-icon":
       !value.trimmingCharacters(in: .whitespaces).isEmpty
+    case "button-symbol", "menu-checked-symbol":
+      true
     case "justify-content":
       ThemeJustify(rawValue: value) != nil
     case "align-items", "align-self":
       ThemeAlign(rawValue: value) != nil
     case "overflow":
-      value == "hidden" || value == "visible"
+      value == "hidden" || value == "visible" || value == "scroll" || value == "auto"
+    case "object-fit":
+      value == "cover" || value == "contain" || value == "fill"
+    case "position":
+      !value.trimmingCharacters(in: .whitespaces).isEmpty
     case "box-shadow":
       ThemeShadow(rawValue: value) != nil
-    case "fill-width", "fill-height", "underline", "visually-hidden":
+    case "fill-width", "fill-height", "underline", "visually-hidden", "hide-below-wide", "hide-wide",
+      "press-shadow", "keep-button-palette":
       value == "true" || value == "false"
     default:
       false
@@ -521,16 +624,153 @@ public struct EweTheme {
   }
 
   static func color(_ string: String) -> Color? {
+    guard let rgba = rgbaValue(string) else { return nil }
+    func channel(_ shift: Int) -> Double { Double((rgba >> shift) & 255) / 255 }
+    return Color(
+      .sRGB, red: channel(24), green: channel(16), blue: channel(8), opacity: channel(0))
+  }
+
+  static func isTransparentColor(_ string: String) -> Bool {
+    guard let rgba = rgbaValue(string) else { return false }
+    return (rgba & 255) == 0
+  }
+
+  private static func rgbaValue(_ string: String) -> UInt32? {
     guard string.hasPrefix("#") else { return nil }
     var hex = String(string.dropFirst())
     if hex.count == 3 || hex.count == 4 {
       hex = hex.map { String(repeating: String($0), count: 2) }.joined()
     }
     if hex.count == 6 { hex += "ff" }
-    guard hex.count == 8, let rgba = UInt32(hex, radix: 16) else { return nil }
-    func channel(_ shift: Int) -> Double { Double((rgba >> shift) & 255) / 255 }
-    return Color(
-      .sRGB, red: channel(24), green: channel(16), blue: channel(8), opacity: channel(0))
+    guard hex.count == 8 else { return nil }
+    return UInt32(hex, radix: 16)
+  }
+
+  static func applyBadgeTokens(_ style: inout ResolvedStyle, classTokens: [Substring]) {
+    let isCount = classTokens.contains("badge-count")
+    let isDot = classTokens.contains("badge-dot")
+    let isIcon = classTokens.contains("badge-icon")
+    guard isCount || isDot || isIcon else { return }
+
+    let isXSmall = classTokens.contains("badge-xsmall")
+    let isSmall = classTokens.contains("badge-small")
+    let isLarge = classTokens.contains("badge-large")
+
+    let badgeBackground: Color
+    let badgeForeground: Color
+    if classTokens.contains("badge-green") {
+      badgeBackground = Color(.sRGB, red: 0.133, green: 0.773, blue: 0.369, opacity: 1)
+      badgeForeground = .white
+    } else if classTokens.contains("badge-blue") {
+      badgeBackground = Color(.sRGB, red: 0.231, green: 0.510, blue: 0.965, opacity: 1)
+      badgeForeground = .white
+    } else if classTokens.contains("badge-cyan") {
+      badgeBackground = Color(.sRGB, red: 0.024, green: 0.714, blue: 0.831, opacity: 1)
+      badgeForeground = .white
+    } else if classTokens.contains("badge-yellow") {
+      badgeBackground = Color(.sRGB, red: 0.918, green: 0.702, blue: 0.031, opacity: 1)
+      badgeForeground = Color(.sRGB, red: 0.09, green: 0.09, blue: 0.09, opacity: 1)
+    } else {
+      badgeBackground = Color(.sRGB, red: 0.937, green: 0.267, blue: 0.267, opacity: 1)
+      badgeForeground = .white
+    }
+
+    if style.background == nil {
+      style.background = badgeBackground
+    }
+    if style.borderRadius.isZero {
+      style.borderRadius = ThemeCornerRadii(
+        topLeading: 999, topTrailing: 999, bottomTrailing: 999, bottomLeading: 999)
+    }
+
+    if isDot {
+      let diameter: CGFloat = isXSmall ? 6 : (isSmall ? 8 : (isLarge ? 12 : 10))
+      if style.width == nil { style.width = .points(diameter) }
+      if style.height == nil { style.height = .points(diameter) }
+      style.color = .clear
+      style.padding = ThemeEdgeInsets()
+      style.hasPadding = true
+    } else if isCount {
+      let fontSize: CGFloat = isXSmall ? 9 : (isSmall ? 10 : (isLarge ? 12 : 11))
+      let minSide: CGFloat = isXSmall ? 14 : (isSmall ? 16 : (isLarge ? 22 : 18))
+      let padH: CGFloat = isXSmall ? 3 : (isSmall ? 4 : (isLarge ? 6 : 5))
+      if style.fontSize == nil { style.fontSize = fontSize }
+      if style.fontWeight == nil { style.fontWeight = .semibold }
+      if style.color == nil { style.color = badgeForeground }
+      if style.minWidth == nil { style.minWidth = minSide }
+      if style.minHeight == nil { style.minHeight = minSide }
+      if !style.hasPadding {
+        style.padding = ThemeEdgeInsets(top: 1, leading: padH, bottom: 1, trailing: padH)
+        style.hasPadding = true
+      }
+      style.textAlign = .center
+      style.tabularNums = true
+    } else if isIcon {
+      let side: CGFloat = isXSmall ? 14 : (isSmall ? 16 : (isLarge ? 24 : 20))
+      let pad: CGFloat = isLarge ? 4 : (isXSmall || isSmall ? 2 : 3)
+      if style.color == nil { style.color = badgeForeground }
+      if style.minWidth == nil { style.minWidth = side }
+      if style.minHeight == nil { style.minHeight = side }
+      if !style.hasPadding {
+        style.padding = ThemeEdgeInsets(top: pad, leading: pad, bottom: pad, trailing: pad)
+        style.hasPadding = true
+      }
+      style.alignItems = .center
+      style.justifyContent = .center
+    }
+  }
+
+  static func applyDynamicColorFill(
+    _ style: inout ResolvedStyle, classTokens: [Substring], dark: Bool = false
+  ) {
+    for token in classTokens {
+      let name = token.hasPrefix("ios-") ? token.dropFirst(4) : token
+      guard name.hasPrefix("color-fill-") else { continue }
+      let payload = name.dropFirst("color-fill-".count)
+      let parts = payload.split(separator: "-", omittingEmptySubsequences: true)
+      let hex: String
+      if parts.count == 2 {
+        hex = String(dark ? parts[1] : parts[0])
+      } else if parts.count == 1 {
+        hex = String(parts[0])
+      } else {
+        continue
+      }
+      if let parsed = color("#" + hex) {
+        style.background = parsed
+        style.backgroundIsTransparent = isTransparentColor("#" + hex)
+        style.keepButtonPalette = true
+      }
+    }
+  }
+
+  static func applyJoinedEdgeTokens(_ style: inout ResolvedStyle, classTokens: [Substring]) {
+    let overlap = -(style.borderWidth ?? 1)
+    if classTokens.contains("joined-left") {
+      style.borderRadius.topTrailing = 0
+      style.borderRadius.bottomTrailing = 0
+    } else if classTokens.contains("joined-center") {
+      style.borderRadius = ThemeCornerRadii()
+      style.margin.leading = overlap
+      style.hasMargin = true
+    } else if classTokens.contains("joined-right") {
+      style.borderRadius.topLeading = 0
+      style.borderRadius.bottomLeading = 0
+      style.margin.leading = overlap
+      style.hasMargin = true
+    } else if classTokens.contains("joined-top") {
+      style.borderRadius.bottomLeading = 0
+      style.borderRadius.bottomTrailing = 0
+    } else if classTokens.contains("joined-middle") {
+      style.borderRadius = ThemeCornerRadii()
+      style.margin.top = overlap
+      style.hasMargin = true
+    } else if classTokens.contains("joined-bottom") {
+      style.borderRadius.topLeading = 0
+      style.borderRadius.topTrailing = 0
+      style.margin.top = overlap
+      style.hasMargin = true
+    }
   }
 }
 
@@ -596,14 +836,18 @@ struct EweNodeStyle: ViewModifier {
   let theme: EweTheme
   let node: NodeRecord
   var sizeNode = false
+  var applyPadding = true
   @Environment(\.colorScheme) private var scheme
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @Environment(\.eweDesignStyle) private var designStyle
   @ScaledMetric private var fontScale: CGFloat = 1
 
-  func body(content: Content) -> some View {
+  static func resolvedCompactStyle(
+    theme: EweTheme, node: NodeRecord, dark: Bool, compact: Bool,
+    designStyle: EweDesignStyle = .gpuiKit
+  ) -> (ResolvedStyle, ThemeEdgeInsets) {
     let classes = node.props[.utilityClasses]?.description ?? ""
-    let compact = horizontalSizeClass == .compact
-    var style = theme.resolve(classes, dark: scheme == .dark, compact: compact)
+    var style = theme.resolve(classes, dark: dark, compact: compact)
     let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
     #if os(iOS)
     if node.kind == .searchInput {
@@ -613,34 +857,353 @@ struct EweNodeStyle: ViewModifier {
       style.padding = ThemeEdgeInsets()
       style.hasPadding = false
     }
+    if designStyle == .appleIOS {
+      applyAppleIOSStyle(&style, node: node, classTokens: classTokens, dark: dark)
+    }
+    EweTheme.applyJoinedEdgeTokens(&style, classTokens: classTokens)
     #endif
     if compact {
-      if node.kind == .button {
-        if classTokens.contains("accordion-tool") || classTokens.contains("menu-trigger") {
-          style.minHeight = 34
-          style.padding = ThemeEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
+      if node.kind == .submitButton || node.kind == .cancelButton || node.kind == .destructiveButton {
+        style.background = nil
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.borderRadius = ThemeCornerRadii()
+        style.padding = ThemeEdgeInsets()
+        style.hasPadding = false
+        style.minWidth = nil
+        style.minHeight = nil
+      } else if node.kind == .button {
+        if style.buttonSymbol == "×" || classTokens.contains("kit-dismiss")
+          || classTokens.contains("kit-confirm-cross")
+          || classTokens.contains("kit-dialog-close")
+        {
+          style.background = nil
+          style.borderColor = nil
+          style.borderWidth = 0
+          style.borderRadius = ThemeCornerRadii()
+          style.padding = ThemeEdgeInsets()
+          style.hasPadding = false
+          style.minWidth = nil
+          style.minHeight = nil
+        } else if classTokens.contains("explorer-card") || classTokens.contains("explorer-card-details") {
+          style.minHeight = 56
+          style.padding = ThemeEdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 14)
+          let r: CGFloat = designStyle == .appleIOS ? 12 : 10
           style.borderRadius = ThemeCornerRadii(
-            topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
-        } else if classTokens.contains("explorer-detail-action") {
-          style.minHeight = 34
+            topLeading: r, topTrailing: r, bottomTrailing: r, bottomLeading: r)
+        } else if classTokens.contains("explorer-category-trigger") {
+          style.minHeight = 38
+          style.padding = ThemeEdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 14)
+          let r: CGFloat = designStyle == .appleIOS ? 12 : 10
+          style.borderRadius = ThemeCornerRadii(
+            topLeading: r, topTrailing: r, bottomTrailing: r, bottomLeading: r)
+        } else if classTokens.contains("accordion-tool") || classTokens.contains("menu-trigger") {
+          style.minHeight = designStyle == .appleIOS ? 36 : 34
+          style.padding = ThemeEdgeInsets(
+            top: designStyle == .appleIOS ? 7 : 6,
+            leading: designStyle == .appleIOS ? 12 : 10,
+            bottom: designStyle == .appleIOS ? 7 : 6,
+            trailing: designStyle == .appleIOS ? 12 : 10)
+          let r: CGFloat = designStyle == .appleIOS ? 10 : 8
+          style.borderRadius = ThemeCornerRadii(
+            topLeading: r, topTrailing: r, bottomTrailing: r, bottomLeading: r)
+        } else if classTokens.contains("explorer-detail-action"),
+          style.height == nil,
+          !classTokens.contains(where: {
+            $0.hasPrefix("kit-dt-") || $0.hasPrefix("kit-dp-") || $0.hasPrefix("co-")
+              || $0.hasPrefix("picker-") || $0 == "color-swatch"
+          })
+        {
+          style.minHeight = designStyle == .appleIOS ? 36 : 34
           style.padding = ThemeEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+          let r: CGFloat = designStyle == .appleIOS ? 10 : 8
           style.borderRadius = ThemeCornerRadii(
-            topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+            topLeading: r, topTrailing: r, bottomTrailing: r, bottomLeading: r)
         } else if classTokens.contains("accordion-header") {
           style.padding = ThemeEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
+        } else if (style.background != nil || style.borderColor != nil), !style.hasPadding,
+          style.buttonStyle != "icon"
+        {
+          style.padding = ThemeEdgeInsets(
+            top: designStyle == .appleIOS ? 8 : 7,
+            leading: designStyle == .appleIOS ? 14 : 12,
+            bottom: designStyle == .appleIOS ? 8 : 7,
+            trailing: designStyle == .appleIOS ? 14 : 12)
         }
+      } else if classTokens.contains("explorer-card-copy") {
+        style.background = nil
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.padding = ThemeEdgeInsets()
+      } else if classTokens.contains("explorer-card-open") {
+        style.width = .points(14)
+        style.height = .points(14)
+        style.background = nil
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.borderRadius = ThemeCornerRadii()
+        #if os(iOS)
+        style.color = Color(uiColor: .tertiaryLabel)
+        #endif
+      } else if classTokens.contains("explorer-card-title") {
+        style.fontSize = 16
+        style.fontWeight = .semibold
+      } else if classTokens.contains("explorer-card-description") {
+        style.fontSize = 13
+        style.margin.top = 2
+      } else if classTokens.contains("explorer-gallery") || classTokens.contains("explorer-results") {
+        style.gap = 8
+      } else if classTokens.contains("explorer-controls") {
+        style.gap = 8
       } else if classTokens.contains("explorer-detail-sample") {
         style.padding = ThemeEdgeInsets(top: 14, leading: 12, bottom: 14, trailing: 12)
-      } else if classTokens.contains("example-frame") {
+      } else if classTokens.contains("example-frame") || classTokens.contains("kit-alert-frame") {
         style.padding = ThemeEdgeInsets(top: 10, leading: 8, bottom: 10, trailing: 8)
+      } else if classTokens.contains("kit-alert-column") {
+        style.width = .percent(100)
+        style.maxWidth = nil
+        style.fillWidth = true
+      } else if classTokens.contains("kit-alert-card") || classTokens.contains("kit-alert-card-large")
+        || classTokens.contains("kit-alert-banner")
+      {
+        style.fillWidth = true
+        style.padding = ThemeEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 10)
+      }
+      if classTokens.contains("picker-width") || classTokens.contains("picker-field")
+        || classTokens.contains("kit-empty-header")
+        || classTokens.contains("kit-empty-description")
+      {
+        style.maxWidth = .percent(100)
+      }
+      if classTokens.contains("picker-tile") {
+        style.width = nil
+        style.height = nil
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 3, topTrailing: 3, bottomTrailing: 3, bottomLeading: 3)
+      }
+      if classTokens.contains("picker-tabs") {
+        style.fillWidth = true
+      }
+      if classTokens.contains("picker-tab") {
+        style.width = nil
+        style.flexGrow = 1
+        style.fillWidth = true
+        style.height = .points(28)
+      }
+      if classTokens.contains("picker-rule") {
+        style.fillWidth = true
+      }
+      if classTokens.contains("picker-hex") {
+        style.width = nil
+        style.flexGrow = 1
+        style.fillWidth = true
+        style.height = .points(34)
+        style.minHeight = 34
+        style.padding = ThemeEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+        style.hasPadding = true
       }
     }
-
+    if classTokens.contains("kit-form-prefix-trigger") {
+      style.padding.leading = 0
+      style.padding.trailing = 0
+      style.hasPadding = true
+    }
+    if classTokens.contains("kit-form-h-xs") {
+      style.height = .points(20)
+      style.minHeight = 20
+    }
     var padding = style.padding
     if case .length(let points, "pt") = node.props[.padding] {
       let inset = CGFloat(points)
       padding = ThemeEdgeInsets(top: inset, leading: inset, bottom: inset, trailing: inset)
     }
+    return (style, padding)
+  }
+
+  #if os(iOS)
+  private static func applyAppleIOSStyle(
+    _ style: inout ResolvedStyle, node: NodeRecord, classTokens: [Substring], dark: Bool
+  ) {
+    let hasExact: (String) -> Bool = { token in
+      classTokens.contains(where: { $0 == token })
+    }
+    let hasClass: (String) -> Bool = { needle in
+      classTokens.contains(where: { $0 == needle || $0.contains(needle) })
+    }
+    if node.kind == .submitButton || node.kind == .cancelButton || node.kind == .destructiveButton {
+      style.background = nil
+      style.borderColor = nil
+      style.borderWidth = 0
+      style.borderRadius = ThemeCornerRadii()
+      style.padding = ThemeEdgeInsets()
+      style.hasPadding = false
+      style.minWidth = nil
+      style.minHeight = nil
+      return
+    }
+    if node.kind == .button {
+      if hasExact("explorer-card") || hasExact("explorer-card-details") {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.color = Color(uiColor: .label)
+        style.borderColor = Color(uiColor: .separator).opacity(0.35)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
+        return
+      }
+      if hasExact("explorer-category-trigger") {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.color = Color(uiColor: .label)
+        style.borderColor = Color(uiColor: .separator).opacity(0.4)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
+        return
+      }
+      let isClose = style.buttonSymbol == "×" || hasClass("kit-dismiss")
+        || hasClass("kit-confirm-cross") || hasClass("kit-dialog-close")
+      if isClose {
+        style.background = nil
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.borderRadius = ThemeCornerRadii()
+        style.padding = ThemeEdgeInsets()
+        style.hasPadding = false
+        style.minWidth = nil
+        style.minHeight = nil
+        return
+      }
+      let isIcon = style.buttonStyle == "icon"
+      let isCompactCustomButton =
+        hasExact("color-swatch")
+        || classTokens.contains(where: {
+          $0.hasPrefix("kit-dt-") || $0.hasPrefix("kit-dp-") || $0.hasPrefix("co-")
+            || $0.hasPrefix("picker-") || $0.hasPrefix("kit-form-")
+            || $0.hasPrefix("dropdown-") || $0.hasPrefix("kit-dock-")
+        })
+      let preservePalette =
+        style.keepButtonPalette
+        || style.backgroundIsTransparent
+        || isCompactCustomButton
+        || hasExact("keep-button-palette")
+        || hasExact("bubble-button")
+        || hasExact("calendar-month-day")
+        || hasExact("kit-calendar-trigger")
+        || hasExact("kit-carousel-button")
+        || hasExact("breadcrumb-route")
+        || hasExact("external-link")
+      let isMenuItem = hasClass("menu-item") || hasClass("accordion-option")
+      let isAccordionHeader = hasClass("accordion-header")
+      let isDangerOutline = hasClass("danger-outline")
+      let isDanger = !isDangerOutline && (hasClass("danger") || hasClass("destructive"))
+      let isPrimary = !isDanger && !isDangerOutline && !isMenuItem && !isAccordionHeader
+        && !preservePalette
+        && (hasClass("primary") || hasClass("explorer-preview-primary")
+          || classTokens.contains("button-primary"))
+      let isSecondary = !isIcon && !isPrimary && !isDanger && !isDangerOutline
+        && !isMenuItem && !isAccordionHeader && !preservePalette
+        && (style.background != nil || style.borderColor != nil || hasClass("menu-trigger")
+          || hasClass("accordion-tool") || hasClass("outline") || hasClass("secondary"))
+      let isJoined = classTokens.contains(where: { $0.hasPrefix("joined-") })
+      let buttonRadius: CGFloat = isJoined ? 10 : 999
+      if isPrimary {
+        style.background = Color.accentColor
+        style.color = Color.white
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.minHeight = max(style.minHeight ?? 0, 38)
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: buttonRadius, topTrailing: buttonRadius,
+          bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
+      } else if isDanger {
+        style.background = Color(uiColor: .systemRed)
+        style.color = Color.white
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.minHeight = max(style.minHeight ?? 0, 38)
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: buttonRadius, topTrailing: buttonRadius,
+          bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
+      } else if isDangerOutline {
+        style.background = Color(uiColor: .systemRed).opacity(dark ? 0.22 : 0.12)
+        style.color = Color(uiColor: .systemRed)
+        style.borderColor = Color(uiColor: .systemRed).opacity(0.35)
+        style.borderWidth = 0.5
+        style.minHeight = max(style.minHeight ?? 0, 38)
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: buttonRadius, topTrailing: buttonRadius,
+          bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
+      } else if isSecondary {
+        style.background = Color(uiColor: .tertiarySystemFill)
+        style.color = hasClass("outline") || hasClass("secondary") ? Color.accentColor : Color(uiColor: .label)
+        style.borderColor = isJoined ? Color(uiColor: .separator).opacity(0.45) : nil
+        style.borderWidth = isJoined ? 0.5 : 0
+        style.minHeight = max(style.minHeight ?? 0, 36)
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: buttonRadius, topTrailing: buttonRadius,
+          bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
+      } else if isMenuItem {
+        if hasClass("selected") {
+          style.background = Color.accentColor.opacity(dark ? 0.24 : 0.14)
+        }
+        style.color = Color(uiColor: .label)
+      }
+      return
+    }
+
+    if node.kind == .stack {
+      let isPage = hasExact("explorer-page") || hasExact("explorer-detail-body")
+        || hasExact("catalog-page")
+      let isNotificationBanner =
+        hasExact("notification-card") || hasExact("kit-confirm-toast") || hasExact("att-toast")
+      let isCardSurface = hasExact("explorer-detail-sample") || hasExact("explorer-card")
+        || hasExact("example-frame") || hasExact("kit-confirm-frame")
+        || hasExact("accordion-group") || hasExact("menu-entries")
+        || hasExact("kit-menu-popup") || hasExact("popover")
+      if isPage {
+        style.background = Color(uiColor: .systemGroupedBackground)
+        style.borderColor = nil
+      } else if isNotificationBanner {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 24, topTrailing: 24, bottomTrailing: 24, bottomLeading: 24)
+        style.shadow = .medium
+      } else if isCardSurface {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        style.borderWidth = 0.5
+        let radius: CGFloat = hasExact("explorer-detail-sample") || hasExact("explorer-card") ? 14 : 12
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: radius, topTrailing: radius, bottomTrailing: radius, bottomLeading: radius)
+      }
+    }
+
+    if node.kind == .text {
+      if hasClass("description") || hasClass("caption") || hasClass("muted")
+        || hasClass("subtitle")
+      {
+        style.color = Color(uiColor: .secondaryLabel)
+      } else if hasClass("title") || hasClass("heading") || hasClass("label")
+        || hasClass("result")
+      {
+        if !hasClass("info") && !hasClass("success") && !hasClass("warning")
+          && !hasClass("error") && !hasClass("danger")
+        {
+          style.color = Color(uiColor: .label)
+        }
+      }
+    }
+  }
+  #endif
+
+  func body(content: Content) -> some View {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    let compact = horizontalSizeClass == .compact
+    let (style, padding) = Self.resolvedCompactStyle(
+      theme: theme, node: node, dark: scheme == .dark, compact: compact,
+      designStyle: designStyle)
     var color = style.color
     if case .color(let token) = node.props[.color] { color = theme.colors[token] }
     var background = style.background
@@ -679,17 +1242,20 @@ struct EweNodeStyle: ViewModifier {
     let centeredStack = node.kind == .stack && style.justifyContent == .center
     let size = NodeSize(node: node, style: style)
     if sizeNode && centeredStack {
-      view = AnyView(view.padding(padding.swiftUI).modifier(size))
+      if applyPadding { view = AnyView(view.padding(padding.swiftUI)) }
+      view = AnyView(view.modifier(size))
     } else {
       if sizeNode { view = AnyView(view.modifier(size)) }
-      view = AnyView(view.padding(padding.swiftUI))
+      if applyPadding { view = AnyView(view.padding(padding.swiftUI)) }
     }
 
     var styled = AnyView(
       view
         .modifier(PulseStyle(enabled: classes.split(separator: " ").contains("animate-pulse")))
-        .foregroundColor(color)
     )
+    if let color {
+      styled = AnyView(styled.foregroundColor(color))
+    }
     if let accentColor = style.accentColor {
       styled = AnyView(styled.tint(accentColor))
     }
@@ -733,15 +1299,20 @@ struct EweNodeStyle: ViewModifier {
       }
     }
 
-    if style.overflowHidden {
-      if !style.borderRadius.isZero {
-        styled = AnyView(styled.clipShape(shape))
-      } else {
-        styled = AnyView(styled.clipped())
-      }
+    let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+    let shouldClipRounded =
+      !style.borderRadius.isZero
+      && (style.overflowHidden
+        || node.kind == .image
+        || classTokens.contains("avatar")
+        || classTokens.contains(where: { $0.hasPrefix("badge-") }))
+    if shouldClipRounded {
+      styled = AnyView(styled.clipShape(shape))
+    } else if style.overflowHidden {
+      styled = AnyView(styled.clipped())
     }
 
-    if let shadow = style.shadow {
+    if let shadow = style.shadow ?? (style.pressShadow ? .small : nil) {
       styled = applyShadow(shadow, to: styled)
     }
 
@@ -749,6 +1320,8 @@ struct EweNodeStyle: ViewModifier {
       styled = AnyView(styled.frame(width: 1, height: 1).opacity(0))
     } else if let opacity = style.opacity {
       styled = AnyView(styled.opacity(opacity))
+    } else if node.props[.enabled] == .bool(false) {
+      styled = AnyView(styled.opacity(0.45))
     }
 
     styled = AnyView(styled.padding(style.margin.swiftUI))

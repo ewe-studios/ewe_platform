@@ -242,4 +242,154 @@ class EweThemeTest {
         }
         assertNull(BorderSpec.fromAppearance(NodeAppearance(zeroWidth, style(theme), dark = false)))
     }
+
+    @Test
+    fun parsesScrollPositionOffsetShadowCarouselObjectFitAndSkipsTransparentBorders() {
+        val manifest = """
+            {
+              "overlay-box": {
+                "scroll-direction": ["horizontal", "horizontal"],
+                "position": ["absolute-bottom-end", "absolute-bottom-end"],
+                "top": ["-4", "-4"],
+                "right": ["12", "12"],
+                "bottom": ["-20", "-20"],
+                "left": ["6", "6"],
+                "press-shadow": ["true", "true"],
+                "keep-button-palette": ["true", "true"],
+                "carousel-arrow-offset": ["16", "16"],
+                "object-fit": ["cover", "cover"],
+                "border-color": ["#00000000", "#00000000"],
+                "border-width": ["1", "1"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+        val node = NodeRecord(20u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("overlay-box")
+        }
+        val appearance = NodeAppearance(node, style(theme), dark = false)
+        assertTrue(appearance.scrollHorizontal)
+        assertEquals("horizontal", appearance.scrollDirection)
+        assertEquals("absolute-bottom-end", appearance.position)
+        assertEquals(-4f, appearance.top)
+        assertEquals(12f, appearance.right)
+        assertEquals(-20f, appearance.bottom)
+        assertEquals(6f, appearance.left)
+        assertTrue(appearance.pressShadow)
+        assertTrue(appearance.keepButtonPalette)
+        assertEquals(16f, appearance.carouselArrowOffset)
+        assertEquals("cover", appearance.objectFit)
+        assertNull(BorderSpec.fromAppearance(appearance))
+    }
+
+    @Test
+    fun parsesDynamicColorFillAndAllowsEmptyButtonSymbol() {
+        val manifest = """
+            {
+              "swatch": {
+                "button-symbol": ["", ""],
+                "width": ["24", "24"],
+                "height": ["24", "24"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+        val node = NodeRecord(21u, NodeKind.BUTTON).apply {
+            text = "#3B82F6"
+            props[PropId.UTILITY_CLASSES] = Property.Text("swatch color-fill-3b82f6")
+        }
+        val appearance = NodeAppearance(node, style(theme), dark = false)
+        assertEquals(EweTheme.color("#3b82f6"), appearance.background)
+        assertEquals("", appearance.buttonSymbol)
+
+        val alphaNode = NodeRecord(22u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("color-fill-ef444480")
+        }
+        assertEquals(EweTheme.color("#ef444480"), NodeAppearance(alphaNode, style(theme), dark = true).background)
+
+        val themedSwatch = NodeRecord(24u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("color-fill-171717ff-fafafaff")
+        }
+        assertEquals(EweTheme.color("#171717ff"), NodeAppearance(themedSwatch, style(theme), dark = false).background)
+        assertEquals(EweTheme.color("#fafafaff"), NodeAppearance(themedSwatch, style(theme), dark = true).background)
+
+        val invalidNode = NodeRecord(23u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("color-fill-zzzzzz")
+        }
+        assertNull(NodeAppearance(invalidNode, style(theme), dark = false).background)
+    }
+
+    @Test
+    fun parsesDrawingColorMenuCheckedSymbolAndPrefixTriggerPrecedence() {
+        val manifest = """
+            {
+              "empty-icon": {
+                "drawing-color": ["#171717", "#FAFAFA"]
+              },
+              "kit-menu-checkable": {
+                "menu-checked-symbol": ["✓", "✓"]
+              },
+              "kit-form-prefix-trigger": {
+                "padding-horizontal": ["0", "0"]
+              },
+              "select-size-md": {
+                "padding-horizontal": ["10", "10"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+
+        val iconNode = NodeRecord(30u, NodeKind.DRAWING_SURFACE).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("empty-icon")
+        }
+        assertEquals(EweTheme.color("#171717"), NodeAppearance(iconNode, style(theme), dark = false).drawingColor)
+        assertEquals(EweTheme.color("#FAFAFA"), NodeAppearance(iconNode, style(theme), dark = true).drawingColor)
+
+        val menuItem = NodeRecord(31u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("kit-menu-checkable")
+        }
+        assertEquals("✓", NodeAppearance(menuItem, style(theme), dark = false).menuCheckedSymbol)
+
+        val prefixTrigger = NodeRecord(32u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("kit-form-prefix-trigger select-size-md")
+        }
+        val prefixApp = NodeAppearance(prefixTrigger, style(theme), dark = false)
+        assertEquals(0f, prefixApp.paddingInsets.start)
+        assertEquals(0f, prefixApp.paddingInsets.end)
+    }
+
+    @Test
+    fun parsesFourValueAsymmetricBorderRadius() {
+        val manifest = """
+            {
+              "sent-bubble": {
+                "border-radius": ["18 18 4 18", "18 18 4 18"]
+              },
+              "received-bubble": {
+                "border-radius": ["18px 18px 18px 4px", "18px 18px 18px 4px"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+
+        val sent = NodeRecord(40u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("sent-bubble")
+        }
+        val sentApp = NodeAppearance(sent, style(theme), dark = false)
+        assertEquals(listOf(18f, 18f, 4f, 18f), sentApp.cornerRadii)
+        assertEquals(
+            RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 4.dp, bottomStart = 18.dp),
+            sentApp.shape,
+        )
+
+        val received = NodeRecord(41u, NodeKind.STACK).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("received-bubble")
+        }
+        val receivedApp = NodeAppearance(received, style(theme), dark = true)
+        assertEquals(listOf(18f, 18f, 18f, 4f), receivedApp.cornerRadii)
+        assertEquals(
+            RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp),
+            receivedApp.shape,
+        )
+    }
 }

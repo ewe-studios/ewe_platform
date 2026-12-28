@@ -156,13 +156,21 @@ impl<D: Panel> Steps<D> {
     }
     pub fn activate_switch(&mut self) {
         self.expand_content();
+        assert_eq!(self.0.checked("accordion-switch"), Some(false));
         self.click("switch");
         self.answers(&["content", "account"], false);
+        assert_eq!(self.0.checked("accordion-switch"), Some(true));
+        self.click("switch");
+        assert_eq!(self.0.checked("accordion-switch"), Some(false));
     }
     pub fn select_checkbox(&mut self) {
         self.expand_content();
+        assert_eq!(self.0.checked("accordion-checkbox"), Some(false));
         self.click("checkbox");
         self.answers(&["content", "account"], false);
+        assert_eq!(self.0.checked("accordion-checkbox"), Some(true));
+        self.click("checkbox");
+        assert_eq!(self.0.checked("accordion-checkbox"), Some(false));
     }
     pub fn multiple_animation(&mut self) {
         self.option("multiple");

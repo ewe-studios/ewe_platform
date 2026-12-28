@@ -740,43 +740,51 @@ fn render<const SERVER: bool>(
     let action = change_action::<SERVER>();
     let button = |command, label| sample_actions::button::<SERVER, Commands>(key, command, label);
     let content = match key {
-        "DropdownButton" | "Menu"
-            if matches!(site, Site::Detail)
-                && surface == MountSurface::Native
-                && ctx
-                    .get::<foundation_ui_wire::Platform>()
-                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
-        {
+        "DropdownButton" | "Menu" if matches!(site, Site::Detail) => {
             if key == "Menu" {
-                return state.gallery_menu.render::<SERVER>();
+                let mut gallery = state.gallery_menu.render::<SERVER>();
+                let is_android = surface == MountSurface::Native
+                    && ctx
+                        .get::<foundation_ui_wire::Platform>()
+                        .is_some_and(|p| *p == foundation_ui_wire::Platform::Android);
+                if is_android {
+                    rename_id(&mut gallery, "menu-result", "menu-gallery-result");
+                    let legacy = render_menu::<SERVER>(key, state);
+                    return foundation_ui_runtime::html! {
+                        <Stack class="kit-combo-section" spacing="0">
+                            <Stack class="kit-combo-commands" axis="horizontal">{legacy}</Stack>
+                            {gallery}
+                        </Stack>
+                    };
+                }
+                return gallery;
             }
             state.dropdown.render::<SERVER>()
         }
-        "NativeMenu"
-            if matches!(site, Site::Detail)
-                && surface == MountSurface::Native
-                && ctx
-                    .get::<foundation_ui_wire::Platform>()
-                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
-        {
-            let gallery = state.native_menu.render::<SERVER>();
-            let legacy = render_menu::<SERVER>(key, state);
-            return foundation_ui_runtime::html! {
-                <Stack class="kit-combo-section" spacing="0">
-                    {gallery}
-                    <Stack class="kit-combo-commands" axis="horizontal">{legacy}</Stack>
-                </Stack>
-            };
+        "NativeMenu" if matches!(site, Site::Detail) => {
+            let platform = ctx.get::<foundation_ui_wire::Platform>().as_deref().copied();
+            let is_desktop = surface == MountSurface::Native
+                && platform == Some(foundation_ui_wire::Platform::Desktop);
+            let is_mobile = surface == MountSurface::Native
+                && matches!(
+                    platform,
+                    Some(foundation_ui_wire::Platform::Ios | foundation_ui_wire::Platform::Android)
+                );
+            let gallery = state.native_menu.render::<SERVER>(is_desktop, is_mobile);
+            if is_desktop {
+                let legacy = render_menu::<SERVER>(key, state);
+                return foundation_ui_runtime::html! {
+                    <Stack class="kit-combo-section" spacing="0">
+                        {gallery}
+                        <Stack class="kit-combo-commands" axis="horizontal">{legacy}</Stack>
+                    </Stack>
+                };
+            }
+            return gallery;
         }
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
         "Select" => state.select.render::<SERVER>(),
-        "Combobox" | "Command"
-            if matches!(site, Site::Detail)
-                && surface == MountSurface::Native
-                && ctx
-                    .get::<foundation_ui_wire::Platform>()
-                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
-        {
+        "Combobox" | "Command" if matches!(site, Site::Detail) => {
             return if key == "Command" {
                 state.command.render::<SERVER>()
             } else {
@@ -785,21 +793,19 @@ fn render<const SERVER: bool>(
         }
         "Combobox" | "Command" => render_picker::<SERVER>(key, state),
         "Radio" => render_radio::<SERVER>(&state.radio, site),
-        "Settings"
-            if matches!(site, Site::Detail)
-                && surface == MountSurface::Native
+        "Settings" if matches!(site, Site::Detail) => {
+            let is_desktop = surface == MountSurface::Native
                 && ctx
                     .get::<foundation_ui_wire::Platform>()
-                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
-        {
-            let legacy = render_legacy_settings::<SERVER>(
-                state,
-                action,
-                button("reset", "Reset example").render(true),
-            );
-            return state
-                .settings_gallery
-                .render::<SERVER>(document, Some(legacy));
+                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop);
+            let legacy = is_desktop.then(|| {
+                render_legacy_settings::<SERVER>(
+                    state,
+                    action,
+                    button("reset", "Reset example").render(true),
+                )
+            });
+            return state.settings_gallery.render::<SERVER>(document, legacy);
         }
         "Settings" => {
             let reset = button("reset", "Reset example").render(true);
@@ -830,6 +836,19 @@ fn render<const SERVER: bool>(
     }
     let reset = button("reset", "Reset example").render(true);
     foundation_ui_runtime::html! { <Stack>{content}{reset}</Stack> }
+}
+
+fn rename_id(node: &mut Html, from: &str, to: &str) {
+    if let Some((_, value)) = node
+        .attributes
+        .iter_mut()
+        .find(|(name, value)| name.name() == Some("id") && value.as_ref() == from)
+    {
+        *value = to.to_owned().into();
+    }
+    for child in &mut node.children {
+        rename_id(child, from, to);
+    }
 }
 
 fn keyboard_hints() -> Html {

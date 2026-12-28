@@ -141,10 +141,10 @@ Use `shutdown` after a failed scenario.
 Run the stub checks from the platform checkout with only its test feature enabled.
 
 ```sh
-cargo test --locked -p foundation_ui_native --features test-infrastructure --test integration server_stub_tests::
+cargo test --locked -p foundation_ui_native --features test-infrastructure --test integration server::server_stub::
 ```
 
-[Hello acceptance tests](../../tests/acceptance/hello/hello_tests.rs) · [Stub integration tests](../../tests/server_stub_tests.rs)
+[Hello acceptance tests](../../tests/acceptance/hello/hello_tests.rs) · [Stub integration tests](../../tests/integration/server/server_stub.rs)
 
 
 ## Observe a desktop application

@@ -33,11 +33,14 @@ async fn interrupt_details_preserve_work_across_dismissal() {
         "Continuing to edit"
     );
     tap(&core, &mut confirm, "alert-dialog-sync").await;
-    tap(&core, &mut confirm, "alert-dialog-confirm").await;
+    tap(&core, &mut confirm, "alert-dialog-cancel").await;
     assert!(has_node(&confirm, "alert-dialog-modal"));
+    assert_eq!(named(&confirm, "alert-dialog-result")["text"], "Waiting...");
+    tap(&core, &mut confirm, "alert-dialog-confirm").await;
+    assert!(!has_node(&confirm, "alert-dialog-modal"));
     assert_eq!(
         named(&confirm, "alert-dialog-result")["text"],
-        "Cannot close: Process still running"
+        "Sync cancelled"
     );
 
     let (core, mut notices) = open("Notification").await;

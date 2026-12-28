@@ -49,7 +49,7 @@ foundation_browser.workspace = true
 foundation_tasks.workspace = true
 foundation_core.workspace = true
 foundation_netio.workspace = true
-foundation_ui_native.workspace = true
+foundation_ui_native = { workspace = true, features = ["visual-inspect"] }
 foundation_ui_wire = { workspace = true, features = ["reference"] }
 num-traits = "0.2.19"
 
@@ -96,6 +96,11 @@ required-features = ["desktop-headless-acceptance"]
 [[test]]
 name = "controls_spec"
 path = "tests/controls_spec.rs"
+
+[[test]]
+name = "visuals"
+path = "tests/visuals/mod.rs"
+required-features = ["server"]
 
 [lints]
 workspace = true

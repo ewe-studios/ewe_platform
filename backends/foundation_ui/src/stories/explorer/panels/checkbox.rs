@@ -181,91 +181,9 @@ pub(super) fn preview<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> H
 pub(super) fn render<const SERVER: bool>(
     selection: &Selection,
     ctx: &Ctx,
-    surface: MountSurface,
+    _surface: MountSurface,
 ) -> Html {
-    if surface == MountSurface::Native
-        && ctx
-            .get::<Platform>()
-            .is_some_and(|p| *p == Platform::Desktop)
-    {
-        return gallery::render::<SERVER>(selection, ctx);
-    }
-    let row = |id, label| checkbox_row::<SERVER>(selection, surface, id, label);
-    let all = row(ALL, foundation_i18n::text!(ctx, "All files"));
-    let notes = row(NOTES, foundation_i18n::text!(ctx, "Notes"));
-    let photos = row(PHOTOS, foundation_i18n::text!(ctx, "Photos"));
-    let locked = row(LOCKED, foundation_i18n::text!(ctx, "Locked file"));
-    let default_title = foundation_i18n::text!(ctx, "Default");
-    let updates = row(UPDATES, foundation_i18n::text!(ctx, "Product updates"));
-    let remember = row(
-        REMEMBER,
-        foundation_i18n::text!(ctx, "Remember this device"),
-    );
-    let bare_title = foundation_i18n::text!(ctx, "Without label");
-    let bare = row(BARE, foundation_i18n::text!(ctx, "Select item"));
-    let mixed = foundation_i18n::text!(ctx, "Indeterminate");
-    let project = row(PROJECT, foundation_i18n::text!(ctx, "All project files"));
-    let readme = row(README, "README.md".into());
-    let cargo = row(CARGO, "Cargo.toml".into());
-    let main = row(MAIN, "main.rs".into());
-    let disabled = foundation_i18n::text!(ctx, "Disabled");
-    let checked = row(DISABLED_ON, foundation_i18n::text!(ctx, "Checked"));
-    let unchecked = row(DISABLED_OFF, foundation_i18n::text!(ctx, "Unchecked"));
-    let labels = foundation_i18n::text!(ctx, "Labels");
-    let automatic = row(AUTOMATIC, foundation_i18n::text!(ctx, "Automatic updates"));
-    let automatic_help =
-        foundation_i18n::text!(ctx, "Download updates when the application is idle.");
-    let notify = row(
-        NOTIFY,
-        foundation_i18n::text!(ctx, "Notify me when a new device signs in to my account"),
-    );
-    let terms = row(TERMS, foundation_i18n::text!(ctx, "Accept the terms"));
-
-    let selected = FILES
-        .iter()
-        .filter(|id| selection.checked.contains(**id))
-        .count();
-    let count = foundation_i18n::text!(ctx, "Selected {count} of 2", count = selected);
-    let activations = foundation_i18n::text!(
-        ctx,
-        "Checkbox activations: {count}",
-        count = selection.activations
-    );
-    let action = if SERVER {
-        typed_action_reference::<ServerChange, String>()
-    } else {
-        typed_action_reference::<LocalChange, String>()
-    };
-    let terms_help = terms_help::<SERVER>(ctx, surface, action.clone());
-    let (reset, sizes) = size_controls::<SERVER>(selection, ctx, &action);
-    let size_label = foundation_i18n::text!(ctx, "Size");
-    foundation_ui_runtime::html! {
-        <Stack id="checkbox-sample" align="start" spacing="12">
-            <Stack axis="horizontal" align="center" spacing="8"><Text>{size_label}</Text>{sizes}</Stack>
-            {all}{notes}{photos}{locked}
-            <Text id={SELECTED}>{count}</Text>
-            <Text id={ACCEPTED}>{activations}</Text>
-            {reset}
-            <Text class="explorer-calendar-heading">{default_title}</Text>
-            {updates}{remember}
-            <Text class="explorer-calendar-heading">{bare_title}</Text>
-            {bare}
-            <Text class="explorer-calendar-heading">{mixed}</Text>
-            {project}{readme}{cargo}{main}
-            <Text class="explorer-calendar-heading">{disabled}</Text>
-            {checked}{unchecked}
-            <Text class="explorer-calendar-heading">{labels}</Text>
-            <Stack align="start" spacing="2">
-                {automatic}
-                <Text id="checkbox-automatic-help" class="explorer-calendar-explanation">{automatic_help}</Text>
-            </Stack>
-            {notify}
-            <Stack align="start" spacing="2">
-                {terms}
-                {terms_help}
-            </Stack>
-        </Stack>
-    }
+    gallery::render::<SERVER>(selection, ctx)
 }
 
 fn change<const SERVER: bool, T>(
@@ -275,8 +193,7 @@ fn change<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Checkbox")?;
-        let desktop = ctx.surface() == MountSurface::Native && ctx.platform() == Platform::Desktop;
-        let gallery = desktop && matches!(site, Site::Detail);
+        let gallery = matches!(site, Site::Detail);
         if matches!(event.event_name.as_str(), "click" | "tap") {
             if gallery && site.owns(document, gallery::MENU, event) {
                 let s = &mut document.panel_state.checkbox;
@@ -455,38 +372,4 @@ fn terms_help<const SERVER: bool>(ctx: &Ctx, surface: MountSurface, action: Stri
         let help = foundation_i18n::text!(ctx, "Read the terms of service before continuing.");
         foundation_ui_runtime::html! { <Text id="checkbox-terms-help">{help}</Text> }
     }
-}
-
-fn size_controls<const SERVER: bool>(
-    selection: &Selection,
-    ctx: &Ctx,
-    action: &str,
-) -> (Html, Vec<Html>) {
-    let button = |id: &'static str, label: Cow<'static, str>, selected| {
-        let mut button = Button::new(id, label, action.to_owned());
-        if let Some(value) = selected {
-            button = button.with_selected(value);
-        }
-        if SERVER {
-            button.with_action_state().render(true)
-        } else {
-            button.render(true)
-        }
-    };
-    let reset = button(RESET, foundation_i18n::text!(ctx, "Reset example"), None);
-
-    let sizes = SIZES
-        .into_iter()
-        .map(|(id, size)| {
-            let label = match size {
-                CheckboxSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
-                CheckboxSize::Small => foundation_i18n::text!(ctx, "Small"),
-                CheckboxSize::Medium => foundation_i18n::text!(ctx, "Medium"),
-                CheckboxSize::Large => foundation_i18n::text!(ctx, "Large"),
-            };
-            button(id, label, Some(selection.size == size))
-        })
-        .collect::<Vec<_>>();
-
-    (reset, sizes)
 }

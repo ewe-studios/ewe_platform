@@ -311,9 +311,7 @@ runs = ["app,android-device-host,tasks,test-infrastructure"]
 clippy-runs = ["--all-features"]
 desktop-headless-tests = [
   # These frame and action tests use GPUI's in-memory TestApp and do not open a window.
-  { target = "desktop_language", features = ["desktop-headless-tests"] },
-  { target = "desktop_visual_components", features = ["desktop-headless-tests"] },
-  { target = "integration", features = ["desktop-headless-tests"] },
+  { target = "desktop_headless", features = ["desktop-headless-tests"] },
 ]
 desktop-tests = [
   { target = "hello_spec", features = ["hello-desktop-only"] },

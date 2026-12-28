@@ -216,7 +216,7 @@ fn render<const SERVER: bool>(
             return breadcrumb_gallery::<SERVER>(state, ctx, doc.locale().direction() == "rtl");
         }
         "Breadcrumb" => breadcrumb_preview::<SERVER>(state, ctx, doc.locale().direction() == "rtl"),
-        "Collapsible" if detail && surface == MountSurface::Native => {
+        "Collapsible" if detail => {
             return state.disclosures.render::<SERVER>();
         }
         "Collapsible" => collapsible::<SERVER>(state, ctx),
@@ -889,7 +889,9 @@ fn apply_navigation_field<const SERVER: bool, S>(
                 state.sidebar.notifications = checked_input(&event.input_value)?;
             }
             ("accordion-switch" | "accordion-checkbox", "change") => {
-                checked_input(&event.input_value)?;
+                state
+                    .accordion
+                    .set_control(source, checked_input(&event.input_value)?)?;
             }
             ("collapsible-push" | "collapsible-email" | "collapsible-sms", "change") => state
                 .disclosures

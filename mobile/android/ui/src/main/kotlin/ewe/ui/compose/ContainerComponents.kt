@@ -1,10 +1,13 @@
 package ewe.ui.compose
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -16,17 +19,28 @@ import ewe.ui.runtime.EventBridge
 import ewe.ui.runtime.NodeRecord
 import ewe.ui.runtime.NodeStore
 import ewe.ui.runtime.Property
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Each screen or modal owns its overlay entries and their drawing order. */
 private val LocalLayers = compositionLocalOf<MutableList<@Composable () -> Unit>?> { null }
 private val LocalSheetWindow = compositionLocalOf { false }
 private val LocalOverlayAlignment = compositionLocalOf<BoxScope?> { null }
+private val LocalDismissedModals = compositionLocalOf<MutableMap<String, Boolean>?> { null }
+private val LocalHostScope = compositionLocalOf<CoroutineScope?> { null }
 
 /** Draw the supplied screen first. Overlay entries share the same bounds and input system. */
 @Composable
 internal fun LayerHost(modifier: Modifier = Modifier, children: @Composable () -> Unit) {
     val layers = remember { mutableStateListOf<@Composable () -> Unit>() }
-    CompositionLocalProvider(LocalLayers provides layers) {
+    val dismissedModals = LocalDismissedModals.current ?: remember { mutableStateMapOf() }
+    val hostScope = LocalHostScope.current ?: rememberCoroutineScope()
+    CompositionLocalProvider(
+        LocalLayers provides layers,
+        LocalDismissedModals provides dismissedModals,
+        LocalHostScope provides hostScope,
+    ) {
         Box(modifier) {
             children()
             layers.forEach { entry ->
@@ -64,13 +78,81 @@ internal object ModalComponent {
         record: NodeRecord,
         store: NodeStore,
         bridge: EventBridge,
+        appearance: NodeAppearance? = null,
         modifier: Modifier,
         children: @Composable () -> Unit,
     ) {
         val sheet = record.children.singleOrNull()?.let(store::record)
+        val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+        val overlayLocked = "sheet-overlay-locked" in classes
+        val flush = "kit-confirm-flush" in classes
         val cancel = findCancelAction(record, store::record)
-        val dismiss: (() -> Unit)? = cancel?.let { { bridge.send(EventId.TAP, it.id) } }
-        Render(modifier, sheet?.kind == NodeKind.BOTTOM_SHEET, dismiss, children)
+            ?: if (!overlayLocked) findSingleActionFallback(record, store::record) else null
+        val toastText = findSiblingToastText(record, store::record)
+        val modalKey = record.props[PropId.ID]?.label ?: record.id.toString()
+        val dismissedModals = LocalDismissedModals.current
+        val hostScope = LocalHostScope.current
+        if (dismissedModals?.get(modalKey) == true) return
+        val dismiss: (() -> Unit)? = if (overlayLocked) {
+            null
+        } else {
+            {
+                if (cancel != null) {
+                    bridge.send(EventId.TAP, cancel.id, cancel.props[PropId.VALUE]?.label.orEmpty())
+                    hostScope?.launch {
+                        delay(350)
+                        val stillPresent = store.nodes.any {
+                            it.kind == NodeKind.MODAL &&
+                                (it.props[PropId.ID]?.label ?: it.id.toString()) == modalKey
+                        }
+                        if (stillPresent) {
+                            dismissedModals?.set(modalKey, true)
+                        }
+                    }
+                } else {
+                    dismissedModals?.set(modalKey, true)
+                }
+            }
+        }
+        val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+        val hasCustomStyle = "kit-dialog-custom-style" in classes ||
+            (appearance?.background != null && appearance.background.alpha > 0f && !appearance.background.isNeutral())
+        val customPadding = appearance?.paddingInsets?.takeIf { it.isNonZero }?.toPaddingValues()
+        val maxDialogWidth = if (hasCustomStyle) {
+            EweTheme.length(appearance?.width.orEmpty())?.coerceAtMost(400f)?.dp ?: 400.dp
+        } else {
+            420.dp
+        }
+        Render(
+            modifier = modifier,
+            bottomSheet = sheet?.kind == NodeKind.BOTTOM_SHEET,
+            dismiss = dismiss,
+            overlayLocked = overlayLocked,
+            surfaceColor = when {
+                hasCustomStyle -> appearance?.background?.takeIf { it.alpha > 0f }
+                isMaterial -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> appearance?.background?.takeIf { it.alpha > 0f }
+            },
+            contentColor = if (hasCustomStyle) appearance?.foreground else null,
+            borderColor = if (hasCustomStyle || !isMaterial) appearance?.border else null,
+            dialogShape = when {
+                hasCustomStyle && (appearance?.radius != null || appearance?.radiusTop != null) -> appearance.shape
+                isMaterial -> RoundedCornerShape(28.dp)
+                else -> RoundedCornerShape(8.dp)
+            },
+            tonalElevation = if (isMaterial && !hasCustomStyle) 6.dp else 0.dp,
+            shadowElevation = if (isMaterial || hasCustomStyle) 12.dp else 0.dp,
+            showBorder = if (hasCustomStyle) appearance?.border != null else !isMaterial,
+            contentPadding = when {
+                flush -> PaddingValues(0.dp)
+                hasCustomStyle && customPadding != null -> customPadding
+                isMaterial -> PaddingValues(24.dp)
+                else -> PaddingValues(20.dp)
+            },
+            maxDialogWidth = maxDialogWidth,
+            toastText = toastText,
+            children = children,
+        )
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -79,15 +161,26 @@ internal object ModalComponent {
         modifier: Modifier,
         bottomSheet: Boolean,
         dismiss: (() -> Unit)?,
+        overlayLocked: Boolean = false,
+        surfaceColor: Color? = null,
+        contentColor: Color? = null,
+        borderColor: Color? = null,
+        dialogShape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(28.dp),
+        tonalElevation: androidx.compose.ui.unit.Dp = 6.dp,
+        shadowElevation: androidx.compose.ui.unit.Dp = 12.dp,
+        showBorder: Boolean = false,
+        contentPadding: PaddingValues = PaddingValues(24.dp),
+        maxDialogWidth: androidx.compose.ui.unit.Dp = 420.dp,
+        toastText: String? = null,
         children: @Composable () -> Unit,
     ) {
         if (bottomSheet) {
             ModalBottomSheet(
                 onDismissRequest = { dismiss?.invoke() },
-                sheetGesturesEnabled = dismiss != null,
+                sheetGesturesEnabled = dismiss != null && !overlayLocked,
                 properties = ModalBottomSheetProperties(
                     shouldDismissOnBackPress = dismiss != null,
-                    shouldDismissOnClickOutside = dismiss != null,
+                    shouldDismissOnClickOutside = dismiss != null && !overlayLocked,
                 ),
             ) {
                 CompositionLocalProvider(LocalSheetWindow provides true) {
@@ -98,12 +191,58 @@ internal object ModalComponent {
             Dialog(
                 onDismissRequest = { dismiss?.invoke() },
                 properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
                     dismissOnBackPress = dismiss != null,
-                    dismissOnClickOutside = dismiss != null,
+                    dismissOnClickOutside = dismiss != null && !overlayLocked,
                 ),
             ) {
-                Surface(modifier, shape = MaterialTheme.shapes.large) {
-                    LayerHost { Column { children() } }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = maxDialogWidth),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        modifier = modifier.fillMaxWidth(),
+                        shape = dialogShape,
+                        color = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = contentColor ?: contentColorFor(surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh),
+                        tonalElevation = tonalElevation,
+                        shadowElevation = shadowElevation,
+                        border = if (showBorder) {
+                            BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant)
+                        } else {
+                            null
+                        },
+                    ) {
+                        LayerHost {
+                            val resolvedContentColor = contentColor ?: LocalContentColor.current
+                            CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(contentPadding),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) { children() }
+                            }
+                        }
+                    }
+                    if (!toastText.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.inverseSurface,
+                            shadowElevation = 6.dp,
+                        ) {
+                            Text(
+                                text = toastText,
+                                color = MaterialTheme.colorScheme.inverseOnSurface,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -188,16 +327,70 @@ internal fun InlineSheetLayout(
     }
 }
 
-/** Find the cancel action inside this modal without entering another modal. */
-private fun findCancelAction(root: NodeRecord, lookup: (UInt) -> NodeRecord?): NodeRecord? {
-    for (id in root.children) {
-        val child = lookup(id) ?: continue
-        if (child.kind == NodeKind.MODAL) continue
-        if (child.kind == NodeKind.CANCEL_BUTTON &&
-            !child.disabled && EventId.TAP in child.actions) {
-            return child
+/** Find the cancel or close action inside this modal without entering another modal. */
+internal fun findCancelAction(root: NodeRecord, lookup: (UInt) -> NodeRecord?): NodeRecord? {
+    var fallback: NodeRecord? = null
+    fun search(node: NodeRecord): NodeRecord? {
+        for (id in node.children) {
+            val child = lookup(id) ?: continue
+            if (child.kind == NodeKind.MODAL) continue
+            if (!child.disabled && EventId.TAP in child.actions) {
+                if (child.kind == NodeKind.CANCEL_BUTTON) return child
+                if (fallback == null && child.kind == NodeKind.BUTTON) {
+                    val name = child.props[PropId.ID]?.label.orEmpty()
+                    if (name.contains("close", ignoreCase = true) ||
+                        name.contains("cancel", ignoreCase = true) ||
+                        name.contains("dismiss", ignoreCase = true)
+                    ) {
+                        fallback = child
+                    }
+                }
+            }
+            search(child)?.let { return it }
         }
-        findCancelAction(child, lookup)?.let { return it }
+        return null
+    }
+    return search(root) ?: fallback
+}
+
+/** Return the single tap button inside a modal when no explicit cancel button exists. */
+private fun findSingleActionFallback(root: NodeRecord, lookup: (UInt) -> NodeRecord?): NodeRecord? {
+    val buttons = mutableListOf<NodeRecord>()
+    fun collect(node: NodeRecord) {
+        for (id in node.children) {
+            val child = lookup(id) ?: continue
+            if (child.kind == NodeKind.MODAL) continue
+            if (!child.disabled && EventId.TAP in child.actions &&
+                (child.kind == NodeKind.BUTTON || child.kind == NodeKind.SUBMIT_BUTTON ||
+                    child.kind == NodeKind.DESTRUCTIVE_BUTTON)
+            ) {
+                buttons += child
+                if (buttons.size > 1) return
+            }
+            collect(child)
+            if (buttons.size > 1) return
+        }
+    }
+    collect(root)
+    return buttons.singleOrNull()
+}
+
+/** Read visible toast text from a sibling notification node so it stays visible above the modal scrim. */
+private fun findSiblingToastText(modal: NodeRecord, lookup: (UInt) -> NodeRecord?): String? {
+    val parent = modal.parent?.let(lookup) ?: return null
+    for (siblingId in parent.children) {
+        if (siblingId == modal.id) continue
+        val sibling = lookup(siblingId) ?: continue
+        val classes = sibling.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+        val idName = sibling.props[PropId.ID]?.label.orEmpty()
+        if ("kit-confirm-toast" !in classes && !idName.contains("notification", ignoreCase = true)) continue
+        val texts = mutableListOf<String>()
+        fun gather(node: NodeRecord) {
+            node.text?.takeIf { it.isNotBlank() }?.let { texts += it }
+            for (childId in node.children) lookup(childId)?.let(::gather)
+        }
+        gather(sibling)
+        if (texts.isNotEmpty()) return texts.joinToString(" ")
     }
     return null
 }

@@ -1,9 +1,14 @@
 package ewe.ui.compose
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.geometry.Offset
 import ewe.ui.*
 import ewe.ui.flatbuffers.FlatBufferBuilder
 import ewe.ui.runtime.ActionCore
@@ -157,6 +162,179 @@ class ControlsAndBordersTest {
 
         compose.onNodeWithText("First list item").assertIsDisplayed()
         compose.onNodeWithText("Second list item").assertIsDisplayed()
+    }
+
+    @Test
+    fun colorPickerPopupUpdatesControlsAndDismissesOnBackdropAndClose() {
+        val events = mutableListOf<Pair<String, EventInput>>()
+        val core = object : ActionCore {
+            override fun hello(): ByteArray = byteArrayOf()
+            override fun applyCapsFrame(frame: ByteArray) = Unit
+            override suspend fun trigger(reference: String, event: EventInput): ByteArray? {
+                events += reference to event
+                return null
+            }
+        }
+        val b = FlatBufferBuilder()
+        val rows = mutableListOf<Int>()
+        fun emit(type: UByte, payload: Int) {
+            val op = Operation.createOperation(b, type, payload, 0u, 0, 0u, 0, 0)
+            rows += Message.createMessage(b, op, 0, 0)
+        }
+        fun add(parent: UInt, id: UInt, kind: UShort) {
+            emit(UiOperation.CreateNode, CreateNode.createCreateNode(b, id, kind))
+            emit(UiOperation.AppendChild, AppendChild.createAppendChild(b, parent, id))
+        }
+        add(1u, 10u, NodeKind.STACK)
+        add(10u, 11u, NodeKind.BUTTON)
+        add(1u, 20u, NodeKind.STACK)
+        add(20u, 21u, NodeKind.BUTTON)
+        add(20u, 22u, NodeKind.SLIDER)
+        val body = FrameMessage.createFrameMessage(b, 0uL, FrameMessage.createMessagesVector(b, rows.toIntArray()))
+        Frame.finishFrameBuffer(b, Frame.createFrame(b, 1u, 0u, 0uL, FrameKind.FrameMessage, body))
+
+        val store = NodeStore({ _, _ -> Cancel {} })
+        assertTrue(store.receive(b.sizedByteArray()))
+        store.record(10u)!!.apply {
+            props[PropId.ID] = Property.Text("color-picker-accent")
+            props[PropId.UTILITY_CLASSES] = Property.Text("button-with-content")
+        }
+        store.record(11u)!!.apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("button-with-content-trigger")
+            props[PropId.VALUE] = Property.Text("accent")
+            actions[EventId.TAP] = "local:toggle_picker"
+        }
+        store.record(20u)!!.apply {
+            props[PropId.ID] = Property.Text("color-picker-popup")
+            props[PropId.UTILITY_CLASSES] = Property.Text("picker-popover popup-anchor-color-picker-accent dismiss-on-trigger")
+        }
+        store.record(21u)!!.apply {
+            props[PropId.ID] = Property.Text("color-picker-swatch-ef4444")
+            props[PropId.UTILITY_CLASSES] = Property.Text("picker-tile color-fill-ef4444ff")
+            props[PropId.VALUE] = Property.Text("color-picker-swatch-ef4444")
+            actions[EventId.TAP] = "local:pick_swatch"
+        }
+        store.record(22u)!!.apply {
+            props[PropId.ID] = Property.Text("color-picker-hue")
+            props[PropId.UTILITY_CLASSES] = Property.Text("picker-channel-slider picker-slider-hue")
+            props[PropId.RANGE_MIN] = Property.Text("0")
+            props[PropId.RANGE_MAX] = Property.Text("360")
+            props[PropId.RANGE_STEP] = Property.Text("1")
+            props[PropId.VALUE] = Property.Text("120")
+            actions[EventId.CHANGE] = "local:change_hue"
+        }
+
+        val bridge = EventBridge(store, core, CoroutineScope(Dispatchers.Main.immediate + SupervisorJob()))
+        compose.setContent {
+            EweScreen(store = store, bridge = bridge)
+        }
+
+        // 1. Tap swatch and verify TAP event dispatches.
+        compose.onNodeWithTag("color-picker-swatch-ef4444").performClick()
+        compose.waitUntil(3_000) { events.any { it.first == "local:pick_swatch" } }
+
+        // 2. Tap/drag Hue slider and verify CHANGE event dispatches.
+        compose.onNodeWithTag("color-picker-hue").performTouchInput {
+            click(Offset(width * 0.85f, height / 2f))
+        }
+        compose.waitUntil(3_000) { events.any { it.first == "local:change_hue" } }
+
+        // 3. Tap top-right close button and verify dismiss TAP on anchor trigger.
+        compose.onNodeWithTag("ewe-popover-close").performClick()
+        compose.waitUntil(3_000) {
+            events.count { it.first == "local:toggle_picker" && it.second.value == "accent" } == 1
+        }
+
+        // 4. Tap outside on backdrop scrim (top-left corner) and verify dismiss TAP on anchor trigger.
+        compose.onNodeWithTag("ewe-popover-backdrop").performTouchInput {
+            click(Offset(10f, 10f))
+        }
+        compose.waitUntil(3_000) {
+            events.count { it.first == "local:toggle_picker" && it.second.value == "accent" } == 2
+        }
+    }
+
+    @Test
+    fun floatingNotificationHoistsIntoOverlayAndDispatchesSystemNotification() {
+        val events = mutableListOf<Pair<String, EventInput>>()
+        val posted = mutableListOf<Triple<String, String, String>>()
+        ewe.ui.android.AndroidDeviceNotifier.resetForTest()
+        ewe.ui.android.AndroidDeviceNotifier.testSink = { key, title, body ->
+            posted += Triple(key, title, body)
+        }
+        try {
+            val core = object : ActionCore {
+                override fun hello(): ByteArray = byteArrayOf()
+                override fun applyCapsFrame(frame: ByteArray) = Unit
+                override suspend fun trigger(reference: String, event: EventInput): ByteArray? {
+                    events += reference to event
+                    return null
+                }
+            }
+            val b = FlatBufferBuilder()
+            val rows = mutableListOf<Int>()
+            fun emit(type: UByte, payload: Int) {
+                val op = Operation.createOperation(b, type, payload, 0u, 0, 0u, 0, 0)
+                rows += Message.createMessage(b, op, 0, 0)
+            }
+            fun add(parent: UInt, id: UInt, kind: UShort) {
+                emit(UiOperation.CreateNode, CreateNode.createCreateNode(b, id, kind))
+                emit(UiOperation.AppendChild, AppendChild.createAppendChild(b, parent, id))
+            }
+            add(1u, 30u, NodeKind.STACK)
+            add(30u, 31u, NodeKind.STACK)
+            add(31u, 32u, NodeKind.TEXT)
+            emit(UiOperation.SetText, SetText.createSetText(b, 32u, b.createString("Saved draft")))
+            add(31u, 33u, NodeKind.BUTTON)
+            emit(UiOperation.SetText, SetText.createSetText(b, 33u, b.createString("×")))
+            add(1u, 40u, NodeKind.STACK)
+            add(40u, 41u, NodeKind.TEXT)
+            emit(UiOperation.SetText, SetText.createSetText(b, 41u, b.createString("Sync Complete")))
+            add(40u, 42u, NodeKind.TEXT)
+            emit(UiOperation.SetText, SetText.createSetText(b, 42u, b.createString("All changes backed up.")))
+            val body = FrameMessage.createFrameMessage(b, 0uL, FrameMessage.createMessagesVector(b, rows.toIntArray()))
+            Frame.finishFrameBuffer(b, Frame.createFrame(b, 1u, 0u, 0uL, FrameKind.FrameMessage, body))
+
+            val store = NodeStore({ _, _ -> Cancel {} })
+            assertTrue(store.receive(b.sizedByteArray()))
+            store.record(30u)!!.props[PropId.UTILITY_CLASSES] = Property.Text("notification-stack toast-top-right")
+            store.record(31u)!!.props[PropId.UTILITY_CLASSES] = Property.Text("notification-card")
+            store.record(33u)!!.apply {
+                props[PropId.ID] = Property.Text("notif-close-1")
+                props[PropId.UTILITY_CLASSES] = Property.Text("notification-close hover-only")
+                props[PropId.VALUE] = Property.Text("dismiss-1")
+                actions[EventId.TAP] = "local:dismiss_notif"
+            }
+            store.record(40u)!!.apply {
+                props[PropId.ID] = Property.Text("notif-system-delivery-1")
+                props[PropId.UTILITY_CLASSES] = Property.Text("system-notification-request")
+                props[PropId.HIDDEN] = Property.Flag(true)
+            }
+            store.record(41u)!!.apply {
+                props[PropId.UTILITY_CLASSES] = Property.Text("system-notification-title")
+                props[PropId.HIDDEN] = Property.Flag(true)
+            }
+            store.record(42u)!!.apply {
+                props[PropId.UTILITY_CLASSES] = Property.Text("system-notification-body")
+                props[PropId.HIDDEN] = Property.Flag(true)
+            }
+
+            val bridge = EventBridge(store, core, CoroutineScope(Dispatchers.Main.immediate + SupervisorJob()))
+            compose.setContent {
+                EweScreen(store = store, bridge = bridge)
+            }
+
+            compose.onNodeWithTag("ewe-notification-overlay").assertIsDisplayed()
+            compose.onNodeWithText("Saved draft").assertIsDisplayed()
+            compose.onNodeWithTag("notif-close-1").performClick()
+            compose.waitUntil(3_000) { events.any { it.first == "local:dismiss_notif" } }
+            compose.waitUntil(3_000) {
+                posted.contains(Triple("notif-system-delivery-1", "Sync Complete", "All changes backed up."))
+            }
+        } finally {
+            ewe.ui.android.AndroidDeviceNotifier.testSink = null
+            ewe.ui.android.AndroidDeviceNotifier.resetForTest()
+        }
     }
 
     private fun scrollWithInsetListFrame(): ByteArray {

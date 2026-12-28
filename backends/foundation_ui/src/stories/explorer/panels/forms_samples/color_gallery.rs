@@ -81,7 +81,9 @@ impl Gallery {
     }
 
     pub(super) fn interact(&mut self, field: &str, value: &str, event: &str) -> Option<bool> {
-        if matches!(field, "color-picker-first" | "color-picker-second") && event == "tap" {
+        if matches!(field, "color-picker-first" | "color-picker-second")
+            && matches!(event, "tap" | "click")
+        {
             self.command(field.strip_prefix("color-picker-")?)?;
             return Some(true);
         }
@@ -90,14 +92,17 @@ impl Gallery {
         };
         let current = &mut self.fields[i];
         match field {
-            "swatch" if self.tab == ColorPickerTab::Palette && matches!(event, "preview" | "tap") => {
+            "swatch"
+                if self.tab == ColorPickerTab::Palette
+                    && matches!(event, "preview" | "tap" | "click") =>
+            {
                 let color = swatch(value)?;
                 if event == "preview" && current.displayed() == Some(color) {
                     return Some(false);
                 }
                 self.editing = false;
                 current.preview(color);
-                if event == "tap" {
+                if matches!(event, "tap" | "click") {
                     current.confirm();
                     self.close();
                 }

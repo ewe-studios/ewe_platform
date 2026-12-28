@@ -8,7 +8,7 @@ pub const MANAGED_CONNECTION_VERSION: u32 = 10;
 pub const PORTABLE_TARGET_VERSION: u32 = 11;
 
 /// The latest vocabulary implemented by the native mobile renderers.
-pub const MOBILE_VOCABULARY_VERSION: u32 = 17;
+pub const MOBILE_VOCABULARY_VERSION: u32 = 18;
 
 /// The latest supported vocabulary.
 pub const VOCABULARY_VERSION: u32 = 18;

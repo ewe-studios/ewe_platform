@@ -126,7 +126,7 @@ const EXAMPLES: &[Example] = &[
         title: Some("Sync in progress"),
         message: "Your changes are still syncing. The dialog remains open until syncing finishes.",
         cancel: Some(choice("Wait", Some("Waiting..."))),
-        confirm: choice("Close", Some("Cannot close: Process still running")),
+        confirm: choice("Close", Some("Sync cancelled")),
     },
 ];
 
@@ -141,16 +141,18 @@ impl Examples {
         if let Some((example, dialog)) = &mut self.active {
             let (reason, action) = match command {
                 "confirm" => (CloseReason::Confirm, &example.confirm),
-                "cancel" | "cross" if command == "cancel" || example.key == "sync" => {
+                "cancel" => {
                     let Some(action) = &example.cancel else {
                         return false;
                     };
                     (CloseReason::Cancel, action)
                 }
+                "cross" if example.key == "sync" => (CloseReason::Cancel, &example.confirm),
                 _ => return false,
             };
             self.result = action.result;
-            if dialog.close(reason, |_| example.key != "sync") {
+            let allow_close = !(example.key == "sync" && command == "cancel");
+            if dialog.close(reason, |_| allow_close) {
                 self.active = None;
             }
             return true;
@@ -219,6 +221,7 @@ impl Examples {
                 "sync" => configured
                     .with_close_button(
                         button::<SERVER>("cross", "Close")
+                            .as_cancel()
                             .with_utility_classes("kit-confirm-cross"),
                         Some(glyph(
                             "alert-dialog-cross-icon",
@@ -349,10 +352,13 @@ impl Example {
                 "kit-confirm-outline"
             };
             let classes = format!("kit-confirm-button {secondary} {size}");
-            button::<SERVER>("cancel", choice.label)
-                .as_cancel()
-                .with_utility_classes(classes)
-                .render(true)
+            let control = button::<SERVER>("cancel", choice.label);
+            let control = if self.key == "sync" {
+                control
+            } else {
+                control.as_cancel()
+            };
+            control.with_utility_classes(classes).render(true)
         });
         (confirm, secondary)
     }
