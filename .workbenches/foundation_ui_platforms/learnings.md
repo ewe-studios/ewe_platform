@@ -1,5 +1,11 @@
 # Findings
 
+## Linux X11 Desktop CI Pass and Remaining Catalog and Chart Fixes on 28 December 2026 (06:08 +01:00)
+
+- **Phone-width header overflow in `.gallery-tools`**: At `390px` viewport width, `.gallery-tools` overflows the Web shell header unless `web/shell.css` constrains and wraps toolbar items cleanly.
+- **Linux X11 desktop and mobile Continuous Integration (`CI`) baseline**: `Desktop tests (Linux x11)` (`132/132` `controls_spec`, `15/15` `foundation_ui_native`, `desktop_acceptance`), `ewe_mobile_ios`, and `Native UI packages / android-examples` all pass on Pull Request (`PR`) `#3041`.
+- **Chart caption floor in headless desktop tests**: Aligning the caption floor check at `chart/dsl/captions.rs:233` closes the final failure in `Desktop headless tests`.
+
 ## Linux Desktop CI Fixes, Theme Path Resolution, and Chart Parity on 28 December 2026 (04:27 +01:00)
 
 - **Resolve shared theme paths via `CARGO_MANIFEST_DIR` ancestors**: Hard-coded relative paths in `component_explorer/application/build.rs` fail when builds run outside the expected working directory. Walking `CARGO_MANIFEST_DIR` ancestors keeps `native-theme.json` discovery reliable.

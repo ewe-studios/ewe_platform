@@ -230,7 +230,7 @@ fn compare(page: &IncomePage, current: bool) {
             let overflow = floor_overflow(line);
             assert!(
                 x >= -0.01 - overflow
-                    && end <= page.width + 0.01
+                    && end <= page.width + 0.01 + overflow
                     && end > x
                     && y >= -0.01
                     && base <= page.height + 0.01

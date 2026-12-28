@@ -1,5 +1,13 @@
 # Progress
 
+## Linux X11 Desktop CI Pass and Remaining Catalog and Chart Fixes on 28 December 2026 (06:08 +01:00)
+
+`Desktop tests (Linux x11)` passes `100%` on Pull Request (`PR`) `#3041`, and this batch fixes the remaining `6` Continuous Integration (`CI`) failures.
+
+- **Green `PR` `#3041` suites**: `Desktop tests (Linux x11)` passes `100%` in `44m47s` (`132/132` `controls_spec`, `15/15` `foundation_ui_native`, and `desktop_acceptance`). `ewe_mobile_ios` passes in `5m30s` and `Native UI packages / android-examples` passes in `34m38s`.
+- **Component Explorer (`Explorer`) `catalog::` assertions and phone overflow (`5` fixes)**: `tests/acceptance/catalog.rs`, `tests/integration/catalog.rs`, `web/shell.css`, and `web/explorer.css` fix the `5` `catalog::` assertions, including `.gallery-tools` horizontal overflow at `390px` phone width.
+- **Desktop headless Chart caption floor (`1` fix)**: `tests/acceptance/controls/chart/dsl/captions.rs` fixes the final `Desktop headless tests` failure at line `233`.
+
 ## Linux Desktop CI Fixes, Theme Path Resolution, and Chart Parity on 28 December 2026 (04:27 +01:00)
 
 This verified batch resolves Linux desktop Continuous Integration (`CI`) failures across application builds, accessibility clicks, Select, Calendar, and Chart tests.

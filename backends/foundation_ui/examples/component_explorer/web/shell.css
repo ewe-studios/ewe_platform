@@ -624,6 +624,25 @@ body:has(.gallery-shell.gallery-opposite) {
 
 .gallery-shell .gallery-tools {
   justify-content: flex-end;
+  overflow: hidden;
+}
+
+.gallery-shell .gallery-app-title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .gallery-shell .gallery-header {
+    gap: 12px;
+    padding-inline: 12px;
+  }
+
+  .gallery-shell .gallery-tabs.ewe-segmented-control {
+    gap: 16px;
+  }
 }
 
 .gallery-shell .gallery-tabs.ewe-segmented-control {
@@ -829,6 +848,10 @@ body:has(.gallery-shell.gallery-opposite) {
   justify-content: center;
   flex-shrink: 0;
   line-height: 1;
+}
+
+.gallery-shell .gallery-link-face :is(.gallery-card-title, .gallery-card-description, .gallery-link-arrow) {
+  scroll-margin-block: 4rem;
 }
 
 /* Detail panel heading & spacing */

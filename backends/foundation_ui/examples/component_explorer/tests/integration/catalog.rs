@@ -165,7 +165,7 @@ pub(super) fn active_component_cards(store: &RefStore) -> Vec<String> {
         .filter_map(|node| {
             node["props"]["ID"]
                 .as_str()?
-                .strip_prefix("gallery-card-")
+                .strip_prefix("gallery-title-")
                 .map(str::to_owned)
         })
         .collect()
