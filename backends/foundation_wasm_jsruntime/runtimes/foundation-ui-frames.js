@@ -548,6 +548,7 @@ export class FrameApplicator {
     this.drawingTargets = [];
     this.drawingJobs = new Map();
     this.pendingFocus = [];
+    this.rangeSliders = new Set();
   }
   bindDrawing(canvas, nodeId) {
     const graphics = this.deps.graphics;
@@ -710,6 +711,27 @@ export class FrameApplicator {
         }
       }
       for (const [canvas, nodeId] of this.drawingTargets.splice(0)) this.bindDrawing(canvas, nodeId);
+      for (const group of this.rangeSliders) {
+        if (!group.isConnected) continue;
+        const inputs = Array.from(group.children).filter(child => child.tagName === "INPUT" && child.type === "range");
+        if (inputs.length !== 2) continue;
+        const [lower, upper] = inputs;
+        const groupMin = Number(group.getAttribute("min") ?? 0);
+        const groupMax = Number(group.getAttribute("max") ?? 100);
+        const span = Math.max(1, groupMax - groupMin);
+        const lowVal = Number(lower.value);
+        const highVal = Number(upper.value);
+        const lowPct = Math.max(0, Math.min(100, ((lowVal - groupMin) / span) * 100));
+        const highPct = Math.max(0, Math.min(100, ((highVal - groupMin) / span) * 100));
+        group.style.setProperty("--ewe-range-low", lowPct + "%");
+        group.style.setProperty("--ewe-range-high", highPct + "%");
+        const lowMax = Number(lower.getAttribute("max") ?? groupMax);
+        const upMin = Number(upper.getAttribute("min") ?? groupMin);
+        lower.style.left = "0%";
+        lower.style.width = Math.max(0, Math.min(100, ((lowMax - groupMin) / span) * 100)) + "%";
+        upper.style.left = Math.max(0, Math.min(100, ((upMin - groupMin) / span) * 100)) + "%";
+        upper.style.width = Math.max(0, Math.min(100, ((groupMax - upMin) / span) * 100)) + "%";
+      }
       for (const target of this.pendingFocus.splice(0)) {
         if (!target.isConnected || target.closest("[hidden], [inert]")) continue;
         const focusable = target.matches("input, textarea, select, button, [tabindex]")
@@ -780,6 +802,7 @@ export class FrameApplicator {
     return true;
   }
   discard(node) {
+    this.rangeSliders.delete(node);
     labeledInputWrappers.delete(node);
     portableDrawings.get(node)?.disconnect();
     portableDrawings.delete(node);
@@ -1059,6 +1082,7 @@ export class FrameApplicator {
         this.sharedKinds.set(el, wire.NodeKind[m.kind]);
         el.className = kind?.cls ?? "ewe-unknown";
         if (m.kind === wire.NodeKind.DRAWING_SURFACE) this.drawingTargets.push([el, m.nodeId]);
+        if (m.kind === wire.NodeKind.RANGE_SLIDER) this.rangeSliders.add(el);
         for (const [attr, value] of kind?.attrs ?? []) el.setAttribute(attr, value);
         el.setAttribute("primal-id", String(m.nodeId));
         if (m.kind === wire.NodeKind.OVERLAY && el.showPopover) {

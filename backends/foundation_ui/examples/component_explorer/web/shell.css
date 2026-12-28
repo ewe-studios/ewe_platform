@@ -1898,3 +1898,268 @@ dialog.ewe-modal.sheet-no-overlay::backdrop {
   height: 20px;
   min-height: 20px;
 }
+
+/* =========================================================================
+ * Batch 1 Web visual parity rules (Switch, Slider, RangeSlider, Button)
+ * ========================================================================= */
+
+/* Switch pill-track toggle with sizes and semantic colors */
+.gallery-shell input.ewe-toggle:where(:not(#gallery-switch-enabled)) {
+  --sw-w: 40px;
+  --sw-h: 22px;
+  --sw-thumb: 18px;
+  --sw-pad: 2px;
+  --sw-off: #d4d4d4;
+  --sw-on: #171717;
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  inline-size: var(--sw-w);
+  block-size: var(--sw-h);
+  min-inline-size: var(--sw-w);
+  min-block-size: var(--sw-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sw-off);
+  flex-shrink: 0;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color 150ms ease;
+}
+
+.gallery-shell input.ewe-toggle:where(:not(#gallery-switch-enabled))::after {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--sw-pad);
+  inset-inline-start: var(--sw-pad);
+  inline-size: var(--sw-thumb);
+  block-size: var(--sw-thumb);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 150ms ease;
+}
+
+.gallery-shell input.ewe-toggle:where(:not(#gallery-switch-enabled)):checked {
+  background: var(--sw-on);
+}
+
+.gallery-shell input.ewe-toggle:where(:not(#gallery-switch-enabled)):checked::after {
+  transform: translateX(calc(var(--sw-w) - var(--sw-thumb) - var(--sw-pad) * 2));
+}
+
+.gallery-shell input.ewe-toggle:where(:not(#gallery-switch-enabled)):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gallery-shell input.ewe-toggle.switch-xsmall {
+  --sw-w: 28px;
+  --sw-h: 16px;
+  --sw-thumb: 12px;
+  --sw-pad: 2px;
+}
+
+.gallery-shell input.ewe-toggle.switch-small {
+  --sw-w: 34px;
+  --sw-h: 18px;
+  --sw-thumb: 14px;
+  --sw-pad: 2px;
+}
+
+.gallery-shell input.ewe-toggle.switch-medium {
+  --sw-w: 40px;
+  --sw-h: 22px;
+  --sw-thumb: 18px;
+  --sw-pad: 2px;
+}
+
+.gallery-shell input.ewe-toggle.switch-large {
+  --sw-w: 48px;
+  --sw-h: 26px;
+  --sw-thumb: 22px;
+  --sw-pad: 2px;
+}
+
+.gallery-shell input.ewe-toggle.switch-success {
+  --sw-on: #16a34a;
+}
+
+.gallery-shell input.ewe-toggle.switch-destructive {
+  --sw-on: #dc2626;
+}
+
+.gallery-shell input.ewe-toggle.switch-neutral {
+  --sw-on: #737373;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) input.ewe-toggle:where(:not(#gallery-switch-enabled)) {
+    --sw-off: #404040;
+    --sw-on: #5c79c9;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) input.ewe-toggle.switch-success {
+    --sw-on: #22c55e;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) input.ewe-toggle.switch-destructive {
+    --sw-on: #ef4444;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite input.ewe-toggle:where(:not(#gallery-switch-enabled)) {
+    --sw-off: #404040;
+    --sw-on: #5c79c9;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite input.ewe-toggle.switch-success {
+    --sw-on: #22c55e;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite input.ewe-toggle.switch-destructive {
+    --sw-on: #ef4444;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) input.ewe-toggle:where(:not(#gallery-switch-enabled)),
+:root[data-theme="light"] .gallery-shell.gallery-opposite input.ewe-toggle:where(:not(#gallery-switch-enabled)) {
+  --sw-off: #404040;
+  --sw-on: #5c79c9;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) input.ewe-toggle.switch-success,
+:root[data-theme="light"] .gallery-shell.gallery-opposite input.ewe-toggle.switch-success {
+  --sw-on: #22c55e;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) input.ewe-toggle.switch-destructive,
+:root[data-theme="light"] .gallery-shell.gallery-opposite input.ewe-toggle.switch-destructive {
+  --sw-on: #ef4444;
+}
+
+/* Vertical sliders and dual-thumb RangeSlider */
+.gallery-shell input.ewe-slider.slider-vertical {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 24px;
+  height: 160px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--gallery-tab-active);
+}
+
+.gallery-shell .ewe-range-slider {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: 24px;
+  --ewe-range-low: 0%;
+  --ewe-range-high: 100%;
+}
+
+.gallery-shell .ewe-range-slider::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 0;
+  block-size: 6px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--gallery-border);
+}
+
+.gallery-shell .ewe-range-slider::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  left: var(--ewe-range-low);
+  width: calc(var(--ewe-range-high) - var(--ewe-range-low));
+  block-size: 6px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--gallery-tab-active);
+  pointer-events: none;
+}
+
+.gallery-shell .ewe-range-slider > input.ewe-slider {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0;
+  block-size: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+
+.gallery-shell .ewe-range-slider > input.ewe-slider::-webkit-slider-runnable-track {
+  background: transparent;
+  block-size: 6px;
+}
+
+.gallery-shell .ewe-range-slider > input.ewe-slider::-moz-range-track {
+  background: transparent;
+  block-size: 6px;
+}
+
+.gallery-shell .ewe-range-slider > input.ewe-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  pointer-events: auto;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: -5px;
+  border-radius: 50%;
+  background: var(--gallery-surface);
+  border: 2px solid var(--gallery-tab-active);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.22);
+  cursor: pointer;
+}
+
+.gallery-shell .ewe-range-slider > input.ewe-slider::-moz-range-thumb {
+  pointer-events: auto;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--gallery-surface);
+  border: 2px solid var(--gallery-tab-active);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.22);
+  cursor: pointer;
+}
+
+/* Button compact override and Variants row alignment */
+.gallery-shell .button-demo-medium.button-compact,
+.gallery-shell .button-compact,
+.gallery-shell .button-with-content:has(> .button-compact.button-with-content-trigger) {
+  padding-inline: 6px;
+  padding-block: 2px;
+  height: 24px;
+  min-height: 24px;
+}
+
+.gallery-shell .button-demo-small.button-compact-small,
+.gallery-shell .button-compact-small,
+.gallery-shell .button-with-content:has(> .button-compact-small.button-with-content-trigger) {
+  padding-inline: 4px;
+  padding-block: 1px;
+  height: 20px;
+  min-height: 20px;
+}
+
+.gallery-shell .button-demo-row > button,
+.gallery-shell .button-demo-row > .button-with-content {
+  align-self: center;
+  vertical-align: middle;
+}
+
+.gallery-shell button.button-demo-link,
+.gallery-shell button.button-demo-text,
+.gallery-shell button.button-demo-ghost {
+  border-color: transparent;
+  align-items: center;
+  vertical-align: middle;
+}

@@ -5,6 +5,11 @@
 //! `.scans/`, which Git ignores.
 
 mod alert;
+mod alert_dialog;
+mod button;
 mod carousel;
+mod checkbox;
 mod color_picker;
 mod harness;
+mod slider;
+mod switch;
