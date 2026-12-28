@@ -2,7 +2,7 @@
 
 use async_channel::{Receiver, Sender};
 use futures_lite::stream;
-use postgres::types::{IsNull, ToSql, Type};
+use postgres::types::{FromSql, IsNull, ToSql, Type};
 use postgres::{Client, NoTls, Row};
 
 use crate::{
@@ -245,7 +245,19 @@ impl ToSql for PgParam {
                 }
                 _ => value.to_sql_checked(ty, out),
             },
-            DataValue::Text(value) => value.to_sql_checked(ty, out),
+            DataValue::Text(value) => match *ty {
+                Type::JSONB => {
+                    // PostgreSQL JSONB binary format starts with version byte 1.
+                    out.extend_from_slice(&[1u8]);
+                    out.extend_from_slice(value.as_bytes());
+                    Ok(IsNull::No)
+                }
+                Type::JSON => {
+                    out.extend_from_slice(value.as_bytes());
+                    Ok(IsNull::No)
+                }
+                _ => value.to_sql_checked(ty, out),
+            },
             DataValue::Blob(value) => value.as_slice().to_sql_checked(ty, out),
         }
     }
@@ -259,6 +271,30 @@ impl ToSql for PgParam {
     }
 
     postgres::types::to_sql_checked!();
+}
+
+struct RawJsonText(String);
+
+impl<'a> FromSql<'a> for RawJsonText {
+    fn from_sql(
+        ty: &Type,
+        raw: &'a [u8],
+    ) -> Result<Self, Box<dyn std::error::Error + Sync + Send>> {
+        let payload = if *ty == Type::JSONB {
+            if raw.first() != Some(&1) {
+                return Err("Unsupported PostgreSQL JSONB binary version".into());
+            }
+            &raw[1..]
+        } else {
+            raw
+        };
+        let text = std::str::from_utf8(payload)?;
+        Ok(Self(text.to_owned()))
+    }
+
+    fn accepts(ty: &Type) -> bool {
+        matches!(*ty, Type::JSON | Type::JSONB)
+    }
 }
 
 fn decode_row(row: &Row) -> StorageResult<SqlRow> {
@@ -305,6 +341,10 @@ fn decode_column(row: &Row, index: usize, ty: &Type) -> StorageResult<DataValue>
             .try_get::<_, Option<String>>(index)
             .map_err(map_err)?
             .map_or(DataValue::Null, DataValue::Text)),
+        Type::JSON | Type::JSONB => Ok(row
+            .try_get::<_, Option<RawJsonText>>(index)
+            .map_err(map_err)?
+            .map_or(DataValue::Null, |val| DataValue::Text(val.0))),
         Type::BYTEA => Ok(row
             .try_get::<_, Option<Vec<u8>>>(index)
             .map_err(map_err)?
