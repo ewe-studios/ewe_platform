@@ -24,11 +24,12 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    CancelPromiseRequest, CompactId, CreatePromiseRequest, CreateTaskRequest, DocumentMetadata,
-    IntentKey, LockTaskRequest, NameLimits, NameSegment, Promise, PromiseConfig, PromiseDocument,
-    PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError,
-    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TaskStatus, UpdateDocumentRequest,
+    ActionFuture, CancelPromiseRequest, ClientConfig, ClientError, CompactId, CreatePromiseRequest,
+    CreateTaskRequest, DocumentMetadata, DurableAction, DurableTaskClient, IntentKey,
+    LocalStoreTransport, LockTaskRequest, NameLimits, NameSegment, Promise, PromiseConfig,
+    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
+    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskStatus, UpdateDocumentRequest,
 };
 use foundation_core::durable::promises::valtron::DurablePromises;
 use foundation_core::valtron::{valtron_test, SimulatedClock};
@@ -2993,6 +2994,310 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
     fx.cleanup().await;
 }
 
+/// Counts local action invocations and returns a fixed payload outcome.
+struct CountingClientAction {
+    name: String,
+    version: String,
+    runs: Arc<AtomicUsize>,
+    outcome: Result<PromisePayload, PromisePayload>,
+}
+
+impl CountingClientAction {
+    fn succeeding(
+        name: impl Into<String>,
+        version: impl Into<String>,
+        result: PromisePayload,
+    ) -> (Self, Arc<AtomicUsize>) {
+        let runs = Arc::new(AtomicUsize::new(0));
+        (
+            Self {
+                name: name.into(),
+                version: version.into(),
+                runs: Arc::clone(&runs),
+                outcome: Ok(result),
+            },
+            runs,
+        )
+    }
+
+    fn failing(
+        name: impl Into<String>,
+        version: impl Into<String>,
+        err_payload: PromisePayload,
+    ) -> (Self, Arc<AtomicUsize>) {
+        let runs = Arc::new(AtomicUsize::new(0));
+        (
+            Self {
+                name: name.into(),
+                version: version.into(),
+                runs: Arc::clone(&runs),
+                outcome: Err(err_payload),
+            },
+            runs,
+        )
+    }
+}
+
+impl DurableAction for CountingClientAction {
+    fn action_name(&self) -> &str {
+        &self.name
+    }
+
+    fn version(&self) -> &str {
+        &self.version
+    }
+
+    fn run(&self, _payload: PromisePayload) -> ActionFuture<'_> {
+        self.runs.fetch_add(1, Ordering::SeqCst);
+        let outcome = self.outcome.clone();
+        Box::pin(async move { outcome })
+    }
+}
+
+/// Verifies [`DurableTaskClient`] through [`LocalStoreTransport`] on every SQL engine.
+#[allow(clippy::too_many_lines)]
+async fn spec_durable_task_client<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+
+    let transport = Arc::new(LocalStoreTransport::new(Arc::clone(&fx.store)));
+    let signer: Arc<dyn ActorSigner> = Arc::new(fx.requester.clone());
+    let client = DurableTaskClient::new(transport, signer, fx.ctx.fork(), ClientConfig::default());
+
+    // 1. Local execution succeeds, deduplicates on replay, and maps action errors.
+    let ok_payload = PromisePayload::text("local-input");
+    let expected_ok = PromisePayload::text("local-result");
+    let (action_ok, runs_ok) =
+        CountingClientAction::succeeding("compute_total", "1.0.0", expected_ok.clone());
+    let executed = client
+        .create(action_ok, ok_payload.clone())
+        .execute()
+        .await
+        .expect("local execute must resolve");
+    assert_eq!(runs_ok.load(Ordering::SeqCst), 1);
+    assert_eq!(executed.status, PromiseStatus::Resolved);
+    assert_eq!(executed.result.as_ref(), Some(&expected_ok));
+    assert!(executed.task.is_none());
+
+    let (action_replay, runs_replay) = CountingClientAction::succeeding(
+        "compute_total",
+        "1.0.0",
+        PromisePayload::text("second-result"),
+    );
+    let replayed = client
+        .create(action_replay, ok_payload)
+        .execute()
+        .await
+        .expect("replay execute must return stored promise");
+    assert_eq!(runs_replay.load(Ordering::SeqCst), 0);
+    assert_eq!(replayed.id, executed.id);
+    assert_eq!(replayed.status, PromiseStatus::Resolved);
+    assert_eq!(replayed.result.as_ref(), Some(&expected_ok));
+
+    let err_payload = PromisePayload::text("validation-error");
+    let (action_fail, runs_fail) =
+        CountingClientAction::failing("validate_total", "1.0.0", err_payload.clone());
+    let fail_err = client
+        .create(action_fail, PromisePayload::text("bad-input"))
+        .execute()
+        .await
+        .expect_err("failing local action must return Err");
+    assert_eq!(runs_fail.load(Ordering::SeqCst), 1);
+    match fail_err.current_context() {
+        ClientError::Failed(settled) => {
+            assert_eq!(settled.status, PromiseStatus::RejectedFailed);
+            assert_eq!(settled.result.as_ref(), Some(&err_payload));
+        }
+        other => panic!("expected ClientError::Failed, got {other:?}"),
+    }
+
+    // 2. Auto-derived versioned CompactId separates v1 and v2; explicit root rejects v2.
+    let shared_payload = PromisePayload::text("versioned-payload");
+    let payload_hash = shared_payload
+        .compute_blake3_hash()
+        .expect("compute payload hash");
+    let (action_v1, runs_v1) =
+        CountingClientAction::succeeding("price_order", "1.0.0", PromisePayload::text("v1-out"));
+    let (action_v2, runs_v2) =
+        CountingClientAction::succeeding("price_order", "2.0.0", PromisePayload::text("v2-out"));
+
+    let p_v1 = client
+        .create(action_v1, shared_payload.clone())
+        .execute()
+        .await
+        .expect("v1 auto-derived execute must succeed");
+    let p_v2 = client
+        .create(action_v2, shared_payload.clone())
+        .execute()
+        .await
+        .expect("v2 auto-derived execute must succeed");
+    assert_eq!(runs_v1.load(Ordering::SeqCst), 1);
+    assert_eq!(runs_v2.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        p_v1.unique_name,
+        format!(
+            "price_order-{}",
+            CompactId::from_bytes("1.0.0", &payload_hash)
+        )
+    );
+    assert_eq!(
+        p_v2.unique_name,
+        format!(
+            "price_order-{}",
+            CompactId::from_bytes("2.0.0", &payload_hash)
+        )
+    );
+    assert_ne!(p_v1.id, p_v2.id);
+
+    let (explicit_v1, _) =
+        CountingClientAction::succeeding("process_order", "1.0.0", PromisePayload::text("ok"));
+    let (explicit_v2, explicit_v2_runs) =
+        CountingClientAction::succeeding("process_order", "2.0.0", PromisePayload::text("ok"));
+    let order_v1 = client
+        .create(explicit_v1, shared_payload.clone())
+        .with_root_id("order-42")
+        .execute()
+        .await
+        .expect("explicit root v1 must succeed");
+    assert_eq!(order_v1.unique_name, "order-42");
+
+    let conflict_err = client
+        .create(explicit_v2, shared_payload)
+        .with_root_id("order-42")
+        .execute()
+        .await
+        .expect_err("explicit root v2 must reject version mismatch");
+    assert!(
+        matches!(
+            conflict_err.current_context(),
+            ClientError::Store(PromiseStoreError::ParameterConflict)
+        ),
+        "expected ParameterConflict, got {:?}",
+        conflict_err.current_context()
+    );
+    assert_eq!(explicit_v2_runs.load(Ordering::SeqCst), 0);
+
+    // 3. Remote scheduling exercises TaskHandle::{is_created, wait, refresh, cancel}.
+    let ok_handle = client
+        .create_remote("charge_card", "1.0.0", PromisePayload::text("card-ok"))
+        .with_root_id("charge-ok")
+        .schedule()
+        .await
+        .expect("schedule charge-ok");
+    assert!(ok_handle.is_created());
+    assert!(!ok_handle.is_existing());
+    assert!(ok_handle.task_id().is_some());
+
+    let mut wait_ok = ok_handle.wait();
+    let ok_waker = CountingWaker::new();
+    let ok_wakes_before = park_until_waiting(&mut wait_ok, &ok_waker);
+
+    let locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, ok_handle.id(), 5_000))
+        .await
+        .expect("worker_a locks charge-ok");
+    let fence = locked.task.as_ref().expect("locked task").fence;
+    let settled_payload = PromisePayload::text("charged-100");
+    fx.store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: ok_handle.id(),
+                    fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Fulfilled,
+                    result: Some(settled_payload.clone()),
+                },
+            )
+            .expect("sign settle_task"),
+        )
+        .await
+        .expect("worker_a fulfills charge-ok");
+    assert!(
+        ok_waker.count() > ok_wakes_before,
+        "settle_task must wake TaskHandle::wait"
+    );
+
+    let resolved = wait_ok
+        .await
+        .expect("TaskHandle::wait must return Ok(Resolved)");
+    assert_eq!(resolved.status, PromiseStatus::Resolved);
+    assert_eq!(resolved.result.as_ref(), Some(&settled_payload));
+
+    let refreshed_ok = ok_handle
+        .refresh()
+        .await
+        .expect("TaskHandle::refresh must succeed");
+    assert_eq!(refreshed_ok, resolved);
+
+    let cancel_handle = client
+        .create_remote("charge_card", "1.0.0", PromisePayload::text("card-cancel"))
+        .with_root_id("charge-cancel")
+        .schedule()
+        .await
+        .expect("schedule charge-cancel");
+    assert!(cancel_handle.is_created());
+
+    let mut wait_cancel = cancel_handle.wait();
+    let cancel_waker = CountingWaker::new();
+    let cancel_wakes_before = park_until_waiting(&mut wait_cancel, &cancel_waker);
+
+    let cancel_payload = PromisePayload::text("buyer-cancelled");
+    let cancelled = cancel_handle
+        .cancel(Some(cancel_payload.clone()))
+        .await
+        .expect("TaskHandle::cancel must succeed");
+    assert_eq!(cancelled.status, PromiseStatus::RejectedCancelled);
+    assert_eq!(cancelled.result.as_ref(), Some(&cancel_payload));
+    assert!(
+        cancel_waker.count() > cancel_wakes_before,
+        "TaskHandle::cancel must wake TaskHandle::wait"
+    );
+
+    let cancel_err = wait_cancel
+        .await
+        .expect_err("TaskHandle::wait must return Err on cancel");
+    match cancel_err.current_context() {
+        ClientError::Cancelled(settled) => {
+            assert_eq!(settled.status, PromiseStatus::RejectedCancelled);
+            assert_eq!(settled.result.as_ref(), Some(&cancel_payload));
+        }
+        other => panic!("expected ClientError::Cancelled, got {other:?}"),
+    }
+
+    let refreshed_cancel = cancel_handle
+        .refresh()
+        .await
+        .expect("TaskHandle::refresh after cancel must succeed");
+    assert_eq!(refreshed_cancel.status, PromiseStatus::RejectedCancelled);
+    assert_eq!(refreshed_cancel.result.as_ref(), Some(&cancel_payload));
+
+    // 4. Client lookup methods read stored records by name and by id.
+    let by_name = client
+        .get_by_name("charge-ok")
+        .await
+        .expect("client get_by_name")
+        .expect("charge-ok must exist by name");
+    let by_id = client
+        .get_by_id(ok_handle.id())
+        .await
+        .expect("client get_by_id")
+        .expect("charge-ok must exist by id");
+    assert_eq!(by_name, resolved);
+    assert_eq!(by_id, resolved);
+
+    let missing = client
+        .get_by_name("does-not-exist")
+        .await
+        .expect("missing lookup must succeed");
+    assert!(missing.is_none());
+
+    fx.cleanup().await;
+}
+
 // =========================================================================
 // Suite Instantiation Macro
 // =========================================================================
@@ -3060,6 +3365,11 @@ macro_rules! define_driver_suite {
             #[valtron_test]
             async fn payload_variants_round_trip() {
                 spec_payload_variants_round_trip::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn durable_task_client() {
+                spec_durable_task_client::<$driver>().await;
             }
         }
     };

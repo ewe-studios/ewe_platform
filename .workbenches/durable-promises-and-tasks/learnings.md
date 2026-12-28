@@ -12,6 +12,7 @@
 | L6 | Feature 02 intent-scoped naming, compact IDs, backend NameLimits, and WASM-safe benchmarks | Story 1 | 2026-12-27 |
 | L7 | Lowercase Base32 CompactId and SQL PromiseStore across SQLite engines and PostgreSQL | Story 1 | 2026-12-27 |
 | L8 | Story 2 attached documents, monotonic document_version replay guard, and SQL CHECK constraint | Story 2 | 2026-12-28 |
+| L9 | Story 3 DurableTaskClient, ErrorTrace, versioned CompactId, and split PromisePayload | Story 3 | 2026-12-28 |
 
 ## L1
 
@@ -93,3 +94,13 @@ Story 2 (`02-attached-documents`) settled and verified these rules:
 - `Promise.document_version` (starts at `0`, increments by `1` per update) and signed `expected_document_version` in `UpdateDocumentRequest` prevent replay of older signed document updates on taskless promises or within a single task lock.
 - `Update document` checks `AlreadySettled(existing_promise)` before `deadline`, verifies actor authority before lazy deadline or lease expiry, and guards SQL updates with `WHERE id = ? AND status = 'pending' AND document_version = ?`.
 - Duplicate `Create promise` and `Create task` never compare `document` and return `CreateOutcome::Existing` with the stored promise's current document unchanged.
+
+## L9
+
+Story 3 (`03-durable-task-client`) and PR #3042–#3044 review polish settled these rules:
+
+- `PromisePayload` supports six variants (`Json`, `Text`, `Binary`, `Protobuf`, `Flatbuffers`, `Arrow`), hashes canonical logical content before any storage split, and persists into `data`/`result` (`TEXT` on SQLite, `JSONB` on PostgreSQL) plus nullable `data_blob`/`result_blob` (`BLOB`/`BYTEA`) with 0% Base64 overhead.
+- Readable `TEXT` holds all IDs, hashes, and actor public keys (`id`, `root_id`, `parent_id`, `promise_id`, `task_id`, `data_hash`, `requester_identity`, `locked_by`), and every domain migration set uses `foundation_db`'s `embed_migrations!` macro (`0001_...sql`).
+- `CompactId` requires `version: &str` directly in `from_bytes`, `from_bytes_with_len`, `IntentKey::compact_id`, `IntentKey::to_segment`, and `NameSegment::from_label_and_intent` (no legacy unversioned methods), while explicit `.with_root_id(...)` stays strictly unique and rejects version conflicts via `ParameterConflict`.
+- `DurableTaskClient<T: PromiseTransport>` uses one unified `.create(action, payload)` builder (`.execute()` for local taskless promises, `.schedule()` for remote task-backed promises) and `.create_remote(name, version, payload).schedule()`, returning `foundation_errstacks::ErrorTrace<ClientError>` (`Ok(promise)` only on `Resolved`; typed `Failed`, `Cancelled`, and `TimedOut` errors carrying `Box<Promise>`).
+- `execute()` polls `wait_settled` before `action.run` on every poll so in-flight cancellation or timeout drops `action.run` immediately.
