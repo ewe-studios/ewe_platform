@@ -22,12 +22,12 @@ fn every_sql_file_is_a_core_migration() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dirs = [
         "src/core/schema/sql",
-        "src/stores/kv/sqlite/migrations/files",
-        "src/stores/auth/sqlite/migrations/files",
-        "src/stores/rate_limit/sqlite/migrations/files",
-        "src/stores/documents/sqlite/migrations/files",
+        "src/stores/kv/sqlite/migrations/kv_sqlite",
+        "src/stores/auth/sqlite/migrations/auth_sqlite",
+        "src/stores/rate_limit/sqlite/migrations/rate_limit_sqlite",
+        "src/stores/documents/sqlite/migrations/documents_sqlite",
     ];
-    let mut files = Vec::new();
+    let mut file_names = Vec::new();
     for rel in dirs {
         let dir = root.join(rel);
         for entry in std::fs::read_dir(&dir).unwrap() {
@@ -36,19 +36,21 @@ fn every_sql_file_is_a_core_migration() {
                 .extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
             {
-                files.push(name[..name.len() - 4].to_string());
+                let stem = &name[..name.len() - 4];
+                let (_, suffix) = stem.split_once('_').unwrap();
+                file_names.push(suffix.to_string());
             }
         }
     }
-    files.sort();
-    let mut ids: Vec<String> = MIGRATIONS
+    file_names.sort();
+    let mut core_names: Vec<String> = MIGRATIONS
         .iter()
-        .map(|migration| migration.id.to_string())
+        .map(|migration| migration.id.split_once('_').unwrap().1.to_string())
         .collect();
-    ids.sort();
+    core_names.sort();
     assert_eq!(
-        files, ids,
-        "SQL files and core migration identifiers differ"
+        file_names, core_names,
+        "SQL files and core migration names differ"
     );
 }
 

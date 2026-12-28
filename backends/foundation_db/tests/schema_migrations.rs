@@ -68,12 +68,12 @@ fn every_migration_file_is_registered_and_every_migration_has_a_file() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let dirs = [
         "src/core/schema/sql",
-        "src/stores/kv/sqlite/migrations/files",
-        "src/stores/auth/sqlite/migrations/files",
-        "src/stores/rate_limit/sqlite/migrations/files",
-        "src/stores/documents/sqlite/migrations/files",
+        "src/stores/kv/sqlite/migrations/kv_sqlite",
+        "src/stores/auth/sqlite/migrations/auth_sqlite",
+        "src/stores/rate_limit/sqlite/migrations/rate_limit_sqlite",
+        "src/stores/documents/sqlite/migrations/documents_sqlite",
     ];
-    let mut files = Vec::new();
+    let mut file_names = Vec::new();
     for rel in dirs {
         let dir = root.join(rel);
         for entry in std::fs::read_dir(&dir).unwrap() {
@@ -82,14 +82,22 @@ fn every_migration_file_is_registered_and_every_migration_has_a_file() {
                 .extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
             {
-                files.push(name[..name.len() - 4].to_string());
+                let stem = &name[..name.len() - 4];
+                let (_, suffix) = stem.split_once('_').unwrap();
+                file_names.push(suffix.to_string());
             }
         }
     }
-    files.sort();
-    let mut ids: Vec<String> = MIGRATIONS.iter().map(|m| m.id.to_string()).collect();
-    ids.sort();
-    assert_eq!(files, ids, "SQL files and registered migration ids differ");
+    file_names.sort();
+    let mut core_names: Vec<String> = MIGRATIONS
+        .iter()
+        .map(|m| m.id.split_once('_').unwrap().1.to_string())
+        .collect();
+    core_names.sort();
+    assert_eq!(
+        file_names, core_names,
+        "SQL files and registered migration names differ"
+    );
 }
 
 #[valtron_test]
@@ -169,10 +177,10 @@ async fn every_domain_postgres_migration_set_plans_with_valid_sql() {
                 item.number
             );
         }
-        if let MigrationSource::Static(list) = set.source {
+        if let MigrationSource::Embedded(list) = set.source {
             assert_ne!(list.len(), 0);
         } else {
-            panic!("group {} must use MigrationSource::Static", set.group);
+            panic!("group {} must use MigrationSource::Embedded", set.group);
         }
     }
 }

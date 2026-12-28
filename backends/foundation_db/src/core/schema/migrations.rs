@@ -43,123 +43,157 @@ pub struct Migration {
     pub sql: &'static str,
 }
 
-use crate::stores::{
-    auth::sqlite::migrations::files as auth_sql,
-    documents::sqlite::migrations::files as documents_sql, kv::sqlite::migrations::files as kv_sql,
-    rate_limit::sqlite::migrations::files as rate_limit_sql,
-};
-
 /// The core migrations of this crate, in number order.
 pub static MIGRATIONS: &[Migration] = &[
     Migration {
         id: "001_create_kv_store",
         name: "Create key-value store table",
-        sql: kv_sql::CREATE_KV_STORE_SQL,
+        sql: include_str!("../../stores/kv/sqlite/migrations/kv_sqlite/0001_create_kv_store.sql"),
     },
     Migration {
         id: "002_create_users",
         name: "Create users table",
-        sql: auth_sql::CREATE_USERS_SQL,
+        sql: include_str!("../../stores/auth/sqlite/migrations/auth_sqlite/0001_create_users.sql"),
     },
     Migration {
         id: "003_create_sessions",
         name: "Create sessions table",
-        sql: auth_sql::CREATE_SESSIONS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0002_create_sessions.sql"
+        ),
     },
     Migration {
         id: "004_create_accounts",
         name: "Create accounts table for OAuth",
-        sql: auth_sql::CREATE_ACCOUNTS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0003_create_accounts.sql"
+        ),
     },
     Migration {
         id: "005_create_verification_tokens",
         name: "Create verification tokens table",
-        sql: auth_sql::CREATE_VERIFICATION_TOKENS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0004_create_verification_tokens.sql"
+        ),
     },
     Migration {
         id: "006_create_oauth_credentials",
         name: "Create OAuth credentials table",
-        sql: auth_sql::CREATE_OAUTH_CREDENTIALS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0005_create_oauth_credentials.sql"
+        ),
     },
     Migration {
         id: "007_create_oauth_states",
         name: "Create OAuth states table for PKCE",
-        sql: auth_sql::CREATE_OAUTH_STATES_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0006_create_oauth_states.sql"
+        ),
     },
     Migration {
         id: "008_create_jwt_tokens",
         name: "Create JWT tokens table",
-        sql: auth_sql::CREATE_JWT_TOKENS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0007_create_jwt_tokens.sql"
+        ),
     },
     Migration {
         id: "009_create_auth_states",
         name: "Create auth states table",
-        sql: auth_sql::CREATE_AUTH_STATES_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0008_create_auth_states.sql"
+        ),
     },
     Migration {
         id: "010_create_api_keys",
         name: "Create API keys table",
-        sql: auth_sql::CREATE_API_KEYS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0009_create_api_keys.sql"
+        ),
     },
     Migration {
         id: "011_create_two_factor",
         name: "Create two-factor authentication tables",
-        sql: auth_sql::CREATE_TWO_FACTOR_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0010_create_two_factor.sql"
+        ),
     },
     Migration {
         id: "012_create_email_otps",
         name: "Create email OTPs table",
-        sql: auth_sql::CREATE_EMAIL_OTPS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0011_create_email_otps.sql"
+        ),
     },
     Migration {
         id: "013_create_magic_links",
         name: "Create magic links table",
-        sql: auth_sql::CREATE_MAGIC_LINKS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0012_create_magic_links.sql"
+        ),
     },
     Migration {
         id: "014_create_rate_limits",
         name: "Create rate limits table",
-        sql: rate_limit_sql::CREATE_RATE_LIMITS_SQL,
+        sql: include_str!(
+            "../../stores/rate_limit/sqlite/migrations/rate_limit_sqlite/0001_create_rate_limits.sql"
+        ),
     },
     Migration {
         id: "015_create_audit_logs",
         name: "Create audit logs table",
-        sql: auth_sql::CREATE_AUDIT_LOGS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0013_create_audit_logs.sql"
+        ),
     },
     Migration {
         id: "016_create_oauth_clients",
         name: "Create OAuth clients table",
-        sql: auth_sql::CREATE_OAUTH_CLIENTS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0014_create_oauth_clients.sql"
+        ),
     },
     Migration {
         id: "017_create_authorization_codes",
         name: "Create authorization codes table",
-        sql: auth_sql::CREATE_AUTHORIZATION_CODES_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0015_create_authorization_codes.sql"
+        ),
     },
     Migration {
         id: "018_create_refresh_tokens",
         name: "Create refresh tokens table",
-        sql: auth_sql::CREATE_REFRESH_TOKENS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0016_create_refresh_tokens.sql"
+        ),
     },
     Migration {
         id: "019_create_device_codes",
         name: "Create device codes table",
-        sql: auth_sql::CREATE_DEVICE_CODES_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0017_create_device_codes.sql"
+        ),
     },
     Migration {
         id: "020_create_documents",
         name: "Create documents table for DocumentStore",
-        sql: documents_sql::CREATE_DOCUMENTS_SQL,
+        sql: include_str!(
+            "../../stores/documents/sqlite/migrations/documents_sqlite/0001_create_documents.sql"
+        ),
     },
     Migration {
         id: "021_promote_document_columns",
         name: "Add promoted searchable columns to documents",
-        sql: documents_sql::PROMOTE_DOCUMENT_COLUMNS_SQL,
+        sql: include_str!(
+            "../../stores/documents/sqlite/migrations/documents_sqlite/0002_promote_document_columns.sql"
+        ),
     },
     Migration {
         id: "022_add_documents_r2_key",
         name: "Add r2_key column for R2 blob offload",
-        sql: documents_sql::ADD_DOCUMENTS_R2_KEY_SQL,
+        sql: include_str!(
+            "../../stores/documents/sqlite/migrations/documents_sqlite/0003_add_documents_r2_key.sql"
+        ),
     },
     Migration {
         id: "023_create_vectors",
@@ -169,27 +203,37 @@ pub static MIGRATIONS: &[Migration] = &[
     Migration {
         id: "024_create_upstream_providers",
         name: "Create upstream identity providers table for social login",
-        sql: auth_sql::CREATE_UPSTREAM_PROVIDERS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0018_create_upstream_providers.sql"
+        ),
     },
     Migration {
         id: "025_create_user_provider_links",
         name: "Create user-provider links table for account linking",
-        sql: auth_sql::CREATE_USER_PROVIDER_LINKS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0019_create_user_provider_links.sql"
+        ),
     },
     Migration {
         id: "026_auth_timestamps_milliseconds",
         name: "Convert legacy auth-table timestamps to Unix milliseconds",
-        sql: auth_sql::AUTH_TIMESTAMPS_MILLISECONDS_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0020_auth_timestamps_milliseconds.sql"
+        ),
     },
     Migration {
         id: "027_rebuild_rate_limits",
         name: "Rebuild the rate limits table with the documented shape",
-        sql: rate_limit_sql::REBUILD_RATE_LIMITS_SQL,
+        sql: include_str!(
+            "../../stores/rate_limit/sqlite/migrations/rate_limit_sqlite/0002_rebuild_rate_limits.sql"
+        ),
     },
     Migration {
         id: "028_create_tos_acceptances",
         name: "Create the Terms of Service acceptances table",
-        sql: auth_sql::CREATE_TOS_ACCEPTANCES_SQL,
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0021_create_tos_acceptances.sql"
+        ),
     },
 ];
 
