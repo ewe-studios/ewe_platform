@@ -201,4 +201,19 @@ class NodeKindControlsTest {
         assertNotNull(resolved)
         assertEquals(11u, resolved!!.id)
     }
+
+    @Test
+    fun touchHideSplitterAndReadOnlyHelpersMatchWaveM3Classes() {
+        assertTrue(shouldHideTouchClass(listOf("hover-only")))
+        assertTrue(shouldHideTouchClass(listOf("hover-tooltip")))
+        assertTrue(shouldHideTouchClass(listOf("desktop-overlay-trigger")))
+        assertFalse(shouldHideTouchClass(listOf("kit-button")))
+
+        assertTrue(isLayoutSplitter(listOf("layout-splitter-horizontal")))
+        assertTrue(isLayoutSplitter(listOf("layout-splitter-vertical")))
+        assertFalse(isLayoutSplitter(listOf("picker-channel-slider")))
+
+        assertTrue(isTextAreaReadOnly(listOf("kit-form-bio", "input-read-only")))
+        assertFalse(isTextAreaReadOnly(listOf("kit-form-bio")))
+    }
 }

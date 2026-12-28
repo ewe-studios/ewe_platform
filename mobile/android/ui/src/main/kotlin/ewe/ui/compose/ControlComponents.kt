@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -314,16 +316,22 @@ internal fun ToggleButtonControl(
     )
 }
 
+internal fun isTextAreaReadOnly(classes: List<String>): Boolean = "input-read-only" in classes
+
 @Composable
 internal fun TextAreaControl(
     record: NodeRecord,
     bridge: EventBridge,
     formInputs: SheetInputs?,
+    appearance: NodeAppearance,
+    classes: List<String>,
     enabled: Boolean,
     modifier: Modifier,
 ) {
     val name = record.props[PropId.ID]?.label
     val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
+    val placeholderText = record.props[PropId.PLACEHOLDER]?.label.orEmpty()
+    val readOnly = isTextAreaReadOnly(classes)
     var value by remember(record.renderIdentity, serverValue) {
         mutableStateOf(formInputs?.draft(name) ?: serverValue)
     }
@@ -331,19 +339,70 @@ internal fun TextAreaControl(
         formInputs?.fields?.set(record) { value }
         onDispose { formInputs?.fields?.remove(record) }
     }
-    OutlinedTextField(
-        value = value,
-        onValueChange = {
-            value = it
-            formInputs?.setDraft(name, it)
-            bridge.send(EventId.CHANGE, record.id, it)
-        },
-        modifier = modifier,
-        enabled = enabled,
-        singleLine = false,
-        minLines = 3,
-        placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
-    )
+    val hasOwnChrome = (appearance.background != null && appearance.background.alpha > 0f) ||
+        appearance.border != null || "kit-form-bio" in classes
+    if (hasOwnChrome) {
+        val inputColor = appearance.foreground ?: MaterialTheme.colorScheme.onSurface
+        val hintColor = appearance.placeholderColor ?: MaterialTheme.colorScheme.onSurfaceVariant
+        val textStyle = (appearance.font ?: MaterialTheme.typography.bodyMedium).copy(
+            color = if (enabled) inputColor else inputColor.copy(alpha = 0.5f),
+            fontSize = appearance.fontSize?.sp
+                ?: (appearance.font ?: MaterialTheme.typography.bodyMedium).fontSize,
+            fontFamily = appearance.fontFamily ?: (appearance.font ?: MaterialTheme.typography.bodyMedium).fontFamily,
+        )
+        val innerPad = if (appearance.paddingInsets.isNonZero) {
+            appearance.paddingInsets.toPaddingValues()
+        } else {
+            PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = {
+                if (!readOnly) {
+                    value = it
+                    formInputs?.setDraft(name, it)
+                    bridge.send(EventId.CHANGE, record.id, it)
+                }
+            },
+            modifier = modifier.defaultMinSize(minHeight = (appearance.minHeight ?: 84f).dp),
+            enabled = enabled,
+            readOnly = readOnly,
+            singleLine = false,
+            minLines = 3,
+            textStyle = textStyle,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(innerPad),
+                    contentAlignment = Alignment.TopStart,
+                ) {
+                    if (value.isEmpty() && placeholderText.isNotEmpty()) {
+                        Text(placeholderText, style = textStyle.copy(color = hintColor))
+                    }
+                    innerTextField()
+                }
+            },
+        )
+    } else {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {
+                if (!readOnly) {
+                    value = it
+                    formInputs?.setDraft(name, it)
+                    bridge.send(EventId.CHANGE, record.id, it)
+                }
+            },
+            modifier = modifier,
+            enabled = enabled,
+            readOnly = readOnly,
+            singleLine = false,
+            minLines = 3,
+            placeholder = { Text(placeholderText) },
+        )
+    }
 }
 
 @Composable
@@ -787,6 +846,7 @@ internal fun ControlText(
     } else {
         appearance.foreground ?: LocalContentColor.current
     }
+    val isCodeLine = "editor-diff-code" in classes
     Text(
         node.text.orEmpty(),
         modifier,
@@ -798,8 +858,9 @@ internal fun ControlText(
         lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
         textAlign = appearance.textAlign,
         textDecoration = resolvedDecoration,
+        softWrap = !isCodeLine,
         overflow = appearance.textOverflow ?: TextOverflow.Clip,
-        maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis) 1 else Int.MAX_VALUE,
+        maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis || isCodeLine) 1 else Int.MAX_VALUE,
         style = appearance.font ?: defaultStyle,
     )
 }

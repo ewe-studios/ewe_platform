@@ -115,24 +115,41 @@ internal object ModalComponent {
             }
         }
         val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+        val hasCustomStyle = "kit-dialog-custom-style" in classes ||
+            (appearance?.background != null && appearance.background.alpha > 0f && !appearance.background.isNeutral())
+        val customPadding = appearance?.paddingInsets?.takeIf { it.isNonZero }?.toPaddingValues()
+        val maxDialogWidth = if (hasCustomStyle) {
+            EweTheme.length(appearance?.width.orEmpty())?.coerceAtMost(400f)?.dp ?: 400.dp
+        } else {
+            420.dp
+        }
         Render(
             modifier = modifier,
             bottomSheet = sheet?.kind == NodeKind.BOTTOM_SHEET,
             dismiss = dismiss,
             overlayLocked = overlayLocked,
-            surfaceColor = if (isMaterial) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            } else {
-                appearance?.background?.takeIf { it.alpha > 0f }
+            surfaceColor = when {
+                hasCustomStyle -> appearance?.background?.takeIf { it.alpha > 0f }
+                isMaterial -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> appearance?.background?.takeIf { it.alpha > 0f }
             },
-            borderColor = if (isMaterial) null else appearance?.border,
-            dialogShape = if (isMaterial) RoundedCornerShape(28.dp) else RoundedCornerShape(8.dp),
-            tonalElevation = if (isMaterial) 6.dp else 0.dp,
-            shadowElevation = if (isMaterial) 12.dp else 0.dp,
-            showBorder = !isMaterial,
-            contentPadding = if (flush) PaddingValues(0.dp)
-            else if (isMaterial) PaddingValues(24.dp)
-            else PaddingValues(20.dp),
+            contentColor = if (hasCustomStyle) appearance?.foreground else null,
+            borderColor = if (hasCustomStyle || !isMaterial) appearance?.border else null,
+            dialogShape = when {
+                hasCustomStyle && (appearance?.radius != null || appearance?.radiusTop != null) -> appearance.shape
+                isMaterial -> RoundedCornerShape(28.dp)
+                else -> RoundedCornerShape(8.dp)
+            },
+            tonalElevation = if (isMaterial && !hasCustomStyle) 6.dp else 0.dp,
+            shadowElevation = if (isMaterial || hasCustomStyle) 12.dp else 0.dp,
+            showBorder = if (hasCustomStyle) appearance?.border != null else !isMaterial,
+            contentPadding = when {
+                flush -> PaddingValues(0.dp)
+                hasCustomStyle && customPadding != null -> customPadding
+                isMaterial -> PaddingValues(24.dp)
+                else -> PaddingValues(20.dp)
+            },
+            maxDialogWidth = maxDialogWidth,
             toastText = toastText,
             children = children,
         )
@@ -146,12 +163,14 @@ internal object ModalComponent {
         dismiss: (() -> Unit)?,
         overlayLocked: Boolean = false,
         surfaceColor: Color? = null,
+        contentColor: Color? = null,
         borderColor: Color? = null,
         dialogShape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(28.dp),
         tonalElevation: androidx.compose.ui.unit.Dp = 6.dp,
         shadowElevation: androidx.compose.ui.unit.Dp = 12.dp,
         showBorder: Boolean = false,
         contentPadding: PaddingValues = PaddingValues(24.dp),
+        maxDialogWidth: androidx.compose.ui.unit.Dp = 420.dp,
         toastText: String? = null,
         children: @Composable () -> Unit,
     ) {
@@ -181,7 +200,7 @@ internal object ModalComponent {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .widthIn(max = 420.dp),
+                        .widthIn(max = maxDialogWidth),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -189,6 +208,7 @@ internal object ModalComponent {
                         modifier = modifier.fillMaxWidth(),
                         shape = dialogShape,
                         color = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = contentColor ?: contentColorFor(surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh),
                         tonalElevation = tonalElevation,
                         shadowElevation = shadowElevation,
                         border = if (showBorder) {
@@ -198,12 +218,15 @@ internal object ModalComponent {
                         },
                     ) {
                         LayerHost {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(contentPadding),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) { children() }
+                            val resolvedContentColor = contentColor ?: LocalContentColor.current
+                            CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(contentPadding),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) { children() }
+                            }
                         }
                     }
                     if (!toastText.isNullOrBlank()) {

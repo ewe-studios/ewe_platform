@@ -139,7 +139,7 @@ class EweTheme(
         }
 
         internal fun isSupportedProperty(key: String, value: String): Boolean = when (key) {
-            "color", "background", "border-color", "accent-color", "placeholder-color" ->
+            "color", "background", "border-color", "accent-color", "placeholder-color", "drawing-color" ->
                 color(value) != null
             "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
             "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
@@ -189,6 +189,8 @@ class EweTheme(
                 value in setOf("contain", "cover", "fill", "none", "scale-down")
             "button-symbol" ->
                 true
+            "menu-checked-symbol" ->
+                value.isNotEmpty()
             "justify-content" ->
                 value in setOf("start", "center", "end", "space-between", "space-around", "space-evenly")
             "align-items", "align-self" ->
@@ -224,6 +226,12 @@ class EweTheme(
                     }
                 }
                 for ((key, pair) in utilities[base].orEmpty()) {
+                    val value = if (dark) pair.second else pair.first
+                    if (isSupportedProperty(key, value)) put(key, value)
+                }
+            }
+            if (!specific && "kit-form-prefix-trigger" in words) {
+                for ((key, pair) in utilities["kit-form-prefix-trigger"].orEmpty()) {
                     val value = if (dark) pair.second else pair.first
                     if (isSupportedProperty(key, value)) put(key, value)
                 }
@@ -270,6 +278,7 @@ internal class NodeAppearance(
     val border: Color?
     val accent: Color? = values["accent-color"]?.let(EweTheme::color)
     val placeholderColor: Color? = values["placeholder-color"]?.let(EweTheme::color)
+    val drawingColor: Color? = values["drawing-color"]?.let(EweTheme::color)
 
     // Typography
     val font: TextStyle?
@@ -316,6 +325,7 @@ internal class NodeAppearance(
     val carouselArrowOffset: Float? = values["carousel-arrow-offset"]?.let(EweTheme::length)
     val objectFit: String? = values["object-fit"]
     val buttonSymbol: String? = values["button-symbol"]
+    val menuCheckedSymbol: String? = values["menu-checked-symbol"]
 
     // Border and radius
     val borderWidth: Float? = values["border-width"]?.let(EweTheme::length)

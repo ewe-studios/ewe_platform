@@ -318,4 +318,43 @@ class EweThemeTest {
         }
         assertNull(NodeAppearance(invalidNode, style(theme), dark = false).background)
     }
+
+    @Test
+    fun parsesDrawingColorMenuCheckedSymbolAndPrefixTriggerPrecedence() {
+        val manifest = """
+            {
+              "empty-icon": {
+                "drawing-color": ["#171717", "#FAFAFA"]
+              },
+              "kit-menu-checkable": {
+                "menu-checked-symbol": ["✓", "✓"]
+              },
+              "kit-form-prefix-trigger": {
+                "padding-horizontal": ["0", "0"]
+              },
+              "select-size-md": {
+                "padding-horizontal": ["10", "10"]
+              }
+            }
+        """.trimIndent()
+        val theme = EweTheme.fromManifest(manifest)
+
+        val iconNode = NodeRecord(30u, NodeKind.DRAWING_SURFACE).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("empty-icon")
+        }
+        assertEquals(EweTheme.color("#171717"), NodeAppearance(iconNode, style(theme), dark = false).drawingColor)
+        assertEquals(EweTheme.color("#FAFAFA"), NodeAppearance(iconNode, style(theme), dark = true).drawingColor)
+
+        val menuItem = NodeRecord(31u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("kit-menu-checkable")
+        }
+        assertEquals("✓", NodeAppearance(menuItem, style(theme), dark = false).menuCheckedSymbol)
+
+        val prefixTrigger = NodeRecord(32u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("kit-form-prefix-trigger select-size-md")
+        }
+        val prefixApp = NodeAppearance(prefixTrigger, style(theme), dark = false)
+        assertEquals(0f, prefixApp.paddingInsets.start)
+        assertEquals(0f, prefixApp.paddingInsets.end)
+    }
 }

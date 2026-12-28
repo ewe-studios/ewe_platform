@@ -76,10 +76,13 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
@@ -353,7 +356,7 @@ private fun RenderContent(
     val id = record.id
     if (id in LocalHiddenNodeIds.current) return
     val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
-    if ("desktop-overlay-trigger" in classes || "hover-tooltip" in classes) return
+    if (shouldHideTouchClass(classes)) return
     val bindings = record.behaviours.sorted().mapNotNull(style.behaviours::get)
     val hidden = record.flag(PropId.HIDDEN)
     if (hidden && bindings.none { it.transition }) return
@@ -518,13 +521,17 @@ private fun RenderContent(
         record.kind == NodeKind.TOOLBAR_BUTTON) &&
         parent?.kind != NodeKind.SEGMENTED_CONTROL &&
         !isTextLinkButton &&
-        (appearance.background != null || appearance.border != null || isDismissButton)
+        (appearance.background != null || appearance.border != null || isDismissButton || appearance.menuCheckedSymbol != null)
     val hasVisibleSurface = (appearance.background != null && appearance.background.alpha > 0f) ||
         (BorderSpec.fromAppearance(appearance)?.hasVisibleEdge == true)
+    val preserveExplicitRadius = "kit-empty-icon-tile" in classes ||
+        "kit-empty-outline-panel" in classes ||
+        "kit-empty-constrained-panel" in classes ||
+        "form-name-group" in classes
     val joinedShape = joinedButtonShape(classes, appearance.radius ?: 6f)
     val shape = when {
         joinedShape != null -> joinedShape
-        !isMaterial || keepPalette -> appearance.shape
+        !isMaterial || keepPalette || preserveExplicitRadius -> appearance.shape
         styledButton && hasVisibleButtonText && hasVisibleSurface -> RoundedCornerShape(20.dp)
         isPopupSurface -> RoundedCornerShape(12.dp)
         record.kind == NodeKind.STACK && hasVisibleSurface && !isButtonWithContentStack ->
@@ -585,7 +592,9 @@ private fun RenderContent(
         !isButtonWithContentStack &&
         !isPopupSurface &&
         stackChildNodes.any { forwardedChildLayout(it, store, style, dark, narrow).position in ABSOLUTE_POSITIONS }
-    if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays && record.kind != NodeKind.TEXT_INPUT && !hidePickerTabsChrome) {
+    if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays &&
+        record.kind != NodeKind.TEXT_INPUT && record.kind != NodeKind.TEXTAREA && !hidePickerTabsChrome
+    ) {
         m = m.padding(appearance.paddingInsets.toPaddingValues())
     }
     bindings.forEach { m = m.then(it.modifier(record)) }
@@ -624,7 +633,7 @@ private fun RenderContent(
                 NodeKind.DRAWING_SURFACE -> {
                     val drawing = record.props[PropId.DRAWING] as? Property.Drawing
                     if (drawing != null) {
-                        DrawingCanvas(drawing.spec, label, m)
+                        DrawingCanvas(drawing.spec, label, m, appearance.drawingColor)
                     } else {
                         EweDrawingSurface(
                             record.props[PropId.ID]?.label ?: record.id.toString(),
@@ -641,6 +650,8 @@ private fun RenderContent(
                         val align = record.props[PropId.ALIGN]?.label
                         val nodes = record.children.mapNotNull(store::record)
                         val isProgressRing = record.kind == NodeKind.STACK && "progress-ring" in classes
+                        val isHighlightedInline = record.kind == NodeKind.STACK && "label-highlighted" in classes &&
+                            nodes.isNotEmpty() && nodes.all { it.kind == NodeKind.TEXT }
                         val isBadgeStack = record.kind == NodeKind.STACK && "badge" in classes && nodes.size >= 2 &&
                             nodes.last().props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty().any {
                                 it == "badge-count" || it == "badge-dot" || it == "badge-icon"
@@ -658,6 +669,32 @@ private fun RenderContent(
                         val title = nodes.firstOrNull { it.kind == NodeKind.NAVIGATION_TITLE }
                         if (isProgressRing) {
                             ProgressRingView(record, appearance, m, children)
+                        } else if (isHighlightedInline) {
+                            val defaultColor = appearance.foreground ?: LocalContentColor.current
+                            val annotated = buildAnnotatedString {
+                                nodes.forEach { spanNode ->
+                                    val spanClasses = spanNode.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                    val spanApp = NodeAppearance(spanNode, style, dark, narrow)
+                                    val isStrong = "label-strong" in spanClasses
+                                    val spanStyle = SpanStyle(
+                                        color = spanApp.foreground ?: defaultColor,
+                                        background = spanApp.background?.takeIf { it.alpha > 0f } ?: Color.Unspecified,
+                                        fontWeight = spanApp.fontWeight ?: if (isStrong) FontWeight.SemiBold else null,
+                                        fontFamily = spanApp.fontFamily,
+                                        textDecoration = if (spanApp.underline == true) TextDecoration.Underline else null,
+                                    )
+                                    withStyle(spanStyle) {
+                                        append(spanNode.text.orEmpty())
+                                    }
+                                }
+                            }
+                            Text(
+                                text = annotated,
+                                modifier = m,
+                                style = appearance.font ?: MaterialTheme.typography.bodyMedium,
+                                fontSize = appearance.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                                lineHeight = appearance.lineHeight?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+                            )
                         } else if (isBadgeStack) {
                             val badgeTarget = nodes.first()
                             val badgeIndicator = nodes.last()
@@ -704,19 +741,25 @@ private fun RenderContent(
                                 )
                             }
                             var boxModifier = m
-                            if (triggerAppearance.fillWidth) boxModifier = boxModifier.fillMaxWidth()
-                            triggerAppearance.width?.let { wStr ->
-                                EweTheme.length(wStr)?.let { w ->
-                                    boxModifier = if (narrow && w > 300f && !insideHorizontalScroll) {
-                                        boxModifier.fillMaxWidth().widthIn(max = w.dp)
-                                    } else {
-                                        boxModifier.width(w.dp)
-                                    }
-                                } ?: EweTheme.fraction(wStr)?.let { boxModifier = boxModifier.fillMaxWidth(it) }
+                                .sizeProp(buttonTrigger.props[PropId.WIDTH], true)
+                                .sizeProp(buttonTrigger.props[PropId.HEIGHT], false)
+                            if (buttonTrigger.props[PropId.WIDTH] == null) {
+                                if (triggerAppearance.fillWidth) boxModifier = boxModifier.fillMaxWidth()
+                                triggerAppearance.width?.let { wStr ->
+                                    EweTheme.length(wStr)?.let { w ->
+                                        boxModifier = if (narrow && w > 300f && !insideHorizontalScroll) {
+                                            boxModifier.fillMaxWidth().widthIn(max = w.dp)
+                                        } else {
+                                            boxModifier.width(w.dp)
+                                        }
+                                    } ?: EweTheme.fraction(wStr)?.let { boxModifier = boxModifier.fillMaxWidth(it) }
+                                }
                             }
-                            triggerAppearance.height?.let { hStr ->
-                                EweTheme.length(hStr)?.let { boxModifier = boxModifier.height(it.dp) }
-                                    ?: EweTheme.fraction(hStr)?.let { boxModifier = boxModifier.fillMaxHeight(it) }
+                            if (buttonTrigger.props[PropId.HEIGHT] == null) {
+                                triggerAppearance.height?.let { hStr ->
+                                    EweTheme.length(hStr)?.let { boxModifier = boxModifier.height(it.dp) }
+                                        ?: EweTheme.fraction(hStr)?.let { boxModifier = boxModifier.fillMaxHeight(it) }
+                                }
                             }
                             triggerAppearance.minWidth?.let {
                                 if (it > 0f && !(narrow && it > 300f && !insideHorizontalScroll)) {
@@ -1016,12 +1059,19 @@ private fun RenderContent(
                                                 ?.split(' ')?.contains("button-with-content") == true
                                     }
                                     val isCarouselControlsX = "carousel-controls-x" in classes
-                                    val isJoinedGroup = "button-demo-joined" in classes
+                                    val isJoinedGroup = "button-demo-joined" in classes || "kit-otp-toolbar-group" in classes
                                     val isRowReverse = appearance.flexDirection == "row-reverse"
-                                    val needsNarrowHorizontalScroll = narrow && !insideHorizontalScroll && (
-                                        "kit-dt-header" in classes ||
-                                            "kit-dt-row" in classes ||
-                                            "kit-dp-cal-2" in classes
+                                    val hasEditorDiffCode = "editor-diff-code" in classes || flowNodes.any { child ->
+                                        child.props[PropId.UTILITY_CLASSES]?.label?.contains("editor-diff-code") == true
+                                    }
+                                    val needsNarrowHorizontalScroll = !insideHorizontalScroll && (
+                                        hasEditorDiffCode || (
+                                            narrow && (
+                                                "kit-dt-header" in classes ||
+                                                    "kit-dt-row" in classes ||
+                                                    "kit-dp-cal-2" in classes
+                                                )
+                                            )
                                         )
                                     val useHorizontalScroll = appearance.scrollHorizontal || needsNarrowHorizontalScroll
                                     val skipAutoWrap = insideHorizontalScroll ||
@@ -1045,9 +1095,13 @@ private fun RenderContent(
                                     val hasFlexBasis = flowNodes.any {
                                         NodeAppearance(it, style, dark, narrow).flexBasis != null
                                     }
-                                    val wrapIntoSingleColumn = narrow && appearance.flexWrap && !useHorizontalScroll && !skipAutoWrap && (
-                                        "explorer-chart-cases" in classes ||
-                                            flowNodes.any { (NodeAppearance(it, style, dark, narrow).flexBasis ?: 0f) >= 200f }
+                                    val narrowFormRow = LocalConfiguration.current.screenWidthDp < 500 &&
+                                        "form-row" in classes && flowNodes.size >= 2
+                                    val wrapIntoSingleColumn = narrowFormRow || (
+                                        narrow && appearance.flexWrap && !useHorizontalScroll && !skipAutoWrap && (
+                                            "explorer-chart-cases" in classes ||
+                                                flowNodes.any { (NodeAppearance(it, style, dark, narrow).flexBasis ?: 0f) >= 200f }
+                                            )
                                         )
                                     val allowWrapWithGrow = appearance.flexWrap && narrow &&
                                         (hasFlexBasis || "explorer-chart-cases" in classes)
@@ -1275,7 +1329,7 @@ private fun RenderContent(
                         else -> ContentScale.Crop
                     }
                     if (drawing != null) {
-                        DrawingCanvas(drawing.spec, label, m)
+                        DrawingCanvas(drawing.spec, label, m, appearance.drawingColor)
                     } else if ("spinner-ring" in classes) {
                         SpinnerRingView(m, tint)
                     } else {
@@ -1347,7 +1401,15 @@ private fun RenderContent(
                             hasVisibleButtonText -> PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                             else -> PaddingValues(0.dp)
                         }
-                        val showMenuChevron = "menu-trigger" in classes && record.children.isEmpty()
+                        val isToolbarMenuTrigger = "dropdown-size" in classes ||
+                            "dropdown-options" in classes ||
+                            classes.any { it.startsWith("dropdown-size") || it.startsWith("dropdown-options") } ||
+                            (name != null && (name.contains("dropdown-size") || name.contains("dropdown-options")))
+                        val showMenuChevron = "menu-trigger" in classes &&
+                            record.children.isEmpty() &&
+                            !isToolbarMenuTrigger &&
+                            ("select-trigger" in classes || "picker-field" in classes || classes.any { it.startsWith("select-") })
+                        val showMenuCheck = appearance.menuCheckedSymbol != null && record.flag(PropId.CHECKED)
                         val minButtonHeight = when {
                             isCalendarDay -> 0.dp
                             "picker-tile" in classes -> 20.dp
@@ -1376,6 +1438,12 @@ private fun RenderContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
+                                if (showMenuCheck) {
+                                    val checkTint = resolvedButtonForeground ?: LocalContentColor.current
+                                    CompositionLocalProvider(LocalContentColor provides checkTint) {
+                                        DefaultEweIcon("check", Modifier.size(14.dp))
+                                    }
+                                }
                                 label()
                                 if (showMenuChevron) {
                                     val chevronTint = resolvedButtonForeground
@@ -1425,7 +1493,10 @@ private fun RenderContent(
                         NodeAppearance(parent, style, dark, narrow).let { pa ->
                             (pa.background != null && pa.background.alpha > 0f) || pa.border != null
                         }
-                    var fieldModifier = m.defaultMinSize(minHeight = 36.dp)
+                    val explicitHeightDp = EweTheme.length(appearance.height.orEmpty())?.dp
+                        ?: appearance.minHeight?.takeIf { it > 0f }?.dp
+                    val compactInput = explicitHeightDp != null && explicitHeightDp < 30.dp
+                    var fieldModifier = if (compactInput) m else m.defaultMinSize(minHeight = 36.dp)
                     if (!hasOwnChrome && !parentHasChrome) {
                         fieldModifier = fieldModifier
                             .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(6.dp))
@@ -1447,15 +1518,15 @@ private fun RenderContent(
                         keyboardActions =
                             KeyboardActions(onDone = { bridge.send(EventId.SUBMIT, id, value) }),
                         decorationBox = { innerTextField ->
-                            val innerPad = if (appearance.paddingInsets.isNonZero) {
-                                PaddingValues(
+                            val innerPad = when {
+                                compactInput -> PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                appearance.paddingInsets.isNonZero -> PaddingValues(
                                     start = appearance.paddingInsets.start.coerceAtLeast(8f).dp,
                                     top = appearance.paddingInsets.top.coerceAtLeast(4f).dp,
                                     end = appearance.paddingInsets.end.coerceAtLeast(8f).dp,
                                     bottom = appearance.paddingInsets.bottom.coerceAtLeast(4f).dp,
                                 )
-                            } else {
-                                PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                else -> PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             }
                             Box(
                                 modifier = Modifier
@@ -1561,11 +1632,34 @@ private fun RenderContent(
                 NodeKind.TOGGLE_BUTTON ->
                     ToggleButtonControl(record, bridge, appearance, enabled, m, children)
                 NodeKind.TEXTAREA ->
-                    TextAreaControl(record, bridge, formInputs, enabled, m)
+                    TextAreaControl(record, bridge, formInputs, appearance, classes, enabled, m)
                 NodeKind.TOOLBAR ->
                     ToolbarControl(record, appearance, spacing, m, children)
                 NodeKind.SLIDER ->
-                    SliderControl(record, bridge, enabled, m)
+                    if (isLayoutSplitter(classes)) {
+                        val isVerticalSplitter = "layout-splitter-vertical" in classes ||
+                            record.props[PropId.AXIS]?.label == "Vertical"
+                        val splitterColor = appearance.border
+                            ?: appearance.background?.takeIf { it.alpha > 0f }
+                            ?: MaterialTheme.colorScheme.outlineVariant
+                        if (isVerticalSplitter) {
+                            Box(
+                                Modifier
+                                    .width(1.dp)
+                                    .heightIn(min = 24.dp)
+                                    .background(splitterColor),
+                            )
+                        } else {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(splitterColor),
+                            )
+                        }
+                    } else {
+                        SliderControl(record, bridge, enabled, m)
+                    }
                 NodeKind.SELECT ->
                     SelectControl(record, bridge, enabled, verticalArrangement, m, children)
                 NodeKind.COMBOBOX ->
@@ -1577,9 +1671,35 @@ private fun RenderContent(
                 NodeKind.LIST, NodeKind.INSET_LIST ->
                     InsetList(record.children, m, spacing, scroll) { RenderNode(store, bridge, it, style) }
                 NodeKind.SCROLL -> {
+                    val isBothScroll = "scrollbar-both" in classes
                     val isHorizontalScroll = appearance.scrollHorizontal ||
                         record.props[PropId.AXIS]?.label == "Horizontal"
-                    if (isHorizontalScroll) {
+                    val hasExplicitHeight = record.props[PropId.HEIGHT] != null ||
+                        appearance.height != null ||
+                        "diff-frame" in classes ||
+                        "editor-diff-revision" in classes
+                    val boundedMod = if (LocalInsideVerticalScroll.current &&
+                        record.props[PropId.HEIGHT] == null && appearance.height == null &&
+                        (isBothScroll || "diff-frame" in classes || "editor-diff-revision" in classes)
+                    ) {
+                        m.heightIn(max = 512.dp)
+                    } else {
+                        m
+                    }
+                    if (isBothScroll) {
+                        Column(
+                            boundedMod
+                                .verticalScroll(rememberScrollState(), enabled = scroll)
+                                .horizontalScroll(rememberScrollState(), enabled = scroll),
+                        ) {
+                            CompositionLocalProvider(
+                                LocalInsideVerticalScroll provides true,
+                                LocalInsideHorizontalScroll provides true,
+                            ) {
+                                children()
+                            }
+                        }
+                    } else if (isHorizontalScroll) {
                         Row(
                             m.horizontalScroll(rememberScrollState(), enabled = scroll),
                             horizontalArrangement = horizontalArrangement,
@@ -1589,10 +1709,10 @@ private fun RenderContent(
                                 children()
                             }
                         }
-                    } else if (LocalInsideVerticalScroll.current) {
+                    } else if (LocalInsideVerticalScroll.current && !hasExplicitHeight) {
                         Column(m) { children() }
                     } else {
-                        Column(m.verticalScroll(rememberScrollState(), enabled = scroll)) {
+                        Column(boundedMod.verticalScroll(rememberScrollState(), enabled = scroll)) {
                             CompositionLocalProvider(LocalInsideVerticalScroll provides true) {
                                 children()
                             }
@@ -1938,11 +2058,18 @@ private fun BoxScope.absoluteOverlayModifier(layout: ForwardedChildLayout): Modi
     return if (offsetX != 0f || offsetY != 0f) base.offset(x = offsetX.dp, y = offsetY.dp) else base
 }
 
+internal fun shouldHideTouchClass(classes: List<String>): Boolean =
+    "desktop-overlay-trigger" in classes || "hover-tooltip" in classes || "hover-only" in classes
+
+internal fun isLayoutSplitter(classes: List<String>): Boolean =
+    classes.any { it.startsWith("layout-splitter") }
+
 @Composable
 private fun DrawingCanvas(
     drawing: DrawingSpec,
     contentDescription: String?,
     modifier: Modifier,
+    overrideColor: Color? = null,
 ) {
     val canvasMod = if (contentDescription != null) {
         modifier.semantics { this.contentDescription = contentDescription }
@@ -1992,7 +2119,11 @@ private fun DrawingCanvas(
             val g = ((mark.colorRgba shr 16) and 0xFFu).toInt()
             val b = ((mark.colorRgba shr 8) and 0xFFu).toInt()
             val a = (mark.colorRgba and 0xFFu).toInt()
-            val color = Color(r, g, b, a)
+            val color = if (overrideColor != null) {
+                overrideColor.copy(alpha = (a / 255f) * overrideColor.alpha)
+            } else {
+                Color(r, g, b, a)
+            }
             if (mark.strokeWidth <= 0f) {
                 drawPath(path, color = color, style = Fill)
             } else {
