@@ -206,37 +206,69 @@ function applyClasses(node, classes) {
   if (node.tagName === "INPUT" || node.tagName === "TEXTAREA") {
     node.readOnly = ordered.includes("input-read-only");
   }
+  let fillLight = "", fillDark = "";
+  let hslaH = "", hslaS = "", hslaL = "";
+  for (const word of ordered) {
+    if (word.startsWith("color-fill-")) {
+      const match = /^color-fill-([0-9a-fA-F]{8})(?:-([0-9a-fA-F]{8}))?$/.exec(word);
+      if (match) {
+        fillLight = "#" + match[1];
+        fillDark = "#" + (match[2] ?? match[1]);
+      }
+    } else if (word.startsWith("picker-hsla-")) {
+      const match = /^picker-hsla-([hsl])-(\d+)$/.exec(word);
+      if (match) {
+        if (match[1] === "h") hslaH = match[2];
+        else if (match[1] === "s") hslaS = match[2] + "%";
+        else if (match[1] === "l") hslaL = match[2] + "%";
+      }
+    }
+  }
+  if (fillLight) {
+    node.setAttribute("data-ewe-color-fill", "");
+    node.style.setProperty?.("--ewe-color-fill-light", fillLight);
+    node.style.setProperty?.("--ewe-color-fill-dark", fillDark);
+  } else {
+    node.removeAttribute("data-ewe-color-fill");
+    node.style.removeProperty?.("--ewe-color-fill-light");
+    node.style.removeProperty?.("--ewe-color-fill-dark");
+  }
+  for (const [prop, val] of [["--ewe-hsla-h", hslaH], ["--ewe-hsla-s", hslaS], ["--ewe-hsla-l", hslaL]]) {
+    if (val) node.style.setProperty?.(prop, val);
+    else node.style.removeProperty?.(prop);
+  }
   utilityClasses.set(node, applied);
 }
 
-// Track optional <label class="ewe-checkbox-label"> wrappers around checkbox inputs.
-const checkboxWrappers = new WeakMap();
-const mountedNode = node => checkboxWrappers.get(node)?.label ?? node;
+// Track optional <label class="ewe-checkbox-label" | "ewe-radio-label"> wrappers around void inputs.
+const labeledInputWrappers = new WeakMap();
+const mountedNode = node => labeledInputWrappers.get(node)?.label ?? node;
 
-function syncCheckboxLabel(doc, input, text) {
-  const existing = checkboxWrappers.get(input);
+function syncLabeledInput(doc, input, text, labelClass) {
+  const existing = labeledInputWrappers.get(input);
   if (!text) {
     if (existing) {
       const { label } = existing;
       if (label.parentNode) label.parentNode.insertBefore(input, label);
       label.remove();
-      checkboxWrappers.delete(input);
+      labeledInputWrappers.delete(input);
     }
     return;
   }
   if (existing) {
+    existing.label.className = labelClass;
     existing.span.textContent = text;
     return;
   }
   const label = doc.createElement("label");
-  label.className = "ewe-checkbox-label";
+  label.className = labelClass;
   if (input.hasAttribute("hidden")) label.setAttribute("hidden", "");
   const span = doc.createElement("span");
   span.textContent = text;
   if (input.parentNode) input.parentNode.insertBefore(label, input);
   label.appendChild(input);
   label.appendChild(span);
-  checkboxWrappers.set(input, { label, span });
+  labeledInputWrappers.set(input, { label, span, labelClass });
 }
 
 // Portable marks use unit coordinates and straight red, green, blue and alpha bytes.
@@ -382,7 +414,7 @@ function applyProp(node, id, type, value) {
       if (hidden ? v : !v) node.setAttribute(attr, "");
       else node.removeAttribute(attr);
       if (hidden) {
-        const wrapper = checkboxWrappers.get(node);
+        const wrapper = labeledInputWrappers.get(node);
         if (wrapper) {
           if (v) wrapper.label.setAttribute("hidden", "");
           else wrapper.label.removeAttribute("hidden");
@@ -740,15 +772,15 @@ export class FrameApplicator {
     for (const [prop, field] of [["disabled", "disabled"], ["hidden", "hidden"], ["checked", "checked"], ["readOnly", "readOnly"]]) {
       if (prop in target && replacement[field] !== target[field]) target[prop] = replacement[field];
     }
-    const nextWrapper = checkboxWrappers.get(replacement);
+    const nextWrapper = labeledInputWrappers.get(replacement);
     if (nextWrapper) {
-      syncCheckboxLabel(this.document, target, nextWrapper.span.textContent);
+      syncLabeledInput(this.document, target, nextWrapper.span.textContent, nextWrapper.labelClass);
     }
     this.discard(replacement);
     return true;
   }
   discard(node) {
-    checkboxWrappers.delete(node);
+    labeledInputWrappers.delete(node);
     portableDrawings.get(node)?.disconnect();
     portableDrawings.delete(node);
     viewportBindings.get(node)?.();
@@ -1075,8 +1107,9 @@ export class FrameApplicator {
       }
       case "SetText": {
         const node = this.node(m.nodeId);
-        if (this.sharedKinds.get(node) === "CHECKBOX") {
-          syncCheckboxLabel(d, node, m.text ?? "");
+        const kind = this.sharedKinds.get(node);
+        if (kind === "CHECKBOX" || kind === "RADIO") {
+          syncLabeledInput(d, node, m.text ?? "", kind === "RADIO" ? "ewe-radio-label" : "ewe-checkbox-label");
           break;
         }
         for (const child of Array.from(node.childNodes)) this.discard(child);
@@ -1085,6 +1118,9 @@ export class FrameApplicator {
       case "SetProp": {
         const node = this.node(m.nodeId);
         applyProp(node, m.prop, m.valueType, m.value);
+        if (m.prop === wire.PropId.A11Y_LABEL && this.sharedKinds.get(node) === "RADIO") {
+          syncLabeledInput(d, node, m.value?.v ?? "", "ewe-radio-label");
+        }
         if (m.prop === wire.PropId.UTILITY_CLASSES && node.classList.contains("focus-on-update")) {
           this.pendingFocus.push(node);
         }

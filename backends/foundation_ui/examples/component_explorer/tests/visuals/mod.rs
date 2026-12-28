@@ -6,4 +6,5 @@
 
 mod alert;
 mod carousel;
+mod color_picker;
 mod harness;
