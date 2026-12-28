@@ -4,6 +4,11 @@ import SwiftUI
 
 @MainActor public protocol CommandHost: AnyObject {
   func run(_ command: ewe_ui_NativeCommandId, args: [String: Value]) -> Bool
+  func sendNotification(title: String, body: String, subtitle: String?) -> Bool
+}
+
+public extension CommandHost {
+  func sendNotification(title: String, body: String, subtitle: String?) -> Bool { false }
 }
 public struct EventInput: Sendable {
   public let nodeId: UInt32

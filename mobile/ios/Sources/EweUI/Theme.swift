@@ -1154,14 +1154,22 @@ struct EweNodeStyle: ViewModifier {
     if node.kind == .stack {
       let isPage = hasExact("explorer-page") || hasExact("explorer-detail-body")
         || hasExact("catalog-page")
+      let isNotificationBanner =
+        hasExact("notification-card") || hasExact("kit-confirm-toast") || hasExact("att-toast")
       let isCardSurface = hasExact("explorer-detail-sample") || hasExact("explorer-card")
         || hasExact("example-frame") || hasExact("kit-confirm-frame")
         || hasExact("accordion-group") || hasExact("menu-entries")
         || hasExact("kit-menu-popup") || hasExact("popover")
-        || hasExact("kit-confirm-toast")
       if isPage {
         style.background = Color(uiColor: .systemGroupedBackground)
         style.borderColor = nil
+      } else if isNotificationBanner {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 24, topTrailing: 24, bottomTrailing: 24, bottomLeading: 24)
+        style.shadow = .medium
       } else if isCardSurface {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.borderColor = Color(uiColor: .separator).opacity(0.55)

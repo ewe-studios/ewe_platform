@@ -27,13 +27,30 @@ import SwiftUI
     #endif
     return node(1)
   }
-  private static func isHiddenDesktopElement(_ node: NodeRecord) -> Bool {
+  static func isHiddenDesktopElement(_ node: NodeRecord) -> Bool {
     guard let classes = node.props[.utilityClasses]?.description else { return false }
     let tokens = classes.split(whereSeparator: { $0.isWhitespace })
     #if os(iOS)
-      if tokens.contains("hover-only") { return true }
+      if tokens.contains("hover-only") && !tokens.contains("notification-close") { return true }
     #endif
     return tokens.contains("desktop-overlay-trigger") || tokens.contains("hover-tooltip")
+  }
+  static func isNotificationOverlay(_ node: NodeRecord, classTokens: [Substring]) -> Bool {
+    if classTokens.contains("notification-stack")
+      || classTokens.contains("notification-layer")
+      || classTokens.contains("toast-layer")
+      || classTokens.contains("kit-notification-layer")
+      || classTokens.contains("notification-region")
+    {
+      return true
+    }
+    if classTokens.contains("notification"), classTokens.contains("live-region-polite") {
+      return true
+    }
+    if node.props[.id]?.description == "alert-dialog-notification" {
+      return true
+    }
+    return false
   }
   func records(_ node: NodeRecord) -> [NodeRecord] {
     node.children.compactMap(store.record).filter {
@@ -45,7 +62,10 @@ import SwiftUI
     var style = theme.resolve(classes, dark: dark, compact: compact)
     if node.kind == .stack,
       classes.split(whereSeparator: { $0.isWhitespace }).contains("button-with-content"),
-      let trigger = records(node).first(where: { $0.kind == .button })
+      let trigger = records(node).first(where: {
+        $0.kind == .button || $0.kind == .cancelButton || $0.kind == .submitButton
+          || $0.kind == .destructiveButton
+      })
     {
       let triggerClasses = trigger.props[.utilityClasses]?.description ?? ""
       let triggerStyle = theme.resolve(triggerClasses, dark: dark, compact: compact)
@@ -93,7 +113,7 @@ import SwiftUI
           return AnyView(EmptyView())
         }
         #if os(iOS)
-          if classTokens.contains("hover-only") {
+          if classTokens.contains("hover-only") && !classTokens.contains("notification-close") {
             return AnyView(EmptyView())
           }
         #endif
@@ -102,16 +122,32 @@ import SwiftUI
         if (compact && resolved.hideBelowWide) || (!compact && resolved.hideWide) {
           return AnyView(EmptyView())
         }
-        if resolved.isToast {
+        let isHoistedNotification =
+          resolved.isToast || EweScreen.isNotificationOverlay(n, classTokens: classTokens)
+        if isHoistedNotification {
+          let hasVisibleContent =
+            !screen.records(n).isEmpty || !(n.text?.isEmpty ?? true)
+          guard hasVisibleContent else { return AnyView(EmptyView()) }
+          let forwardNative =
+            classTokens.contains("native-notification")
+            || classTokens.contains("system-notification")
           return AnyView(
-            EweOverlay(identity: n.identity, zIndex: 20) {
-              VStack {
+            EweOverlay(identity: n.identity, zIndex: 25) {
+              VStack(spacing: 8) {
                 ordinary
-                  .padding(.top, 12)
-                  .padding(.horizontal, 16)
+                  .frame(maxWidth: 420)
+                  .padding(.top, 10)
+                  .padding(.horizontal, 14)
                 Spacer(minLength: 0)
               }
               .frame(maxWidth: .infinity, maxHeight: .infinity)
+              .onAppear {
+                if forwardNative,
+                  let payload = EweNotificationCenter.extractPayload(from: n, in: screen.store)
+                {
+                  EweNotificationCenter.shared.post(payload)
+                }
+              }
             })
         }
         let isFloatingPopover =
@@ -332,7 +368,10 @@ import SwiftUI
           }
         }
         if n.kind == .stack, classTokens.contains("button-with-content"),
-          let trigger = childRecords.first(where: { $0.kind == .button })
+          let trigger = childRecords.first(where: {
+            $0.kind == .button || $0.kind == .cancelButton || $0.kind == .submitButton
+              || $0.kind == .destructiveButton
+          })
         {
           let faces = childRecords.filter { $0 !== trigger }
           let triggerLabel = trigger.props[.a11yLabel]?.description ?? trigger.text ?? ""
@@ -986,9 +1025,44 @@ import SwiftUI
         content = AnyView(
           EweSubmitButton(node: n, expandWidth: expand) { screen.sendButton(n, draft: sheetDraft) })
       case .cancelButton:
-        let expand = resolved.fillWidth || (resolved.flexGrow ?? 0) > 0
-        content = AnyView(
-          EweCancelButton(node: n, expandWidth: expand) { screen.sendButton(n, draft: sheetDraft) })
+        let cancelTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        let isCloseIcon =
+          cancelTokens.contains("kit-confirm-cross")
+          || cancelTokens.contains("kit-dialog-close")
+          || cancelTokens.contains("kit-dismiss")
+          || resolved.buttonSymbol == "×"
+        if isCloseIcon {
+          content = AnyView(
+            Button {
+              screen.sendButton(n, draft: sheetDraft)
+            } label: {
+              if designStyle == .appleIOS {
+                Image(systemName: "xmark.circle.fill")
+                  .symbolRenderingMode(.hierarchical)
+                  .font(.system(size: 24))
+                  .foregroundStyle(.secondary)
+                  .frame(width: 30, height: 30)
+                  .contentShape(Circle())
+                  .clipShape(Circle())
+              } else {
+                Image(systemName: "xmark")
+                  .font(.system(size: 13, weight: .semibold))
+                  .foregroundStyle(.secondary)
+                  .frame(width: 28, height: 28)
+                  .contentShape(Circle())
+                  .clipShape(Circle())
+              }
+            }
+            .buttonStyle(.plain)
+            .clipShape(Circle())
+            .accessibilityLabel(n.props[.a11yLabel]?.description ?? n.text ?? "Close"))
+        } else {
+          let expand = resolved.fillWidth || (resolved.flexGrow ?? 0) > 0
+          content = AnyView(
+            EweCancelButton(node: n, expandWidth: expand) {
+              screen.sendButton(n, draft: sheetDraft)
+            })
+        }
       case .destructiveButton:
         let expand = resolved.fillWidth || (resolved.flexGrow ?? 0) > 0
         content = AnyView(
@@ -1756,7 +1830,19 @@ extension NodeRecord {
   import UIKit
   @MainActor public final class SystemCommandHost: CommandHost {
     private let presenter: () -> UIViewController?
-    public init(presenter: @escaping () -> UIViewController?) { self.presenter = presenter }
+    private let notifications: EweNotificationCenter
+    public init(
+      presenter: @escaping () -> UIViewController?,
+      notifications: EweNotificationCenter = .shared
+    ) {
+      self.presenter = presenter
+      self.notifications = notifications
+      notifications.installForegroundDelegate()
+    }
+    public func sendNotification(title: String, body: String, subtitle: String? = nil) -> Bool {
+      notifications.post(EweNotificationPayload(title: title, body: body, subtitle: subtitle))
+      return true
+    }
     public func run(_ command: ewe_ui_NativeCommandId, args: [String: Value]) -> Bool {
       switch command {
       case .haptic:

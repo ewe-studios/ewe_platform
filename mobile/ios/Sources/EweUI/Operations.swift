@@ -215,7 +215,30 @@ private func value(_ op: any WireValue) -> Value? {
         for i in 0..<v.argsCount {
           if let a = v.args(at: i), let name = a.name, let typed = value(a) { args[name] = typed }
         }
-        guard v.command != .unknown else {
+        if v.command == .unknown {
+          let title = args["title"]?.description ?? ""
+          let body = args["body"]?.description ?? args["message"]?.description ?? ""
+          let subtitle = args["subtitle"]?.description
+          if !title.isEmpty || !body.isEmpty {
+            let handled =
+              commands?.sendNotification(
+                title: title.isEmpty ? "Notification" : title,
+                body: body,
+                subtitle: subtitle)
+              ?? false
+            if !handled {
+              EweNotificationCenter.shared.post(
+                EweNotificationPayload(
+                  title: title.isEmpty ? "Notification" : title,
+                  body: body,
+                  subtitle: subtitle))
+            }
+            commandLog.append([
+              "command": "SEND_NOTIFICATION",
+              "args": args.mapValues(\.description),
+            ])
+            return
+          }
           report("UnknownCommand", row)
           return
         }
