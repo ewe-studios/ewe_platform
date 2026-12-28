@@ -4,10 +4,11 @@ use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{NameLimits, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    validate_and_normalize_document, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseConfig, PromiseDocument, PromiseId,
-    PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
+    validate_and_normalize_document, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
+    CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise,
+    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest,
+    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
+    TaskStatus, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -1539,5 +1540,9 @@ impl PromiseStore for MemoryPromiseStore {
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> PromiseFuture<'_, Promise> {
         Box::pin(async move { self.update_document_inner(req) })
+    }
+
+    fn list_audit_events(&self, _query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
+        Box::pin(async { todo!("Story 6 Step 2") })
     }
 }

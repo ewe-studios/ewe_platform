@@ -15,11 +15,12 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    decode_stored_document, validate_and_normalize_document, CancelPromiseRequest, CreateOutcome,
-    CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, NameLimits, Promise, PromiseConfig,
-    PromiseDocument, PromiseFuture, PromiseId, PromiseName, PromisePayload, PromiseStatus,
-    PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
+    decode_stored_document, validate_and_normalize_document, AuditEventPage, AuditEventQuery,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
+    NameLimits, Promise, PromiseConfig, PromiseDocument, PromiseFuture, PromiseId, PromiseName,
+    PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
+    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
+    TaskStatus, UpdateDocumentRequest,
 };
 use foundation_vfs::EmptyFs;
 use tracing::{debug, info, warn};
@@ -1879,6 +1880,10 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> PromiseFuture<'_, Promise> {
         Box::pin(async move { self.update_document_inner(req).await })
+    }
+
+    fn list_audit_events(&self, _query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
+        Box::pin(async { todo!("Story 6 Step 2") })
     }
 }
 

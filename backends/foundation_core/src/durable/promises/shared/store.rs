@@ -3,9 +3,9 @@
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    Promise, PromiseId, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -72,4 +72,7 @@ pub trait PromiseStore: Send + Sync {
         &self,
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> PromiseFuture<'_, Promise>;
+
+    /// Lists append-only audit events matching `query` in strict ascending `seq` order.
+    fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage>;
 }
