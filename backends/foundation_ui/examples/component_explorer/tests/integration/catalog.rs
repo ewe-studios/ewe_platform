@@ -31,7 +31,11 @@ async fn ios_catalog_keeps_one_lazy_viewport_during_search() {
         Some(&gallery["id"])
     );
     let all_cards = active_component_cards(&store);
-    assert_eq!(all_cards.len(), component_explorer::REFERENCE_PANELS.len());
+    let expected_count = component_explorer::REFERENCE_PANELS
+        .iter()
+        .filter(|key| **key != "Welcome")
+        .count();
+    assert_eq!(all_cards.len(), expected_count);
     assert_eq!(
         gallery["children"].as_array().unwrap().len(),
         all_cards.len()
@@ -46,7 +50,13 @@ async fn ios_catalog_keeps_one_lazy_viewport_during_search() {
     let mut input = EventInput::receiving_view();
     input.node_id = u32::try_from(search["id"].as_u64().unwrap()).unwrap();
     input.event_name = "change".into();
-    for (query, expected) in [("Avatar", &[String::from("Avatar")][..]), ("", &all_cards)] {
+    for (query, expected) in [
+        (
+            "Avatar",
+            &[String::from("Avatar"), String::from("Empty")][..],
+        ),
+        ("", &all_cards),
+    ] {
         input.value = query.into();
         let reply = core
             .trigger(action.into(), input.clone())
@@ -112,81 +122,7 @@ async fn catalog_sections_keep_the_original_workflow_entry() {
     assert_eq!(named(&store, "file-command")["text"], "File");
 }
 
-// Why: A story visit must preserve the user's component selections.
-// What: The public checkbox goes from mixed to selected once after a Settings round trip.
-#[valtron_test]
-async fn checkbox_group_keeps_selection_across_its_related_story() {
-    let ctx = foundation_core::env::host();
-    component_explorer::install(&ctx);
-    let registry = component_explorer::registry::<false>().unwrap();
-    let core = NativeCore::builder(NativePlatform::Desktop, ctx, registry).build();
-    let mut store = RefStore::new();
-    let full = core
-        .trigger(
-            "host:component_catalog".into(),
-            EventInput::receiving_view(),
-        )
-        .await
-        .unwrap()
-        .expect("Receive the catalog");
-    assert!(store.receive(&full));
-    change(&core, &mut store, "gallery-checkbox-notes", true).await;
-    assert_eq!(
-        named(&store, "gallery-checkbox-all")["props"]["INDETERMINATE"],
-        "true"
-    );
-    assert_eq!(
-        named(&store, "gallery-switch-enabled")["props"]["CHECKED"],
-        "false"
-    );
-    tap(&core, &mut store, "Checkbox").await;
-
-    change(&core, &mut store, "checkbox-notes", true).await;
-    assert_eq!(
-        named(&store, "checkbox-all")["props"]["INDETERMINATE"],
-        "true"
-    );
-    tap(&core, &mut store, "related-product-updates").await;
-    assert_eq!(
-        named(&store, "accepted-setting-changes")["text"],
-        "Accepted changes: 0"
-    );
-    tap(&core, &mut store, "show-catalog").await;
-    assert_eq!(
-        named(&store, "checkbox-selected-count")["text"],
-        "Selected 1 of 2"
-    );
-
-    let before = named(&store, "checkbox-all")["id"].clone();
-    change(&core, &mut store, "checkbox-all", true).await;
-    change(&core, &mut store, "checkbox-all", true).await;
-    let all = named(&store, "checkbox-all");
-    assert_eq!(all["id"], before);
-    assert_eq!(all["props"]["INDETERMINATE"], "false");
-    assert_eq!(all["props"]["CHECKED"], "true");
-    assert_eq!(
-        named(&store, "checkbox-selected-count")["text"],
-        "Selected 2 of 2"
-    );
-    assert_eq!(
-        named(&store, "checkbox-activation-count")["text"],
-        "Checkbox activations: 2"
-    );
-    let locked = named(&store, "checkbox-locked");
-    assert_eq!(locked["props"]["ENABLED"], "false");
-    assert_eq!(locked["props"]["CHECKED"], "true");
-    assert!(locked["actions"]["CHANGE"].is_null());
-    tap(&core, &mut store, "checkbox-reset").await;
-    assert_eq!(
-        named(&store, "checkbox-selected-count")["text"],
-        "Selected 0 of 2"
-    );
-    assert_eq!(
-        named(&store, "checkbox-activation-count")["text"],
-        "Checkbox activations: 0"
-    );
-}
-
+mod checkbox;
 async fn change(core: &NativeCore, store: &mut RefStore, name: &str, checked: bool) {
     let control = named(store, name);
     let mut input = EventInput::receiving_view();
@@ -211,7 +147,7 @@ fn explorer_reference_keys_follow_the_approved_order() {
         .filter(|line| !line.starts_with('#'))
         .flat_map(|line| line.split(", "))
         .collect::<Vec<_>>();
-    assert_eq!(expected.len(), 84);
+    assert_eq!(expected.len(), 85);
     assert_eq!(
         expected.iter().copied().collect::<BTreeSet<_>>().len(),
         expected.len(),
@@ -229,7 +165,7 @@ pub(super) fn active_component_cards(store: &RefStore) -> Vec<String> {
         .filter_map(|node| {
             node["props"]["ID"]
                 .as_str()?
-                .strip_prefix("gallery-card-")
+                .strip_prefix("gallery-title-")
                 .map(str::to_owned)
         })
         .collect()
@@ -256,7 +192,10 @@ async fn active_component_cards_match_the_gallery_assignments() {
     let cards = active_component_cards(&store);
     assert_gallery_registration(source_map, &cards);
     let registered: BTreeSet<_> = cards.iter().map(String::as_str).collect();
-    let reference: BTreeSet<_> = component_explorer::REFERENCE_PANELS.into_iter().collect();
+    let reference: BTreeSet<_> = component_explorer::REFERENCE_PANELS
+        .into_iter()
+        .filter(|key| *key != "Welcome")
+        .collect();
     assert_eq!(
         registered, reference,
         "Active cards match the Explorer references"
@@ -276,6 +215,7 @@ fn assert_gallery_registration(source_map: &str, cards: &[String]) {
                 .expect("Read a Gallery source name")
                 .0
         })
+        .filter(|name| *name != "Welcome")
         .collect::<Vec<_>>();
     let assigned: BTreeSet<_> = rows.iter().copied().collect();
     let registered: BTreeSet<_> = cards.iter().map(String::as_str).collect();
@@ -345,6 +285,7 @@ async fn settings_and_forms_cards_open_exact_details_and_keep_the_filter() {
                 "InputGroup",
                 "NumberInput",
                 "OtpInput",
+                "Picker",
                 "Questionnaire",
                 "Rating",
                 "Speech",
@@ -357,9 +298,11 @@ async fn settings_and_forms_cards_open_exact_details_and_keep_the_filter() {
         tap(&core, &mut store, "gallery-category").await;
         tap(&core, &mut store, &format!("category-{category}")).await;
         for key in expected {
-            assert!(active_component_cards(&store)
-                .iter()
-                .any(|active| active == key));
+            assert!(
+                active_component_cards(&store)
+                    .iter()
+                    .any(|active| active == key)
+            );
             assert_eq!(
                 named(&store, &format!("gallery-preview-{key}"))["kind"],
                 "STACK"

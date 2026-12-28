@@ -11,9 +11,9 @@ async fn calendar_matches_all_three_kit_frames() {
         desktop.resize(gpui::size(px(1141.), px(1399.)));
         for _ in 0..2 {
             for (section, top, height) in [
-                ("single", 203., 286.),
-                ("multiple", 576., 332.),
-                ("disabled", 995., 286.),
+                ("single", 235., 286.),
+                ("multiple", 608., 332.),
+                ("disabled", 1027., 286.),
             ] {
                 let frame = desktop
                     .named_bounds(&format!("calendar-{section}-frame"))

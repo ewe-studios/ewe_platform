@@ -1,5 +1,7 @@
 //! Place named streams between a directed set of stages.
 
+mod captions;
+
 use alloc::{
     borrow::Cow,
     collections::{BTreeMap, VecDeque},
@@ -18,13 +20,21 @@ use super::{color, coordinate, drawing_index, polygon, ChartCategory, Header, Re
 
 /// A named stage in a flow chart.
 #[derive(Clone, Debug)]
-pub struct SankeyNode(ChartCategory);
+pub struct SankeyNode(ChartCategory, Option<u32>);
 
 impl SankeyNode {
     /// Set the stage identity and label.
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
-        Self(ChartCategory::new(name, label))
+        Self(ChartCategory::new(name, label), None)
+    }
+
+    /// Set the node fill and the source color of its outgoing ribbons.
+    /// The bytes specify red, green, blue and alpha in this order.
+    #[must_use]
+    pub fn with_color(mut self, ink: u32) -> Self {
+        self.1 = Some(ink);
+        self
     }
 }
 
@@ -57,13 +67,21 @@ impl SankeyLink {
 
 /// A flow chart that preserves named stage and link geometry.
 #[derive(Clone, Debug)]
-pub struct SankeyChart(Header);
+pub struct SankeyChart(Header, Option<captions::Layout>);
 
 impl SankeyChart {
     /// Set the chart identity and title.
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, title: impl Into<HtmlText>) -> Self {
-        Self(Header::new(name, title))
+        Self(Header::new(name, title), None)
+    }
+
+    /// Center the columns and scale weights by their square roots.
+    /// Reserve space for the specified number of caption lines at this plot height.
+    #[must_use]
+    pub fn with_caption_layout(mut self, height: f64, lines: u8) -> Self {
+        self.1 = Some(captions::Layout { height, lines });
+        self
     }
 
     /// Draw directed, acyclic flows. Return no view for missing stages or invalid weights.
@@ -87,27 +105,36 @@ impl SankeyChart {
                 Some(Flow {
                     from: *names.get(link.source.as_ref())?,
                     to: *names.get(link.target.as_ref())?,
-                    weight: link.value / max,
+                    weight: if self.1.is_some() {
+                        libm::sqrt(link.value / max)
+                    } else {
+                        link.value / max
+                    },
                 })
             })
             .collect::<Option<Vec<_>>>()?;
         let levels = levels(nodes.len(), &flows)?;
-        let (mut stages, unit) = arrange(&levels, &flows)?;
+        let mut stages = match &self.1 {
+            Some(layout) => layout.arrange(levels, &flows)?,
+            None => arrange(&levels, &flows)?,
+        };
         let mut marks = Vec::new();
         let mut readings = Vec::new();
         for (link, flow) in links.iter().zip(&flows) {
-            let width = coordinate(flow.weight * unit);
             let source = stages[flow.from];
             let target = stages[flow.to];
+            let leave = coordinate(flow.weight * source.outgoing);
+            let arrive = coordinate(flow.weight * target.incoming);
             marks.push(ribbon(
                 link.name.to_string(),
-                color(flow.from) & 0xffff_ff80,
+                (nodes[flow.from].1.unwrap_or_else(|| color(flow.from)) & 0xffff_ff00) | 0x80,
                 source,
                 target,
-                width,
+                leave,
+                arrive,
             ));
-            stages[flow.from].next_out += width;
-            stages[flow.to].next_in += width;
+            stages[flow.from].next_out += leave;
+            stages[flow.to].next_in += arrive;
             readings.push(Reading {
                 name: link.name.to_string(),
                 text: vec![
@@ -123,7 +150,7 @@ impl SankeyChart {
             let [top, bottom] = [stage.top, stage.bottom];
             marks.push(polygon(
                 node.0.name.to_string(),
-                color(index),
+                node.1.unwrap_or_else(|| color(index)),
                 0.0,
                 &[[left, top], [right, top], [right, bottom], [left, bottom]],
             ));
@@ -178,9 +205,11 @@ struct Stage {
     bottom: f32,
     next_in: f32,
     next_out: f32,
+    incoming: f64,
+    outgoing: f64,
 }
 
-fn arrange(levels: &[usize], flows: &[Flow]) -> Option<(Vec<Stage>, f64)> {
+fn arrange(levels: &[usize], flows: &[Flow]) -> Option<Vec<Stage>> {
     let last = *levels.iter().max()?;
     let mut incoming = vec![0.0; levels.len()];
     let mut outgoing = vec![0.0; levels.len()];
@@ -218,10 +247,12 @@ fn arrange(levels: &[usize], flows: &[Flow]) -> Option<(Vec<Stage>, f64)> {
                 bottom: coordinate(bottom),
                 next_in: coordinate(top),
                 next_out: coordinate(top),
+                incoming: unit,
+                outgoing: unit,
             }
         })
         .collect();
-    Some((stages, unit))
+    Some(stages)
 }
 
 fn ribbon(
@@ -229,11 +260,12 @@ fn ribbon(
     color: u32,
     from: Stage,
     to: Stage,
-    width: f32,
+    leave: f32,
+    arrive: f32,
 ) -> DrawingMark {
     let mid = f32::midpoint(from.right, to.left);
-    let source_lower = from.next_out + width;
-    let target_lower = to.next_in + width;
+    let source_lower = from.next_out + leave;
+    let target_lower = to.next_in + arrive;
     DrawingMark {
         name,
         color,

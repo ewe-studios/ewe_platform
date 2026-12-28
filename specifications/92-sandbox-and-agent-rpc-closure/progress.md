@@ -3780,3 +3780,63 @@ This check verifies compilation. It sends no live requests.
 GitHub marks [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) and [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) complete on 21 December 2026.
 Feature 15 still requires the root dependency check for #447.
 Feature 11 still requires a successful full master run.
+
+## Feature 17 public guide review
+
+On 21 December 2026, [pull request 3](https://github.com/ewe-studios/ewe-sandbox/pull/3) separates local setup from optional remote settings.
+The merged guide identifies the driver checks and links to the [task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md).
+Task recovery requires a preview operator.
+All 106 local references across seven pages pass.
+Browser checks cover direct links and the old task redirect at widths of 375 and 1280 pixels.
+These checks cover the source pages. They do not repeat the release tests.
+[Commit 76df5003](https://github.com/ewe-studios/ewe-sandbox/commit/76df5003ca6f1cfc6891dfe81b479aa48e568265) contains the merged guide.
+The [deployment run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/50750201352) succeeds.
+The [live page](https://ewe-studios.github.io/ewe-sandbox/) matches the reviewed source.
+Browser checks confirm navigation and the task recovery section at widths of 375 and 1280 pixels.
+All four installer files remain unchanged.
+
+## Local readiness repairs
+
+On 21 December 2026, the preview changes the [default driver check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator).
+[Issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) covers local readiness.
+[Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) covers the Windows instruction.
+Nine macOS tests pass with the installer and images features.
+They cover driver selection, mixed results, missing tools and release files.
+The debug operator returns status 1 with an empty profile on Apple silicon.
+The package script passes the Bash syntax check.
+Dark Tower does not answer. The Mac has less than one gigabyte of available build storage.
+The Linux jail and Windows package checks remain open. No public release changes.
+
+[Pull request 2831](https://github.com/ewe-studios/ewe_platform/pull/2831) merges both repairs.
+The owner defers [hosted package verification](../../.workbenches/sandbox-external-verification/tasks/03-hosted-package-checks/task.md). No owner decision remains open.
+The two package checks do not change the acceptance count.
+
+## Feature 11 full audit on 21 December 2026
+
+GitHub reports [the full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50857140823) at `5e2be4db` as canceled.
+Feature 11 remains open. It does not depend on external verification task 03.
+
+## Master audit queue repair
+
+[Issue 2891](https://github.com/ewe-studios/ewe_platform/issues/2891) records a second [cancellation](https://github.com/ewe-studios/ewe_platform/actions/runs/50868457745) before any job starts.
+The [workflow](../../.github/workflows/check.yaml) now permits up to 100 pending master checks and one active check.
+Pull requests retain cancellation. The release branch keeps its single pending slot.
+All job definitions and runner limits match master at `ddfefb6b`.
+
+On macOS, the GitHub Actions workflow parser 0.3.62 accepts the workflow.
+The language service reports the same diagnostics as the original file.
+Seven expression checks cover master, the release branch and pull requests.
+They include pushes, scheduled runs and manual dispatches.
+All 80 project tests for affected packages, shards, macOS, Windows and planning pass.
+Six planning tests use the existing local `foundation-ci` executable.
+The pinned [actionlint 1.7.12](https://github.com/rhysd/actionlint/issues/657) rejects the queue key.
+Feature 11 still requires a successful hosted full audit.
+
+## Root Cargo security update on 21 December 2026
+
+The [security update](https://github.com/ewe-studios/ewe_platform/actions/runs/50902885784/job/157127604391) fails on master `9555e3626`.
+Dependabot cannot update `hickory-proto` or `hickory-resolver` within the current version constraints.
+It finds no compatible update for `libsql-sqlite3-parser` or `rustls-webpki`.
+The [dependency audit](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#root-cargo-security-update-on-21-december-2026) records all four errors and their dependency paths.
+Feature 15 still requires a successful root Cargo security update for [issue 447](https://github.com/ewe-studios/ewe_platform/issues/447).
+Feature 11 still requires the full hosted audit. Sixteen of 18 conditions pass.

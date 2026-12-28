@@ -40,7 +40,7 @@ Use the live browser suite to check named text and bounds after an edit.
 The suite keeps a browser viewport capture and checks that the document and element identities remain stable.
 
 ```sh
-cargo test --profile uat -p foundation_inspect --features browser-tests --test live_browser
+cargo test --profile uat -p foundation_browser --features browser-tests --test live_browser
 ```
 
 ## Capture a native window
@@ -84,7 +84,7 @@ Import `WasmCheckCore` from `@ewe-studios/foundation-inspect/wasm` and pass the 
 Give this core to `CheckRunner` as the optional second argument.
 
 ```sh
-cargo test --profile uat -p foundation_inspect --features browser-tests --test acceptance
+cargo test --profile uat -p foundation_browser --features browser-tests --test inspect_acceptance
 cargo run --profile uat -p foundation_testbed --no-default-features --features wasm --bin wasm-testbed -- browser backends/foundation_inspect/tests/wasm_guest --headless
 ```
 
@@ -94,6 +94,6 @@ Find the report in `.artefacts/inspect/heading-benchmark.json`.
 
 ```sh
 FOUNDATION_INSPECT_WASM=/path/to/foundation_inspect.wasm \
-  cargo test --profile uat -p foundation_inspect --features browser-tests \
+  cargo test --profile uat -p foundation_browser --features browser-tests \
   --test benchmark -- --ignored --nocapture
 ```

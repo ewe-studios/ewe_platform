@@ -129,7 +129,7 @@ fn serve(
     auth: Option<Secret>,
 ) -> std::thread::JoinHandle<()> {
     let limits = client_limits();
-    std::thread::spawn(move || serve_bound(ctx, control, &bound, auth, &limits))
+    std::thread::spawn(move || serve_bound(&ctx, control, &bound, auth, &limits))
 }
 
 #[test]

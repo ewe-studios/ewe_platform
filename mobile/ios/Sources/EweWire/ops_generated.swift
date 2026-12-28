@@ -338,6 +338,8 @@ public struct ewe_ui_SetProp: FlatBufferObject, Verifiable {
         try ForwardOffset<ewe_ui_BoolValue>.verify(&verifier, at: pos, of: ewe_ui_BoolValue.self)
       case .text:
         try ForwardOffset<ewe_ui_TextValue>.verify(&verifier, at: pos, of: ewe_ui_TextValue.self)
+      case .drawing:
+        try ForwardOffset<ewe_ui_DrawingValue>.verify(&verifier, at: pos, of: ewe_ui_DrawingValue.self)
       }
     })
     _v.finish()
@@ -740,6 +742,8 @@ public struct ewe_ui_BehaviourArg: FlatBufferObject, Verifiable {
         try ForwardOffset<ewe_ui_BoolValue>.verify(&verifier, at: pos, of: ewe_ui_BoolValue.self)
       case .text:
         try ForwardOffset<ewe_ui_TextValue>.verify(&verifier, at: pos, of: ewe_ui_TextValue.self)
+      case .drawing:
+        try ForwardOffset<ewe_ui_DrawingValue>.verify(&verifier, at: pos, of: ewe_ui_DrawingValue.self)
       }
     })
     _v.finish()
@@ -1698,6 +1702,8 @@ public struct ewe_ui_NativeArg: FlatBufferObject, Verifiable {
         try ForwardOffset<ewe_ui_BoolValue>.verify(&verifier, at: pos, of: ewe_ui_BoolValue.self)
       case .text:
         try ForwardOffset<ewe_ui_TextValue>.verify(&verifier, at: pos, of: ewe_ui_TextValue.self)
+      case .drawing:
+        try ForwardOffset<ewe_ui_DrawingValue>.verify(&verifier, at: pos, of: ewe_ui_DrawingValue.self)
       }
     })
     _v.finish()

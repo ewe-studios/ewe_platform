@@ -39,13 +39,16 @@ async fn sidebar_rail_stays_on_the_selected_side_at_both_widths() {
         for (width, height) in [(1320., 1000.), (640., 760.)] {
             let mut host = open_detail(server).await;
             resize(&mut host, width, height);
-            click(&mut host, "sidebar-notes");
+            click(&mut host, "sidebar-playground");
             assert_placement(&host, width, false);
+            assert!(enter(&mut host, "sidebar-options"));
             assert!(enter(&mut host, "sidebar-fixed"));
+            assert!(enter(&mut host, "sidebar-options"));
             assert!(enter(&mut host, "sidebar-icon"));
             click(&mut host, "sidebar-toggle");
-            assert!(host.focus_named("sidebar-notes"));
+            assert!(host.focus_named("sidebar-playground"));
             assert!(enter(&mut host, "sidebar-toggle"));
+            assert!(enter(&mut host, "sidebar-options"));
             assert!(enter(&mut host, "sidebar-right"));
             assert_placement(&host, width, true);
         }

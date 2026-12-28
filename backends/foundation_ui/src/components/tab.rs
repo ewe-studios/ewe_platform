@@ -1,4 +1,4 @@
-use alloc::{borrow::Cow, vec};
+use alloc::{borrow::Cow, vec, vec::Vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
@@ -77,6 +77,39 @@ impl Tab {
         self
     }
 
+    /// Build a horizontal tab face with an optional leading icon, the title, and a named close marker.
+    #[must_use]
+    pub fn with_closable_content(
+        self,
+        close_id: impl Into<Cow<'static, str>>,
+        leading_icon: Option<Html>,
+    ) -> Self {
+        let mut label = Html::view_element("Text", vec![], false);
+        let mut label_text = Html::new();
+        label_text.text = Some(self.title.clone());
+        label.children.push(label_text);
+
+        let mut close =
+            Html::view_element("Text", vec![("id".into(), close_id.into().into())], false);
+        let mut close_text = Html::new();
+        close_text.text = Some("×".into());
+        close.children.push(close_text);
+
+        let mut face = Html::view_element(
+            "Stack",
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), "4".into()),
+            ],
+            false,
+        );
+        if let Some(icon) = leading_icon {
+            face.children.push(icon);
+        }
+        face.children.extend([label, close]);
+        self.with_content(face)
+    }
+
     /// Send `context:<value>` on secondary click or Shift+F10.
     /// A sibling drop sends `before:<source-value>` or `after:<source-value>` to the target.
     /// Alt and an arrow key send `previous:<value>` or `next:<value>` to the focused tab.
@@ -114,7 +147,7 @@ impl Tab {
             ("checked".into(), selected.into()),
             ("value".into(), value.into()),
         ];
-        let mut classes = alloc::vec::Vec::new();
+        let mut classes = Vec::new();
         if let Some(style) = self.style {
             classes.push(style.class());
         }
@@ -157,6 +190,34 @@ impl Tab {
         }
     }
 
+    /// Render a horizontal segmented tab strip with the `tabs-strip` base class.
+    #[must_use]
+    pub fn render_strip(
+        id: impl Into<Cow<'static, str>>,
+        utility_classes: impl Into<Cow<'static, str>>,
+        spacing: impl Into<Cow<'static, str>>,
+        tabs: Vec<Html>,
+    ) -> Html {
+        let extra = utility_classes.into();
+        let classes: Cow<'static, str> = if extra.is_empty() {
+            Cow::Borrowed("tabs-strip")
+        } else {
+            alloc::format!("tabs-strip {extra}").into()
+        };
+        let mut strip = Html::view_element(
+            "SegmentedControl",
+            vec![
+                ("id".into(), id.into().into()),
+                ("class".into(), classes.into()),
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), spacing.into().into()),
+            ],
+            false,
+        );
+        strip.children = tabs;
+        strip
+    }
+
     pub(super) fn menu_choice(
         &self,
         name: alloc::string::String,
@@ -190,5 +251,53 @@ impl Tab {
 
     pub(super) fn title(&self) -> &str {
         &self.title
+    }
+}
+
+/// A named horizontal strip of mutually exclusive choices rendered as `SegmentedControl`.
+#[derive(Clone, Debug)]
+pub struct SegmentedControl {
+    id: Cow<'static, str>,
+    utility_classes: Cow<'static, str>,
+    spacing: Cow<'static, str>,
+}
+
+/// Alias for [`SegmentedControl`] used for tab bars.
+pub type TabBar = SegmentedControl;
+
+impl SegmentedControl {
+    /// Create a segmented control with a stable identifier.
+    #[must_use]
+    pub fn new(id: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            id: id.into(),
+            utility_classes: Cow::Borrowed(""),
+            spacing: Cow::Borrowed("0"),
+        }
+    }
+
+    /// Append utility classes to the segmented control container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = classes.into();
+        self
+    }
+
+    /// Set the horizontal spacing between choices in logical pixels.
+    #[must_use]
+    pub fn with_spacing(mut self, spacing: impl Into<Cow<'static, str>>) -> Self {
+        self.spacing = spacing.into();
+        self
+    }
+
+    /// Render the segmented control with its ordered choice elements.
+    #[must_use]
+    pub fn render(&self, items: Vec<Html>) -> Html {
+        Tab::render_strip(
+            self.id.clone(),
+            self.utility_classes.clone(),
+            self.spacing.clone(),
+            items,
+        )
     }
 }

@@ -19,8 +19,10 @@ use core::fmt;
 #[cfg(feature = "context")]
 use foundation_context::Ctx;
 
+mod number;
 mod pattern;
 
+pub use number::{NumberError, NumberFormat};
 pub use pattern::{pattern_arguments, PatternError};
 use pattern::{pattern_parts, PatternPart};
 

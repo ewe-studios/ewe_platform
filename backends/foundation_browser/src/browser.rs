@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::backend::Backend;
@@ -104,6 +104,19 @@ pub struct ImageObservation {
     pub filter: String,
     /// An optional eight-pixel-square color and alpha sample in row order.
     pub pixels: Option<Vec<u8>>,
+}
+
+/// One uncaught JavaScript error captured from a live browser page.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct BrowserScriptError {
+    /// Exception or error message text.
+    pub message: String,
+    /// Optional script source Uniform Resource Locator (URL).
+    pub source_url: Option<String>,
+    /// Optional one-based source line number.
+    pub line: Option<u32>,
+    /// Optional one-based source column number.
+    pub column: Option<u32>,
 }
 
 /// One request sent by the observed page.
@@ -447,6 +460,14 @@ impl Page<'_> {
         self.backend.record_requests()
     }
 
+    /// Return uncaught JavaScript errors captured on this page since the last navigation.
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn script_errors(&self) -> Result<Vec<BrowserScriptError>> {
+        self.backend.script_errors()
+    }
+
     /// Run a fixture script before application scripts in each new document on this page.
     ///
     /// # Errors
@@ -489,6 +510,82 @@ impl Page<'_> {
             "FoundationUiObservation.observeElements({selectors})"
         ))?;
         Ok(serde_json::from_value(value)?)
+    }
+
+    /// Discover the computed accessibility tree without changing focus.
+    ///
+    /// # Errors
+    /// Returns a protocol or unsupported-operation error.
+    pub fn observe_accessibility(
+        &self,
+        limits: &crate::accessibility::AccessibilityLimits,
+    ) -> Result<crate::accessibility::AccessibilityTree> {
+        self.backend.observe_accessibility(limits)
+    }
+
+    /// Capture a CSP-safe serialized DOM snapshot from the live page.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn capture_snapshot_dom(
+        &self,
+        limits: &crate::snapshot_dom::SnapshotDomLimits,
+    ) -> Result<crate::snapshot_dom::SnapshotDom> {
+        self.backend.capture_snapshot_dom(limits)
+    }
+
+    /// Run a live viewport hit-test query at `(x, y)` in CSS pixels.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn probe_hit_test(
+        &self,
+        x: f64,
+        y: f64,
+    ) -> Result<crate::snapshot_dom::ProbeHitTestResult> {
+        self.backend.probe_hit_test(x, y)
+    }
+
+    /// Read readable linked stylesheets matching live elements on this page.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn probe_linked_stylesheets(&self) -> Result<crate::snapshot_dom::ProbeStylesheetResult> {
+        self.backend.probe_linked_stylesheets()
+    }
+
+    /// Read last-two-word client rectangles for a captured element identity.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn probe_last_word_rects(
+        &self,
+        element_id: u32,
+    ) -> Result<crate::snapshot_dom::ProbeWordRectsResult> {
+        self.backend.probe_last_word_rects(element_id)
+    }
+
+    /// Render the isolated presentation overlay for finding markers on the live page.
+    ///
+    /// Every injected node carries `data-ewe-overlay="true"` so `capture_snapshot_dom`
+    /// excludes overlay elements from measurements.
+    ///
+    /// # Errors
+    /// Returns a configuration, protocol, JSON decoding, or unsupported-operation error.
+    pub fn set_overlay(
+        &self,
+        markers: &[crate::overlay_scan::OverlayFindingMarker],
+        config: &crate::overlay_scan::OverlayConfig,
+    ) -> Result<crate::overlay_scan::OverlayState> {
+        self.backend.set_overlay(markers, config)
+    }
+
+    /// Remove all presentation overlay elements, styles, and listeners from the live page.
+    ///
+    /// # Errors
+    /// Returns a protocol, JSON decoding, or unsupported-operation error.
+    pub fn clear_overlay(&self) -> Result<crate::overlay_scan::OverlayState> {
+        self.backend.clear_overlay()
     }
 
     /// Read the named collection and its selection through the browser tools.
@@ -608,6 +705,18 @@ impl Page<'_> {
         }
         std::fs::write(path, bytes)?;
         Ok(())
+    }
+
+    /// Capture a Portable Network Graphics (PNG) screenshot in the requested mode.
+    ///
+    /// # Errors
+    /// Returns a limit, selector, protocol, or unsupported-operation error.
+    pub fn capture_screenshot_mode(
+        &self,
+        mode: &crate::screenshots::ScreenshotMode,
+        limits: &crate::screenshots::ScreenshotLimits,
+    ) -> Result<crate::screenshots::ScreenshotCapture> {
+        self.backend.capture_screenshot_mode(mode, limits)
     }
 
     /// Wait until the server-driven DOM has SETTLED — no applied frame for

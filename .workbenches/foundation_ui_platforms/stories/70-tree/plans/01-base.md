@@ -1,6 +1,8 @@
 # Tree — Base plan
 
-The previous plan records approval on 15 December 2026. This revision remains proposed. Product work stays paused.
+The [owner decision](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers this audited component.
+Use the [Kit image](../../../design/explorer-review/reference/light/83-tree.jpg) and [section measurements](../checks/04-acceptance/visuals.md).
+Distinguish matching names by path. Verify that diagnostic commands preserve the clipboard.
 
 ## Test plan
 

@@ -2,8 +2,11 @@ use std::collections::VecDeque;
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use toml::{map::Map, Value};
-use toml_datetime::{Date, Datetime};
+use toml::{
+    map::Map,
+    value::{Date, Datetime},
+    Value,
+};
 
 use super::{AsType, DynamicValueExt, PointerValueExt, ValueError, ValueResult};
 

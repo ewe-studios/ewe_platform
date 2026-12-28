@@ -288,7 +288,10 @@ impl Builder<'_> {
     }
 
     fn core_text(&mut self, id: u32, children: &[&Html], language: Option<&RenderLanguage>) {
-        if children.iter().any(|node| node.text.is_some()) {
+        if children
+            .iter()
+            .any(|node| node.tag.is_none() && node.text.is_some())
+        {
             self.ops
                 .push(ui(UiOperationT::SetText(Box::new(table!(SetTextT {
                     node_id: id,
@@ -464,6 +467,7 @@ fn flattened(children: &[Html]) -> Vec<&Html> {
 fn text_content(children: &[&Html], language: Option<&RenderLanguage>) -> String {
     children
         .iter()
+        .filter(|child| child.tag.is_none())
         .filter_map(|child| child.text.as_ref().map(|text| text.resolve(language)))
         .collect()
 }

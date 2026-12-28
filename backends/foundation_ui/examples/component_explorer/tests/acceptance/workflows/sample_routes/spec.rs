@@ -1,21 +1,11 @@
 //! Define one trigger for each named sample outcome.
 
-use super::{
-    dsl::{SampleSteps, Step},
-    protocol::SampleRoutes,
-};
+use super::{dsl::SampleCase, protocol::SampleRoutes};
 
-pub(super) async fn act_and_observe<D: SampleRoutes>(driver: &mut D, steps: &[Step], name: &str) {
-    let index = steps
-        .iter()
-        .position(|step| step.name == Some(name))
-        .expect("Find the named sample scenario");
-    let (prior, remaining) = steps.split_at(index);
-    let step = &remaining[0];
-    let mut dsl = SampleSteps::new(driver);
-    dsl.given(prior).await;
-    let accepted = dsl.when(step.action).await;
-    dsl.then(step.action, accepted, step.observations).await;
+pub(super) async fn act_and_observe<D: SampleRoutes>(mut sample: SampleCase<'_, D>) {
+    sample.given_i_complete_the_previous_steps().await;
+    sample.when_i_take_the_named_action().await;
+    sample.then_i_see_the_expected_result();
 }
 
 macro_rules! sample_examples {
@@ -151,7 +141,7 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryNavigation), [],
-                _ => Action::Enter(Target::Collapsible), [],
+                _ => Action::ScrollTo(Target::ComponentResultsScroll, Target::CollapsibleOuter), [],
                 _ => Action::Enter(Target::CollapsibleOuter), [],
                 opening_nested_section_shows_its_content => Action::Enter(Target::CollapsibleInner), [
                     Observation::Shown(Target::CollapsibleInnerContent, true),
@@ -164,6 +154,10 @@ macro_rules! sample_examples {
                 ],
                 resetting_collapsible_hides_the_child => Action::Enter(Target::CollapsibleReset), [
                     Observation::Shown(Target::CollapsibleInner, false),
+                ],
+                _ => Action::Enter(Target::Collapsible), [
+                    Observation::Shown(Target::CollapsibleOrder, true),
+                    Observation::Shown(Target::CollapsibleOuter, false),
                 ],
                 returning_from_collapsible_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Collapsible),
@@ -487,23 +481,26 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryVisuals), [],
-                chart_starts_with_seven_visits_on_tuesday => Action::Enter(Target::Chart), [
+                chart_starts_with_seven_visits_on_tuesday => Action::ScrollTo(Target::ComponentResultsScroll, Target::ChartUpdate), [
                     Observation::Text(Target::ChartTuesday, "Tuesday: 7"),
                     Observation::Contains(Target::ChartVisitSummary, "Tuesday: 7"),
                 ],
                 updating_chart_shows_nine_visits_in_its_value_and_summaries => Action::Enter(Target::ChartUpdate), [
                     Observation::Text(Target::ChartTuesday, "Tuesday: 9"),
                     Observation::Contains(Target::ChartVisitSummary, "Tuesday: 9"),
-                    Observation::Contains(Target::ChartRadarSummary, "Tuesday: 9"),
+                ],
+                resetting_chart_restores_seven_visits => Action::Enter(Target::ChartReset), [
+                    Observation::Text(Target::ChartTuesday, "Tuesday: 7"),
+                    Observation::Contains(Target::ChartVisitSummary, "Tuesday: 7"),
+                ],
+                opening_chart_shows_its_read_only_examples => Action::Enter(Target::Chart), [
+                    Observation::Contains(Target::ChartRadarSummary, "Performance: 88"),
                     Observation::Shown(Target::ChartLinePlot, true),
                     Observation::Shown(Target::ChartAreaPlot, true),
                     Observation::Shown(Target::ChartStackedPlot, true),
                     Observation::Shown(Target::ChartPiePlot, true),
                     Observation::Shown(Target::ChartCandlesPlot, true),
                     Observation::Shown(Target::ChartFlowsPlot, true),
-                ],
-                resetting_chart_restores_seven_visits => Action::Enter(Target::ChartReset), [
-                    Observation::Text(Target::ChartTuesday, "Tuesday: 7"),
                 ],
                 returning_from_chart_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Chart),
@@ -513,7 +510,7 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryVisuals), [],
-                description_list_shows_the_file_details => Action::Enter(Target::DescriptionList), [
+                description_list_shows_the_file_details => Action::ScrollTo(Target::ComponentResultsScroll, Target::DescriptionListVertical), [
                     Observation::AccessibleText("Owner", true),
                     Observation::AccessibleText("Research group", true),
                     Observation::AccessibleText("3 MB", true),
@@ -531,6 +528,10 @@ macro_rules! sample_examples {
                     Observation::AccessibleText("Research group", true),
                     Observation::AccessibleText("3 MB", true),
                     Observation::Text(Target::DescriptionListSeparator, "File details"),
+                ],
+                _ => Action::Enter(Target::DescriptionList), [
+                    Observation::Text(Target::DescriptionListName, "GPUI Component"),
+                    Observation::Shown(Target::DescriptionListDetailReset, false),
                 ],
                 returning_from_description_list_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::DescriptionList),
@@ -811,7 +812,7 @@ macro_rules! sample_examples {
             }
             COLLAPSIBLE_REJECTION {
                 _ => Action::Enter(Target::CatalogComponents), [],
-                _ => Action::Enter(Target::Collapsible), [],
+                _ => Action::ScrollTo(Target::ComponentResultsScroll, Target::CollapsibleOuter), [],
                 collapsed_outer_section_rejects_child_activation => Action::Reject(Target::CollapsibleInner), [],
                 _ => Action::Enter(Target::CollapsibleOuter), [],
                 opening_child_after_its_parent_reveals_child_content => Action::Enter(Target::CollapsibleInner), [

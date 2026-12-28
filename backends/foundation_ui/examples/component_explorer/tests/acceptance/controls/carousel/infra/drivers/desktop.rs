@@ -169,9 +169,9 @@ impl Desktop {
         self.0.redraw();
         accepted
     }
-    fn hover(&mut self, item: Item) {
+    fn hover(&mut self, item: Item, wait: Duration) {
         self.0.pointer_hover(self.measure(item).center());
-        self.0.advance_animation(Duration::from_secs(1));
+        self.0.advance_animation(wait);
         self.0.redraw();
     }
     fn selected(&self, item: Item) -> Option<bool> {
@@ -506,8 +506,20 @@ impl Desktop {
             }
             N::InspectForward => {
                 let item = Arrow(s, true);
-                self.hover(item);
-                return Effect::Hint(self.text(ProjectTip), self.text(item));
+                let trigger = self.area(item);
+                self.hover(item, Duration::from_millis(499));
+                let shown_early = self.bounds(ProjectTip).is_some();
+                self.0.advance_animation(Duration::from_millis(1));
+                self.0.redraw();
+                let tip = self.area(ProjectTip);
+                let above_and_centered = tip.bottom() <= trigger.y
+                    && (tip.center_x() - trigger.center_x()).abs() <= 1.;
+                return Effect::Hint {
+                    tip: self.text(ProjectTip),
+                    label: self.text(item),
+                    shown_early,
+                    above_and_centered,
+                };
             }
             N::DragLeft(percent) => return self.drag(s, f32::from(percent) / 100.),
             N::DragRight(percent) => return self.drag(s, -f32::from(percent) / 100.),

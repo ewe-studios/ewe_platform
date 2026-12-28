@@ -1,0 +1,550 @@
+scope	path	line	method	steps	flags
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	102	keeps_keyboard_focus_when_the_file_list_updates	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	111	keeps_the_focused_command_through_language_and_list_changes	gwttttttt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	131	opens_the_translated_file_menu_once	gwttt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	142	clears_the_discarded_command_focus_when_returning_to_the_catalog	gwtttt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	157	restores_the_translated_command_and_list_when_reopening_the_story	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	168	refreshes_the_list_after_reopening_the_story	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	176	reads_the_english_command_after_returning_to_english	gwtttt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	191	uses_the_original_command_when_a_translation_is_missing	wtt	phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	202	opens_the_fallback_file_menu_once	gwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	212	keeps_the_translated_command_when_the_list_updates	twttt	phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	226	keeps_a_list_update_when_the_language_changes	gwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	235	reads_the_japanese_counter_in_its_natural_order	wttt	phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	246	keeps_every_character_in_a_personal_file_name	wtt	phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/spec.rs	254	uses_the_original_counter_when_a_translation_is_missing	wttt	phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	9	new_tag_outline		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	21	custom_frame_tint		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	27	answer_inset_with_icons		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	42	open_accordion		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	89	reverse_disclosure_in_motion		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	139	expand_content		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	151	activate_switch		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	156	select_checkbox		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	161	multiple_animation		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	166	close_animation		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	171	disabled_item		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	176	privacy		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	181	disable_both		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	186	blocked_content		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	191	enable_icons		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	197	border		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	204	options		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	211	collapse		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	216	enter		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	221	space		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	227	tab		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	233	custom_icons		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	236	help		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	241	multiple_privacy		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	246	blocked_help		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	252	choose_xsmall_with_keyboard		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	265	xsmall		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	268	small		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	271	medium		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	274	large		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	277	page_description		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	284	page_description_position		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	292	headings		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	309	disable_icons		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	315	read_accessibility		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	318	read_content		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	322	read_animation		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/accordion/spec.rs	327	read_account		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	30	open_the_four_sections		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	36	read_the_four_variants		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	51	closing_maintenance_adds_no_message		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	58	compare_the_five_banner_strips		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	88	dismiss_only_reporting_and_keep_it_closed		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	96	wrap_calendar_details_beside_the_icon		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	102	read_workspace_bullets		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	108	compare_leading_symbols_and_close_controls		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	148	read_payment_instructions		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	154	read_the_schedule_conflict		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	160	choose_small		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	165	choose_xsmall		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	170	choose_large		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	175	choose_medium		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs	180	compare_headings_and_descriptions		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	126	open_alertdialog		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	129	choose_discard_draft		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	133	choose_cancel		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	139	choose_discard		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	145	confirm_delete		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	151	choose_request_permission		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	155	choose_allow		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	161	choose_deny		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	167	confirm_account_deletion		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	173	choose_continue_without_title		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	177	choose_sign_in		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	183	choose_later		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	189	choose_update		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	195	press_escape		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	201	choose_got_it		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	207	open_confirmation		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	211	choose_close		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	217	choose_wait		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	223	choose_delete_file		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	227	cancel_file_deletion		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	233	choose_delete_account		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	237	cancel_account_deletion		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	243	choose_cancel_without_a_title		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	249	choose_ok_without_a_title		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	255	choose_show_session_expiry		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	259	choose_install_update		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	263	choose_review_notice		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	267	choose_ok_in_confirm_mode		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	274	choose_cancel_in_confirm_mode		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	280	choose_close_during_sync		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	292	tab_from_cancel		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	295	tab_from_confirm		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	298	shift_tab_from_cancel		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	301	shift_tab_from_confirm		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	304	read_the_network_instructions		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	308	press_escape_while_syncing		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	314	click_the_close_cross_while_syncing		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	320	click_outside_the_confirmation		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	326	compare_the_visible_headings_and_descriptions		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	333	read_the_page_description		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	340	scroll_from_default_to_prevent_close		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	364	inspect_discard_footer_and_overlay		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert_dialog/spec.rs	386	inspect_update_footer		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	3	open_attachment		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	12	retry_photo		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	17	retry_statement		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	26	inspect_size_error		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	32	read_lifecycle		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	75	choose_open		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	80	read_sizes		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	107	custom_style		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	130	complete_row		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	143	third_image		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	152	fourth_image		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	156	spreadsheet		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	161	remove_image		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	169	compare_progress		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	188	preview_metadata		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	207	click_preview		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	213	play_overlay		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	225	failed_statement		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	231	size_metadata		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	237	reveal_remove		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	241	leave_card		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	246	without_removal		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	250	upload_rings		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	257	page_description		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/attachment/spec.rs	264	headings		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	15	portrait_and_fallback_examples_expose_names	gwttt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	23	clicking_remove_shows_initials_and_keeps_other_examples	gwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	30	back_keeps_initials_and_returns_focus_to_avatar	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	36	enter_restores_the_portrait_and_keeps_focus	gwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	43	reset_restores_the_portrait	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	49	groups_start_with_three_and_five_portraits	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	55	image_and_custom_samples_use_the_original_portraits	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	62	only_the_limited_group_has_an_ellipsis	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	68	medium_groups_are_centered_and_overlap	gwtwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	76	ellipsis_is_separate_from_the_last_portrait	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	82	extra_small_becomes_selected	gwwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	89	small_becomes_selected	gwwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	96	large_becomes_selected	gwwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	103	medium_becomes_selected_again	gwwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	110	reset_selects_medium_again	gwwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	117	headings_and_examples_follow_kit_order	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	123	failed_preview_source_uses_initials	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	129	medium_portraits_match_kit_spacing	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	135	initial_portraits_have_the_original_images_without_a_theme_change	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	142	opening_avatar_uses_medium_dimensions	gwtwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	151	portrait_image_source_and_accessibility_roles_survive_the_gallery_round_trip	gwttwtwttwttwwtwwtwtwwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	176	group_portraits_resolve_and_hidden_parts_have_no_bounds	gwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	182	standard_portraits_change_bounds_and_custom_portraits_stay_fixed	gwtwwwtwwwtwwwtwwwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	203	earlier_circles_paint_over_the_following_portraits	gwwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	210	fallback_icons_paint_the_kit_user_and_building_outlines	gwwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	217	custom_portraits_keep_their_corners_and_border	gwwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	224	avatar_detail_keeps_the_kit_sections_in_order	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	229	narrow_avatar_preview_keeps_the_portrait_controls_available	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	235	first_avatar_view_matches_the_reference_column	gwtt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	241	narrow_avatar_detail_keeps_all_five_examples_inside_the_window	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/spec.rs	246	narrow_large_avatar_group_scrolls_to_both_ends	gwwtwtwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/badge/spec.rs	138	opening_size_marks_only_medium	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/badge/spec.rs	144	page_description_explains_the_unread_indicator	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	9	opening_shows_two_paths_without_a_selection		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	15	descriptions_explain_the_two_paths		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	30	only_three_levels_are_links		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	36	home_does_not_start_a_report		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	42	documents_starts_the_report		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	49	projects_replaces_documents	g	phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	56	current_replaces_projects_and_stays_last	g	phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	63	home_keeps_the_previous_report	g	phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	70	default_keeps_the_interactive_selection	g	phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	77	default_home_is_plain		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	82	default_projects_is_plain		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	87	chevrons_point_to_the_next_level		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	91	current_labels_have_stronger_contrast_without_button_frames		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	103	changing_theme_keeps_current_levels_distinct		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/breadcrumb/spec.rs	108	reading_from_the_right_reverses_the_chevrons		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	7	headings_and_descriptions		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	71	message_column_and_frames		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	119	variant_sentences		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	146	light_treatments		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	190	attached_indicators		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	208	incoming_precedes_outgoing		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	222	opposite_reaction_edges		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	241	group_pairs		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	262	like_by_pointer		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	267	tab_keeps_reactions_unchanged		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	270	tab_reaches_report		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	275	tab_reaches_disclosure		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	280	tab_reaches_read_indicator		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	287	tab_reaches_failure_control		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	292	like_by_space		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	297	like_hint		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	300	leave_like		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	304	leave_error_control		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	308	guide_destination		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	318	report_has_no_action		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	335	expand_review		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	370	collapse_review		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	376	read_time		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	382	leave_read_indicator		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	388	error_hint		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	391	open_failure		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	428	escape_failure		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	434	outside_failure		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	439	rich_content		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/bubble/spec.rs	504	custom_style		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/spec.rs	14	holding_preserves_the_label_and_target	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/spec.rs	20	release_keeps_the_story_without_a_receipt	gwwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	29	variant_labels	gt	phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	36	keyboard_actions	ggwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	46	variant_focus_matches_availability	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	55	unavailable_variant_rejects_invoke	ggwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	69	primary_starts_unselected	gtt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	75	shared_option_changes_independently	gw	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	97	compact_preserves_selected_disabled_variants	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	106	clearing_disabled_keeps_loading	ggwtwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	117	clearing_loading_keeps_selected_and_compact	ggwtwtwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	130	enter_works_after_clearing_disabled_and_loading	ggwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	149	progress_rejects_invoke	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	155	info_icon_accepts_focus_at_rest	ggwtwt	technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	164	loading_info_icon_accepts_focus	gggwtwt	technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	174	disabled_info_icon_rejects_focus	ggwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	186	info_icon_has_no_action	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	197	search_icon_shows_its_name	gt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	202	vertical_group_follows_tab_order	ggwwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	219	shadow_starts_selected_and_can_clear	gwtwtwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	235	reference_examples_accept_invoke	ggwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	245	pointer_activates_final_example_after_scrolling	ggtwwtt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	260	single_choice_selects_disabled	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	271	single_choice_replaces_disabled_with_selected	ggwttt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	285	multiple_choices_keep_selected_when_adding_compact	ggwttt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	299	multiple_choices_keep_selected_when_clearing_compact	gggwtttwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs	316	size_choice_selects_only_its_size	gggggwtwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/carousel/spec.rs	180	reopen_large	gwtgwt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart/geometry.rs	21	radar	gwttwtwwwtwtwwwtwtwt	technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart/spec.rs	226	returning_to_preview	gwttwtwtwtwtwt	technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/clipboard/spec.rs	21	filtering_to_the_clipboard_preview_does_not_copy	wt	phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/clipboard/spec.rs	26	opening_the_clipboard_example_does_not_copy	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/clipboard/spec.rs	32	editing_the_copy_field_does_not_copy	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/clipboard/spec.rs	41	pressing_enter_on_copy_writes_and_confirms_the_edited_text	ggwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	7	layout		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	44	description		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	52	reference_bounds		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	68	paste_progress		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	80	comment		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	86	fold_function		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	104	select_comment		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	199	shift_marked_rows		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	224	history		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	242	selection		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	254	decoration_edits		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	271	readonly		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	295	fonts		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	318	clipboard		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	325	indentation		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	336	caret		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	344	find		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	355	change_mode		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	362	cancel		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	369	unmatched		phase-order,assertion,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	382	accept		phase-order,direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor/spec.rs	406	exact_menu		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	17	checking_the_four_pairs_of_row_fills		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	21	checking_gutter_assets_without_source_text		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	25	scrolling_original_preserves_the_modified_schedule_edge		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	31	copying_long_source_after_horizontal_scroll	gt	phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	37	placing_both_gutters_on_the_left_preserves_source_rows	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	48	centering_the_gutters_preserves_source_rows	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	59	placing_icons_before_numbers_updates_both_panes	gww	phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	84	scrolling_down_moves_both_sources_under_fixed_headings	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	91	scrolling_up_returns_both_sources_to_the_start	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	97	reading_the_editor_diff_page		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	100	comparing_all_64_lines_and_four_change_markers		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	103	reading_options_before_and_after_changes	ww	phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	112	mirroring_icons_uses_the_text_edge_for_order	gww	phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	120	dragging_original_aligns_rows_before_release		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	123	dragging_modified_returns_to_line_one		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	127	scrolling_modified_stops_at_line_64		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	131	copying_progress_from_original		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	136	rejecting_cut_in_original	wt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	142	rejecting_delete_in_original	wt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	148	rejecting_paste_in_original	wt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	154	copying_progress_from_modified		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	159	rejecting_cut_in_modified	wt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	165	rejecting_delete_in_modified	wt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs	171	rejecting_paste_in_modified	wt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/kbd/spec.rs	27	open_kbd	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/kbd/spec.rs	45	compare_the_visible_headings_and_descriptions	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/message/spec.rs	19	typing_updates_the_reply_draft	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/message/spec.rs	25	pressing_enter_on_retry_preserves_the_edited_draft	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/message_scroller/spec.rs	20	starting_the_response_shows_the_first_chunk	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/message_scroller/spec.rs	28	reading_the_next_chunk_updates_the_sample_response	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/spec.rs	25	choosing_another_page_changes_the_large_result_set_once	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/spec.rs	34	disabled_navigation_keeps_page_four	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/spec.rs	43	previous_returns_to_the_preceding_page	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/pagination/spec.rs	52	compact_navigation_advances_one_page	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	15	opening_detail_keeps_the_gallery_value	gwt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	22	choosing_empty_updates_both_displays	gwtt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	30	choosing_quarter_updates_both_displays	gwtt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	38	choosing_three_quarters_updates_both_displays	gwtt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	47	choosing_full_updates_both_displays	gwtt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	54	returning_to_the_gallery_keeps_full_progress	gwt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	60	clicking_loading_hides_analysis_progress	gwt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	66	choosing_a_preset_while_loading_updates_the_upload	gwt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	72	leaving_loading_restores_progress_and_the_estimate	gwt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	80	enter_selects_extra_small_and_keeps_the_value	gwtt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	90	enter_selects_small_and_keeps_the_value	gwtt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	97	enter_selects_medium_and_keeps_the_value	gwtt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	104	enter_selects_large_and_keeps_the_value	gwtt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	111	starting_the_upload_shows_sixty_percent	gwt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	117	cancelling_the_upload_marks_both_displays	gwt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	123	playing_after_cancel_starts_at_zero	gwt	direct,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	129	one_tick_advances_both_displays_to_two_percent	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	135	time_does_not_advance_a_cancelled_replay	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	141	full_playback_after_a_second_cancel_reaches_completion	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/spec.rs	147	reset_stops_playback_and_restores_the_sample_after_two_ticks	gwt	direct,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	19	descriptions_explain_delivery_options	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	25	express_replaces_standard_and_keeps_billing	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	31	clicking_pickup_keeps_express_and_billing	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	39	pickup_rejects_keyboard_activation	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	49	changing_billing_keeps_express	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	58	standard_replaces_express_and_keeps_billing	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	66	keyboard_moves_focus_to_the_next_choice	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	73	up_skips_pickup_and_keeps_the_billing_choice	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	82	changing_size_preserves_both_choices	gwttt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	91	the_two_groups_follow_their_orientations	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	99	the_billing_choices_fit_in_the_panel	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	107	opening_detail_keeps_the_preview_choice	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	117	going_back_keeps_express_and_restores_card_focus	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	124	reopening_detail_keeps_both_choices	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/spec.rs	134	reset_restores_both_defaults	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/navigation/spec.rs	20	the_locked_fifth_star_refuses_focus	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/select/spec.rs	139	the_gallery_has_nine_sections_and_five_value_lines	gt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	91	a_pointer_cannot_change_locked_volume	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	101	duration_labels_show_each_even_month	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	107	changing_temperature_preserves_the_duration	gggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	119	color_tracks_are_vertical_at_narrow_width	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	125	color_tracks_fit_inside_the_panel_at_narrow_width	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	131	color_tracks_are_vertical_at_wide_width	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	139	color_tracks_fit_inside_the_panel_at_wide_width	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	147	maximum_lightness_updates_the_color_to_white	gggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	159	copy_places_the_latest_color_on_the_clipboard	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	166	copy_confirms_that_the_color_is_on_the_clipboard	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	173	reset_restores_the_default_volume	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	182	opening_detail_keeps_the_changed_preview_speed	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	188	returning_to_the_catalog_keeps_the_changed_detail_speed	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/spec.rs	194	returning_to_the_catalog_restores_slider_card_focus	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	19	clicking_an_enabled_setting_changes_only_that_setting	ggwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	35	space_restores_the_setting_and_keeps_focus	gggwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	51	clicking_a_locked_setting_leaves_it_unchanged	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	58	a_locked_setting_rejects_keyboard_activation	gwtt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	66	choosing_a_size_preserves_the_setting	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	74	space_turns_on_the_preview	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	80	opening_detail_shows_the_preview_change	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	86	returning_keeps_the_preview_and_restores_card_focus	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	94	reopening_keeps_the_size_and_change_count	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/spec.rs	102	reset_restores_the_default_values_and_size	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs	24	open_tag_with_aligned_default_and_outline_rows		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs	34	compare_the_six_matching_labels		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs	45	choose_small_then_extra_small		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs	54	compare_the_visible_headings_and_description		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs	67	custom_ends_only_default_and_outline		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs	85	choose_large_then_restore_medium		phase-order,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tag/spec.rs	94	read_colors_across_wrapped_lines		phase-order,assertion,non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	19	clicking_the_current_period_clears_the_summary	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	25	clicking_a_single_choice_replaces_its_group_selection	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	40	space_clears_spacious_without_changing_month	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	48	space_clears_month_without_changing_spacious	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	56	space_clears_month_after_spacious_is_clear	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	64	clicking_an_independent_choice_preserves_the_other_choices	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	78	space_clears_only_the_focused_independent_choice	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	89	space_clears_the_gallery_preview	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	100	opening_detail_keeps_the_cleared_preview_and_the_default_size	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	106	selecting_a_size_keeps_preview_clear	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	112	returning_to_the_gallery_shows_favorite_pressed	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	120	reopening_detail_keeps_large_selected	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/spec.rs	128	reset_restores_preview_favorite_and_size	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	90	detail_starts_with_the_file_hidden	wt	phase-order,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	95	disclosure_reveals_the_child	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	101	pointer_selects_the_file_and_displays_its_path	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	113	shortcut_opens_the_file_menu_with_copy_closed	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	125	copy_opens_both_file_choices	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	134	file_menu_open_reports_the_file_and_closes	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	147	file_menu_rename_reports_the_file_and_closes	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	159	file_menu_copy_name_reports_the_file_and_closes	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	173	file_menu_copy_path_reports_the_file_and_closes	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	187	file_menu_delete_reports_the_file_and_closes	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	205	reset_clears_the_selection_and_the_last_command	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	224	preview_right_expands_the_folder	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	231	preview_down_moves_focus_to_the_child	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	240	preview_enter_selects_the_focused_file	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	249	preview_close_discards_the_open_copy_menu	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	268	preview_left_moves_focus_to_the_parent	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	275	preview_left_collapses_the_focused_parent	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	288	reopening_documents_in_detail_restores_the_preview_selection	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	297	detail_actions_after_preview_start_with_copy_closed	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	303	detail_rename_uses_the_retained_preview_selection	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	312	focusing_the_folder_preserves_the_file_selection	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	319	shortcut_targets_the_focused_folder	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	328	escaping_the_folder_menu_returns_focus_to_the_folder	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	341	rename_after_reopening_the_folder_menu_uses_the_folder	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	350	space_selects_the_folder_before_secondary_click	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	357	secondary_click_on_file_preserves_selection	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	370	copy_path_from_secondary_click_on_file_uses_that_row	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	387	space_selects_the_file_before_secondary_click	gggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	403	secondary_click_on_folder_preserves_selection	gggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	425	copy_path_from_secondary_click_on_folder_uses_that_row	gggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	451	folder_menu_offers_rename_without_open	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	460	folder_delete_reports_the_folder_without_selecting_it	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	469	dragging_away_cancels_folder_activation	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	477	folder_click_expands_and_selects_the_first_row	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	490	space_selects_the_second_row_without_renaming_it	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	501	enter_after_space_requests_file_rename	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	518	second_folder_click_collapses_and_selects_the_folder	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	540	enter_requests_folder_rename_without_expanding_it	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	560	instructions_name_enter_and_secondary_click	wt	phase-order,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	567	selecting_the_file_after_keyboard_expansion_displays_its_path	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	578	filter_without_matches_hides_the_document_root	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	584	select_item_with_no_roots_keeps_selection_and_result_empty	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	597	select_item_matches_the_path_to_a_selected_root	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	603	shortcut_focuses_open_for_a_file	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	610	down_moves_from_open_to_rename	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	619	down_moves_from_rename_to_copy	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	628	right_opens_copy_and_focuses_name	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	643	down_moves_from_name_to_path	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	659	escape_from_path_closes_only_copy_and_focuses_its_trigger	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	671	escape_from_copy_closes_the_parent_menu_without_a_command	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	684	keyboard_path_after_cancel_and_reopen_reports_the_path_and_returns_focus	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	709	the_tree_starts_with_no_commands	wt	phase-order,non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	714	closing_a_menu_does_not_add_a_command	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	723	accepting_open_adds_one_command	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	731	accepting_rename_adds_one_command	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	739	accepting_copy_name_adds_one_command	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	747	accepting_copy_path_adds_one_command	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	755	accepting_delete_adds_one_command	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	763	enter_on_the_selected_file_adds_one_command	gggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	771	reset_clears_the_command_count	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	778	copy_path_is_visible_before_leaving_detail	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	792	back_restores_gallery_filter_focus_and_selection_and_closes_menus	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tree/spec.rs	808	reopening_detail_after_back_keeps_selection_without_transient_state	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	34	sorting_file_titles_keeps_notes_selected_and_one_batch_loaded	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	42	four_file_wheel_increments_show_two_batches	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	51	wheeling_further_keeps_two_file_batches	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	61	returning_to_row_fifty_reveals_it	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	71	top_reveals_the_first_row_and_keeps_row_fifty_selected	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	85	returning_from_the_top_reveals_row_fifty_again	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	95	an_unmatched_project_search_reports_no_projects	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	105	clear_search_empties_the_project_query	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	111	go_to_item_fifty_shows_the_list_item	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	117	an_unmatched_list_search_clears_selection_and_hides_item_fifty	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	131	the_shortcut_opens_the_selected_project_brief_menu	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/collection_viewports/spec.rs	139	collapsing_documents_after_closing_the_menu_hides_the_project_brief	ggwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	41	searching_the_catalog_for_calendar_hides_button	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	51	opening_filtered_calendar_shows_detail_and_focuses_back	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	68	searching_the_detail_rail_for_button_hides_calendar	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	78	choosing_button_keeps_the_rail_query_and_focuses_the_selection	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	93	back_from_button_restores_the_filtered_catalog_and_calendar_focus	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	113	back_accepts_enter_after_scrolling_the_compact_example	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	120	narrowing_input_hides_the_rail_search	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	128	the_narrow_input_rail_search_rejects_focus	gwt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	137	the_narrow_input_row_rejects_focus_and_leaves_back_focused	gwtt	non-named-statement,technical-argument-review
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	146	widening_restores_the_rail_and_keeps_input_selected	gwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	160	back_from_widened_input_returns_focus_to_its_catalog_link	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/spec.rs	169	stories_after_returning_from_input_shows_the_language_group	ggwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/combobox/spec.rs	6	open_combobox	gwtgtwt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/combobox/spec.rs	97	read_universities	gtwtttwttwtt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/combobox/spec.rs	111	custom_trigger	gtwtttwtt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/combobox/spec.rs	122	remove_badge	gtwt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/combobox/spec.rs	186	read_overflow	gtwtt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/combobox/spec.rs	224	initial_groups	gtwtt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_sidebar/spec.rs	3	pane	gt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_sidebar/spec.rs	7	divider	gtwt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_sidebar/spec.rs	13	gutters	gt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/desktop_headless/detail_sidebar/spec.rs	17	heading_inset	gt	phase-order
+Explorer	backends/foundation_ui/examples/component_explorer/tests/integration/catalog/checkbox/spec.rs	3	checkbox_group_keeps_selection_across_its_related_story	gwtwtwtwtwtwtwt	non-named-statement
+Explorer	backends/foundation_ui/examples/component_explorer/tests/integration/server_sessions/checkbox/spec.rs	3	signed_checkbox_keeps_the_three_files_when_size_changes	gwtwtwt	non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	34	open_a_gallery_without_images	wt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	42	open_the_gallery	wtt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	51	move_to_the_next_image	wtt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	60	move_to_the_previous_image	wtt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	69	rapid_thumbnail_clicks_keep_the_last_image_after_reload		phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	78	select_an_image_by_its_thumbnail	wtt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	89	select_an_earlier_image_by_its_thumbnail	wtt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	100	select_the_current_thumbnail_again	wtt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	111	previous_is_unavailable_at_the_first_image	wtt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	120	next_is_unavailable_at_the_last_image	wtt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	129	both_arrows_are_unavailable_for_a_single_image	wttt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	139	select_an_image_beyond_the_first_visible_thumbnails	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	149	arrows_reveal_the_selected_thumbnail_in_a_narrow_window		phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	158	arrows_reveal_the_selected_thumbnail_in_a_wide_window		phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	167	browse_server_images_before_local_images	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	193	cross_the_server_and_local_boundary_in_both_directions	wt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	218	keep_server_and_local_images_with_the_same_filename	wttt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	240	recognise_the_source_of_an_image	wttt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	263	read_the_source_badge_after_a_theme_change	wtt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	288	change_the_theme_with_the_crescent	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	311	restore_the_same_image_after_its_position_changes	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	332	restore_the_previous_position_when_the_image_is_gone	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	352	restore_the_first_image_when_the_previous_position_is_gone	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	372	keep_my_place_in_each_gallery	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	385	refresh_when_the_gallery_opens	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	398	refresh_every_fifteen_minutes	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	409	request_a_refresh_from_the_sync_ring	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	421	replace_the_server_image_group	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	447	keep_the_selected_thumbnail_when_the_server_group_grows	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	470	keep_a_server_copy_visible_while_its_replacement_arrives	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	491	keep_an_unchanged_server_copy_visible	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	510	see_that_new_server_images_are_available	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	523	continue_browsing_during_a_server_outage	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	542	recover_through_an_automatic_retry	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	553	hide_a_server_image_that_still_cannot_load	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	571	try_a_hidden_server_image_again_on_reopen	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	592	dismiss_a_message_by_selecting_it	wt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	602	dismiss_a_sync_failure_message_by_selecting_it	wt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	612	let_a_message_disappear_on_its_own	wt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	625	let_a_sync_failure_message_disappear	wt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	638	add_several_selected_images	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	654	exclude_a_selected_local_file_that_cannot_load	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	670	select_the_same_local_file_again	wt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	681	add_the_first_image_to_an_empty_gallery	wttt	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	694	append_each_local_batch_in_the_order_received	wt	phase-order,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	709	keep_browsing_during_a_folder_scan	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	745	apply_the_default_depth_limit_for_a_folder_scan	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	764	apply_a_different_depth_limit_for_a_folder_scan	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	783	skip_symbolic_links_hidden_names_and_existing_images	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	815	show_a_changed_local_picture_when_i_return_to_it	w	phase-order,assertion,non-named-statement
+Gallery-held	backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	828	open_the_gallery_after_deleting_its_selected_local_file	w	phase-order,assertion,non-named-statement
+other	backends/foundation_ui_native/tests/acceptance/greeting/spec.rs	72	open_the_greeting_form	wt	phase-order,non-named-statement
+other	backends/foundation_ui_native/tests/acceptance/greeting/spec.rs	80	submit_an_empty_input	gwt	non-named-statement
+other	backends/foundation_ui_native/tests/acceptance/greeting/spec.rs	89	correct_the_empty_input	gwtt	non-named-statement
+other	backends/foundation_ui_native/tests/acceptance/greeting/spec.rs	99	submit_the_entered_value	gwt	non-named-statement
+other	backends/foundation_ui_native/tests/acceptance/hello/spec.rs	27	open_the_shared_view_in_a_real_desktop_window	wt	phase-order,non-named-statement
+other	backends/foundation_ui_native/tests/acceptance/hello/spec.rs	52	open_the_same_view_on_web_ios_and_android	wt	phase-order,non-named-statement
+other	backends/foundation_ui_native/tests/acceptance/hello/spec.rs	75	see_the_server_greeting_change_in_the_open_view	gwtwt	non-named-statement
+other	backends/foundation_ui_native/tests/inspection_spec/checkbox.rs	136	reports_mixed_checked_and_unchecked_values_from_the_host		phase-order,assertion,direct,non-named-statement
+other	backends/foundation_ui_native/tests/inspection_spec/linux.rs	188	select_the_same_window_by_native_identifier	gwwt	direct,non-named-statement
+other	backends/foundation_ui_native/tests/inspection_spec/linux.rs	218	read_text_with_the_requested_identifier_and_role	gwt	direct,non-named-statement
+other	backends/foundation_ui_native/tests/inspection_spec/linux.rs	251	measure_a_named_element_in_the_window	gwt	direct,non-named-statement
+other	backends/foundation_ui_native/tests/inspection_spec/linux.rs	280	capture_the_visible_window_as_a_png	gwt	direct,non-named-statement
+other	backends/foundation_ui_native/tests/inspection_spec/linux.rs	316	accept_and_reject_colors_at_a_selected_window_position	ggww	phase-order,assertion,direct,non-named-statement
+other	backends/foundation_ui_native/tests/inspection_spec/window.rs	46	reports_named_text_and_bounds_from_one_selected_window	gwt	non-named-statement
+other	backends/foundation_ui_native/tests/inspection_spec/window.rs	53	records_capture_scope_and_unknown_heading_levels	gwt	non-named-statement

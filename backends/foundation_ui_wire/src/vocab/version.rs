@@ -8,7 +8,7 @@ pub const MANAGED_CONNECTION_VERSION: u32 = 10;
 pub const PORTABLE_TARGET_VERSION: u32 = 11;
 
 /// The latest vocabulary implemented by the native mobile renderers.
-pub const MOBILE_VOCABULARY_VERSION: u32 = 15;
+pub const MOBILE_VOCABULARY_VERSION: u32 = 17;
 
 /// The latest supported vocabulary.
 pub const VOCABULARY_VERSION: u32 = 18;
@@ -199,7 +199,7 @@ pub static VOCAB_VERSIONS: &[VocabVersion] = &[
         max_mobile_behaviour: 0,
     },
     VocabVersion {
-        version: MOBILE_VOCABULARY_VERSION,
+        version: 15,
         max_node_kind: 27,
         max_prop_id: 22,
         max_event_id: 5,

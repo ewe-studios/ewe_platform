@@ -51,8 +51,8 @@ Both host modes call the same Kotlin device operations.
 5. Keep command parsing, file transfer, and package operations inside the common Kotlin adapter.
 6. Keep emulator ownership in the fixture or its current operator.
 
-The first plan review selects the module name and the dadb dependency approach.
-Mode selection is explicit. A default remains open.
+The Gradle module `mobile/android/device-host` supplies the standalone fat Java archive (JAR) with published Dadb 2.0.0.
+`HostMode::Helper` is the default host mode. Both `HostMode::Helper` and `HostMode::Embedded` remain supported.
 
 ### Proposed API and result rules
 
@@ -151,11 +151,12 @@ The paired probe supports both call shapes on macOS with one ADB server and one 
 It verifies a small binary transfer, a visible label, disconnect during a shell, and reaping a blocked helper.
 It does not verify the production stream contract, direct selection, physical hardware, or packaged releases.
 
-## Decisions for review
+## Settled decisions and remaining checks
 
-- Select a pinned dadb dependency or identify the changes that require an adapted source.
-- Select the module name, dependency distribution, and JVM discovery policy for each host.
-- Decide whether direct connections must support a transport with no stable device identity.
-- Confirm automatic helper cleanup timing and its behavior if the operating system rejects termination.
-- Agree whether the first release needs multiple in-flight requests or package forms beyond one APK.
-- Choose no implicit host default until the production evidence supports a choice.
+- Dependency choice: use published Dadb 2.0.0 and Okio 3.18.1 in `mobile/android/device-host`.
+- Packaging choice: build the standalone fat JAR from `mobile/android/device-host` (`:device-host:standaloneJar`).
+- Default host mode: `HostMode::Helper` is the default (`HostMode::default()` and `DeviceConfig::with_selection`). Both `HostMode::Helper` and `HostMode::Embedded` clean up resources on final owner `Drop`.
+- Runtime discovery order: check explicit configuration override first, then `JAVA_HOME`, then `PATH`, then standard operating system JDK locations. Return a typed startup error when missing.
+- Identity policy: direct connections always verify `ro.serialno` and never skip identity checks.
+- Scope for initial release: one active operation per session and Android application package (APK) installs.
+- Remaining verification: physical Android device checks and Windows host verification (deferred).

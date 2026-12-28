@@ -10,6 +10,36 @@ ewe_sandbox --version
 
 The command prints the operator version and exits without contacting a service.
 
+## Check local readiness with the preview operator
+
+Use the preview package with the readiness repairs on Linux or an Apple silicon Mac.
+Run these commands on the execution host.
+
+```sh
+ewe_sandbox install
+ewe_sandbox doctor
+```
+
+The default installation uses Firecracker on Linux and libkrun on Apple silicon.
+A zero exit status requires the default driver and its installed release files.
+A working Docker driver cannot hide missing files for that driver.
+A missing guest, preset disk or kernel requires another installation.
+A failed jail check requires an administrator to check the account and directory permissions.
+
+An explicit driver selection checks the runtime for custom workloads.
+With several explicit drivers, one usable driver gives exit status zero.
+Read the release checks before you use a named guest.
+A network check failure prevents private networking. It does not prevent offline execution.
+New disks need the `mkfs.ext4` formatter. Existing disks do not need that program.
+The check starts no guest. Keep the installed files for later use.
+
+On Windows, use the [remote host instructions](https://ewe-studios.github.io/ewe-sandbox/#host-setup).
+Local installation exits with status 1 and points to that guide.
+
+On Apple silicon, the preview debug operator returns status 1 with an empty profile.
+The release fixture detects missing guest disks, preset disks and kernels.
+The Linux jail and Windows package checks still need a run on their target systems.
+
 ## Linux execution host
 
 Firecracker needs Kernel-based Virtual Machine (KVM) and tunnel device access, unprivileged namespaces, and an ext4 formatter.

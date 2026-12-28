@@ -1,5 +1,4 @@
-extern crate alloc;
-
+use crate::path::PurePath;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -327,4 +326,200 @@ pub trait EmbeddableDirectory: DirectoryData {
             None => self.read_utf16_for(source).map(|data| (data, None)),
         }
     }
+}
+
+const MAX_SCOPE_DEPTH: usize = 16;
+
+struct AlwaysEmbedGuard<D: ?Sized>(core::marker::PhantomData<D>);
+
+impl<D: EmbeddableDirectory> AlwaysEmbedGuard<D> {
+    const CHECK: () = assert!(
+        D::FILES_DATA.len() == D::FILES_METADATA.len() || D::FILES_METADATA.is_empty(),
+        "EmbedDirectoryAs type must use #[always_embed] for EmbeddedDirectory"
+    );
+}
+
+const fn trim_slashes(s: &'static str) -> &'static str {
+    let mut bytes = s.as_bytes();
+    while let Some((&b'/', rest)) = bytes.split_first() {
+        bytes = rest;
+    }
+    while let Some((&b'/', rest)) = bytes.split_last() {
+        bytes = rest;
+    }
+    match core::str::from_utf8(bytes) {
+        Ok(trimmed) => trimmed,
+        Err(_) => unreachable!(),
+    }
+}
+
+/// Read-only zero-copy view over a compile-time embedded asset directory.
+///
+/// Wraps any type that derives `EmbedDirectoryAs` with `#[always_embed]` and
+/// returns static byte slices without heap allocation. Supports optional
+/// subdirectory scoping via [`EmbeddedDirectory::scoped`].
+#[derive(Clone, Copy, Debug)]
+pub struct EmbeddedDirectory {
+    metadata: &'static [FileInfo],
+    data: &'static [StaticDirectoryData],
+    scopes: [&'static str; MAX_SCOPE_DEPTH],
+    scope_len: usize,
+    invalid_scope: bool,
+}
+
+impl EmbeddedDirectory {
+    /// Create a directory view from an [`EmbeddableDirectory`] type.
+    ///
+    /// Enforces at compile time that the embedded type has static byte slices
+    /// (`#[always_embed]` in debug builds).
+    #[must_use]
+    pub const fn from_embedded<D: EmbeddableDirectory>() -> Self {
+        let () = AlwaysEmbedGuard::<D>::CHECK;
+        Self {
+            metadata: D::FILES_METADATA,
+            data: D::FILES_DATA,
+            scopes: [""; MAX_SCOPE_DEPTH],
+            scope_len: 0,
+            invalid_scope: false,
+        }
+    }
+
+    /// Return a view scoped strictly to the subdirectory `prefix`.
+    ///
+    /// Leading and trailing `/` characters are trimmed. Nested calls narrow
+    /// the scope further. Any `..` traversal or `\` separator produces an empty
+    /// scope that matches no files.
+    ///
+    /// # Panics
+    /// Panics when nested scoping exceeds the fixed maximum scope depth.
+    #[must_use]
+    pub const fn scoped(mut self, prefix: &'static str) -> Self {
+        if self.invalid_scope
+            || PurePath::from_str(prefix).has_parent_traversal()
+            || contains_backslash(prefix.as_bytes())
+        {
+            self.invalid_scope = true;
+            return self;
+        }
+        let trimmed = trim_slashes(prefix);
+        if trimmed.is_empty() {
+            return self;
+        }
+        assert!(
+            self.scope_len < MAX_SCOPE_DEPTH,
+            "EmbeddedDirectory scope depth exceeded"
+        );
+        self.scopes[self.scope_len] = trimmed;
+        self.scope_len += 1;
+        self
+    }
+
+    fn strip_scope(&self, source_path: &'static str) -> Option<&'static str> {
+        if self.invalid_scope {
+            return None;
+        }
+        let mut rest = source_path;
+        for scope in &self.scopes[..self.scope_len] {
+            rest = rest.strip_prefix(scope)?;
+            rest = rest.strip_prefix('/')?;
+        }
+        if rest.is_empty() {
+            return None;
+        }
+        Some(rest)
+    }
+
+    fn matches_path(&self, info: &FileInfo, normalized: &PurePath) -> bool {
+        let Some(rel) = self.strip_scope(info.source_path) else {
+            return false;
+        };
+        if PurePath::from_str(rel) == normalized {
+            return true;
+        }
+        self.scope_len == 0 && PurePath::from_str(info.source_path_from_parent) == normalized
+    }
+
+    /// Return the embedded bytes for `path`, or `None` when no file matches.
+    ///
+    /// Accepts a path relative to the current directory view (with or without
+    /// a leading `/`). Paths containing `..` or `\` are always rejected.
+    #[must_use]
+    pub fn get(&self, path: &str) -> Option<&'static [u8]> {
+        let normalized = normalize_lookup_path(path)?;
+        self.metadata
+            .iter()
+            .zip(self.data.iter())
+            .find(|(info, _)| !info.is_directory && self.matches_path(info, normalized))
+            .map(|(_, entry)| entry.3)
+    }
+
+    /// Return `true` when `path` matches an embedded file in this directory view.
+    #[must_use]
+    pub fn contains(&self, path: &str) -> bool {
+        self.get(path).is_some()
+    }
+
+    /// Return the [`FileInfo`] metadata for `path`, or `None` when no file matches.
+    #[must_use]
+    pub fn info(&self, path: &str) -> Option<&'static FileInfo> {
+        let normalized = normalize_lookup_path(path)?;
+        self.metadata
+            .iter()
+            .find(|info| !info.is_directory && self.matches_path(info, normalized))
+    }
+
+    /// Iterate over the relative paths of all embedded files in this directory view.
+    pub fn list(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.metadata
+            .iter()
+            .filter(|info| !info.is_directory)
+            .filter_map(|info| self.strip_scope(info.source_path))
+    }
+
+    /// Iterate over `(path, bytes)` pairs for all embedded files in this directory view.
+    pub fn entries(&self) -> impl Iterator<Item = (&'static str, &'static [u8])> + '_ {
+        self.metadata
+            .iter()
+            .zip(self.data.iter())
+            .filter(|(info, _)| !info.is_directory)
+            .filter_map(|(info, entry)| {
+                self.strip_scope(info.source_path)
+                    .map(|path| (path, entry.3))
+            })
+    }
+
+    /// Return the number of embedded files in this directory view.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.list().count()
+    }
+
+    /// Return `true` when this directory view contains no embedded files.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.list().next().is_none()
+    }
+}
+
+const fn contains_backslash(bytes: &[u8]) -> bool {
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn normalize_lookup_path(path: &str) -> Option<&PurePath> {
+    let pure = PurePath::from_str(path);
+    if pure.has_parent_traversal() || contains_backslash(path.as_bytes()) {
+        return None;
+    }
+    let stripped = pure.strip_prefix("/").unwrap_or(pure);
+    if stripped.is_empty() {
+        return None;
+    }
+    Some(stripped)
 }

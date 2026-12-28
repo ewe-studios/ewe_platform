@@ -55,9 +55,9 @@ const PANELS: &[(&str, &[Step])] = &[
     (
         "Tree",
         &[
-            Tap("tree-open-documents"),
-            Tap("tree-select-brief"),
-            Tap("tree-reset"),
+            Tap("tree-select-src"),
+            Tap("tree-select-tree-rs"),
+            Tap("tree-select-src"),
         ],
     ),
     (
@@ -182,7 +182,7 @@ const PANELS: &[(&str, &[Step])] = &[
     ),
     (
         "Clipboard",
-        &[Tap("clipboard-copy"), Tap("clipboard-reset")],
+        &[Tap("clipboard-default-copy"), Tap("clipboard-copy")],
     ),
     (
         "Diff",

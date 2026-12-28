@@ -82,7 +82,8 @@ public struct EventInput: Sendable {
       return
     }
     let isCheckbox = n.kind == .checkbox
-    let checkedChange = (n.kind == .toggle || isCheckbox) && event == .change && json == nil
+    let checkedChange =
+      (n.kind == .toggle || isCheckbox || n.kind == .toggleButton) && event == .change && json == nil
     if checkedChange {
       let mixed = isCheckbox && n.props[.indeterminate] == .bool(true)
       let current = n.props[.checked] == .bool(true)

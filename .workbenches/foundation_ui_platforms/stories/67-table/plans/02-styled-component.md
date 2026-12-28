@@ -1,6 +1,8 @@
 # Table — Styled component plan
 
-The original plan records approval on 15 December 2026. These revisions await review. Product work remains paused.
+The [owner decision](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers this audited component.
+Use the [Kit image](../../../design/explorer-review/reference/light/74-table.jpg) and [section measurements](../checks/04-acceptance/visuals.md).
+Check the requested Invoice widths of 150 and 100 pixels separately from the visible spacing of 100 pixels.
 
 ## Test plan
 

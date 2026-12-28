@@ -1,0 +1,1386 @@
+[File]
+fr = "Fichier"
+ja = "ファイル"
+ar = "ملف"
+
+["Photo {current} of {total}"]
+fr = "Photo {current} sur {total}"
+ja = "{total}枚中{current}枚目"
+ar = "الصورة {current} من {total}"
+
+[Language]
+fr = "Langue"
+ja = "言語"
+ar = "اللغة"
+
+[Components]
+fr = "Composants"
+ja = "コンポーネント"
+ar = "المكوّنات"
+
+[Stories]
+fr = "Scénarios"
+ja = "シナリオ"
+ar = "القصص"
+
+["Use a focused command"]
+fr = "Utiliser la commande qui a le focus"
+ja = "フォーカスのあるコマンドを使う"
+ar = "استخدام الأمر ذي التركيز"
+
+["Use a fallback command"]
+fr = "Utiliser une commande de secours"
+ja = "代替コマンドを使う"
+ar = "استخدام أمر بديل"
+
+["Updated list"]
+fr = "Liste mise à jour"
+ja = "更新されたリスト"
+ar = "القائمة المحدّثة"
+
+["Concurrent edits"]
+fr = "Modifications simultanées"
+ja = "同時編集"
+ar = "تعديلات متزامنة"
+
+["Photo order"]
+fr = "Ordre des photos"
+ja = "写真の順序"
+ar = "ترتيب الصور"
+
+["Private name"]
+fr = "Nom personnel"
+ja = "自分で付けた名前"
+ar = "اسم شخصي"
+
+["Missing counter"]
+fr = "Compteur indisponible"
+ja = "利用できないカウンター"
+ar = "العدّاد غير متاح"
+
+["Back to stories"]
+fr = "Retour aux scénarios"
+ja = "シナリオに戻る"
+ar = "العودة إلى القصص"
+
+["Original · editor_preview.rs"]
+fr = "Original · editor_preview.rs"
+ja = "元の内容 · editor_preview.rs"
+ar = "الأصل · editor_preview.rs"
+
+["Modified · editor_preview.rs"]
+fr = "Modifié · editor_preview.rs"
+ja = "変更後 · editor_preview.rs"
+ar = "المعدّل · editor_preview.rs"
+
+["Find in this section"]
+fr = "Rechercher dans cette section"
+ja = "このセクション内を検索"
+ar = "ابحث في هذا القسم"
+
+["Search components"]
+fr = "Rechercher des composants"
+ja = "コンポーネントを検索"
+ar = "ابحث عن المكوّنات"
+
+["Back to components"]
+fr = "Retour aux composants"
+ja = "コンポーネントに戻る"
+ar = "العودة إلى المكوّنات"
+
+["Open related story"]
+fr = "Ouvrir le scénario associé"
+ja = "関連シナリオを開く"
+ar = "افتح القصة المرتبطة"
+
+["Catalog sections"]
+fr = "Sections du catalogue"
+ja = "カタログの区分"
+ar = "أقسام الكتالوج"
+
+[Files]
+fr = "Fichiers"
+ja = "ファイル一覧"
+ar = "الملفات"
+
+["Refresh file list"]
+fr = "Actualiser la liste des fichiers"
+ja = "ファイル一覧を更新"
+ar = "تحديث قائمة الملفات"
+
+["Language options"]
+fr = "Langues disponibles"
+ja = "選べる言語"
+ar = "اللغات المتاحة"
+
+["Language and commands"]
+fr = "Langue et commandes"
+ja = "言語とコマンド"
+ar = "اللغة والأوامر"
+
+["Message catalog"]
+fr = "Catalogue de messages"
+ja = "メッセージカタログ"
+ar = "كتالوج الرسائل"
+
+["Selected photo: {photo}"]
+fr = "Photo sélectionnée : {photo}"
+ja = "選択中の写真：{photo}枚目"
+ar = "الصورة المحددة: {photo}"
+
+["File menu opens: {count}"]
+fr = "Ouvertures du menu Fichier : {count}"
+ja = "［ファイル］メニューを開いた回数：{count}回"
+ar = "عدد مرات فتح قائمة «ملف»: {count}"
+
+["Change language while working"]
+fr = "Changer de langue en cours de travail"
+ja = "作業中に言語を切り替える"
+ar = "تغيير اللغة أثناء العمل"
+
+["Read a command without a translation"]
+fr = "Lire une commande sans traduction"
+ja = "翻訳のないコマンドを読む"
+ar = "قراءة أمر بلا ترجمة"
+
+["Continue after an update"]
+fr = "Continuer après une mise à jour"
+ja = "更新後も作業を続ける"
+ar = "متابعة العمل بعد التحديث"
+
+["Keep my place when the language changes"]
+fr = "Garder ma place quand la langue change"
+ja = "言語が変わっても作業位置を保つ"
+ar = "الاحتفاظ بموضعي عند تغيير اللغة"
+
+["Read a count in its natural order"]
+fr = "Lire un compteur dans son ordre naturel"
+ja = "件数を自然な語順で読む"
+ar = "قراءة العدد بترتيب طبيعي"
+
+["Keep a personal name intact"]
+fr = "Conserver un nom personnel"
+ja = "自分で付けた名前をそのまま保つ"
+ar = "الإبقاء على الاسم الشخصي كما هو"
+
+["Continue when a translation is unavailable"]
+fr = "Continuer si une traduction manque"
+ja = "翻訳がなくても作業を続ける"
+ar = "متابعة العمل عند غياب الترجمة"
+
+[Settings]
+fr = "Paramètres"
+ja = "設定"
+ar = "الإعدادات"
+
+["Change product updates"]
+fr = "Modifier les mises à jour du produit"
+ja = "製品の更新通知を変更する"
+ar = "تغيير تحديثات المنتج"
+
+["Product updates locked off"]
+fr = "Mises à jour du produit verrouillées sur désactivé"
+ja = "製品の更新通知はオフで固定"
+ar = "تحديثات المنتج مقفلة على إيقاف"
+
+["Product updates locked on"]
+fr = "Mises à jour du produit verrouillées sur activé"
+ja = "製品の更新通知はオンで固定"
+ar = "تحديثات المنتج مقفلة على تشغيل"
+
+["Product updates"]
+fr = "Mises à jour du produit"
+ja = "製品の更新通知"
+ar = "تحديثات المنتج"
+
+["Locked preference"]
+fr = "Préférence verrouillée"
+ja = "固定された設定"
+ar = "تفضيل مقفل"
+
+["Accepted changes: {count}"]
+fr = "Modifications acceptées : {count}"
+ja = "反映した変更：{count}件"
+ar = "التغييرات المقبولة: {count}"
+
+["Reset example"]
+fr = "Réinitialiser l’exemple"
+ja = "例をリセットする"
+ar = "إعادة ضبط المثال"
+
+["Forms"]
+fr = "Formulaires"
+ja = "フォーム"
+ar = "النماذج"
+
+["Order form"]
+fr = "Bon de commande"
+ja = "注文フォーム"
+ar = "نموذج الطلب"
+
+["Check a quantity range"]
+fr = "Vérifier une plage de quantité"
+ja = "数量の範囲を確認する"
+ar = "التحقق من نطاق الكمية"
+
+["Submit a corrected quantity"]
+fr = "Envoyer une quantité corrigée"
+ja = "修正した数量を送信する"
+ar = "إرسال كمية مصححة"
+
+["Correct a quantity with extra text"]
+fr = "Corriger une quantité qui contient du texte"
+ja = "余分な文字を含む数量を修正する"
+ar = "تصحيح كمية تحتوي على نص زائد"
+
+["Name"]
+fr = "Nom"
+ja = "名前"
+ar = "الاسم"
+
+["Quantity"]
+fr = "Quantité"
+ja = "数量"
+ar = "الكمية"
+
+["Quantity must contain a whole number."]
+fr = "La quantité doit être un nombre entier."
+ja = "数量は整数で入力してください。"
+ar = "يجب أن تكون الكمية عددًا صحيحًا."
+
+["Quantity must be between {min} and {max}."]
+fr = "La quantité doit être comprise entre {min} et {max}."
+ja = "数量は{min}から{max}の間で入力してください。"
+ar = "يجب أن تكون الكمية بين {min} و{max}."
+
+["Enter a quantity from {min} to {max}."]
+fr = "Saisissez une quantité de {min} à {max}."
+ja = "{min}から{max}までの数量を入力してください。"
+ar = "أدخل كمية من {min} إلى {max}."
+
+["No order submitted"]
+fr = "Aucune commande envoyée"
+ja = "注文は送信されていません"
+ar = "لم يُرسل أي طلب"
+
+["Order quantity: {quantity}"]
+fr = "Quantité commandée : {quantity}"
+ja = "注文数量：{quantity}"
+ar = "كمية الطلب: {quantity}"
+
+["Accepted orders: {count}"]
+fr = "Commandes acceptées : {count}"
+ja = "受け付けた注文：{count}件"
+ar = "الطلبات المقبولة: {count}"
+
+["Submit order"]
+fr = "Envoyer la commande"
+ja = "注文を送信する"
+ar = "إرسال الطلب"
+
+["Workspaces"]
+fr = "Espaces de travail"
+ja = "作業スペース"
+ar = "مساحات العمل"
+
+["Workspace"]
+fr = "Espace de travail"
+ja = "作業スペース"
+ar = "مساحة العمل"
+
+["Notes"]
+fr = "Notes"
+ja = "ノート"
+ar = "الملاحظات"
+
+["Photos"]
+fr = "Photos"
+ja = "写真"
+ar = "الصور"
+
+["Calendar"]
+fr = "Calendrier"
+ja = "カレンダー"
+ar = "التقويم"
+
+["Return to Notes"]
+fr = "Revenir aux notes"
+ja = "ノートに戻る"
+ar = "العودة إلى الملاحظات"
+
+["Select Notes from the tab menu"]
+fr = "Sélectionner Notes dans le menu des onglets"
+ja = "タブメニューからノートを選ぶ"
+ar = "اختيار الملاحظات من قائمة علامات التبويب"
+
+["Keep Notes selected in a narrow view"]
+fr = "Garder les notes sélectionnées dans une vue étroite"
+ja = "狭い画面でノートの選択を保つ"
+ar = "إبقاء الملاحظات محددة في عرض ضيق"
+
+["My notes"]
+fr = "Mes notes"
+ja = "マイノート"
+ar = "ملاحظاتي"
+
+["My photos"]
+fr = "Mes photos"
+ja = "マイフォト"
+ar = "صوري"
+
+["More tabs"]
+fr = "Plus d’onglets"
+ja = "その他のタブ"
+ar = "علامات تبويب أخرى"
+
+["Tab changes: {count}"]
+fr = "Changements d’onglet : {count}"
+ja = "タブの変更：{count}回"
+ar = "تغييرات علامات التبويب: {count}"
+
+["Workspace tabs"]
+fr = "Onglets de l’espace de travail"
+ja = "作業スペースのタブ"
+ar = "علامات تبويب مساحة العمل"
+
+["Collections"]
+fr = "Collections"
+ja = "コレクション"
+ar = "المجموعات"
+
+["Collection"]
+fr = "Collection"
+ja = "コレクション"
+ar = "المجموعة"
+
+["Collection rows"]
+fr = "Lignes de la collection"
+ja = "コレクションの行"
+ar = "صفوف المجموعة"
+
+["Return to selected row 50"]
+fr = "Revenir à la ligne 50 sélectionnée"
+ja = "選択した50行目に戻る"
+ar = "العودة إلى الصف 50 المحدد"
+
+["Read an empty collection"]
+fr = "Lire une collection vide"
+ja = "空のコレクションを確認する"
+ar = "قراءة مجموعة فارغة"
+
+["Find the same row after an insertion"]
+fr = "Retrouver la même ligne après une insertion"
+ja = "挿入後に同じ行を見つける"
+ar = "العثور على الصف نفسه بعد الإدراج"
+
+["Row {number}"]
+fr = "Ligne {number}"
+ja = "{number}行目"
+ar = "الصف {number}"
+
+["Inserted row"]
+fr = "Ligne insérée"
+ja = "挿入した行"
+ar = "الصف المدرج"
+
+["Selected: {row}"]
+fr = "Sélection : {row}"
+ja = "選択中：{row}"
+ar = "المحدد: {row}"
+
+["No row selected"]
+fr = "Aucune ligne sélectionnée"
+ja = "行は選択されていません"
+ar = "لم يحدد أي صف"
+
+["No rows"]
+fr = "Aucune ligne"
+ja = "行がありません"
+ar = "لا توجد صفوف"
+
+["Insert an earlier row"]
+fr = "Insérer une ligne avant"
+ja = "前に行を挿入する"
+ar = "إدراج صف سابق"
+
+["First page"]
+fr = "Première page"
+ja = "最初のページ"
+ar = "الصفحة الأولى"
+
+["Previous page"]
+fr = "Page précédente"
+ja = "前のページ"
+ar = "الصفحة السابقة"
+
+["Next page"]
+fr = "Page suivante"
+ja = "次のページ"
+ar = "الصفحة التالية"
+
+["Show selected row"]
+fr = "Afficher la ligne sélectionnée"
+ja = "選択した行を表示する"
+ar = "عرض الصف المحدد"
+
+["Select next row"]
+fr = "Sélectionner la ligne suivante"
+ja = "次の行を選択する"
+ar = "تحديد الصف التالي"
+
+["Visual information"]
+fr = "Informations visuelles"
+ja = "視覚情報"
+ar = "المعلومات المرئية"
+
+["Browse three charts"]
+fr = "Parcourir trois graphiques"
+ja = "3つのグラフを見る"
+ar = "تصفح ثلاثة مخططات"
+
+["Read the missing image description"]
+fr = "Lire la description de l’image manquante"
+ja = "表示できない画像の説明を読む"
+ar = "قراءة وصف الصورة المفقودة"
+
+["Continue after an image fails"]
+fr = "Continuer après l’échec du chargement d’une image"
+ja = "画像の読み込みに失敗しても続ける"
+ar = "المتابعة بعد تعذر تحميل صورة"
+
+["Visits by day. Monday 4, Tuesday {tuesday}, Wednesday 5."]
+fr = "Visites par jour. Lundi 4, mardi {tuesday}, mercredi 5."
+ja = "日ごとの訪問数。月曜4件、火曜{tuesday}件、水曜5件。"
+ar = "الزيارات حسب اليوم. الاثنين 4، الثلاثاء {tuesday}، الأربعاء 5."
+
+["A line chart that trends upward across five days."]
+fr = "Un graphique linéaire qui monte sur cinq jours."
+ja = "5日間で上昇傾向を示す折れ線グラフ。"
+ar = "مخطط خطي يتجه صعودًا خلال خمسة أيام."
+
+["Three stacked bars compare the two sources of visits."]
+fr = "Trois barres empilées comparent les deux sources de visites."
+ja = "3本の積み上げ棒で2つの訪問元を比較する。"
+ar = "تقارن ثلاثة أعمدة مكدسة بين مصدري الزيارات."
+
+["Image {current} of {total}"]
+fr = "Image {current} sur {total}"
+ja = "画像{total}枚中{current}枚目"
+ar = "الصورة {current} من {total}"
+
+["Previous image"]
+fr = "Image précédente"
+ja = "前の画像"
+ar = "الصورة السابقة"
+
+["Next image"]
+fr = "Image suivante"
+ja = "次の画像"
+ar = "الصورة التالية"
+
+["Increase Tuesday visits"]
+fr = "Augmenter les visites du mardi"
+ja = "火曜の訪問数を増やす"
+ar = "زيادة زيارات الثلاثاء"
+
+["Dialogs"]
+fr = "Boîtes de dialogue"
+ja = "ダイアログ"
+ar = "مربعات الحوار"
+
+["Dialog"]
+fr = "Boîte de dialogue"
+ja = "ダイアログ"
+ar = "مربع الحوار"
+
+["Task in progress"]
+fr = "Tâche en cours"
+ja = "処理中"
+ar = "المهمة قيد التنفيذ"
+
+["Task completed"]
+fr = "Tâche terminée"
+ja = "処理が完了しました"
+ar = "اكتملت المهمة"
+
+["Task cancelled"]
+fr = "Tâche annulée"
+ja = "処理を取り消しました"
+ar = "أُلغيت المهمة"
+
+["Dismiss a dialog and keep the draft"]
+fr = "Fermer une boîte de dialogue et garder le brouillon"
+ja = "ダイアログを閉じて下書きを保つ"
+ar = "إغلاق مربع الحوار والاحتفاظ بالمسودة"
+
+["Cancel a running task"]
+fr = "Annuler une tâche en cours"
+ja = "進行中の処理を取り消す"
+ar = "إلغاء مهمة قيد التنفيذ"
+
+["Keep the draft during a task update"]
+fr = "Garder le brouillon pendant une mise à jour"
+ja = "処理の更新中も下書きを保つ"
+ar = "الاحتفاظ بالمسودة أثناء تحديث المهمة"
+
+["Task reports: {count}"]
+fr = "Rapports de tâche : {count}"
+ja = "処理の通知：{count}件"
+ar = "تقارير المهمة: {count}"
+
+["Task options"]
+fr = "Options de la tâche"
+ja = "処理のオプション"
+ar = "خيارات المهمة"
+
+["Finish task"]
+fr = "Terminer la tâche"
+ja = "処理を完了する"
+ar = "إنهاء المهمة"
+
+["Keep editing"]
+fr = "Continuer la modification"
+ja = "編集を続ける"
+ar = "متابعة التحرير"
+
+["Cancel task"]
+fr = "Annuler la tâche"
+ja = "処理を取り消す"
+ar = "إلغاء المهمة"
+
+["Clear text"]
+fr = "Effacer le texte"
+ja = "テキストを消去"
+ar = "مسح النص"
+
+["Email"]
+fr = "Adresse électronique"
+ja = "メールアドレス"
+ar = "البريد الإلكتروني"
+
+["Username"]
+fr = "Identifiant"
+ja = "ユーザー名"
+ar = "اسم المستخدم"
+
+["Password"]
+fr = "Mot de passe"
+ja = "パスワード"
+ar = "كلمة المرور"
+
+["New password"]
+fr = "Nouveau mot de passe"
+ja = "新しいパスワード"
+ar = "كلمة المرور الجديدة"
+
+["One-time code"]
+fr = "Code à usage unique"
+ja = "ワンタイムコード"
+ar = "رمز لمرة واحدة"
+
+["Telephone"]
+fr = "Téléphone"
+ja = "電話番号"
+ar = "الهاتف"
+
+["URL"]
+fr = "URL"
+ja = "URL"
+ar = "عنوان الموقع"
+
+["Credit card number"]
+fr = "Numéro de carte"
+ja = "カード番号"
+ar = "رقم البطاقة"
+
+["Credit card expiration"]
+fr = "Expiration de la carte"
+ja = "カードの有効期限"
+ar = "تاريخ انتهاء البطاقة"
+
+["Credit card security code"]
+fr = "Code de sécurité de la carte"
+ja = "セキュリティコード"
+ar = "رمز أمان البطاقة"
+
+["Postal code"]
+fr = "Code postal"
+ja = "郵便番号"
+ar = "الرمز البريدي"
+
+["Content type"]
+fr = "Type de contenu"
+ja = "入力内容"
+ar = "نوع المحتوى"
+
+["Search text"]
+fr = "Rechercher du texte"
+ja = "テキストを検索"
+ar = "البحث عن نص"
+
+["Letters and digits"]
+fr = "Lettres et chiffres"
+ja = "英数字"
+ar = "أحرف وأرقام"
+
+["Search with actions"]
+fr = "Recherche avec actions"
+ja = "操作付き検索"
+ar = "بحث مع إجراءات"
+
+["Disabled search"]
+fr = "Recherche désactivée"
+ja = "無効な検索"
+ar = "بحث معطل"
+
+["Select all"]
+fr = "Tout sélectionner"
+ja = "すべて選択"
+ar = "تحديد الكل"
+
+["Search fields"]
+fr = "Champs de recherche"
+ja = "検索欄"
+ar = "حقول البحث"
+
+["Inline references"]
+fr = "Références intégrées"
+ja = "インライン参照"
+ar = "مراجع مضمنة"
+
+["Save draft"]
+fr = "Enregistrer le brouillon"
+ja = "下書きを保存"
+ar = "حفظ المسودة"
+
+["Restore draft"]
+fr = "Restaurer le brouillon"
+ja = "下書きを復元"
+ar = "استعادة المسودة"
+
+["Read only"]
+fr = "Lecture seule"
+ja = "読み取り専用"
+ar = "للقراءة فقط"
+
+["Disabled"]
+fr = "Désactivé"
+ja = "無効"
+ar = "معطل"
+
+["References"]
+fr = "Références"
+ja = "参照"
+ar = "مراجع"
+
+["Field actions"]
+fr = "Actions du champ"
+ja = "フィールドの操作"
+ar = "إجراءات الحقل"
+
+["Custom action"]
+fr = "Action personnalisée"
+ja = "カスタム操作"
+ar = "إجراء مخصص"
+
+["Copy"]
+fr = "Copier"
+ja = "コピー"
+ar = "نسخ"
+
+["Paste"]
+fr = "Coller"
+ja = "貼り付け"
+ar = "لصق"
+
+["Cancel"]
+fr = "Annuler"
+ja = "キャンセル"
+ar = "إلغاء"
+
+["Field with context menu"]
+fr = "Champ avec menu contextuel"
+ja = "コンテキストメニュー付きの入力欄"
+ar = "حقل بقائمة سياق"
+
+["Search suggestions"]
+fr = "Suggestions de recherche"
+ja = "検索候補"
+ar = "اقتراحات البحث"
+
+["Type $ to complete a variable"]
+fr = "Tapez $ pour compléter une variable"
+ja = "$ を入力して変数を補完"
+ar = "اكتب $ لإكمال متغير"
+
+["Previous match"]
+fr = "Précédent"
+ja = "前の候補"
+ar = "السابق"
+
+["Next match"]
+fr = "Suivant"
+ja = "次の候補"
+ar = "التالي"
+
+["Message draft"]
+fr = "Brouillon du message"
+ja = "メッセージの下書き"
+ar = "مسودة الرسالة"
+
+["Open task options"]
+fr = "Ouvrir les options de la tâche"
+ja = "処理のオプションを開く"
+ar = "فتح خيارات المهمة"
+
+["Messages"]
+fr = "Messages"
+ja = "メッセージ"
+ar = "الرسائل"
+
+["Message"]
+fr = "Message"
+ja = "メッセージ"
+ar = "الرسالة"
+
+["Refresh message"]
+fr = "Actualiser le message"
+ja = "メッセージを更新する"
+ar = "تحديث الرسالة"
+
+["Retry an attachment"]
+fr = "Réessayer d’ajouter une pièce jointe"
+ja = "添付を再試行する"
+ar = "إعادة محاولة إرفاق ملف"
+
+["Remove a failed attachment"]
+fr = "Retirer une pièce jointe en échec"
+ja = "添付に失敗したファイルを削除する"
+ar = "إزالة مرفق تعذر إرساله"
+
+["Remove an attachment during retry"]
+fr = "Retirer une pièce jointe pendant une nouvelle tentative"
+ja = "再試行中に添付ファイルを削除する"
+ar = "إزالة مرفق أثناء إعادة المحاولة"
+
+["Attachment failed"]
+fr = "Échec de la pièce jointe"
+ja = "添付に失敗しました"
+ar = "تعذر إرفاق الملف"
+
+["Retry in progress"]
+fr = "Nouvelle tentative en cours"
+ja = "再試行中"
+ar = "إعادة المحاولة قيد التنفيذ"
+
+["One file attached"]
+fr = "Un fichier joint"
+ja = "ファイル1件を添付しました"
+ar = "أُرفق ملف واحد"
+
+["No attachment"]
+fr = "Aucune pièce jointe"
+ja = "添付ファイルがありません"
+ar = "لا توجد مرفقات"
+
+["Retries accepted: {count}"]
+fr = "Nouvelles tentatives acceptées : {count}"
+ja = "受け付けた再試行：{count}回"
+ar = "إعادات المحاولة المقبولة: {count}"
+
+["Attachments completed: {count}"]
+fr = "Pièces jointes terminées : {count}"
+ja = "完了した添付：{count}件"
+ar = "عمليات الإرفاق المكتملة: {count}"
+
+["Retry attachment"]
+fr = "Réessayer la pièce jointe"
+ja = "添付を再試行する"
+ar = "إعادة محاولة الإرفاق"
+
+["Remove attachment"]
+fr = "Retirer la pièce jointe"
+ja = "添付ファイルを削除する"
+ar = "إزالة المرفق"
+
+["Deliver the held retry result"]
+fr = "Transmettre le résultat mis en attente"
+ja = "保留した再試行の結果を反映する"
+ar = "تسليم نتيجة إعادة المحاولة المعلقة"
+
+["Checkbox"]
+fr = "Case à cocher"
+ja = "チェックボックス"
+ar = "خانة اختيار"
+
+["All files"]
+fr = "Tous les fichiers"
+ja = "すべてのファイル"
+ar = "كل الملفات"
+
+["Selected {count} of 2"]
+fr = "{count} sélectionnés sur 2"
+ja = "2 件中 {count} 件を選択"
+ar = "تم اختيار {count} من 2"
+
+["Checkbox activations: {count}"]
+fr = "Activations de case à cocher : {count}"
+ja = "チェックボックスの操作回数：{count}"
+ar = "مرات تفعيل خانة الاختيار: {count}"
+
+
+["Locked file"]
+fr = "Fichier verrouillé"
+ja = "ロックされたファイル"
+ar = "ملف مقفل"
+
+
+["No matching components"]
+fr = "Aucun composant correspondant"
+ja = "一致するコンポーネントはありません"
+ar = "لا توجد مكوّنات مطابقة"
+
+["Component Explorer"]
+fr = "Explorateur de composants"
+ja = "コンポーネントエクスプローラー"
+ar = "مستكشف المكوّنات"
+
+["Preview a control, then open its full example."]
+fr = "Essayez un contrôle, puis ouvrez son exemple complet."
+ja = "コントロールを試してから完全な例を開きます。"
+ar = "جرّب عنصر التحكم ثم افتح مثاله الكامل."
+
+["All categories"]
+fr = "Toutes les catégories"
+ja = "すべてのカテゴリ"
+ar = "كل الفئات"
+
+["Actions"]
+fr = "Actions"
+ja = "操作"
+ar = "الإجراءات"
+
+["Navigation"]
+fr = "Navigation"
+ja = "ナビゲーション"
+ar = "التنقّل"
+
+["Select one file or the entire group."]
+fr = "Sélectionnez un fichier ou tout le groupe."
+ja = "ファイルを一つ、またはまとめて選びます。"
+ar = "اختر ملفاً واحداً أو المجموعة كلها."
+
+["Turn a preference on or off."]
+fr = "Activez ou désactivez une préférence."
+ja = "設定をオンまたはオフにします。"
+ar = "فعّل خياراً أو أوقفه."
+
+["Displays a button or a component that looks like a button."]
+fr = "Affiche un bouton ou un composant qui ressemble à un bouton."
+ja = "ボタン、またはボタンのように見えるコンポーネントを表示します。"
+ar = "يعرض زرًا أو مكوّنًا يشبه الزر."
+
+["Enter a value and keep the draft in view."]
+fr = "Saisissez une valeur tout en gardant le brouillon visible."
+ja = "値を入力して下書きを表示したままにします。"
+ar = "أدخل قيمة مع إبقاء المسودة ظاهرة."
+
+["Keep the selected section close at hand."]
+fr = "Gardez la section sélectionnée à portée de main."
+ja = "選択した区分にすぐ戻れます。"
+ar = "يسهل الوصول إلى القسم المحدد."
+
+["Act on a request and keep your draft."]
+fr = "Répondez à une demande et gardez votre brouillon."
+ja = "要求に対応して下書きを保持します。"
+ar = "استجب للطلب واحتفظ بمسودتك."
+
+["Share this file?"]
+fr = "Partager ce fichier ?"
+ja = "このファイルを共有しますか？"
+ar = "هل تريد مشاركة هذا الملف؟"
+
+["Choose who can open the file."]
+fr = "Choisissez qui peut ouvrir le fichier."
+ja = "ファイルを開ける相手を選びます。"
+ar = "اختر من يمكنه فتح الملف."
+
+["Sharing cancelled."]
+fr = "Partage annulé."
+ja = "共有をキャンセルしました。"
+ar = "أُلغيت المشاركة."
+
+["Share file"]
+fr = "Partager le fichier"
+ja = "ファイルを共有"
+ar = "مشاركة الملف"
+
+["Update this client to try Checkbox."]
+fr = "Mettez ce client à jour pour essayer la case à cocher."
+ja = "チェックボックスを試すには、このクライアントを更新してください。"
+ar = "حدّث هذا التطبيق لتجربة خانة الاختيار."
+
+["Switch"]
+fr = "Interrupteur"
+ja = "スイッチ"
+ar = "مفتاح تبديل"
+
+["Button"]
+fr = "Bouton"
+ja = "ボタン"
+ar = "زر"
+
+["Input"]
+fr = "Saisie"
+ja = "入力"
+ar = "حقل إدخال"
+
+["Tabs"]
+fr = "Onglets"
+ja = "タブ"
+ar = "علامات التبويب"
+
+["Overview"]
+fr = "Vue d’ensemble"
+ja = "概要"
+ar = "نظرة عامة"
+
+["Details"]
+fr = "Détails"
+ja = "詳細"
+ar = "التفاصيل"
+
+["Save changes"]
+fr = "Enregistrer les modifications"
+ja = "変更を保存"
+ar = "حفظ التغييرات"
+
+["Saving changes"]
+fr = "Enregistrement en cours"
+ja = "変更を保存中"
+ar = "جارٍ حفظ التغييرات"
+
+["Finish save"]
+fr = "Terminer l’enregistrement"
+ja = "保存を完了"
+ar = "إكمال الحفظ"
+
+["Overview is selected"]
+fr = "Vue d’ensemble sélectionnée"
+ja = "概要を選択しました"
+ar = "النظرة العامة محددة"
+
+["Details is selected"]
+fr = "Détails sélectionnés"
+ja = "詳細を選択しました"
+ar = "التفاصيل محددة"
+
+["Two months"]
+fr = "Deux mois"
+ja = "2か月"
+ar = "شهران"
+
+["Single month"]
+fr = "Un seul mois"
+ja = "1か月"
+ar = "شهر واحد"
+
+["Multiple months"]
+fr = "Plusieurs mois"
+ja = "複数月"
+ar = "عدة أشهر"
+
+["Disabled dates"]
+fr = "Dates indisponibles"
+ja = "選択できない日付"
+ar = "تواريخ غير متاحة"
+
+["Choose an available travel day."]
+fr = "Choisissez un jour de voyage disponible."
+ja = "旅行できる日を選択します。"
+ar = "اختر يوم سفر متاحًا."
+
+["Single-date selection."]
+fr = "Sélectionnez une date."
+ja = "日付を1つ選択します。"
+ar = "اختر تاريخًا واحدًا."
+
+["Three months shown together."]
+fr = "Trois mois affichés ensemble."
+ja = "3か月をまとめて表示します。"
+ar = "تظهر ثلاثة أشهر معًا."
+
+["Recurring unavailable weekdays."]
+fr = "Certains jours sont indisponibles chaque semaine."
+ja = "毎週選択できない曜日があります。"
+ar = "بعض أيام الأسبوع غير متاحة كل أسبوع."
+
+["January"]
+fr = "Janvier"
+ja = "1月"
+ar = "يناير"
+
+["February"]
+fr = "Février"
+ja = "2月"
+ar = "فبراير"
+
+["March"]
+fr = "Mars"
+ja = "3月"
+ar = "مارس"
+
+["April"]
+fr = "Avril"
+ja = "4月"
+ar = "أبريل"
+
+["May"]
+fr = "Mai"
+ja = "5月"
+ar = "مايو"
+
+["June"]
+fr = "Juin"
+ja = "6月"
+ar = "يونيو"
+
+["July"]
+fr = "Juillet"
+ja = "7月"
+ar = "يوليو"
+
+["August"]
+fr = "Août"
+ja = "8月"
+ar = "أغسطس"
+
+["September"]
+fr = "Septembre"
+ja = "9月"
+ar = "سبتمبر"
+
+["October"]
+fr = "Octobre"
+ja = "10月"
+ar = "أكتوبر"
+
+["November"]
+fr = "Novembre"
+ja = "11月"
+ar = "نوفمبر"
+
+["December"]
+fr = "Décembre"
+ja = "12月"
+ar = "ديسمبر"
+
+["{month} {year}"]
+fr = "{month} {year}"
+ja = "{year}年{month}"
+ar = "{month} {year}"
+
+["Previous month"]
+fr = "Mois précédent"
+ja = "前の月"
+ar = "الشهر السابق"
+
+["Next month"]
+fr = "Mois suivant"
+ja = "次の月"
+ar = "الشهر التالي"
+
+["Previous years"]
+fr = "Années précédentes"
+ja = "前の年の一覧"
+ar = "السنوات السابقة"
+
+["Next years"]
+fr = "Années suivantes"
+ja = "次の年の一覧"
+ar = "السنوات التالية"
+
+["Choose a month"]
+fr = "Choisir un mois"
+ja = "月を選択"
+ar = "اختر شهرًا"
+
+["Choose a year"]
+fr = "Choisir une année"
+ja = "年を選択"
+ar = "اختر سنة"
+
+["{month}, day {number}"]
+fr = "{month}, jour {number}"
+ja = "{month}{number}日"
+ar = "{month}، اليوم {number}"
+
+["Sun"]
+fr = "Dim."
+ja = "日"
+ar = "أحد"
+
+["Mon"]
+fr = "Lun."
+ja = "月"
+ar = "إثن"
+
+["Tue"]
+fr = "Mar."
+ja = "火"
+ar = "ثلا"
+
+["Wed"]
+fr = "Mer."
+ja = "水"
+ar = "أرب"
+
+["Thu"]
+fr = "Jeu."
+ja = "木"
+ar = "خمي"
+
+["Fri"]
+fr = "Ven."
+ja = "金"
+ar = "جمع"
+
+["Sat"]
+fr = "Sam."
+ja = "土"
+ar = "سبت"
+
+["Pressed style"]
+fr = "Style d’appui"
+ja = "押下時のスタイル"
+ar = "مظهر الضغط"
+
+["Variants"]
+fr = "Variantes"
+ja = "バリアント"
+ar = "الأنماط"
+
+["Icons"]
+fr = "Icônes"
+ja = "アイコン"
+ar = "الأيقونات"
+
+["Progress"]
+fr = "Progression"
+ja = "進行状況"
+ar = "التقدم"
+
+["Outline"]
+fr = "Contour"
+ja = "アウトライン"
+ar = "الإطار"
+
+["Dropdown"]
+fr = "Menu déroulant"
+ja = "ドロップダウン"
+ar = "القائمة المنسدلة"
+
+["Horizontal group"]
+fr = "Groupe horizontal"
+ja = "横方向のグループ"
+ar = "المجموعة الأفقية"
+
+["Vertical group"]
+fr = "Groupe vertical"
+ja = "縦方向のグループ"
+ar = "المجموعة الرأسية"
+
+["Selection group"]
+fr = "Groupe de sélection"
+ja = "選択グループ"
+ar = "مجموعة التحديد"
+
+["Icon-only"]
+fr = "Icône seule"
+ja = "アイコンのみ"
+ar = "أيقونة فقط"
+
+["Custom size"]
+fr = "Taille personnalisée"
+ja = "カスタムサイズ"
+ar = "حجم مخصص"
+
+["Custom color"]
+fr = "Couleur personnalisée"
+ja = "カスタムカラー"
+ar = "لون مخصص"
+
+["Options"]
+fr = "Options"
+ja = "オプション"
+ar = "خيارات"
+
+["A calendar to select a date or date range."]
+fr = "Un calendrier pour choisir une date ou une période."
+ja = "日付または期間を選択するカレンダーです。"
+ar = "تقويم لاختيار تاريخ أو نطاق زمني."
+
+["Su"]
+fr = "Di"
+ja = "日"
+ar = "أحد"
+
+["Mo"]
+fr = "Lu"
+ja = "月"
+ar = "اثن"
+
+["Tu"]
+fr = "Ma"
+ja = "火"
+ar = "ثلا"
+
+["We"]
+fr = "Me"
+ja = "水"
+ar = "أرب"
+
+["Th"]
+fr = "Je"
+ja = "木"
+ar = "خمي"
+
+["Fr"]
+fr = "Ve"
+ja = "金"
+ar = "جمع"
+
+["Sa"]
+fr = "Sa"
+ja = "土"
+ar = "سبت"
+
+["Basic"]
+fr = "Base"
+ja = "基本"
+ar = "أساسي"
+
+["Custom controls"]
+fr = "Commandes personnalisées"
+ja = "カスタム操作"
+ar = "عناصر تحكم مخصصة"
+
+["Multiple items"]
+fr = "Plusieurs éléments"
+ja = "複数の項目"
+ar = "عناصر متعددة"
+
+["Vertical"]
+fr = "Vertical"
+ja = "縦方向"
+ar = "عمودي"
+
+["Looping"]
+fr = "En boucle"
+ja = "ループ"
+ar = "تكرار"
+
+["Controlled"]
+fr = "Contrôlé"
+ja = "アプリによる制御"
+ar = "تحكم برمجي"
+
+["Size: {size}"]
+fr = "Taille : {size}"
+ja = "サイズ：{size}"
+ar = "الحجم: {size}"
+
+["Go to first"]
+fr = "Aller au début"
+ja = "最初へ"
+ar = "الانتقال إلى البداية"
+
+["Go to last"]
+fr = "Aller à la fin"
+ja = "最後へ"
+ar = "الانتقال إلى النهاية"
+
+["Selected slide: {first}"]
+fr = "Diapositive sélectionnée : {first}"
+ja = "選択中のスライド：{first}"
+ar = "الشريحة المحددة: {first}"
+
+["Back"]
+fr = "Retour"
+ja = "戻る"
+ar = "رجوع"
+
+["Forward"]
+fr = "Avancer"
+ja = "進む"
+ar = "تقدم"
+
+["Previous project"]
+fr = "Projet précédent"
+ja = "前のプロジェクト"
+ar = "المشروع السابق"
+
+["Next project"]
+fr = "Projet suivant"
+ja = "次のプロジェクト"
+ar = "المشروع التالي"
+
+["Next"]
+fr = "Suivant"
+ja = "次へ"
+ar = "التالي"
+
+["Previous"]
+fr = "Précédent"
+ja = "前へ"
+ar = "السابق"
+
+["A carousel for browsing a set of related items with keyboard and pointer navigation."]
+fr = "Un carrousel pour parcourir des éléments liés au clavier ou avec le pointeur."
+ja = "キーボードやポインターで関連項目を閲覧できるカルーセルです。"
+ar = "استعرض مجموعة من العناصر ذات الصلة باستخدام لوحة المفاتيح أو المؤشر."
+
+["Browse one full-width item at a time with Left and Right."]
+fr = "Utilisez les flèches gauche et droite pour parcourir les éléments en pleine largeur."
+ja = "左右の矢印キーで全幅の項目を一つずつ表示します。"
+ar = "استخدم السهمين الأيسر والأيمن لاستعراض عنصر واحد بعرض كامل في كل مرة."
+
+["Replace control content and accessibility labels while retaining navigation behavior."]
+fr = "Modifiez le contenu et les libellés accessibles des commandes sans changer la navigation."
+ja = "移動方法を変えずに、操作ボタンの内容と読み上げ用ラベルを変更します。"
+ar = "غيّر محتوى عناصر التحكم وتسميات إمكانية الوصول مع الحفاظ على طريقة التنقل."
+
+["A fractional flex basis shows several items at once. Pair the content's negative margin with matching item padding to tune the gap between them."]
+fr = "Une largeur fractionnaire affiche plusieurs éléments à la fois. Ajustez leur espacement avec une marge négative et un remplissage de même taille."
+ja = "幅の比率を指定すると複数の項目を同時に表示できます。負のマージンと同じ幅の余白を各項目に設定して間隔を調整します。"
+ar = "يعرض العرض النسبي عدة عناصر في آن واحد. اضبط المسافة بين العناصر بهامش سالب للمحتوى وحشوة مساوية له لكل عنصر."
+
+["Use Up and Down to navigate a vertical carousel."]
+fr = "Parcourez le carrousel vertical avec les flèches haut et bas."
+ja = "上下の矢印キーで縦方向に移動します。"
+ar = "استخدم السهمين لأعلى ولأسفل للتنقل عموديًا."
+
+["Looping navigation wraps from the last slide to the first."]
+fr = "Après la dernière diapositive, la navigation reprend à la première."
+ja = "最後のスライドから最初のスライドに戻ります。"
+ar = "يعود التنقل من الشريحة الأخيرة إلى الأولى."
+
+["The selected index is owned by application state and can be changed programmatically."]
+fr = "L’application conserve l’index sélectionné et peut le modifier par programmation."
+ja = "アプリが選択中の位置を保持し、プログラムから変更できます。"
+ar = "يحفظ التطبيق موضع العنصر المحدد ويمكنه تغييره برمجيًا."
+
+["Previous slide"]
+fr = "Diapositive précédente"
+ja = "前のスライド"
+ar = "الشريحة السابقة"
+
+["Next slide"]
+fr = "Diapositive suivante"
+ja = "次のスライド"
+ar = "الشريحة التالية"
+
+["Go to slide {number}"]
+fr = "Aller à la diapositive {number}"
+ja = "スライド {number} へ移動"
+ar = "الانتقال إلى الشريحة {number}"

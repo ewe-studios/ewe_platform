@@ -1,6 +1,8 @@
 # Plan for Toolbar behavior
 
-The earlier plan records approval on 15 December 2026. These revisions await review. Product work remains paused.
+The [owner decision](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers this audited component.
+Use the [Kit image](../../../design/explorer-review/reference/light/81-toolbar.jpg) and [section measurements](../checks/04-acceptance/visuals.md).
+Check the toolbar query and the command query separately. Verify focus after each choice.
 
 ## Implementation
 

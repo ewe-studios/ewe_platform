@@ -12,3 +12,9 @@ The previous temporary gateway mapping is released.
 
 Local enrollment, saved credential reuse, and service restart have separate successful evidence.
 Offsite acceptance requires an inbound route and successful authenticated access.
+
+## Hosted package checks
+
+The [sandbox demo](https://github.com/ewe-studios/ewe_platform/actions/runs/50825440053) starts Firecracker. It does not check the missing jail root.
+A Windows package check needs no physical client.
+The [manual workflow](tasks/03-hosted-package-checks/task.md#hosted-workflow-effects) skips public release publication but can upload two private staging images.

@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.1
+      - uses: jdx/mise-action@v5.6.2
         with:
           install: false
       - *install-native-protoc
@@ -135,7 +135,7 @@ jobs:
         with:
           name: native-candidate
           path: candidate
-      - uses: jdx/mise-action@v5.6.1
+      - uses: jdx/mise-action@v5.6.2
         with:
           install: false
       - *install-native-protoc
@@ -146,7 +146,7 @@ jobs:
       # The signing task needs push access to find draft assets on retries.
       - name: Create a release token for signing
         id: sign-token
-        uses: actions/create-github-app-token@v3.3.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           client-id: ${{ secrets.EWE_RUNNER_REGISTRA_CLIENT_ID }}
           private-key: ${{ secrets.EWE_RUNNER_REGISTRA_PRIVATE_KEY }}
@@ -165,7 +165,7 @@ jobs:
           if-no-files-found: error
       - name: Create a fresh release token for publication
         id: publish-token
-        uses: actions/create-github-app-token@v3.3.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           client-id: ${{ secrets.EWE_RUNNER_REGISTRA_CLIENT_ID }}
           private-key: ${{ secrets.EWE_RUNNER_REGISTRA_PRIVATE_KEY }}
@@ -221,7 +221,7 @@ jobs:
           persist-credentials: false
       - *require-signed-native-artifact
       - *download-signed-native-artifact
-      - uses: jdx/mise-action@v5.6.1
+      - uses: jdx/mise-action@v5.6.2
         with:
           install: false
       - uses: actions/setup-python@v7

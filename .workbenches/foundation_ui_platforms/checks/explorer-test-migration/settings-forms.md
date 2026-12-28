@@ -5,18 +5,25 @@ The [headless inventory](headless.md#settings_forms) links the component stories
 The [Explorer plan](../../plans/component-explorer.md#one-scenario-per-user-outcome) defines the test boundaries.
 
 The [shared scenarios][spec] use a fresh fixture for each named trigger.
-Each scenario repeats its earlier inputs in Given and checks the preceding observations.
+Given asks the driver to repeat earlier actions and save each observation.
+When asks the driver to perform one action and record the result.
+Then checks all saved observations in order.
+The [protocol][protocol] sends read requests without expected values.
+Save progress, Express selection and the fourth star each have a separate named example.
+[Issue 2796](https://github.com/ewe-studios/ewe_platform/issues/2796) tracks this separation.
 The [desktop registration][registration] runs each example in Local and in-process Server modes.
 The [driver][driver] sends the original pointer and keyboard inputs.
 The default desktop window is 1320 × 900 pixels. The source uses the default English locale.
-The [desktop integration tests][integration] cover renderer geometry, rendered accessibility and the six routes visited in one session.
+The [desktop integration tests][integration] cover renderer geometry and the six routes visited in one session.
+The [Checkbox example][mixed-render] checks the accessible mixed state.
 
 ## Assertion map
 
 The table covers 33 original tests, 68 direct assertion sites and 40 calls to the text assertion helper.
 The [original helpers](https://github.com/ewe-studios/ewe_platform/blob/904ffd9fd7b867c274ebd856471d63e918d8d560/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L83-L111) check successful route entry, activation, pointer targets and exact text.
 The [replacement steps][steps] check each named keyboard input and pointer target.
-Text entry keeps the original focus, character keys and Enter through the shared desktop helper.
+The driver focuses the named field, sends each character and presses Enter.
+Then checks the recorded input result.
 
 | Original test | Acceptance observations | Desktop integration evidence |
 | --- | --- | --- |
@@ -61,10 +68,8 @@ It erases the exact number of invalid characters before entering `1250`.
 
 ### Comparison with existing scenarios
 
-- Reuse [Save starts and reports progress][button-start] for independent coverage of the initial Enter request.
-  Its [driver opens the same detail][button-open] in both modes and reads the same status.
-  The original starting height differs. The two new busy Save cases repeat the status check at the original height.
-  The current busy test repeats Enter. Its Finish test uses the pointer. These new cases keep the original pointer retry and keyboard Finish.
+- The [busy Save examples][busy] check the first Enter request, a second pointer click and Finish by keyboard.
+  Each example starts with a fresh desktop.
 - The [Date Picker range][date-overlap] uses a pointer for 29 February and checks that Confirm is unavailable.
   Keep Enter for that date and check the result of focusing Confirm.
 - The [Rating navigation][rating-overlap] uses a pointer on editable star five before testing the locked fifth star.
@@ -99,7 +104,28 @@ Run the affected scenario in both delivery modes. Check the failure names the in
 | Mixed checkbox | Change the accessible role or report numeric 1 on macOS. Report a value other than `Mixed` on the other hosts. |
 | Field geometry | Move the narrow Customer name past the right edge. Probe wide width and target height in separate runs. |
 
-## Verification
+## Settings and forms verification on 22 December 2026
+
+The Mac uses the `uat` profile. Each test opens a fresh desktop.
+The table has 62 outcomes. Two food tests and three stock tests use their component drivers.
+Each delivery mode has 67 named registrations.
+The two Export examples use the catalog preview. They check the default action and the Report option.
+The [Command](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/command/spec.rs) and [DropdownButton](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/dropdown_button/spec.rs) examples open each detail page, open a menu and dismiss it.
+These six checks per mode use the same executable as the settings tests.
+The phase audit confirms the earlier action order and expected results.
+[Issue 2934](https://github.com/ewe-studios/ewe_platform/issues/2934) records a failed Enter on Save in the desktop gallery.
+The [application preview](../../../../backends/foundation_ui/examples/component_explorer/src/panels/button.rs#L152) keeps the Save status and activation count.
+The [driver](../../../../backends/foundation_ui/examples/component_explorer/tests/infra/simulated_settings_forms.rs#L132) targets the named preview controls.
+The [three Save examples][busy] enter Components and search for Button before any action.
+The Mac uses a separate process for each exact test name.
+Strict Clippy and the phase audit pass.
+All 421 checks pass. This includes 266 additional Button checks.
+
+- All 134 Settings and Forms checks pass.
+- All 12 Command and DropdownButton checks pass.
+- All 9 Button integration checks pass.
+
+## Original migration verification
 
 The Mac test build uses the default profile and the assigned Cargo storage.
 
@@ -137,49 +163,48 @@ The Calendar and Date Picker records keep their pinned source revisions.
 
 [spec]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs
 [registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/desktop.rs
+[protocol]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/protocol.rs
 [steps]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/dsl.rs
 [driver]: ../../../../backends/foundation_ui/examples/component_explorer/tests/infra/simulated_settings_forms.rs
 [integration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs
-[select-all]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L53
-[command]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L73
-[busy]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L89
-[files]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L101
-[switch]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L113
-[express]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L122
-[settings]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L129
-[slider]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L138
-[toggle]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L145
-[toolbar]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L155
-[food]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L166
-[fruit]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L176
-[export]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L184
-[menu]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L195
-[native-menu]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L202
-[kbd]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L213
-[date]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L220
-[color]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L232
-[form]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L241
-[phone]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L250
-[number]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L256
-[otp]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L264
-[questionnaire]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L274
-[rating]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L286
-[speech]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L293
-[stepper]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L300
-[textarea]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L307
-[time]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L318
-[preferences]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L330
-[quantity]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L348
-[section-tabs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L381
-[related]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L398
-[categories]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L416
+[select-all]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L42
+[command]: ../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/command/spec.rs#L190
+[busy]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L78
+[files]: ../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox/spec.rs#L601
+[switch]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L102
+[express]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L118
+[settings]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L132
+[slider]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L148
+[toggle]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L159
+[toolbar]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L179
+[food]: ../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/combobox/mod.rs#L9
+[fruit]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L197
+[export]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L209
+[menu]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L229
+[native-menu]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L240
+[kbd]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L258
+[date]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L269
+[color]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L288
+[form]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L304
+[phone]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L317
+[number]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L327
+[otp]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L339
+[questionnaire]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L356
+[rating]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L375
+[speech]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L389
+[stepper]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L400
+[textarea]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L411
+[time]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L429
+[preferences]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L448
+[quantity]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L478
+[section-tabs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L532
+[related]: ../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox/spec.rs#L636
+[categories]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/spec.rs#L562
 [stock-render]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs#L20
-[food-render]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs#L42
-[routes]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs#L55
-[mixed-render]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs#L95
-[fields-render]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs#L141
-[button-start]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/spec.rs#L45
-[button-open]: ../../../../backends/foundation_ui/examples/component_explorer/tests/infra/simulated_button.rs#L11
+[food-render]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs#L27
+[routes]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs#L34
+[mixed-render]: ../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox/spec.rs#L760
+[fields-render]: ../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/settings_forms_simulated_desktop.rs#L74
 [date-overlap]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/date_picker/spec.rs#L49
 [rating-overlap]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/rating/navigation/spec.rs#L29
 [select-overlap]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/select/dsl.rs#L51

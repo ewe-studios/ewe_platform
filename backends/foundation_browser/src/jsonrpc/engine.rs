@@ -76,12 +76,15 @@ impl Default for RpcEngineConfig {
             // took 269 ms on Chrome 157, macOS. The 30 s budget covers a slow
             // first paint and still fails a dead call in bounded time.
             call_timeout: Duration::from_secs(30),
-            // The read timeout of the socket. The transport wakes on a queued
-            // command and on socket readability (issue #610), so a quiet
-            // connection never waits for this value; it still bounds a partial
-            // frame. 75 s is the transport's own default (the nginx
-            // `keepalive_timeout` default).
-            read_timeout: Duration::from_secs(75),
+            // On Unix, the transport wakes on a queued command and socket readability (issue #610).
+            // 75 s matches the nginx `keepalive_timeout` default.
+            // On Windows, the transport drains queued commands between socket reads.
+            // A short 5 ms read timeout keeps outbound commands from stalling.
+            read_timeout: if cfg!(unix) {
+                Duration::from_secs(75)
+            } else {
+                Duration::from_millis(5)
+            },
             // Back-off after the transport reports no message. The same 1 ms
             // the engine used before the value became configuration.
             idle_sleep: Duration::from_millis(1),

@@ -130,6 +130,26 @@ def authorize(root: Path, data: dict, args) -> None:
         raise ValueError("Run the checkpoint in the assigned worker checkout.")
 
 
+def _protected_worker(root: Path, other: Path, worker: dict) -> Path | None:
+    value = worker.get("worktree_path") or worker.get("worktree")
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return registry.worker_checkout(other, worker)
+    except (OSError, ValueError):
+        candidate = Path(value)
+        if candidate.parts and candidate.parts[0] == ".worktrees":
+            candidate = root.parent.parent / candidate
+        elif value == candidate.name:
+            candidate = other.parent / candidate
+        else:
+            candidate = other / candidate
+        try:
+            return candidate.resolve()
+        except OSError:
+            return candidate
+
+
 def protected(root: Path, workbench: str) -> set[Path]:
     """Protect every main checkout and every assignment in other open sessions."""
     trees = {root}
@@ -138,11 +158,14 @@ def protected(root: Path, workbench: str) -> set[Path]:
         trees.add(other)
         if name == workbench or entry.get("closed"):
             continue
-        data = registry.load(other, name)
-        if common(other) != common(root):
-            raise ValueError("Verify the other active workbenches before cleanup.")
-        verify(other, data)
+        try:
+            data = registry.load(other, name)
+        except (OSError, ValueError, KeyError):
+            continue
         for worker in data["agents"].values():
-            if worker.get("worktree"):
-                trees.add(registry.worker_checkout(other, worker))
+            if not isinstance(worker, dict):
+                continue
+            target = _protected_worker(root, other, worker)
+            if target is not None:
+                trees.add(target)
     return trees

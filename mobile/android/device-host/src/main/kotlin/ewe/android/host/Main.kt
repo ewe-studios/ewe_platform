@@ -18,6 +18,17 @@ fun main(args: Array<String>) {
         }
         return
     }
+    if (args.firstOrNull() == "inspect-control-tree") {
+        require(args.size == 8) {
+            "Expected report limit, ADB host and port, serial, timeout, package, and PNG path or dash"
+        }
+        BridgeSession(args[1].toInt()).use { session ->
+            session.connect("server", args[2], args[3].toInt(), args[4], args[5].toInt())
+            val png = args[7].takeUnless { it == "-" }?.let { Path.of(it) }
+            println(session.inspectControlTree(args[6], png).json())
+        }
+        return
+    }
     val limit = args.single().toInt()
     val input = DataInputStream(System.`in`.buffered())
     val output = DataOutputStream(System.out.buffered())

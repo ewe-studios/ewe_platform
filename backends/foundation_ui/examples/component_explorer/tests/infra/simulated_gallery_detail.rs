@@ -5,7 +5,8 @@ use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase}
 use std::future::{ready, Future};
 
 use crate::gallery_detail::protocol::{
-    Action, Component, GalleryDetailPanel, InputRejected, ScrollArea, Search, Target, WindowSize,
+    Action, AfterTyping, Component, GalleryDetailPanel, InputRejected, ScrollArea, Search, Target,
+    WindowSize,
 };
 
 pub(crate) struct SimulatedGalleryDetail {
@@ -13,6 +14,14 @@ pub(crate) struct SimulatedGalleryDetail {
 }
 
 impl SimulatedGalleryDetail {
+    // GPUI keeps the window on its creating thread across scenario awaits.
+    pub(crate) fn run(server: bool, scenario: impl std::ops::AsyncFnOnce(&mut Self)) {
+        foundation_core::valtron::block_on_future_scoped(async {
+            let mut fixture = Self::setup(server).await;
+            scenario(&mut fixture).await;
+        });
+    }
+
     pub(crate) async fn setup(server: bool) -> Self {
         Self {
             host: crate::explorer(server).await,
@@ -67,6 +76,47 @@ fn wheel(host: &mut HeadlessDesktop, area: ScrollArea) -> Result<(), InputReject
 }
 
 impl GalleryDetailPanel for SimulatedGalleryDetail {
+    async fn rapid_search(
+        &mut self,
+        query: &str,
+        finish: AfterTyping,
+    ) -> Result<(), InputRejected> {
+        let mut keys = query.chars();
+        let first = keys.next().ok_or(InputRejected)?;
+        if !self.host.focus_named("component-search") {
+            return Err(InputRejected);
+        }
+        let hold = self.host.hold_next_reply().map_err(|_| InputRejected)?;
+        self.host.press_key(&first.to_string());
+        hold.wait_ready().await.map_err(|_| InputRejected)?;
+        for key in keys {
+            self.host.press_key(&key.to_string());
+        }
+        match finish {
+            AfterTyping::Stay => {}
+            AfterTyping::Tab => self.host.press_key("tab"),
+            AfterTyping::Clear => {
+                for _ in query.chars() {
+                    self.host.press_key("backspace");
+                }
+            }
+        }
+        hold.release().map_err(|_| InputRejected)?;
+        self.host.redraw();
+        if self.host.surface_error().is_some() {
+            return Err(InputRejected);
+        }
+        Ok(())
+    }
+
+    fn has_card(&mut self, name: &str) -> impl Future<Output = bool> {
+        ready(
+            self.host
+                .named_enabled(&format!("gallery-card-{name}"))
+                .is_some(),
+        )
+    }
+
     fn act(&mut self, action: Action) -> impl Future<Output = Result<(), InputRejected>> {
         match action {
             Action::Enter(target) => {

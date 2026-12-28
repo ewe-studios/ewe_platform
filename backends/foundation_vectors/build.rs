@@ -16,6 +16,7 @@ fn main() {
 
     println!("cargo:rerun-if-changed=vendor/sqlite-vec.c");
     println!("cargo:rerun-if-changed=vendor/sqlite-vec.h");
+    println!("cargo:rerun-if-changed=vendor/sqlite3.h");
     println!("cargo:rerun-if-changed=vendor/sqlite3ext.h");
 
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR is set by cargo"));
@@ -31,18 +32,29 @@ fn main() {
     // `cc -fPIC -shared -Ivendor/ sqlite-vec.c -o vec0.so`. sqlite-vec resolves
     // its sqlite3_* calls through `sqlite3ext.h`'s api pointer, so the shared
     // object does not link against sqlite3.
-    let compiler = cc::Build::new().get_compiler();
+    let compiler = cc::Build::new().include("vendor").get_compiler();
     let mut cmd = compiler.to_command();
-    cmd.arg("-fPIC");
-    if target_os == "macos" {
-        cmd.arg("-dynamiclib");
-        cmd.arg("-undefined").arg("dynamic_lookup");
+    if compiler.is_like_msvc() {
+        let obj_path = out_dir.join("sqlite-vec.obj");
+        cmd.arg("/LD");
+        cmd.arg("/Ivendor");
+        cmd.arg("vendor/sqlite-vec.c");
+        cmd.arg(format!("/Fo{}", obj_path.display()));
+        cmd.arg(format!("/Fe{}", out_path.display()));
     } else {
-        cmd.arg("-shared");
+        if target_os != "windows" {
+            cmd.arg("-fPIC");
+        }
+        if target_os == "macos" {
+            cmd.arg("-dynamiclib");
+            cmd.arg("-undefined").arg("dynamic_lookup");
+        } else {
+            cmd.arg("-shared");
+        }
+        cmd.arg("-Ivendor");
+        cmd.arg("vendor/sqlite-vec.c");
+        cmd.arg("-o").arg(&out_path);
     }
-    cmd.arg("-Ivendor");
-    cmd.arg("vendor/sqlite-vec.c");
-    cmd.arg("-o").arg(&out_path);
 
     let status = cmd.status().expect("run the C compiler for sqlite-vec");
     assert!(status.success(), "building vendor/sqlite-vec.c failed");

@@ -77,6 +77,8 @@ impl WindowInspector {
         &mut self,
         request: WindowRequest,
     ) -> Result<WindowObservation, DesktopError> {
+        #[cfg(target_os = "linux")]
+        super::process::validate_request(&request)?;
         if let Some(status) = self.application.try_wait()? {
             return Err(DesktopError::ApplicationExited(status));
         }

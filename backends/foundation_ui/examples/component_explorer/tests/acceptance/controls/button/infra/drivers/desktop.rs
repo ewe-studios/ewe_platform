@@ -1,4 +1,4 @@
-use super::super::super::protocol::{ButtonPanel, PressState};
+use super::super::super::protocol::{ButtonPanel, PressState, Receipts};
 use crate::simulated_button::open;
 use foundation_ui_native::desktop::HeadlessDesktop;
 
@@ -23,51 +23,60 @@ impl SimulatedButton {
 }
 
 impl ButtonPanel for DesktopButton {
-    fn focus_press_me(&mut self) -> impl Future<Output = bool> {
-        ready(self.desktop.focus_named(PRESS))
+    fn surface_error(&self) -> Option<String> {
+        self.desktop.surface_error()
     }
 
-    fn hold(&mut self) -> impl Future<Output = ()> {
-        let point = self.desktop.named_bounds(PRESS).unwrap().center();
-        assert!(self
+    fn focus_press_me(&mut self) -> bool {
+        self.desktop.focus_named(PRESS)
+    }
+
+    fn hold(&mut self) {
+        let point = self
             .desktop
-            .named_bounds("panel-detail-scroll")
-            .unwrap()
-            .contains(&point));
+            .named_bounds(PRESS)
+            .expect("Measure Press me")
+            .center();
         self.desktop.pointer_press(point);
         self.held = Some(point);
         self.desktop.redraw();
-        ready(())
     }
 
-    fn release(&mut self) -> impl Future<Output = ()> {
+    fn release(&mut self) {
         self.desktop
             .pointer_release(self.held.take().expect("Press first"));
         self.desktop.redraw();
-        ready(())
     }
 
-    fn state(&mut self) -> impl Future<Output = PressState> {
-        let bounds = self.desktop.named_bounds(PRESS).unwrap();
+    fn state(&mut self) -> PressState {
+        let bounds = self.desktop.named_bounds(PRESS).expect("Measure Press me");
         let center = bounds.center();
-        let unexpected = [
-            "button-demo-last-action",
-            "button-demo-activation-count",
-            "button-status",
-            "button-save",
-            "button-demo-reset",
-        ]
-        .into_iter()
-        .filter(|name| self.desktop.named_bounds(name).is_some())
-        .collect();
-        ready(PressState {
-            title: self.desktop.named_text("panel-title").unwrap(),
-            label: self.desktop.named_text(PRESS).unwrap(),
+
+        PressState {
+            title: self
+                .desktop
+                .named_text("panel-title")
+                .expect("Read the title"),
+            label: self.desktop.named_text(PRESS).expect("Read the face"),
             center: (center.x.into(), center.y.into()),
             size: (bounds.size.width.into(), bounds.size.height.into()),
-            unexpected,
-        })
+            in_view: self
+                .desktop
+                .named_bounds("panel-detail-scroll")
+                .is_some_and(|viewport| viewport.contains(&center)),
+            receipts: Receipts {
+                last_action: self
+                    .desktop
+                    .named_bounds("button-demo-last-action")
+                    .is_some(),
+                activation_count: self
+                    .desktop
+                    .named_bounds("button-demo-activation-count")
+                    .is_some(),
+                status: self.desktop.named_bounds("button-status").is_some(),
+            },
+            save: self.desktop.named_bounds("button-save").is_some(),
+            reset: self.desktop.named_bounds("button-demo-reset").is_some(),
+        }
     }
 }
-
-use std::future::{ready, Future};
