@@ -235,6 +235,13 @@ struct RuleBuckets {
     active: Vec<String>,
     placeholder: Vec<String>,
     disabled: Vec<String>,
+    content_wrapper: Vec<String>,
+    narrow: Vec<String>,
+    wide: Vec<String>,
+    grid_medium: Vec<String>,
+    grid_wide: Vec<String>,
+    grid_large: Vec<String>,
+    compact_max_width: Option<u32>,
 }
 
 impl RuleBuckets {
@@ -244,11 +251,18 @@ impl RuleBuckets {
             && self.active.is_empty()
             && self.placeholder.is_empty()
             && self.disabled.is_empty()
+            && self.content_wrapper.is_empty()
+            && self.narrow.is_empty()
+            && self.wide.is_empty()
+            && self.grid_medium.is_empty()
+            && self.grid_wide.is_empty()
+            && self.grid_large.is_empty()
     }
 }
 
 fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
     let mut dark_rules: Vec<(&str, RuleBuckets)> = Vec::new();
+    let mut light_diff_rules: Vec<(&str, RuleBuckets)> = Vec::new();
 
     for (class_name, props) in manifest {
         let light = collect_rules(props, 0, false);
@@ -259,53 +273,136 @@ fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
         let dark = collect_rules(props, 1, true);
         if !dark.is_empty() {
             dark_rules.push((class_name.as_str(), dark));
+            let light_diff = collect_rules(props, 0, true);
+            if !light_diff.is_empty() {
+                light_diff_rules.push((class_name.as_str(), light_diff));
+            }
         }
     }
 
     if !dark_rules.is_empty() {
         out.push_str("\n@media (prefers-color-scheme: dark) {\n");
         for (class_name, buckets) in &dark_rules {
-            write_rule_set(out, "  :where(:root:not([data-theme=\"light\"])) ", class_name, buckets);
+            write_rule_set(
+                out,
+                "  :where(:root:not([data-theme=\"light\"])) body ",
+                class_name,
+                buckets,
+            );
         }
         out.push_str("}\n");
 
         for (class_name, buckets) in &dark_rules {
-            write_rule_set(out, ":where(:root[data-theme=\"dark\"]) ", class_name, buckets);
+            write_rule_set(
+                out,
+                ":where(:root[data-theme=\"dark\"]) body ",
+                class_name,
+                buckets,
+            );
+        }
+
+        for (class_name, buckets) in &dark_rules {
+            write_rule_set(
+                out,
+                ":where(:root:not([data-theme=\"dark\"])) body .gallery-opposite ",
+                class_name,
+                buckets,
+            );
+        }
+
+        for (class_name, buckets) in &light_diff_rules {
+            write_rule_set(
+                out,
+                ":where(:root[data-theme=\"dark\"]) body .gallery-opposite ",
+                class_name,
+                buckets,
+            );
         }
     }
 }
 
 fn write_rule_set(out: &mut String, prefix: &str, class_name: &str, buckets: &RuleBuckets) {
+    let scope = if prefix.is_empty() {
+        "body "
+    } else {
+        prefix
+    };
     if !buckets.base.is_empty() {
-        let _ = writeln!(out, "{prefix}.{class_name}{{{}}}", buckets.base.join(";"));
+        let _ = writeln!(out, "{scope}.{class_name}{{{}}}", buckets.base.join(";"));
+    }
+    if !buckets.content_wrapper.is_empty() && prefix.is_empty() {
+        let _ = writeln!(
+            out,
+            ".button-with-content:has(>.{class_name}.button-with-content-trigger){{{}}}",
+            buckets.content_wrapper.join(";")
+        );
     }
     if !buckets.hover.is_empty() {
         let _ = writeln!(
             out,
-            "{prefix}.{class_name}:hover{{{}}}",
+            "{scope}.{class_name}:hover{{{}}}",
             buckets.hover.join(";")
         );
     }
     if !buckets.active.is_empty() {
         let _ = writeln!(
             out,
-            "{prefix}.{class_name}:active{{{}}}",
+            "{scope}.{class_name}:active{{{}}}",
             buckets.active.join(";")
         );
     }
     if !buckets.placeholder.is_empty() {
         let _ = writeln!(
             out,
-            "{prefix}.{class_name}::placeholder{{{}}}",
+            "{scope}.{class_name}::placeholder{{{}}}",
             buckets.placeholder.join(";")
         );
     }
     if !buckets.disabled.is_empty() {
         let _ = writeln!(
             out,
-            "{prefix}.{class_name}:disabled{{{}}}",
+            "{scope}.{class_name}:disabled{{{}}}",
             buckets.disabled.join(";")
         );
+    }
+    if prefix.is_empty() {
+        let compact = buckets.compact_max_width.unwrap_or(840);
+        if !buckets.narrow.is_empty() {
+            let _ = writeln!(
+                out,
+                "@media (max-width:{compact}px){{body .{class_name}{{{}}}}}",
+                buckets.narrow.join(";")
+            );
+        }
+        if !buckets.wide.is_empty() {
+            let wide_min = compact + 1;
+            let _ = writeln!(
+                out,
+                "@media (min-width:{wide_min}px){{body .{class_name}{{{}}}}}",
+                buckets.wide.join(";")
+            );
+        }
+        if !buckets.grid_medium.is_empty() {
+            let _ = writeln!(
+                out,
+                "@media (min-width:640px){{body .{class_name}{{{}}}}}",
+                buckets.grid_medium.join(";")
+            );
+        }
+        if !buckets.grid_wide.is_empty() {
+            let _ = writeln!(
+                out,
+                "@media (min-width:1024px){{body .{class_name}{{{}}}}}",
+                buckets.grid_wide.join(";")
+            );
+        }
+        if !buckets.grid_large.is_empty() {
+            let _ = writeln!(
+                out,
+                "@media (min-width:1440px){{body .{class_name}{{{}}}}}",
+                buckets.grid_large.join(";")
+            );
+        }
     }
 }
 
@@ -318,6 +415,9 @@ fn collect_rules(
     let has_border_style = props.contains_key("border-style");
     let has_explicit_width = props.contains_key("width") || props.contains_key("width-percent");
     let has_explicit_height = props.contains_key("height");
+    if let Some(pair) = props.get("compact-max-width") {
+        buckets.compact_max_width = pair[mode_index].trim().parse::<u32>().ok();
+    }
 
     for (name, pair) in props {
         if only_diffs && pair[0] == pair[1] {
@@ -335,6 +435,21 @@ fn collect_rules(
             has_explicit_height,
             &mut buckets,
         );
+    }
+
+    if !only_diffs && props.contains_key("dot-color") {
+        let radius = props
+            .get("dot-radius")
+            .map_or("0.8px".to_owned(), |pair| format_length(&pair[mode_index]));
+        let spacing = props
+            .get("dot-spacing")
+            .map_or("14px".to_owned(), |pair| format_length(&pair[mode_index]));
+        buckets.base.push(format!(
+            "background-image:radial-gradient(circle,var(--ewe-dot-color) {radius},transparent {radius})"
+        ));
+        buckets
+            .base
+            .push(format!("background-size:{spacing} {spacing}"));
     }
 
     buckets
@@ -382,14 +497,28 @@ fn translate_box_and_border(
         | "margin-left" | "margin-inline-start" | "padding-top" | "padding-right"
         | "padding-bottom" | "padding-left" | "gap" | "font-size" | "line-height"
         | "letter-spacing" | "flex-basis" => {
-            buckets
-                .base
-                .push(format!("{name}:{}", format_length(value)));
+            let formatted = format_length(value);
+            buckets.base.push(format!("{name}:{formatted}"));
+            if matches!(
+                name,
+                "width"
+                    | "height"
+                    | "min-width"
+                    | "min-height"
+                    | "padding-top"
+                    | "padding-right"
+                    | "padding-bottom"
+                    | "padding-left"
+            ) {
+                buckets.content_wrapper.push(format!("{name}:{formatted}"));
+            }
         }
         "padding" | "border-radius" => {
-            buckets
-                .base
-                .push(format!("{name}:{}", format_length_list(value)));
+            let formatted = format_length_list(value);
+            buckets.base.push(format!("{name}:{formatted}"));
+            if name == "padding" {
+                buckets.content_wrapper.push(format!("padding:{formatted}"));
+            }
         }
         "border-radius-top" => {
             let len = format_length(value);
@@ -397,14 +526,18 @@ fn translate_box_and_border(
             buckets.base.push(format!("border-top-right-radius:{len}"));
         }
         "padding-horizontal" | "padding-x" => {
+            let formatted = format_length(value);
+            buckets.base.push(format!("padding-inline:{formatted}"));
             buckets
-                .base
-                .push(format!("padding-inline:{}", format_length(value)));
+                .content_wrapper
+                .push(format!("padding-inline:{formatted}"));
         }
         "padding-vertical" | "padding-y" => {
+            let formatted = format_length(value);
+            buckets.base.push(format!("padding-block:{formatted}"));
             buckets
-                .base
-                .push(format!("padding-block:{}", format_length(value)));
+                .content_wrapper
+                .push(format!("padding-block:{formatted}"));
         }
         "margin-horizontal" => {
             buckets
@@ -488,6 +621,7 @@ fn translate_typography_and_layout(
         }
         "fill-width" if value == "true" && !has_explicit_width => {
             buckets.base.push("inline-size:100%".to_owned());
+            buckets.content_wrapper.push("inline-size:100%".to_owned());
         }
         "fill-height" if value == "true" && !has_explicit_height => {
             buckets.base.push("block-size:100%".to_owned());
@@ -503,12 +637,6 @@ fn translate_typography_and_layout(
             }
             _ => {}
         },
-        "grid-columns" => {
-            buckets.base.push("display:grid".to_owned());
-            buckets.base.push(format!(
-                "grid-template-columns:repeat({value},minmax(0,1fr))"
-            ));
-        }
         "visually-hidden" if value == "true" => {
             buckets.base.push("position:absolute".to_owned());
             buckets.base.push("overflow:hidden".to_owned());
@@ -521,6 +649,53 @@ fn translate_typography_and_layout(
             buckets.base.push("overflow-x:auto".to_owned());
             buckets.base.push("overflow-y:hidden".to_owned());
         }
+        _ => return translate_responsive_and_grid(name, value, buckets),
+    }
+    true
+}
+
+fn translate_responsive_and_grid(name: &str, value: &str, buckets: &mut RuleBuckets) -> bool {
+    match name {
+        "width-share" => buckets.base.push(format!("flex-grow:{value}")),
+        "width-wide" => buckets.wide.push(format!("width:{}", format_length(value))),
+        "min-width-wide" => buckets
+            .wide
+            .push(format!("min-width:{}", format_length(value))),
+        "fill-height-wide" if value == "true" => {
+            buckets.wide.push("block-size:100%".to_owned());
+        }
+        "hide-below-wide" if value == "true" => {
+            buckets.narrow.push("display:none!important".to_owned());
+        }
+        "hide-wide" if value == "true" => {
+            buckets.wide.push("display:none!important".to_owned());
+        }
+        "layout-below-wide" | "layout-narrow" => match value {
+            "horizontal" => buckets.narrow.push("flex-direction:row".to_owned()),
+            "vertical" => buckets.narrow.push("flex-direction:column".to_owned()),
+            _ => {}
+        },
+        "padding-narrow" => buckets
+            .narrow
+            .push(format!("padding:{}", format_length_list(value))),
+        "font-size-narrow" => buckets
+            .narrow
+            .push(format!("font-size:{}", format_length(value))),
+        "grid-columns" => {
+            buckets.base.push("display:grid".to_owned());
+            buckets.base.push(format!(
+                "grid-template-columns:repeat({value},minmax(0,1fr))"
+            ));
+        }
+        "grid-columns-medium" => buckets.grid_medium.push(format!(
+            "grid-template-columns:repeat({value},minmax(0,1fr))"
+        )),
+        "grid-columns-wide" => buckets.grid_wide.push(format!(
+            "grid-template-columns:repeat({value},minmax(0,1fr))"
+        )),
+        "grid-columns-large" => buckets.grid_large.push(format!(
+            "grid-template-columns:repeat({value},minmax(0,1fr))"
+        )),
         _ => return false,
     }
     true

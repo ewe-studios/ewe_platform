@@ -45,6 +45,7 @@ import SwiftUI
     @State var input = ""
     @Environment(\.eweSheetDraft) private var sheetDraft
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     var body: some View {
       rendered.modifier(NodeLanguage(node: n))
     }
@@ -61,18 +62,32 @@ import SwiftUI
     }
     private var ordinary: some View {
       let classes = n.props[.utilityClasses]?.description ?? ""
-      let resolved = screen.theme.resolve(classes, dark: colorScheme == .dark)
+      let compact = horizontalSizeClass == .compact
+      let resolved = screen.theme.resolve(classes, dark: colorScheme == .dark, compact: compact)
       let spacing = n.points(.spacing) ?? resolved.gap
       let horizontalAlign = n.horizontalAlignment(fallback: resolved.alignItems)
       let verticalAlign = n.verticalAlignment(fallback: resolved.alignItems)
       let content: AnyView
       switch n.kind {
       case .stack, .segmentedControl:
+        let forceVertical = compact && resolved.layoutNarrow == .vertical
         let isHorizontal =
-          n.props[.axis] == .axis("Horizontal")
-          || (n.props[.axis] == nil && resolved.layout == .horizontal)
+          !forceVertical
+          && (n.props[.axis] == .axis("Horizontal")
+            || (n.props[.axis] == nil && resolved.layout == .horizontal))
         let stack: AnyView
-        if isHorizontal {
+        if screen.records(n).isEmpty, let icon = resolved.buttonIcon {
+          stack = AnyView(
+            Image(systemName: icon)
+              .font(.system(size: 16, weight: .semibold))
+          )
+        } else if isHorizontal && resolved.flexWrap {
+          let gap = spacing ?? 8
+          stack = AnyView(
+            EweWrapLayout(spacing: gap, verticalSpacing: gap) {
+              screen.children(n)
+            })
+        } else if isHorizontal {
           stack = AnyView(
             HStack(alignment: verticalAlign, spacing: spacing) {
               screen.children(n)
@@ -136,8 +151,82 @@ import SwiftUI
           content = AnyView(EmptyView())
         }
       case .button:
-        content = AnyView(Button(n.text ?? "") { screen.sendButton(n, draft: sheetDraft) }
-          .accessibilityAddTraits(n.props[.checked] == .bool(true) ? .isSelected : []))
+        let childRecords = screen.records(n)
+        let selectedTraits: AccessibilityTraits =
+          n.props[.checked] == .bool(true) ? .isSelected : []
+        if !childRecords.isEmpty {
+          let isHorizontal =
+            n.props[.axis] == .axis("Horizontal")
+            || (n.props[.axis] == nil && resolved.layout == .horizontal)
+          content = AnyView(
+            Button {
+              screen.sendButton(n, draft: sheetDraft)
+            } label: {
+              Group {
+                if isHorizontal {
+                  HStack(alignment: verticalAlign, spacing: spacing ?? 10) {
+                    screen.children(n)
+                  }
+                } else {
+                  VStack(alignment: horizontalAlign, spacing: spacing ?? 4) {
+                    screen.children(n)
+                  }
+                }
+              }
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selectedTraits)
+          )
+        } else if resolved.buttonStyle == "icon", let icon = resolved.buttonIcon {
+          content = AnyView(
+            Button {
+              screen.sendButton(n, draft: sheetDraft)
+            } label: {
+              Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selectedTraits)
+          )
+        } else if resolved.buttonStyle == "field" {
+          content = AnyView(
+            Button {
+              screen.sendButton(n, draft: sheetDraft)
+            } label: {
+              HStack(spacing: 8) {
+                Text(n.text ?? "")
+                Spacer(minLength: 8)
+                if let icon = resolved.buttonIcon {
+                  Image(systemName: icon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                }
+              }
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selectedTraits)
+          )
+        } else if resolved.background != nil || resolved.borderColor != nil {
+          content = AnyView(
+            Button {
+              screen.sendButton(n, draft: sheetDraft)
+            } label: {
+              Text(n.text ?? "")
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selectedTraits)
+          )
+        } else {
+          content = AnyView(Button(n.text ?? "") { screen.sendButton(n, draft: sheetDraft) }
+            .accessibilityAddTraits(selectedTraits))
+        }
       case .submitButton:
         content = AnyView(EweSubmitButton(node: n) { screen.sendButton(n, draft: sheetDraft) })
       case .cancelButton:
@@ -153,8 +242,7 @@ import SwiftUI
       case .textInput, .searchInput:
         #if os(iOS)
           if n.kind == .searchInput {
-            content = AnyView(EweSearchField(node: n, bridge: screen.bridge)
-              .padding(.horizontal, 8))
+            content = AnyView(EweSearchField(node: n, bridge: screen.bridge))
             break
           }
         #endif
@@ -346,6 +434,7 @@ import SwiftUI
     let resolvedMaxWidth: CGFloat? =
       maxWidthPoints ?? ((style.fillWidth || (style.flexGrow ?? 0) > 0) ? .infinity : nil)
     let resolvedMaxHeight: CGFloat? = maxHeightPoints ?? (style.fillHeight ? .infinity : nil)
+    let frameAlignment = resolvedFrameAlignment()
 
     if style.minWidth != nil || style.minHeight != nil || style.flexBasis != nil
       || resolvedMaxWidth != nil || resolvedMaxHeight != nil
@@ -356,15 +445,16 @@ import SwiftUI
           idealWidth: style.flexBasis,
           maxWidth: resolvedMaxWidth,
           minHeight: style.minHeight,
-          maxHeight: resolvedMaxHeight
+          maxHeight: resolvedMaxHeight,
+          alignment: frameAlignment
         ))
     }
 
     // A full-size child fills the space its parent proposes.
     if case .length(let value, "%") = node.props[.width] {
-      view = applyPercentWidth(CGFloat(value), to: view)
+      view = applyPercentWidth(CGFloat(value), alignment: frameAlignment, to: view)
     } else if propWidth == nil, case .percent(let value) = style.width {
-      view = applyPercentWidth(value, to: view)
+      view = applyPercentWidth(value, alignment: frameAlignment, to: view)
     }
     if case .length(let value, "%") = node.props[.height] {
       view = applyPercentHeight(CGFloat(value), to: view)
@@ -378,9 +468,31 @@ import SwiftUI
     return view
   }
 
-  private func applyPercentWidth(_ value: CGFloat, to view: AnyView) -> AnyView {
+  private func resolvedFrameAlignment() -> Alignment {
+    let horizontal: HorizontalAlignment
+    switch style.textAlign {
+    case .center: horizontal = .center
+    case .trailing: horizontal = .trailing
+    case .leading: horizontal = .leading
+    case nil:
+      if style.justifyContent == .center || style.alignItems == .center
+        || style.buttonStyle == "icon"
+      {
+        horizontal = .center
+      } else if style.justifyContent == .end || style.alignItems == .end {
+        horizontal = .trailing
+      } else {
+        horizontal = .leading
+      }
+    }
+    return Alignment(horizontal: horizontal, vertical: .center)
+  }
+
+  private func applyPercentWidth(
+    _ value: CGFloat, alignment: Alignment, to view: AnyView
+  ) -> AnyView {
     if value == 100 {
-      return AnyView(view.frame(maxWidth: .infinity))
+      return AnyView(view.frame(maxWidth: .infinity, alignment: alignment))
     }
     return AnyView(
       view.containerRelativeFrame(.horizontal) { size, _ in max(0, size * value / 100) })
@@ -492,9 +604,9 @@ extension NodeRecord {
     default: break
     }
     switch fallback {
-    case .start: return .leading
+    case .start, .stretch, nil: return .leading
     case .end: return .trailing
-    case .center, .stretch, nil: return .center
+    case .center: return .center
     }
   }
   fileprivate func verticalAlignment(fallback: ThemeAlign? = nil) -> VerticalAlignment {

@@ -611,7 +611,15 @@ internal fun InsetList(
     children: List<UInt>, modifier: Modifier, spacing: Arrangement.Vertical,
     scroll: Boolean, child: @Composable (UInt) -> Unit,
 ) {
-    LazyColumn(modifier, verticalArrangement = spacing, userScrollEnabled = scroll) {
-        items(children, key = { it.toLong() }) { child(it) }
+    if (LocalInsideVerticalScroll.current) {
+        Column(modifier, verticalArrangement = spacing) {
+            for (id in children) {
+                key(id) { child(id) }
+            }
+        }
+    } else {
+        LazyColumn(modifier, verticalArrangement = spacing, userScrollEnabled = scroll) {
+            items(children, key = { it.toLong() }) { child(it) }
+        }
     }
 }

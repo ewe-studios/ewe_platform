@@ -852,6 +852,8 @@ struct Surface {
     forced_dark: Option<bool>,
     #[cfg(feature = "desktop-headless-tests")]
     image_fallbacks: image::ObservedFallbacks,
+    #[cfg(feature = "desktop-headless-tests")]
+    headless_image_cache: Option<gpui::Entity<headless::SyncImageCache>>,
     plot_guides: drawing::PlotGuides,
     core: Option<Arc<NativeCore>>,
     regions: BTreeMap<String, MountedRegion>,
@@ -982,6 +984,8 @@ impl Surface {
             forced_dark: None,
             #[cfg(feature = "desktop-headless-tests")]
             image_fallbacks: Rc::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            headless_image_cache: None,
             plot_guides: BTreeMap::new(),
             view,
             core,
@@ -1217,6 +1221,63 @@ impl Surface {
         self.activate_direct(reference, event, window, cx);
     }
 
+    fn present_native_picker(
+        &self,
+        node: &DesktopNode,
+        anchor: &str,
+        raw_value: Option<&str>,
+        tx: futures_channel::oneshot::Sender<Option<String>>,
+    ) -> Option<bool> {
+        let deliver = move |selection| {
+            let _ = tx.send(selection);
+        };
+        if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_OPEN_FILE_CLASS) {
+            Some(
+                self.native_picker_backend
+                    .present_open_file(anchor, &[], Box::new(deliver)),
+            )
+        } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_OPEN_FILES_CLASS) {
+            Some(self.native_picker_backend.present_open_files(
+                anchor,
+                &[],
+                Box::new(move |paths| {
+                    let joined = (!paths.is_empty()).then(|| paths.join("\n"));
+                    deliver(joined);
+                }),
+            ))
+        } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_OPEN_FOLDER_CLASS) {
+            Some(
+                self.native_picker_backend
+                    .present_open_folder(anchor, Box::new(deliver)),
+            )
+        } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_SAVE_FILE_CLASS) {
+            Some(self.native_picker_backend.present_save_file(
+                anchor,
+                raw_value,
+                Box::new(deliver),
+            ))
+        } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_OPEN_IMAGE_CLASS) {
+            Some(
+                self.native_picker_backend
+                    .present_open_image(anchor, Box::new(deliver)),
+            )
+        } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_COLOR_CLASS) {
+            Some(self.native_picker_backend.present_color_panel(
+                anchor,
+                raw_value,
+                Box::new(deliver),
+            ))
+        } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_FONT_CLASS) {
+            Some(self.native_picker_backend.present_font_panel(
+                anchor,
+                raw_value,
+                Box::new(deliver),
+            ))
+        } else {
+            None
+        }
+    }
+
     fn try_intercept_native_picker(
         &mut self,
         reference: &str,
@@ -1236,75 +1297,9 @@ impl Surface {
             .filter(|val| !val.is_empty() && *val != anchor.as_str());
         let (tx, rx) = futures_channel::oneshot::channel::<Option<String>>();
 
-        let claimed =
-            if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_OPEN_FILE_CLASS) {
-                self.native_picker_backend.present_open_file(
-                    &anchor,
-                    &[],
-                    Box::new(move |selection| {
-                        let _ = tx.send(selection);
-                    }),
-                )
-            } else if super::keyboard::has_class(
-                node,
-                native_picker::NATIVE_PICKER_OPEN_FILES_CLASS,
-            ) {
-                self.native_picker_backend.present_open_files(
-                    &anchor,
-                    &[],
-                    Box::new(move |paths| {
-                        let joined = (!paths.is_empty()).then(|| paths.join("\n"));
-                        let _ = tx.send(joined);
-                    }),
-                )
-            } else if super::keyboard::has_class(
-                node,
-                native_picker::NATIVE_PICKER_OPEN_FOLDER_CLASS,
-            ) {
-                self.native_picker_backend.present_open_folder(
-                    &anchor,
-                    Box::new(move |selection| {
-                        let _ = tx.send(selection);
-                    }),
-                )
-            } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_SAVE_FILE_CLASS)
-            {
-                self.native_picker_backend.present_save_file(
-                    &anchor,
-                    raw_value,
-                    Box::new(move |selection| {
-                        let _ = tx.send(selection);
-                    }),
-                )
-            } else if super::keyboard::has_class(
-                node,
-                native_picker::NATIVE_PICKER_OPEN_IMAGE_CLASS,
-            ) {
-                self.native_picker_backend.present_open_image(
-                    &anchor,
-                    Box::new(move |selection| {
-                        let _ = tx.send(selection);
-                    }),
-                )
-            } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_COLOR_CLASS) {
-                self.native_picker_backend.present_color_panel(
-                    &anchor,
-                    raw_value,
-                    Box::new(move |selection| {
-                        let _ = tx.send(selection);
-                    }),
-                )
-            } else if super::keyboard::has_class(node, native_picker::NATIVE_PICKER_FONT_CLASS) {
-                self.native_picker_backend.present_font_panel(
-                    &anchor,
-                    raw_value,
-                    Box::new(move |selection| {
-                        let _ = tx.send(selection);
-                    }),
-                )
-            } else {
-                return false;
-            };
+        let Some(claimed) = self.present_native_picker(node, &anchor, raw_value, tx) else {
+            return false;
+        };
 
         if !claimed {
             tracing::debug!(

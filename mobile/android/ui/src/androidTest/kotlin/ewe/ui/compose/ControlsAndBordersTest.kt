@@ -144,4 +144,40 @@ class ControlsAndBordersTest {
         Frame.finishFrameBuffer(b, Frame.createFrame(b, 1u, 0u, 0uL, FrameKind.FrameMessage, body))
         return b.sizedByteArray()
     }
+
+    @Test
+    fun insetListInsideScrollRendersWithoutCrashing() {
+        val store = NodeStore({ _, _ -> Cancel {} })
+        assertTrue(store.receive(scrollWithInsetListFrame()))
+        val bridge = EventBridge(store, NoopCore(), CoroutineScope(Dispatchers.Main + SupervisorJob()))
+
+        compose.setContent {
+            EweScreen(store = store, bridge = bridge)
+        }
+
+        compose.onNodeWithText("First list item").assertIsDisplayed()
+        compose.onNodeWithText("Second list item").assertIsDisplayed()
+    }
+
+    private fun scrollWithInsetListFrame(): ByteArray {
+        val b = FlatBufferBuilder()
+        val rows = mutableListOf<Int>()
+        fun emit(type: UByte, payload: Int) {
+            val op = Operation.createOperation(b, type, payload, 0u, 0, 0u, 0, 0)
+            rows += Message.createMessage(b, op, 0, 0)
+        }
+        fun add(parent: UInt, id: UInt, kind: UShort) {
+            emit(UiOperation.CreateNode, CreateNode.createCreateNode(b, id, kind))
+            emit(UiOperation.AppendChild, AppendChild.createAppendChild(b, parent, id))
+        }
+        add(1u, 2u, NodeKind.SCROLL)
+        add(2u, 3u, NodeKind.INSET_LIST)
+        add(3u, 4u, NodeKind.TEXT)
+        emit(UiOperation.SetText, SetText.createSetText(b, 4u, b.createString("First list item")))
+        add(3u, 5u, NodeKind.TEXT)
+        emit(UiOperation.SetText, SetText.createSetText(b, 5u, b.createString("Second list item")))
+        val body = FrameMessage.createFrameMessage(b, 0uL, FrameMessage.createMessagesVector(b, rows.toIntArray()))
+        Frame.finishFrameBuffer(b, Frame.createFrame(b, 1u, 0u, 0uL, FrameKind.FrameMessage, body))
+        return b.sizedByteArray()
+    }
 }

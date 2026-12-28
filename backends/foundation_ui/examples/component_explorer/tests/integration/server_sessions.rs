@@ -631,26 +631,31 @@ async fn android_core_hello_enables_direction_in_server_action_frames() {
                 .dispatch(&connection, "server:component_catalog", None)
                 .await
         ));
-        if !has_metadata {
-            assert_eq!(
-                named(&view, "gallery-checkbox-client-notice")["text"],
-                "Update this client to try Checkbox."
-            );
-        }
         assert_eq!(
             named(&view, "Menu")["actions"]["TAP"],
             "server:select_explorer_panel"
         );
-        assert_eq!(
-            named(&view, "gallery-client-notice-Combobox")["text"],
-            "Update this client to try this component."
-        );
         let state: serde_json::Value = serde_json::from_str(&view.snapshot_json()).unwrap();
-        assert!(state["nodes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|node| node["props"]["ID"] != "Combobox"));
+        let nodes = state["nodes"].as_array().unwrap();
+        if has_metadata {
+            assert_eq!(
+                named(&view, "Combobox")["actions"]["TAP"],
+                "server:select_explorer_panel"
+            );
+            assert!(nodes
+                .iter()
+                .all(|node| node["props"]["ID"] != "gallery-client-notice-Combobox"));
+        } else {
+            assert_eq!(
+                named(&view, "gallery-checkbox-client-notice")["text"],
+                "Update this client to try Checkbox."
+            );
+            assert_eq!(
+                named(&view, "gallery-client-notice-Combobox")["text"],
+                "Update this client to try this component."
+            );
+            assert!(nodes.iter().all(|node| node["props"]["ID"] != "Combobox"));
+        }
         let detail = named_action_at(&server, &connection, &view, "Menu").await;
         assert!(view.receive(&detail));
         assert_eq!(named(&view, "panel-title")["text"], "Menu");

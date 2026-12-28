@@ -300,11 +300,11 @@ impl<D: BadgePanel> BadgeDsl<'_, D> {
             Size::Medium => ("Size: Medium", 48., 16., 16.),
             Size::Large => ("Size: Large", 80., 24., 24.),
         };
-        // Kit portraits 5518, 28998859, 20092316, 22312482 and 150917089 in reference order.
+        // Explorer portraits jason, 28998859, 20092316, 22312482 and 150917089 in reference order.
         let [first, second, favorite, important, day] = [
-            0x63d1_3b26_43c7_1036_u64,
-            0x4d7d_4647_8c9d_51e0,
-            0x9567_2a1c_874c_627e,
+            0xcd54_9918_370d_a64c_u64,
+            0x7d21_e063_1648_61b5,
+            0x9e32_bd94_d4be_1d9d,
             0x01f9_3aa6_a456_bc26,
             0x55b1_c475_219b_2d93,
         ]

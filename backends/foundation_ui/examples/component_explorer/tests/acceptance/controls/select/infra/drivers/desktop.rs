@@ -48,12 +48,16 @@ fn steps(field: Field, action: &Action<'_>) -> Vec<WindowStep> {
             text: (*query).into(),
         }],
         Action::Choose(value) => vec![press(&format!("{base}-{}", value.to_lowercase()))],
-        Action::EnterPhone(number) => vec![
-            press("select-phone"),
-            WindowStep::TypeText {
-                text: (*number).into(),
-            },
-        ],
+        Action::EnterPhone(number) => {
+            let mut list = Vec::with_capacity(number.chars().count() + 1);
+            list.push(press("select-phone"));
+            for ch in number.chars() {
+                list.push(WindowStep::TypeText {
+                    text: ch.to_string(),
+                });
+            }
+            list
+        }
         Action::Clear => vec![press("select-clear-country")],
         Action::Enlarge => vec![press("select-size"), press("select-size-large")],
         Action::Lock => vec![press("select-options"), press("select-disabled")],
@@ -148,6 +152,89 @@ fn scroll_anchor(window: &WindowObservation, height: f64) -> String {
         .map_or_else(|| "select-country-heading".into(), |(id, _)| id.clone())
 }
 
+#[cfg(target_os = "linux")]
+fn popup_height(field: Field) -> f64 {
+    match field {
+        Field::Fruit => 228.0,
+        Field::Compact | Field::Empty => 96.0,
+        Field::Language => 136.0,
+        Field::Region => 168.0,
+        Field::Country | Field::Locked | Field::Interface => 240.0,
+    }
+}
+
+// Scroll a clipped option inside an open Select popup into view before clicking it.
+#[cfg(target_os = "linux")]
+async fn ensure_option_visible(
+    driver: &mut DesktopDriver,
+    field: Field,
+    value: &str,
+    mut window: WindowObservation,
+) -> WindowObservation {
+    let base = prefix(field);
+    let option_id = format!("{base}-{}", value.to_lowercase());
+    let trigger_id = format!("{base}-trigger");
+    let Some(trigger) = window.elements.get(&trigger_id).and_then(|e| e.bounds) else {
+        return window;
+    };
+    let popup_top = trigger.y + trigger.height;
+    let popup_bottom = popup_top + popup_height(field);
+    let base_prefix = format!("{base}-");
+    let mut previous_y = window
+        .elements
+        .get(&option_id)
+        .and_then(|item| item.bounds)
+        .map(|b| b.y);
+    for _ in 0..MAX_SCROLL_STEPS {
+        let Some(bounds) = window.elements.get(&option_id).and_then(|item| item.bounds) else {
+            break;
+        };
+        let notches = if bounds.y + bounds.height > popup_bottom - 4.0 {
+            SCROLL_STEP_NOTCHES
+        } else if bounds.y < popup_top + 4.0 {
+            -SCROLL_STEP_NOTCHES
+        } else {
+            break;
+        };
+        let anchor = window
+            .elements
+            .iter()
+            .filter(|(id, row)| {
+                id.starts_with(&base_prefix)
+                    && row.role == Some(ElementRole::RadioButton)
+                    && row.bounds.is_some_and(|b| {
+                        let center = b.y + b.height / 2.0;
+                        center > popup_top && center < popup_bottom
+                    })
+            })
+            .min_by(|(_, a), (_, b)| {
+                let ay = a.bounds.map_or(f64::MAX, |r| r.y);
+                let by = b.bounds.map_or(f64::MAX, |r| r.y);
+                ay.total_cmp(&by)
+            })
+            .map(|(id, _)| id.clone());
+        let Some(anchor) = anchor else {
+            break;
+        };
+        let mut step_request = request(field, None);
+        step_request.steps = vec![WindowStep::Scroll {
+            id: anchor,
+            notches,
+        }];
+        window = driver.observe(step_request).await;
+        let next_y = window
+            .elements
+            .get(&option_id)
+            .and_then(|item| item.bounds)
+            .map(|b| b.y);
+        if next_y.is_some_and(|ny| previous_y.is_some_and(|py| (ny - py).abs() <= 1.0)) {
+            break;
+        }
+        previous_y = next_y;
+    }
+    window
+}
+
 // Scroll the target control into the visible Linux window before pointer interaction.
 #[cfg(target_os = "linux")]
 async fn ensure_visible(
@@ -156,6 +243,9 @@ async fn ensure_visible(
     action: Option<&Action<'_>>,
 ) -> WindowObservation {
     let mut window = driver.observe(request(field, None)).await;
+    if let Some(Action::Choose(value)) = action {
+        return ensure_option_visible(driver, field, value, window).await;
+    }
     let Some(target_id) = scroll_target(field, action) else {
         return window;
     };
@@ -395,19 +485,31 @@ fn changed(
     match action {
         Action::Search(query) => {
             let needle = query.to_ascii_lowercase();
+            let mut count = 0usize;
             let options_match = after
                 .elements
                 .iter()
                 .filter(|(id, row)| {
                     id.starts_with(&base) && row.role == Some(ElementRole::RadioButton)
                 })
-                .all(|(_, row)| row.text.to_ascii_lowercase().contains(&needle));
+                .all(|(_, row)| {
+                    count += 1;
+                    row.text.to_ascii_lowercase().contains(&needle)
+                });
+            let group_prefix = format!("{base}group-");
+            let groups_ready = !matches!(field, Field::Country)
+                || after
+                    .elements
+                    .keys()
+                    .any(|id| id.starts_with(&group_prefix) && id.ends_with("-heading"));
             after
                 .elements
                 .get(&format!("{}-query", prefix(field)))
                 .is_some_and(|entry| entry.text == *query)
                 && field_changed()
+                && count > 0
                 && options_match
+                && groups_ready
         }
         Action::Open | Action::Choose(_) => {
             field_changed() || before_trigger.text != after_trigger.text

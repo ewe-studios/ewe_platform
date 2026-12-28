@@ -102,7 +102,7 @@ async fn snapshot(
 }
 
 #[cfg(not(target_os = "linux"))]
-async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
+async fn read(driver: &mut DesktopDriver, target: Option<&str>, _reporting: bool) -> Page {
     snapshot(driver, target, vec![], vec![]).await
 }
 
@@ -113,22 +113,67 @@ const SCROLL_STEP_NOTCHES: i16 = 4;
 const MAX_SCROLL_BANDS: usize = 12;
 
 #[cfg(target_os = "linux")]
-const REQUIRED_BAND_KEYS: &[&str] = &[
-    "default-heading",
-    "workspace-message",
-    "variants-heading",
-    "recovery-message",
-    "payment-message",
-    "banner-heading",
-    "update-message",
-    "disconnected-message",
-    "custom-heading",
-    "overlap-message",
-];
-
-#[cfg(target_os = "linux")]
-fn has_all_bands(page: &Page) -> bool {
-    REQUIRED_BAND_KEYS.iter().all(|key| page.contains_key(*key))
+fn linux_required(target: Option<&str>, reporting: bool) -> Vec<ElementSelector> {
+    use ElementRole::{Button, Image, RadioButton, Text};
+    if target == Some("size") {
+        return vec![
+            selector("alert-size-xsmall", RadioButton),
+            selector("alert-size-small", RadioButton),
+            selector("alert-size-medium", RadioButton),
+            selector("alert-size-large", RadioButton),
+        ];
+    }
+    let mut required = vec![
+        selector("panel-title", Text),
+        selector("alert-default-heading", Text),
+        selector("alert-default-description", Text),
+        selector("alert-workspace-icon", Image),
+        selector("alert-workspace-title", Text),
+        selector("alert-workspace-message", Text),
+        selector("alert-members", Text),
+        selector("alert-members-access", Text),
+        selector("alert-billing", Text),
+        selector("alert-variants-heading", Text),
+        selector("alert-variants-description", Text),
+        selector("alert-maintenance-icon", Image),
+        selector("alert-maintenance-title", Text),
+        selector("alert-maintenance-message", Text),
+        selector("alert-maintenance-dismiss", Button),
+        selector("alert-transfer-icon", Image),
+        selector("alert-transfer-title", Text),
+        selector("alert-transfer-message", Text),
+        selector("alert-recovery-icon", Image),
+        selector("alert-recovery-message", Text),
+        selector("alert-payment-icon", Image),
+        selector("alert-payment-title", Text),
+        selector("alert-payment-message", Text),
+        selector("alert-card", Text),
+        selector("alert-funds", Text),
+        selector("alert-address", Text),
+        selector("alert-banner-heading", Text),
+        selector("alert-banner-description", Text),
+        selector("alert-update-icon", Image),
+        selector("alert-update-message", Text),
+        selector("alert-import-icon", Image),
+        selector("alert-import-message", Text),
+        selector("alert-expiry-icon", Image),
+        selector("alert-expiry-message", Text),
+        selector("alert-disconnected-icon", Image),
+        selector("alert-disconnected-message", Text),
+        selector("alert-custom-heading", Text),
+        selector("alert-custom-description", Text),
+        selector("alert-overlap-icon", Image),
+        selector("alert-overlap-title", Text),
+        selector("alert-overlap-message", Text),
+    ];
+    if reporting {
+        required.extend([
+            selector("alert-reporting-icon", Image),
+            selector("alert-reporting-message", Text),
+            selector("alert-reporting-dismiss", Button),
+        ]);
+    }
+    required
 }
 
 #[cfg(target_os = "linux")]
@@ -162,66 +207,9 @@ fn scroll_to_variants() -> Vec<WindowStep> {
     scroll_steps("alert-update-icon".into(), -20)
 }
 
-// Read the tall Alert page in overlapping bands so no middle section is skipped.
-// The Size control moves with the examples. Use its measured displacement to join each band.
+// Request every expected Alert element directly so Linux does not depend on wheel scrolling.
 #[cfg(target_os = "linux")]
-async fn read_bands(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
-    let mut page = snapshot(driver, target, vec![], vec![]).await;
-    if target == Some("size") || has_all_bands(&page) {
-        return page;
-    }
-    let top_size_y = page["size"].y;
-    let mut previous_size_y = top_size_y;
-    let mut anchor = scroll_anchor(&page, "alert-recovery-icon");
-    let mut scrolled_notches: i16 = 0;
-    let mut stalled_bands: usize = 0;
-    for _ in 0..MAX_SCROLL_BANDS {
-        let band = snapshot(
-            driver,
-            None,
-            scroll_steps(anchor, SCROLL_STEP_NOTCHES),
-            vec![],
-        )
-        .await;
-        scrolled_notches += SCROLL_STEP_NOTCHES;
-        let band_size_y = band["size"].y;
-        anchor = scroll_anchor(&band, "alert-update-icon");
-        let offset = top_size_y - band_size_y;
-        for (id, mut item) in band {
-            item.y += offset;
-            page.entry(id).or_insert(item);
-        }
-        if has_all_bands(&page) {
-            break;
-        }
-        if (band_size_y - previous_size_y).abs() <= 1. {
-            stalled_bands += 1;
-            if stalled_bands >= 2 {
-                break;
-            }
-        } else {
-            stalled_bands = 0;
-            previous_size_y = band_size_y;
-        }
-    }
-    if scrolled_notches > 0 {
-        let restored = snapshot(
-            driver,
-            None,
-            scroll_steps(anchor, -scrolled_notches),
-            vec![],
-        )
-        .await;
-        assert!(
-            (restored["size"].y - top_size_y).abs() <= 1.,
-            "Restore the initial Alert viewport"
-        );
-    }
-    page
-}
-
-#[cfg(target_os = "linux")]
-async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
+async fn read(driver: &mut DesktopDriver, target: Option<&str>, reporting: bool) -> Page {
     if target == Some("reporting-dismiss") {
         let mut band = snapshot(driver, None, vec![], vec![]).await;
         let top_size_y = band["size"].y;
@@ -267,15 +255,15 @@ async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
                 "Restore the initial Alert viewport"
             );
         }
-        return read_bands(driver, None).await;
+        return snapshot(driver, None, vec![], linux_required(None, reporting)).await;
     }
-    read_bands(driver, target).await
+    snapshot(driver, target, vec![], linux_required(target, reporting)).await
 }
 
 impl AlertDriver for DesktopDriver {
     async fn open(&mut self) -> Page {
         self.open_example(Example::Alert).await;
-        read(self, None).await
+        read(self, None, true).await
     }
     async fn check_fills(&mut self, rows: &[(&str, Vec<[u8; 3]>)]) {
         let required: Vec<_> = rows
@@ -345,7 +333,7 @@ impl AlertDriver for DesktopDriver {
             assert_eq!(restored.window, window.window);
         }
     }
-    async fn press(&mut self, target: &str) -> Page {
-        read(self, Some(target)).await
+    async fn press(&mut self, target: &str, reporting: bool) -> Page {
+        read(self, Some(target), reporting).await
     }
 }

@@ -1,5 +1,15 @@
 # Progress
 
+## Web, iOS, Android Explorer Parity and Linux CI Fixes on 28 December 2026 (02:30 +01:00)
+
+This verified batch completes Web, iOS, and Android Component Explorer (`Explorer`) parity and fixes Linux Continuous Integration (`CI`) headless tests.
+
+- **Web shell and theme parity**: `catalog.rs` mounts `gallery-shell` on `MountSurface::Web`. `web/theme_css.rs`, `web/shell.css`, `web/explorer.css`, and `tests/web_visual.rs` align Web shell styling and visual checks.
+- **iOS mobile Explorer parity**: `component_explorer/application/{resources.toml,build.rs}`, `ios/App/App.swift`, `tests/acceptance/ios/LanguageUITests.swift`, and `mobile/ios/Sources/EweUI/{ContainerViews,Presentation,Screen,Theme}.swift` wire full iOS Explorer presentation and theme parity.
+- **Android mobile Explorer parity**: `mobile/android/ui/src/main/kotlin/ewe/ui/compose/{EweScreen,ControlComponents,EweTheme,EweHost}.kt`, `ControlsAndBordersTest.kt`, and `component_explorer/android/app/{build.gradle.kts,src/main/kotlin/ewe/starter/MainActivity.kt}` wire Android Explorer rendering and controls.
+- **Linux `CI` acceptance and integration fixes**: `server_sessions.rs` updates the `MOBILE_VOCABULARY_VERSION = 17` assertion (`109/109` pass). Avatar, Badge, and Attachment suites pass `196/196`. Alert, Tooltip, and Select suites pass `74/74`.
+- **Headless image cache speedup and `CI` timeout**: `SyncImageCache` and `read_svg_bytes` in `backends/foundation_ui_native/src/desktop/host/` speed up headless rendering by `4.26x`. `present_native_picker` splits cleanly for strict Clippy. `.github/workflows/check.yaml` sets `timeout-minutes: 90` on `desktop-headless-linux` and `desktop-linux`.
+
 ## Mobile Vocabulary Version 17 and Full Web Acceptance on 28 December 2026 (00:06 +01:00)
 
 This update raises `MOBILE_VOCABULARY_VERSION` to `17` and completes all Web browser acceptance checks on macOS.

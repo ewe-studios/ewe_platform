@@ -2,16 +2,22 @@
 
 use std::{
     cell::RefCell,
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
+    future::Future,
     num::NonZeroUsize,
+    path::PathBuf,
+    pin::pin,
     rc::Rc,
-    sync::{Arc, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
+    task::{Context, Poll, Waker},
+    time::SystemTime,
 };
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
-    LayoutId, Pixels, ScrollEvent, Size, TestApp, TestAppWindow, Window, WindowBounds,
-    WindowOptions, point, px,
+    AnyElement, App, AppContext, Asset, Bounds, Element, ElementId, GlobalElementId,
+    ImageAssetLoader, ImageCache, ImageCacheError, ImgResourceLoader, InspectorElementId,
+    IntoElement, LayoutId, Pixels, RenderImage, Resource, ScrollEvent, Size, TestApp,
+    TestAppWindow, Window, WindowBounds, WindowOptions, point, px,
 };
 
 use foundation_theme::compiled::{CompiledNativeTheme, KnownProp};
@@ -25,6 +31,86 @@ static DEFAULT_PLATFORM_TEXT_SYSTEM: OnceLock<Arc<dyn gpui::PlatformTextSystem>>
 
 fn default_platform_text_system() -> Arc<dyn gpui::PlatformTextSystem> {
     Arc::clone(DEFAULT_PLATFORM_TEXT_SYSTEM.get_or_init(gpui_platform::current_text_system))
+}
+
+type ImageCacheKey = (PathBuf, Option<SystemTime>, u64);
+type CachedImageEntry = Result<Arc<RenderImage>, String>;
+type CachedSvgEntry = Option<Arc<[u8]>>;
+
+static HEADLESS_IMAGE_CACHE: OnceLock<Mutex<HashMap<ImageCacheKey, CachedImageEntry>>> =
+    OnceLock::new();
+static HEADLESS_SVG_CACHE: OnceLock<Mutex<HashMap<ImageCacheKey, CachedSvgEntry>>> =
+    OnceLock::new();
+
+/// Read an SVG file once per file version so headless frames avoid async `SvgAsset` redraws.
+pub(super) fn read_svg_bytes(path: &std::path::Path) -> Option<Arc<[u8]>> {
+    let metadata = std::fs::metadata(path).ok()?;
+    let key = (
+        path.to_path_buf(),
+        metadata.modified().ok(),
+        metadata.len(),
+    );
+    let cache = HEADLESS_SVG_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock() {
+        if let Some(entry) = guard.get(&key) {
+            return entry.clone();
+        }
+    }
+    let bytes = std::fs::read(path).ok().map(Arc::<[u8]>::from);
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(key, bytes.clone());
+    }
+    bytes
+}
+
+/// Load local images synchronously on the simulated host to avoid one full redraw per image.
+pub(super) struct SyncImageCache;
+
+impl ImageCache for SyncImageCache {
+    fn load(
+        &mut self,
+        resource: &Resource,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
+        let Resource::Path(path) = resource else {
+            return window.use_asset::<ImgResourceLoader>(resource, cx);
+        };
+        let metadata = match std::fs::metadata(path.as_ref()) {
+            Ok(metadata) => metadata,
+            Err(error) => return Some(Err(ImageCacheError::Io(Arc::new(error)))),
+        };
+        let key = (
+            path.to_path_buf(),
+            metadata.modified().ok(),
+            metadata.len(),
+        );
+        let cache = HEADLESS_IMAGE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Ok(guard) = cache.lock() {
+            if let Some(entry) = guard.get(&key) {
+                return Some(
+                    entry
+                        .clone()
+                        .map_err(|message| ImageCacheError::Asset(message.into())),
+                );
+            }
+        }
+        let mut future = pin!(ImageAssetLoader::load(resource.clone(), cx));
+        let mut task_cx = Context::from_waker(Waker::noop());
+        match future.as_mut().poll(&mut task_cx) {
+            Poll::Ready(result) => {
+                let cached = result
+                    .as_ref()
+                    .map(Arc::clone)
+                    .map_err(ToString::to_string);
+                if let Ok(mut guard) = cache.lock() {
+                    guard.insert(key, cached);
+                }
+                Some(result)
+            }
+            Poll::Pending => window.use_asset::<ImgResourceLoader>(resource, cx),
+        }
+    }
 }
 
 /// The desktop renderer with a simulated window and a fixed viewport.
@@ -442,9 +528,10 @@ impl HeadlessDesktop {
                 show: false,
                 ..WindowOptions::default()
             },
-            |_, _| {
+            |_, cx| {
                 let mut surface = Surface::new(view, core, utilities, route_history_capacity);
                 surface.image_paths = image_paths;
+                surface.headless_image_cache = Some(cx.new(|_| SyncImageCache));
                 surface.open_link = Some(Rc::new(move |address, _| {
                     recorded.borrow_mut().push(address.to_owned());
                 }));

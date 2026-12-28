@@ -2,11 +2,11 @@ use super::protocol::{
     Appearance, AvatarPanel, Content, Groups, Menu, Part, Portrait, PortraitChange, Preview,
     Sample, Sections, Size, Source,
 };
-// File fingerprints for Kit portraits 5518, 28998859, 20092316, 22312482 and 150917089.
+// File fingerprints for Explorer portraits jason, 28998859, 20092316, 22312482 and 150917089.
 const KIT: [u64; 5] = [
-    0x63d1_3b26_43c7_1036,
-    0x4d7d_4647_8c9d_51e0,
-    0x9567_2a1c_874c_627e,
+    0xcd54_9918_370d_a64c,
+    0x7d21_e063_1648_61b5,
+    0x9e32_bd94_d4be_1d9d,
     0x01f9_3aa6_a456_bc26,
     0x55b1_c475_219b_2d93,
 ];

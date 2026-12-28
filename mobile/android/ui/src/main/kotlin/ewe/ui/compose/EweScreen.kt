@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -68,6 +69,12 @@ import ewe.ui.compose.behaviours.BehaviourRegistry
 import ewe.ui.runtime.*
 import kotlin.math.roundToInt
 
+/** Overrides system dark mode for EweTheme token resolution when non-null. */
+val LocalDarkTheme = compositionLocalOf<Boolean?> { null }
+
+/** Tracks whether composition is inside an unbounded vertical scroll container. */
+internal val LocalInsideVerticalScroll = compositionLocalOf { false }
+
 data class ScreenStyle(
     val colors: (UInt) -> Color?,
     val fonts: (UInt) -> TextStyle?,
@@ -90,6 +97,7 @@ fun EweScreen(
     fonts: ((UInt) -> TextStyle)? = null,
     theme: EweTheme = EweTheme(),
     graphics: (() -> NativeGraphics)? = null,
+    rootId: UInt = 1u,
 ) {
     val style =
         ScreenStyle(
@@ -101,7 +109,7 @@ fun EweScreen(
             theme,
             graphics,
         )
-    NodeView(store, bridge, 1u, style, modifier.fillMaxSize())
+    NodeView(store, bridge, rootId, style, modifier.fillMaxSize())
 }
 
 internal fun NodeRecord.flag(key: UShort, fallback: Boolean = false) =
@@ -283,7 +291,7 @@ private fun RenderNode(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RenderContent(
     store: NodeStore,
@@ -300,8 +308,9 @@ private fun RenderContent(
     val scroll = bindings.all { it.scrollEnabled }
     val parent = record.parent?.let(store::record)
     val formInputs = FormInputs.current
-    val dark = isSystemInDarkTheme()
-    val appearance = NodeAppearance(record, style, dark)
+    val dark = LocalDarkTheme.current ?: isSystemInDarkTheme()
+    val narrow = LocalConfiguration.current.screenWidthDp < 600
+    val appearance = NodeAppearance(record, style, dark, narrow)
     var m = modifier
     if (appearance.marginInsets.isNonZero) {
         m = m.padding(
@@ -447,15 +456,25 @@ private fun RenderContent(
                         appearance.flexDirection == "row-reverse"
                     ) {
                         val crossAlign = align ?: appearance.alignItems
-                        Row(
-                            m,
-                            horizontalArrangement = horizontalArrangement,
-                            verticalAlignment = when (crossAlign?.lowercase()) {
-                                "center" -> Alignment.CenterVertically
-                                "end" -> Alignment.Bottom
-                                else -> Alignment.Top
-                            },
-                        ) { NamedForm(record) { children() } }
+                        val verticalAlign = when (crossAlign?.lowercase()) {
+                            "center" -> Alignment.CenterVertically
+                            "end" -> Alignment.Bottom
+                            else -> Alignment.Top
+                        }
+                        if (appearance.flexWrap || (narrow && nodes.size > 2)) {
+                            FlowRow(
+                                m,
+                                horizontalArrangement = horizontalArrangement,
+                                verticalArrangement = Arrangement.spacedBy(gap.coerceAtLeast(8.dp)),
+                                itemVerticalAlignment = verticalAlign,
+                            ) { NamedForm(record) { children() } }
+                        } else {
+                            Row(
+                                m,
+                                horizontalArrangement = horizontalArrangement,
+                                verticalAlignment = verticalAlign,
+                            ) { NamedForm(record) { children() } }
+                        }
                     }
                     else if (record.children.lastOrNull()?.let(store::record)?.kind == NodeKind.BOTTOM_SHEET) {
                         val sheetId = record.children.last()
@@ -520,7 +539,24 @@ private fun RenderContent(
                         NodeKind.CANCEL_BUTTON -> CancelButton(onTap, m, enabled, label)
                         NodeKind.SUBMIT_BUTTON -> SubmitButton(onTap, m, enabled, label)
                         NodeKind.CHECKMARK_BUTTON -> CheckmarkButton(record, record.flag(PropId.CHECKED), onTap)
-                        else -> Button(onTap, m, enabled) { label() }
+                        else -> if (appearance.background != null || appearance.border != null) {
+                            Button(
+                                onClick = onTap,
+                                modifier = m,
+                                enabled = enabled,
+                                shape = shape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.Transparent,
+                                    contentColor = appearance.foreground ?: MaterialTheme.colorScheme.onSurface,
+                                    disabledContainerColor = Color.Transparent,
+                                    disabledContentColor = (appearance.foreground ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.5f),
+                                ),
+                                contentPadding = PaddingValues(0.dp),
+                                elevation = null,
+                            ) { label() }
+                        } else {
+                            Button(onTap, m, enabled) { label() }
+                        }
                     }
                 }
                 NodeKind.SEARCH_INPUT -> SearchInput(record, bridge, m, enabled)
@@ -610,7 +646,15 @@ private fun RenderContent(
                 NodeKind.LIST, NodeKind.INSET_LIST ->
                     InsetList(record.children, m, spacing, scroll) { RenderNode(store, bridge, it, style) }
                 NodeKind.SCROLL ->
-                    Column(m.verticalScroll(rememberScrollState(), enabled = scroll)) { children() }
+                    if (LocalInsideVerticalScroll.current) {
+                        Column(m) { children() }
+                    } else {
+                        Column(m.verticalScroll(rememberScrollState(), enabled = scroll)) {
+                            CompositionLocalProvider(LocalInsideVerticalScroll provides true) {
+                                children()
+                            }
+                        }
+                    }
                 NodeKind.SPACER -> Spacer(m)
                 NodeKind.MODAL -> {
                     ModalComponent.Render(record, store, bridge, m, children)

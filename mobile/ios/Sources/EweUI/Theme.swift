@@ -98,12 +98,15 @@ struct ThemeEdgeInsets: Equatable, Sendable {
 /// Typed style tokens resolved from utility classes for one appearance.
 struct ResolvedStyle: Equatable {
   var layout: ThemeLayoutAxis?
+  var layoutNarrow: ThemeLayoutAxis?
   var flexDirection: ThemeFlexDirection?
   var flexWrap = false
   var flexGrow: CGFloat?
   var flexShrink: CGFloat?
   var flexBasis: CGFloat?
   var gap: CGFloat?
+  var buttonStyle: String?
+  var buttonIcon: String?
 
   var padding = ThemeEdgeInsets()
   var hasPadding = false
@@ -213,13 +216,21 @@ public struct EweTheme {
   }
 
   /// Resolve typed layout and visual tokens for the utility classes.
-  func resolve(_ classes: String, dark: Bool) -> ResolvedStyle {
+  func resolve(_ classes: String, dark: Bool, compact: Bool = false) -> ResolvedStyle {
     let raw = values(classes, dark: dark)
     var style = ResolvedStyle()
 
     if let value = raw["layout"] {
       style.layout = value == "horizontal" ? .horizontal : .vertical
     }
+    if let value = raw["layout-narrow"] {
+      style.layoutNarrow = value == "horizontal" ? .horizontal : .vertical
+      if compact {
+        style.layout = style.layoutNarrow
+      }
+    }
+    style.buttonStyle = raw["button-style"]
+    style.buttonIcon = raw["button-icon"]
     if let value = raw["flex-direction"] {
       style.flexDirection = ThemeFlexDirection(rawValue: value)
     }
@@ -229,7 +240,7 @@ public struct EweTheme {
     style.flexBasis = raw["flex-basis"].flatMap(Self.length)
     style.gap = raw["gap"].flatMap(Self.length)
 
-    applyPadding(raw, to: &style)
+    applyPadding(raw, compact: compact, to: &style)
     applyMargin(raw, to: &style)
 
     style.width = raw["width"].flatMap(Self.dimension)
@@ -272,6 +283,9 @@ public struct EweTheme {
     }
 
     style.fontSize = raw["font-size"].flatMap(Self.length)
+    if compact, let narrowFontSize = raw["font-size-narrow"].flatMap(Self.length) {
+      style.fontSize = narrowFontSize
+    }
     style.fontWeight = raw["font-weight"].flatMap(Self.fontWeight)
     style.fontFamily = raw["font-family"]
     style.tabularNums = raw["font-variant-numeric"] == "tabular-nums"
@@ -288,9 +302,13 @@ public struct EweTheme {
     return style
   }
 
-  private func applyPadding(_ raw: [String: String], to style: inout ResolvedStyle) {
+  private func applyPadding(_ raw: [String: String], compact: Bool = false, to style: inout ResolvedStyle) {
     if let all = raw["padding"].flatMap(Self.length) {
       style.padding = ThemeEdgeInsets(top: all, leading: all, bottom: all, trailing: all)
+      style.hasPadding = true
+    }
+    if compact, let narrow = raw["padding-narrow"].flatMap(Self.length) {
+      style.padding = ThemeEdgeInsets(top: narrow, leading: narrow, bottom: narrow, trailing: narrow)
       style.hasPadding = true
     }
     if let horizontal = (raw["padding-horizontal"] ?? raw["padding-x"]).flatMap(Self.length) {
@@ -359,10 +377,10 @@ public struct EweTheme {
     case "color", "background", "border-color", "accent-color", "placeholder-color",
       "caret-color", "hover-background", "active-background", "top-rule-color":
       color(value) != nil
-    case "padding", "padding-top", "padding-bottom", "padding-left", "padding-right",
+    case "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
       "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
       "gap", "border-width", "border-top-width", "border-right-width", "border-bottom-width",
-      "border-left-width", "border-radius-top", "font-size", "line-height",
+      "border-left-width", "border-radius-top", "font-size", "font-size-narrow", "line-height",
       "min-width", "min-height", "flex-basis", "top-rule-width":
       length(value) != nil
     case "margin", "margin-top", "margin-bottom", "margin-left", "margin-right",
@@ -395,8 +413,10 @@ public struct EweTheme {
       ThemeFlexDirection(rawValue: value) != nil
     case "flex-wrap":
       value == "wrap" || value == "nowrap"
-    case "layout":
+    case "layout", "layout-narrow":
       value == "horizontal" || value == "vertical"
+    case "button-style", "button-icon":
+      !value.trimmingCharacters(in: .whitespaces).isEmpty
     case "justify-content":
       ThemeJustify(rawValue: value) != nil
     case "align-items", "align-self":
@@ -577,11 +597,12 @@ struct EweNodeStyle: ViewModifier {
   let node: NodeRecord
   var sizeNode = false
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @ScaledMetric private var fontScale: CGFloat = 1
 
   func body(content: Content) -> some View {
     let classes = node.props[.utilityClasses]?.description ?? ""
-    let style = theme.resolve(classes, dark: scheme == .dark)
+    let style = theme.resolve(classes, dark: scheme == .dark, compact: horizontalSizeClass == .compact)
 
     var padding = style.padding
     if case .length(let points, "pt") = node.props[.padding] {

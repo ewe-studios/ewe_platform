@@ -1,54 +1,640 @@
 package io.ewe.examples.componentexplorer
 
-import ewe.ui.android.AndroidResourceSource
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import ewe.ui.EventId
+import ewe.ui.NodeKind
+import ewe.ui.PropId
+import ewe.ui.android.AndroidResourceSource
 import ewe.ui.compose.EweStartupView
+import ewe.ui.compose.EweTheme
+import ewe.ui.compose.LocalDarkTheme
 import ewe.ui.compose.RemoteEweScreen
+import ewe.ui.runtime.EventBridge
+import ewe.ui.runtime.NodeRecord
+import ewe.ui.runtime.NodeStore
+import ewe.ui.runtime.Property
 import io.github.ewe_studios.ewe.core.NativeCore
 import io.github.ewe_studios.ewe.core.NativePlatform
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+private val DEFAULT_EXPLORER_ACTIONS = listOf(
+    "component_catalog",
+    "select_explorer_section",
+    "select_explorer_category",
+    "select_explorer_panel",
+    "search_explorer_catalog",
+    "change_explorer_checkbox",
+    "change_explorer_switch",
+    "activate_explorer_button",
+    "submit_explorer_input",
+    "select_explorer_tab",
+    "change_explorer_dialog",
+    "open_language",
+    "change_language",
+    "refresh_language_files",
+    "open_language_file",
+    "open_settings",
+    "product_updates",
+    "reset_settings",
+    "open_order",
+    "submit_order",
+    "open_workspace",
+    "select_workspace_tab",
+    "workspace_more_tabs",
+    "open_collection",
+    "navigate_collection",
+    "select_collection_row",
+    "open_visuals",
+    "move_visual",
+    "open_interrupt_case",
+    "change_interrupt_task",
+    "open_message",
+    "change_attachment",
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        val defaultServer = "http://10.0.2.2:8180/"
-        val indexPath = intent.getStringExtra("index_path") ?: "/"
-        val actions = intent.getStringExtra("server_actions").orEmpty().split(",").filter(String::isNotBlank)
+        val defaultServer = "http://10.0.2.2:8191/"
+        val indexPath = intent.getStringExtra("index_path") ?: "/catalog/frame"
+        val explicitActions = intent.getStringExtra("server_actions")
+        val actions = if (explicitActions == null) {
+            DEFAULT_EXPLORER_ACTIONS
+        } else {
+            explicitActions.split(",").filter(String::isNotBlank)
+        }
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                var address by rememberSaveable { mutableStateOf(intent.getStringExtra("server") ?: defaultServer) }
-                val endpoint = address.toHttpUrlOrNull()
-                if (endpoint == null) {
-                    EweStartupView(
-                        "Invalid server address. Use an http or https address.",
-                        Modifier.safeDrawingPadding(),
-                        actionLabel = "Use default server",
-                        onAction = { address = defaultServer },
-                    )
-                } else if (actions.isEmpty()) {
-                    RemoteEweScreen(endpoint, indexPath, modifier = Modifier.safeDrawingPadding())
-                } else {
-                    RemoteEweScreen(endpoint, indexPath, { transport ->
-                        NativeCore.remote(NativePlatform.ANDROID, actions, transport).also { core ->
-                            core.installResources(AndroidResourceSource(assets))
+            val theme = remember { EweTheme.fromAsset(assets, "native-theme.json") }
+            val systemDark = isSystemInDarkTheme()
+            var darkTheme by rememberSaveable { mutableStateOf(systemDark) }
+            CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
+                MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
+                    var address by rememberSaveable {
+                        mutableStateOf(intent.getStringExtra("server") ?: defaultServer)
+                    }
+                    val endpoint = address.toHttpUrlOrNull()
+                    if (endpoint == null) {
+                        EweStartupView(
+                            "Invalid server address. Use an http or https address.",
+                            Modifier.safeDrawingPadding(),
+                            actionLabel = "Use default server",
+                            onAction = { address = defaultServer },
+                        )
+                    } else if (actions.isEmpty()) {
+                        RemoteEweScreen(
+                            endpoint,
+                            indexPath,
+                            modifier = Modifier.safeDrawingPadding(),
+                            theme = theme,
+                        )
+                    } else {
+                        RemoteEweScreen(
+                            endpoint,
+                            indexPath,
+                            { transport ->
+                                NativeCore.remote(NativePlatform.ANDROID, actions, transport).also { core ->
+                                    core.installResources(AndroidResourceSource(assets))
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            theme = theme,
+                        ) { store, bridge, renderNode ->
+                            MobileExplorerHost(
+                                store = store,
+                                bridge = bridge,
+                                darkTheme = darkTheme,
+                                onToggleTheme = { darkTheme = !darkTheme },
+                                renderNode = renderNode,
+                            )
                         }
-                    }, modifier = Modifier.safeDrawingPadding())
+                    }
                 }
             }
         }
     }
+}
+
+private data class CatalogEntry(
+    val key: String,
+    val title: String,
+    val description: String,
+    val openNodeId: UInt,
+    val openValue: String,
+)
+
+private data class CategoryOption(
+    val id: String,
+    val label: String,
+    val nodeId: UInt,
+    val value: String,
+)
+
+private data class StoryEntry(
+    val group: String,
+    val title: String,
+    val nodeId: UInt,
+    val value: String,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MobileExplorerHost(
+    store: NodeStore,
+    bridge: EventBridge,
+    darkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    renderNode: @Composable (UInt, Modifier) -> Unit,
+) {
+    val allNodes = collectNodes(store)
+    val byId = remember(allNodes) {
+        buildMap<String, NodeRecord> {
+            for (node in allNodes) {
+                val id = node.idName()
+                if (id != null) put(id, node)
+            }
+        }
+    }
+
+    val componentsTab = byId["catalog-components"]
+    val storiesTab = byId["catalog-stories"]
+    val inCatalog = componentsTab != null || storiesTab != null
+
+    val panelRegion = byId["panel-region"]
+    val sidebar = byId["component-sidebar"]
+    val detailOpen = panelRegion != null && panelRegion.children.isNotEmpty() &&
+        (sidebar == null || sidebar.isHidden())
+
+    var activeDetailTitle by rememberSaveable { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedCategoryId by rememberSaveable { mutableStateOf("category-all") }
+
+    if (!inCatalog) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Component Explorer", fontWeight = FontWeight.SemiBold) },
+                    actions = { ThemeToggleAction(darkTheme, onToggleTheme) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                )
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                renderNode(1u, Modifier.fillMaxSize())
+            }
+        }
+        return
+    }
+
+    if (detailOpen) {
+        val region = panelRegion
+        val backNode = findBackButton(store, region)
+        val detailTitle = activeDetailTitle.ifBlank {
+            findHeadingText(store, region).ifBlank { "Component" }
+        }
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            detailTitle,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        if (backNode != null) {
+                            TextButton(
+                                onClick = {
+                                    activeDetailTitle = ""
+                                    bridge.send(EventId.TAP, backNode.id, backNode.valueProp())
+                                },
+                                modifier = Modifier.testTag("mobile-detail-back"),
+                            ) {
+                                Text("← Back", fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    },
+                    actions = { ThemeToggleAction(darkTheme, onToggleTheme) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                )
+            },
+        ) { padding ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                renderNode(region.id, Modifier.fillMaxSize())
+            }
+        }
+        return
+    }
+
+    val componentSection = byId["component-section"]
+    val storySection = byId["story-section"]
+    val showingStories = storySection != null && !storySection.isHidden() &&
+        (componentSection == null || componentSection.isHidden())
+
+    val entries = remember(allNodes) { extractComponentEntries(store, byId["catalog-content"]) }
+    val categories = remember(allNodes) { extractCategories(allNodes, showingStories) }
+    val stories = remember(allNodes) { extractStoryEntries(store, storySection) }
+
+    val filteredEntries = remember(entries, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) entries
+        else entries.filter {
+            it.title.lowercase().contains(q) ||
+                it.description.lowercase().contains(q) ||
+                it.key.lowercase().contains(q)
+        }
+    }
+
+    val filteredStories = remember(stories, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) stories
+        else stories.filter {
+            it.title.lowercase().contains(q) || it.group.lowercase().contains(q)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "Component Explorer",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                actions = { ThemeToggleAction(darkTheme, onToggleTheme) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                SegmentedButton(
+                    selected = !showingStories,
+                    onClick = {
+                        searchQuery = ""
+                        selectedCategoryId = "category-all"
+                        componentsTab?.let { bridge.send(EventId.TAP, it.id, it.valueProp()) }
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                ) {
+                    Text("Components")
+                }
+                SegmentedButton(
+                    selected = showingStories,
+                    onClick = {
+                        searchQuery = ""
+                        selectedCategoryId = "story-category-all"
+                        storiesTab?.let { bridge.send(EventId.TAP, it.id, it.valueProp()) }
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                ) {
+                    Text("Stories")
+                }
+            }
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("mobile-catalog-search"),
+                placeholder = {
+                    Text(if (showingStories) "Find a story" else "Find a component")
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        TextButton(onClick = { searchQuery = "" }) {
+                            Text("Clear")
+                        }
+                    }
+                } else null,
+            )
+
+            if (categories.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(categories, key = { it.id }) { category ->
+                        FilterChip(
+                            selected = selectedCategoryId == category.id,
+                            onClick = {
+                                selectedCategoryId = category.id
+                                bridge.send(EventId.TAP, category.nodeId, category.value)
+                            },
+                            label = { Text(category.label) },
+                        )
+                    }
+                }
+            }
+
+            if (!showingStories) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("mobile-component-list"),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (filteredEntries.isEmpty()) {
+                        item {
+                            Text(
+                                "No matching components",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    } else {
+                        items(filteredEntries, key = { it.key }) { entry ->
+                            MobileCatalogRow(
+                                title = entry.title,
+                                description = entry.description,
+                                tag = "mobile-item-${entry.key}",
+                                onClick = {
+                                    activeDetailTitle = entry.title
+                                    bridge.send(EventId.TAP, entry.openNodeId, entry.openValue)
+                                },
+                            )
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("mobile-story-list"),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (filteredStories.isEmpty()) {
+                        item {
+                            Text(
+                                "No matching stories",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    } else {
+                        items(filteredStories, key = { "${it.group}-${it.nodeId}" }) { story ->
+                            MobileCatalogRow(
+                                title = story.title,
+                                description = story.group,
+                                tag = "mobile-story-${story.nodeId}",
+                                onClick = {
+                                    activeDetailTitle = story.title
+                                    bridge.send(EventId.TAP, story.nodeId, story.value)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeToggleAction(darkTheme: Boolean, onToggle: () -> Unit) {
+    TextButton(
+        onClick = onToggle,
+        modifier = Modifier.testTag("mobile-theme-toggle"),
+    ) {
+        Text(
+            if (darkTheme) "Light" else "Dark",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun MobileCatalogRow(
+    title: String,
+    description: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .sizeIn(minHeight = 72.dp)
+            .testTag(tag)
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (description.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = "›",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun NodeRecord.idName(): String? = props[PropId.ID]?.label
+private fun NodeRecord.valueProp(): String = props[PropId.VALUE]?.label.orEmpty()
+private fun NodeRecord.classes(): String = props[PropId.UTILITY_CLASSES]?.label.orEmpty()
+private fun NodeRecord.isHidden(): Boolean = (props[PropId.HIDDEN] as? Property.Flag)?.value == true
+
+private fun collectNodes(store: NodeStore, rootId: UInt = 1u): List<NodeRecord> {
+    val result = mutableListOf<NodeRecord>()
+    val stack = ArrayDeque<UInt>()
+    stack.addLast(rootId)
+    while (stack.isNotEmpty()) {
+        val current = store.record(stack.removeFirst()) ?: continue
+        result.add(current)
+        for (child in current.children) stack.addLast(child)
+    }
+    return result
+}
+
+private fun extractComponentEntries(store: NodeStore, content: NodeRecord?): List<CatalogEntry> {
+    if (content == null) return emptyList()
+    val entries = mutableListOf<CatalogEntry>()
+    for (childId in content.children) {
+        val card = store.record(childId) ?: continue
+        val cardId = card.idName().orEmpty()
+        if (!cardId.startsWith("gallery-card-")) continue
+        val key = cardId.removePrefix("gallery-card-")
+        val descendants = collectNodes(store, card.id)
+        val openButton = descendants.firstOrNull {
+            it.kind == NodeKind.BUTTON && it.idName() == key
+        } ?: continue
+        val title = descendants.firstOrNull { it.idName() == "gallery-title-$key" }?.text.orEmpty()
+            .ifBlank { key }
+        val description = descendants.firstOrNull {
+            it.classes().contains("explorer-card-description")
+        }?.text.orEmpty()
+        entries.add(
+            CatalogEntry(
+                key = key,
+                title = title,
+                description = description,
+                openNodeId = openButton.id,
+                openValue = openButton.valueProp(),
+            ),
+        )
+    }
+    return entries
+}
+
+private fun extractCategories(nodes: List<NodeRecord>, stories: Boolean): List<CategoryOption> {
+    val prefix = if (stories) "story-category-" else "category-"
+    val seen = LinkedHashSet<String>()
+    val options = mutableListOf<CategoryOption>()
+    for (node in nodes) {
+        val id = node.idName().orEmpty()
+        if (!id.startsWith(prefix) || !seen.add(id)) continue
+        val label = node.text.orEmpty().ifBlank { node.props[PropId.A11Y_LABEL]?.label.orEmpty() }
+            .ifBlank { id.removePrefix(prefix).replaceFirstChar { it.uppercaseChar() } }
+        options.add(CategoryOption(id = id, label = label, nodeId = node.id, value = node.valueProp()))
+    }
+    return options
+}
+
+private fun extractStoryEntries(store: NodeStore, section: NodeRecord?): List<StoryEntry> {
+    if (section == null) return emptyList()
+    val entries = mutableListOf<StoryEntry>()
+    val nodes = collectNodes(store, section.id)
+    for (node in nodes) {
+        if (!node.classes().contains("explorer-story-group")) continue
+        val groupNodes = collectNodes(store, node.id)
+        val groupTitle = groupNodes.firstOrNull {
+            it.classes().contains("explorer-story-group-title")
+        }?.text.orEmpty().ifBlank { "Story" }
+        for (item in groupNodes) {
+            val label = item.text.orEmpty()
+            if (item.kind == NodeKind.BUTTON && label.isNotBlank()) {
+                entries.add(StoryEntry(group = groupTitle, title = label, nodeId = item.id, value = item.valueProp()))
+            }
+        }
+    }
+    return entries
+}
+
+private fun findBackButton(store: NodeStore, panelRegion: NodeRecord): NodeRecord? {
+    val nodes = collectNodes(store, panelRegion.id)
+    return nodes.firstOrNull { node ->
+        node.kind == NodeKind.BUTTON && (
+            node.idName()?.contains("back", ignoreCase = true) == true ||
+                node.text.orEmpty().contains("Back", ignoreCase = true)
+            )
+    }
+}
+
+private fun findHeadingText(store: NodeStore, panelRegion: NodeRecord): String {
+    val nodes = collectNodes(store, panelRegion.id)
+    return nodes.firstOrNull {
+        it.kind == NodeKind.NAVIGATION_TITLE || it.classes().contains("explorer-detail-title") ||
+            it.classes().contains("explorer-case-heading")
+    }?.text.orEmpty()
 }

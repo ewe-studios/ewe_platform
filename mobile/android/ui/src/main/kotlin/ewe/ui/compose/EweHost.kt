@@ -55,8 +55,9 @@ fun RemoteEweScreen(
     viewDataAction: String? = null,
     onAttached: (NativeCore, NodeStore) -> Unit = { _, _ -> },
     onViewReady: (EventBridge) -> Unit = {},
+    content: (@Composable (NodeStore, EventBridge, @Composable (UInt, Modifier) -> Unit) -> Unit)? = null,
 ) {
-    EweHost(listOf(endpoint, initialPath, actionPath, transport, connections ?: ""), "Connecting…", modifier, theme) { host ->
+    EweHost(listOf(endpoint, initialPath, actionPath, transport, connections ?: ""), "Connecting…", modifier, theme, content) { host ->
         val client = OkHttpClient()
         host.onClose {
             client.dispatcher.cancelAll()
@@ -166,6 +167,7 @@ private fun EweHost(
     loading: String,
     modifier: Modifier,
     theme: EweTheme,
+    content: (@Composable (NodeStore, EventBridge, @Composable (UInt, Modifier) -> Unit) -> Unit)? = null,
     start: suspend (ScreenHost) -> Unit,
 ) {
     val view = LocalView.current
@@ -199,7 +201,21 @@ private fun EweHost(
                         TextButton(onClick = { host.start { it.retryView() } }) { Text("Retry") }
                     }
                 }
-                EweScreen(host.store, bridge, behaviours = registry, theme = theme, graphics = host.graphics)
+                if (content != null) {
+                    content(host.store, bridge) { rootId, nodeModifier ->
+                        EweScreen(
+                            host.store,
+                            bridge,
+                            modifier = nodeModifier,
+                            behaviours = registry,
+                            theme = theme,
+                            graphics = host.graphics,
+                            rootId = rootId,
+                        )
+                    }
+                } else {
+                    EweScreen(host.store, bridge, behaviours = registry, theme = theme, graphics = host.graphics)
+                }
             }
         }
     }

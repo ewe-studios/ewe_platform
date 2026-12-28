@@ -11,19 +11,98 @@ mod valtron {
     pub use foundation_core::valtron::valtron_test as test;
 }
 
-use std::future::{ready, Future};
+use std::{
+    future::{ready, Future},
+    sync::mpsc,
+    thread,
+};
 
 use ewe_specs::AsyncFixture;
-use foundation_ui_native::desktop::HeadlessDesktop;
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use protocol::{ButtonObservation, TooltipProtocol};
 use spec::{cases, TooltipSpec};
 
-use super::{click_named, HeadlessSession};
+use super::click_named;
+use crate::simulated_owned_outcomes::FrameCatalog;
 
 const REMOVE: &str = "tooltip-remove";
 const RESTORE: &str = "tooltip-restore";
 
-struct Fixture<const SERVER: bool>(Option<HeadlessSession>);
+type SessionTask = Box<dyn FnOnce(&mut HeadlessDesktop) + Send>;
+
+struct TooltipSession {
+    tx: Option<mpsc::Sender<SessionTask>>,
+    handle: Option<thread::JoinHandle<()>>,
+}
+
+impl TooltipSession {
+    async fn open(server: bool) -> Self {
+        let mut catalog = FrameCatalog::setup(server).await;
+        catalog.tap("catalog-components").await;
+        catalog.tap("Tooltip").await;
+        let (view, core) = catalog.into_view();
+        let (tx, rx) = mpsc::channel::<SessionTask>();
+        let (ready_tx, ready_rx) = mpsc::channel::<()>();
+        let handle = thread::Builder::new()
+            .name("tooltip-headless".to_owned())
+            .spawn(move || {
+                let theme = crate::native_theme().expect("Load the Explorer theme");
+                let assets = crate::launch_assets();
+                let mut host = HeadlessDesktop::open_with_launch(
+                    view,
+                    Some(core),
+                    size(px(1141.), px(1399.)),
+                    theme,
+                    &assets,
+                    !server,
+                );
+                host.set_reduce_motion(true);
+                host.redraw();
+                let _ = ready_tx.send(());
+                while let Ok(task) = rx.recv() {
+                    task(&mut host);
+                }
+            })
+            .expect("Start the Tooltip headless desktop thread");
+        ready_rx.recv().expect("Wait for the Tooltip desktop setup");
+        Self {
+            tx: Some(tx),
+            handle: Some(handle),
+        }
+    }
+
+    fn run<R: Send + 'static>(&self, f: impl FnOnce(&mut HeadlessDesktop) -> R + Send + 'static) -> R {
+        let (reply_tx, reply_rx) = mpsc::channel();
+        self.tx
+            .as_ref()
+            .expect("Tooltip session is open")
+            .send(Box::new(move |host| {
+                let _ = reply_tx.send(f(host));
+            }))
+            .expect("Send task to Tooltip desktop thread");
+        reply_rx
+            .recv()
+            .expect("Receive result from Tooltip desktop thread")
+    }
+
+    fn close(mut self) {
+        self.tx.take();
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+impl Drop for TooltipSession {
+    fn drop(&mut self) {
+        self.tx.take();
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+struct Fixture<const SERVER: bool>(Option<TooltipSession>);
 type Local = Fixture<false>;
 type Server = Fixture<true>;
 
@@ -38,14 +117,7 @@ impl<const SERVER: bool> AsyncFixture for Fixture<SERVER> {
     }
 
     async fn prepare(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        self.0 = Some(
-            HeadlessSession::open(SERVER, 1141., 1399., false, |host| {
-                assert!(host.enter_named("catalog-components"), "Open Components");
-                assert!(host.enter_named("Tooltip"), "Open Tooltip");
-                host.redraw();
-            })
-            .await,
-        );
+        self.0 = Some(TooltipSession::open(SERVER).await);
         Ok(())
     }
 

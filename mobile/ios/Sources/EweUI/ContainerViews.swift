@@ -1,5 +1,53 @@
 import SwiftUI
 
+/// Horizontal wrapping layout for utility classes with flex-wrap: wrap.
+struct EweWrapLayout: Layout {
+  var spacing: CGFloat = 8
+  var verticalSpacing: CGFloat = 8
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let maxWidth = proposal.width ?? .greatestFiniteMagnitude
+    var rowWidth: CGFloat = 0
+    var rowHeight: CGFloat = 0
+    var totalHeight: CGFloat = 0
+    var maxRowWidth: CGFloat = 0
+
+    for subview in subviews {
+      let size = subview.sizeThatFits(.unspecified)
+      if rowWidth > 0 && rowWidth + spacing + size.width > maxWidth {
+        totalHeight += rowHeight + verticalSpacing
+        maxRowWidth = max(maxRowWidth, rowWidth)
+        rowWidth = size.width
+        rowHeight = size.height
+      } else {
+        rowWidth = rowWidth > 0 ? rowWidth + spacing + size.width : size.width
+        rowHeight = max(rowHeight, size.height)
+      }
+    }
+    totalHeight += rowHeight
+    maxRowWidth = max(maxRowWidth, rowWidth)
+    return CGSize(width: proposal.width ?? maxRowWidth, height: totalHeight)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    var x = bounds.minX
+    var y = bounds.minY
+    var rowHeight: CGFloat = 0
+
+    for subview in subviews {
+      let size = subview.sizeThatFits(.unspecified)
+      if x > bounds.minX && x + size.width > bounds.maxX {
+        x = bounds.minX
+        y += rowHeight + verticalSpacing
+        rowHeight = 0
+      }
+      subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+      x += size.width + spacing
+      rowHeight = max(rowHeight, size.height)
+    }
+  }
+}
+
 /// A trailing panel uses its measured height. The other children share the available space.
 @MainActor struct EweColumn<Child: View>: View {
   let nodes: [NodeRecord]

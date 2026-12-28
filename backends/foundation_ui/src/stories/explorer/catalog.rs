@@ -468,83 +468,21 @@ fn component_results<const SERVER: bool>(
     interactive: bool,
 ) -> (Html, Option<Html>, Option<Html>) {
     let mut matches = Vec::new();
-    let render = ctx.inner();
-    let surface = ctx.surface();
     let vocabulary = client_vocabulary(ctx);
     let query = state.component_search.trim().to_lowercase();
-    let cards = explorer_panels().filter_map(|panel| {
-        let title = (panel.title)(render);
-        let description = panel.description(render);
-        if state.category.is_some_and(|category| category != panel.category)
-            || !(panel.key.to_lowercase().contains(&query) || title.to_lowercase().contains(&query)
-                || description.to_lowercase().contains(&query)) {
-            return None;
-        }
-        let id = format!("gallery-card-{}", panel.key);
-        let preview_id = format!("gallery-preview-{}", panel.key);
-        let title_id = format!("gallery-title-{}", panel.key);
-        let detail_supported = panel_supported::<SERVER>(panel, state, ctx, vocabulary);
-        let preview = (detail_supported && (interactive || vocabulary.version < VOCABULARY_VERSION))
-            .then(|| panels::preview::<SERVER>(panel, state, render, surface));
-        let supported = detail_supported && preview.as_ref().is_none_or(|preview| compatible_tree(preview, vocabulary));
-        let preview = if supported {
-            preview.filter(|_| interactive)
-        } else {
-            let notice_id = if panel.key == "Checkbox" {
-                "gallery-checkbox-client-notice".to_owned()
-            } else {
-                format!("gallery-client-notice-{}", panel.key)
-            };
-            let notice = if panel.key == "Checkbox" {
-                foundation_i18n::text!(render, "Update this client to try Checkbox.")
-            } else {
-                foundation_i18n::text!(render, "Update this client to try this component.")
-            };
-            Some(foundation_ui_runtime::html! { <Text id={notice_id}>{notice}</Text> })
-        };
-        if supported && native_desktop(ctx) {
-            matches.push((panel, title.clone()));
-            let copy = foundation_ui_runtime::html! {
-                <Stack class="explorer-card-copy">
-                    <Text id={title_id} class="gallery-card-title">{title.clone()}</Text>
-                    <Text class="gallery-card-description">{description}</Text>
-                </Stack>
-            };
-            let link = desktop::link::<SelectPanel<SERVER>>(state, panel.key, title, copy);
-            return Some(foundation_ui_runtime::html! {
-                <Stack id={id} class="gallery-card">
-                    <Stack id={preview_id} class="gallery-preview">{preview}</Stack>
-                    {link}
-                </Stack>
-            });
-        }
-        let web = surface == MountSurface::Web;
-        let name = foundation_ui_runtime::html! {
-            <Text id={title_id} class="explorer-card-title">{title.clone()}</Text>
-        };
-        let arrow = (supported && web).then(|| foundation_ui_runtime::html! {
-            <Stack class="explorer-card-arrow"/>
-        });
-        let control_text = if web { title.clone() } else { "→".into() };
-        let control = supported.then(|| foundation_ui_runtime::html! {
-            <Button id={panel.key} class="explorer-card-open" a11y_label={title} value={state.action_value(panel.key)} on:tap={SelectPanel::<SERVER>}>{control_text}</Button>
-        });
-        let details = foundation_ui_runtime::html! {
-            <Stack class="explorer-card-details">
-                <Stack class="explorer-card-copy">
-                    {name}
-                    <Text class="explorer-card-description">{description}</Text>
-                </Stack>
-                {arrow}{control}
-            </Stack>
-        };
-        Some(foundation_ui_runtime::html! {
-            <Stack id={id} class="explorer-card">
-                <Stack id={preview_id} class="explorer-card-preview">{preview}</Stack>
-                {details}
-            </Stack>
+    let cards = explorer_panels()
+        .filter_map(|panel| {
+            render_component_card::<SERVER>(
+                state,
+                ctx,
+                interactive,
+                vocabulary,
+                panel,
+                &query,
+                &mut matches,
+            )
         })
-    }).collect::<Vec<_>>();
+        .collect::<Vec<_>>();
     let no_match = cards.is_empty().then(|| {
         foundation_ui_runtime::html! {
             <Text id="no-matching-components">No matching components</Text>
@@ -559,11 +497,119 @@ fn component_results<const SERVER: bool>(
         (None, None)
     };
     let content = if native_ios(ctx) {
-        foundation_ui_runtime::html! { <List id="catalog-content" class="explorer-gallery explorer-results preserve-viewport" align="start" spacing="22">{cards}{no_match}</List> }
+        foundation_ui_runtime::html! { <List id="catalog-content" class="explorer-gallery explorer-results preserve-viewport" align="start" spacing="12">{cards}{no_match}</List> }
     } else {
         foundation_ui_runtime::html! { <Stack id="catalog-content" class="explorer-gallery" align="start" spacing="22">{cards}{no_match}</Stack> }
     };
     (content, rail, side_list)
+}
+
+fn render_component_card<const SERVER: bool>(
+    state: &Document,
+    ctx: &Context,
+    interactive: bool,
+    vocabulary: &'static VocabVersion,
+    panel: &'static panels::Panel,
+    query: &str,
+    matches: &mut Vec<(&'static panels::Panel, alloc::borrow::Cow<'static, str>)>,
+) -> Option<Html> {
+    let render = ctx.inner();
+    let title = (panel.title)(render);
+    let description = panel.description(render);
+    if state
+        .category
+        .is_some_and(|category| category != panel.category)
+        || !(panel.key.to_lowercase().contains(query)
+            || title.to_lowercase().contains(query)
+            || description.to_lowercase().contains(query))
+    {
+        return None;
+    }
+    let surface = ctx.surface();
+    let id = format!("gallery-card-{}", panel.key);
+    let preview_id = format!("gallery-preview-{}", panel.key);
+    let title_id = format!("gallery-title-{}", panel.key);
+    let detail_supported = panel_supported::<SERVER>(panel, state, ctx, vocabulary);
+    let preview = (detail_supported && (interactive || vocabulary.version < VOCABULARY_VERSION))
+        .then(|| panels::preview::<SERVER>(panel, state, render, surface));
+    let supported = detail_supported
+        && preview
+            .as_ref()
+            .is_none_or(|preview| compatible_tree(preview, vocabulary));
+    let preview = if supported {
+        preview.filter(|_| interactive)
+    } else {
+        let notice_id = if panel.key == "Checkbox" {
+            "gallery-checkbox-client-notice".to_owned()
+        } else {
+            format!("gallery-client-notice-{}", panel.key)
+        };
+        let notice = if panel.key == "Checkbox" {
+            foundation_i18n::text!(render, "Update this client to try Checkbox.")
+        } else {
+            foundation_i18n::text!(render, "Update this client to try this component.")
+        };
+        Some(foundation_ui_runtime::html! { <Text id={notice_id}>{notice}</Text> })
+    };
+    if supported && native_desktop(ctx) {
+        matches.push((panel, title.clone()));
+        let copy = foundation_ui_runtime::html! {
+            <Stack class="explorer-card-copy">
+                <Text id={title_id} class="gallery-card-title">{title.clone()}</Text>
+                <Text class="gallery-card-description">{description}</Text>
+            </Stack>
+        };
+        let link = desktop::link::<SelectPanel<SERVER>>(state, panel.key, title, copy);
+        return Some(foundation_ui_runtime::html! {
+            <Stack id={id} class="gallery-card">
+                <Stack id={preview_id} class="gallery-preview">{preview}</Stack>
+                {link}
+            </Stack>
+        });
+    }
+    let web = surface == MountSurface::Web;
+    let name = foundation_ui_runtime::html! {
+        <Text id={title_id} class="explorer-card-title">{title.clone()}</Text>
+    };
+    if native_ios(ctx) && supported {
+        let row_copy = foundation_ui_runtime::html! {
+            <Stack class="explorer-card-copy" align="start">
+                {name}
+                <Text class="explorer-card-description">{description}</Text>
+            </Stack>
+        };
+        let chevron = foundation_ui_runtime::html! {
+            <Stack class="explorer-card-open"/>
+        };
+        return Some(foundation_ui_runtime::html! {
+            <Button id={panel.key} class="explorer-card-details explorer-card" a11y_label={title} value={state.action_value(panel.key)} on:tap={SelectPanel::<SERVER>}>
+                {row_copy}
+                {chevron}
+            </Button>
+        });
+    }
+    let arrow = (supported && web).then(|| foundation_ui_runtime::html! {
+        <Stack class="explorer-card-arrow"/>
+    });
+    let control_text = if web { title.clone() } else { "→".into() };
+    let control = supported.then(|| foundation_ui_runtime::html! {
+        <Button id={panel.key} class="explorer-card-open" a11y_label={title} value={state.action_value(panel.key)} on:tap={SelectPanel::<SERVER>}>{control_text}</Button>
+    });
+    let details = foundation_ui_runtime::html! {
+        <Stack class="explorer-card-details">
+            <Stack class="explorer-card-copy">
+                {name}
+                <Text class="explorer-card-description">{description}</Text>
+            </Stack>
+            {arrow}{control}
+        </Stack>
+    };
+    Some(foundation_ui_runtime::html! {
+        <Stack id={id} class="explorer-card">
+            <Stack id={preview_id} class="explorer-card-preview">{preview}</Stack>
+            {details}
+        </Stack>
+    })
 }
 
 fn client_vocabulary(ctx: &Context) -> &'static VocabVersion {
@@ -770,7 +816,8 @@ fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html 
 }
 
 fn native_desktop(render: &Context) -> bool {
-    render.surface() == MountSurface::Native && render.platform() == Platform::Desktop
+    render.surface() == MountSurface::Web
+        || (render.surface() == MountSurface::Native && render.platform() == Platform::Desktop)
 }
 
 fn native_ios(render: &Context) -> bool {
@@ -1315,7 +1362,7 @@ fn panel_detail<const SERVER: bool>(
     let description = panel.description(render.inner());
     let content = panel_content::<SERVER>(panel, state, render);
     let related = related_story::<SERVER>(state, panel.key, panel.related_story, false);
-    foundation_ui_runtime::html! {
+    let body = foundation_ui_runtime::html! {
         <Stack id="component-panel" class="explorer-detail" align="start">
             <Button id="panel-back" class="explorer-detail-back" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Back to components</Button>
             <Stack class="explorer-detail-heading" align="start">
@@ -1325,7 +1372,13 @@ fn panel_detail<const SERVER: bool>(
             {content}
             {related}
         </Stack>
+    };
+    if native_ios(render) {
+        return foundation_ui_runtime::html! {
+            <Scroll id="panel-detail-scroll" class="explorer-results preserve-viewport">{body}</Scroll>
+        };
     }
+    body
 }
 
 fn gallery_controls(key: &str) -> bool {
@@ -1811,7 +1864,7 @@ impl<const SERVER: bool> RenderPlatform for Catalog<SERVER> {
             if event.input_value.is_empty() {
                 return with_new_document(ctx, |state| show_catalog::<SERVER>(ctx, state))?;
             }
-            if native_desktop(ctx) {
+            if ctx.surface() == MountSurface::Native && ctx.platform() == Platform::Desktop {
                 if let Some(route) = event.input_value.strip_prefix("live:") {
                     return live::restore(ctx, route);
                 }

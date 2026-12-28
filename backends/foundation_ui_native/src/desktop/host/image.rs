@@ -65,6 +65,12 @@ pub(super) fn render(
             ObjectFit::Cover
         };
         let portrait = img(path).size_full().object_fit(fit);
+        #[cfg(feature = "desktop-headless-tests")]
+        let portrait = if let Some(cache) = surface.headless_image_cache.as_ref() {
+            portrait.image_cache(cache)
+        } else {
+            portrait
+        };
         let portrait = if avatar {
             // A stable child identifier lets the image loader schedule a redraw during loading.
             let loading = fallback.text.clone();
@@ -178,6 +184,18 @@ fn fallback_text(
     }
 }
 
+pub(super) fn svg_from_path(path: &std::path::Path, surface: &Surface) -> gpui::Svg {
+    #[cfg(feature = "desktop-headless-tests")]
+    if surface.headless_image_cache.is_some() {
+        if let Some(bytes) = super::headless::read_svg_bytes(path) {
+            return gpui::svg().data(&bytes);
+        }
+    }
+    #[cfg(not(feature = "desktop-headless-tests"))]
+    let _ = surface;
+    gpui::svg().external_path(path.to_string_lossy().into_owned())
+}
+
 fn tinted_icon(
     path: &std::path::Path,
     node: &DesktopNode,
@@ -188,9 +206,8 @@ fn tinted_icon(
     if has_class(node, "icon-tint") && path.extension().is_some_and(|extension| extension == "svg")
     {
         let tone = color_value(node, surface, dark).and_then(style::as_color);
-        if let (Some(color), Some(file)) = (tone, path.to_str()) {
-            let glyph = gpui::svg()
-                .external_path(file.to_owned())
+        if let (Some(color), Some(_)) = (tone, path.to_str()) {
+            let glyph = svg_from_path(path, surface)
                 .size_full()
                 .text_color(color);
             let glyph = if let Some(angle) = node

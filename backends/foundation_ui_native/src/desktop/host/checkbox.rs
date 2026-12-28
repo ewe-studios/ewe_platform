@@ -73,8 +73,7 @@ pub(super) fn row(
         else {
             continue;
         };
-        let glyph = gpui::svg()
-            .external_path(path.to_string_lossy().into_owned())
+        let glyph = super::image::svg_from_path(&path, surface)
             .size(px(side - 4.))
             .text_color(foreground);
         let mark = div()

@@ -127,9 +127,9 @@ class EweTheme(
         internal fun isSupportedProperty(key: String, value: String): Boolean = when (key) {
             "color", "background", "border-color", "accent-color", "placeholder-color" ->
                 color(value) != null
-            "padding", "padding-top", "padding-bottom", "padding-left", "padding-right",
+            "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
             "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
-            "gap", "font-size", "line-height",
+            "gap", "font-size", "font-size-narrow", "line-height",
             "border-width", "border-top-width", "border-bottom-width", "border-left-width", "border-right-width",
             "border-radius", "border-radius-top",
             "min-width", "min-height", "flex-basis" ->
@@ -156,7 +156,7 @@ class EweTheme(
                 nonNegativeFloat(value) != null
             "fill-width", "fill-height", "underline", "visually-hidden" ->
                 bool(value) != null
-            "layout" ->
+            "layout", "layout-narrow" ->
                 value == "horizontal" || value == "vertical"
             "justify-content" ->
                 value in setOf("start", "center", "end", "space-between", "space-around", "space-evenly")
@@ -174,7 +174,7 @@ class EweTheme(
         }
     }
 
-    internal fun values(classes: String, dark: Boolean): Map<String, String> = buildMap {
+    internal fun values(classes: String, dark: Boolean, narrow: Boolean = false): Map<String, String> = buildMap {
         val words = classes.split(Regex("\\s+"))
         for (specific in listOf(false, true)) {
             for (word in words) {
@@ -184,6 +184,11 @@ class EweTheme(
                     if (isSupportedProperty(key, value)) put(key, value)
                 }
             }
+        }
+        if (narrow) {
+            get("padding-narrow")?.let { put("padding", it) }
+            get("font-size-narrow")?.let { put("font-size", it) }
+            get("layout-narrow")?.let { put("layout", it) }
         }
     }
 }
@@ -211,8 +216,9 @@ internal class NodeAppearance(
     node: NodeRecord,
     style: ScreenStyle,
     dark: Boolean,
+    narrow: Boolean = false,
 ) {
-    internal val values = style.theme.values(node.props[PropId.UTILITY_CLASSES]?.label.orEmpty(), dark)
+    internal val values = style.theme.values(node.props[PropId.UTILITY_CLASSES]?.label.orEmpty(), dark, narrow)
 
     // Colors
     val foreground: Color?

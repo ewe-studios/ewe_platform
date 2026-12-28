@@ -102,7 +102,7 @@ impl<const SERVER: bool> AlertDriver for Fixture<SERVER> {
     fn open(&mut self) -> impl Future<Output = Page> {
         ready(self.snapshot())
     }
-    async fn press(&mut self, target: &str) -> Page {
+    async fn press(&mut self, target: &str, _reporting: bool) -> Page {
         self.0.tap(&format!("alert-{target}")).await;
         self.snapshot()
     }

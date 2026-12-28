@@ -21,6 +21,10 @@ fn main() -> std::io::Result<()> {
     let mut resources = foundation_resources::ResourceBundler::from_manifest("resources.toml")?;
     resources.merge_resource_env()?;
     resources.generated("version.txt", env!("CARGO_PKG_VERSION"))?;
+    let theme_path = "../../../src/stories/explorer/native-theme.json";
+    println!("cargo:rerun-if-changed={theme_path}");
+    let theme_json = std::fs::read_to_string(theme_path)?;
+    resources.generated("native-theme.json", &theme_json)?;
     let targets = resources.selected_targets()?;
 
     if targets.android() {

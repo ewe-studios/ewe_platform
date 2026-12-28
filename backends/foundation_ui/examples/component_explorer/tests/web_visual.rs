@@ -243,8 +243,10 @@ mod browser_visual {
             TIMEOUT,
             POLL,
             || {
-                page.eval("document.getElementById('component-panel') === null")
-                    .map(|closed| (closed.as_bool() == Some(true)).then_some(()))
+                page.eval(
+                    "document.getElementById('panel-detail-main') === null && document.getElementById('component-panel') === null",
+                )
+                .map(|closed| (closed.as_bool() == Some(true)).then_some(()))
             },
         ))
         .expect("Close component panel");

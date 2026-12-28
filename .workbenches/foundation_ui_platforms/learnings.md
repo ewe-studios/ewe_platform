@@ -1,5 +1,11 @@
 # Findings
 
+## Web, iOS, Android Explorer Parity and Linux CI Fixes on 28 December 2026 (02:30 +01:00)
+
+- **Headless Scalable Vector Graphics (`SVG`) and image caching (`4.26x` speedup)**: Caching decoded assets in `SyncImageCache` and `read_svg_bytes` under `backends/foundation_ui_native/src/desktop/host/` cuts headless desktop test runtime by `4.26x`.
+- **Linux Continuous Integration (`CI`) timeout and test parity**: Setting `timeout-minutes: 90` on `desktop-headless-linux` and `desktop-linux` prevents premature aborts. Updating `server_sessions.rs` for `MOBILE_VOCABULARY_VERSION = 17` and aligning Avatar, Badge, Attachment, Alert, Tooltip, and Select drivers restores `100%` passing suites (`109/109`, `196/196`, `74/74`).
+- **Cross-platform Component Explorer (`Explorer`) parity**: Mounting `gallery-shell` on `MountSurface::Web` and aligning iOS SwiftUI (`EweUI`) and Android Jetpack Compose (`EweHost`, `EweScreen`, `EweTheme`) keeps Explorer shell navigation and styling consistent across platforms.
+
 ## Mobile Vocabulary Version 17 and Full Web Acceptance on 28 December 2026 (00:06 +01:00)
 
 - **MacOS `wasm-ld` bypasses `rust-lld` System Integrity Protection (`SIP`) failure**: Rebuilding the standalone WebAssembly (`WASM`) bundle (`web/dist/`) on macOS with `CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER=/opt/homebrew/bin/wasm-ld` avoids the `@rpath/libLLVM.dylib` failure in `rust-lld`. This rebuild closes `browser::media::web_build_includes_each_shared_media_file` and brings `acceptance -- browser:: interrupt::` to `38 / 38` passing (`web_visual` `5 / 5`).

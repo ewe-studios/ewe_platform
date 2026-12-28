@@ -1,6 +1,17 @@
 #if os(iOS)
   import SwiftUI
 
+  private struct ToggleAppearanceKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable (ColorScheme) -> Void)? = nil
+  }
+
+  public extension EnvironmentValues {
+    var eweToggleAppearance: (@MainActor @Sendable (ColorScheme) -> Void)? {
+      get { self[ToggleAppearanceKey.self] }
+      set { self[ToggleAppearanceKey.self] = newValue }
+    }
+  }
+
   extension NodeRecord {
     var isEnabled: Bool { props[.enabled] != .bool(false) }
     var label: String { props[.a11yLabel]?.description ?? text ?? "" }
@@ -37,32 +48,7 @@
     }
 
     private func navigation(_ page: NodeRecord, supplemental: [NodeRecord]) -> some View {
-      let children = records(page) + supplemental
-      let title = children.first { $0.kind == .navigationTitle }
-      let count = children.first { $0.kind == .listFooter }
-      let hasList = children.contains { $0.kind == .insetList }
-      let controls = children.filter {
-        $0.kind != .navigationTitle && $0.kind != .toolbarButton
-          && (!hasList || $0.kind != .listFooter)
-      }
-      return NavigationStack {
-        EweColumn(nodes: controls, alignment: .center, spacing: 0) { child in
-          if child.kind == .insetList {
-            EweInsetList(screen: self, node: child, footer: count)
-          } else {
-            RecordView(screen: self, n: child)
-          }
-        }
-        .navigationTitle(title?.text ?? "")
-        .toolbar {
-          ToolbarItemGroup(placement: .primaryAction) {
-            ForEach(children.filter { $0.kind == .toolbarButton }, id: \.identity) { action in
-              EweToolbarButton(node: action) { sendTap(action) }
-                .modifier(EweNodeStyle(theme: theme, node: action))
-            }
-          }
-        }
-      }
+      EweNavigationPage(screen: self, page: page, supplemental: supplemental)
     }
 
     func presentation(_ node: NodeRecord) -> AnyView? {
@@ -102,6 +88,62 @@
 
     fileprivate func presentationContent(_ node: NodeRecord) -> [NodeRecord] {
       records(node).flatMap { $0.kind == .stack ? records($0) : [$0] }
+    }
+  }
+
+  @MainActor private struct EweNavigationPage: View {
+    let screen: EweScreen
+    let page: NodeRecord
+    let supplemental: [NodeRecord]
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.eweToggleAppearance) private var toggleAppearance
+
+    var body: some View {
+      let children = screen.records(page) + supplemental
+      let title = children.first { $0.kind == .navigationTitle }
+      let count = children.first { $0.kind == .listFooter }
+      let hasList = children.contains { $0.kind == .insetList }
+      let controls = children.filter {
+        $0.kind != .navigationTitle && $0.kind != .toolbarButton
+          && (!hasList || $0.kind != .listFooter)
+      }
+      let classes = page.props[.utilityClasses]?.description ?? ""
+      let style = screen.theme.resolve(
+        classes, dark: colorScheme == .dark, compact: horizontalSizeClass == .compact)
+      NavigationStack {
+        ZStack {
+          if let background = style.background {
+            background.ignoresSafeArea()
+          }
+          EweColumn(nodes: controls, alignment: .leading, spacing: style.gap ?? 0) { child in
+            if child.kind == .insetList {
+              EweInsetList(screen: screen, node: child, footer: count)
+            } else {
+              EweScreen.RecordView(screen: screen, n: child)
+            }
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .padding(hasList ? EdgeInsets() : style.padding.swiftUI)
+        }
+        .navigationTitle(title?.text ?? "")
+        .toolbar {
+          ToolbarItemGroup(placement: .primaryAction) {
+            ForEach(children.filter { $0.kind == .toolbarButton }, id: \.identity) { action in
+              EweToolbarButton(node: action) { screen.sendTap(action) }
+                .modifier(EweNodeStyle(theme: screen.theme, node: action))
+            }
+            if let toggleAppearance {
+              Button {
+                toggleAppearance(colorScheme)
+              } label: {
+                Image(systemName: colorScheme == .dark ? "sun.max" : "moon")
+              }
+              .accessibilityLabel(colorScheme == .dark ? "Switch to light mode" : "Switch to dark mode")
+            }
+          }
+        }
+      }
     }
   }
 
@@ -149,7 +191,6 @@
       .pickerStyle(.segmented)
       .labelsHidden()
       .disabled(!node.isEnabled)
-      .padding(.horizontal)
     }
   }
 
