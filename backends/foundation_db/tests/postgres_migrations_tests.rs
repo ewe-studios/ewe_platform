@@ -296,10 +296,10 @@ async fn durable_promises_postgres_migrations_apply_and_roundtrip() {
 
     apply_twice(&store, &DURABLE_PROMISES_POSTGRES_MIGRATIONS).await;
 
-    let promise_id = vec![1_u8, 2, 3, 4];
-    let data = b"payload".to_vec();
-    let data_hash = vec![9_u8; 32];
-    let requester = vec![7_u8; 32];
+    let promise_id = "00000000-0000-0000-0000-000000000001".to_string();
+    let data = r#"{"kind":"json","value":"payload"}"#.to_string();
+    let data_hash = "09090909090909090909090909090909".to_string();
+    let requester = "requester-1".to_string();
 
     let inserted = store
         .execute(
@@ -308,16 +308,16 @@ async fn durable_promises_postgres_migrations_apply_and_roundtrip() {
               metadata, requester_identity, deadline, status, created_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
             &[
-                DataValue::Blob(promise_id.clone()),
+                DataValue::Text(promise_id.clone()),
                 DataValue::Text("scope/p-1".to_string()),
                 DataValue::Text("scope".to_string()),
                 DataValue::Integer(0),
                 DataValue::Text("send-email".to_string()),
                 DataValue::Text("1".to_string()),
-                DataValue::Blob(data),
-                DataValue::Blob(data_hash),
+                DataValue::Text(data),
+                DataValue::Text(data_hash),
                 DataValue::Text("{}".to_string()),
-                DataValue::Blob(requester),
+                DataValue::Text(requester),
                 DataValue::Integer(1_800_000_000_000),
                 DataValue::Text("pending".to_string()),
                 DataValue::Integer(1_767_225_600_000),
@@ -329,7 +329,7 @@ async fn durable_promises_postgres_migrations_apply_and_roundtrip() {
 
     let rows = store
         .query(
-            "SELECT id, unique_name, action_name, status FROM durable_promises WHERE unique_name = $1",
+            "SELECT id, unique_name, action_name, status, data, metadata FROM durable_promises WHERE unique_name = $1",
             &[DataValue::Text("scope/p-1".to_string())],
         )
         .await
@@ -338,10 +338,19 @@ async fn durable_promises_postgres_migrations_apply_and_roundtrip() {
         .await
         .expect("collect durable_promises rows");
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].get::<Vec<u8>>(0).unwrap(), promise_id);
+    assert_eq!(rows[0].get::<String>(0).unwrap(), promise_id);
     assert_eq!(rows[0].get::<String>(1).unwrap(), "scope/p-1");
     assert_eq!(rows[0].get::<String>(2).unwrap(), "send-email");
     assert_eq!(rows[0].get::<String>(3).unwrap(), "pending");
+    let roundtrip_data: serde_json::Value =
+        serde_json::from_str(&rows[0].get::<String>(4).unwrap()).unwrap();
+    assert_eq!(
+        roundtrip_data,
+        serde_json::json!({"kind": "json", "value": "payload"})
+    );
+    let roundtrip_metadata: serde_json::Value =
+        serde_json::from_str(&rows[0].get::<String>(5).unwrap()).unwrap();
+    assert_eq!(roundtrip_metadata, serde_json::json!({}));
 
     drop_isolated_schema(&store, &schema).await;
 }
