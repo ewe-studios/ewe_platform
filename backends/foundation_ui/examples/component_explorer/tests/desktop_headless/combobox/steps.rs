@@ -458,7 +458,7 @@ impl Steps {
     pub(super) fn then_university_added(&self, label: &str) {
         self.rows(Footer, &[label], &[], &[]);
         Self::absent(&self.page.sections[&Footer].empty);
-        self.then_university_trigger("Select university");
+        self.then_university_trigger("Harvard University");
         assert_eq!(self.page.sections[&Footer].query.as_deref(), Some(label));
         Self::above(
             &self.page.sections[&Footer].choices[0].entry,
@@ -622,14 +622,9 @@ impl Steps {
         self.then_food_is("Spinach");
         assert!(self.page.sections[&Groups].trigger_focused);
     }
-    pub(super) fn then_search_preserves_rows(&self, p: Picker) {
+    pub(super) fn then_search_filters_rows(&self, p: Picker, expected: &[&str]) {
         Self::rect(&self.page.sections[&p].clear_query);
-        match p {
-            Maximum => self.rows(p, MANY, &[], &[]),
-            Pinned => self.then_pinned_checks(false),
-            Rich => self.then_featured(false),
-            _ => panic!("Expected a custom list"),
-        }
+        self.rows(p, expected, &[], &[]);
     }
 }
 

@@ -52,7 +52,9 @@ fn structured_accordion_renders_dividers_chevrons_and_panels() {
     );
     // header1, body1, divider, header2, body2
     assert_eq!(tree.children.len(), 5);
-    assert_eq!(attribute(&tree.children[2], "class"), Some("accordion-divider"));
+    let divider_class = attribute(&tree.children[2], "class").expect("Divider class");
+    assert!(divider_class.contains("separator"));
+    assert!(divider_class.contains("accordion-divider"));
 
     let first_button = find_by_id(&tree, "faq-first").expect("First trigger exists");
     assert_eq!(attribute(first_button, "expanded"), Some("true"));

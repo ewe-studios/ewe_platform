@@ -253,3 +253,51 @@ impl Tab {
         &self.title
     }
 }
+
+/// A named horizontal strip of mutually exclusive choices rendered as `SegmentedControl`.
+#[derive(Clone, Debug)]
+pub struct SegmentedControl {
+    id: Cow<'static, str>,
+    utility_classes: Cow<'static, str>,
+    spacing: Cow<'static, str>,
+}
+
+/// Alias for [`SegmentedControl`] used for tab bars.
+pub type TabBar = SegmentedControl;
+
+impl SegmentedControl {
+    /// Create a segmented control with a stable identifier.
+    #[must_use]
+    pub fn new(id: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            id: id.into(),
+            utility_classes: Cow::Borrowed(""),
+            spacing: Cow::Borrowed("0"),
+        }
+    }
+
+    /// Append utility classes to the segmented control container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = classes.into();
+        self
+    }
+
+    /// Set the horizontal spacing between choices in logical pixels.
+    #[must_use]
+    pub fn with_spacing(mut self, spacing: impl Into<Cow<'static, str>>) -> Self {
+        self.spacing = spacing.into();
+        self
+    }
+
+    /// Render the segmented control with its ordered choice elements.
+    #[must_use]
+    pub fn render(&self, items: Vec<Html>) -> Html {
+        Tab::render_strip(
+            self.id.clone(),
+            self.utility_classes.clone(),
+            self.spacing.clone(),
+            items,
+        )
+    }
+}

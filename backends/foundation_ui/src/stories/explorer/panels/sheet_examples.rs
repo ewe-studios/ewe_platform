@@ -8,18 +8,18 @@ use foundation_ui_runtime::{
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
-use super::{sample_actions::with_class, Site};
+use super::Site;
 use crate::components::{
     collections::Scrollbar,
     fields::{CalendarDate, DatePicker, DatePickerLabels},
+    menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
     overlays::{
         AlertDialog, AlertDialogFooterLayout, Notification, Sheet, SheetEdge, SheetTitle, Tooltip,
         TooltipPlacement,
     },
     visuals::Icon,
-    Button, CancelButton, Checkbox, CheckboxSize, TextInput,
+    Button, CancelButton, TextInput,
 };
-use crate::shared::ui_base::CheckState;
 use crate::stories::explorer::document::{input_error, with_state};
 
 const FOODS: [&str; 49] = [
@@ -280,9 +280,11 @@ impl Examples {
         foundation_ui_runtime::html! {
             <Stack class="kit-sheet-page" spacing="24">
                 {toolbar}
-                {placement}
-                {scrollable}
-                {focus_back}
+                <Stack class="kit-sheet-sections" spacing="48">
+                    {placement}
+                    {scrollable}
+                    {focus_back}
+                </Stack>
                 {selection}
                 {notices}
                 {sheet_modal}
@@ -296,30 +298,31 @@ impl Examples {
             "sheet-options",
             "options",
             "Options",
-            "kit-alert-trigger",
+            "sheet-options-trigger",
         );
         let menu = self.options.open.then(|| {
-            let action = action_ref::<SERVER>();
-            let overlay = make_option_checkbox::<SERVER>(
-                "sheet-option-overlay",
-                "Overlay",
-                "option-overlay",
-                self.options.overlay,
-                &action,
-            );
-            let closable = make_option_checkbox::<SERVER>(
-                "sheet-option-overlay-closable",
-                "Close on overlay click",
-                "option-overlay-closable",
-                self.options.overlay_closable,
-                &action,
-            );
-            foundation_ui_runtime::html! {
-                <Stack id="sheet-options-menu" class="menu-entries kit-sheet-options-menu popup-anchor-sheet-options popup-top-right">
-                    {overlay}
-                    {closable}
-                </Stack>
-            }
+            let entries = vec![
+                make_option_command::<SERVER>(
+                    "sheet-option-overlay",
+                    "Overlay",
+                    "option-overlay",
+                    self.options.overlay,
+                ),
+                make_option_command::<SERVER>(
+                    "sheet-option-overlay-closable",
+                    "Close on overlay click",
+                    "option-overlay-closable",
+                    self.options.overlay_closable,
+                ),
+            ];
+            Menu::popup("sheet-options-menu", entries)
+                .with_popup_anchor("sheet-options")
+                .with_popup_placement(MenuPopupPlacement::Dropdown)
+                .with_rich_items(true)
+                .with_check_side(MenuCheckSide::Left)
+                .with_icons(MenuIcons::from_root("/explorer-media"))
+                .with_popup_classes("kit-menu-popup kit-sheet-options-menu")
+                .render_popup()
         });
         foundation_ui_runtime::html! {
             <Stack class="example-toolbar" axis="horizontal">
@@ -382,8 +385,11 @@ impl Examples {
             SheetMode::Scrollable => {
                 let mut sheet = Sheet::new("sheet-panel", "Scrollable Sheet", SheetEdge::Right)
                     .with_overlay(true)
-                    .with_overlay_closable(true)
-                    .with_utility_classes("kit-sheet-modal kit-sheet-scrollable-panel")
+                    .with_dismiss_on_outside_click(true)
+                    .with_escape_dismiss(true)
+                    .with_auto_focus(true)
+                    .with_width("350")
+                    .with_utility_classes("kit-sheet-modal kit-sheet-scrollable-panel kit-sheet-edge-right")
                     .with_body_utility_classes("kit-sheet-scroll-body");
                 sheet.open();
                 let header = sheet_header::<SERVER>("Scrollable Sheet");
@@ -401,19 +407,35 @@ impl Examples {
                 sheet.render_layout(Some(header), body, None)
             }
             SheetMode::Placement(edge) => {
-                let size_class = match edge {
-                    SheetEdge::Left | SheetEdge::Right | SheetEdge::Start | SheetEdge::End => {
-                        "kit-sheet-modal kit-sheet-vertical-panel"
-                    }
-                    SheetEdge::Top | SheetEdge::Bottom => {
-                        "kit-sheet-modal kit-sheet-horizontal-panel"
-                    }
+                let (size_class, edge_class) = match edge {
+                    SheetEdge::Left | SheetEdge::Start => (
+                        "kit-sheet-modal kit-sheet-vertical-panel",
+                        "kit-sheet-edge-left",
+                    ),
+                    SheetEdge::Right | SheetEdge::End => (
+                        "kit-sheet-modal kit-sheet-vertical-panel",
+                        "kit-sheet-edge-right",
+                    ),
+                    SheetEdge::Top => (
+                        "kit-sheet-modal kit-sheet-horizontal-panel",
+                        "kit-sheet-edge-top",
+                    ),
+                    SheetEdge::Bottom => (
+                        "kit-sheet-modal kit-sheet-horizontal-panel",
+                        "kit-sheet-edge-bottom",
+                    ),
                 };
                 let mut sheet = Sheet::new("sheet-panel", "Sheet Title", edge)
                     .with_overlay(self.options.overlay)
-                    .with_overlay_closable(self.options.overlay_closable)
-                    .with_utility_classes(size_class)
+                    .with_dismiss_on_outside_click(self.options.overlay_closable)
+                    .with_escape_dismiss(true)
+                    .with_auto_focus(true)
+                    .with_utility_classes(format!("{size_class} {edge_class}"))
                     .with_body_utility_classes("kit-sheet-form-body");
+                sheet = match edge {
+                    SheetEdge::Top | SheetEdge::Bottom => sheet.with_height("540"),
+                    _ => sheet.with_width("400"),
+                };
                 sheet.open();
                 let header = sheet_header::<SERVER>("Sheet Title");
                 let body = self.render_sheet_form::<SERVER>(ctx);
@@ -725,15 +747,15 @@ fn section(id: &str, title: &str, description: Option<&str>, body: Html) -> Html
         let description_id = format!("{id}-description");
         let text = text.to_owned();
         foundation_ui_runtime::html! {
-            <Text id={description_id} class="kit-alert-caption">{text}</Text>
+            <Text id={description_id} class="att-caption">{text}</Text>
         }
     });
     let title = title.to_owned();
     foundation_ui_runtime::html! {
-        <Stack class="kit-section">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
+        <Stack class="example-block" spacing="0">
+            <Text id={heading} class="att-heading">{title}</Text>
             {caption}
-            <Stack id={frame} class="kit-alert-frame" align="center">
+            <Stack id={frame} class="att-frame" align="center">
                 {body}
             </Stack>
         </Stack>
@@ -774,32 +796,18 @@ fn button<const SERVER: bool>(
     .render(true)
 }
 
-fn make_option_checkbox<const SERVER: bool>(
+fn make_option_command<const SERVER: bool>(
     id: &'static str,
     label: &'static str,
-    _value: &'static str,
+    value: &'static str,
     checked: bool,
-    action: &str,
-) -> Html {
-    let checkbox = Checkbox::new(id, label, action.to_owned())
-        .with_size(CheckboxSize::Small)
-        .with_visible_label();
-    let checkbox = if SERVER {
-        checkbox.with_action_state()
-    } else {
-        checkbox
-    };
-    with_class(
-        checkbox.render(
-            if checked {
-                CheckState::Checked
-            } else {
-                CheckState::Unchecked
-            },
-            true,
-        ),
-        "kit-sheet-option-choice",
-    )
+) -> MenuEntry {
+    let mut cmd = MenuCommand::checkbox(id, label, action_ref::<SERVER>(), value, checked)
+        .with_utility_classes("kit-menu-row notif-menu-row");
+    if SERVER {
+        cmd = cmd.with_action_state();
+    }
+    MenuEntry::Command(cmd)
 }
 
 fn action_ref<const SERVER: bool>() -> String {

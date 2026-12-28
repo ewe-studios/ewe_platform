@@ -6047,10 +6047,12 @@ version = "0.0.10"
 dependencies = [
  "base64 0.22.1",
  "derive_more",
+ "ewe_specs",
  "foundation_compact",
  "foundation_context",
  "foundation_core",
  "foundation_http",
+ "foundation_inspect",
  "foundation_macros",
  "foundation_netio",
  "foundation_ui_http",
@@ -6060,6 +6062,7 @@ dependencies = [
  "foundation_wasm_ui",
  "serde",
  "serde_json",
+ "tempfile",
  "tracing",
  "zeroize",
 ]
@@ -7509,7 +7512,6 @@ name = "foundation_inspect"
 version = "0.1.0"
 dependencies = [
  "ewe_specs",
- "foundation_browser",
  "foundation_wasm",
  "serde",
  "serde_json",
@@ -8236,7 +8238,19 @@ dependencies = [
 name = "foundation_theme"
 version = "0.0.6"
 dependencies = [
+ "criterion 0.5.1",
+ "phf 0.14.0",
  "serde_json",
+]
+
+[[package]]
+name = "foundation_theme_build"
+version = "0.0.1"
+dependencies = [
+ "foundation_theme",
+ "phf_codegen 0.14.0",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -8275,6 +8289,7 @@ dependencies = [
  "atspi",
  "blocking",
  "chrono",
+ "criterion 0.5.1",
  "ewe_mobile_ios",
  "foundation_browser",
  "foundation_compact",
@@ -8287,6 +8302,8 @@ dependencies = [
  "foundation_macros",
  "foundation_nostd",
  "foundation_signals",
+ "foundation_theme",
+ "foundation_theme_build",
  "foundation_ui_runtime",
  "foundation_ui_traits",
  "foundation_ui_wire",
@@ -8299,10 +8316,14 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "skrifa 0.44.0",
  "tempfile",
  "toml 0.9.6",
  "tracing",
  "tracing-test",
+ "unicode-properties",
+ "unicode-segmentation",
+ "wuff",
 ]
 
 [[package]]
@@ -8385,6 +8406,7 @@ dependencies = [
  "base64 0.22.1",
  "blocking",
  "clap",
+ "criterion 0.5.1",
  "derive_more",
  "ewe_specs",
  "foundation_browser",
@@ -8411,6 +8433,7 @@ dependencies = [
  "foundation_wasm",
  "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
+ "futures-channel",
  "futures-lite",
  "futures-util",
  "gpui",
@@ -15656,6 +15679,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709"
 dependencies = [
  "bytemuck",
+ "core_maths",
  "font-types 0.12.7",
  "once_cell",
 ]
@@ -17189,6 +17213,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
 dependencies = [
  "bytemuck",
+ "core_maths",
  "read-fonts 0.41.0",
 ]
 
@@ -22904,6 +22929,17 @@ dependencies = [
  "windows-core",
  "windows-version",
  "x11-dl",
+]
+
+[[package]]
+name = "wuff"
+version = "0.2.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6a992b57b3d1ee972b2e3fd9225e44793104d49818836dd812d5459187712dd"
+dependencies = [
+ "brotli-decompressor 6.4.2",
+ "bytes",
+ "flate2",
 ]
 
 [[package]]

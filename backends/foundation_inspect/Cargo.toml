@@ -13,7 +13,6 @@ autotests = false
 crate-type = ["rlib", "cdylib"]
 
 [features]
-browser-tests = []
 embedded-js = []
 wasm = ["dep:foundation_wasm"]
 
@@ -28,22 +27,11 @@ foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", optional = 
 ewe_specs.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
-foundation_browser = { workspace = true }
 tempfile = { workspace = true }
 
 [[test]]
 name = "acceptance"
 path = "tests/acceptance/mod.rs"
-
-[[test]]
-name = "benchmark"
-path = "tests/benchmark.rs"
-required-features = ["browser-tests"]
-
-[[test]]
-name = "live_browser"
-path = "tests/live_browser/mod.rs"
-required-features = ["browser-tests"]
 
 [[test]]
 name = "window_contract"
@@ -84,6 +72,10 @@ path = "tests/image_engine/mod.rs"
 [[test]]
 name = "catalog_rules_spec"
 path = "tests/catalog_rules_spec/mod.rs"
+
+[[test]]
+name = "perf_rules"
+path = "tests/perf_rules.rs"
 
 [lints]
 workspace = true

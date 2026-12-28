@@ -2,19 +2,22 @@
 
 use core::num::NonZeroU32;
 
+use crate::stories::explorer::document::Appearance;
 use crate::{
     components::{
+        Button, Checkbox, NumberInput, SettingsGroup, SettingsItem, SettingsPage, SettingsSidebar,
+        Switch, SwitchColor, SwitchSize, TextInput,
+        collections::Empty,
+        navigation::{Separator, SeparatorAxis},
         pickers::{Select, SelectActions, SelectDismissButton, SelectOption, SelectState},
         visuals::Icon,
-        Button, Checkbox, NumberInput, Switch, SwitchColor, SwitchSize, TextInput,
     },
     shared::ui_base::{CheckState, SwitchState},
 };
-use crate::stories::explorer::document::Appearance;
 
 use super::{
-    change_action, input_error, replace_sample_target, ActionResult, Context, Document, Html,
-    Interaction, Site,
+    ActionResult, Context, Document, Html, Interaction, Site, change_action, input_error,
+    replace_sample_target,
 };
 
 const DEFAULT_FONT_SIZE: u64 = 14;
@@ -142,7 +145,10 @@ impl ItemId {
             Self::Foo => &["foo", "bar", "find me by searching for my sibling"],
             // Custom repository row has no searchable keyword in the Kit filter.
             Self::OtherRepository => &[],
-            Self::Density => &["density", "a custom element field with reset support via `on_reset`."],
+            Self::Density => &[
+                "density",
+                "a custom element field with reset support via `on_reset`.",
+            ],
             Self::CliPath => &[
                 "cli path",
                 "path to the cli executable.",
@@ -152,10 +158,9 @@ impl ItemId {
                 "enable notifications",
                 "receive notifications about updates and news.",
             ],
-            Self::UpdatesAutoUpdate => &[
-                "auto update",
-                "automatically download and install updates.",
-            ],
+            Self::UpdatesAutoUpdate => {
+                &["auto update", "automatically download and install updates."]
+            }
             Self::AboutRepository => &[
                 "github repository",
                 "open the github repository in your default browser.",
@@ -415,6 +420,23 @@ impl Gallery {
         format!("{surface} {pad}")
     }
 
+    fn group(
+        &self,
+        id: &'static str,
+        title: &'static str,
+        rows: Vec<Html>,
+        footer: Option<Html>,
+    ) -> Html {
+        let mut group = SettingsGroup::new(id, title)
+            .with_utility_classes("settings-group-section")
+            .with_title_classes("settings-row-heading")
+            .with_box_classes(format!("{} settings-group-box-gap", self.group_classes()));
+        if let Some(footer) = footer {
+            group = group.with_footer(footer);
+        }
+        group.render(rows)
+    }
+
     fn toolbar<const SERVER: bool>(&self, displayed: PageKind) -> Html {
         let focus_class = |id: &str| {
             if self.focus_target == Some(id) {
@@ -460,7 +482,7 @@ impl Gallery {
     }
 
     fn nav_rail<const SERVER: bool>(&self, displayed: PageKind, needle: &str) -> Html {
-        let mut search = TextInput::new("settings-search", "Search settings")
+        let mut search = TextInput::search("settings-search", "Search settings")
             .with_search_icon()
             .with_placeholder("Search...")
             .with_change(change_action::<SERVER>())
@@ -474,7 +496,7 @@ impl Gallery {
         let show_updates = Self::page_has_matches(PageKind::SoftwareUpdate, needle);
         let show_about = Self::page_has_matches(PageKind::About, needle);
         if show_updates || show_about {
-            nav_items.push(text_el(
+            nav_items.push(SettingsSidebar::group_heading(
                 "settings-nav-group-application",
                 "Application",
                 "settings-nav-group",
@@ -487,28 +509,45 @@ impl Gallery {
             nav_items.extend(self.nav_about_items::<SERVER>(displayed, needle));
         }
 
-        foundation_ui_runtime::html! {
-            <Stack id="settings-nav" class="settings-nav-inner" spacing="8">
-                {search}
-                <Stack id="settings-nav-list" class="settings-nav-list-stack" spacing="2">{nav_items}</Stack>
-            </Stack>
-        }
+        SettingsSidebar::new("settings-nav")
+            .with_utility_classes("settings-nav-inner")
+            .with_list_classes("settings-nav-list-stack")
+            .with_header(search)
+            .render(nav_items)
     }
 
     fn rail_classes(selected: bool, depth_1: bool) -> &'static str {
         match (selected, depth_1) {
-            (true, true) => "settings-rail-item settings-rail-item-selected selected-face settings-rail-depth-1",
+            (true, true) => {
+                "settings-rail-item settings-rail-item-selected selected-face settings-rail-depth-1"
+            }
             (true, false) => "settings-rail-item settings-rail-item-selected selected-face",
             (false, true) => "settings-rail-item settings-rail-depth-1",
             (false, false) => "settings-rail-item",
         }
     }
 
-    fn nav_general_items<const SERVER: bool>(&self, displayed: PageKind, needle: &str) -> Vec<Html> {
+    fn rail_sub_item<const SERVER: bool>(id: &str, label: &str, selected: bool) -> Html {
+        let label_text = label.to_owned();
+        let face = foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" class="kit-combo-face">
+                <Text>{label_text}</Text>
+            </Stack>
+        };
+        cmd_button::<SERVER>(id, label, Self::rail_classes(selected, true))
+            .with_selected(selected)
+            .render_with_content(face, true)
+    }
+
+    fn nav_general_items<const SERVER: bool>(
+        &self,
+        displayed: PageKind,
+        needle: &str,
+    ) -> Vec<Html> {
         if !Self::page_has_matches(PageKind::General, needle) {
             return Vec::new();
         }
-        let mut items = vec![text_el(
+        let mut items = vec![SettingsSidebar::group_heading(
             "settings-nav-group-preferences",
             "Preferences",
             "settings-nav-group",
@@ -519,6 +558,26 @@ impl Gallery {
             "chevron-right"
         };
         let general_selected = displayed == PageKind::General && self.active_group.is_none();
+        let general_icon = icon_el(
+            "settings-nav-general-icon",
+            "settings-2",
+            14,
+            "icon-tint kit-combo-icon",
+        );
+        let general_chevron = icon_el(
+            "settings-nav-general-chevron",
+            chevron,
+            14,
+            "icon-tint kit-combo-icon",
+        );
+        let general_face = foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="6" class="kit-combo-face">
+                {general_icon}
+                <Text id="settings-nav-general-label">{"General"}</Text>
+                <Stack class="kit-combo-fill"/>
+                {general_chevron}
+            </Stack>
+        };
         items.push(
             cmd_button::<SERVER>(
                 "settings-nav-general",
@@ -526,24 +585,7 @@ impl Gallery {
                 Self::rail_classes(general_selected, false),
             )
             .with_selected(general_selected)
-            .render_with_icons(
-                Some(icon_el(
-                    "settings-nav-general-icon",
-                    "settings-2",
-                    14,
-                    "icon-tint kit-combo-icon",
-                )),
-                None,
-                Some(icon_el(
-                    "settings-nav-general-chevron",
-                    chevron,
-                    14,
-                    "icon-tint kit-combo-icon",
-                )),
-                "6",
-                "co-line",
-                true,
-            ),
+            .render_with_content(general_face, true),
         );
         if self.has(FLAG_GENERAL_EXPANDED) || !needle.is_empty() {
             let children: [(&str, &str, &[ItemId]); 3] = [
@@ -575,20 +617,25 @@ impl Gallery {
                     ],
                 ),
             ];
+            let mut sub_items = Vec::new();
             for (id, label, group_items) in children {
                 if group_items.iter().any(|item| item.matches(needle)) {
-                    let selected =
-                        displayed == PageKind::General && self.active_group == Some(id);
-                    items.push(
-                        cmd_button::<SERVER>(
-                            &format!("settings-nav-general-{id}"),
-                            label,
-                            Self::rail_classes(selected, true),
-                        )
-                        .with_selected(selected)
-                        .render(true),
-                    );
+                    let selected = displayed == PageKind::General && self.active_group == Some(id);
+                    sub_items.push(Self::rail_sub_item::<SERVER>(
+                        &format!("settings-nav-general-{id}"),
+                        label,
+                        selected,
+                    ));
                 }
+            }
+            if !sub_items.is_empty() {
+                items.push(foundation_ui_runtime::html! {
+                    <Stack class="settings-rail-submenu-wrap">
+                        <Stack class="settings-rail-submenu">
+                            {sub_items}
+                        </Stack>
+                    </Stack>
+                });
             }
         }
         items
@@ -624,65 +671,58 @@ impl Gallery {
             "chevron-right"
         };
         let about_selected = displayed == PageKind::About && self.active_group.is_none();
+        let about_icon = icon_el(
+            "settings-nav-about-icon",
+            "info",
+            14,
+            "icon-tint kit-combo-icon",
+        );
+        let about_chevron = icon_el(
+            "settings-nav-about-chevron",
+            chevron,
+            14,
+            "icon-tint kit-combo-icon",
+        );
+        let about_face = foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="6" class="kit-combo-face">
+                {about_icon}
+                <Text id="settings-nav-about-label">{"About"}</Text>
+                <Stack class="kit-combo-fill"/>
+                {about_chevron}
+            </Stack>
+        };
         let mut items = vec![
             cmd_button::<SERVER>(
                 "settings-nav-about",
                 "About",
                 Self::rail_classes(about_selected, false),
             )
-                .with_selected(about_selected)
-                .render_with_icons(
-                    Some(icon_el(
-                        "settings-nav-about-icon",
-                        "info",
-                        14,
-                        "icon-tint kit-combo-icon",
-                    )),
-                    None,
-                    Some(icon_el(
-                        "settings-nav-about-chevron",
-                        chevron,
-                        14,
-                        "icon-tint kit-combo-icon",
-                    )),
-                    "6",
-                    "co-line",
-                    true,
-                ),
+            .with_selected(about_selected)
+            .render_with_content(about_face, true),
         ];
         if self.has(FLAG_ABOUT_EXPANDED) || !needle.is_empty() {
-            let links_selected =
-                displayed == PageKind::About && self.active_group == Some("links");
-            items.push(
-                cmd_button::<SERVER>(
-                    "settings-nav-about-links",
-                    "Links",
-                    Self::rail_classes(links_selected, true),
-                )
-                .with_selected(links_selected)
-                .render(true),
-            );
+            let links_selected = displayed == PageKind::About && self.active_group == Some("links");
+            let links_item =
+                Self::rail_sub_item::<SERVER>("settings-nav-about-links", "Links", links_selected);
+            items.push(foundation_ui_runtime::html! {
+                <Stack class="settings-rail-submenu-wrap">
+                    <Stack class="settings-rail-submenu">
+                        {links_item}
+                    </Stack>
+                </Stack>
+            });
         }
         items
     }
 
     fn row(
-        row_id: &str,
-        title: &str,
-        description: &str,
+        row_id: &'static str,
+        title: &'static str,
+        description: &'static str,
         control: Html,
         highlighted: bool,
         dimmed: bool,
     ) -> Html {
-        let label = text_el(&format!("{row_id}-label"), title, "settings-row-label");
-        let desc = text_el(
-            &format!("{row_id}-description"),
-            description,
-            "settings-row-description",
-        );
-        let copy = foundation_ui_runtime::html! {
-            <Stack class="settings-row-copy" spacing="2">{label}{desc}</Stack>
-        };
         let mut classes = String::from("settings-row-stack");
         if highlighted {
             classes.push_str(" kit-combo-highlight");
@@ -690,12 +730,13 @@ impl Gallery {
         if dimmed {
             classes.push_str(" kit-carousel-dim");
         }
-        foundation_ui_runtime::html! {
-            <Stack id={row_id.to_owned()} axis="horizontal" align="center" spacing="12" class={classes}>
-                {copy}
-                {control}
-            </Stack>
-        }
+        SettingsItem::new(row_id, title)
+            .with_description(description)
+            .with_utility_classes(classes)
+            .with_copy_classes("settings-row-copy")
+            .with_title_classes("settings-row-label")
+            .with_description_classes("settings-row-description")
+            .render(control)
     }
 
     fn switch<const SERVER: bool>(id: &str, label: &str, checked: bool, enabled: bool) -> Html {
@@ -756,11 +797,20 @@ impl Gallery {
         needle: &str,
     ) -> Vec<Html> {
         let mut groups = Vec::new();
-        if let Some(group) = self.render_appearance_group::<SERVER>(document, needle) {
-            groups.push(group);
+        let active = if needle.is_empty() {
+            self.active_group
+        } else {
+            None
+        };
+        if matches!(active, None | Some("appearance")) {
+            if let Some(group) = self.render_appearance_group::<SERVER>(document, needle) {
+                groups.push(group);
+            }
         }
-        if let Some(group) = self.render_font_group::<SERVER>(needle) {
-            groups.push(group);
+        if matches!(active, None | Some("appearance" | "font")) {
+            if let Some(group) = self.render_font_group::<SERVER>(needle) {
+                groups.push(group);
+            }
         }
         if let Some(group) = self.render_other_group::<SERVER>(needle) {
             groups.push(group);
@@ -775,15 +825,16 @@ impl Gallery {
     ) -> Option<Html> {
         let action = change_action::<SERVER>();
         let dark_mode = matches!(document.appearance, Appearance::Inverted);
+        let locked = self.has(FLAG_LOCKED);
         let mut rows = Vec::new();
         if ItemId::DarkMode.matches(needle) {
             rows.push(Self::row(
                 "settings-row-dark-mode",
                 "Dark Mode",
                 "Switch between light and dark themes.",
-                Self::switch::<SERVER>("settings-dark-mode", "Dark Mode", dark_mode, true),
+                Self::switch::<SERVER>("settings-dark-mode", "Dark Mode", dark_mode, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::AutoSwitchTheme.matches(needle) {
@@ -801,9 +852,9 @@ impl Gallery {
                 "settings-row-auto-switch-theme",
                 "Auto Switch Theme",
                 "Automatically switch theme based on system settings.",
-                checkbox.render(state, true),
+                checkbox.render(state, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::Resettable.matches(needle) {
@@ -815,10 +866,10 @@ impl Gallery {
                     "settings-resettable",
                     "resettable",
                     self.has(FLAG_RESETTABLE),
-                    true,
+                    !locked,
                 ),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::GroupVariant.matches(needle) {
@@ -827,9 +878,9 @@ impl Gallery {
                 "settings-row-group-variant",
                 "Group Variant",
                 "Select the variant for setting groups.",
-                select.render(&self.group_variant, true),
+                select.render(&self.group_variant, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::GroupSize.matches(needle) {
@@ -838,28 +889,15 @@ impl Gallery {
                 "settings-row-group-size",
                 "Group Size",
                 "Select the size for the setting group.",
-                select.render(&self.group_size, true),
+                select.render(&self.group_size, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if rows.is_empty() {
             return None;
         }
-        let heading = text_el(
-            "settings-group-appearance-title",
-            "Appearance",
-            "settings-row-heading",
-        );
-        let box_classes = format!("{} settings-group-box-gap", self.group_classes());
-        Some(foundation_ui_runtime::html! {
-            <Stack id="settings-group-appearance" class="settings-group-section" spacing="8">
-                {heading}
-                <Stack id="settings-group-appearance-box" class={box_classes} spacing="12">
-                    {rows}
-                </Stack>
-            </Stack>
-        })
+        Some(self.group("settings-group-appearance", "Appearance", rows, None))
     }
 
     fn render_font_group<const SERVER: bool>(&self, needle: &str) -> Option<Html> {
@@ -873,7 +911,7 @@ impl Gallery {
                 "Select the font family for the story.",
                 select.render(&self.font_family, !locked),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::FontSize.matches(needle) {
@@ -890,7 +928,7 @@ impl Gallery {
                     !locked,
                 ),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::LineHeight.matches(needle) {
@@ -907,28 +945,18 @@ impl Gallery {
                     !locked,
                 ),
                 self.revealed == Some(RevealRow::LineHeight),
-                false,
+                locked,
             ));
         }
         if rows.is_empty() {
             return None;
         }
-        let heading = text_el("settings-group-font-title", "Font", "settings-row-heading");
         let footer = text_el(
             "settings-font-footer",
             "Font preferences apply to this story only.",
             "settings-row-description",
         );
-        let box_classes = format!("{} settings-group-box-gap", self.group_classes());
-        Some(foundation_ui_runtime::html! {
-            <Stack id="settings-group-font" class="settings-group-section" spacing="8">
-                {heading}
-                <Stack id="settings-group-font-box" class={box_classes} spacing="12">
-                    {rows}
-                </Stack>
-                {footer}
-            </Stack>
-        })
+        Some(self.group("settings-group-font", "Font", rows, Some(footer)))
     }
 
     fn render_other_group<const SERVER: bool>(&self, needle: &str) -> Option<Html> {
@@ -972,16 +1000,7 @@ impl Gallery {
         if rows.is_empty() {
             return None;
         }
-        let heading = text_el("settings-group-other-title", "Other", "settings-row-heading");
-        let box_classes = format!("{} settings-group-box-gap", self.group_classes());
-        Some(foundation_ui_runtime::html! {
-            <Stack id="settings-group-other" class="settings-group-section" spacing="8">
-                {heading}
-                <Stack id="settings-group-other-box" class={box_classes} spacing="12">
-                    {rows}
-                </Stack>
-            </Stack>
-        })
+        Some(self.group("settings-group-other", "Other", rows, None))
     }
 
     fn render_other_repository<const SERVER: bool>(action: &str, locked: bool) -> Html {
@@ -1008,14 +1027,19 @@ impl Gallery {
             "button-demo-face",
             !locked,
         );
-        Self::row(
-            "settings-row-other-repository",
-            "",
-            "View source, report issues, and follow project updates.",
-            repo_btn,
-            false,
-            locked,
-        )
+        let row_classes = if locked {
+            "settings-row-stack kit-carousel-dim"
+        } else {
+            "settings-row-stack"
+        };
+        foundation_ui_runtime::html! {
+            <Stack id="settings-row-other-repository" axis="horizontal" align="center" spacing="12" class={row_classes}>
+                <Text id="settings-row-other-repository-label" class="settings-row-label settings-row-copy">
+                    {"View source, report issues, and follow project updates."}
+                </Text>
+                {repo_btn}
+            </Stack>
+        }
     }
 
     fn render_density_row<const SERVER: bool>(&self, locked: bool) -> Html {
@@ -1036,31 +1060,22 @@ impl Gallery {
         )
         .with_selected(self.density == Density::Comfortable)
         .render(!locked);
-        let compact = cmd_button::<SERVER>(
-            "settings-density-compact",
-            "Compact",
-            compact_cls,
-        )
-        .with_selected(self.density == Density::Compact)
-        .render(!locked);
-        let reset_btn = (self.has(FLAG_RESETTABLE) && self.density != Density::Comfortable).then(
-            || {
-                cmd_button::<SERVER>(
-                    "settings-density-reset",
-                    "Reset Density",
-                    "kit-menu-button",
-                )
-                .render_with_content(
-                    icon_el(
-                        "settings-density-reset-icon",
-                        "undo-2",
-                        14,
-                        "icon-tint kit-combo-icon",
-                    ),
-                    !locked,
-                )
-            },
-        );
+        let compact = cmd_button::<SERVER>("settings-density-compact", "Compact", compact_cls)
+            .with_selected(self.density == Density::Compact)
+            .render(!locked);
+        let reset_btn =
+            (self.has(FLAG_RESETTABLE) && self.density != Density::Comfortable).then(|| {
+                cmd_button::<SERVER>("settings-density-reset", "Reset Density", "kit-menu-button")
+                    .render_with_content(
+                        icon_el(
+                            "settings-density-reset-icon",
+                            "undo-2",
+                            14,
+                            "icon-tint kit-combo-icon",
+                        ),
+                        !locked,
+                    )
+            });
         let controls = foundation_ui_runtime::html! {
             <Stack axis="horizontal" align="center" spacing="4">
                 {comfortable}{compact}{reset_btn}
@@ -1072,7 +1087,7 @@ impl Gallery {
             "A custom element field with reset support via `on_reset`.",
             controls,
             false,
-            false,
+            locked,
         )
     }
 
@@ -1083,21 +1098,27 @@ impl Gallery {
         if SERVER {
             input = input.with_action_state();
         }
-        let title = text_el("settings-cli-path-label", "CLI Path", "kit-combo-label");
-        let desc = text_el(
-            "settings-cli-path-description",
-            "Path to the CLI executable.\nThis item uses Vertical layout. The title,description, and field are all aligned vertically with width 100%.",
-            "kit-combo-description",
-        );
         let field = input.render_enabled(self.cli_path.clone(), !locked);
-        foundation_ui_runtime::html! {
-            <Stack id="settings-row-cli-path" class="co-wide" spacing="6">
-                {title}{desc}{field}
-            </Stack>
-        }
+        let row_classes = if locked {
+            "co-wide kit-carousel-dim"
+        } else {
+            "co-wide"
+        };
+        SettingsItem::new("settings-row-cli-path", "CLI Path")
+            .with_title_id("settings-cli-path-label")
+            .with_description(
+                "Path to the CLI executable.\nThis item uses Vertical layout. The title,description, and field are all aligned vertically with width 100%.",
+            )
+            .with_description_id("settings-cli-path-description")
+            .with_vertical_layout()
+            .with_utility_classes(row_classes)
+            .with_title_classes("kit-combo-label")
+            .with_description_classes("kit-combo-description")
+            .render(field)
     }
 
     fn render_updates_groups<const SERVER: bool>(&self, needle: &str) -> Vec<Html> {
+        let locked = self.has(FLAG_LOCKED);
         let mut rows = Vec::new();
         if ItemId::EnableNotifications.matches(needle) {
             rows.push(Self::row(
@@ -1108,10 +1129,10 @@ impl Gallery {
                     "settings-enable-notifications",
                     "Enable Notifications",
                     self.has(FLAG_ENABLE_NOTIFICATIONS),
-                    true,
+                    !locked,
                 ),
                 false,
-                false,
+                locked,
             ));
         }
         if ItemId::UpdatesAutoUpdate.matches(needle) {
@@ -1123,36 +1144,22 @@ impl Gallery {
                     "settings-updates-auto-update",
                     "Auto Update",
                     self.has(FLAG_UPDATES_AUTO_UPDATE),
-                    true,
+                    !locked,
                 ),
                 self.revealed == Some(RevealRow::AutoUpdate),
-                false,
+                locked,
             ));
         }
         if rows.is_empty() {
             return Vec::new();
         }
-        let heading = text_el(
-            "settings-group-updates-title",
-            "Updates",
-            "settings-row-heading",
-        );
-        let box_classes = format!("{} settings-group-box-gap", self.group_classes());
-        let group = foundation_ui_runtime::html! {
-            <Stack id="settings-group-updates" class="settings-group-section" spacing="8">
-                {heading}
-                <Stack id="settings-group-updates-box" class={box_classes} spacing="12">
-                    {rows}
-                </Stack>
-            </Stack>
-        };
-        vec![group]
+        vec![self.group("settings-group-updates", "Updates", rows, None)]
     }
 
     fn render_about_groups<const SERVER: bool>(&self, needle: &str) -> Vec<Html> {
         let action = change_action::<SERVER>();
         let mut groups = Vec::new();
-        if needle.is_empty() {
+        if needle.is_empty() && self.active_group != Some("links") {
             let logo = icon_el(
                 "settings-about-logo",
                 "gallery-vertical-end",
@@ -1217,16 +1224,7 @@ impl Gallery {
             }
         }
         if !link_rows.is_empty() {
-            let heading = text_el("settings-group-links-title", "Links", "settings-row-heading");
-            let box_classes = format!("{} settings-group-box-gap", self.group_classes());
-            groups.push(foundation_ui_runtime::html! {
-                <Stack id="settings-group-links" class="settings-group-section" spacing="8">
-                    {heading}
-                    <Stack id="settings-group-links-box" class={box_classes} spacing="12">
-                        {link_rows}
-                    </Stack>
-                </Stack>
-            });
+            groups.push(self.group("settings-group-links", "Links", link_rows, None));
         }
         groups
     }
@@ -1266,7 +1264,11 @@ impl Gallery {
         });
         let reset_btn = (self.has(FLAG_RESETTABLE) && self.is_page_dirty(displayed, document))
             .then(|| {
-            cmd_button::<SERVER>("settings-reset-all", "Reset All", "kit-confirm-button kit-menu-button")
+                cmd_button::<SERVER>(
+                    "settings-reset-all",
+                    "Reset All",
+                    "kit-confirm-button kit-menu-button",
+                )
                 .render_with_icons(
                     Some(icon_el(
                         "settings-reset-all-icon",
@@ -1280,13 +1282,16 @@ impl Gallery {
                     "button-demo-face",
                     true,
                 )
-        });
+            });
 
-        let groups = match displayed {
+        let mut groups = match displayed {
             PageKind::General => self.render_general_groups::<SERVER>(document, &needle),
             PageKind::SoftwareUpdate => self.render_updates_groups::<SERVER>(&needle),
             PageKind::About => self.render_about_groups::<SERVER>(&needle),
         };
+        if groups.is_empty() {
+            groups.push(Empty::new("settings-no-results", "No results found").render());
+        }
 
         let scroll_classes = if self.revealed.is_some() || self.active_group.is_some() {
             "explorer-results follow-selected-row reveal-tab-focus"
@@ -1302,25 +1307,34 @@ impl Gallery {
             }
         });
 
-        foundation_ui_runtime::html! {
-            <Stack id="settings-gallery" class="settings-gallery-root kit-combo-section" spacing="0">
-                {toolbar}
-                <Stack id="settings-body" axis="horizontal" class="settings-body-row" spacing="0">
-                    <Stack class="settings-nav-rail" spacing="0">{nav}</Stack>
-                    <Stack class="settings-divider" spacing="0"/>
-                    <Stack id="settings-page" class="settings-page-pane" spacing="14">
-                        <Stack id="settings-page-header" axis="horizontal" align="center" spacing="8" class="co-line">
-                            {page_title}{help_btn}{legacy_slot}<Stack class="co-grow"/>{reset_btn}
-                        </Stack>
-                        <Scroll id="settings-content-scroll" class={scroll_classes}>
-                            <Stack id="settings-content-list" class="settings-content-stack" spacing="20">
-                                {groups}
-                            </Stack>
-                        </Scroll>
-                    </Stack>
-                </Stack>
+        let divider = Separator::new("settings-divider", SeparatorAxis::Vertical, false)
+            .with_utility_classes("settings-divider")
+            .render(None);
+
+        let page_header = foundation_ui_runtime::html! {
+            <Stack id="settings-page-header" axis="horizontal" align="center" spacing="8" class="settings-page-header co-line">
+                {page_title}{help_btn}{legacy_slot}<Stack class="co-grow"/>{reset_btn}
             </Stack>
-        }
+        };
+        let content_scroll = foundation_ui_runtime::html! {
+            <Scroll id="settings-content-scroll" class={scroll_classes}>
+                <Stack id="settings-content-list" class="settings-content-stack" spacing="20">
+                    {groups}
+                </Stack>
+            </Scroll>
+        };
+
+        SettingsPage::new("settings-gallery")
+            .with_body_id("settings-body")
+            .with_content_id("settings-page")
+            .with_utility_classes("settings-gallery-root kit-combo-section")
+            .with_body_classes("settings-body-row")
+            .with_sidebar_classes("settings-nav-rail")
+            .with_content_classes("settings-page-pane")
+            .with_toolbar(toolbar)
+            .with_sidebar(nav)
+            .with_divider(divider)
+            .render(vec![page_header, content_scroll])
     }
 }
 
@@ -1351,7 +1365,7 @@ fn select_match<const SERVER: bool, T>(
     for (base, rows, idx) in pairs {
         if name == "tap" && site.owns(document, &format!("{base}-trigger"), event) {
             let gallery = &mut document.panel_state.settings_samples.settings_gallery;
-            if idx == 2 && gallery.has(FLAG_LOCKED) {
+            if gallery.has(FLAG_LOCKED) {
                 return Some(Err(input_error("Unlock settings first")));
             }
             let was_open = match idx {
@@ -1370,10 +1384,11 @@ fn select_match<const SERVER: bool, T>(
             }
             return Some(site.replace::<SERVER>(ctx, document, "Settings"));
         }
-        if matches!(name, "tap" | "change") && site.owns(document, &format!("{base}-{input}"), event)
+        if matches!(name, "tap" | "change")
+            && site.owns(document, &format!("{base}-{input}"), event)
         {
             let gallery = &mut document.panel_state.settings_samples.settings_gallery;
-            if idx == 2 && gallery.has(FLAG_LOCKED) {
+            if gallery.has(FLAG_LOCKED) {
                 return Some(Err(input_error("Unlock settings first")));
             }
             let Some(&(key, _)) = rows.iter().find(|(key, _)| *key == input) else {
@@ -1401,7 +1416,12 @@ fn number_match<const SERVER: bool, T>(
     let name = event.event_name.as_str();
     for (id, min, max, is_font_size) in [
         ("settings-font-size", MIN_FONT_SIZE, MAX_FONT_SIZE, true),
-        ("settings-line-height", MIN_LINE_HEIGHT, MAX_LINE_HEIGHT, false),
+        (
+            "settings-line-height",
+            MIN_LINE_HEIGHT,
+            MAX_LINE_HEIGHT,
+            false,
+        ),
     ] {
         let dec = format!("{id}-decrease");
         let inc = format!("{id}-increase");
@@ -1454,7 +1474,8 @@ fn text_or_toggle_match<const SERVER: bool, T>(
         if refresh.is_err() {
             return Some(refresh);
         }
-        let nav = replace_sample_target::<SERVER>(ctx, document, "Settings", site, "settings-nav-list");
+        let nav =
+            replace_sample_target::<SERVER>(ctx, document, "Settings", site, "settings-nav-list");
         if nav.is_err() {
             return Some(nav);
         }
@@ -1497,6 +1518,15 @@ fn text_or_toggle_match<const SERVER: bool, T>(
         ("settings-updates-auto-update", FLAG_UPDATES_AUTO_UPDATE),
     ] {
         if name == "change" && site.owns(document, id, event) {
+            if flag != FLAG_LOCKED
+                && document
+                    .panel_state
+                    .settings_samples
+                    .settings_gallery
+                    .has(FLAG_LOCKED)
+            {
+                return Some(Err(input_error("Unlock settings first")));
+            }
             let Ok(checked) = input.parse::<bool>() else {
                 return Some(Err(input_error("Use a Boolean checked value")));
             };
@@ -1528,7 +1558,7 @@ fn button_match<const SERVER: bool, T>(
     site: Site,
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
-    if event.event_name != "tap" {
+    if !matches!(event.event_name.as_str(), "tap" | "click") {
         return None;
     }
     for link_id in [
@@ -1619,7 +1649,7 @@ fn apply_button<const SERVER: bool>(
         "reveal-line-height" => {
             gallery.page = PageKind::General;
             gallery.set(FLAG_GENERAL_EXPANDED, true);
-            gallery.active_group = None;
+            gallery.active_group = Some("font");
             gallery.query.clear();
             gallery.revealed = Some(RevealRow::LineHeight);
             gallery.focus_target = Some("settings-reveal-line-height");
@@ -1727,9 +1757,12 @@ fn refresh_theme_and_settings<const SERVER: bool>(
             <Stack id="component-catalog" class={class} lang={locale.tag()} dir={locale.direction()}/>
         };
         let render = crate::stories::explorer::document::render_context(ctx, document);
-        document
-            .mounted_view()?
-            .refresh(&render, ctx.receiver(), &shell, &["component-catalog"])?;
+        document.mounted_view()?.refresh(
+            &render,
+            ctx.receiver(),
+            &shell,
+            &["component-catalog"],
+        )?;
     }
     site.replace::<SERVER>(ctx, document, "Settings")
 }

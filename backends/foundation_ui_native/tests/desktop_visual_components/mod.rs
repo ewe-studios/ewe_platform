@@ -6,17 +6,17 @@ use std::sync::Arc;
 
 use foundation_core::valtron::valtron_test;
 use foundation_ui::components::{
-    visuals::{Badge, BadgeContent, Tag, TagShape, TagStyle, TagVariant},
     Button,
+    visuals::{Badge, BadgeContent, Tag, TagShape, TagStyle, TagVariant},
 };
 use foundation_ui_native::{
-    desktop::{DesktopNode, DesktopView},
     NativeCore, NativePlatform,
+    desktop::{DesktopNode, DesktopView},
 };
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction},
     html,
-    view::{index_content, template_types::Html, RenderPlatform, ViewIds},
+    view::{RenderPlatform, ViewIds, index_content, template_types::Html},
 };
 use foundation_ui_wire::{OwnedFrame, WireLimits};
 
@@ -27,6 +27,8 @@ mod button;
 mod carousel;
 #[cfg(feature = "desktop-headless-tests")]
 mod decorations;
+#[cfg(feature = "desktop-headless-tests")]
+mod editor_selection;
 mod language;
 mod live;
 mod menus;
@@ -179,3 +181,5 @@ async fn tag_keeps_the_status_text_in_filled_and_outline_appearances() {
 
 #[cfg(feature = "desktop-headless-tests")]
 mod carousel_motion;
+#[cfg(feature = "desktop-headless-tests")]
+mod motion_runtime;

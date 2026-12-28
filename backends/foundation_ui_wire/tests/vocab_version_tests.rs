@@ -1,6 +1,8 @@
 use foundation_ui_traits::{ATTR_NAMES, TAG_NAMES};
 use foundation_ui_wire::{
-    vocab::{vocab_version, VocabVersion, VOCABULARY_VERSION, VOCAB_VERSIONS},
+    vocab::{
+        vocab_version, VocabVersion, MOBILE_VOCABULARY_VERSION, VOCABULARY_VERSION, VOCAB_VERSIONS,
+    },
     writer::ClientCaps,
     BehaviourId, EventId, MobileBehaviourId, NativeCommandId, NodeKind, Platform, PropId,
     WebBehaviourId,
@@ -64,12 +66,16 @@ fn rows_never_decrease() {
 }
 
 #[test]
-fn native_mobile_caps_do_not_advertise_the_desktop_radio_kind() {
+fn native_mobile_caps_advertise_range_slider_and_slider_scale() {
     for platform in [Platform::Ios, Platform::Android] {
         let caps = ClientCaps::native_current(platform);
+        assert_eq!(caps.vocabulary_version, MOBILE_VOCABULARY_VERSION);
+        assert_eq!(caps.vocabulary_version, 17);
         let vocabulary = vocab_version(caps.vocabulary_version).unwrap();
-        assert_eq!(vocabulary.max_node_kind, NodeKind::CHECKBOX.0);
-        assert!(vocabulary.max_node_kind < NodeKind::RADIO.0);
+        assert_eq!(vocabulary.max_node_kind, NodeKind::RANGE_SLIDER.0);
+        assert_eq!(vocabulary.max_node_kind, 36);
+        assert_eq!(vocabulary.max_prop_id, PropId::SLIDER_SCALE.0);
+        assert_eq!(vocabulary.max_prop_id, 27);
     }
     let desktop = ClientCaps::native_current(Platform::Desktop);
     assert_eq!(desktop.vocabulary_version, VOCABULARY_VERSION);

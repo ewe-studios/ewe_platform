@@ -34,6 +34,15 @@ internal object Names {
             NodeKind.DRAWING_SURFACE to "DRAWING_SURFACE",
             NodeKind.CANCEL_BUTTON to "CANCEL_BUTTON",
             NodeKind.CHECKBOX to "CHECKBOX",
+            NodeKind.RADIO to "RADIO",
+            NodeKind.TOGGLE_BUTTON to "TOGGLE_BUTTON",
+            NodeKind.TEXTAREA to "TEXTAREA",
+            NodeKind.TOOLBAR to "TOOLBAR",
+            NodeKind.SLIDER to "SLIDER",
+            NodeKind.SELECT to "SELECT",
+            NodeKind.COMBOBOX to "COMBOBOX",
+            NodeKind.COMMAND to "COMMAND",
+            NodeKind.RANGE_SLIDER to "RANGE_SLIDER",
         )
     val propId =
         mapOf(
@@ -59,6 +68,12 @@ internal object Names {
             PropId.LANG to "LANG",
             PropId.DIR to "DIR",
             PropId.INDETERMINATE to "INDETERMINATE",
+            PropId.RANGE_MIN to "RANGE_MIN",
+            PropId.RANGE_MAX to "RANGE_MAX",
+            PropId.RANGE_STEP to "RANGE_STEP",
+            PropId.EXPANDED to "EXPANDED",
+            PropId.SLIDER_SCALE to "SLIDER_SCALE",
+            PropId.DRAWING to "DRAWING",
         )
     val eventId =
         mapOf(
@@ -68,6 +83,7 @@ internal object Names {
             EventId.SUBMIT to "SUBMIT",
             EventId.FOCUS to "FOCUS",
             EventId.BLUR to "BLUR",
+            EventId.SCROLL_VIEWPORT to "SCROLL_VIEWPORT",
         )
     val behaviourId =
         mapOf(

@@ -959,28 +959,20 @@ impl SectionedListState {
                 ],
                 false,
             );
-            let bar1 = Html::view_element(
-                "Stack",
-                vec![
-                    (
-                        "id".into(),
-                        format!("{prefix}-loading-row-{index}-bar-1").into(),
-                    ),
-                    ("class".into(), String::from(classes.loading_bar_long).into()),
-                ],
-                false,
-            );
-            let bar2 = Html::view_element(
-                "Stack",
-                vec![
-                    (
-                        "id".into(),
-                        format!("{prefix}-loading-row-{index}-bar-2").into(),
-                    ),
-                    ("class".into(), String::from(classes.loading_bar_short).into()),
-                ],
-                false,
-            );
+            let bar1 = crate::components::overlays::Skeleton::new(
+                format!("{prefix}-loading-row-{index}-bar-1"),
+                "",
+            )
+            .with_variant(crate::components::overlays::SkeletonVariant::Text)
+            .with_utility_classes(String::from(classes.loading_bar_long))
+            .render(None);
+            let bar2 = crate::components::overlays::Skeleton::new(
+                format!("{prefix}-loading-row-{index}-bar-2"),
+                "",
+            )
+            .with_variant(crate::components::overlays::SkeletonVariant::Text)
+            .with_utility_classes(String::from(classes.loading_bar_short))
+            .render(None);
             row.children.extend([bar1, bar2]);
             box_node.children.push(row);
         }

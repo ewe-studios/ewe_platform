@@ -10,7 +10,7 @@ use std::borrow::Cow;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use crate::{
-    components::TextInput,
+    components::{Button, NavigationTitle, SheetTitle, TextInput},
     shared::attachment::{AttachmentAttempt, AttachmentRetry, AttachmentStatus},
 };
 use foundation_ui_runtime::{
@@ -125,25 +125,43 @@ fn status(message: Message, ctx: &Ctx) -> Html {
     }
 }
 
-fn attachment<const SERVER: bool>(state: &Document, message: Message) -> Html {
+fn attachment<const SERVER: bool>(state: &Document, message: Message, ctx: &Ctx) -> Html {
     let current = message.attachment.status();
+    let change_action = typed_action_reference::<Change<SERVER>, String>();
     let visible = (current != AttachmentStatus::Removed).then(|| {
-        let retry = (current == AttachmentStatus::Failed).then(|| foundation_ui_runtime::html! {
-            <Button id="message-retry-attachment" value={state.action_value("retry-attachment")} on:tap={Change::<SERVER>}>Retry attachment</Button>
+        let retry = (current == AttachmentStatus::Failed).then(|| {
+            Button::new(
+                "message-retry-attachment",
+                foundation_i18n::text!(ctx, "Retry attachment"),
+                change_action.clone(),
+            )
+            .with_value(state.action_value("retry-attachment"))
+            .render(true)
         });
+        let remove = Button::new(
+            "message-remove-attachment",
+            foundation_i18n::text!(ctx, "Remove attachment"),
+            change_action.clone(),
+        )
+        .with_value(state.action_value("remove-attachment"))
+        .render(true);
         foundation_ui_runtime::html! {
             <Stack id="message-attachment" spacing="8">
                 <Text id="message-file-name">{"reference.pdf"}</Text>
                 {retry}
-                <Button id="message-remove-attachment" value={state.action_value("remove-attachment")} on:tap={Change::<SERVER>}>Remove attachment</Button>
+                {remove}
             </Stack>
         }
     });
     let completion = message.held.map(|attempt| {
         let value = state.action_value(format!("finish-{}", attempt.value()));
-        foundation_ui_runtime::html! {
-            <Button id="message-complete-held" value={value} on:tap={Change::<SERVER>}>Deliver the held retry result</Button>
-        }
+        Button::new(
+            "message-complete-held",
+            foundation_i18n::text!(ctx, "Deliver the held retry result"),
+            change_action.clone(),
+        )
+        .with_value(value)
+        .render(true)
     });
     foundation_ui_runtime::html! { <Stack id={ATTACHMENT}>{visible}{completion}</Stack> }
 }
@@ -165,19 +183,43 @@ fn screen<const SERVER: bool>(state: &Document, message: Message, draft: &str, c
     draft
         .attributes
         .push(("class".into(), "explorer-detail-field".into()));
-    let attachment = attachment::<SERVER>(state, message);
+    let attachment = attachment::<SERVER>(state, message, ctx);
     let status = status(message, ctx);
+    let navigation_title = NavigationTitle::new(
+        "message-navigation",
+        foundation_i18n::text!(ctx, "Message"),
+    )
+    .with_utility_classes("explorer-story-screen-title")
+    .render();
+    let show_catalog = Button::new(
+        "show-catalog",
+        foundation_i18n::text!(ctx, "Back to stories"),
+        typed_action_reference::<Catalog<SERVER>, String>(),
+    )
+    .with_utility_classes("explorer-detail-back")
+    .with_value(state.action_value(""))
+    .render(true);
+    let sheet_title = SheetTitle::new("message-heading", title)
+        .with_utility_classes("explorer-detail-title")
+        .render();
+    let refresh_message = Button::passive(
+        "refresh-message",
+        foundation_i18n::text!(ctx, "Refresh message"),
+    )
+    .as_submit()
+    .with_utility_classes("explorer-detail-primary")
+    .render(true);
     foundation_ui_runtime::html! {
         <Stack id="message-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle class="explorer-story-screen-title">Message</NavigationTitle>
+            {navigation_title}
             {crate::stories::explorer::catalog::live::story_control(state, message.case.name)}
             <Scroll>
                 <Stack id="message-form" class="explorer-detail-flow" align="start" spacing="14">
-                    <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
-                    <SheetTitle class="explorer-detail-title">{title}</SheetTitle>
+                    {show_catalog}
+                    {sheet_title}
                     <Text>Message draft</Text>
                     {draft}
-                    <SubmitButton id="refresh-message" class="explorer-detail-primary">Refresh message</SubmitButton>
+                    {refresh_message}
                     {status}
                     {attachment}
                 </Stack>
@@ -278,7 +320,7 @@ impl<const SERVER: bool> RenderPlatform for Change<SERVER> {
             }
             let render = document::render_context(ctx, state);
             let status = status(next, render.inner());
-            let attachment = attachment::<SERVER>(state, next);
+            let attachment = attachment::<SERVER>(state, next, render.inner());
             let mount = state.mount.as_mut().ok_or_else(inactive)?;
             mount.refresh(
                 &render,

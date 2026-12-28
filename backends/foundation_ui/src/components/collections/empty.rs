@@ -5,7 +5,7 @@ use alloc::{borrow::Cow, format, vec, vec::Vec};
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{named, text};
-use crate::components::{visuals::Icon, Button};
+use crate::components::{Button, visuals::Icon};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 enum EmptyAlignment {
@@ -85,7 +85,7 @@ impl Empty {
         label: impl Into<HtmlText>,
         action: impl Into<Cow<'static, str>>,
     ) -> Self {
-        self.action = Some(Button::new(name, label, action));
+        self.action = Some(Button::new(name, label, action).with_utility_classes("center-face"));
         self
     }
 
@@ -254,8 +254,7 @@ impl Empty {
         }
 
         let mut root = named("Stack", self.name.clone(), Some(self.message.clone()));
-        root.attributes
-            .push(("class".into(), root_classes.into()));
+        root.attributes.push(("class".into(), root_classes.into()));
         root.attributes.push(("align".into(), align.into()));
         root.children.push(self.render_header(align));
         if let Some(content) = self.render_content(align) {

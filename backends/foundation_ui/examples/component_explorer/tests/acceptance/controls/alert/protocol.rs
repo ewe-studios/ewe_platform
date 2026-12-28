@@ -24,5 +24,5 @@ pub(super) type Page = BTreeMap<String, Item>;
 pub(super) trait AlertDriver {
     async fn open(&mut self) -> Page;
     async fn check_fills(&mut self, rows: &[(&str, Vec<[u8; 3]>)]);
-    async fn press(&mut self, target: &str) -> Page;
+    async fn press(&mut self, target: &str, reporting: bool) -> Page;
 }

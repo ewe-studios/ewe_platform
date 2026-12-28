@@ -10,7 +10,12 @@ use alloc::{
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{visuals::Icon, Button, Toggle};
+use super::{
+    navigation::{Separator, SeparatorAxis},
+    overlays::{Popover, PopoverPlacement},
+    visuals::Icon,
+    Button, TextInput, Toggle,
+};
 
 /// Visual density shared across a toolbar row and its child controls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -337,7 +342,20 @@ impl ToolbarButton {
         } else {
             "toolbar-icon-btn"
         };
-        let classes = format!("{base_class} center-face {}", self.size.item_class());
+        let mut classes = format!("{base_class} center-face {}", self.size.item_class());
+        if !enabled {
+            classes.push_str(" toolbar-cmd-disabled");
+        }
+        let icon_classes = if enabled {
+            "toolbar-btn-icon"
+        } else {
+            "toolbar-btn-icon toolbar-btn-icon-disabled"
+        };
+        let label_classes = if enabled {
+            "toolbar-cmd-label"
+        } else {
+            "toolbar-cmd-label toolbar-cmd-label-disabled"
+        };
         let mut button = Button::new(self.name.clone(), self.label.clone(), self.action.clone())
             .with_value(self.name.clone())
             .with_utility_classes(classes);
@@ -360,11 +378,14 @@ impl ToolbarButton {
                     format!("{}-icon", self.name),
                     src.as_ref(),
                     icon_size,
-                    "",
+                    icon_classes,
                 ));
                 let mut text = Html::view_element(
                     "Text",
-                    vec![("id".into(), format!("{}-label", self.name).into())],
+                    vec![
+                        ("id".into(), format!("{}-label", self.name).into()),
+                        ("class".into(), label_classes.into()),
+                    ],
                     false,
                 );
                 let mut content = Html::new();
@@ -374,7 +395,12 @@ impl ToolbarButton {
                 button.render_with_content(row, enabled)
             }
             (Some(src), None) => button.render_with_content(
-                decorative_icon(format!("{}-icon", self.name), src.as_ref(), icon_size, ""),
+                decorative_icon(
+                    format!("{}-icon", self.name),
+                    src.as_ref(),
+                    icon_size,
+                    icon_classes,
+                ),
                 enabled,
             ),
             (None, _) => button.render(enabled),
@@ -432,6 +458,9 @@ impl ToolbarToggle {
         let mut classes = format!("toolbar-toggle center-face {}", self.size.item_class());
         if pressed {
             classes.push_str(" toolbar-toggle-pressed");
+        }
+        if !enabled {
+            classes.push_str(" toolbar-toggle-disabled");
         }
         let mut toggle = Toggle::new(self.name.clone(), self.label.clone(), self.action.clone())
             .with_text(self.text.clone())
@@ -509,21 +538,27 @@ impl ToolbarSearch {
     #[must_use]
     pub fn render(&self, query: &str, enabled: bool) -> Html {
         let item_class = self.size.item_class();
-        let mut props = vec![
-            ("id".into(), self.name.clone().into()),
-            ("a11y_label".into(), self.label.clone()),
-            ("placeholder".into(), self.placeholder.clone()),
-            ("value".into(), query.to_string().into()),
-            (
-                "enabled".into(),
-                if enabled { "true" } else { "false" }.into(),
-            ),
-            ("class".into(), format!("toolbar-search-input {item_class}").into()),
-        ];
-        if enabled {
-            props.push(("ewe:on:change".into(), self.action.clone().into()));
+        let mut field = TextInput::search(self.name.clone(), self.label.clone())
+            .with_placeholder(self.placeholder.clone())
+            .with_utility_classes(format!("toolbar-search-input {item_class}"))
+            .with_change(self.action.clone());
+        if self.attach_state {
+            field = field.with_action_state();
         }
-        let input = Html::view_element("SearchInput", props, self.attach_state && enabled);
+        let input = field.render_enabled(query.to_string(), enabled);
+        let box_classes = if enabled {
+            format!("toolbar-search-box {} {item_class}", self.width_class)
+        } else {
+            format!(
+                "toolbar-search-box {} {item_class} toolbar-search-box-disabled",
+                self.width_class
+            )
+        };
+        let icon_classes = if enabled {
+            "kit-combo-icon"
+        } else {
+            "kit-combo-icon toolbar-search-icon-disabled"
+        };
         let mut container = Html::view_element(
             "Stack",
             vec![
@@ -531,10 +566,7 @@ impl ToolbarSearch {
                 ("axis".into(), "horizontal".into()),
                 ("align".into(), "center".into()),
                 ("spacing".into(), "6".into()),
-                (
-                    "class".into(),
-                    format!("toolbar-search-box {} {item_class}", self.width_class).into(),
-                ),
+                ("class".into(), box_classes.into()),
             ],
             false,
         );
@@ -542,7 +574,7 @@ impl ToolbarSearch {
             format!("{}-icon", self.name),
             self.icon.as_ref(),
             self.size.icon_size(),
-            "kit-combo-icon",
+            icon_classes,
         ));
         container.children.push(input);
         container
@@ -630,14 +662,18 @@ impl ToolbarSelect {
             muted,
             self.chevron_icon.as_ref(),
         );
+        let mut trigger_classes = format!(
+            "toolbar-picker-trigger {} {}",
+            self.width_class,
+            self.size.item_class()
+        );
+        if !enabled {
+            trigger_classes.push_str(" toolbar-picker-trigger-disabled");
+        }
         let mut trigger_btn =
             Button::new(trigger_id.clone(), display, self.action.clone())
                 .with_value(if open { "close" } else { "open" })
-                .with_utility_classes(format!(
-                    "toolbar-picker-trigger {} {}",
-                    self.width_class,
-                    self.size.item_class()
-                ));
+                .with_utility_classes(trigger_classes);
         if self.attach_state {
             trigger_btn = trigger_btn.with_action_state();
         }
@@ -663,21 +699,7 @@ impl ToolbarSelect {
         let mut control = Html::view_element("Select", props, false);
         control.children.push(trigger_btn.render_with_content(face, enabled));
         if open {
-            let mut menu = Html::view_element(
-                "Stack",
-                vec![
-                    ("id".into(), format!("{}-menu", self.name).into()),
-                    ("spacing".into(), "0".into()),
-                    (
-                        "class".into(),
-                        format!(
-                            "menu-entries button-demo-menu popup-anchor-{trigger_id} popup-bottom-left popup-dropdown popup-gap-4"
-                        )
-                        .into(),
-                    ),
-                ],
-                false,
-            );
+            let mut body = Html::view_element("Stack", Vec::new(), false);
             for option in &self.options {
                 let mut item = Button::new(
                     format!("{}-{}", self.name, option.value()),
@@ -686,13 +708,28 @@ impl ToolbarSelect {
                 )
                 .with_value(option.value.clone())
                 .with_selected(selected == Some(option.value()))
-                .with_utility_classes("menu-item accordion-option avatar-choice selected-face");
+                .with_utility_classes(
+                    "menu-item accordion-option avatar-choice selected-face toolbar-menu-option",
+                );
                 if self.attach_state {
                     item = item.with_action_state();
                 }
-                menu.children.push(item.render(true));
+                body.children.push(item.render(true));
             }
-            control.children.push(menu);
+            let mut popover = Popover::new(format!("{}-menu", self.name), self.label.clone())
+                .with_anchor(trigger_id)
+                .with_placement(PopoverPlacement::BottomLeft)
+                .with_utility_classes(
+                    "menu-entries button-demo-menu toolbar-menu popup-dropdown popup-gap-4",
+                );
+            popover.open();
+            if let Some(mut menu) = popover.render(body) {
+                if let Some(inner) = menu.children.pop() {
+                    menu.children = inner.children;
+                }
+                menu.attributes.push(("spacing".into(), "0".into()));
+                control.children.push(menu);
+            }
         }
         control
     }
@@ -812,7 +849,9 @@ impl ToolbarCombobox {
             .filter(|option| option.label().to_lowercase().contains(&needle))
             .enumerate()
         {
-            let mut classes = "menu-item accordion-option avatar-choice selected-face".to_string();
+            let mut classes =
+                "menu-item accordion-option avatar-choice selected-face toolbar-menu-option"
+                    .to_string();
             if index == 0 {
                 classes.push_str(" kit-combo-highlight");
             }
@@ -848,14 +887,18 @@ impl ToolbarCombobox {
         };
         let trigger_id = format!("{}-trigger", self.name);
         let face = picker_trigger_face(&self.name, display, muted, self.chevron_icon.as_ref());
+        let mut trigger_classes = format!(
+            "toolbar-picker-trigger {} {}",
+            self.width_class,
+            self.size.item_class()
+        );
+        if !enabled {
+            trigger_classes.push_str(" toolbar-picker-trigger-disabled");
+        }
         let mut trigger_btn =
             Button::new(trigger_id.clone(), trigger_a11y, self.action.clone())
                 .with_value(if open { "close" } else { "open" })
-                .with_utility_classes(format!(
-                    "toolbar-picker-trigger {} {}",
-                    self.width_class,
-                    self.size.item_class()
-                ));
+                .with_utility_classes(trigger_classes);
         if self.attach_state {
             trigger_btn = trigger_btn.with_action_state();
         }
@@ -882,42 +925,37 @@ impl ToolbarCombobox {
         control.children.push(trigger_btn.render_with_content(face, enabled));
         if open {
             let query_class = if query.is_empty() {
-                "kit-combo-search focus-on-update"
+                "kit-combo-search toolbar-combobox-search focus-on-update"
             } else {
-                "kit-combo-search"
+                "kit-combo-search toolbar-combobox-search"
             };
-            let query_input = Html::view_element(
-                "SearchInput",
-                vec![
-                    ("id".into(), format!("{}-query", self.name).into()),
-                    ("a11y_label".into(), self.query_label.clone()),
-                    ("placeholder".into(), self.query_placeholder.clone()),
-                    ("value".into(), query.to_string().into()),
-                    ("enabled".into(), "true".into()),
-                    ("class".into(), query_class.into()),
-                    ("ewe:on:change".into(), self.action.clone().into()),
-                    ("ewe:on:submit".into(), self.action.clone().into()),
-                ],
-                self.attach_state,
-            );
-            let mut menu = Html::view_element(
-                "Stack",
-                vec![
-                    ("id".into(), format!("{}-menu", self.name).into()),
-                    ("spacing".into(), "4".into()),
-                    (
-                        "class".into(),
-                        format!(
-                            "menu-entries button-demo-menu popup-anchor-{trigger_id} popup-bottom-left popup-dropdown popup-gap-4"
-                        )
-                        .into(),
-                    ),
-                ],
-                false,
-            );
-            menu.children.push(query_input);
-            menu.children.push(self.render_results(selected, query));
-            control.children.push(menu);
+            let mut query_field =
+                TextInput::search(format!("{}-query", self.name), self.query_label.clone())
+                    .with_placeholder(self.query_placeholder.clone())
+                    .with_utility_classes(query_class)
+                    .with_change(self.action.clone())
+                    .with_submit(self.action.clone());
+            if self.attach_state {
+                query_field = query_field.with_action_state();
+            }
+            let query_input = query_field.render(query.to_string());
+            let mut body = Html::view_element("Stack", Vec::new(), false);
+            body.children.push(query_input);
+            body.children.push(self.render_results(selected, query));
+            let mut popover = Popover::new(format!("{}-menu", self.name), self.label.clone())
+                .with_anchor(trigger_id)
+                .with_placement(PopoverPlacement::BottomLeft)
+                .with_utility_classes(
+                    "menu-entries button-demo-menu toolbar-menu popup-dropdown popup-gap-4",
+                );
+            popover.open();
+            if let Some(mut menu) = popover.render(body) {
+                if let Some(inner) = menu.children.pop() {
+                    menu.children = inner.children;
+                }
+                menu.attributes.push(("spacing".into(), "4".into()));
+                control.children.push(menu);
+            }
         }
         control
     }
@@ -1197,14 +1235,16 @@ impl Toolbar {
     /// Add a named visual separator between toolbar sections.
     #[must_use]
     pub fn with_separator(mut self, name: impl Into<Cow<'static, str>>) -> Self {
-        self.items.push(Html::view_element(
-            "Stack",
-            vec![
-                ("id".into(), name.into().into()),
-                ("class".into(), "toolbar-separator".into()),
-            ],
-            false,
-        ));
+        let axis = if self.vertical {
+            SeparatorAxis::Horizontal
+        } else {
+            SeparatorAxis::Vertical
+        };
+        self.items.push(
+            Separator::new(name, axis, false)
+                .with_utility_classes("toolbar-separator")
+                .render(None),
+        );
         self
     }
 

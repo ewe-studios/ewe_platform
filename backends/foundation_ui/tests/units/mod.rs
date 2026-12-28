@@ -20,11 +20,15 @@ mod collections_d1;
 mod color_picker;
 #[cfg(feature = "components")]
 mod diff;
+#[cfg(feature = "font")]
+mod font;
 #[cfg(feature = "components")]
 mod forms_b2;
 mod input;
 #[cfg(feature = "components")]
 mod menus;
+#[cfg(feature = "components")]
+mod native_picker;
 #[cfg(feature = "components")]
 mod navigation_c2;
 #[cfg(feature = "components")]
@@ -37,9 +41,13 @@ mod pickers;
 mod primitives;
 #[cfg(feature = "components")]
 mod select_input_editor;
+#[cfg(feature = "components")]
+mod settings;
 #[cfg(feature = "stories")]
 mod stories;
 #[cfg(feature = "components")]
 mod tree;
 #[cfg(feature = "components")]
 mod visuals_and_choices;
+#[cfg(feature = "components")]
+mod wave0_primitives;

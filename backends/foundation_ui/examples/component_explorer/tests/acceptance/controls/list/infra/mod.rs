@@ -138,124 +138,81 @@ fn build_seed(fixture: ListFixture) -> Option<ListSeed> {
 
 fn build_lazy_seed(fixture: ListFixture) -> Option<ListSeed> {
     match fixture {
-        ListFixture::LazyThreshold => {
-            let mut records = vec![ListCompany::from_percent(
-                "alpha",
-                0,
-                "Hidden A",
-                "Alpha",
-                1.00,
-                0.00,
-            )];
-            for n in 1..=200 {
-                records.push(ListCompany::from_percent(
-                    format!("studio-{n}"),
-                    6,
-                    "Fine Art",
-                    format!("Studio {n}"),
-                    40.00,
-                    0.00,
-                ));
-            }
-            let batch: Vec<ListCompany> = (201..=400)
-                .map(|n| {
-                    ListCompany::from_percent(
-                        format!("studio-{n}"),
-                        6,
-                        "Fine Art",
-                        format!("Studio {n}"),
-                        40.00,
-                        0.00,
-                    )
-                })
-                .collect();
-            Some(ListSeed {
-                records,
-                suppressed_sections: vec![0, 2, 3],
-                lazy_batches: vec![batch],
-                refresh_updates: None,
-            })
-        }
-        ListFixture::LazyGroupFilter => {
-            let records = five_company_records();
-            let mut batch: Vec<ListCompany> = (1..=199)
-                .map(|n| {
-                    ListCompany::from_percent(
-                        format!("filler-{n}"),
-                        1,
-                        "Staffing and Recruiting",
-                        format!("Filler Corp {n}"),
-                        40.00,
-                        0.00,
-                    )
-                })
-                .collect();
-            batch.push(ListCompany::from_percent(
-                "fine-group",
+        ListFixture::LazyThreshold => Some(lazy_threshold_seed()),
+        ListFixture::LazyGroupFilter => Some(lazy_group_filter_seed()),
+        ListFixture::LazyCap => Some(lazy_cap_seed()),
+        _ => None,
+    }
+}
+
+fn studio_companies(range: std::ops::RangeInclusive<usize>) -> Vec<ListCompany> {
+    range
+        .map(|n| {
+            ListCompany::from_percent(
+                format!("studio-{n}"),
                 6,
                 "Fine Art",
-                "Atelier Group",
+                format!("Studio {n}"),
                 40.00,
                 0.00,
-            ));
-            Some(ListSeed {
-                records,
-                suppressed_sections: vec![0, 2, 3],
-                lazy_batches: vec![batch],
-                refresh_updates: None,
-            })
-        }
-        ListFixture::LazyCap => {
-            let mut records = vec![ListCompany::from_percent(
-                "alpha",
-                0,
-                "Hidden A",
-                "Alpha",
-                1.00,
+            )
+        })
+        .collect()
+}
+
+fn lazy_threshold_seed() -> ListSeed {
+    let mut records = vec![ListCompany::from_percent(
+        "alpha", 0, "Hidden A", "Alpha", 1.00, 0.00,
+    )];
+    records.extend(studio_companies(1..=200));
+    ListSeed {
+        records,
+        suppressed_sections: vec![0, 2, 3],
+        lazy_batches: vec![studio_companies(201..=400)],
+        refresh_updates: None,
+    }
+}
+
+fn lazy_group_filter_seed() -> ListSeed {
+    let records = five_company_records();
+    let mut batch: Vec<ListCompany> = (1..=199)
+        .map(|n| {
+            ListCompany::from_percent(
+                format!("filler-{n}"),
+                1,
+                "Staffing and Recruiting",
+                format!("Filler Corp {n}"),
+                40.00,
                 0.00,
-            )];
-            for n in 1..=5899 {
-                records.push(ListCompany::from_percent(
-                    format!("studio-{n}"),
-                    6,
-                    "Fine Art",
-                    format!("Studio {n}"),
-                    40.00,
-                    0.00,
-                ));
-            }
-            let batch1: Vec<ListCompany> = (5900..=6099)
-                .map(|n| {
-                    ListCompany::from_percent(
-                        format!("studio-{n}"),
-                        6,
-                        "Fine Art",
-                        format!("Studio {n}"),
-                        40.00,
-                        0.00,
-                    )
-                })
-                .collect();
-            let batch2: Vec<ListCompany> = (6100..=6299)
-                .map(|n| {
-                    ListCompany::from_percent(
-                        format!("studio-{n}"),
-                        6,
-                        "Fine Art",
-                        format!("Studio {n}"),
-                        40.00,
-                        0.00,
-                    )
-                })
-                .collect();
-            Some(ListSeed {
-                records,
-                suppressed_sections: vec![0, 2, 3],
-                lazy_batches: vec![batch1, batch2],
-                refresh_updates: None,
-            })
-        }
-        _ => None,
+            )
+        })
+        .collect();
+    batch.push(ListCompany::from_percent(
+        "fine-group",
+        6,
+        "Fine Art",
+        "Atelier Group",
+        40.00,
+        0.00,
+    ));
+    ListSeed {
+        records,
+        suppressed_sections: vec![0, 2, 3],
+        lazy_batches: vec![batch],
+        refresh_updates: None,
+    }
+}
+
+fn lazy_cap_seed() -> ListSeed {
+    let mut records = vec![ListCompany::from_percent(
+        "alpha", 0, "Hidden A", "Alpha", 1.00, 0.00,
+    )];
+    records.extend(studio_companies(1..=5899));
+    ListSeed {
+        records,
+        suppressed_sections: vec![0, 2, 3],
+        lazy_batches: vec![studio_companies(5900..=6099), studio_companies(6100..=6299)],
+        refresh_updates: None,
     }
 }
 

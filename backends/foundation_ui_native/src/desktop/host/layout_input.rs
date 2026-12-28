@@ -21,7 +21,11 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window,
 };
 
-use super::{find_node_id, ButtonFocusKey, DesktopNode, Surface};
+use super::{
+    find_node_id,
+    motion::{Easing, MotionRuntime},
+    ButtonFocusKey, DesktopNode, Surface,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum DragKind {
@@ -747,18 +751,46 @@ fn measured_splitter_value(
     None
 }
 
-fn splitter_mark_style(surface: &Surface, key: &ButtonFocusKey) -> Option<(f32, u32)> {
-    if let Some(drag) = surface.divider_drag.as_ref().filter(|drag| &drag.key == key) {
-        if drag.moved {
-            Some((44.0_f32, 230_u32))
+fn splitter_mark_style(
+    surface: &Surface,
+    node: &DesktopNode,
+    key: &ButtonFocusKey,
+) -> Option<(f32, u32)> {
+    let (target_length, target_alpha) =
+        if let Some(drag) = surface.divider_drag.as_ref().filter(|drag| &drag.key == key) {
+            if drag.moved {
+                (44.0_f32, 230.0_f32)
+            } else {
+                (28.0_f32, 153.0_f32)
+            }
+        } else if surface.hovered_splitter.as_ref() == Some(key) {
+            (20.0_f32, 89.0_f32)
         } else {
-            Some((28.0_f32, 153_u32))
-        }
-    } else if surface.hovered_splitter.as_ref() == Some(key) {
-        Some((20.0_f32, 89_u32))
-    } else {
-        None
-    }
+            (20.0_f32, 0.0_f32)
+        };
+    let fast = surface.motion.tokens().duration_fast;
+    let id_key = node
+        .name()
+        .map_or_else(|| node.id().to_string(), str::to_owned);
+    let length = surface.motion.transition(
+        format!("splitter-len:{id_key}"),
+        target_length,
+        fast,
+        Easing::EaseOutCubic,
+    );
+    let alpha = surface.motion.transition(
+        format!("splitter-alpha:{id_key}"),
+        target_alpha,
+        fast,
+        Easing::EaseOutCubic,
+    );
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Animated alpha is clamped to [0.0, 255.0]"
+    )]
+    let alpha_u32 = alpha.round().clamp(0.0, 255.0) as u32;
+    (alpha_u32 > 0).then_some((length, alpha_u32))
 }
 
 pub(super) fn splitter(
@@ -778,7 +810,7 @@ pub(super) fn splitter(
     let target_pane = class_suffix(node, SPLITTER_TARGET_PREFIX).map(str::to_owned);
     let value = measured_splitter_value(node, axis, range, target_pane.as_deref(), surface)
         .unwrap_or(raw_value);
-    let mark_style = splitter_mark_style(surface, &key);
+    let mark_style = splitter_mark_style(surface, node, &key);
     let view = configure_splitter_frame(
         view,
         node,
@@ -1403,6 +1435,7 @@ struct GridCanvasElement {
     one_column: bool,
     dark: bool,
     col_widths: Rc<std::cell::RefCell<BTreeMap<String, f32>>>,
+    motion: Rc<MotionRuntime>,
     tiles: Vec<GridTileLayout>,
     active_drag: Option<ActiveGridDrag>,
     placeholder: Option<Bounds<Pixels>>,
@@ -1509,7 +1542,33 @@ impl Element for GridCanvasElement {
                     (tx + f32::from(drag.delta.x), ty + f32::from(drag.delta.y), tw, th)
                 }
             } else {
-                (tx, ty, tw, th)
+                let tokens = self.motion.tokens();
+                let prefix = format!("grid:{}:{}", self.canvas_id, tile.id);
+                let ax = self.motion.transition(
+                    format!("{prefix}:x"),
+                    tx,
+                    tokens.duration_normal,
+                    tokens.easing_move,
+                );
+                let ay = self.motion.transition(
+                    format!("{prefix}:y"),
+                    ty,
+                    tokens.duration_normal,
+                    tokens.easing_move,
+                );
+                let aw = self.motion.transition(
+                    format!("{prefix}:w"),
+                    tw,
+                    tokens.duration_normal,
+                    tokens.easing_move,
+                );
+                let ah = self.motion.transition(
+                    format!("{prefix}:h"),
+                    th,
+                    tokens.duration_normal,
+                    tokens.easing_move,
+                );
+                (ax, ay, aw, ah)
             };
             tile.element.layout_as_root(
                 size(
@@ -1613,6 +1672,7 @@ pub(super) fn grid_canvas(
         one_column,
         dark,
         col_widths: surface.grid_col_widths.clone(),
+        motion: Rc::clone(&surface.motion),
         tiles,
         active_drag,
         placeholder: None,

@@ -2,7 +2,7 @@
 
 use super::{dsl::EmptySteps, protocol::EmptyPanel};
 
-const DOCS_URL: &str = "https://gpui-kit.com/docs/getting-started";
+const DOCS_URL: &str = "https://github.com/ewe-studios/ewe_platform";
 
 pub(super) struct EmptySpec<'a, P> {
     steps: EmptySteps<'a, P>,
@@ -43,7 +43,9 @@ impl<'a, P: EmptyPanel> EmptySpec<'a, P> {
         self.steps
             .expect_text("empty-import-sample", "Import sample")
             .await;
-        self.steps.expect_text("empty-learn-more", "Learn more").await;
+        self.steps
+            .expect_text("empty-learn-more", "Learn more")
+            .await;
 
         let tile = self.steps.bounds("empty-default-tile").await;
         assert!((tile.width - 32.0).abs() <= 1.0);
@@ -77,7 +79,10 @@ impl<'a, P: EmptyPanel> EmptySpec<'a, P> {
             .expect_text("empty-minimal-title", "No recent activity")
             .await;
         self.steps
-            .expect_text("empty-minimal-description", "New activity will appear here.")
+            .expect_text(
+                "empty-minimal-description",
+                "New activity will appear here.",
+            )
             .await;
         assert!(!self.steps.has_node("empty-minimal-content").await);
         assert!(!self.steps.has_node("empty-minimal-extra").await);
@@ -123,7 +128,9 @@ impl<'a, P: EmptyPanel> EmptySpec<'a, P> {
         self.steps
             .expect_text("empty-import-sample", "Import sample")
             .await;
-        self.steps.expect_text("empty-learn-more", "Learn more").await;
+        self.steps
+            .expect_text("empty-learn-more", "Learn more")
+            .await;
     }
 
     pub(super) async fn import_sample(&mut self) {

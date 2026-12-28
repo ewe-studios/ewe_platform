@@ -11,6 +11,7 @@ use crate::components::{
         rust_folds, track_range, CompletionMatchMode, CompletionState, CompletionSuggestion,
         CODE_EDITOR_CLASS, DECORATED_EDITOR_CLASS,
     },
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
     messages::Editor,
 };
 use foundation_ui_runtime::{
@@ -391,45 +392,71 @@ fn render_field<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     editor.render_live(field_action::<SERVER>(), &classes)
 }
 
-fn render_options<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let readonly = item::<SERVER>(
-        "readonly",
-        foundation_i18n::text!(ctx, "Readonly").into(),
-        state.readonly,
-    );
-    let families: Vec<_> = FAMILIES
-        .iter()
-        .enumerate()
-        .map(|(index, (command, label, _))| {
-            item::<SERVER>(command, (*label).into(), state.family == index)
-        })
-        .collect();
-    let sizes: Vec<_> = SIZES
-        .iter()
-        .enumerate()
-        .map(|(index, (command, label, _))| {
-            item::<SERVER>(command, (*label).into(), state.size == index)
-        })
-        .collect();
-    let highlights: Vec<_> = CompletionMatchMode::ALL
-        .into_iter()
-        .map(|mode| {
-            item::<SERVER>(
-                highlight_command(mode),
-                highlight_label(mode, ctx),
-                state.completion.mode() == mode,
-            )
-        })
-        .collect();
-    foundation_ui_runtime::html! {
-        <Stack><Stack id="editor-menu" class="editor-options-menu">
-            {readonly}
-            <Text>Font family</Text>{families}
-            <Text>Font size</Text>{sizes}
-            <Text>Completion highlight</Text>{highlights}
-        </Stack>
-        </Stack>
+fn menu_entry<const SERVER: bool>(command: &str, label: HtmlText, selected: bool) -> MenuEntry {
+    let mut cmd = MenuCommand::new(
+        sample_actions::name("Editor", command),
+        label,
+        sample_actions::action::<SERVER, Samples<SERVER>>(),
+        sample_actions::value("Editor", command),
+    )
+    .with_checked(selected)
+    .with_utility_classes("kit-menu-row kit-menu-checkable");
+    if SERVER {
+        cmd = cmd.with_action_state();
     }
+    MenuEntry::Command(cmd)
+}
+
+fn render_options<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let readonly_label = foundation_i18n::text!(ctx, "Readonly").into();
+    let family_label = foundation_i18n::text!(ctx, "Font family").into();
+    let mut entries = vec![
+        menu_entry::<SERVER>("readonly", readonly_label, state.readonly),
+        MenuEntry::Separator,
+        MenuEntry::Label {
+            id: "editor-menu-family-label".into(),
+            text: family_label,
+        },
+    ];
+    entries.extend(
+        FAMILIES
+            .iter()
+            .enumerate()
+            .map(|(index, (command, label, _))| {
+                menu_entry::<SERVER>(command, (*label).into(), state.family == index)
+            }),
+    );
+    entries.push(MenuEntry::Separator);
+    entries.push(MenuEntry::Label {
+        id: "editor-menu-size-label".into(),
+        text: foundation_i18n::text!(ctx, "Font size").into(),
+    });
+    entries.extend(
+        SIZES
+            .iter()
+            .enumerate()
+            .map(|(index, (command, label, _))| {
+                menu_entry::<SERVER>(command, (*label).into(), state.size == index)
+            }),
+    );
+    entries.push(MenuEntry::Separator);
+    entries.push(MenuEntry::Label {
+        id: "editor-menu-highlight-label".into(),
+        text: foundation_i18n::text!(ctx, "Completion highlight").into(),
+    });
+    entries.extend(CompletionMatchMode::ALL.into_iter().map(|mode| {
+        menu_entry::<SERVER>(
+            highlight_command(mode),
+            highlight_label(mode, ctx),
+            state.completion.mode() == mode,
+        )
+    }));
+    Menu::popup("editor-menu", entries)
+        .with_popup_anchor("editor-options")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-menu-popup kit-menu-short")
+        .with_separator_prefix("editor-menu-sep")
+        .render_popup()
 }
 
 fn render_completions<const SERVER: bool>(state: &State, _ctx: &Ctx) -> Html {
@@ -466,9 +493,9 @@ fn render_completions<const SERVER: bool>(state: &State, _ctx: &Ctx) -> Html {
         })
         .collect();
     foundation_ui_runtime::html! {
-        <Stack id="editor-completion-examples">
+        <Stack id="editor-completion-examples" spacing="4">
             <Stack class="editor-gutter-actions">{commands}</Stack>
-            <Text>Type fl or log to compare highlights.</Text>
+            <Text class="kit-menu-muted">Type fl or log to compare highlights.</Text>
             {suggestions}
         </Stack>
     }

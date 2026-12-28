@@ -2,18 +2,21 @@
 
 use std::borrow::Cow;
 
-use foundation_context::Ctx;
 use crate::components::{
-    overlays::Notification, Button, CancelButton, Dialog, SheetTitle, TextInput,
+    Button, CancelButton, Dialog, SheetTitle, TextInput,
+    menus::{Menu, MenuCommand, MenuEntry},
+    overlays::Notification,
+    visuals::Avatar,
 };
+use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 
 use crate::stories::explorer::document::{input_error, with_state};
 
-use super::super::{sample_actions::with_class, Site};
+use super::super::{Site, sample_actions::with_class};
 
 const OPEN: &str = "dialog-share-open";
 const ACCESS: &str = "dialog-share-access";
@@ -80,8 +83,7 @@ fn cancel_button<const SERVER: bool>(
     style: &'static str,
 ) -> Html {
     let custom_face = face != label;
-    let mut button =
-        CancelButton::new(name, label, action::<SERVER>()).with_utility_classes(style);
+    let mut button = CancelButton::new(name, label, action::<SERVER>()).with_utility_classes(style);
     if custom_face {
         button = button.with_face(face);
     }
@@ -92,6 +94,48 @@ fn cancel_button<const SERVER: bool>(
     }
 }
 
+fn access_menu_entry<const SERVER: bool>(id: &'static str, label: Cow<'static, str>) -> MenuEntry {
+    let mut cmd = MenuCommand::new(id, label, action::<SERVER>(), id)
+        .with_utility_classes("explorer-share-option");
+    if SERVER {
+        cmd = cmd.with_action_state();
+    }
+    MenuEntry::Command(cmd)
+}
+
+fn panel_header<const SERVER: bool>(ctx: &Ctx) -> Html {
+    let close = cancel_button::<SERVER>(
+        CLOSE,
+        foundation_i18n::text!(ctx, "Close dialog"),
+        "×".into(),
+        "explorer-share-close center-face",
+    );
+    let heading = SheetTitle::new("dialog-share-title", "Share file")
+        .with_utility_classes("explorer-share-title")
+        .render();
+    Dialog::header("explorer-share-header", [heading, close])
+}
+
+fn panel_footer<const SERVER: bool>(ctx: &Ctx) -> Html {
+    let cancel = foundation_i18n::text!(ctx, "Cancel");
+    let cancel = cancel_button::<SERVER>(
+        CANCEL,
+        cancel.clone(),
+        cancel,
+        "explorer-share-secondary center-face",
+    );
+    let share = with_class(
+        button::<SERVER>(CONFIRM, foundation_i18n::text!(ctx, "Share")),
+        "explorer-share-primary center-face",
+    );
+    Dialog::trailing_footer(
+        "explorer-share-actions",
+        "explorer-share-spacer",
+        "8",
+        [cancel, share],
+    )
+}
+
 fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
     let title = foundation_i18n::text!(ctx, "Share a file");
     let access = with_class(
@@ -99,17 +143,15 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
         "explorer-share-access",
     );
     let choices = form.menu.then(|| {
-        let view = with_class(
-            button::<SERVER>(VIEW, Access::View.label(ctx)),
-            "explorer-share-option",
-        );
-        let edit = with_class(
-            button::<SERVER>(EDIT, Access::Edit.label(ctx)),
-            "explorer-share-option",
-        );
-        foundation_ui_runtime::html! {
-            <Stack id="dialog-share-choices" class="explorer-share-choices">{view}{edit}</Stack>
-        }
+        Menu::popup(
+            "dialog-share-choices",
+            vec![
+                access_menu_entry::<SERVER>(VIEW, Access::View.label(ctx)),
+                access_menu_entry::<SERVER>(EDIT, Access::Edit.label(ctx)),
+            ],
+        )
+        .with_popup_classes("explorer-share-choices")
+        .render_popup()
     });
     let note_label = foundation_i18n::text!(ctx, "Optional note");
     let note = TextInput::new(NOTE, note_label.clone())
@@ -125,23 +167,7 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
         "placeholder".into(),
         foundation_i18n::text!(ctx, "Add a note").into(),
     ));
-    let cancel = foundation_i18n::text!(ctx, "Cancel");
-    let cancel =
-        cancel_button::<SERVER>(CANCEL, cancel.clone(), cancel, "explorer-share-secondary");
-    let close = cancel_button::<SERVER>(
-        CLOSE,
-        foundation_i18n::text!(ctx, "Close dialog"),
-        "×".into(),
-        "explorer-share-close",
-    );
-    let share = with_class(
-        button::<SERVER>(CONFIRM, foundation_i18n::text!(ctx, "Share")),
-        "explorer-share-primary",
-    );
-    let heading = SheetTitle::new("dialog-share-title", "Share file")
-        .with_utility_classes("explorer-share-title")
-        .render();
-    let header = Dialog::header("explorer-share-header", [heading, close]);
+    let header = panel_header::<SERVER>(ctx);
     let file_row = foundation_ui_runtime::html! {
         <Stack class="explorer-share-file-row" axis="horizontal" spacing="12">
             <Text class="explorer-share-file-icon">{"▤"}</Text>
@@ -151,12 +177,16 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
             </Stack>
         </Stack>
     };
+    let avatar = Avatar::new("dialog-share-avatar", "Maya Chen")
+        .with_initials("MC")
+        .with_utility_classes("explorer-share-avatar")
+        .render(None);
     let access_group = foundation_ui_runtime::html! {
         <Stack class="explorer-share-note-group" spacing="6">
             <Text class="explorer-share-name">People with access</Text>
             <Stack class="explorer-share-recipient-row" axis="horizontal" spacing="12">
                 <Stack axis="horizontal" spacing="10" align="center">
-                    <Text class="explorer-share-avatar">{"MC"}</Text>
+                    {avatar}
                     <Text id="dialog-share-recipient" class="explorer-share-name">{"Maya Chen"}</Text>
                 </Stack>
                 {access}
@@ -175,12 +205,7 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
             {foundation_i18n::text!(ctx, "This demo keeps the file on this device.")}
         </Text>
     };
-    let footer = Dialog::trailing_footer(
-        "explorer-share-actions",
-        "explorer-share-spacer",
-        "8",
-        [cancel, share],
-    );
+    let footer = panel_footer::<SERVER>(ctx);
     Dialog::new("dialog-share-modal", title)
         .with_style_class("explorer-share-modal")
         .render_sections(
@@ -196,7 +221,7 @@ fn panel<const SERVER: bool>(form: &Form, ctx: &Ctx) -> Html {
 pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx, cancel: Html) -> Html {
     let opener = with_class(
         button::<SERVER>(OPEN, foundation_i18n::text!(ctx, "Share file")),
-        "explorer-share-preview-action",
+        "explorer-share-preview-action center-face",
     );
     let panel = state.form.as_ref().map(|form| panel::<SERVER>(form, ctx));
     foundation_ui_runtime::html! {
@@ -247,7 +272,7 @@ fn change<const SERVER: bool, T>(
         let command = [OPEN, ACCESS, VIEW, EDIT, CLOSE, CANCEL, CONFIRM, RESET]
             .into_iter()
             .find(|name| site.owns(document, name, event))
-            .filter(|_| event.event_name == "tap")
+            .filter(|_| matches!(event.event_name.as_str(), "tap" | "click"))
             .ok_or_else(|| input_error("Activate a named share command"))?;
         let state = &mut document.panel_state.dialog.share;
         match command {
@@ -278,7 +303,9 @@ fn change<const SERVER: bool, T>(
             }
             _ => return Err(input_error("Use the active share form")),
         }
-        crate::stories::explorer::catalog::replace_sample_target::<SERVER>(ctx, document, "Dialog", site, SAMPLE)
+        crate::stories::explorer::catalog::replace_sample_target::<SERVER>(
+            ctx, document, "Dialog", site, SAMPLE,
+        )
     })?
 }
 

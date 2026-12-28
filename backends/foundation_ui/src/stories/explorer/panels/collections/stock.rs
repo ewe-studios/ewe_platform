@@ -1257,7 +1257,7 @@ fn handle<const SERVER: bool, T>(
                 "DataTable",
             );
         }
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate a DataTable control"));
         }
         if !gallery.apply(event.input_value.as_str()) {

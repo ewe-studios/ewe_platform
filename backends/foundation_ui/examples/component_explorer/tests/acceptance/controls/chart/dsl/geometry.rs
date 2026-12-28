@@ -97,10 +97,10 @@ impl<D: ChartGeometry> GallerySteps<D> {
     pub(in crate::chart) fn then_cards_fit_the_reference(&self) {
         let cards = &self.cards.as_ref().expect("Open the Kit layout").cards;
         for (i, left, top, width) in [
-            (0, 271., 192., 854.),
-            (1, 271., 608., 419.),
-            (2, 706., 608., 419.),
-            (3, 271., 1024., 419.),
+            (0, 271., 269., 854.),
+            (1, 271., 685., 419.),
+            (2, 706., 685., 419.),
+            (3, 271., 1101., 419.),
         ] {
             let card = &cards[i];
             assert!(

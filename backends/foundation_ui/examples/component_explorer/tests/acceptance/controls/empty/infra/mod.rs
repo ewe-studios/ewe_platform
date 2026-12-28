@@ -1,15 +1,14 @@
 //! Drive the `Empty` gallery through `HeadlessDesktop` in local and signed server modes.
 
-use std::future::{ready, Future};
+use std::future::{Future, ready};
 
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
-use gpui::{point, ScrollDelta, ScrollEvent, TouchPhase};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use gpui::{ScrollDelta, ScrollEvent, TouchPhase, point};
 
 use super::protocol::{EmptyPanel, Input, Rect};
 
 const WIDTH: f32 = 1141.0;
 const HEIGHT: f32 = 1399.0;
-const DOCS_URL: &str = "https://gpui-kit.com/docs/getting-started";
 
 pub(super) struct SimulatedEmpty<const SERVER: bool>(DesktopEmpty);
 
@@ -20,9 +19,7 @@ pub(super) struct DesktopEmpty {
 impl<const SERVER: bool> SimulatedEmpty<SERVER> {
     pub(super) async fn setup() -> Self {
         let (view, core) = crate::catalog(SERVER).await;
-        let launch = crate::launch_assets()
-            .with_external_link("empty-learn-more", DOCS_URL, DOCS_URL)
-            .with_external_link("empty-read-docs", DOCS_URL, DOCS_URL);
+        let launch = crate::launch_assets();
         let mut app = HeadlessDesktop::open_with_launch_and_platform_text(
             view,
             Some(core),

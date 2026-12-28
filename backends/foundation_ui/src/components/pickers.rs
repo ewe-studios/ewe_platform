@@ -2,6 +2,7 @@
 
 pub mod combobox;
 pub mod command;
+pub mod native_picker;
 pub mod select;
 
 pub use combobox::{
@@ -9,8 +10,14 @@ pub use combobox::{
     ComboboxSelectionMode, ComboboxState, ComboboxTriggerMode,
 };
 pub use command::{
-    CommandEventResult, CommandGroup, CommandIcons, CommandItem, CommandItemLayout,
-    CommandPalette, CommandQuote, CommandScroll, CommandState,
+    CommandEventResult, CommandGroup, CommandIcons, CommandItem, CommandItemLayout, CommandPalette,
+    CommandQuote, CommandScroll, CommandState,
+};
+pub use native_picker::{
+    NATIVE_DROPDOWN_CLASS, NATIVE_PICKER_CLASS, NATIVE_PICKER_COLOR_CLASS,
+    NATIVE_PICKER_FONT_CLASS, NATIVE_PICKER_OPEN_FILE_CLASS, NATIVE_PICKER_OPEN_FILES_CLASS,
+    NATIVE_PICKER_OPEN_FOLDER_CLASS, NATIVE_PICKER_OPEN_IMAGE_CLASS, NATIVE_PICKER_SAVE_FILE_CLASS,
+    NativePicker, NativePickerKind,
 };
 pub use select::{
     Select, SelectActions, SelectClearButton, SelectDismissButton, SelectGroup, SelectOption,
@@ -29,7 +36,20 @@ use core::num::NonZeroU32;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{visuals::Icon, Button, Radio};
+use super::{Button, Radio, TextInput, visuals::Icon};
+
+/// Presentation mode for a dropdown or picker control.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PickerPresentation {
+    /// Render the custom built-in popup surface.
+    #[default]
+    BuiltIn,
+    /// Mark the control for native operating system picker or menu binding.
+    Native,
+}
+
+/// Alias for [`PickerPresentation`] used by dropdown controls.
+pub type DropdownMode = PickerPresentation;
 
 pub(super) fn named_text(
     id: impl Into<HtmlText>,
@@ -54,7 +74,9 @@ pub(super) fn sized_icon(
     asset: impl Into<HtmlText>,
     size: u8,
 ) -> Html {
-    let mut item = Icon::new(id, "").with_utility_classes(classes).render(asset);
+    let mut item = Icon::new(id, "")
+        .with_utility_classes(classes)
+        .render(asset);
     let dimension = size.to_string();
     for key in ["width", "height"] {
         item.attributes.push((key.into(), dimension.clone().into()));
@@ -95,7 +117,11 @@ pub(super) fn picker_button(
 }
 
 pub(super) fn fill_spacer() -> Html {
-    Html::view_element("Stack", vec![("class".into(), "kit-combo-fill".into())], false)
+    Html::view_element(
+        "Stack",
+        vec![("class".into(), "kit-combo-fill".into())],
+        false,
+    )
 }
 
 pub(super) fn horizontal_row(
@@ -324,16 +350,11 @@ impl ChoicePicker {
         if !open {
             return control;
         }
-        control.children.push(Html::view_element(
-            "SearchInput",
-            vec![
-                ("id".into(), format!("{}-query", self.name).into()),
-                ("a11y_label".into(), self.label.clone()),
-                ("value".into(), HtmlText::from(query.to_owned())),
-                ("ewe:on:change".into(), self.actions.query.clone().into()),
-            ],
-            false,
-        ));
+        control.children.push(
+            TextInput::search(format!("{}-query", self.name), self.label.clone())
+                .with_change(self.actions.query.clone())
+                .render(query.to_owned()),
+        );
         let query = query.to_lowercase();
         let mut matches = self.matching_options(&self.options, &query, selected);
         for group in &self.groups {

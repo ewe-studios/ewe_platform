@@ -1,4 +1,5 @@
 //! Compare the direct evaluator and compiled core on the same live evidence.
+#![cfg(unix)]
 
 use std::{fs, path::PathBuf, time::Instant};
 
@@ -18,7 +19,9 @@ fn compares_direct_and_compiled_heading_checks() {
     let assets = tempfile::tempdir_in(&evidence).expect("Create the benchmark fixture");
     let modules = assets.path().join("assets");
     fs::create_dir(&modules).expect("Create the browser asset mount");
-    for file in fs::read_dir(crate_dir.join("js")).expect("List the inspection package modules") {
+    for file in fs::read_dir(crate_dir.join("../foundation_inspect/js"))
+        .expect("List the inspection package modules")
+    {
         let path = file.expect("Read module directory entry").path();
         if path.extension().is_some_and(|ext| ext == "js") {
             fs::copy(
@@ -40,7 +43,9 @@ fn compares_direct_and_compiled_heading_checks() {
     })
     .expect("Open Chromium for the benchmark");
     harness.run("foundation_inspect_benchmark", |_server, page| {
-        let mut report = page.eval(include_str!("acceptance/fixtures/heading-benchmark.js"))?;
+        let mut report = page.eval(include_str!(
+            "../../foundation_inspect/tests/acceptance/fixtures/heading-benchmark.js"
+        ))?;
         let fixtures = report["fixtures"]
             .as_array_mut()
             .expect("Read the fixture reports");

@@ -43,7 +43,7 @@ pub(super) fn render() -> Html {
         ),
     ];
     foundation_ui_runtime::html! {
-        <Stack id="hover-card-gallery" class="example-block" spacing="24">{sections}</Stack>
+        <Stack id="hover-card-gallery" class="hc-page" align="center" spacing="48">{sections}</Stack>
     }
 }
 

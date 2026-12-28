@@ -284,12 +284,12 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
         self.driver.check_fills(&rows).await;
     }
     pub(super) async fn close(&mut self, target: &str, reporting: bool) -> Page {
-        let page = self.driver.press(target).await;
+        let page = self.driver.press(target, reporting).await;
         check(&page, reporting, "Medium");
         page
     }
     async fn menu(&mut self, current: &str) {
-        let menu = self.driver.press("size").await;
+        let menu = self.driver.press("size", true).await;
         let mut r = Review {
             page: &menu,
             bottom: f64::NEG_INFINITY,
@@ -308,7 +308,7 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
             .iter()
             .find(|(_, name)| *name == choice)
             .expect("Find the requested size");
-        let page = self.driver.press(id).await;
+        let page = self.driver.press(id, true).await;
         check(&page, true, choice);
         page
     }

@@ -354,7 +354,7 @@ pub(super) fn highlight_broccoli(s: &mut Steps) {
     s.then_query_is(Groups, "Vegetables");
     s.then_vegetables(0);
     s.when_i_press(Down);
-    s.then_vegetables(1);
+    s.then_vegetables(2);
     s.when_i_press(Up);
     s.then_vegetables(0);
 }
@@ -366,8 +366,9 @@ pub(super) fn return_on_broccoli(s: &mut Steps) {
     s.when_i_search("Vegetables");
     s.then_query_is(Groups, "Vegetables");
     s.when_i_press(Down);
+    s.then_vegetables(2);
     s.when_i_press(Enter);
-    s.then_vegetables(1);
+    s.then_spinach_has_focus();
 }
 pub(super) fn confirm_spinach(s: &mut Steps) {
     s.given_combobox_is_open();
@@ -376,7 +377,6 @@ pub(super) fn confirm_spinach(s: &mut Steps) {
     s.then_search_has_focus(Groups);
     s.when_i_search("Vegetables");
     s.then_query_is(Groups, "Vegetables");
-    s.when_i_press(Down);
     s.when_i_press(Down);
     s.then_vegetables(2);
     s.when_i_press(Enter);
@@ -400,7 +400,7 @@ pub(super) fn maximum_search(s: &mut Steps) {
     s.then_search_has_focus(Maximum);
     s.when_i_search("Qwik");
     s.then_query_is(Maximum, "Qwik");
-    s.then_search_preserves_rows(Maximum);
+    s.then_search_filters_rows(Maximum, &["Qwik"]);
 }
 pub(super) fn pinned_search(s: &mut Steps) {
     s.given_combobox_is_open();
@@ -409,7 +409,7 @@ pub(super) fn pinned_search(s: &mut Steps) {
     s.then_search_has_focus(Pinned);
     s.when_i_search("Remix");
     s.then_query_is(Pinned, "Remix");
-    s.then_search_preserves_rows(Pinned);
+    s.then_search_filters_rows(Pinned, &["Remix"]);
 }
 pub(super) fn rich_search(s: &mut Steps) {
     s.given_combobox_is_open();
@@ -418,7 +418,7 @@ pub(super) fn rich_search(s: &mut Steps) {
     s.then_search_has_focus(Rich);
     s.when_i_search("astro");
     s.then_query_is(Rich, "astro");
-    s.then_search_preserves_rows(Rich);
+    s.then_search_filters_rows(Rich, &["Astro"]);
 }
 pub(super) fn maximum_nextjs(s: &mut Steps) {
     s.given_combobox_is_open();

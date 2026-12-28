@@ -1,7 +1,7 @@
 //! Reference keys for the complete Explorer scope.
 
-/// The 84 panel keys in the approved source map.
-pub const REFERENCE_PANELS: [&str; 84] = [
+/// The 85 panel keys in the approved source map.
+pub const REFERENCE_PANELS: [&str; 85] = [
     "Label",
     "LayoutDirection",
     "LiveRegion",
@@ -29,6 +29,7 @@ pub const REFERENCE_PANELS: [&str; 84] = [
     "InputGroup",
     "NumberInput",
     "OtpInput",
+    "Picker",
     "Questionnaire",
     "Rating",
     "Speech",

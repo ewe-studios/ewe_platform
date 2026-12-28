@@ -10,8 +10,11 @@ use alloc::{
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{fill_spacer, horizontal_row, named_text, picker_button, sized_icon, with_class};
-use crate::components::{overlays::Popover, CancelButton};
+use super::{
+    DropdownMode, PickerPresentation, fill_spacer, horizontal_row, named_text, picker_button,
+    sized_icon, with_class,
+};
+use crate::components::{CancelButton, TextInput, overlays::Popover};
 
 /// Asset paths for combobox trigger, search, and row icons.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -386,6 +389,7 @@ pub struct Combobox {
     popup_label: HtmlText,
     remove_selection_label: HtmlText,
     clear_search_label: HtmlText,
+    picker_presentation: PickerPresentation,
 }
 
 impl Combobox {
@@ -424,7 +428,27 @@ impl Combobox {
             popup_label: HtmlText::from("Choices"),
             remove_selection_label: HtmlText::from("Remove selection"),
             clear_search_label: HtmlText::from("Clear search"),
+            picker_presentation: PickerPresentation::BuiltIn,
         }
+    }
+
+    /// Select built-in popup rendering or native operating system picker binding.
+    #[must_use]
+    pub const fn with_presentation(mut self, presentation: PickerPresentation) -> Self {
+        self.picker_presentation = presentation;
+        self
+    }
+
+    /// Alias for [`Self::with_presentation`] using [`DropdownMode`].
+    #[must_use]
+    pub const fn with_mode(self, mode: DropdownMode) -> Self {
+        self.with_presentation(mode)
+    }
+
+    /// Return the configured combobox presentation mode.
+    #[must_use]
+    pub const fn presentation(&self) -> PickerPresentation {
+        self.picker_presentation
     }
 
     /// Attach signed view state to interactive controls when true.
@@ -542,7 +566,8 @@ impl Combobox {
             return (0..self.options.len()).collect();
         }
         let query = query.to_lowercase();
-        let matches_label = |option: &ComboboxOption| option.label().to_lowercase().contains(&query);
+        let matches_label =
+            |option: &ComboboxOption| option.label().to_lowercase().contains(&query);
         if self.groups.is_empty() {
             return self
                 .options
@@ -593,7 +618,10 @@ impl Combobox {
     #[must_use]
     pub fn is_option_checked(&self, state: &ComboboxState, index: usize) -> bool {
         state.selected.contains(&index)
-            || self.options.get(index).is_some_and(ComboboxOption::is_pinned)
+            || self
+                .options
+                .get(index)
+                .is_some_and(ComboboxOption::is_pinned)
     }
 
     /// Select or toggle the option at `index` when allowed. Return true if the state changed.
@@ -643,8 +671,8 @@ impl Combobox {
             "dismiss" => state.close(),
             "confirm" if rows.is_empty() => return true,
             "query-clear" => state.clear_query(),
-            "up" => state.move_up(rows.len()),
-            "down" => state.move_down(rows.len()),
+            "up" => self.move_cursor(state, &rows, false),
+            "down" => self.move_cursor(state, &rows, true),
             _ => {
                 let index = if action == "confirm" {
                     Some(state.cursor)
@@ -660,29 +688,50 @@ impl Combobox {
         true
     }
 
+    fn move_cursor(&self, state: &mut ComboboxState, rows: &[usize], forward: bool) {
+        let len = rows.len();
+        if len == 0 {
+            return;
+        }
+        let start = state.cursor.min(len - 1);
+        for step in 1..=len {
+            let candidate = if forward {
+                (start + step) % len
+            } else {
+                (start + len - step) % len
+            };
+            if !self.is_option_disabled(state, rows[candidate]) {
+                state.cursor = candidate;
+                return;
+            }
+        }
+    }
+
     /// Render the combobox root, trigger button, and open popup list.
     #[must_use]
     pub fn render(&self, state: &ComboboxState) -> Html {
         let open = state.open && self.enabled;
         let trigger = self.render_trigger(state);
         let popup = open.then(|| self.render_popup(state));
-        let mut control = Html::view_element(
-            "Combobox",
-            vec![
-                ("id".into(), self.name.clone().into()),
-                ("a11y_label".into(), self.label.clone()),
-                (
-                    "expanded".into(),
-                    if open { "true" } else { "false" }.into(),
-                ),
-                (
-                    "enabled".into(),
-                    if self.enabled { "true" } else { "false" }.into(),
-                ),
-                ("class".into(), "kit-combo-control".into()),
-            ],
-            false,
-        );
+        let root_class = if matches!(self.picker_presentation, PickerPresentation::Native) {
+            "kit-combo-control native-picker native-dropdown"
+        } else {
+            "kit-combo-control"
+        };
+        let attrs = vec![
+            ("id".into(), self.name.clone().into()),
+            ("a11y_label".into(), self.label.clone()),
+            (
+                "expanded".into(),
+                if open { "true" } else { "false" }.into(),
+            ),
+            (
+                "enabled".into(),
+                if self.enabled { "true" } else { "false" }.into(),
+            ),
+            ("class".into(), root_class.into()),
+        ];
+        let mut control = Html::view_element("Combobox", attrs, false);
         control.children.push(trigger);
         if let Some(popup) = popup {
             control.children.push(popup);
@@ -713,9 +762,7 @@ impl Combobox {
         }
         let open = state.open && self.enabled;
         let trigger_class = match (open, state.focus_trigger) {
-            (true, true) => {
-                "kit-combo-trigger kit-combo-trigger-open focus-on-update center-face"
-            }
+            (true, true) => "kit-combo-trigger kit-combo-trigger-open focus-on-update center-face",
             (true, false) => "kit-combo-trigger kit-combo-trigger-open center-face",
             (false, true) => "kit-combo-trigger focus-on-update center-face",
             (false, false) => "kit-combo-trigger center-face",
@@ -739,7 +786,9 @@ impl Combobox {
         let base = self.name.as_ref();
         let empty = labels.is_empty();
         match &self.trigger_mode {
-            ComboboxTriggerMode::Count { noun } => self.render_trigger_count(labels.len(), noun),
+            ComboboxTriggerMode::Count { noun } if !empty => {
+                self.render_trigger_count(labels.len(), noun)
+            }
             ComboboxTriggerMode::Overflow { max_visible } if !empty => {
                 self.render_trigger_overflow(labels, *max_visible)
             }
@@ -788,11 +837,12 @@ impl Combobox {
 
     fn render_trigger_count(&self, count: usize, noun: &HtmlText) -> Vec<Html> {
         let base = self.name.as_ref();
-        let num = named_text(
-            format!("{base}-number"),
-            count.to_string(),
-            "kit-combo-number",
-        );
+        let count_text = if count > 99 {
+            "99+".to_owned()
+        } else {
+            count.to_string()
+        };
+        let num = named_text(format!("{base}-number"), count_text, "kit-combo-number");
         let mut circle = Html::view_element(
             "Stack",
             vec![
@@ -840,26 +890,31 @@ impl Combobox {
             self.icons.clear.clone(),
             12,
         );
-        let mut items = vec![
-            named_text(
-                format!("{base}-label"),
-                labels[0].to_owned(),
-                "kit-combo-chip",
-            ),
-            picker_button(
-                close_id,
-                self.remove_selection_label.clone(),
-                self.action.clone(),
-                "kit-combo-small-action center-face",
-                self.attach_state,
-            )
-            .render_with_content(close_icon, self.enabled),
-        ];
+        let chip = horizontal_row(
+            vec![
+                named_text(
+                    format!("{base}-label"),
+                    labels[0].to_owned(),
+                    "kit-combo-label",
+                ),
+                picker_button(
+                    close_id,
+                    self.remove_selection_label.clone(),
+                    self.action.clone(),
+                    "kit-combo-small-action center-face",
+                    self.attach_state,
+                )
+                .render_with_content(close_icon, self.enabled),
+            ],
+            "kit-combo-chip",
+            "4",
+        );
+        let mut items = vec![chip];
         if labels.len() > 1 {
             items.push(named_text(
                 format!("{base}-more"),
                 format!("+{}", labels.len() - 1),
-                "kit-combo-chip",
+                "kit-combo-muted",
             ));
         }
         items
@@ -949,7 +1004,7 @@ impl Combobox {
         popup.open();
         with_class(
             popup.render(content).expect("Open combobox popup"),
-            "kit-combo-popup popup-dropdown dismiss-on-trigger",
+            "kit-combo-popup popup-p-0 popup-dropdown dismiss-on-trigger",
         )
     }
 
@@ -1086,18 +1141,11 @@ impl Combobox {
         let classes = format!(
             "popup-initial-focus focus-on-update input-up-{base}-up input-down-{base}-down editor-accept-{base}-confirm editor-dismiss-{base}-dismiss kit-combo-search"
         );
-        let field = Html::view_element(
-            "SearchInput",
-            vec![
-                ("id".into(), format!("{base}-query").into()),
-                ("class".into(), classes.into()),
-                ("a11y_label".into(), self.search_label.clone()),
-                ("placeholder".into(), self.search_placeholder.clone()),
-                ("value".into(), HtmlText::from(state.query.clone())),
-                ("ewe:on:change".into(), self.action.clone().into()),
-            ],
-            false,
-        );
+        let field = TextInput::search(format!("{base}-query"), self.search_label.clone())
+            .with_placeholder(self.search_placeholder.clone())
+            .with_utility_classes(classes)
+            .with_change(self.action.clone())
+            .render(state.query.clone());
         let mut items = vec![
             sized_icon(
                 format!("{base}-magnifier"),

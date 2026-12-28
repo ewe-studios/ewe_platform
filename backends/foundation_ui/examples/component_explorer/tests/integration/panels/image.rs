@@ -22,17 +22,20 @@ async fn picture_exposes_its_source_and_text_alternative() {
     assert!(store.receive(&full));
 
     tap(&core, &mut store, "catalog-components").await;
+    let preview = named(&store, "gallery-image-sample");
+    assert_eq!(preview["kind"], "IMAGE");
+    assert_eq!(preview["props"]["SOURCE"], "/explorer-media/sdk.svg");
+    assert_eq!(preview["props"]["A11Y_LABEL"], "Python and Rust artwork");
+
     tap(&core, &mut store, "Image").await;
 
-    let image = named(&store, "image-sample");
+    assert_eq!(named(&store, "image-svg-title")["text"], "Remote SVG");
+    assert_eq!(
+        named(&store, "image-svg-help")["text"],
+        "Loads and renders an SVG from a remote URL."
+    );
+    let image = named(&store, "image-svg");
     assert_eq!(image["kind"], "IMAGE");
-    assert_eq!(image["props"]["SOURCE"], "/explorer-media/visits.png");
-    assert_eq!(
-        image["props"]["A11Y_LABEL"],
-        "Visits by day. Monday 4, Tuesday 7, Wednesday 5."
-    );
-    assert_eq!(
-        named(&store, "image-description")["text"],
-        image["props"]["A11Y_LABEL"]
-    );
+    assert_eq!(image["props"]["SOURCE"], "/explorer-media/sdk.svg");
+    assert_eq!(image["props"]["A11Y_LABEL"], "Python and Rust artwork");
 }

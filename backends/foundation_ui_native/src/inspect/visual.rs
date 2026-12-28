@@ -7,7 +7,7 @@ use foundation_inspect::images::{
     crop_clamped, delta_e, resize_auto, rgb_to_lab, ssim, to_gray, ImageLimits,
     RgbaImage as InspectRgba,
 };
-use image::{GenericImage as _, ImageFormat, Rgba, RgbaImage};
+use image::{GenericImage as _, ImageDecoder as _, ImageFormat, ImageReader, Rgba, RgbaImage};
 
 const SIDE_BY_SIDE_DIVIDER_WIDTH: u32 = 2;
 const SIDE_BY_SIDE_BACKGROUND: Rgba<u8> = Rgba([24, 24, 27, 255]);
@@ -325,19 +325,226 @@ fn from_inspect_rgba(image: InspectRgba) -> Result<RgbaImage, VisualCompareError
     })
 }
 
+/// Return true when an embedded International Color Consortium (ICC) profile describes Display P3.
+#[must_use]
+pub fn is_display_p3_icc_profile(profile: &[u8]) -> bool {
+    // Match ASCII "display p3" in the profile description or copyright tags.
+    let needle = b"display p3";
+    if profile.len() >= needle.len()
+        && profile
+            .windows(needle.len())
+            .any(|window| window.eq_ignore_ascii_case(needle))
+    {
+        return true;
+    }
+    // Match UTF-16BE "Display P3" used by ICC `mluc` description tags on macOS.
+    let utf16_be: [u8; 20] = [
+        0, b'D', 0, b'i', 0, b's', 0, b'p', 0, b'l', 0, b'a', 0, b'y', 0, b' ', 0, b'P', 0, b'3',
+    ];
+    profile.len() >= utf16_be.len()
+        && profile
+            .windows(utf16_be.len())
+            .any(|window| window == utf16_be)
+}
+
+/// Convert an RGBA image in-place from Display P3 to Standard Red Green Blue (sRGB).
+///
+/// Display P3 shares the sRGB transfer function and D65 white point, so each pixel converts by:
+/// decoding sRGB electro-optical transfer function (EOTF), multiplying by the linear Display P3
+/// to linear sRGB matrix, clamping to `[0.0, 1.0]`, and re-encoding with the sRGB transfer curve.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Converted channels are clamped to [0.0, 255.0] before casting to u8"
+)]
+pub fn convert_display_p3_to_srgb(image: &mut RgbaImage) {
+    for pixel in image.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        let lr = srgb_to_linear(f64::from(r) / 255.0);
+        let lg = srgb_to_linear(f64::from(g) / 255.0);
+        let lb = srgb_to_linear(f64::from(b) / 255.0);
+
+        let sr = (1.224_940_1 * lr - 0.224_940_4 * lg).clamp(0.0, 1.0);
+        let sg = (-0.042_056_9 * lr + 1.042_057_1 * lg).clamp(0.0, 1.0);
+        let sb = (-0.019_637_6 * lr - 0.078_636_1 * lg + 1.098_273_5 * lb).clamp(0.0, 1.0);
+
+        pixel.0 = [
+            (linear_to_srgb(sr) * 255.0).round().clamp(0.0, 255.0) as u8,
+            (linear_to_srgb(sg) * 255.0).round().clamp(0.0, 255.0) as u8,
+            (linear_to_srgb(sb) * 255.0).round().clamp(0.0, 255.0) as u8,
+            a,
+        ];
+    }
+}
+
+/// Convert an RGBA image in-place from an embedded RGB ICC profile's primaries to sRGB.
+///
+/// Parses ICC v2 and v4 RGB profiles with `rXYZ`/`gXYZ`/`bXYZ` D50 Profile Connection Space
+/// (PCS) primaries and applies the primaries gamut matrix in linear sRGB space so neutral grays
+/// remain invariant while wide-gamut colors (Display P3, wide-gamut displays) map accurately to
+/// sRGB. Returns `true` when the profile is parsed and applied.
+#[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Converted channels are clamped to [0.0, 255.0] before casting to u8"
+)]
+pub fn convert_icc_rgb_to_srgb(image: &mut RgbaImage, profile: &[u8]) -> bool {
+    let Some(matrix) = parse_icc_rgb_primaries_matrix(profile) else {
+        return false;
+    };
+    let mut srgb_lut = [0.0_f64; 256];
+    for (index, slot) in srgb_lut.iter_mut().enumerate() {
+        #[allow(clippy::cast_precision_loss, reason = "Index is in 0..=255")]
+        {
+            *slot = srgb_to_linear(index as f64 / 255.0);
+        }
+    }
+    for pixel in image.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        let lr = srgb_lut[usize::from(r)];
+        let lg = srgb_lut[usize::from(g)];
+        let lb = srgb_lut[usize::from(b)];
+
+        let sr = (matrix[0][0] * lr + matrix[0][1] * lg + matrix[0][2] * lb).clamp(0.0, 1.0);
+        let sg = (matrix[1][0] * lr + matrix[1][1] * lg + matrix[1][2] * lb).clamp(0.0, 1.0);
+        let sb = (matrix[2][0] * lr + matrix[2][1] * lg + matrix[2][2] * lb).clamp(0.0, 1.0);
+
+        pixel.0 = [
+            (linear_to_srgb(sr) * 255.0).round().clamp(0.0, 255.0) as u8,
+            (linear_to_srgb(sg) * 255.0).round().clamp(0.0, 255.0) as u8,
+            (linear_to_srgb(sb) * 255.0).round().clamp(0.0, 255.0) as u8,
+            a,
+        ];
+    }
+    true
+}
+
+/// Combined Bradford D50-to-D65 chromatic adaptation and XYZ D65-to-linear-sRGB matrix.
+const D50_XYZ_TO_LINEAR_SRGB: [[f64; 3]; 3] = [
+    [3.133_856_05, -1.616_866_49, -0.490_614_79],
+    [-0.978_768_25, 1.916_141_37, 0.033_454_07],
+    [0.071_945_29, -0.228_991_37, 1.405_242_68],
+];
+
+fn parse_icc_rgb_primaries_matrix(profile: &[u8]) -> Option<[[f64; 3]; 3]> {
+    if profile.len() < 132 {
+        return None;
+    }
+    // Data colour space must be "RGB " and PCS must be "XYZ ".
+    if &profile[16..20] != b"RGB " || &profile[20..24] != b"XYZ " {
+        return None;
+    }
+    let tag_count = usize::try_from(u32::from_be_bytes(profile[128..132].try_into().ok()?)).ok()?;
+    let table_end = 132_usize.checked_add(tag_count.checked_mul(12)?)?;
+    if table_end > profile.len() {
+        return None;
+    }
+
+    let find_tag = |sig: &[u8; 4]| -> Option<&[u8]> {
+        for idx in 0..tag_count {
+            let entry = 132 + idx * 12;
+            if &profile[entry..entry + 4] == sig {
+                let offset = usize::try_from(u32::from_be_bytes(
+                    profile[entry + 4..entry + 8].try_into().ok()?,
+                ))
+                .ok()?;
+                let size = usize::try_from(u32::from_be_bytes(
+                    profile[entry + 8..entry + 12].try_into().ok()?,
+                ))
+                .ok()?;
+                let end = offset.checked_add(size)?;
+                if end <= profile.len() {
+                    return Some(&profile[offset..end]);
+                }
+            }
+        }
+        None
+    };
+
+    let r_xyz = parse_icc_xyz(find_tag(b"rXYZ")?)?;
+    let g_xyz = parse_icc_xyz(find_tag(b"gXYZ")?)?;
+    let b_xyz = parse_icc_xyz(find_tag(b"bXYZ")?)?;
+
+    // Columns of M_rgb_to_d50 are r_xyz, g_xyz, b_xyz.
+    let cols = [r_xyz, g_xyz, b_xyz];
+    let mut matrix = [[0.0_f64; 3]; 3];
+    for row in 0..3 {
+        for col in 0..3 {
+            matrix[row][col] = D50_XYZ_TO_LINEAR_SRGB[row][0] * cols[col][0]
+                + D50_XYZ_TO_LINEAR_SRGB[row][1] * cols[col][1]
+                + D50_XYZ_TO_LINEAR_SRGB[row][2] * cols[col][2];
+        }
+    }
+
+    Some(matrix)
+}
+
+fn parse_icc_xyz(tag: &[u8]) -> Option<[f64; 3]> {
+    if tag.len() < 20 || &tag[0..4] != b"XYZ " {
+        return None;
+    }
+    let x = f64::from(i32::from_be_bytes(tag[8..12].try_into().ok()?)) / 65_536.0;
+    let y = f64::from(i32::from_be_bytes(tag[12..16].try_into().ok()?)) / 65_536.0;
+    let z = f64::from(i32::from_be_bytes(tag[16..20].try_into().ok()?)) / 65_536.0;
+    Some([x, y, z])
+}
+
+fn srgb_to_linear(channel: f64) -> f64 {
+    if channel <= 0.04045 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn linear_to_srgb(channel: f64) -> f64 {
+    if channel <= 0.003_130_8 {
+        12.92 * channel
+    } else {
+        1.055 * channel.powf(1.0 / 2.4) - 0.055
+    }
+}
+
 fn load_and_crop(
     path: &Path,
     crop: Option<VisualCropRect>,
     label: &str,
 ) -> Result<RgbaImage, VisualCompareError> {
-    let image = image::open(path)
+    let reader = ImageReader::open(path)
         .map_err(|error| {
             VisualCompareError::new(format!(
                 "Cannot open {label} image {}: {error}",
                 path.display()
             ))
         })?
+        .with_guessed_format()
+        .map_err(|error| {
+            VisualCompareError::new(format!(
+                "Cannot detect format for {label} image {}: {error}",
+                path.display()
+            ))
+        })?;
+    let mut decoder = reader.into_decoder().map_err(|error| {
+        VisualCompareError::new(format!(
+            "Cannot decode {label} image {}: {error}",
+            path.display()
+        ))
+    })?;
+    let icc_profile = decoder.icc_profile().ok().flatten();
+    let mut image = image::DynamicImage::from_decoder(decoder)
+        .map_err(|error| {
+            VisualCompareError::new(format!(
+                "Cannot decode pixels for {label} image {}: {error}",
+                path.display()
+            ))
+        })?
         .to_rgba8();
+    if let Some(profile) = icc_profile.as_deref() {
+        if !convert_icc_rgb_to_srgb(&mut image, profile) && is_display_p3_icc_profile(profile) {
+            convert_display_p3_to_srgb(&mut image);
+        }
+    }
     let Some(rect) = crop else {
         return Ok(image);
     };

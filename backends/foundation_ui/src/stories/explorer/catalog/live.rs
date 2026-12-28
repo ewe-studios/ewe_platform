@@ -41,7 +41,7 @@ pub(super) fn refresh(ctx: &Context, state: &Document) -> ActionResult {
 
 #[cfg(not(target_family = "wasm"))]
 pub(super) fn restore(ctx: &Context, route: &str) -> ActionResult {
-    use super::{client_vocabulary, panel_supported, panels, show_catalog, with_new_document};
+    use super::{client_vocabulary, panel_supported, show_catalog, with_new_document};
     use crate::stories::explorer::{collection, interrupt, language, message, order, settings, visuals, workspace};
 
     with_new_document(ctx, |state| {
@@ -49,7 +49,7 @@ pub(super) fn restore(ctx: &Context, route: &str) -> ActionResult {
         if route == "stories" {
             state.section = Section::Stories;
         } else if let Some(key) = route.strip_prefix("component/") {
-            if let Some(panel) = panels::by_key(key)
+            if let Some(panel) = super::explorer_panel_by_key(key)
                 .filter(|panel| panel_supported::<true>(panel, state, ctx, client_vocabulary(ctx)))
             {
                 state.panel_state.prepare_calendar(panel.key, ctx.inner())?;

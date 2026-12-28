@@ -1,6 +1,6 @@
 //! Keep a stacked band's bars and pointer highlight the same width.
 use super::{Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Surface};
-use gpui::{div, point, px, rgba, size, Div, IntoElement, ParentElement, Window};
+use gpui::{Div, IntoElement, ParentElement, Window, div, point, px, rgba, size};
 use std::borrow::Cow;
 
 #[derive(Clone, Copy)]
@@ -11,16 +11,24 @@ pub(super) struct Band {
 }
 
 pub(super) fn limit(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<f32> {
-    super::super::style::value(node, &surface.utilities, "stack-band-limit", dark)?
-        .parse::<f32>()
-        .ok()
-        .filter(|v| v.is_finite() && *v > 0.)
+    super::super::style::number(
+        node,
+        &surface.utilities,
+        foundation_theme::compiled::KnownProp::StackBandLimit,
+        dark,
+    )
+    .filter(|v| v.is_finite() && *v > 0.)
 }
 
 impl Band {
     pub(super) fn read(mark: &DrawingMark, limit: f32) -> Option<Self> {
-        let [DrawingCommand::Move([x, _]), DrawingCommand::Line([end, _]), DrawingCommand::Line(_), DrawingCommand::Line(_), DrawingCommand::Close] =
-            mark.commands.as_slice()
+        let [
+            DrawingCommand::Move([x, _]),
+            DrawingCommand::Line([end, _]),
+            DrawingCommand::Line(_),
+            DrawingCommand::Line(_),
+            DrawingCommand::Close,
+        ] = mark.commands.as_slice()
         else {
             return None;
         };

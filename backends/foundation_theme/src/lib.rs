@@ -19,17 +19,24 @@
 
 extern crate alloc;
 
+pub mod compiled;
 pub mod curve;
 pub mod palette;
 mod utilities;
 
+pub use phf;
+
 use alloc::borrow::Cow;
+use alloc::collections::BTreeMap;
+use alloc::format;
 use alloc::string::String;
+use alloc::sync::Arc;
 use alloc::vec::Vec;
+use compiled::{CompiledNativeTheme, compile_prop, sort_compiled_props};
 use core::fmt::Write as _;
-use utilities::{shared_utilities, PORTABLE_LAYOUT_UTILITIES};
 #[cfg(feature = "native-manifest")]
 pub use utilities::{NativeStyleValues, NativeUtilities};
+use utilities::{PORTABLE_LAYOUT_UTILITIES, shared_utilities};
 
 /// One design token: a `name` within a `category`, a `light` value, and an
 /// optional explicit `dark` value (auto-derived for colors when absent).
@@ -96,10 +103,11 @@ impl ThemeToken {
 /// [`css`](Self::css) into `<head>`.
 ///
 /// [`App::theme`]: https://docs.rs/foundation_wasm_ui
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GeneratedTheme {
     css: Cow<'static, str>,
     tokens: Cow<'static, [ThemeToken]>,
+    compiled_native: Option<CompiledNativeTheme>,
     #[cfg(feature = "native-manifest")]
     native_styles: Option<NativeStyleValues>,
 }
@@ -112,6 +120,7 @@ impl GeneratedTheme {
         Self {
             css: Cow::Borrowed(css),
             tokens: Cow::Borrowed(tokens),
+            compiled_native: None,
             #[cfg(feature = "native-manifest")]
             native_styles: None,
         }
@@ -124,9 +133,114 @@ impl GeneratedTheme {
         Self {
             css: Cow::Owned(css),
             tokens: Cow::Owned(tokens),
+            compiled_native: None,
             #[cfg(feature = "native-manifest")]
             native_styles: None,
         }
+    }
+
+    /// Attach a pre-compiled native theme table to this theme.
+    #[must_use]
+    pub fn with_compiled_native_theme(mut self, theme: CompiledNativeTheme) -> Self {
+        self.compiled_native = Some(theme);
+        self
+    }
+
+    /// Return the compiled native theme for this theme.
+    ///
+    /// When a pre-compiled static theme is attached and no token or manifest
+    /// overrides exist, this returns the static reference in constant time.
+    #[must_use]
+    pub fn compiled_native_theme(&self) -> CompiledNativeTheme {
+        #[cfg(feature = "native-manifest")]
+        let has_manifest = self.native_styles.is_some();
+        #[cfg(not(feature = "native-manifest"))]
+        let has_manifest = false;
+
+        if let Some(compiled) = &self.compiled_native {
+            if self.tokens.is_empty() && !has_manifest {
+                return compiled.clone();
+            }
+            let merged = self.base_raw_native_map();
+            let mut compiled_map = compiled.to_owned_map();
+            let mut final_map = BTreeMap::new();
+            for (class, props) in merged {
+                let mut entries: Vec<_> = props
+                    .into_iter()
+                    .map(|(name, [light, dark])| compile_prop(&name, &light, &dark))
+                    .collect();
+                if let Some(overrides) = compiled_map.remove(class.as_str()) {
+                    for prop in overrides {
+                        if let Some(slot) = entries.iter_mut().find(|e| e.key == prop.key) {
+                            *slot = prop;
+                        } else {
+                            entries.push(prop);
+                        }
+                    }
+                }
+                sort_compiled_props(&mut entries);
+                final_map.insert(class.into_boxed_str(), entries.into_boxed_slice());
+            }
+            for (class, mut props) in compiled_map {
+                sort_compiled_props(&mut props);
+                final_map.insert(class, props.into_boxed_slice());
+            }
+            return CompiledNativeTheme::Owned(Arc::new(final_map));
+        }
+
+        #[cfg(feature = "native-manifest")]
+        {
+            CompiledNativeTheme::from_native_values(&self.native_style_values())
+        }
+        #[cfg(not(feature = "native-manifest"))]
+        {
+            CompiledNativeTheme::from_raw_map(self.base_raw_native_map())
+        }
+    }
+
+    fn base_raw_native_map(&self) -> BTreeMap<String, BTreeMap<String, [String; 2]>> {
+        let mut entries: BTreeMap<String, BTreeMap<String, [String; 2]>> = BTreeMap::new();
+        for token in self.tokens() {
+            let mappings = shared_utilities(&token.category);
+            let dark = if token.category == "color" {
+                token
+                    .dark
+                    .as_deref()
+                    .map(String::from)
+                    .or_else(|| auto_dark(&token.light))
+            } else {
+                None
+            };
+            for (prefix, property) in mappings {
+                entries
+                    .entry(format!("{prefix}-{}", token.name))
+                    .or_default()
+                    .insert(
+                        String::from(*property),
+                        [
+                            String::from(token.light.as_ref()),
+                            dark.clone()
+                                .unwrap_or_else(|| String::from(token.light.as_ref())),
+                        ],
+                    );
+            }
+        }
+        for &(class, property, value) in PORTABLE_LAYOUT_UTILITIES {
+            entries.entry(String::from(class)).or_default().insert(
+                String::from(property),
+                [String::from(value), String::from(value)],
+            );
+        }
+        #[cfg(feature = "native-manifest")]
+        if let Some(styles) = &self.native_styles {
+            for (class, properties) in styles {
+                entries
+                    .entry(class.clone())
+                    .or_default()
+                    .extend(properties.clone());
+            }
+        }
+        entries
     }
 
     /// The generated stylesheet — inject this into `<head>`.
@@ -480,7 +594,10 @@ pub fn theme_css(tokens: &[ThemeToken]) -> String {
         let var = var_name(token);
         let name = &token.name;
         for (prefix, property) in shared_utilities(&token.category) {
-            let _ = writeln!(css, "[data-ewe-themed].{prefix}-{name} {{ {property}: var(--ewe-utility-{property},var({var})); }}");
+            let _ = writeln!(
+                css,
+                "[data-ewe-themed].{prefix}-{name} {{ {property}: var(--ewe-utility-{property},var({var})); }}"
+            );
         }
         match token.category.as_ref() {
             "color" => {

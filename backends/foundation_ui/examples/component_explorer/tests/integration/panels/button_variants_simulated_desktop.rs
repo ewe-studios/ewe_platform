@@ -4,8 +4,8 @@ use foundation_core::valtron::valtron_test;
 
 use crate::{
     button::variants::protocol::{
-        ButtonSize, Control, Example, GalleryOption, GroupChoice, Variant, ADDITIONAL_ACTIONS,
-        PROGRESS, SIZES, VARIANTS,
+        ADDITIONAL_ACTIONS, ButtonSize, Control, Example, GalleryOption, GroupChoice, PROGRESS,
+        SIZES, VARIANTS, Variant,
     },
     simulated_button::{Rect, ReferenceGallery, ReviewWindow, Section},
 };
@@ -77,27 +77,42 @@ impl ReferenceSteps {
 
     fn then_icons_share_the_reference_row(&self) {
         use Example::*;
+        let section = self.0.frame(Section::Icons);
+        let mut first_x = None;
         let mut previous = None;
-        for (example, x, width) in [
-            (IconConfirm, 307., 98.),
-            (IconAbort, 421., 83.),
-            (IconMaximize, 520., 107.),
-            (IconCustomChild, 643., 153.),
-            (IconGhostConfirm, 812., 96.),
-            (IconLink, 924., 51.),
-            (IconText, 991., 98.),
+        for (example, width) in [
+            (IconConfirm, 98.),
+            (IconAbort, 83.),
+            (IconMaximize, 107.),
+            (IconCustomChild, 153.),
+            (IconGhostConfirm, 96.),
+            (IconLink, 51.),
+            (IconText, 98.),
         ] {
             let bounds = self.0.example(example);
-            assert_eq!(
-                (bounds.x, bounds.width, bounds.center()[1]),
-                (x, width, 675.),
-                "{example:?}"
+            assert_eq!(bounds.center()[1], 675., "{example:?}");
+            assert!(
+                bounds.x >= section.x && bounds.right() <= section.right(),
+                "{example:?} fits in {section:?}: {bounds:?}"
+            );
+            // Allow small width differences from platform font metrics across macOS and Linux.
+            assert!(
+                (bounds.width - width).abs() <= 10.,
+                "{example:?}: expected width near {width}, got {}",
+                bounds.width
             );
             if let Some(right) = previous {
                 assert_eq!(bounds.x.to_bits(), f32::to_bits(right + 16.), "{example:?}");
+            } else {
+                first_x = Some(bounds.x);
             }
             previous = Some(bounds.right());
         }
+        let row_center = f32::midpoint(first_x.unwrap(), previous.unwrap());
+        assert!(
+            (row_center - section.center()[0]).abs() <= 1.,
+            "Icon row stays centered in {section:?}: {row_center}"
+        );
     }
 
     fn then_the_search_icon_is_centered(&self) {

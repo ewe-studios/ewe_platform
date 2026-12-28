@@ -77,10 +77,12 @@ fn chip<const SERVER: bool>(key: &str, title: &'static str, detail: &'static str
         "lifecycle-complete" => AttachmentState::Complete,
         _ => AttachmentState::Ready,
     };
+    let mut icons = AttachmentIcons::from_root("/explorer-media");
+    icons.spinner = "/explorer-media/loader.svg".into();
     let mut card = Attachment::file(format!("attachment-{key}"), title, detail)
         .with_size(size)
         .with_state(state)
-        .with_icons(AttachmentIcons::from_root("/explorer-media"));
+        .with_icons(icons);
     if key == "composer-file-failed" {
         card = card
             .with_retry_action(action_button::<SERVER>(&format!("{key}-retry"), "Retry"))

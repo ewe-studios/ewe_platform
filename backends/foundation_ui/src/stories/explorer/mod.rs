@@ -6,7 +6,7 @@ use foundation_ui_runtime::{
     view::ViewIds,
 };
 
-use super::{EmbeddedDirectory, EXPLORER_MEDIA};
+use super::{EXPLORER_MEDIA, EmbeddedDirectory};
 
 pub mod catalog;
 pub mod collection;
@@ -25,6 +25,8 @@ pub use panels::{ListSeed, REFERENCE_PANELS};
 
 /// Bundled native style manifest for the component explorer.
 pub const NATIVE_THEME_JSON: &str = include_str!("native-theme.json");
+
+include!(concat!(env!("OUT_DIR"), "/explorer_native_theme.rs"));
 
 /// Supply the host date for a reproducible Calendar session.
 #[derive(Clone, Copy, Debug)]

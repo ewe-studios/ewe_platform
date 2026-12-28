@@ -15,16 +15,93 @@ use std::{
     collections::BTreeSet,
     future::{ready, Future},
     pin::Pin,
+    sync::mpsc,
+    thread,
 };
 
 use ewe_specs::AsyncFixture;
-use foundation_ui_native::desktop::{px, HeadlessDesktop};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use protocol::{Action, Caption, Field, Section, SelectProtocol, Selection, VisibleOption};
 use spec::{desktop_cases, SelectSpec};
 
-use super::{click_named, HeadlessSession};
+use super::click_named;
+use crate::simulated_owned_outcomes::FrameCatalog;
 
-struct Fixture<const SERVER: bool>(Option<HeadlessSession>);
+type SessionTask = Box<dyn FnOnce(&mut HeadlessDesktop) + Send>;
+
+struct SelectSession {
+    tx: Option<mpsc::Sender<SessionTask>>,
+    handle: Option<thread::JoinHandle<()>>,
+}
+
+impl SelectSession {
+    async fn open(server: bool) -> Self {
+        let mut catalog = FrameCatalog::setup(server).await;
+        catalog.tap("catalog-components").await;
+        catalog.tap("Select").await;
+        let (view, core) = catalog.into_view();
+        let (tx, rx) = mpsc::channel::<SessionTask>();
+        let (ready_tx, ready_rx) = mpsc::channel::<()>();
+        let handle = thread::Builder::new()
+            .name("select-headless".to_owned())
+            .spawn(move || {
+                let theme = crate::native_theme().expect("Load the Explorer theme");
+                let assets = crate::launch_assets();
+                let mut host = HeadlessDesktop::open_with_launch(
+                    view,
+                    Some(core),
+                    size(px(1141.), px(1399.)),
+                    theme,
+                    &assets,
+                    !server,
+                );
+                host.set_reduce_motion(true);
+                host.redraw();
+                let _ = ready_tx.send(());
+                while let Ok(task) = rx.recv() {
+                    task(&mut host);
+                }
+            })
+            .expect("Start the Select headless desktop thread");
+        ready_rx.recv().expect("Wait for the Select desktop setup");
+        Self {
+            tx: Some(tx),
+            handle: Some(handle),
+        }
+    }
+
+    fn run<R: Send + 'static>(&self, f: impl FnOnce(&mut HeadlessDesktop) -> R + Send + 'static) -> R {
+        let (reply_tx, reply_rx) = mpsc::channel();
+        self.tx
+            .as_ref()
+            .expect("Select session is open")
+            .send(Box::new(move |host| {
+                let _ = reply_tx.send(f(host));
+            }))
+            .expect("Send task to Select desktop thread");
+        reply_rx
+            .recv()
+            .expect("Receive result from Select desktop thread")
+    }
+
+    fn close(mut self) {
+        self.tx.take();
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+impl Drop for SelectSession {
+    fn drop(&mut self) {
+        self.tx.take();
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+struct Fixture<const SERVER: bool>(Option<SelectSession>);
 type Local = Fixture<false>;
 type Server = Fixture<true>;
 
@@ -39,14 +116,7 @@ impl<const SERVER: bool> AsyncFixture for Fixture<SERVER> {
     }
 
     async fn prepare(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        self.0 = Some(
-            HeadlessSession::open(SERVER, 1141., 1399., true, |host| {
-                assert!(host.enter_named("catalog-components"), "Open Components");
-                assert!(host.enter_named("Select"), "Open Select");
-                host.redraw();
-            })
-            .await,
-        );
+        self.0 = Some(SelectSession::open(SERVER).await);
         Ok(())
     }
 

@@ -4,6 +4,7 @@ use core::num::{NonZeroU32, NonZeroUsize};
 
 use foundation_ui::{
     components::{
+        Button,
         charts::{ChartCard, ChartCardHeaderLayout, ChartReplayState},
         collections::{
             DataTableSelection, DataTableSortDirection, DataTableState, VirtualListViewport,
@@ -15,7 +16,6 @@ use foundation_ui::{
             TimeField, TimeFieldLabels,
         },
         visuals::{BarChart, BarValue},
-        Button,
     },
     shared::rows::VirtualListViewport as SharedViewport,
 };
@@ -84,14 +84,21 @@ fn calendar_navigation_pages_months_and_pickers() {
     assert!(!nav.can_step(true));
 
     let picker = nav
-        .render_picker("cal-picker", "Choose a month".into(), |_, value, selected| {
-            Button::new(format!("pick-{value}"), value.to_string(), "host:cal")
-                .with_selected(selected)
-                .render(true)
-        })
+        .render_picker(
+            "cal-picker",
+            "Choose a month".into(),
+            |_, value, selected| {
+                Button::new(format!("pick-{value}"), value.to_string(), "host:cal")
+                    .with_selected(selected)
+                    .render(true)
+            },
+        )
         .expect("Month picker renders");
     assert_eq!(attr(&picker, "id"), Some("cal-picker"));
-    assert_eq!(attr(find_by_id(&picker, "pick-3").unwrap(), "checked"), Some("true"));
+    assert_eq!(
+        attr(find_by_id(&picker, "pick-3").unwrap(), "checked"),
+        Some("true")
+    );
 
     assert_eq!(nav.choose("month-11"), Some(CalendarView::Months));
     assert_eq!(nav.view(), CalendarView::Days);
@@ -124,22 +131,19 @@ fn calendar_render_month_grid_supports_preview_slice_and_detail_selection() {
     let preview = cal.render_month_grid(&weekdays(), &[section], &CalendarMonthStyle::preview());
     assert_eq!(
         attr(&preview, "class"),
-        Some("explorer-calendar-preview-layout calendar-days")
+        Some("calendar-preview-layout calendar-days")
     );
     let month_box = find_by_id(&preview, "calendar-travel-march").expect("Month stack exists");
-    assert_eq!(attr(month_box, "class"), Some("explorer-calendar-preview-month"));
+    assert_eq!(attr(month_box, "class"), Some("calendar-preview-month"));
 
     let blocked = find_by_id(&preview, "calendar-travel-2028-03-02").expect("Day 2 exists");
     assert_eq!(attr(blocked, "enabled"), Some("false"));
-    assert_eq!(
-        attr(blocked, "a11y_label"),
-        Some("March 2028, day 2")
-    );
+    assert_eq!(attr(blocked, "a11y_label"), Some("March 2028, day 2"));
     let selected = find_by_id(&preview, "calendar-travel-2028-03-03").expect("Day 3 exists");
     assert_eq!(attr(selected, "checked"), Some("true"));
     assert_eq!(
         attr(selected, "class"),
-        Some("explorer-calendar-day calendar-day explorer-calendar-day-selected")
+        Some("calendar-day-cell calendar-day calendar-day-selected")
     );
     assert_eq!(text_content(selected), Some("3"));
     assert!(find_by_id(&preview, "calendar-travel-2028-03-05").is_none());
@@ -196,7 +200,10 @@ fn dropdown_labels() -> DatePickerDropdownLabels {
 
 #[test]
 fn date_picker_presets_clear_and_anchored_popover_render() {
-    assert_eq!(DatePickerSize::from_key("large"), Some(DatePickerSize::Large));
+    assert_eq!(
+        DatePickerSize::from_key("large"),
+        Some(DatePickerSize::Large)
+    );
     assert_eq!(DatePickerSize::from_key("huge"), None);
 
     let mut picker = DatePicker::range("range-field", "Choose a range", "host:date")
@@ -215,7 +222,10 @@ fn date_picker_presets_clear_and_anchored_popover_render() {
         picker.committed(),
         Some(DateRange::new(date(2027, 12, 9), date(2028, 3, 8)))
     );
-    assert_eq!(picker.formatted_value().as_deref(), Some("2027/12/09 - 2028/03/08"));
+    assert_eq!(
+        picker.formatted_value().as_deref(),
+        Some("2027/12/09 - 2028/03/08")
+    );
     assert!(!picker.apply_preset("last-missing", anchor));
 
     let closed = picker.render_dropdown(&dropdown_labels(), anchor);
@@ -356,7 +366,7 @@ fn chart_card_and_replay_state_wrap_and_animate_drawings() {
     .render(bar, plot);
 
     assert_eq!(attr(&card, "id"), Some("chart-bar-card"));
-    assert_eq!(attr(&card, "class"), Some("explorer-chart-case"));
+    assert_eq!(attr(&card, "class"), Some("chart-card"));
     assert_eq!(
         text_content(find_by_id(&card, "chart-bar-heading").unwrap()),
         Some("Monthly Revenue")

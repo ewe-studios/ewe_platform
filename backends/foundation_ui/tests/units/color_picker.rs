@@ -269,7 +269,7 @@ fn color_panel_and_popover_render_palette_hsla_and_conditional_hex_footer() {
     let hex_input = find_by_id(&popup, "color-picker-hex").expect("Hex input");
     assert_eq!(
         attribute(hex_input, "class"),
-        Some("selectable-input picker-hex input-uppercase-ascii focus-on-update")
+        Some("text-input selectable-input picker-hex input-uppercase-ascii focus-on-update")
     );
 }
 

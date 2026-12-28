@@ -1,8 +1,9 @@
 //! Paint solid and shaded columns inside the plot area.
 use super::{
-    entrance::Frame, project, Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Surface,
+    Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Surface, entrance::Frame, project,
 };
-use gpui::{fill, linear_color_stop, linear_gradient, point, px, rgba, Hsla, PaintQuad, Rgba};
+use foundation_theme::compiled::{KnownProp, StyleKeyword};
+use gpui::{Hsla, PaintQuad, fill, linear_color_stop, linear_gradient, point, px, rgba};
 
 // Reserve the gutter for axis labels. Keep the full drawing surface by default.
 pub(super) fn plot_inset(
@@ -10,18 +11,17 @@ pub(super) fn plot_inset(
     surface: &Surface,
     dark: bool,
 ) -> impl Fn(Bounds<Pixels>) -> Bounds<Pixels> + 'static {
-    let inset = |name| {
+    let inset = |key| {
         px(
-            super::super::style::value(node, &surface.utilities, name, dark)
-                .and_then(|s| s.parse::<f32>().ok())
+            super::super::style::number(node, &surface.utilities, key, dark)
                 .unwrap_or_default()
                 .max(0.),
         )
     };
     let (left, top, bottom) = (
-        inset("plot-inset-left"),
-        inset("plot-inset-top"),
-        inset("plot-inset-bottom"),
+        inset(KnownProp::PlotInsetLeft),
+        inset(KnownProp::PlotInsetTop),
+        inset(KnownProp::PlotInsetBottom),
     );
     move |mut area| {
         let x = left.min(area.size.width);
@@ -46,20 +46,39 @@ pub(super) struct Shading {
 
 impl Shading {
     pub(super) fn new(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Self> {
-        let value = |name| super::super::style::value(node, &surface.utilities, name, dark);
-        let axis = if let Some(kind @ ("top" | "all")) = value("bar-corners") {
-            Axis::Solid { all: kind == "all" }
-        } else {
-            match value("bar-gradient")? {
-                "across" => Axis::Across,
-                "down" => Axis::Down,
-                "diagonal" => Axis::Diagonal(Rgba::try_from(value("bar-end-color")?).ok()?.into()),
+        let axis = match super::super::style::keyword(
+            node,
+            &surface.utilities,
+            KnownProp::BarCorners,
+            dark,
+        ) {
+            Some(StyleKeyword::Top) => Axis::Solid { all: false },
+            Some(StyleKeyword::All) => Axis::Solid { all: true },
+            _ => match super::super::style::keyword(
+                node,
+                &surface.utilities,
+                KnownProp::BarGradient,
+                dark,
+            )? {
+                StyleKeyword::Across => Axis::Across,
+                StyleKeyword::Down => Axis::Down,
+                StyleKeyword::Diagonal => Axis::Diagonal(
+                    super::super::style::color(
+                        node,
+                        &surface.utilities,
+                        KnownProp::BarEndColor,
+                        dark,
+                    )?
+                    .into(),
+                ),
                 _ => return None,
-            }
+            },
         };
-        let radius = px(value("bar-radius")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or_default());
+        let radius =
+            px(
+                super::super::style::number(node, &surface.utilities, KnownProp::BarRadius, dark)
+                    .unwrap_or_default(),
+            );
         Some(Self { axis, radius })
     }
 

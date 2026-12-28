@@ -10,13 +10,13 @@ use std::{
 };
 
 use gpui::{
-    div, px, relative, AnyElement, App, Context, Div, InteractiveElement, IntoElement,
-    ParentElement, Pixels, SpringConfig, SpringState, Stateful, Styled, Window,
+    AnyElement, App, Context, Div, InteractiveElement, IntoElement, ParentElement, Pixels,
+    SpringConfig, SpringState, Stateful, Styled, Window, div, px, relative,
 };
 
 use super::{
-    super::keyboard::has_class, element, style, ButtonFocusKey, DesktopDirection, DesktopNode,
-    Surface,
+    super::keyboard::has_class, ButtonFocusKey, DesktopDirection, DesktopNode, Surface, element,
+    style,
 };
 
 #[derive(Default)]
@@ -254,13 +254,12 @@ pub(super) fn place(
     else {
         return view;
     };
-    let offset = style::value(
+    let offset = style::signed_points(
         node,
         &surface.utilities,
-        "carousel-arrow-offset",
+        foundation_theme::compiled::KnownProp::CarouselArrowOffset,
         viewport.dark,
     )
-    .and_then(style::signed_points)
     .unwrap_or_default();
     match side {
         "top" => view.absolute().bottom(relative(1.)).mb(offset),

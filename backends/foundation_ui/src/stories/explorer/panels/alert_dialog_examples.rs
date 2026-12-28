@@ -218,12 +218,13 @@ impl Examples {
                     .with_header_utility_classes("kit-confirm-wide"),
                 "sync" => configured
                     .with_close_button(
-                        button::<SERVER>("cross", "Close").with_utility_classes("kit-confirm-cross"),
+                        button::<SERVER>("cross", "Close")
+                            .with_utility_classes("kit-confirm-cross"),
                         Some(glyph(
                             "alert-dialog-cross-icon",
                             "/explorer-media/close.svg",
                             "icon-tint kit-confirm-cross-icon",
-                            "16",
+                            "14",
                         )),
                     )
                     .with_header_utility_classes("kit-confirm-wide"),
@@ -249,10 +250,7 @@ impl Examples {
     }
 }
 
-fn button<const SERVER: bool>(
-    command: &str,
-    label: &'static str,
-) -> crate::components::Button {
+fn button<const SERVER: bool>(command: &str, label: &'static str) -> crate::components::Button {
     sample_actions::button::<SERVER, Samples>("AlertDialog", command, label)
 }
 
@@ -320,7 +318,9 @@ impl Example {
 
     fn footer_classes(&self) -> &'static str {
         match self.key {
-            "draft" => "kit-confirm-wide kit-confirm-muted kit-confirm-padded kit-confirm-separator",
+            "draft" => {
+                "kit-confirm-wide kit-confirm-muted kit-confirm-padded kit-confirm-separator"
+            }
             "update" => "kit-confirm-wide kit-confirm-muted kit-confirm-actions",
             _ => "kit-confirm-wide kit-confirm-actions",
         }

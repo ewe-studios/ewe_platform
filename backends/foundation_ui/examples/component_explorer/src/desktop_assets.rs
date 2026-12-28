@@ -83,14 +83,23 @@ pub fn launch_assets() -> LaunchAssets {
         "Marker/documentation-link",
         "https://gpui-kit.com/",
     )
+    .with_external_link(
+        "empty-learn-more",
+        "https://github.com/ewe-studios/ewe_platform",
+        "https://github.com/ewe-studios/ewe_platform",
+    )
+    .with_external_link(
+        "empty-read-docs",
+        "https://github.com/ewe-studios/ewe_platform",
+        "https://github.com/ewe-studios/ewe_platform",
+    )
 }
 
-/// Return the Explorer native theme, with a readable error if its manifest is invalid.
+/// Return the Explorer native theme backed by the build-time compiled table.
 ///
 /// # Errors
-/// Reports a parse error in the bundled native style manifest.
+/// Returns an error string when theme initialization fails.
 pub fn native_theme() -> Result<GeneratedTheme, String> {
-    GeneratedTheme::from_static("", &[])
-        .with_native_manifest(foundation_ui::stories::explorer::NATIVE_THEME_JSON)
-        .map_err(|error| error.to_string())
+    Ok(GeneratedTheme::from_static("", &[])
+        .with_compiled_native_theme(foundation_ui::stories::explorer::EXPLORER_NATIVE_THEME))
 }

@@ -106,7 +106,7 @@ impl Gallery {
         );
 
         foundation_ui_runtime::html! {
-            <Stack id="speech-gallery" spacing="12" class="speech-page">
+            <Stack id="speech-gallery" spacing="36" class="speech-page">
                 {error_notice}
                 {sec1}
                 {sec2}
@@ -122,10 +122,10 @@ fn section(id: &str, heading: &str, description: &str, content: Html) -> Html {
     let heading = heading.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack class="kit-section" spacing="0">
-            <Text id={heading_id} class="kit-alert-section-title">{heading}</Text>
-            <Text id={desc_id} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame_id} class="tf-frame" align="center">
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading_id} class="kit-combo-heading">{heading}</Text>
+            <Text id={desc_id} class="kit-combo-description">{description}</Text>
+            <Stack id={frame_id} class="kit-combo-frame" align="center">
                 {content}
             </Stack>
         </Stack>

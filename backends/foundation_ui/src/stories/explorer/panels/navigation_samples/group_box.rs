@@ -1,10 +1,10 @@
 //! Render the five `GroupBox` Kit parity examples with independent named state.
 
-use super::{button, gesture_action, ActionError, ErrorTrace, Html};
+use super::{ActionError, ErrorTrace, Html, button, gesture_action};
 use crate::{
     components::{
+        Checkbox, Radio, RadioGroup, RadioSize, Switch, SwitchColor, SwitchSize,
         navigation::{GroupBox, GroupBoxVariant},
-        Checkbox, Radio, RadioGroup, Switch, SwitchColor, SwitchSize,
     },
     shared::ui_base::{CheckState, SwitchState},
 };
@@ -117,7 +117,7 @@ impl Gallery {
         let without_title = self.render_without_title::<SERVER>();
         let custom = render_custom();
         foundation_ui_runtime::html! {
-            <Stack id="group-box-demo" class="kit-gb-page" spacing="24">
+            <Stack id="group-box-demo" class="kit-gb-page" spacing="46">
                 {section("default", "Default", default_box)}
                 {section("filled", "Filled", filled)}
                 {section("outlined", "Outlined", outlined)}
@@ -151,7 +151,7 @@ impl Gallery {
             })
             .collect();
         let save = button::<SERVER>("GroupBox", "save-preferences", "Save preferences")
-            .with_utility_classes("kit-gb-primary-btn")
+            .with_utility_classes("kit-gb-primary-btn center-face")
             .render(true);
         items.push(save);
         GroupBox::new("group-box-default", Some("Email notifications".into()))
@@ -176,7 +176,7 @@ impl Gallery {
             self.filled_private_contributions,
         );
         let save = button::<SERVER>("GroupBox", "save-contributions", "Save")
-            .with_utility_classes("kit-gb-primary-btn")
+            .with_utility_classes("kit-gb-primary-btn center-face")
             .render(true);
         let footer = foundation_ui_runtime::html! {
             <Text id="group-box-filled-footer" class="kit-gb-footer">Private contributions never reveal repository names.</Text>
@@ -201,6 +201,8 @@ impl Gallery {
                 super::sample_actions::value("GroupBox", &cmd),
                 super::sample_actions::action::<SERVER, super::Navigation>(),
             )
+            .with_size(RadioSize::Medium)
+            .with_utility_classes("kit-gb-radio")
             .with_property_updates();
             let radio = if SERVER {
                 radio.with_action_state()
@@ -262,7 +264,7 @@ fn section(key: &str, title: &str, content: Html) -> Html {
     let heading_id = format!("group-box-{key}-heading");
     let frame_id = format!("group-box-{key}-frame");
     foundation_ui_runtime::html! {
-        <Stack class="kit-gb-section" spacing="8">
+        <Stack class="kit-gb-section" spacing="12">
             <Text id={heading_id} class="kit-gb-section-title">{title}</Text>
             <Stack id={frame_id} class="kit-gb-frame" align="center">{content}</Stack>
         </Stack>
@@ -278,8 +280,11 @@ fn switch<const SERVER: bool>(name: &'static str, label: &'static str, checked: 
     } else {
         control
     };
-    control.render(SwitchState {
-        checked,
-        enabled: true,
-    })
+    super::sample_actions::with_class(
+        control.render(SwitchState {
+            checked,
+            enabled: true,
+        }),
+        "kit-gb-switch",
+    )
 }

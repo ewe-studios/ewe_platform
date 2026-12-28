@@ -175,11 +175,10 @@ impl Gallery {
         let workflow = self.render_workflow_controls::<SERVER>(ctx);
         foundation_ui_runtime::html! {
             <Stack id="table-gallery" class="example-block" spacing="0">
-                <Stack height="8"/>
                 {toolbar}
-                <Stack height="22"/>
+                <Stack height="30"/>
                 {default_section}
-                <Stack height="50"/>
+                <Stack height="55"/>
                 {bordered_section}
                 {workflow}
             </Stack>
@@ -223,13 +222,19 @@ impl Gallery {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn render_default(&self, ctx: &Ctx) -> Html {
         let pad = self.size.padding_class();
-        let invoice_style = format!("static-table-cell {pad} kit-carousel-report");
-        let status_style = format!("static-table-cell {pad}");
-        let method_style = format!("static-table-cell co-grow {pad} kit-carousel-report");
-        let amount_style = format!("static-table-cell solid-end {pad} kit-carousel-report");
-        let date_style = format!("static-table-cell solid-end {pad} kit-carousel-report");
+        let row_scale = if self.size == TableSize::Medium {
+            " table-row-medium"
+        } else {
+            ""
+        };
+        let invoice_style = format!("static-table-cell table-col-invoice-default {pad} kit-carousel-report");
+        let status_style = format!("static-table-cell table-col-1 {pad}");
+        let method_style = format!("static-table-cell table-col-1 {pad} kit-carousel-report table-cell-text");
+        let amount_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
+        let date_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
 
         let mut rows = Vec::with_capacity(8);
         for (index, invoice) in INVOICES.iter().enumerate() {
@@ -242,7 +247,7 @@ impl Gallery {
             .with_appearance(TagStyle::Outline, TagShape::Rounded)
             .with_size(TagSize::XSmall)
             .with_utility_classes(format!(
-                "example-tag-small example-soft {}",
+                "example-tag-small kit-table-status-tag example-soft {}",
                 invoice.outline_class
             ))
             .render();
@@ -258,12 +263,14 @@ impl Gallery {
                         TableCell::new(format!("{row_id}-date"), invoice.date),
                     ],
                 )
-                .with_utility_classes("hover-group dropdown-ghost description-bottom color-fill-ffffffFF-171717FF"),
+                .with_utility_classes(format!(
+                    "hover-group dropdown-ghost description-bottom color-fill-ffffffFF-171717FF{row_scale}"
+                )),
             );
         }
 
-        let total_label_style = format!("static-table-cell co-grow {pad} kit-carousel-report");
-        let total_amount_style = format!("static-table-cell solid-end {pad} kit-carousel-report");
+        let total_label_style = format!("static-table-cell table-col-total-label {pad} kit-carousel-report");
+        let total_amount_style = format!("static-table-cell table-col-2 solid-end {pad} kit-carousel-report");
         rows.push(
             TableRow::new(
                 "table-default-total",
@@ -276,7 +283,7 @@ impl Gallery {
                         .with_cell_style(total_amount_style),
                 ],
             )
-            .with_utility_classes("color-fill-fafafaFF-202020FF description-bottom"),
+            .with_utility_classes(format!("color-fill-fafafaFF-202020FF{row_scale}")),
         );
 
         let caption = foundation_i18n::text!(ctx, "A list of your recent invoices.");
@@ -294,10 +301,15 @@ impl Gallery {
         .expect("Cover all five columns");
 
         let header_cell = format!("static-table-header {pad} kit-alert-caption color-fill-fafafaFF-202020FF");
+        let header_scale = if self.size == TableSize::Medium {
+            " table-header-medium"
+        } else {
+            ""
+        };
         let mut grid = table
             .render_grouped(
                 "table-default-header",
-                "color-fill-fafafaFF-202020FF description-bottom",
+                &format!("color-fill-fafafaFF-202020FF description-bottom{header_scale}"),
                 [
                     &invoice_style,
                     &status_style,
@@ -309,7 +321,7 @@ impl Gallery {
             )
             .expect("Render valid five-column default table");
 
-        apply_default_layout(&mut grid, &header_cell, pad, self.size);
+        apply_default_layout(&mut grid, &header_cell, pad);
 
         let heading = foundation_i18n::text!(ctx, "Default");
         foundation_ui_runtime::html! {
@@ -327,10 +339,15 @@ impl Gallery {
 
     fn render_bordered(&self, ctx: &Ctx) -> Html {
         let pad = self.size.padding_class();
-        let invoice_style = format!("static-table-cell {pad} kit-carousel-report");
-        let method_style = format!("static-table-cell co-grow {pad} kit-carousel-report");
-        let amount_style = format!("static-table-cell solid-end {pad} kit-carousel-report");
-        let date_style = format!("static-table-cell solid-end {pad} kit-carousel-report");
+        let row_scale = if self.size == TableSize::Medium {
+            " table-row-medium"
+        } else {
+            ""
+        };
+        let invoice_style = format!("static-table-cell table-col-invoice-bordered {pad} kit-carousel-report");
+        let method_style = format!("static-table-cell table-col-1 {pad} kit-carousel-report table-cell-text");
+        let amount_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
+        let date_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
 
         let mut rows = Vec::with_capacity(6);
         for (index, invoice) in INVOICES.iter().take(6).enumerate() {
@@ -350,7 +367,9 @@ impl Gallery {
                         TableCell::new(format!("{row_id}-date"), invoice.date),
                     ],
                 )
-                .with_utility_classes(format!("hover-group dropdown-ghost description-bottom {fill}")),
+                .with_utility_classes(format!(
+                    "hover-group dropdown-ghost description-bottom {fill}{row_scale}"
+                )),
             );
         }
 
@@ -361,23 +380,28 @@ impl Gallery {
         )
         .with_borders(true);
 
+        let header_scale = if self.size == TableSize::Medium {
+            " table-header-medium"
+        } else {
+            ""
+        };
         let mut grid = table
             .render_grouped(
                 "table-bordered-header",
-                "color-fill-fafafaFF-202020FF description-bottom",
+                &format!("color-fill-fafafaFF-202020FF description-bottom kit-table-bordered-header{header_scale}"),
                 [&invoice_style, &method_style, &amount_style, &date_style],
                 rows,
             )
             .expect("Render valid four-column bordered table");
 
-        apply_bordered_layout(&mut grid, pad, self.size);
+        apply_bordered_layout(&mut grid, pad);
 
         let heading = foundation_i18n::text!(ctx, "Bordered");
         foundation_ui_runtime::html! {
             <Stack id="table-bordered-section" class="kit-section" spacing="6">
                 <Text id="table-bordered-heading" class="kit-alert-section-title">{heading}</Text>
                 <Stack id="table-bordered-frame" class="kit-alert-frame color-fill-ffffffFF-171717FF" spacing="0">
-                    <Stack id="table-bordered-inner" class="kit-menu-popup" padding="0" spacing="0">
+                    <Stack id="table-bordered-inner" class="kit-table-bordered-inner" padding="0" spacing="0">
                         {grid}
                     </Stack>
                 </Stack>
@@ -417,90 +441,51 @@ fn span(value: usize) -> NonZeroUsize {
     NonZeroUsize::new(value).expect("Span must be non-zero")
 }
 
-fn apply_default_layout(grid: &mut Html, header_cell_class: &str, pad: &str, size: TableSize) {
+fn apply_default_layout(grid: &mut Html, header_cell_class: &str, pad: &str) {
     grid.attributes.push(("width".into(), "100%".into()));
-    let last_index = grid.children.len().saturating_sub(1);
-    for (row_index, row) in grid.children.iter_mut().enumerate() {
+    if let Some(header_row) = grid.children.first_mut() {
+        header_row.attributes.push(("width".into(), "100%".into()));
+        let classes = [
+            format!(
+                "static-table-header table-col-invoice-default {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+            format!("{header_cell_class} table-col-2"),
+            format!("{header_cell_class} table-col-1 solid-end"),
+            format!("{header_cell_class} table-col-1 solid-end"),
+        ];
+        for (col_index, cell) in header_row.children.iter_mut().enumerate() {
+            replace_class(cell, &classes[col_index]);
+        }
+    }
+    for row in grid.children.iter_mut().skip(1) {
         row.attributes.push(("width".into(), "100%".into()));
-        if size == TableSize::Medium {
-            let h = if row_index == 0 {
-                "31"
-            } else if row_index == 4 {
-                "55"
-            } else {
-                "32"
-            };
-            row.attributes.push(("height".into(), h.into()));
-        }
-        if row_index == 0 {
-            let classes = [
-                format!("static-table-header {pad} kit-alert-caption color-fill-fafafaFF-202020FF"),
-                format!("{header_cell_class} co-grow"),
-                format!("{header_cell_class} solid-end"),
-                format!("{header_cell_class} solid-end"),
-            ];
-            for (col_index, cell) in row.children.iter_mut().enumerate() {
-                replace_class(cell, &classes[col_index]);
-                match col_index {
-                    0 => cell.attributes.push(("width".into(), "150".into())),
-                    2 => cell.attributes.push(("width".into(), "110".into())),
-                    3 => cell.attributes.push(("width".into(), "180".into())),
-                    _ => {}
-                }
-            }
-        } else if row_index == last_index {
-            for (col_index, cell) in row.children.iter_mut().enumerate() {
-                if col_index == 1 {
-                    cell.attributes.push(("width".into(), "290".into()));
-                }
-            }
-        } else {
-            for (col_index, cell) in row.children.iter_mut().enumerate() {
-                match col_index {
-                    0 => cell.attributes.push(("width".into(), "150".into())),
-                    1 => cell.attributes.push(("width".into(), "142".into())),
-                    3 => cell.attributes.push(("width".into(), "110".into())),
-                    4 => cell.attributes.push(("width".into(), "180".into())),
-                    _ => {}
-                }
-            }
-        }
     }
 }
 
-fn apply_bordered_layout(grid: &mut Html, pad: &str, size: TableSize) {
+fn apply_bordered_layout(grid: &mut Html, pad: &str) {
     grid.attributes.push(("width".into(), "100%".into()));
-    for (row_index, row) in grid.children.iter_mut().enumerate() {
+    if let Some(header_row) = grid.children.first_mut() {
+        header_row.attributes.push(("width".into(), "100%".into()));
+        let classes = [
+            format!(
+                "static-table-header table-col-invoice-bordered {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+            format!(
+                "static-table-header table-col-1 {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+            format!(
+                "static-table-header table-col-1 solid-end {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+            format!(
+                "static-table-header table-col-1 solid-end {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+        ];
+        for (col_index, cell) in header_row.children.iter_mut().enumerate() {
+            replace_class(cell, &classes[col_index]);
+        }
+    }
+    for row in grid.children.iter_mut().skip(1) {
         row.attributes.push(("width".into(), "100%".into()));
-        if size == TableSize::Medium {
-            let h = if row_index == 0 {
-                "31"
-            } else if row_index == 4 {
-                "55"
-            } else {
-                "32"
-            };
-            row.attributes.push(("height".into(), h.into()));
-        }
-        if row_index == 0 {
-            let classes = [
-                format!("static-table-header {pad} kit-alert-caption color-fill-fafafaFF-202020FF"),
-                format!("static-table-header co-grow {pad} kit-alert-caption color-fill-fafafaFF-202020FF"),
-                format!("static-table-header solid-end {pad} kit-alert-caption color-fill-fafafaFF-202020FF"),
-                format!("static-table-header solid-end {pad} kit-alert-caption color-fill-fafafaFF-202020FF"),
-            ];
-            for (col_index, cell) in row.children.iter_mut().enumerate() {
-                replace_class(cell, &classes[col_index]);
-            }
-        }
-        for (col_index, cell) in row.children.iter_mut().enumerate() {
-            match col_index {
-                0 => cell.attributes.push(("width".into(), "100".into())),
-                2 => cell.attributes.push(("width".into(), "110".into())),
-                3 => cell.attributes.push(("width".into(), "265".into())),
-                _ => {}
-            }
-        }
     }
 }
 

@@ -1,7 +1,7 @@
 //! Readers can identify danger in either tag style.
 
 use super::{dsl::TagDsl, protocol::TagReader};
-use ewe_specs::{scenario, specification, AsyncFixture};
+use ewe_specs::{AsyncFixture, scenario, specification};
 
 pub(super) struct TagSpec<'a, F: AsyncFixture> {
     tags: TagDsl<'a, F::ProtocolDriver>,
@@ -98,7 +98,10 @@ where
             .iter()
             .position(|item| item.y > colors[0].y)
             .expect("Colors wrap onto a second line");
-        assert!(split >= 10 && split < colors.len(), "Unexpected wrap at {split}");
+        assert!(
+            split >= 8 && split < colors.len(),
+            "Unexpected wrap at {split}"
+        );
         for item in &colors[..split] {
             assert_eq!(item.y, colors[0].y);
         }

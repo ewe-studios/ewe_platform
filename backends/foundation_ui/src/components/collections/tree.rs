@@ -17,7 +17,7 @@ use crate::components::{
     navigation::{Separator, SeparatorAxis},
     overlays::Popover,
     visuals::Icon,
-    Button,
+    Button, CancelButton,
 };
 
 /// Asset paths and styling for tree row icons.
@@ -854,11 +854,7 @@ fn render_menu_commands(
     )
     .with_trigger_content(copy_face);
 
-    let mut commands = Html::view_element(
-        "Stack",
-        vec![("class".into(), "menu-entries tree-file-commands".into())],
-        false,
-    );
+    let mut body = Html::view_element("Stack", Vec::new(), false);
 
     let mut rename_face = menu_row_stack();
     rename_face.children.extend([
@@ -877,47 +873,50 @@ fn render_menu_commands(
         if let Some(trigger) = rename_item.children.first_mut() {
             append_class(trigger, FOCUS_ON_UPDATE_CLASS);
         }
-        commands.children.push(rename_item);
+        body.children.push(rename_item);
     } else {
         let mut open_item = menu_command(config, "open", labels.open.clone()).render();
         append_class(&mut open_item, FOCUS_ON_UPDATE_CLASS);
-        commands.children.push(open_item);
-        commands.children.push(rename_item);
+        body.children.push(open_item);
+        body.children.push(rename_item);
     }
 
-    let mut divider = Separator::new(
+    let divider = Separator::new(
         format!("{prefix}-delete-divider"),
         SeparatorAxis::Horizontal,
         false,
     )
+    .with_utility_classes("tree-file-divider")
     .render(None);
-    append_class(&mut divider, "tree-file-divider");
-    commands.children.extend([
+    body.children.extend([
         submenu.render(copy_open),
         divider,
         menu_command(config, "delete", labels.delete.clone()).render(),
     ]);
+
+    let mut popover = Popover::new(format!("{prefix}-commands"), labels.title.clone())
+        .with_utility_classes("menu-entries tree-file-commands");
+    popover.open();
+    let mut commands = popover.render(body).expect("Open tree commands popover");
+    if let Some(inner) = commands.children.pop() {
+        commands.children = inner.children;
+    }
     commands
 }
 
 fn render_menu_cancel(prefix: &str, config: &TreeContextMenuConfig, label: HtmlText) -> Html {
-    let mut close = Html::view_element(
-        "CancelButton",
-        vec![
-            ("id".into(), format!("{prefix}-close-menu").into()),
-            ("class".into(), "popup-escape-dismiss".into()),
-            ("hidden".into(), "true".into()),
-            (
-                "value".into(),
-                format!("{}close-menu", config.value_prefix).into(),
-            ),
-            ("ewe:on:tap".into(), config.action.clone().into()),
-        ],
-        config.attach_state,
-    );
-    let mut close_label = Html::new();
-    close_label.text = Some(label);
-    close.children.push(close_label);
+    let mut cancel = CancelButton::new(
+        format!("{prefix}-close-menu"),
+        label,
+        config.action.clone(),
+    )
+    .with_value(format!("{}close-menu", config.value_prefix))
+    .with_utility_classes("popup-escape-dismiss");
+    if config.attach_state {
+        cancel = cancel.with_action_state();
+    }
+    let mut close = cancel.render(true);
+    close.attributes.push(("hidden".into(), "true".into()));
     close
 }
 

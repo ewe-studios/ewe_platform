@@ -1,7 +1,7 @@
 //! Simulated desktop driver for `AppMenuBar` acceptance scenarios.
 
 use foundation_ui::gpui::NativeMenuCommand;
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 use gpui::{OwnedMenu, OwnedMenuItem};
 
 use super::protocol::{ActiveHeadingStyle, Driver, MenuStructure, MenuSyncState};
@@ -21,8 +21,7 @@ impl Desktop {
             .named_bounds(name)
             .unwrap_or_else(|| panic!("Find {name}"))
             .center();
-        self.0.pointer_press(point);
-        self.0.pointer_release(point);
+        self.0.pointer_click(point);
         self.0.redraw();
     }
 
@@ -32,7 +31,11 @@ impl Desktop {
         };
         let scaled = bounds.scale(self.0.scale_factor());
         self.0.painted_quads().iter().any(|quad| {
-            quad.bounds == scaled && quad.background.as_solid().is_some_and(|color| color.a > 0.5)
+            quad.bounds == scaled
+                && quad
+                    .background
+                    .as_solid()
+                    .is_some_and(|color| color.a > 0.5)
         })
     }
 }
@@ -179,8 +182,7 @@ impl Driver for Desktop {
         );
         let open_ref = system_action_ref(&menus, "Open...");
         let open_web_ref = system_action_ref(&menus, "Open Website");
-        let open_action_matches_open_website =
-            open_ref.is_some() && open_ref == open_web_ref;
+        let open_action_matches_open_website = open_ref.is_some() && open_ref == open_web_ref;
 
         self.click_heading("help");
         let documentation_enabled_in_window = self

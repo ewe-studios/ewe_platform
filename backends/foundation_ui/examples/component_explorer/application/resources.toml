@@ -24,3 +24,8 @@ generated = "version.txt"
 name = "browser.js"
 path = "assets/browser.js"
 targets = ["web"]
+
+[[resource]]
+name = "native-theme.json"
+generated = "native-theme.json"
+targets = ["ios", "android"]

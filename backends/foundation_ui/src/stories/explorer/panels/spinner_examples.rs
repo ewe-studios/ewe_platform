@@ -1,12 +1,9 @@
 //! Render the five Spinner gallery sections and size selector matching the Kit reference.
 
-use super::{
-    sample_actions::{self, with_class},
-    Html, Samples, Site,
-};
+use super::{Html, Samples, Site, sample_actions};
 use crate::components::{
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
     overlays::{Spinner, SpinnerEasing, SpinnerIcon, SpinnerSize},
-    Radio,
 };
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -75,66 +72,61 @@ impl Examples {
 
     pub(super) fn render<const SERVER: bool>(&self, site: Site) -> Html {
         let spinner_size = self.size.spinner_size();
+        if matches!(site, Site::Preview) {
+            // Keep preview cards static so offscreen cards do not drive redraws.
+            let preview_spinner = Spinner::new("spinner-default-0", "Loading")
+                .with_size(spinner_size)
+                .with_color_class("kit-spinner-fg")
+                .with_utility_classes("static-preview")
+                .render();
+            return foundation_ui_runtime::html! { <Stack align="center">{preview_spinner}</Stack> };
+        }
+
         let default_spinner = Spinner::new("spinner-default-0", "Loading")
             .with_size(spinner_size)
             .with_color_class("kit-spinner-fg")
             .render();
 
-        if matches!(site, Site::Preview) {
-            return foundation_ui_runtime::html! { <Stack align="center">{default_spinner}</Stack> };
-        }
-
-        let trigger = with_class(
-            sample_actions::button::<SERVER, Samples>(
-                "Spinner",
-                "size",
-                format!("Size: {}", self.size.label()),
-            )
-            .render(true),
-            "kit-alert-trigger",
-        );
-        let choices = self.render_size_menu::<SERVER>();
+        let trigger = sample_actions::button::<SERVER, Samples>(
+            "Spinner",
+            "size",
+            format!("Size: {}", self.size.label()),
+        )
+        .with_utility_classes("kit-alert-trigger");
+        let entries = Choice::ALL
+            .into_iter()
+            .map(|choice| {
+                let command = choice.command();
+                let mut item = MenuCommand::new(
+                    format!("spinner-{command}"),
+                    choice.label(),
+                    sample_actions::action::<SERVER, Samples>(),
+                    sample_actions::value("Spinner", command),
+                )
+                .with_checked(choice == self.size)
+                .with_utility_classes("kit-alert-choice");
+                if SERVER {
+                    item = item.with_action_state();
+                }
+                MenuEntry::Command(item)
+            })
+            .collect();
+        let size_menu = Menu::new("spinner-size-menu", "Size", trigger, entries)
+            .with_popup_id("spinner-size-choices")
+            .with_popup_anchor("spinner-size")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+            .render(self.menu);
         let sections = render_sections(spinner_size, default_spinner);
 
         foundation_ui_runtime::html! {
             <Stack spacing="12" class="kit-spinner-page">
                 <Stack class="example-toolbar" axis="horizontal">
-                    <Stack>{trigger}{choices}</Stack>
+                    {size_menu}
                 </Stack>
                 {sections}
             </Stack>
         }
-    }
-
-    fn render_size_menu<const SERVER: bool>(&self) -> Option<Html> {
-        self.menu.then(|| {
-            let options = Choice::ALL
-                .map(|choice| {
-                    let command = choice.command();
-                    let radio = Radio::new(
-                        format!("spinner-{command}"),
-                        choice.label(),
-                        sample_actions::value("Spinner", command),
-                        sample_actions::action::<SERVER, Samples>(),
-                    )
-                    .with_property_updates();
-                    let radio = if SERVER {
-                        radio.with_action_state()
-                    } else {
-                        radio
-                    };
-                    with_class(
-                        radio.render(choice == self.size, true),
-                        "kit-alert-choice",
-                    )
-                })
-                .to_vec();
-            foundation_ui_runtime::html! {
-                <Stack id="spinner-size-choices" class="menu-entries kit-alert-menu popup-anchor-spinner-size popup-top-right">
-                    {options}
-                </Stack>
-            }
-        })
     }
 }
 
@@ -166,10 +158,12 @@ fn render_sections(spinner_size: SpinnerSize, default_spinner: Html) -> Html {
         "spinner-custom-size",
         "Custom size",
         "A fixed pixel size is also supported.",
-        vec![Spinner::new("spinner-custom-0", "Loading")
-            .with_size(SpinnerSize::Custom(64))
-            .with_color_class("kit-spinner-fg")
-            .render()],
+        vec![
+            Spinner::new("spinner-custom-0", "Loading")
+                .with_size(SpinnerSize::Custom(64))
+                .with_color_class("kit-spinner-fg")
+                .render(),
+        ],
     );
 
     let icon_sec = section(
@@ -217,7 +211,7 @@ fn render_sections(spinner_size: SpinnerSize, default_spinner: Html) -> Html {
     );
 
     foundation_ui_runtime::html! {
-        <Stack class="kit-spinner-sections" spacing="24">
+        <Stack class="kit-spinner-sections" spacing="36">
             {default_sec}
             {color_sec}
             {custom_sec}
@@ -234,10 +228,10 @@ fn section(id: &str, title: &str, description: &str, items: Vec<Html>) -> Html {
     let title = title.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack class="kit-section">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame" align="center">
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading} class="kit-combo-heading">{title}</Text>
+            <Text id={caption} class="kit-combo-description">{description}</Text>
+            <Stack id={frame} class="kit-combo-frame" align="center">
                 <Stack axis="horizontal" align="center" spacing="8" class="example-wrap kit-spinner-row">
                     {items}
                 </Stack>

@@ -255,7 +255,7 @@ fn resolve_intent<'a, T>(
     {
         return Ok(Some(ListIntent::Search));
     }
-    if event.event_name != "tap" {
+    if !matches!(event.event_name.as_str(), "tap" | "click") {
         return Err(input_error("Activate a List control"));
     }
     if command == "list-search" && site.owns(document, "list-search-clear", event) {
@@ -388,7 +388,7 @@ impl Gallery {
             (kit_default_records(), vec![0, 2, 3], Vec::new(), None)
         };
         let act = action::<false>();
-        let list = SectionedListState::new(
+        let mut list = SectionedListState::new(
             VIEWPORT_ID,
             records,
             suppressed,
@@ -396,6 +396,7 @@ impl Gallery {
             ROW_HEIGHT,
         )
         .with_actions(act.clone(), act.clone(), act);
+        list.cancel_selection();
         Self {
             list,
             menu: MenuOpen::None,

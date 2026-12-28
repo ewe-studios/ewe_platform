@@ -1,7 +1,7 @@
 //! Mount the gallery and observe the visible Avatar controls.
 use super::super::super::protocol::*;
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
-use gpui::{point, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use gpui::{ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point};
 pub(crate) struct SimulatedAvatar<const SERVER: bool>(DesktopAvatar);
 
 pub(crate) struct DesktopAvatar(HeadlessDesktop, f32);
@@ -129,8 +129,7 @@ impl DesktopAvatar {
     }
     fn click(&mut self, name: &str) -> Option<()> {
         let center = self.0.named_bounds(name)?.center();
-        self.0.pointer_press(center);
-        self.0.pointer_release(center);
+        self.0.pointer_click(center);
         self.0.redraw();
         self.0.surface_error().is_none().then_some(())
     }

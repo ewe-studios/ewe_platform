@@ -209,11 +209,14 @@ impl SimulatedChart {
             .host
             .named_bounds(&key)
             .ok_or_else(|| format!("Missing {key}"))?;
+        let card = self.card_bounds(example)?;
         if text.is_empty()
             || !viewport.contains(&text.center())
-            || !self.card_bounds(example)?.contains(&text.center())
+            || !card.contains(&text.center())
         {
-            return Err(format!("Unreadable {key}"));
+            return Err(format!(
+                "Unreadable {key}: text={text:?}, viewport={viewport:?}, card={card:?}"
+            ));
         }
         self.host
             .named_text(&key)

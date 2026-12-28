@@ -9,12 +9,15 @@ use std::borrow::Cow;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use crate::{components::Picture, shared::carousel::CarouselState};
+use crate::{
+    components::{Button, NavigationTitle, Picture, SheetTitle},
+    shared::carousel::CarouselState,
+};
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{full_view_with_mount, template_types::Html, RenderPlatform},
+    view::{full_view_with_mount, template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use crate::stories::explorer::{
@@ -27,6 +30,7 @@ const DESCRIPTION: &str = "visual-description";
 const POSITION: &str = "visual-position";
 const PREVIOUS: &str = "visual-previous";
 const NEXT: &str = "visual-next";
+const CONTROLS: &str = "visual-controls";
 const CHANGE: &str = "visual-change";
 
 /// A launchable visual information case.
@@ -145,6 +149,43 @@ impl Visuals {
     }
 }
 
+fn controls<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> Html {
+    let current = visuals.current() + 1;
+    let total = IMAGES.len();
+    let move_action = typed_action_reference::<Move<SERVER>, String>();
+    let previous = Button::new(
+        PREVIOUS,
+        foundation_i18n::text!(ctx, "Previous image"),
+        move_action.clone(),
+    )
+    .with_value(state.action_value("previous"))
+    .render(current > 1);
+    let next = Button::new(
+        NEXT,
+        foundation_i18n::text!(ctx, "Next image"),
+        move_action,
+    )
+    .with_value(state.action_value("next"))
+    .render(current < total);
+    foundation_ui_runtime::html! {
+        <Stack id={CONTROLS} axis="horizontal" spacing="12">
+            {previous}
+            {next}
+        </Stack>
+    }
+}
+
+fn change_button<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> Html {
+    let can_change = visuals.current() == 0 && !visuals.increased;
+    Button::new(
+        CHANGE,
+        foundation_i18n::text!(ctx, "Increase Tuesday visits"),
+        typed_action_reference::<Move<SERVER>, String>(),
+    )
+    .with_value(state.action_value("change"))
+    .render(can_change)
+}
+
 fn screen<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> Html {
     let (source, label) = visuals.image(ctx);
     let picture = Picture::new(IMAGE, label.clone())
@@ -159,25 +200,35 @@ fn screen<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> 
         total = total
     );
     let title = visuals.case.title(ctx);
-    let can_go_back = current > 1;
-    let can_advance = current < total;
-    let can_change = current == 1 && !visuals.increased;
+    let navigation_title = NavigationTitle::new(
+        "visual-navigation",
+        foundation_i18n::text!(ctx, "Visual information"),
+    )
+    .with_utility_classes("explorer-story-screen-title")
+    .render();
+    let show_catalog = Button::new(
+        "show-catalog",
+        foundation_i18n::text!(ctx, "Back to stories"),
+        typed_action_reference::<Catalog<SERVER>, String>(),
+    )
+    .with_value(state.action_value(""))
+    .render(true);
+    let sheet_title = SheetTitle::new("visual-heading", title).render();
+    let control_bar = controls::<SERVER>(state, visuals, ctx);
+    let change = change_button::<SERVER>(state, visuals, ctx);
     foundation_ui_runtime::html! {
         <Stack id="visual-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
-            <NavigationTitle class="explorer-story-screen-title">Visual information</NavigationTitle>
+            {navigation_title}
             {crate::stories::explorer::catalog::live::story_control(state, visuals.case.name)}
             <Scroll>
                 <Stack align="start" padding="20" spacing="14">
-                    <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
-                    <SheetTitle>{title}</SheetTitle>
+                    {show_catalog}
+                    {sheet_title}
                     <Text id={POSITION}>{position}</Text>
                     <Text id={DESCRIPTION}>{label}</Text>
-                    <Stack axis="horizontal" spacing="12">
-                        <Button id={PREVIOUS} enabled={can_go_back} value={state.action_value("previous")} on:tap={Move::<SERVER>}>Previous image</Button>
-                        <Button id={NEXT} enabled={can_advance} value={state.action_value("next")} on:tap={Move::<SERVER>}>Next image</Button>
-                    </Stack>
+                    {control_bar}
                     {picture}
-                    <Button id={CHANGE} enabled={can_change} value={state.action_value("change")} on:tap={Move::<SERVER>}>Increase Tuesday visits</Button>
+                    {change}
                 </Stack>
             </Scroll>
         </Stack>
@@ -269,12 +320,20 @@ impl<const SERVER: bool> RenderPlatform for Move<SERVER> {
             }
             let render = document::render_context(ctx, state);
             let view = screen::<SERVER>(state, next, render.inner());
-            state.mounted_view()?.refresh(
+            let control_bar = controls::<SERVER>(state, next, render.inner());
+            let change = change_button::<SERVER>(state, next, render.inner());
+            let mount = state
+                .mount
+                .as_mut()
+                .ok_or_else(|| input_error("The explorer view is no longer active"))?;
+            mount.refresh(
                 &render,
                 ctx.receiver(),
                 &view,
-                &[IMAGE, DESCRIPTION, POSITION, PREVIOUS, NEXT, CHANGE],
+                &[IMAGE, DESCRIPTION, POSITION],
             )?;
+            mount.replace_named(&render, ctx.receiver(), CONTROLS, &control_bar, None::<&()>)?;
+            mount.replace_named(&render, ctx.receiver(), CHANGE, &change, None::<&()>)?;
             state.case = CaseState::Visuals(next);
             Ok(())
         })?

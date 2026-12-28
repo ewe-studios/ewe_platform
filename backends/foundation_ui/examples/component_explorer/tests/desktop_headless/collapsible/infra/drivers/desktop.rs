@@ -1,6 +1,6 @@
 //! Drive the mounted desktop by its visible controls.
 use crate::collapsible::protocol::*;
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 
 pub(in crate::collapsible) struct Desktop(HeadlessDesktop);
 
@@ -29,8 +29,7 @@ impl Desktop {
             .named_bounds(id)
             .ok_or_else(|| format!("Locate {id}"))?
             .center();
-        self.0.pointer_press(center);
-        self.0.pointer_release(center);
+        self.0.pointer_click(center);
         self.settle()
     }
     fn search(&mut self) -> Result<(), String> {

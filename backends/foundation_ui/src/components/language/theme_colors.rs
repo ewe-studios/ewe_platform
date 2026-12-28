@@ -673,8 +673,8 @@ pub fn category_slug(category: &str) -> &'static str {
     }
 }
 
-/// Build a non-scrolling checkerboard `DrawingSurface` with 12-pixel squares.
-/// Light mode alternates 95% lightness and white; dark mode alternates 13% and 10% lightness.
+/// Build a non-scrolling checkerboard `DrawingSurface` with square tiles.
+/// Light and dark tile colors come from the `checkerboard-light` and `checkerboard-dark` classes.
 #[must_use]
 pub fn checkerboard_surface(
     id: impl Into<Cow<'static, str>>,
@@ -684,30 +684,23 @@ pub fn checkerboard_surface(
     square_px: u16,
     classes: impl Into<Cow<'static, str>>,
 ) -> Html {
-    let (even_color, odd_color) = if is_dark {
-        (0x2121_21FF_u32, 0x1A1A_1AFF_u32)
-    } else {
-        (0xF2F2_F2FF_u32, 0xFFFF_FFFF_u32)
-    };
     let cols = columns.max(1);
     let row_count = rows.max(1);
     let width_f = f32::from(cols);
     let height_f = f32::from(row_count);
-    let mut marks = Vec::with_capacity(usize::from(cols) * usize::from(row_count));
+    let mut marks = Vec::with_capacity((usize::from(cols) * usize::from(row_count)).div_ceil(2));
     for row in 0..row_count {
         for col in 0..cols {
+            if (row + col) % 2 != 0 {
+                continue;
+            }
             let x0 = f32::from(col) / width_f;
             let y0 = f32::from(row) / height_f;
             let x1 = f32::from(col + 1) / width_f;
             let y1 = f32::from(row + 1) / height_f;
-            let color = if (row + col) % 2 == 0 {
-                even_color
-            } else {
-                odd_color
-            };
             marks.push(DrawingMark {
                 name: format!("checker-{row}-{col}"),
-                color,
+                color: 0x0000_00FF_u32,
                 stroke_width: 0.0,
                 commands: vec![
                     DrawingCommand::Move([x0, y0]),
@@ -719,6 +712,17 @@ pub fn checkerboard_surface(
             });
         }
     }
+    let polarity_class = if is_dark {
+        "checkerboard-dark"
+    } else {
+        "checkerboard-light"
+    };
+    let caller_classes = classes.into();
+    let merged_classes: HtmlText = if caller_classes.is_empty() {
+        polarity_class.into()
+    } else {
+        format!("{caller_classes} {polarity_class}").into()
+    };
     let drawing = Drawing {
         fit: DrawingFit::Stretch,
         marks,
@@ -729,7 +733,7 @@ pub fn checkerboard_surface(
         "DrawingSurface",
         vec![
             ("id".into(), id.into().into()),
-            ("class".into(), classes.into().into()),
+            ("class".into(), merged_classes),
             ("width".into(), width_px),
             ("height".into(), height_px),
             ("drawing".into(), drawing.to_attribute().into()),

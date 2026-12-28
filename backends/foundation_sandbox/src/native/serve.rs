@@ -567,7 +567,7 @@ pub fn start_bound(
 ) -> Result<futures::channel::oneshot::Receiver<()>, ServeError> {
     let (complete, done) = futures::channel::oneshot::channel();
     foundation_core::valtron::run_background_job(move || {
-        serve_bound(ctx, control, &bound, auth, &limits);
+        serve_bound(&ctx, control, &bound, auth, &limits);
         drop(bound);
         let _ = complete.send(());
     })
@@ -638,22 +638,23 @@ fn bind_unix(
 
 /// Serves `SandboxService` on a bound listener until `shutdown` turns on.
 pub fn serve_bound(
-    ctx: Ctx,
+    ctx: &Ctx,
     control: Arc<dyn SandboxProvider>,
     bound: &Bound,
     auth: Option<Secret>,
     limits: &SandboxLimits,
 ) {
     #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    let listener_ctx;
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
     let ctx = {
-        let listener = ctx.fork();
-        drop(ctx);
-        drop(listener.insert(bound.shutdown()));
-        listener
+        listener_ctx = ctx.fork();
+        drop(listener_ctx.insert(bound.shutdown()));
+        &listener_ctx
     };
     #[cfg(feature = "native-lan")]
     if let Some(tls) = &bound.tls {
-        let app = tls_app(ctx, control, tls, limits);
+        let app = tls_app(ctx.clone(), control, tls, limits);
         let mut config = ServerConfig::defaults()
             .with_tls(Arc::clone(&tls.acceptor))
             // `Shutdown` can arrive while a server-streaming response is parked
@@ -679,14 +680,19 @@ pub fn serve_bound(
         any(target_os = "linux", target_os = "macos"),
         feature = "workload-delivery"
     ))]
+    let local_ctx;
+    #[cfg(all(
+        any(target_os = "linux", target_os = "macos"),
+        feature = "workload-delivery"
+    ))]
     let ctx = if unix_socket {
-        let local = ctx.fork();
-        local.store(crate::native::workload_receive::WorkloadCaller::Local);
-        local
+        local_ctx = ctx.fork();
+        local_ctx.store(crate::native::workload_receive::WorkloadCaller::Local);
+        &local_ctx
     } else {
         ctx
     };
-    let app = control_app(&ctx, control, auth, host_identity, limits, unix_socket);
+    let app = control_app(ctx, control, auth, host_identity, limits, unix_socket);
     let mut config = ServerConfig::defaults()
         // `Shutdown` can arrive while a server-streaming response is parked
         // between two chunks. The default drain rule drops the response and
@@ -860,7 +866,7 @@ fn control_app(
 /// # Errors
 /// The errors of [`bind_control`].
 pub fn serve_control(
-    ctx: Ctx,
+    ctx: &Ctx,
     control: Arc<dyn SandboxProvider>,
     listen: &ListenAddress,
     auth: Option<Secret>,
@@ -881,7 +887,7 @@ pub fn serve_control(
 /// # Errors
 /// The errors of [`bind_control`].
 pub fn serve_control_with(
-    ctx: Ctx,
+    ctx: &Ctx,
     control: Arc<dyn SandboxProvider>,
     listen: &ListenAddress,
     auth: Option<Secret>,

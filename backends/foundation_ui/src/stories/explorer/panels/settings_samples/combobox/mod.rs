@@ -1,7 +1,7 @@
 //! Keep the gallery selection for each picker independent of the vegetable preview.
 mod view;
 
-use super::{change_action, input_error, ActionResult, Context, Document, Html, Interaction, Site};
+use super::{ActionResult, Context, Document, Html, Interaction, Site, change_action, input_error};
 use crate::components::pickers::{
     Combobox, ComboboxFooterAction, ComboboxGroup, ComboboxOption, ComboboxSelectionMode,
     ComboboxState, ComboboxTriggerMode,
@@ -88,9 +88,11 @@ impl Gallery {
                     ComboboxOption::new(*label).with_icon(format!("/explorer-media/{asset}.svg"))
                 })
                 .collect(),
-            "badges" | "maximum" | "overflow" | "count" => {
-                FRAMEWORK_CHOICES.iter().copied().map(ComboboxOption::new).collect()
-            }
+            "badges" | "maximum" | "overflow" | "count" => FRAMEWORK_CHOICES
+                .iter()
+                .copied()
+                .map(ComboboxOption::new)
+                .collect(),
             "pinned" => FRAMEWORKS
                 .iter()
                 .enumerate()
@@ -108,7 +110,11 @@ impl Gallery {
                     }
                 })
                 .collect(),
-            _ => FRAMEWORKS.iter().copied().map(ComboboxOption::new).collect(),
+            _ => FRAMEWORKS
+                .iter()
+                .copied()
+                .map(ComboboxOption::new)
+                .collect(),
         }
     }
 
@@ -129,9 +135,8 @@ impl Gallery {
 
         match key {
             "groups" => {
-                control = control.with_groups(
-                    GROUPS.iter().copied().map(ComboboxGroup::new).collect(),
-                );
+                control =
+                    control.with_groups(GROUPS.iter().copied().map(ComboboxGroup::new).collect());
             }
             "multiple" => {
                 control = control.with_selection_mode(ComboboxSelectionMode::Multiple {
@@ -165,14 +170,9 @@ impl Gallery {
                     .with_trigger_mode(ComboboxTriggerMode::Badges);
             }
             "maximum" => {
-                control = control
-                    .with_selection_mode(ComboboxSelectionMode::Multiple {
-                        max_selections: Some(2),
-                    })
-                    .with_filter_options(false);
-            }
-            "pinned" | "rich" => {
-                control = control.with_filter_options(false);
+                control = control.with_selection_mode(ComboboxSelectionMode::Multiple {
+                    max_selections: Some(2),
+                });
             }
             "overflow" => {
                 control = control
@@ -213,7 +213,6 @@ impl Gallery {
             }
             if !state.query().is_empty() {
                 self.university = Some(state.query().to_owned());
-                state.clear_selection();
             }
             return true;
         }

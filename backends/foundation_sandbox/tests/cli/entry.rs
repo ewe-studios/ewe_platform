@@ -1732,12 +1732,15 @@ fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
 #[test]
 fn doctor_keeps_optional_drivers_separate_from_default_readiness() {
     use foundation_sandbox::native::doctor::ready;
-    use foundation_sandbox::shared::{driver::HostReport, ids::DriverId};
+    use foundation_sandbox::shared::{
+        driver::{Capabilities, HostReport},
+        ids::DriverId,
+    };
     let report = |driver, usable| HostReport {
         driver,
         usable,
         checks: vec![],
-        capabilities: Default::default(),
+        capabilities: Capabilities::default(),
     };
     let reports = [
         report(DriverId::Docker, true),

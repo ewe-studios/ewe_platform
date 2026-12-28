@@ -2,12 +2,12 @@
 
 use foundation_core::valtron::valtron_test;
 use foundation_ui::components::{
+    Button, Tab,
     language::LayoutDirection,
     navigation::{NavigationTab, Sidebar, SidebarMode, StatusBar},
     visuals::{Badge, BadgeContent},
-    Button, Tab,
 };
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 use foundation_ui_runtime::html;
 use gpui::Pixels;
 
@@ -161,14 +161,19 @@ async fn desktop_sidebar_compaction_releases_width_and_keeps_the_named_route() {
 // WHAT: Measure logical alignment and compare active and static painted frames.
 #[valtron_test]
 async fn desktop_marker_aligns_and_honors_reduced_motion() {
+    use foundation_resources::BundledLaunchAssets;
     use foundation_ui::components::{
-        overlays::{Shimmer, Spinner},
+        overlays::{Shimmer, ShimmerVariant, Spinner},
         visuals::{Marker, MarkerAlignment, MarkerVariant},
     };
+    use foundation_ui_native::desktop::{GeneratedTheme, LaunchAssets};
     use std::time::Duration;
 
     let mut shimmer = Shimmer::new("download-status", "Downloading project files");
     assert!(shimmer.replay());
+    let mut gradient_shimmer = Shimmer::new("gradient-status", "Classic sweep")
+        .with_variant(ShimmerVariant::ClassicGradient);
+    assert!(gradient_shimmer.replay());
     let loading = Marker::new("loading-download", "download-status")
         .with_appearance(MarkerAlignment::Center, MarkerVariant::Separator)
         .render_with_content(
@@ -186,15 +191,31 @@ async fn desktop_marker_aligns_and_honors_reduced_motion() {
     let border = Marker::new("border-marker", "border-status")
         .with_appearance(MarkerAlignment::End, MarkerVariant::Border)
         .render("Ready", None, None);
-    let group = html! { <Stack>{plain}{loading}{border}</Stack> };
+    let group = html! { <Stack>{plain}{loading}{border}{gradient_shimmer.render()}</Stack> };
     let (_, view) = mount(group).await;
     let tree = HeadlessDesktop::accessibility_tree(view.clone()).unwrap();
     assert!(tree.contains("Downloading project files"));
-    let mut host = HeadlessDesktop::open(view, size(px(360.), px(150.)));
+    let launch = LaunchAssets::new(
+        BundledLaunchAssets {
+            png: include_bytes!("../acceptance/hello/app/public/splash.png"),
+            light: 0,
+            dark: 0,
+        },
+        "Decorations test",
+    );
+    let mut host = HeadlessDesktop::open_with_launch_and_platform_text(
+        view,
+        None,
+        size(px(360.), px(150.)),
+        GeneratedTheme::from_static("", &[]),
+        &launch,
+        true,
+    );
     let plain = host.named_bounds("plain-marker").unwrap();
     let start = host.named_bounds("plain-status").unwrap();
     let separator = host.named_bounds("loading-download").unwrap();
     let status = host.named_bounds("download-status").unwrap();
+    let gradient_status = host.named_bounds("gradient-status").unwrap();
     let spinner = host.named_bounds("download-spinner").unwrap();
     let border = host.named_bounds("border-marker").unwrap();
     let end = host.named_bounds("border-status").unwrap();
@@ -230,16 +251,30 @@ async fn desktop_marker_aligns_and_honors_reduced_motion() {
             .map(|quad| (quad.bounds, quad.background))
             .collect::<Vec<_>>()
     };
-    let initial_sweep = painted(&mut host, status);
+    let painted_glyphs = |host: &mut HeadlessDesktop, area: gpui::Bounds<Pixels>| {
+        let area = area.scale(scale);
+        host.painted_monochrome_sprites()
+            .into_iter()
+            .filter(|sprite| area.contains(&sprite.bounds.center()))
+            .map(|sprite| (sprite.bounds, sprite.content_mask.bounds, sprite.color))
+            .collect::<Vec<_>>()
+    };
+    let initial_sweep = painted_glyphs(&mut host, status);
+    let initial_gradient = painted(&mut host, gradient_status);
     let initial_spinner = painted(&mut host, spinner);
     host.advance_animation(Duration::from_millis(500));
-    assert_ne!(painted(&mut host, status), initial_sweep);
+    let active_sweep = painted_glyphs(&mut host, status);
+    assert!(active_sweep.len() > initial_sweep.len());
+    assert_ne!(active_sweep, initial_sweep);
+    assert_ne!(painted(&mut host, gradient_status), initial_gradient);
     assert_ne!(painted(&mut host, spinner), initial_spinner);
     host.set_reduce_motion(true);
-    let still_sweep = painted(&mut host, status);
+    let still_sweep = painted_glyphs(&mut host, status);
+    let still_gradient = painted(&mut host, gradient_status);
     let still_spinner = painted(&mut host, spinner);
     host.advance_animation(Duration::from_millis(500));
-    assert_eq!(painted(&mut host, status), still_sweep);
+    assert_eq!(painted_glyphs(&mut host, status), still_sweep);
+    assert_eq!(painted(&mut host, gradient_status), still_gradient);
     assert_eq!(painted(&mut host, spinner), still_spinner);
     assert_eq!(
         host.named_text("download-status").as_deref(),
@@ -352,7 +387,7 @@ async fn stack_value_drives_progress_and_pressable_content() {
 #[valtron_test]
 async fn horizontal_scroll_shows_fades_only_at_clipped_edges() {
     use foundation_ui_native::desktop::GeneratedTheme;
-    use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+    use gpui::{Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point};
     let theme = GeneratedTheme::from_static("", &[])
         .with_native_manifest(
             r#"{
@@ -571,7 +606,7 @@ async fn sized_badges_keep_their_offsets_and_paint_in_both_directions() {
             close(end(count) - end(portrait), px(overhang * 3.));
             close(end(dot), end(small));
             close(dot.top(), small.top());
-            close(dot.size.width, px(6.));
+            close(dot.size.width, px(4.));
             close(end(symbol), end(portrait));
             close(symbol.bottom(), portrait.bottom());
             close(symbol.size.width, px(diameter));

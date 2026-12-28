@@ -1,6 +1,6 @@
 //! Keep the current form color separate from the open picker draft.
 
-use super::{RgbColor, FOCUS_ON_UPDATE_CLASS};
+use super::{FOCUS_ON_UPDATE_CLASS, RgbColor};
 use crate::shared::slider::SliderRange;
 use alloc::{
     borrow::{Cow, ToOwned},
@@ -12,7 +12,7 @@ use alloc::{
 use core::num::NonZeroU32;
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::super::{overlays::Popover, visuals::Icon, Button, Slider, TextInput};
+use super::super::{Button, Slider, Tab, TextInput, overlays::Popover, visuals::Icon};
 
 const KIT_FEATURED_SWATCHES: [ColorSwatch; 12] = [
     ColorSwatch::themed(RgbColor::new(0x00dc_2626), RgbColor::new(0x00f8_7171)),
@@ -466,7 +466,10 @@ impl<'a> ColorPalette<'a> {
         let action = action.into();
         let mut grid = Html::view_element(
             "Stack",
-            vec![("width".into(), "260".into()), ("spacing".into(), "4".into())],
+            vec![
+                ("width".into(), "260".into()),
+                ("spacing".into(), "4".into()),
+            ],
             false,
         );
         let featured_limit = self.featured.len().min(11);
@@ -718,7 +721,9 @@ impl ColorSelect {
         self.preview = self.saved;
         self.channels = ColorChannels::from_rgb(self.saved.unwrap_or(RgbColor::new(0)));
         self.channels.alpha = self.alpha;
-        self.draft = self.saved.map_or_else(String::new, RgbColor::to_uppercase_hex);
+        self.draft = self
+            .saved
+            .map_or_else(String::new, RgbColor::to_uppercase_hex);
     }
 
     /// Show a swatch until a click or another preview.
@@ -772,8 +777,10 @@ impl ColorSelect {
     ) -> Html {
         let id = id.into();
         let committed = self.committed();
-        let label: HtmlText = committed
-            .map_or_else(|| options.placeholder.clone(), |color| color.to_uppercase_hex().into());
+        let label: HtmlText = committed.map_or_else(
+            || options.placeholder.clone(),
+            |color| color.to_uppercase_hex().into(),
+        );
         let value_class = if committed.is_some() {
             "kit-combo-label picker-value"
         } else {
@@ -790,7 +797,10 @@ impl ColorSelect {
             "Stack",
             vec![
                 ("id".into(), format!("{id}-swatch").into()),
-                ("class".into(), format!("picker-chip picker-square-{side} {ink}").into()),
+                (
+                    "class".into(),
+                    format!("picker-chip picker-square-{side} {ink}").into(),
+                ),
             ],
             false,
         );
@@ -1065,7 +1075,10 @@ pub(super) fn render_color_card(
     let hex = labeled_text(format!("{trigger_id}-value"), hex_text, "picker-code");
 
     let trigger = trigger
-        .with_utility_classes(format!("picker-accent picker-square-{} {ink}", size.trigger_side()))
+        .with_utility_classes(format!(
+            "picker-accent picker-square-{} {ink}",
+            size.trigger_side()
+        ))
         .render_with_content(Html::view_element("Stack", Vec::new(), false), true);
 
     let mut header_copy = Html::view_element("Stack", vec![("spacing".into(), "4".into())], false);
@@ -1144,23 +1157,21 @@ pub(super) fn render_color_panel(
     let palette_tab = config
         .palette_tab
         .clone()
+        .with_selected(tab == ColorPickerTab::Palette)
         .with_utility_classes(tab_classes(tab == ColorPickerTab::Palette))
         .render(true);
     let hsla_tab = config
         .hsla_tab
         .clone()
+        .with_selected(tab == ColorPickerTab::Hsla)
         .with_utility_classes(tab_classes(tab == ColorPickerTab::Hsla))
         .render(true);
-    let mut tabs = Html::view_element(
-        "Stack",
-        vec![
-            ("axis".into(), "horizontal".into()),
-            ("spacing".into(), "0".into()),
-            ("class".into(), "picker-tabs".into()),
-        ],
-        false,
+    let tabs = Tab::render_strip(
+        format!("{}-tabs", config.prefix),
+        "picker-tabs",
+        "0",
+        vec![palette_tab, hsla_tab],
     );
-    tabs.children.extend([palette_tab, hsla_tab]);
 
     let body = match tab {
         ColorPickerTab::Palette => {
@@ -1256,7 +1267,10 @@ fn render_channel_sliders(
 ) -> Html {
     let mut stack = Html::view_element(
         "Stack",
-        vec![("width".into(), "260".into()), ("spacing".into(), "8".into())],
+        vec![
+            ("width".into(), "260".into()),
+            ("spacing".into(), "8".into()),
+        ],
         false,
     );
     let rows = [
@@ -1283,8 +1297,8 @@ fn render_channel_sliders(
                 channels.hue, channels.lightness
             ),
             "lightness" => format!(
-                "picker-channel-slider picker-slider-lightness picker-hsla-h-{}",
-                channels.hue
+                "picker-channel-slider picker-slider-lightness picker-hsla-h-{} picker-hsla-s-{}",
+                channels.hue, channels.saturation
             ),
             _ => format!(
                 "picker-channel-slider picker-slider-alpha picker-hsla-h-{} picker-hsla-s-{} picker-hsla-l-{}",

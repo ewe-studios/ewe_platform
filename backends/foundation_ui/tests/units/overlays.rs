@@ -82,7 +82,7 @@ fn alert_preserves_simple_render_and_supports_framed_rich_layout() {
     let icon = &framed.children[0];
     assert_eq!(attr(icon, "id"), Some("notice-icon"));
     assert_eq!(attr(icon, "a11y_label"), Some("CircleCheck"));
-    assert_eq!(attr(icon, "class"), Some("icon kit-alert-icon"));
+    assert_eq!(attr(icon, "class"), Some("icon alert-icon-success kit-alert-icon"));
 
     let body = &framed.children[1];
     assert_eq!(attr(body, "id"), Some("notice"));

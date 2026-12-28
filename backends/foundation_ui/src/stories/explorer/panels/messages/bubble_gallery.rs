@@ -162,9 +162,12 @@ fn reactions<const SERVER: bool>() -> Vec<Html> {
     let like = button::<SERVER>("like", "Like this message", "bubble-like")
         .with_face("👍 2")
         .render(true);
-    let sparkle = foundation_ui_runtime::html! {
-        <Text id="bubble-sparkle" class="bubble-pill bubble-top">{"✨ 1"}</Text>
-    };
+    let sparkle = Bubble::reaction_pill(
+        BubbleReactionEdge::Top,
+        foundation_ui_runtime::html! {
+            <Text id="bubble-sparkle" class="bubble-ink">{"✨ 1"}</Text>
+        },
+    );
     vec![
         message(
             "bubble-message",

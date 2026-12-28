@@ -5,10 +5,10 @@ use std::num::NonZeroUsize;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{typed_action_reference, RenderPlatform},
 };
 
-use super::{Site, Update};
+use super::{sample_actions, Site, Update};
 use crate::{
     components::{
         fields::{OtpInput, OtpInputSize},
@@ -18,6 +18,7 @@ use crate::{
     shared::ui_base::CheckState,
     stories::explorer::document::{input_error, with_state},
 };
+use foundation_ui_runtime::view::template_types::Html;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum RowId {
@@ -180,14 +181,7 @@ impl Gallery {
 
     pub(in super::super) fn render<const SERVER: bool>(&self, site: Site) -> Html {
         let action = action_ref::<SERVER>();
-        let mut code = self.build_row(RowId::Code, &action);
-        if SERVER {
-            code = code.with_action_state();
-        }
-        let code_view = code.render_cells(
-            self.focused_row == Some(RowId::Code),
-            self.focus_input == Some(RowId::Code),
-        );
+        let code_view = self.render_row_cells::<SERVER>(RowId::Code, &action);
 
         if matches!(site, Site::Preview) {
             return code_view;
@@ -212,35 +206,28 @@ impl Gallery {
             },
         );
 
-        let mut single = self.build_row(RowId::Single, &action);
-        let mut pairs = self.build_row(RowId::Pairs, &action);
-        if SERVER {
-            single = single.with_action_state();
-            pairs = pairs.with_action_state();
-        }
+        let single_view = self.render_row_cells::<SERVER>(RowId::Single, &action);
+        let pairs_view = self.render_row_cells::<SERVER>(RowId::Pairs, &action);
         let grouping_sec = section(
             "otp-input-grouping",
             "Grouping",
             "Cells can be shown as one or several groups.",
             foundation_ui_runtime::html! {
                 <Stack align="center" spacing="16" class="kit-otp-section-body">
-                    {single.render_cells(self.focused_row == Some(RowId::Single), self.focus_input == Some(RowId::Single))}
-                    {pairs.render_cells(self.focused_row == Some(RowId::Pairs), self.focus_input == Some(RowId::Pairs))}
+                    {single_view}
+                    {pairs_view}
                 </Stack>
             },
         );
 
-        let mut custom = self.build_row(RowId::Custom, &action);
-        if SERVER {
-            custom = custom.with_action_state();
-        }
+        let custom_view = self.render_row_cells::<SERVER>(RowId::Custom, &action);
         let custom_sec = section(
             "otp-input-custom",
             "Custom size",
             "Custom cell dimensions.",
             foundation_ui_runtime::html! {
                 <Stack align="center" spacing="0" class="kit-otp-section-body">
-                    {custom.render_cells(self.focused_row == Some(RowId::Custom), self.focus_input == Some(RowId::Custom))}
+                    {custom_view}
                 </Stack>
             },
         );
@@ -256,13 +243,15 @@ impl Gallery {
         .with_masked(self.masked)
         .with_value("123456");
         locked.set_enabled(false);
+        let mut locked_view = locked.render_cells(false, false);
+        normalize_otp_cells(&mut locked_view);
         let disabled_sec = section(
             "otp-input-disabled",
             "Disabled",
             "Disabled input with a value.",
             foundation_ui_runtime::html! {
                 <Stack align="center" spacing="0" class="kit-otp-section-body">
-                    {locked.render_cells(false, false)}
+                    {locked_view}
                 </Stack>
             },
         );
@@ -270,12 +259,27 @@ impl Gallery {
         foundation_ui_runtime::html! {
             <Stack class="kit-otp-page" spacing="20">
                 {toolbar}
-                {default_sec}
-                {grouping_sec}
-                {custom_sec}
-                {disabled_sec}
+                <Stack class="kit-otp-sections" spacing="44">
+                    {default_sec}
+                    {grouping_sec}
+                    {custom_sec}
+                    {disabled_sec}
+                </Stack>
             </Stack>
         }
+    }
+
+    fn render_row_cells<const SERVER: bool>(&self, row: RowId, action: &str) -> Html {
+        let mut otp = self.build_row(row, action);
+        if SERVER {
+            otp = otp.with_action_state();
+        }
+        let mut rendered = otp.render_cells(
+            self.focused_row == Some(row),
+            self.focus_input == Some(row),
+        );
+        normalize_otp_cells(&mut rendered);
+        rendered
     }
 
     fn render_toolbar<const SERVER: bool>(&self, action: &str) -> Html {
@@ -358,6 +362,22 @@ impl Gallery {
     }
 }
 
+fn normalize_otp_cells(node: &mut Html) {
+    let has_cell_class = node.attributes.iter().any(|(name, value)| {
+        name.name() == Some("class")
+            && value
+                .as_ref()
+                .split_ascii_whitespace()
+                .any(|item| item == "kit-otp-cell")
+    });
+    if node.tag.as_ref().and_then(|tag| tag.name()) == Some("Button") && has_cell_class {
+        sample_actions::add_classes(node, "center-face");
+    }
+    for child in &mut node.children {
+        normalize_otp_cells(child);
+    }
+}
+
 fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
     let heading = format!("{id}-heading");
     let caption = format!("{id}-description");
@@ -365,10 +385,10 @@ fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
     let title = title.to_owned();
     let description = description.to_owned();
     foundation_ui_runtime::html! {
-        <Stack class="kit-section kit-otp-section" spacing="0">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame kit-otp-frame" align="center" spacing="0">
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading} class="kit-combo-heading">{title}</Text>
+            <Text id={caption} class="kit-combo-description">{description}</Text>
+            <Stack id={frame} class="kit-combo-frame kit-otp-frame" align="center" spacing="0">
                 {body}
             </Stack>
         </Stack>

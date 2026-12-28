@@ -11,9 +11,9 @@ use core::num::NonZeroU32;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::sized_icon;
+use super::{DropdownMode, PickerPresentation, sized_icon};
 use crate::components::{
-    button::button_content_layout, overlays::Popover, Button, CancelButton, Radio,
+    Button, CancelButton, Radio, TextInput, button::button_content_layout, overlays::Popover,
 };
 
 /// Height scale for a select trigger button.
@@ -50,6 +50,38 @@ impl SelectSize {
             Self::Small => "Small",
             Self::Medium => "Medium",
             Self::Large => "Large",
+        }
+    }
+
+    /// Return the trailing icon size in logical pixels for this scale.
+    #[must_use]
+    pub const fn icon_size(self) -> u8 {
+        match self {
+            Self::XSmall => 12,
+            Self::Small | Self::Medium => 14,
+            Self::Large => 16,
+        }
+    }
+
+    /// Return the trigger utility class for this scale.
+    #[must_use]
+    pub const fn trigger_class(self) -> &'static str {
+        match self {
+            Self::XSmall => "select-size-xs",
+            Self::Small => "select-size-sm",
+            Self::Medium => "select-size-md",
+            Self::Large => "select-size-lg",
+        }
+    }
+
+    /// Return the option row utility class for this scale.
+    #[must_use]
+    pub const fn option_class(self) -> &'static str {
+        match self {
+            Self::XSmall => "select-option-xs radio-size-xsmall",
+            Self::Small => "select-option-sm radio-size-small",
+            Self::Medium => "select-option-md radio-size-small",
+            Self::Large => "select-option-lg radio-size-medium",
         }
     }
 }
@@ -123,6 +155,7 @@ pub struct SelectOption {
     value: Cow<'static, str>,
     label: HtmlText,
     trigger_label: Option<HtmlText>,
+    description: Option<HtmlText>,
     enabled: bool,
 }
 
@@ -134,6 +167,7 @@ impl SelectOption {
             value: value.into(),
             label: label.into(),
             trigger_label: None,
+            description: None,
             enabled: true,
         }
     }
@@ -152,6 +186,13 @@ impl SelectOption {
         self
     }
 
+    /// Add secondary detail text shown below the option label in the popup.
+    #[must_use]
+    pub fn with_description(mut self, description: impl Into<HtmlText>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
     /// Return the stable option value.
     #[must_use]
     pub fn value(&self) -> &str {
@@ -162,6 +203,12 @@ impl SelectOption {
     #[must_use]
     pub fn label(&self) -> &str {
         self.label.as_ref()
+    }
+
+    /// Return the optional secondary description text.
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        self.description.as_deref()
     }
 
     /// Return true when this option is enabled.
@@ -367,6 +414,13 @@ impl SelectState {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum SelectRowSizing {
+    #[default]
+    Fixed,
+    Variable,
+}
+
 /// Configurable dropdown selector with optional search, groups, prefix titles, and sizing.
 #[derive(Clone, Debug)]
 pub struct Select {
@@ -376,6 +430,9 @@ pub struct Select {
     options: Vec<SelectOption>,
     groups: Vec<SelectGroup>,
     searchable: bool,
+    row_sizing: SelectRowSizing,
+    search_placeholder: HtmlText,
+    search_icon: Cow<'static, str>,
     empty_label: HtmlText,
     popup_label: HtmlText,
     size: SelectSize,
@@ -390,12 +447,14 @@ pub struct Select {
     max_title_chars: Option<usize>,
     trigger_icon: Option<Cow<'static, str>>,
     trigger_icon_label: HtmlText,
+    trigger_icon_size: Option<u8>,
     plain_trigger_when_selected: bool,
     trigger_class: Cow<'static, str>,
     disabled_trigger_class: Cow<'static, str>,
     clear_button: Option<SelectClearButton>,
     dismiss_button: Option<SelectDismissButton>,
     attach_state: bool,
+    presentation: PickerPresentation,
 }
 
 impl Select {
@@ -414,6 +473,9 @@ impl Select {
             options,
             groups: Vec::new(),
             searchable: false,
+            row_sizing: SelectRowSizing::Fixed,
+            search_placeholder: HtmlText::from("Search…"),
+            search_icon: Cow::Borrowed("/explorer-media/select-search.svg"),
             empty_label: HtmlText::from("No Data"),
             popup_label: HtmlText::from("Options"),
             size: SelectSize::Medium,
@@ -428,13 +490,34 @@ impl Select {
             max_title_chars: None,
             trigger_icon: Some(Cow::Borrowed("/explorer-media/chevron-down.svg")),
             trigger_icon_label: HtmlText::from("ChevronDown"),
+            trigger_icon_size: None,
             plain_trigger_when_selected: false,
-            trigger_class: Cow::Borrowed("input-gallery-choice"),
-            disabled_trigger_class: Cow::Borrowed("input-gallery-choice input-gallery-muted"),
+            trigger_class: Cow::Borrowed("select-choice"),
+            disabled_trigger_class: Cow::Borrowed("select-choice select-choice-muted"),
             clear_button: None,
             dismiss_button: None,
             attach_state: false,
+            presentation: PickerPresentation::BuiltIn,
         }
+    }
+
+    /// Select built-in popup rendering or native operating system picker binding.
+    #[must_use]
+    pub const fn with_presentation(mut self, presentation: PickerPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
+
+    /// Alias for [`Self::with_presentation`] using [`DropdownMode`].
+    #[must_use]
+    pub const fn with_mode(self, mode: DropdownMode) -> Self {
+        self.with_presentation(mode)
+    }
+
+    /// Return the configured select presentation mode.
+    #[must_use]
+    pub const fn presentation(&self) -> PickerPresentation {
+        self.presentation
     }
 
     /// Add one named option group to the select popup.
@@ -455,6 +538,31 @@ impl Select {
     #[must_use]
     pub const fn with_searchable(mut self, searchable: bool) -> Self {
         self.searchable = searchable;
+        self
+    }
+
+    /// Size each option row to its own content so multi-line details wrap cleanly.
+    #[must_use]
+    pub const fn with_variable_item_height(mut self, variable: bool) -> Self {
+        self.row_sizing = if variable {
+            SelectRowSizing::Variable
+        } else {
+            SelectRowSizing::Fixed
+        };
+        self
+    }
+
+    /// Set the placeholder text shown in the popup search field.
+    #[must_use]
+    pub fn with_search_placeholder(mut self, placeholder: impl Into<HtmlText>) -> Self {
+        self.search_placeholder = placeholder.into();
+        self
+    }
+
+    /// Set the leading icon asset path shown in the popup search bar.
+    #[must_use]
+    pub fn with_search_icon(mut self, asset: impl Into<Cow<'static, str>>) -> Self {
+        self.search_icon = asset.into();
         self
     }
 
@@ -552,6 +660,8 @@ impl Select {
     ) -> Self {
         self.trigger_icon = Some(asset.into());
         self.trigger_icon_label = label.into();
+        // Custom trigger icons match gpui-kit's xsmall (12px) icon sizing.
+        self.trigger_icon_size = Some(12);
         self
     }
 
@@ -559,6 +669,7 @@ impl Select {
     #[must_use]
     pub fn without_trigger_icon(mut self) -> Self {
         self.trigger_icon = None;
+        self.trigger_icon_size = None;
         self
     }
 
@@ -676,6 +787,9 @@ impl Select {
         if let Some(option) = selected_option {
             props.push(("value".into(), option.value.clone().into()));
         }
+        if matches!(self.presentation, PickerPresentation::Native) {
+            props.push(("class".into(), "native-picker native-dropdown".into()));
+        }
         let mut control = Html::view_element("Select", props, false);
         control
             .children
@@ -685,11 +799,8 @@ impl Select {
         }
         if let Some(clear) = self.clear_button.as_ref().filter(|_| has_selection) {
             let clear_view = self.render_clear(clear, enabled);
-            let mut row = Html::view_element(
-                "Stack",
-                vec![("axis".into(), "horizontal".into())],
-                false,
-            );
+            let mut row =
+                Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
             row.children.extend([control, clear_view]);
             return row;
         }
@@ -713,18 +824,22 @@ impl Select {
         enabled: bool,
         has_selection: bool,
     ) -> Html {
-        let plain = (self.plain_trigger_when_selected && has_selection)
-            || self.trigger_icon.is_none();
-        let button_title = if plain {
-            self.formatted_title(selected)
-        } else {
+        let show_icon =
+            !(self.plain_trigger_when_selected && has_selection) && self.trigger_icon.is_some();
+        let button_title = if show_icon {
             self.full_title(selected)
-        };
-        let class = if enabled {
-            self.trigger_class.clone()
         } else {
-            self.disabled_trigger_class.clone()
+            self.formatted_title(selected)
         };
+        let base_class = if enabled {
+            self.trigger_class.as_ref()
+        } else {
+            self.disabled_trigger_class.as_ref()
+        };
+        let mut class = format!("{base_class} {}", self.size.trigger_class());
+        if open && enabled {
+            class.push_str(" kit-combo-trigger-open");
+        }
         let mut button = Button::new(
             format!("{}-trigger", self.name),
             button_title,
@@ -743,31 +858,17 @@ impl Select {
         let height = self.effective_height().to_string();
         let apply_dimensions = |node: &mut Html| {
             if let Some(width) = width {
-                node.attributes.push(("width".into(), width.to_string().into()));
+                node.attributes
+                    .push(("width".into(), width.to_string().into()));
             }
             if self.trigger_height.is_some() || self.trigger_width.is_some() {
-                node.attributes.push(("height".into(), height.clone().into()));
+                node.attributes
+                    .push(("height".into(), height.clone().into()));
             }
         };
 
-        if plain {
-            let mut view = button.render(enabled);
-            apply_dimensions(&mut view);
-            return view;
-        }
-
         let face_title = self.formatted_title(selected);
-        let icon_asset = self
-            .trigger_icon
-            .as_ref()
-            .expect("Checked trigger icon presence");
-        let icon = sized_icon(
-            format!("{}-icon", self.name),
-            "icon-tint input-gallery-description",
-            icon_asset.clone(),
-            14,
-        );
-        let mut label_attrs = Vec::new();
+        let mut label_attrs = vec![("class".into(), "select-trigger-label".into())];
         if let Some(label_width) = self.label_width {
             label_attrs.push(("width".into(), label_width.to_string().into()));
         }
@@ -782,12 +883,36 @@ impl Select {
                 ("axis".into(), "horizontal".into()),
                 ("align".into(), "center".into()),
                 ("spacing".into(), "4".into()),
+                ("class".into(), "kit-combo-face".into()),
             ],
             false,
         );
-        face.children.extend([label_node, icon]);
+        face.children.push(label_node);
+        if show_icon {
+            if self.label_width.is_none() {
+                face.children.push(Html::view_element(
+                    "Stack",
+                    vec![("class".into(), "kit-combo-fill".into())],
+                    false,
+                ));
+            }
+            let icon_asset = self
+                .trigger_icon
+                .as_ref()
+                .expect("Checked trigger icon presence");
+            let icon = sized_icon(
+                format!("{}-icon", self.name),
+                "icon-tint input-gallery-description",
+                icon_asset.clone(),
+                self.trigger_icon_size
+                    .unwrap_or_else(|| self.size.icon_size()),
+            );
+            face.children.push(icon);
+        }
 
-        let mut trigger_button = button.append_class("button-with-content-trigger").render(enabled);
+        let mut trigger_button = button
+            .append_class("button-with-content-trigger")
+            .render(enabled);
         apply_dimensions(&mut trigger_button);
         button_content_layout(trigger_button, face)
     }
@@ -807,9 +932,11 @@ impl Select {
             format!("{}-icon", clear.id),
             "icon-tint input-gallery-description",
             clear.icon.clone(),
-            14,
+            self.size.icon_size().min(14),
         );
-        let mut button_node = command.append_class("button-with-content-trigger").render(enabled);
+        let mut button_node = command
+            .append_class("button-with-content-trigger")
+            .render(enabled);
         button_node
             .attributes
             .push(("height".into(), self.effective_height().to_string().into()));
@@ -819,16 +946,39 @@ impl Select {
     fn render_popup(&self, selected: Option<&str>, query: &str) -> Html {
         let mut popup_items = Vec::new();
         if self.searchable {
-            popup_items.push(Html::view_element(
-                "SearchInput",
+            let search_field = TextInput::search(
+                format!("{}-query", self.name),
+                self.search_placeholder.clone(),
+            )
+            .with_placeholder(self.search_placeholder.clone())
+            .with_utility_classes(
+                "popup-initial-focus focus-on-update kit-combo-search select-search-input",
+            )
+            .with_change(self.actions.query.clone())
+            .render(query.to_owned());
+            let mut search_bar = Html::view_element(
+                "Stack",
                 vec![
-                    ("id".into(), format!("{}-query", self.name).into()),
-                    ("a11y_label".into(), self.placeholder.clone()),
-                    ("value".into(), HtmlText::from(query.to_owned())),
-                    ("ewe:on:change".into(), self.actions.query.clone().into()),
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("spacing".into(), "8".into()),
+                    (
+                        "class".into(),
+                        "kit-combo-search-bar select-search-bar".into(),
+                    ),
                 ],
                 false,
-            ));
+            );
+            search_bar.children.extend([
+                sized_icon(
+                    format!("{}-search-icon", self.name),
+                    "icon-tint kit-combo-icon",
+                    self.search_icon.clone(),
+                    14,
+                ),
+                search_field,
+            ]);
+            popup_items.push(search_bar);
         }
 
         let matches = self.render_matches(selected, query);
@@ -837,7 +987,10 @@ impl Select {
                 "Scroll",
                 vec![
                     ("id".into(), format!("{}-results", self.name).into()),
-                    ("class".into(), "choice-fixed-results".into()),
+                    (
+                        "class".into(),
+                        "choice-fixed-results kit-combo-list select-popup-list".into(),
+                    ),
                     ("height".into(), format!("{height}").into()),
                 ],
                 false,
@@ -845,7 +998,16 @@ impl Select {
             results.children = matches;
             popup_items.push(results);
         } else {
-            popup_items.extend(matches);
+            let mut list = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), "kit-combo-list select-popup-list".into()),
+                    ("spacing".into(), "2".into()),
+                ],
+                false,
+            );
+            list.children = matches;
+            popup_items.push(list);
         }
 
         if let Some(dismiss) = &self.dismiss_button {
@@ -854,15 +1016,23 @@ impl Select {
                 dismiss.label.clone(),
                 self.actions.dismiss_action().clone(),
             )
-            .with_value(dismiss.value.clone());
+            .with_value(dismiss.value.clone())
+            .with_utility_classes("skip-tab center-face popup-escape-dismiss");
             if self.attach_state {
                 cancel = cancel.with_action_state();
             }
-            popup_items.push(cancel.render(true));
+            // Keep the dismiss button hidden so outside clicks and Escape close the menu.
+            let mut hidden_commands = Html::view_element(
+                "Stack",
+                vec![("class".into(), "kit-combo-commands".into())],
+                false,
+            );
+            hidden_commands.children.push(cancel.render(true));
+            popup_items.push(hidden_commands);
         }
 
-        let mut stack_attrs = vec![("spacing".into(), "6".into())];
-        if let Some(width) = self.menu_width {
+        let mut stack_attrs = vec![("spacing".into(), "0".into())];
+        if let Some(width) = self.menu_width.or(self.trigger_width) {
             stack_attrs.push(("width".into(), width.to_string().into()));
         }
         let mut content = Html::view_element("Stack", stack_attrs, false);
@@ -870,7 +1040,9 @@ impl Select {
 
         let mut popup = Popover::new(format!("{}-menu", self.name), self.popup_label.clone())
             .with_anchor(format!("{}-trigger", self.name))
-            .with_utility_classes("dismiss-on-trigger");
+            .with_utility_classes(
+                "popup-p-0 popup-dropdown popup-gap-4 dismiss-on-trigger select-popup",
+            );
         popup.open();
         popup.render(content).expect("The select menu is open")
     }
@@ -886,7 +1058,13 @@ impl Select {
             let group_id = format!("{}-{}", self.name, group.name);
             let mut heading = Html::view_element(
                 "Text",
-                vec![("id".into(), format!("{group_id}-heading").into())],
+                vec![
+                    ("id".into(), format!("{group_id}-heading").into()),
+                    (
+                        "class".into(),
+                        "kit-combo-group select-group-heading".into(),
+                    ),
+                ],
                 false,
             );
             heading.children.push(Html {
@@ -896,6 +1074,7 @@ impl Select {
             let mut section_attrs = vec![
                 ("id".into(), group_id.into()),
                 ("a11y_label".into(), group.label.clone()),
+                ("spacing".into(), "2".into()),
             ];
             if let Some(width) = self.option_width {
                 section_attrs.push(("width".into(), width.to_string().into()));
@@ -907,16 +1086,28 @@ impl Select {
         }
 
         if matches.is_empty() {
-            let mut empty = Html::view_element(
+            let mut empty_text = Html::view_element(
                 "Text",
-                vec![("id".into(), format!("{}-empty", self.name).into())],
+                vec![
+                    ("id".into(), format!("{}-empty", self.name).into()),
+                    ("class".into(), "kit-combo-muted select-empty-text".into()),
+                ],
                 false,
             );
-            empty.children.push(Html {
+            empty_text.children.push(Html {
                 text: Some(self.empty_label.clone()),
                 ..Html::new()
             });
-            matches.push(empty);
+            let mut empty_wrap = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), "kit-combo-empty select-empty".into()),
+                    ("align".into(), "center".into()),
+                ],
+                false,
+            );
+            empty_wrap.children.push(empty_text);
+            matches.push(empty_wrap);
         }
         matches
     }
@@ -932,17 +1123,40 @@ impl Select {
             .filter(|option| option.label.as_ref().to_lowercase().contains(query))
             .map(|option| {
                 let name = format!("{}-{}", self.name, option.value);
-                let is_selected = selected
-                    .is_some_and(|value| option.value.as_ref().eq_ignore_ascii_case(value));
-                let mut radio = Radio::new(
+                let is_selected =
+                    selected.is_some_and(|value| option.value.as_ref().eq_ignore_ascii_case(value));
+                let mut classes = format!(
+                    "kit-alert-choice select-option {}",
+                    self.size.option_class()
+                );
+                if matches!(self.row_sizing, SelectRowSizing::Variable) {
+                    classes.push_str(" select-option-variable");
+                }
+                if is_selected {
+                    classes.push_str(" select-option-selected");
+                }
+                if !option.enabled {
+                    classes.push_str(" select-option-disabled");
+                }
+                let mut radio_builder = Radio::new(
                     name,
                     option.label.clone(),
                     option.value.clone(),
                     self.actions.select.clone(),
                 )
-                .render(is_selected, option.enabled);
+                .with_utility_classes(classes)
+                .with_property_updates();
+                if let Some(description) = &option.description {
+                    radio_builder = radio_builder.with_description(description.clone());
+                }
+                if self.attach_state {
+                    radio_builder = radio_builder.with_action_state();
+                }
+                let mut radio = radio_builder.render(is_selected, option.enabled);
                 if let Some(width) = self.option_width {
-                    radio.attributes.push(("width".into(), width.to_string().into()));
+                    radio
+                        .attributes
+                        .push(("width".into(), width.to_string().into()));
                 }
                 radio
             })

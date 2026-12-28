@@ -68,8 +68,8 @@ impl SwitchView<'_> {
             (false, true) if neutral => 0x0027_272A,
             (false, false) if neutral => 0x00E4_E4E7,
             (true, _) => 0x0024_5CCC,
-            (false, true) => 0x0059_5D67,
-            (false, false) => 0x0062_6570,
+            (false, true) => 0x0026_2626,
+            (false, false) => 0x00E5_E5E5,
         };
         let thumb_color = match (self.state.checked, self.dark) {
             (true, true) if neutral => gpui::rgb(0x0018_181B).into(),

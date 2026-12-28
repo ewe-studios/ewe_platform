@@ -6,6 +6,7 @@ use super::browser::{
 };
 
 fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
+    page.set_viewport(1280, 900).unwrap();
     page.goto(address).unwrap();
     wait_until_ready(page);
     read(page, "catalog-section-title", "Components");
@@ -22,6 +23,7 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
     click(page, "catalog-components");
     read(page, "catalog-section-title", "Components");
 
+    check_switch_related_workflow(page);
     let search = page.locator("#component-search");
     search.fill("~").unwrap();
     read(page, "no-matching-components", "No matching components");
@@ -32,7 +34,7 @@ fn check_catalog(page: &Page<'_>, address: &str, mode: &str) {
     search.fill("checkbox").unwrap();
     block_on_future_scoped(page.wait_for_observation("filtered components", TIMEOUT, POLL, || {
         let id = page.locator("#Checkbox").attribute("primal-id")?;
-        page.eval("Array.from(document.querySelectorAll('#component-results-scroll button.explorer-card-open'), row => row.id).join(',')")
+        page.eval("Array.from(document.querySelectorAll('#component-results-scroll button.gallery-link'), row => row.id).join(',')")
             .map(|rows| (id.is_some() && id != previous_row && rows.as_str() == Some("Checkbox")).then_some(()))
     }))
     .expect("Search leaves just the Checkbox panel");
@@ -80,14 +82,12 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
             .unwrap(),
         true
     );
+    assert_eq!(
+        page.eval("document.getElementById('related-product-updates')")
+            .unwrap(),
+        serde_json::Value::Null
+    );
     capture(page, mode, "checkbox-mixed");
-    click(page, "related-product-updates");
-    read(page, "accepted-setting-changes", "Accepted changes: 0");
-    click(page, "product-updates-switch");
-    read(page, "accepted-setting-changes", "Accepted changes: 1");
-
-    click(page, "show-catalog");
-    read(page, "panel-title", "Checkbox");
     read(page, "checkbox-selected-count", "Selected 1 of 2");
     click(page, "checkbox-all");
     read(page, "checkbox-selected-count", "Selected 2 of 2");
@@ -99,7 +99,7 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
         TIMEOUT,
         POLL,
         || {
-            page.eval("document.getElementById('component-panel') === null")
+            page.eval("document.getElementById('panel-detail-layout') === null && document.getElementById('component-panel') === null")
                 .map(|closed| (closed.as_bool() == Some(true)).then_some(()))
         },
     ))
@@ -117,6 +117,30 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
         restored_focus, "Checkbox",
         "Back must restore the component row focus"
     );
+}
+
+fn check_switch_related_workflow(page: &Page<'_>) {
+    click(page, "Switch");
+    read(page, "panel-title", "Switch");
+    page.locator("#related-product-updates")
+        .press(" ")
+        .unwrap();
+    read(page, "accepted-setting-changes", "Accepted changes: 0");
+    click(page, "product-updates-switch");
+    read(page, "accepted-setting-changes", "Accepted changes: 1");
+    click(page, "show-catalog");
+    read(page, "panel-title", "Switch");
+    click(page, "panel-back");
+    block_on_future_scoped(page.wait_for_observation(
+        "switch panel closes",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval("document.getElementById('panel-detail-layout') === null && document.getElementById('component-panel') === null")
+                .map(|closed| (closed.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Back closes the selected switch panel");
 }
 
 fn check_story_locale(page: &Page<'_>) {
@@ -193,13 +217,17 @@ fn gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths() {
                 let card = format!("#gallery-card-{key}");
                 assert_eq!(
                     page.eval(&format!(
-                        "document.querySelectorAll('{card} .explorer-card-details button').length"
+                        "document.querySelectorAll('{card} .button-with-content button').length"
                     ))
                     .unwrap(),
                     1
                 );
-                for part in ["title", "description", "arrow"] {
-                    let selector = format!("{card} .explorer-card-{part}");
+                for (part, part_class) in [
+                    ("title", "gallery-card-title"),
+                    ("description", "gallery-card-description"),
+                    ("arrow", "gallery-link-arrow"),
+                ] {
+                    let selector = format!("{card} .{part_class}");
                     let target = page.locator(&selector);
                     target.scroll_into_view().unwrap();
                     assert_eq!(

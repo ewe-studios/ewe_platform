@@ -31,7 +31,11 @@ async fn ios_catalog_keeps_one_lazy_viewport_during_search() {
         Some(&gallery["id"])
     );
     let all_cards = active_component_cards(&store);
-    assert_eq!(all_cards.len(), component_explorer::REFERENCE_PANELS.len());
+    let expected_count = component_explorer::REFERENCE_PANELS
+        .iter()
+        .filter(|key| **key != "Welcome")
+        .count();
+    assert_eq!(all_cards.len(), expected_count);
     assert_eq!(
         gallery["children"].as_array().unwrap().len(),
         all_cards.len()
@@ -46,7 +50,13 @@ async fn ios_catalog_keeps_one_lazy_viewport_during_search() {
     let mut input = EventInput::receiving_view();
     input.node_id = u32::try_from(search["id"].as_u64().unwrap()).unwrap();
     input.event_name = "change".into();
-    for (query, expected) in [("Avatar", &[String::from("Avatar")][..]), ("", &all_cards)] {
+    for (query, expected) in [
+        (
+            "Avatar",
+            &[String::from("Avatar"), String::from("Empty")][..],
+        ),
+        ("", &all_cards),
+    ] {
         input.value = query.into();
         let reply = core
             .trigger(action.into(), input.clone())
@@ -137,7 +147,7 @@ fn explorer_reference_keys_follow_the_approved_order() {
         .filter(|line| !line.starts_with('#'))
         .flat_map(|line| line.split(", "))
         .collect::<Vec<_>>();
-    assert_eq!(expected.len(), 84);
+    assert_eq!(expected.len(), 85);
     assert_eq!(
         expected.iter().copied().collect::<BTreeSet<_>>().len(),
         expected.len(),
@@ -155,7 +165,7 @@ pub(super) fn active_component_cards(store: &RefStore) -> Vec<String> {
         .filter_map(|node| {
             node["props"]["ID"]
                 .as_str()?
-                .strip_prefix("gallery-card-")
+                .strip_prefix("gallery-title-")
                 .map(str::to_owned)
         })
         .collect()
@@ -182,7 +192,10 @@ async fn active_component_cards_match_the_gallery_assignments() {
     let cards = active_component_cards(&store);
     assert_gallery_registration(source_map, &cards);
     let registered: BTreeSet<_> = cards.iter().map(String::as_str).collect();
-    let reference: BTreeSet<_> = component_explorer::REFERENCE_PANELS.into_iter().collect();
+    let reference: BTreeSet<_> = component_explorer::REFERENCE_PANELS
+        .into_iter()
+        .filter(|key| *key != "Welcome")
+        .collect();
     assert_eq!(
         registered, reference,
         "Active cards match the Explorer references"
@@ -202,6 +215,7 @@ fn assert_gallery_registration(source_map: &str, cards: &[String]) {
                 .expect("Read a Gallery source name")
                 .0
         })
+        .filter(|name| *name != "Welcome")
         .collect::<Vec<_>>();
     let assigned: BTreeSet<_> = rows.iter().copied().collect();
     let registered: BTreeSet<_> = cards.iter().map(String::as_str).collect();
@@ -271,6 +285,7 @@ async fn settings_and_forms_cards_open_exact_details_and_keep_the_filter() {
                 "InputGroup",
                 "NumberInput",
                 "OtpInput",
+                "Picker",
                 "Questionnaire",
                 "Rating",
                 "Speech",
@@ -283,9 +298,11 @@ async fn settings_and_forms_cards_open_exact_details_and_keep_the_filter() {
         tap(&core, &mut store, "gallery-category").await;
         tap(&core, &mut store, &format!("category-{category}")).await;
         for key in expected {
-            assert!(active_component_cards(&store)
-                .iter()
-                .any(|active| active == key));
+            assert!(
+                active_component_cards(&store)
+                    .iter()
+                    .any(|active| active == key)
+            );
             assert_eq!(
                 named(&store, &format!("gallery-preview-{key}"))["kind"],
                 "STACK"

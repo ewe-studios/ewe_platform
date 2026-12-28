@@ -119,6 +119,108 @@ fn grid_board_enforces_pinned_collision_and_min_max_bounds() {
 }
 
 #[test]
+fn grid_board_compaction_modes_compact_swap_and_flow_around_pinned() {
+    use foundation_ui::components::navigation::{GridBoard, GridCompact, GridItem};
+
+    let mut board = GridBoard::new(
+        "dash",
+        NonZeroUsize::new(12).unwrap(),
+        vec![
+            GridItem::new("revenue", 0, 0, 6, 4).with_min_size(3, 2),
+            GridItem::new("orders", 6, 0, 3, 2),
+            GridItem::new("visitors", 9, 0, 3, 2),
+            GridItem::new("conversion", 6, 2, 6, 2).with_max_size(8, 4),
+            GridItem::new("refunds", 0, 4, 4, 3),
+            GridItem::new("inventory", 4, 4, 4, 3),
+            GridItem::new("notes", 8, 4, 4, 3).with_pinned(true),
+        ],
+    );
+
+    // Free mode leaves a moved tile at its dropped row and column.
+    board.set_compact(GridCompact::Free);
+    assert!(board.move_item("orders", 6, 7));
+    assert_eq!(
+        (
+            board.item("orders").unwrap().x,
+            board.item("orders").unwrap().y
+        ),
+        (6, 7)
+    );
+
+    // Horizontal mode floats tiles leftward toward column zero.
+    board.set_compact(GridCompact::Horizontal);
+    assert_eq!(
+        (
+            board.item("orders").unwrap().x,
+            board.item("orders").unwrap().y
+        ),
+        (0, 7)
+    );
+    assert_eq!(
+        (
+            board.item("visitors").unwrap().x,
+            board.item("visitors").unwrap().y
+        ),
+        (6, 0)
+    );
+
+    // Horizontal mode swaps adjacent tiles cleanly on overlap.
+    board.reset();
+    assert!(board.move_item("orders", 9, 0));
+    assert_eq!(
+        (
+            board.item("orders").unwrap().x,
+            board.item("orders").unwrap().y
+        ),
+        (9, 0)
+    );
+    assert_eq!(
+        (
+            board.item("visitors").unwrap().x,
+            board.item("visitors").unwrap().y
+        ),
+        (6, 0)
+    );
+
+    // Vertical mode floats gaps upward toward row zero without jumping over blockers.
+    board.set_compact(GridCompact::Free);
+    board.reset();
+    assert!(board.move_item("refunds", 0, 10));
+    assert_eq!(
+        (
+            board.item("refunds").unwrap().x,
+            board.item("refunds").unwrap().y
+        ),
+        (0, 10)
+    );
+    board.set_compact(GridCompact::Vertical);
+    assert_eq!(
+        (
+            board.item("refunds").unwrap().x,
+            board.item("refunds").unwrap().y
+        ),
+        (0, 4)
+    );
+
+    // Moving onto a pinned tile flows around it without moving the pinned tile.
+    assert!(board.move_item("orders", 8, 4));
+    assert_eq!(
+        (
+            board.item("notes").unwrap().x,
+            board.item("notes").unwrap().y
+        ),
+        (8, 4)
+    );
+    let items = board.items();
+    for (i, a) in items.iter().enumerate() {
+        for b in &items[i + 1..] {
+            let overlaps = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+            assert!(!overlaps, "{} overlaps {}", a.id, b.id);
+        }
+    }
+}
+
+#[test]
 fn dock_workspace_supports_join_split_lock_close_and_restore() {
     use foundation_ui::components::dock::{
         DockEdge, DockPanelStyle, DockTabGroup, DockWorkspace, DockWorkspaceSnapshot,

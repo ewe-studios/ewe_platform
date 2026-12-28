@@ -12,7 +12,7 @@ use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{
         navigation::{NavigationTab, Tabs},
-        Button, Tab, TextInput,
+        Button, NavigationTitle, SegmentedControl, SheetTitle, Tab, TextInput,
     },
     shared::tabs::TabState,
 };
@@ -214,6 +214,71 @@ fn desktop_tabs<const SERVER: bool>(state: &Document, workspace: &Workspace, ctx
     .render_responsive(&items, 1, (&more, workspace.menu_open))
 }
 
+fn compact_tabs<const SERVER: bool>(
+    document: &Document,
+    workspace: &Workspace,
+    ctx: &Ctx,
+    responsive_web: bool,
+) -> (Html, Option<Html>) {
+    let visible = if workspace.case.responsive && !responsive_web {
+        1
+    } else {
+        workspace.case.visible
+    };
+    let (primary, overflow) = TabState::layout(workspace.case.open, visible);
+    let primary = primary
+        .iter()
+        .map(|tab| choice::<SERVER>(document, workspace, *tab, false, ctx))
+        .collect::<Vec<_>>();
+    let mut tabs = SegmentedControl::new("workspace-tabs").render(primary);
+    tabs.attributes.push((
+        "a11y_label".into(),
+        foundation_i18n::text!(ctx, "Workspace tabs").into(),
+    ));
+    let overflow = if responsive_web {
+        &STANDARD[1..]
+    } else {
+        overflow
+    };
+    let hidden_menu = !workspace.menu_open;
+    let menu = (!overflow.is_empty()).then(|| {
+        let choices = overflow
+            .iter()
+            .map(|tab| choice::<SERVER>(document, workspace, *tab, true, ctx))
+            .collect::<Vec<_>>();
+        let more_label = foundation_i18n::text!(ctx, "More tabs");
+        let more_button = Button::new(
+            MORE,
+            more_label.clone(),
+            typed_action_reference::<More<SERVER>, String>(),
+        )
+        .with_value(document.action_value(""))
+        .render(true);
+        let mut overflow_control = SegmentedControl::new(MENU).render(choices);
+        if let Some((_, axis)) = overflow_control
+            .attributes
+            .iter_mut()
+            .find(|(key, _)| key.name() == Some("axis"))
+        {
+            *axis = "vertical".into();
+        }
+        overflow_control
+            .attributes
+            .push(("a11y_label".into(), more_label.into()));
+        overflow_control.attributes.push((
+            "hidden".into(),
+            if hidden_menu { "true" } else { "false" }.into(),
+        ));
+        foundation_ui_runtime::html! {
+            <Stack id="workspace-overflow">
+                {more_button}
+                {overflow_control}
+            </Stack>
+        }
+    });
+    (tabs, menu)
+}
+
 fn screen<const SERVER: bool>(
     document: &Document,
     workspace: &Workspace,
@@ -223,7 +288,6 @@ fn screen<const SERVER: bool>(
     let adaptive = responsive_desktop(workspace, render);
     let responsive_web = workspace.case.responsive && render.surface() == MountSurface::Web;
     let active = workspace.tabs.selected();
-    let hidden_menu = !workspace.menu_open;
     let hidden_notes = active != WorkspaceTab::Notes;
     let hidden_photos = active != WorkspaceTab::Photos;
     let hidden_other = !hidden_notes || !hidden_photos;
@@ -243,46 +307,30 @@ fn screen<const SERVER: bool>(
     let (tabs, menu) = if adaptive {
         (desktop_tabs::<SERVER>(document, workspace, ctx), None)
     } else {
-        let visible = if workspace.case.responsive && !responsive_web {
-            1
-        } else {
-            workspace.case.visible
-        };
-        let (primary, overflow) = TabState::layout(workspace.case.open, visible);
-        let primary = primary
-            .iter()
-            .map(|tab| choice::<SERVER>(document, workspace, *tab, false, ctx))
-            .collect::<Vec<_>>();
-        let tabs = foundation_ui_runtime::html! {
-            <SegmentedControl id="workspace-tabs" a11y_label="Workspace tabs" axis="horizontal">{primary}</SegmentedControl>
-        };
-        let overflow = if responsive_web {
-            &STANDARD[1..]
-        } else {
-            overflow
-        };
-        let menu = (!overflow.is_empty()).then(|| {
-            let choices = overflow
-                .iter()
-                .map(|tab| choice::<SERVER>(document, workspace, *tab, true, ctx))
-                .collect::<Vec<_>>();
-            foundation_ui_runtime::html! {
-                <Stack id="workspace-overflow">
-                    <Button id={MORE} value={document.action_value("")} on:tap={More::<SERVER>}>More tabs</Button>
-                    <SegmentedControl id={MENU} a11y_label="More tabs" axis="vertical" hidden={hidden_menu}>{choices}</SegmentedControl>
-                </Stack>
-            }
-        });
-        (tabs, menu)
+        compact_tabs::<SERVER>(document, workspace, ctx, responsive_web)
     };
+    let navigation_title = NavigationTitle::new(
+        "workspace-navigation",
+        foundation_i18n::text!(ctx, "Workspace"),
+    )
+    .with_utility_classes("explorer-story-screen-title")
+    .render();
+    let show_catalog = Button::new(
+        "show-catalog",
+        foundation_i18n::text!(ctx, "Back to stories"),
+        typed_action_reference::<Catalog<SERVER>, String>(),
+    )
+    .with_value(document.action_value(""))
+    .render(true);
+    let sheet_title = SheetTitle::new("workspace-heading", title).render();
     foundation_ui_runtime::html! {
         <Stack id="workspace-case" class={root_class} lang={document.locale().tag()} dir={document.locale().direction()}>
-            <NavigationTitle class="explorer-story-screen-title">Workspace</NavigationTitle>
+            {navigation_title}
             {crate::stories::explorer::catalog::live::story_control(document, workspace.case.name)}
             <Scroll>
                 <Stack align="start" padding="20" spacing="18">
-                    <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
-                    <SheetTitle>{title}</SheetTitle>
+                    {show_catalog}
+                    {sheet_title}
                     {tabs}{menu}
                     <Stack id={NOTES_PANEL} hidden={hidden_notes}><Text>My notes</Text>{notes}</Stack>
                     <Stack id={PHOTOS_PANEL} hidden={hidden_photos}><Text>My photos</Text></Stack>

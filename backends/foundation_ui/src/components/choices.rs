@@ -27,6 +27,7 @@ pub struct Radio {
     attach_state: bool,
     size: Option<RadioSize>,
     description: Option<HtmlText>,
+    utility_classes: Option<Cow<'static, str>>,
     property_updates: bool,
 }
 
@@ -47,6 +48,7 @@ impl Radio {
             attach_state: false,
             size: None,
             description: None,
+            utility_classes: None,
             property_updates: false,
         }
     }
@@ -62,6 +64,13 @@ impl Radio {
     #[must_use]
     pub fn with_description(mut self, description: impl Into<HtmlText>) -> Self {
         self.description = Some(description.into());
+        self
+    }
+
+    /// Add caller-owned utility classes to the rendered radio control.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
         self
     }
 
@@ -100,6 +109,7 @@ impl Radio {
         if bind_selection {
             attributes.push(("ewe:on:tap".into(), self.action.clone().into()));
         }
+        let mut classes = Vec::new();
         if let Some(size) = self.size {
             let class = match size {
                 RadioSize::XSmall => "radio-size-xsmall",
@@ -107,7 +117,17 @@ impl Radio {
                 RadioSize::Medium => "radio-size-medium",
                 RadioSize::Large => "radio-size-large",
             };
-            attributes.push(("class".into(), class.into()));
+            classes.push(class);
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(extra);
+        }
+        if !classes.is_empty() {
+            attributes.push(("class".into(), classes.join(" ").into()));
         }
         let mut option =
             Html::view_element("Radio", attributes, self.attach_state && bind_selection);
@@ -173,12 +193,20 @@ impl ToggleVariant {
     }
 }
 
+#[derive(Clone, Debug)]
+struct ToggleIcon {
+    asset: HtmlText,
+    utility_classes: Option<Cow<'static, str>>,
+    size: Option<u16>,
+}
+
 /// A command with a persistent pressed state.
 #[derive(Clone, Debug)]
 pub struct Toggle {
     name: Cow<'static, str>,
     label: HtmlText,
     text: Option<HtmlText>,
+    icon: Option<ToggleIcon>,
     action: Cow<'static, str>,
     size: Option<ToggleSize>,
     variant: Option<ToggleVariant>,
@@ -198,6 +226,7 @@ impl Toggle {
             name: name.into(),
             label: label.into(),
             text: None,
+            icon: None,
             action: action.into(),
             size: None,
             variant: None,
@@ -210,6 +239,36 @@ impl Toggle {
     #[must_use]
     pub fn with_text(mut self, text: impl Into<HtmlText>) -> Self {
         self.text = Some(text.into());
+        self
+    }
+
+    /// Show a Scalable Vector Graphics (SVG) icon inside the toggle button.
+    #[must_use]
+    pub fn with_icon(mut self, asset: impl Into<HtmlText>) -> Self {
+        let icon = self.icon.get_or_insert_with(|| ToggleIcon {
+            asset: "".into(),
+            utility_classes: None,
+            size: None,
+        });
+        icon.asset = asset.into();
+        self
+    }
+
+    /// Append utility classes to the toggle icon.
+    #[must_use]
+    pub fn with_icon_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        if let Some(icon) = &mut self.icon {
+            icon.utility_classes = Some(classes.into());
+        }
+        self
+    }
+
+    /// Set the icon width and height in pixels.
+    #[must_use]
+    pub const fn with_icon_size(mut self, size: u16) -> Self {
+        if let Some(icon) = &mut self.icon {
+            icon.size = Some(size);
+        }
         self
     }
 
@@ -277,6 +336,29 @@ impl Toggle {
             props.push(("ewe:on:change".into(), self.action.clone().into()));
         }
         let mut control = Html::view_element("ToggleButton", props, self.attach_state && enabled);
+        if let Some(icon) = &self.icon {
+            let icon_classes = match icon.utility_classes.as_deref() {
+                Some(extra) if !extra.is_empty() => {
+                    format!("icon-tint decorative-icon toggle-icon {extra}")
+                }
+                _ => "icon-tint decorative-icon toggle-icon".to_string(),
+            };
+            let side = icon.size.unwrap_or(match self.size {
+                Some(ToggleSize::XSmall) => 12,
+                Some(ToggleSize::Small) => 14,
+                Some(ToggleSize::Medium) | None => 16,
+                Some(ToggleSize::Large) => 18,
+            });
+            let side_text = side.to_string();
+            let mut glyph = Icon::new(format!("{}-icon", self.name), "")
+                .with_utility_classes(icon_classes)
+                .render(icon.asset.clone());
+            glyph
+                .attributes
+                .push(("width".into(), side_text.clone().into()));
+            glyph.attributes.push(("height".into(), side_text.into()));
+            control.children.push(glyph);
+        }
         if let Some(text) = &self.text {
             let mut child = Html::new();
             child.text = Some(text.clone());
@@ -408,42 +490,40 @@ impl Rating {
         if let Some(spacing) = self.spacing {
             set_attribute(&mut group, "spacing", spacing.to_string().into());
         }
-        group.children.extend(
-            self.options
-                .iter()
-                .enumerate()
-                .map(|(index, option)| {
-                    let selected = if self.cumulative {
-                        index < value
+        group
+            .children
+            .extend(self.options.iter().enumerate().map(|(index, option)| {
+                let selected = if self.cumulative {
+                    index < value
+                } else {
+                    index + 1 == value
+                };
+                let mut item = option.render(selected, enabled);
+                if let Some(style) = &self.star_icons {
+                    let filled = index < value;
+                    let (asset, icon_class) = if filled {
+                        (&style.filled_asset, style.tone_class.as_ref())
                     } else {
-                        index + 1 == value
+                        (&style.empty_asset, style.outline_class.as_ref())
                     };
-                    let mut item = option.render(selected, enabled);
-                    if let Some(style) = &self.star_icons {
-                        let filled = index < value;
-                        let (asset, icon_class) = if filled {
-                            (&style.filled_asset, style.tone_class.as_ref())
-                        } else {
-                            (&style.empty_asset, style.outline_class.as_ref())
-                        };
-                        item.attributes.push((
-                            "class".into(),
-                            format!("rating-star {}", style.tone_class).into(),
-                        ));
-                        let mut icon = Icon::new(format!("{}-icon", option.name), "")
-                            .with_utility_classes(format!("icon-tint {icon_class}"))
-                            .render(asset.clone());
-                        let side = style.size.to_string();
-                        let icon_side = style.size.saturating_sub(4).to_string();
-                        for attr in ["height", "width"] {
-                            item.attributes.push((attr.into(), side.clone().into()));
-                            icon.attributes.push((attr.into(), icon_side.clone().into()));
-                        }
-                        item.children.push(icon);
+                    item.attributes.push((
+                        "class".into(),
+                        format!("rating-star {}", style.tone_class).into(),
+                    ));
+                    let mut icon = Icon::new(format!("{}-icon", option.name), "")
+                        .with_utility_classes(format!("icon-tint {icon_class}"))
+                        .render(asset.clone());
+                    let side = style.size.to_string();
+                    let icon_side = style.size.saturating_sub(4).to_string();
+                    for attr in ["height", "width"] {
+                        item.attributes.push((attr.into(), side.clone().into()));
+                        icon.attributes
+                            .push((attr.into(), icon_side.clone().into()));
                     }
-                    item
-                }),
-        );
+                    item.children.push(icon);
+                }
+                item
+            }));
         group
     }
 
@@ -459,22 +539,19 @@ impl Rating {
         if let Some(spacing) = self.spacing {
             set_attribute(&mut group, "spacing", spacing.to_string().into());
         }
-        group.children.extend(
-            self.options
-                .iter()
-                .enumerate()
-                .map(|(index, option)| {
-                    let filled = index < value;
-                    let selected = if self.cumulative {
-                        filled
-                    } else {
-                        index + 1 == value
-                    };
-                    let mut item = option.render(selected, enabled);
-                    item.children.push(icon_for(index, filled));
-                    item
-                }),
-        );
+        group
+            .children
+            .extend(self.options.iter().enumerate().map(|(index, option)| {
+                let filled = index < value;
+                let selected = if self.cumulative {
+                    filled
+                } else {
+                    index + 1 == value
+                };
+                let mut item = option.render(selected, enabled);
+                item.children.push(icon_for(index, filled));
+                item
+            }));
         group
     }
 }
@@ -486,6 +563,7 @@ pub struct Step {
     label: HtmlText,
     enabled: bool,
     description: Option<HtmlText>,
+    icon: Option<HtmlText>,
 }
 
 impl Step {
@@ -501,6 +579,7 @@ impl Step {
             label: label.into(),
             enabled,
             description: None,
+            icon: None,
         }
     }
 
@@ -508,6 +587,13 @@ impl Step {
     #[must_use]
     pub fn with_description(mut self, description: impl Into<HtmlText>) -> Self {
         self.description = Some(description.into());
+        self
+    }
+
+    /// Show a themed vector icon inside the circular step indicator.
+    #[must_use]
+    pub fn with_icon(mut self, icon: impl Into<HtmlText>) -> Self {
+        self.icon = Some(icon.into());
         self
     }
 }
@@ -520,6 +606,8 @@ pub struct Stepper {
     action: Cow<'static, str>,
     steps: Vec<Step>,
     size: Option<RadioSize>,
+    text_center: bool,
+    attach_state: bool,
     utility_classes: Option<Cow<'static, str>>,
 }
 
@@ -538,6 +626,8 @@ impl Stepper {
             action: action.into(),
             steps,
             size: None,
+            text_center: false,
+            attach_state: false,
             utility_classes: None,
         }
     }
@@ -546,6 +636,20 @@ impl Stepper {
     #[must_use]
     pub const fn with_size(mut self, size: RadioSize) -> Self {
         self.size = Some(size);
+        self
+    }
+
+    /// Center each step indicator and its labels horizontally.
+    #[must_use]
+    pub const fn with_text_center(mut self, center: bool) -> Self {
+        self.text_center = center;
+        self
+    }
+
+    /// Attach signed view state to step selection actions.
+    #[must_use]
+    pub const fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
         self
     }
 
@@ -565,7 +669,11 @@ impl Stepper {
             .as_deref()
             .filter(|extra| !extra.is_empty())
         {
-            set_attribute(&mut group, "class", format!("{RADIO_GROUP_CLASS} {extra}").into());
+            set_attribute(
+                &mut group,
+                "class",
+                format!("{RADIO_GROUP_CLASS} {extra}").into(),
+            );
         }
         group.children.extend(self.steps.iter().map(|step| {
             let mut radio = Radio::new(
@@ -582,6 +690,368 @@ impl Stepper {
             }
             radio.render(step.name == current, step.enabled)
         }));
+        group
+    }
+
+    /// Render numbered or icon circular steps with connecting progress lines.
+    #[allow(clippy::too_many_lines)]
+    #[must_use]
+    pub fn render_steps(&self, current: &str, vertical: bool) -> Html {
+        let size = self.size.unwrap_or(RadioSize::Medium);
+        let size_suffix = match size {
+            RadioSize::XSmall => "xs",
+            RadioSize::Small => "sm",
+            RadioSize::Medium => "md",
+            RadioSize::Large => "lg",
+        };
+        let icon_px = match size {
+            RadioSize::XSmall => "8",
+            RadioSize::Small => "12",
+            RadioSize::Medium => "14",
+            RadioSize::Large => "16",
+        };
+        let current_index = self
+            .steps
+            .iter()
+            .position(|step| step.name == current)
+            .unwrap_or(0);
+        let total = self.steps.len();
+        let centered = self.text_center && !vertical;
+
+        let mut root_classes = format!(
+            "stepper stepper-{size_suffix} {}",
+            if vertical {
+                "stepper-vertical"
+            } else {
+                "stepper-horizontal"
+            }
+        );
+        if centered {
+            root_classes.push_str(" stepper-centered");
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            root_classes.push(' ');
+            root_classes.push_str(extra);
+        }
+
+        let root_spacing = if vertical || centered { "0" } else { "4" };
+        let mut group = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.name.clone().into()),
+                ("a11y_label".into(), self.label.clone()),
+                ("class".into(), root_classes.into()),
+                (
+                    "axis".into(),
+                    if vertical { "vertical" } else { "horizontal" }.into(),
+                ),
+                ("align".into(), "start".into()),
+                ("spacing".into(), root_spacing.into()),
+            ],
+            false,
+        );
+
+        for (index, step) in self.steps.iter().enumerate() {
+            let is_first = index == 0;
+            let is_last = index + 1 == total;
+            let is_checked = index <= current_index;
+            let is_passed = index < current_index;
+            let left_passed = index <= current_index;
+
+            // Build the circular step indicator with its number or themed vector icon.
+            let mut circle_class = format!("stepper-circle stepper-circle-{size_suffix}");
+            if is_checked {
+                circle_class.push_str(" stepper-circle-active");
+            } else if step.enabled {
+                circle_class.push_str(" stepper-circle-enabled");
+            }
+            if !step.enabled {
+                circle_class.push_str(" stepper-circle-disabled");
+            }
+
+            let mut circle = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{}-circle", step.name).into()),
+                    ("class".into(), circle_class.into()),
+                    ("align".into(), "center".into()),
+                ],
+                false,
+            );
+            if size != RadioSize::XSmall {
+                if let Some(icon_asset) = &step.icon {
+                    let icon_class = if is_checked {
+                        "icon-tint stepper-icon stepper-icon-active"
+                    } else {
+                        "icon-tint stepper-icon"
+                    };
+                    let mut icon = Icon::new(format!("{}-icon", step.name), "")
+                        .with_utility_classes(icon_class)
+                        .render(icon_asset.clone());
+                    icon.attributes.push(("width".into(), icon_px.into()));
+                    icon.attributes.push(("height".into(), icon_px.into()));
+                    circle.children.push(icon);
+                } else {
+                    let num_class = format!(
+                        "stepper-num stepper-num-{size_suffix}{}",
+                        if is_checked {
+                            " stepper-num-active"
+                        } else {
+                            ""
+                        }
+                    );
+                    let mut num = Html::view_element(
+                        "Text",
+                        vec![
+                            ("id".into(), format!("{}-num", step.name).into()),
+                            ("class".into(), num_class.into()),
+                        ],
+                        false,
+                    );
+                    let mut text = Html::new();
+                    text.text = Some((index + 1).to_string().into());
+                    num.children.push(text);
+                    circle.children.push(num);
+                }
+            }
+
+            // Build the step label and optional description stack.
+            let label_class = format!(
+                "stepper-label stepper-label-{size_suffix}{}",
+                if centered { " stepper-text-center" } else { "" }
+            );
+            let mut label_node = Html::view_element(
+                "Text",
+                vec![
+                    ("id".into(), format!("{}-label", step.name).into()),
+                    ("class".into(), label_class.into()),
+                ],
+                false,
+            );
+            let mut label_text = Html::new();
+            label_text.text = Some(step.label.clone());
+            label_node.children.push(label_text);
+
+            let copy_class = if vertical {
+                if is_last {
+                    "stepper-copy stepper-copy-v"
+                } else {
+                    "stepper-copy stepper-copy-v stepper-copy-v-spaced"
+                }
+            } else if centered {
+                "stepper-copy stepper-text-center"
+            } else {
+                "stepper-copy"
+            };
+            let mut copy = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{}-copy", step.name).into()),
+                    ("class".into(), copy_class.into()),
+                    (
+                        "align".into(),
+                        if centered { "center" } else { "start" }.into(),
+                    ),
+                    ("spacing".into(), "2".into()),
+                ],
+                false,
+            );
+            copy.children.push(label_node);
+
+            if let Some(description) = &step.description {
+                let desc_class = format!(
+                    "stepper-desc stepper-desc-{size_suffix}{}",
+                    if centered { " stepper-text-center" } else { "" }
+                );
+                let mut desc_node = Html::view_element(
+                    "Text",
+                    vec![
+                        ("id".into(), format!("{}-description", step.name).into()),
+                        ("class".into(), desc_class.into()),
+                    ],
+                    false,
+                );
+                let mut desc_text = Html::new();
+                desc_text.text = Some(description.clone());
+                desc_node.children.push(desc_text);
+                copy.children.push(desc_node);
+            }
+
+            // Build the trigger face with aligned indicator and connector geometry.
+            let trigger_face = if vertical {
+                let mut rail = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("id".into(), format!("{}-rail", step.name).into()),
+                        (
+                            "class".into(),
+                            format!("stepper-rail stepper-rail-{size_suffix}").into(),
+                        ),
+                        ("axis".into(), "vertical".into()),
+                        ("align".into(), "center".into()),
+                        ("spacing".into(), "4".into()),
+                    ],
+                    false,
+                );
+                rail.children.push(circle);
+                if !is_last {
+                    let mut line_class =
+                        format!("stepper-line stepper-line-v stepper-line-v-{size_suffix}");
+                    if is_passed {
+                        line_class.push_str(" stepper-line-passed");
+                    }
+                    rail.children.push(Html::view_element(
+                        "Stack",
+                        vec![
+                            ("id".into(), format!("{}-line", step.name).into()),
+                            ("class".into(), line_class.into()),
+                        ],
+                        false,
+                    ));
+                }
+                let mut face = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("id".into(), format!("{}-face", step.name).into()),
+                        ("class".into(), "stepper-face-v".into()),
+                        ("axis".into(), "horizontal".into()),
+                        ("spacing".into(), "8".into()),
+                    ],
+                    false,
+                );
+                face.children.push(rail);
+                face.children.push(copy);
+                face
+            } else {
+                let mut head = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("id".into(), format!("{}-head", step.name).into()),
+                        (
+                            "class".into(),
+                            if centered {
+                                "stepper-head stepper-head-center"
+                            } else {
+                                "stepper-head stepper-head-h"
+                            }
+                            .into(),
+                        ),
+                        ("axis".into(), "horizontal".into()),
+                        ("align".into(), "center".into()),
+                        ("spacing".into(), "4".into()),
+                    ],
+                    false,
+                );
+                if centered {
+                    let left_class = if is_first {
+                        format!("stepper-line-spacer stepper-line-h-{size_suffix}")
+                    } else if left_passed {
+                        format!(
+                            "stepper-line stepper-line-h stepper-line-h-{size_suffix} stepper-line-passed"
+                        )
+                    } else {
+                        format!("stepper-line stepper-line-h stepper-line-h-{size_suffix}")
+                    };
+                    head.children.push(Html::view_element(
+                        "Stack",
+                        vec![
+                            ("id".into(), format!("{}-line-left", step.name).into()),
+                            ("class".into(), left_class.into()),
+                        ],
+                        false,
+                    ));
+                }
+                head.children.push(circle);
+                if centered {
+                    let right_class = if is_last {
+                        format!("stepper-line-spacer stepper-line-h-{size_suffix}")
+                    } else if is_passed {
+                        format!(
+                            "stepper-line stepper-line-h stepper-line-h-{size_suffix} stepper-line-passed"
+                        )
+                    } else {
+                        format!("stepper-line stepper-line-h stepper-line-h-{size_suffix}")
+                    };
+                    head.children.push(Html::view_element(
+                        "Stack",
+                        vec![
+                            ("id".into(), format!("{}-line", step.name).into()),
+                            ("class".into(), right_class.into()),
+                        ],
+                        false,
+                    ));
+                } else if !is_last {
+                    let mut line_class =
+                        format!("stepper-line stepper-line-h stepper-line-h-{size_suffix}");
+                    if is_passed {
+                        line_class.push_str(" stepper-line-passed");
+                    }
+                    head.children.push(Html::view_element(
+                        "Stack",
+                        vec![
+                            ("id".into(), format!("{}-line", step.name).into()),
+                            ("class".into(), line_class.into()),
+                        ],
+                        false,
+                    ));
+                }
+
+                let mut face = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("id".into(), format!("{}-face", step.name).into()),
+                        (
+                            "class".into(),
+                            if centered {
+                                "stepper-face-h stepper-face-center"
+                            } else {
+                                "stepper-face-h"
+                            }
+                            .into(),
+                        ),
+                        ("axis".into(), "vertical".into()),
+                        (
+                            "align".into(),
+                            if centered { "center" } else { "start" }.into(),
+                        ),
+                        ("spacing".into(), "4".into()),
+                    ],
+                    false,
+                );
+                face.children.push(head);
+                face.children.push(copy);
+                face
+            };
+
+            let mut trigger_classes = String::from("stepper-trigger");
+            if vertical {
+                trigger_classes.push_str(" stepper-trigger-v");
+            } else if centered || !is_last {
+                trigger_classes.push_str(" stepper-trigger-grow");
+            } else {
+                trigger_classes.push_str(" stepper-trigger-last");
+            }
+            if !step.enabled {
+                trigger_classes.push_str(" stepper-trigger-disabled");
+            }
+            trigger_classes.push_str(" selected-face");
+
+            let mut trigger_btn =
+                super::Button::new(step.name.clone(), step.label.clone(), self.action.clone())
+                    .with_value(step.name.clone())
+                    .with_selected(step.name == current)
+                    .with_utility_classes(trigger_classes);
+            if self.attach_state {
+                trigger_btn = trigger_btn.with_action_state();
+            }
+            group
+                .children
+                .push(trigger_btn.render_with_content(trigger_face, step.enabled));
+        }
         group
     }
 }

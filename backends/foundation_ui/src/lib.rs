@@ -7,6 +7,7 @@
 #![cfg_attr(
     not(any(
         feature = "stories",
+        feature = "woff",
         all(
             any(
                 feature = "gpui",
@@ -24,6 +25,8 @@ extern crate alloc;
 
 #[cfg(feature = "components")]
 pub mod components;
+#[cfg(feature = "font")]
+pub mod font;
 #[cfg(all(
     any(feature = "gpui", feature = "gpui-inspection"),
     any(target_os = "linux", target_os = "macos", target_os = "windows")

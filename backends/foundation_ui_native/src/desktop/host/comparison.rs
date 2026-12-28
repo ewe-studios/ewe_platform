@@ -8,17 +8,17 @@ use std::{
 };
 
 use foundation_ui::components::{
-    editor::{rust_folds, Fold, CODE_LINE_CLASS},
+    editor::{CODE_LINE_CLASS, Fold, rust_folds},
     editor_diff::PAIRED_SCROLLBARS_CLASS,
 };
 use gpui::{
-    canvas, div, px, AnyElement, ClipboardItem, Context, Div, HighlightStyle, InteractiveElement,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Role, ScrollEvent, ScrollHandle, Stateful, StatefulInteractiveElement,
-    Styled, StyledText, TextLayout,
+    AnyElement, ClipboardItem, Context, Div, InteractiveElement, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Role,
+    ScrollEvent, ScrollHandle, Stateful, StatefulInteractiveElement, Styled, StyledText,
+    TextLayout, canvas, div, px,
 };
 
-use super::{editor_input::Draft, viewport::ScrollKey, ButtonFocusKey, DesktopNode, Surface};
+use super::{ButtonFocusKey, DesktopNode, Surface, editor_input::Draft, viewport::ScrollKey};
 use crate::desktop::keyboard::has_class;
 
 #[derive(Default)]
@@ -37,6 +37,7 @@ pub(super) struct Slot {
 enum Part {
     Code(usize),
     Fold(usize),
+    Gutter(usize),
     Header,
     Cell(usize),
 }
@@ -45,6 +46,7 @@ enum Part {
 struct Pane {
     text: String,
     starts: Vec<usize>,
+    code_ids: BTreeMap<usize, u32>,
     draft: Draft,
     dragging: bool,
     offset: Pixels,
@@ -83,6 +85,7 @@ impl Documents {
                 let pane = old.remove(&key).unwrap_or_default();
                 let mut source = String::new();
                 let mut starts = Vec::new();
+                let mut code_ids = BTreeMap::new();
                 let mut register = |id, part| {
                     self.slots.insert(
                         id,
@@ -105,7 +108,10 @@ impl Documents {
                     for child in cell.children() {
                         if has_class(child, CODE_LINE_CLASS) {
                             register(child.id(), Part::Code(line));
+                            code_ids.insert(line, child.id());
                             source.push_str(child.text().unwrap_or_default());
+                        } else if has_class(child, "editor-diff-gutter") {
+                            register(child.id(), Part::Gutter(line));
                         } else if has_class(child, "editor-diff-marker")
                             && child.image_source().is_none()
                         {
@@ -117,11 +123,14 @@ impl Documents {
                     source.push('\n');
                     starts.push(source.len());
                 }
-                if pane.borrow().text != source {
+                if pane.borrow().text == source {
+                    pane.borrow_mut().code_ids = code_ids;
+                } else {
                     *pane.borrow_mut() = Pane {
                         folds: rust_folds(&source),
                         text: source,
                         starts,
+                        code_ids,
                         ..Pane::default()
                     };
                 }
@@ -200,6 +209,25 @@ impl Pane {
     }
     fn point(&mut self, index: usize, extend: bool) {
         self.draft.point(&self.text, index, extend);
+    }
+    fn active_line(&self) -> Option<usize> {
+        self.draft.caret(&self.text).map(|caret| self.line(caret))
+    }
+    fn select_click(&mut self, range: &Range<usize>, at: usize, click_count: usize, extend: bool) {
+        if click_count >= 3 {
+            self.point(range.start, false);
+            self.point(range.end, true);
+            self.dragging = false;
+        } else if click_count == 2 {
+            let line_text = &self.text[range.clone()];
+            let word = super::code_editor::word_range(line_text, at.saturating_sub(range.start));
+            self.point(range.start + word.start, false);
+            self.point(range.start + word.end, true);
+            self.dragging = false;
+        } else {
+            self.point(at, extend);
+            self.dragging = true;
+        }
     }
     fn folded(&self, line: usize) -> bool {
         self.folds.iter().any(|fold| {
@@ -339,6 +367,105 @@ impl Pane {
 }
 
 impl Slot {
+    fn decorate_fold(
+        &self,
+        view: Stateful<Div>,
+        line: usize,
+        folded: bool,
+        active: bool,
+        dark: bool,
+        cx: &Context<Surface>,
+    ) -> Stateful<Div> {
+        let target = self.pane.clone();
+        let color = gpui::rgb(if dark { 0x0096_9AA4 } else { 0x006C_7079 });
+        let mut view = view
+            .flex()
+            .items_center()
+            .justify_center()
+            .role(Role::Button)
+            .aria_label(format!(
+                "{} line {}",
+                if folded { "Expand" } else { "Fold" },
+                line + 1
+            ))
+            .aria_expanded(!folded)
+            .cursor_pointer()
+            .child(super::code_editor::fold_chevron(folded, color))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |_, _: &MouseDownEvent, _, cx| {
+                    let mut pane = target.borrow_mut();
+                    if !pane.hidden.remove(&line) {
+                        pane.hidden.insert(line);
+                    }
+                    cx.notify();
+                    cx.stop_propagation();
+                }),
+            );
+        if !folded && !active {
+            // Show unfolded chevrons on hover or on the active line to match GPUI Kit.
+            view = view.opacity(0.).hover(|style| style.opacity(1.));
+        }
+        view
+    }
+
+    fn decorate_cell(
+        view: Stateful<Div>,
+        pane: &Pane,
+        is_active: bool,
+        dark: bool,
+    ) -> Stateful<Div> {
+        let mut cell = view.relative();
+        if pane.find.is_some() {
+            cell = cell.top(px(28.));
+        }
+        if is_active {
+            // Paint a faded active-line wash across the selected row in both themes.
+            cell = cell.child(div().absolute().inset_0().bg(gpui::rgba(if dark {
+                0xffff_ff14
+            } else {
+                0x0000_000b
+            })));
+        }
+        cell
+    }
+
+    fn decorate_gutter(
+        &self,
+        view: Stateful<Div>,
+        line: usize,
+        is_active: bool,
+        dark: bool,
+        cx: &Context<Surface>,
+    ) -> Stateful<Div> {
+        let target = self.pane.clone();
+        let mut gutter = view.cursor_pointer().on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |surface, event: &MouseDownEvent, window, cx| {
+                let code_id = {
+                    let mut pane = target.borrow_mut();
+                    let range = pane.range(line);
+                    if event.modifiers.shift {
+                        pane.point(range.end, true);
+                    } else {
+                        pane.point(range.start, false);
+                    }
+                    pane.dragging = false;
+                    pane.code_ids.get(&line).copied()
+                };
+                if let Some(code_id) = code_id {
+                    surface.focus_node(code_id, window, cx);
+                }
+                cx.notify();
+                cx.stop_propagation();
+            }),
+        );
+        if is_active {
+            gutter = gutter.text_color(gpui::rgb(if dark { 0x00ee_eeee } else { 0x0025_2525 }));
+        }
+        gutter
+    }
+
     pub(super) fn decorate(
         &self,
         view: Stateful<Div>,
@@ -347,33 +474,22 @@ impl Slot {
         cx: &Context<Surface>,
     ) -> Stateful<Div> {
         let pane = self.pane.borrow();
+        let active_line = pane.active_line();
         match self.part {
             Part::Cell(line) if pane.folded(line) => view.invisible(),
-            Part::Cell(_) if pane.find.is_some() => view.relative().top(px(28.)),
-            Part::Fold(line) if pane.folds.iter().any(|f| f.first_line == line) => {
-                let folded = pane.hidden.contains(&line);
-                let target = self.pane.clone();
-                view.role(Role::Button)
-                    .aria_label(format!(
-                        "{} line {}",
-                        if folded { "Expand" } else { "Fold" },
-                        line + 1
-                    ))
-                    .aria_expanded(!folded)
-                    .cursor_pointer()
-                    .child(if folded { "▸" } else { "▾" })
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |_, _: &MouseDownEvent, _, cx| {
-                            let mut pane = target.borrow_mut();
-                            if !pane.hidden.remove(&line) {
-                                pane.hidden.insert(line);
-                            }
-                            cx.notify();
-                            cx.stop_propagation();
-                        }),
-                    )
+            Part::Cell(line) => Self::decorate_cell(view, &pane, active_line == Some(line), dark),
+            Part::Gutter(line) => {
+                self.decorate_gutter(view, line, active_line == Some(line), dark, cx)
             }
+            Part::Fold(line) if pane.folds.iter().any(|f| f.first_line == line) => self
+                .decorate_fold(
+                    view,
+                    line,
+                    pane.hidden.contains(&line),
+                    active_line == Some(line),
+                    dark,
+                    cx,
+                ),
             Part::Header if pane.find.is_some() => {
                 let search = pane.find.as_ref().expect("Open search");
                 let (_, count) = search.count();
@@ -519,8 +635,7 @@ impl Slot {
                 cx.listener(move |surface, event: &MouseDownEvent, window, cx| {
                     let mut pane = start.borrow_mut();
                     let at = position(&pane.text, &press, press_range.clone(), event.position);
-                    pane.point(at, event.modifiers.shift);
-                    pane.dragging = true;
+                    pane.select_click(&press_range, at, event.click_count, event.modifiers.shift);
                     surface.focus_node(id, window, cx);
                     cx.notify();
                 }),
@@ -583,35 +698,38 @@ impl Search {
 impl Pane {
     fn styled_line(&self, range: &Range<usize>, dark: bool) -> (&str, StyledText) {
         let source = &self.text[range.clone()];
-        let mut highlights = Vec::new();
-        let mut highlight = |span: &Range<usize>, active: bool| {
+        let mut highlights = super::code_editor::syntax(source, dark);
+        if let Some(find) = &self.find {
+            for (i, span) in find.matches.iter().enumerate() {
+                let start = span.start.max(range.start);
+                let end = span.end.min(range.end);
+                if start < end {
+                    let bg = if i == find.active {
+                        gpui::rgba(0x5689_dd88).into()
+                    } else {
+                        gpui::rgba(0xeab3_0855).into()
+                    };
+                    highlights = super::code_editor::apply_background(
+                        highlights,
+                        source.len(),
+                        start - range.start..end - range.start,
+                        bg,
+                    );
+                }
+            }
+        } else if let Some(span) = self.draft.visible_selection(&self.text) {
             let start = span.start.max(range.start);
             let end = span.end.min(range.end);
             if start < end {
-                highlights.push((
+                highlights = super::code_editor::apply_background(
+                    highlights,
+                    source.len(),
                     start - range.start..end - range.start,
-                    HighlightStyle {
-                        background_color: Some(
-                            gpui::rgb(if active { 0x0024_57c5 } else { 0x00c3_8723 }).into(),
-                        ),
-                        color: Some(gpui::white()),
-                        ..Default::default()
-                    },
-                ));
+                    super::code_editor::selection_background(dark),
+                );
             }
-        };
-        if let Some(find) = &self.find {
-            for (i, span) in find.matches.iter().enumerate() {
-                highlight(span, i == find.active);
-            }
-        } else if let Some(span) = self.draft.visible_selection(&self.text) {
-            highlight(&span, true);
         }
-        let styled = if highlights.is_empty() {
-            super::code_editor::styled_line(source, dark)
-        } else {
-            StyledText::new(source.to_owned()).with_highlights(highlights)
-        };
+        let styled = StyledText::new(source.to_owned()).with_highlights(highlights);
         (source, styled)
     }
 }

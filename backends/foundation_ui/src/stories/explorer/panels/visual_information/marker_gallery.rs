@@ -77,7 +77,7 @@ fn handle<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let _site = Site::for_panel(document, "Marker")?;
-        if event.event_name != "tap" {
+        if !matches!(event.event_name.as_str(), "tap" | "click") {
             return Err(input_error("Activate a Marker control"));
         }
         match event.input_value.as_str() {
@@ -126,7 +126,7 @@ pub(in super::super) fn render<const SERVER: bool>() -> Html {
     ];
 
     foundation_ui_runtime::html! {
-        <Stack id="marker-sample" class="kit-marker-page" spacing="24">
+        <Stack id="marker-sample" class="kit-marker-page" spacing="40">
             {sections}
         </Stack>
     }
@@ -551,10 +551,10 @@ fn section(
     let description = description.to_owned();
     let spacing = spacing.to_owned();
     foundation_ui_runtime::html! {
-        <Stack id={id.to_owned()} class="kit-section" spacing="0">
-            <Text id={heading} class="kit-alert-section-title">{title}</Text>
-            <Text id={caption} class="kit-alert-caption">{description}</Text>
-            <Stack id={frame} class="kit-alert-frame" align="center">
+        <Stack id={id.to_owned()} class="kit-marker-section" spacing="0">
+            <Text id={heading} class="kit-marker-heading">{title}</Text>
+            <Text id={caption} class="kit-marker-caption">{description}</Text>
+            <Stack id={frame} class="kit-marker-frame" align="center">
                 <Stack id={column} class="kit-marker-column" spacing={spacing}>
                     {rows}
                 </Stack>

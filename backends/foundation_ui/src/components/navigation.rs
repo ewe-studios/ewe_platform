@@ -6,13 +6,9 @@ mod status_bar;
 mod welcome;
 
 pub use reveal_tab_focus::RevealTabFocusField;
-pub use shell::{
-    ShellBoardSnapshot, ShellDirection, ShellFeed, ShellMarket, ShellMotionMode, ShellMotionState,
-    ShellQuote, ShellSummary, ShellSummaryState, SHELL_OPENING_QUOTES,
-};
 pub use welcome::{
-    WelcomeLinkSpec, WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_COLUMNS,
-    WELCOME_LAYER_ROWS, WELCOME_LINKS,
+    WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_COLUMNS, WELCOME_LAYER_ROWS,
+    WELCOME_LINKS, WelcomeLinkSpec,
 };
 
 use alloc::{
@@ -31,7 +27,11 @@ use core::{
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{visuals::Icon, Button, Slider, Tab};
+use super::{
+    Button, Slider, Tab,
+    overlays::{Popover, Tooltip, TooltipPlacement},
+    visuals::Icon,
+};
 use crate::shared::{
     layout::{
         GRID_CANVAS_CLASS, GRID_CELL_DROP_CLASS, GRID_TILE_CLASS, GRID_TILE_DRAG_CLASS,
@@ -186,7 +186,14 @@ impl Collapsible {
     /// Render a 12-pixel chevron that points down when open and right when closed.
     #[must_use]
     pub fn chevron(id: impl Into<Cow<'static, str>>, open: bool) -> Html {
-        collapsible_icon(id, if open { "chevron-down" } else { "chevron-right" })
+        collapsible_icon(
+            id,
+            if open {
+                "chevron-down"
+            } else {
+                "chevron-right"
+            },
+        )
     }
 
     /// Render a 12-pixel chevron that points up when open and down when closed.
@@ -208,23 +215,16 @@ impl Collapsible {
             button = button.with_utility_classes(classes.clone());
         }
         let mut control = button.render_with_content(face, enabled && !self.disabled);
-        control.children[0]
-            .attributes
-            .push(("expanded".into(), if open { "true" } else { "false" }.into()));
+        control.children[0].attributes.push((
+            "expanded".into(),
+            if open { "true" } else { "false" }.into(),
+        ));
         if let Some(tooltip) = &self.trigger_tooltip {
-            let mut tip = Html::view_element(
-                "Text",
-                vec![("class".into(), "hover-tooltip att-tooltip".into())],
-                false,
-            );
-            tip.children.push(Html {
-                text: Some(tooltip.clone()),
-                ..Html::new()
-            });
-            let mut group =
-                Html::view_element("Stack", vec![("class".into(), "hover-group".into())], false);
-            group.children.extend([control, tip]);
-            group
+            let mut tip_id = String::from(self.trigger.name());
+            tip_id.push_str("-tooltip");
+            Tooltip::new(tip_id, tooltip.clone())
+                .with_desktop_trigger()
+                .render(Some(control))
         } else {
             control
         }
@@ -275,7 +275,11 @@ impl Collapsible {
             if open {
                 target.children.extend(content);
             } else if self.retain_closed {
-                let mut panel = node("Stack", self.panel.clone(), "collapsible-content");
+                let mut panel = node(
+                    "Stack",
+                    self.panel.clone(),
+                    "collapsible-content accordion-slide accordion-closed",
+                );
                 panel.attributes.push(("hidden".into(), "true".into()));
                 panel.children.extend(content);
                 target.children.push(panel);
@@ -344,7 +348,11 @@ impl Collapsible {
         if open {
             card.children.extend(content);
         } else if self.retain_closed {
-            let mut panel = node("Stack", self.panel.clone(), "collapsible-content");
+            let mut panel = node(
+                "Stack",
+                self.panel.clone(),
+                "collapsible-content accordion-slide accordion-closed",
+            );
             panel.attributes.push(("hidden".into(), "true".into()));
             panel.children.extend(content);
             card.children.push(panel);
@@ -376,7 +384,14 @@ impl Collapsible {
         trigger_face: Html,
         content: Vec<Html>,
     ) -> Html {
-        self.render_custom(open, enabled, trigger_face, |trigger| trigger, None, content)
+        self.render_custom(
+            open,
+            enabled,
+            trigger_face,
+            |trigger| trigger,
+            None,
+            content,
+        )
     }
 
     /// Render the trigger and its available content.
@@ -390,7 +405,12 @@ impl Collapsible {
                 .render(enabled && !self.disabled),
         );
         if open || self.retain_closed {
-            let mut panel = node("Stack", self.panel.clone(), "collapsible-content");
+            let classes = if open {
+                "collapsible-content accordion-slide accordion-open"
+            } else {
+                "collapsible-content accordion-slide accordion-closed"
+            };
+            let mut panel = node("Stack", self.panel.clone(), classes);
             panel
                 .attributes
                 .push(("hidden".into(), if open { "false" } else { "true" }.into()));
@@ -768,13 +788,17 @@ impl Accordion {
         }
 
         let mut rows = Vec::new();
-        for item in items {
+        for (index, item) in items.iter().enumerate() {
             if !rows.is_empty() {
-                rows.push(Html::view_element(
-                    "Stack",
-                    vec![("class".into(), "accordion-divider".into())],
-                    false,
-                ));
+                rows.push(
+                    Separator::new(
+                        alloc::format!("{}-divider-{index}", self.name),
+                        SeparatorAxis::Horizontal,
+                        false,
+                    )
+                    .with_utility_classes("accordion-divider")
+                    .render(None),
+                );
             }
             let open = self.open.contains(&item.key);
             let enabled = item.enabled && !self.disabled;
@@ -858,8 +882,11 @@ impl Accordion {
                     &self.icon_suffix,
                     false,
                 );
-                let mut icon_tile =
-                    node("Stack", alloc::format!("{id}-tile").into(), "accordion-tile");
+                let mut icon_tile = node(
+                    "Stack",
+                    alloc::format!("{id}-tile").into(),
+                    "accordion-tile",
+                );
                 icon_tile.attributes.push(("align".into(), "center".into()));
                 icon_tile.children.push(glyph);
                 Some(icon_tile)
@@ -915,9 +942,10 @@ impl Accordion {
             .clone()
             .with_utility_classes(alloc::format!("accordion-header accordion-header-{size}"))
             .render_with_content(face, enabled);
-        header.children[0]
-            .attributes
-            .push(("expanded".into(), if open { "true" } else { "false" }.into()));
+        header.children[0].attributes.push((
+            "expanded".into(),
+            if open { "true" } else { "false" }.into(),
+        ));
         header
     }
 
@@ -1007,13 +1035,7 @@ impl Accordion {
     }
 }
 
-fn accordion_glyph(
-    id: String,
-    key: &str,
-    prefix: &str,
-    suffix: &str,
-    chevron: bool,
-) -> Html {
+fn accordion_glyph(id: String, key: &str, prefix: &str, suffix: &str, chevron: bool) -> Html {
     let path = alloc::format!("{prefix}{key}{suffix}");
     let class = if chevron {
         "icon-tint accordion-glyph accordion-muted accordion-chevron"
@@ -1760,13 +1782,7 @@ pub struct GridItem {
 impl GridItem {
     /// Create a movable, resizable item at `(x, y)` with span `(w, h)`.
     #[must_use]
-    pub fn new(
-        id: impl Into<Cow<'static, str>>,
-        x: usize,
-        y: usize,
-        w: usize,
-        h: usize,
-    ) -> Self {
+    pub fn new(id: impl Into<Cow<'static, str>>, x: usize, y: usize, w: usize, h: usize) -> Self {
         Self {
             id: id.into(),
             x,
@@ -1812,11 +1828,51 @@ impl GridItem {
         self
     }
 
-    const fn collides(&self, other: &Self) -> bool {
+    const fn row_end(&self) -> usize {
+        self.y + self.h
+    }
+
+    const fn col_end(&self) -> usize {
+        self.x + self.w
+    }
+
+    const fn rect(&self) -> GridRect {
+        GridRect {
+            x: self.x,
+            y: self.y,
+            w: self.w,
+            h: self.h,
+        }
+    }
+
+    fn clamp_size(&self, w: usize, h: usize, columns: usize) -> (usize, usize) {
+        let max_w = self
+            .max_w
+            .unwrap_or(usize::MAX)
+            .min(columns.saturating_sub(self.x))
+            .max(1);
+        let max_h = self.max_h.unwrap_or(usize::MAX).max(1);
+        (
+            w.clamp(self.min_w.min(max_w), max_w),
+            h.clamp(self.min_h.min(max_h), max_h),
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct GridRect {
+    x: usize,
+    y: usize,
+    w: usize,
+    h: usize,
+}
+
+impl GridRect {
+    const fn overlaps(&self, other: &Self) -> bool {
         self.x < other.x + other.w
-            && self.x + self.w > other.x
+            && other.x < self.x + self.w
             && self.y < other.y + other.h
-            && self.y + self.h > other.y
+            && other.y < self.y + self.h
     }
 }
 
@@ -1946,10 +2002,10 @@ impl GridBoard {
         updated
     }
 
-    /// Change the compaction mode and re-compact if needed.
+    /// Change the compaction mode and normalize the layout.
     pub fn set_compact(&mut self, compact: GridCompact) {
         self.compact = compact;
-        self.apply_compaction();
+        self.normalize();
     }
 
     /// Toggle collision prevention.
@@ -1970,6 +2026,7 @@ impl GridBoard {
     /// Restore the initial item bounds while keeping the compaction mode and selection.
     pub fn reset(&mut self) {
         self.items.clone_from(&self.initial);
+        self.normalize();
         self.changed = false;
     }
 
@@ -1982,43 +2039,29 @@ impl GridBoard {
         if !self.editable || self.one_column || self.items[idx].pinned {
             return false;
         }
-        let max_col = self.columns.get().saturating_sub(self.items[idx].w);
-        let col = col.min(max_col);
-        if self.items[idx].x == col && self.items[idx].y == row {
-            return false;
-        }
-        let mut candidate = self.items[idx].clone();
-        candidate.x = col;
-        candidate.y = row;
+        let columns = self.columns.get();
+        let col = col.min(columns.saturating_sub(self.items[idx].w));
+        let mut next = self.items.clone();
         if self.prevent_collision {
-            if self
-                .items
-                .iter()
-                .enumerate()
-                .any(|(j, other)| j != idx && candidate.collides(other))
-            {
+            let mut probe = next[idx].rect();
+            probe.x = col;
+            probe.y = row;
+            if grid_any_collision(&next, probe, idx) {
                 return false;
             }
-            self.items[idx] = candidate;
-            self.apply_compaction();
-            self.changed = true;
-            return true;
         }
-        if self
-            .items
-            .iter()
-            .enumerate()
-            .any(|(j, other)| j != idx && other.pinned && candidate.collides(other))
-        {
-            return false;
-        }
-        let before = self.items.clone();
-        self.items[idx] = candidate;
-        self.resolve_overlaps(idx);
-        self.apply_compaction();
-        if self.items == before {
+        GridPush::new(self.compact, next.len()).move_element(
+            &mut next,
+            idx,
+            Some(col),
+            Some(row),
+            true,
+        );
+        grid_settle(&mut next, columns, self.compact, Some(idx));
+        if next == self.items {
             false
         } else {
+            self.items = next;
             self.changed = true;
             true
         }
@@ -2033,41 +2076,43 @@ impl GridBoard {
         if !self.editable || self.one_column || self.items[idx].pinned {
             return false;
         }
-        let item = &self.items[idx];
-        let max_cols = self.columns.get().saturating_sub(item.x);
-        let max_w = item.max_w.map_or(max_cols, |m| m.min(max_cols));
-        let next_w = w.clamp(item.min_w, max_w.max(item.min_w));
-        let next_h = h.clamp(item.min_h, item.max_h.unwrap_or(usize::MAX).max(item.min_h));
-        if next_w == item.w && next_h == item.h {
-            return false;
-        }
-        let mut candidate = item.clone();
-        candidate.w = next_w;
-        candidate.h = next_h;
-        if self.prevent_collision
-            && self
-                .items
+        let columns = self.columns.get();
+        let mut next = self.items.clone();
+        let (w, h) = next[idx].clamp_size(w, h, columns);
+        let start = next[idx].clone();
+        let fits = |w: usize, h: usize, items: &[GridItem]| {
+            let probe = GridRect {
+                w,
+                h,
+                ..start.rect()
+            };
+            !items
                 .iter()
                 .enumerate()
-                .any(|(j, other)| j != idx && candidate.collides(other))
-        {
+                .any(|(other, item)| other != idx && item.pinned && probe.overlaps(&item.rect()))
+        };
+        let Some((w, h)) = [(w, h), (w, start.h), (start.w, h)]
+            .into_iter()
+            .find(|&(w, h)| fits(w, h, &next))
+        else {
+            return false;
+        };
+        next[idx].w = w;
+        next[idx].h = h;
+        if self.prevent_collision && grid_any_collision(&next, next[idx].rect(), idx) {
             return false;
         }
-        if self
-            .items
-            .iter()
-            .enumerate()
-            .any(|(j, other)| j != idx && other.pinned && candidate.collides(other))
-        {
-            return false;
+        let mut push = GridPush::new(self.compact, next.len());
+        push.moved[idx] = true;
+        for other in grid_collisions(&next, grid_sorted_indices(&next, self.compact), idx) {
+            let below = next[idx].row_end();
+            push.move_element(&mut next, other, None, Some(below), false);
         }
-        let before = self.items.clone();
-        self.items[idx] = candidate;
-        self.resolve_overlaps(idx);
-        self.apply_compaction();
-        if self.items == before {
+        grid_settle(&mut next, columns, self.compact, Some(idx));
+        if next == self.items {
             false
         } else {
+            self.items = next;
             self.changed = true;
             true
         }
@@ -2144,101 +2189,13 @@ impl GridBoard {
         }
         self.items
             .iter()
-            .map(|item| {
-                format!(
-                    "{} ({}, {}) {}×{}",
-                    item.id, item.x, item.y, item.w, item.h
-                )
-            })
+            .map(|item| format!("{} ({}, {}) {}×{}", item.id, item.x, item.y, item.w, item.h))
             .collect::<Vec<_>>()
             .join(" · ")
     }
 
-    fn resolve_overlaps(&mut self, moved_idx: usize) {
-        let len = self.items.len();
-        let mut queue = vec![moved_idx];
-        let mut guard = 0;
-        while let Some(pivot_idx) = queue.pop() {
-            if guard > len * 16 {
-                break;
-            }
-            guard += 1;
-            let pivot = self.items[pivot_idx].clone();
-            for j in 0..len {
-                if j == pivot_idx || self.items[j].pinned {
-                    continue;
-                }
-                if self.items[j].collides(&pivot) {
-                    if self.compact == GridCompact::Horizontal {
-                        let candidate_x = pivot.x + pivot.w;
-                        if candidate_x + self.items[j].w <= self.columns.get() {
-                            self.items[j].x = candidate_x;
-                        } else {
-                            self.items[j].y = pivot.y + pivot.h;
-                        }
-                    } else {
-                        self.items[j].y = pivot.y + pivot.h;
-                    }
-                    // Skip over pinned items if pushing landed on one.
-                    while self.items.iter().enumerate().any(|(k, other)| {
-                        k != j && other.pinned && self.items[j].collides(other)
-                    }) {
-                        self.items[j].y += 1;
-                    }
-                    queue.push(j);
-                }
-            }
-        }
-    }
-
-    fn apply_compaction(&mut self) {
-        let compact = self.compact;
-        if compact == GridCompact::Free {
-            return;
-        }
-        let mut order: Vec<usize> = (0..self.items.len()).collect();
-        order.sort_by_key(|&i| match compact {
-            GridCompact::Vertical => (self.items[i].y, self.items[i].x, i),
-            GridCompact::Horizontal => (self.items[i].x, self.items[i].y, i),
-            GridCompact::Free => (0, 0, i),
-        });
-        let mut settled: Vec<GridItem> = self
-            .items
-            .iter()
-            .filter(|item| item.pinned)
-            .cloned()
-            .collect();
-        for idx in order {
-            if self.items[idx].pinned {
-                continue;
-            }
-            let mut item = self.items[idx].clone();
-            match compact {
-                GridCompact::Vertical => {
-                    while item.y > 0 {
-                        let mut above = item.clone();
-                        above.y -= 1;
-                        if settled.iter().any(|other| above.collides(other)) {
-                            break;
-                        }
-                        item.y -= 1;
-                    }
-                }
-                GridCompact::Horizontal => {
-                    while item.x > 0 {
-                        let mut left = item.clone();
-                        left.x -= 1;
-                        if settled.iter().any(|other| left.collides(other)) {
-                            break;
-                        }
-                        item.x -= 1;
-                    }
-                }
-                GridCompact::Free => {}
-            }
-            self.items[idx] = item.clone();
-            settled.push(item);
-        }
+    fn normalize(&mut self) {
+        grid_normalize(&mut self.items, self.columns.get(), self.compact);
     }
 
     /// Render the coordinate-placed grid canvas and all tiles.
@@ -2331,6 +2288,263 @@ pub const fn grid_tile_handle_class() -> &'static str {
     GRID_TILE_HANDLE_CLASS
 }
 
+fn grid_normalize(items: &mut [GridItem], columns: usize, compact: GridCompact) {
+    let columns = columns.max(1);
+    for item in items.iter_mut() {
+        let max_w = item.max_w.unwrap_or(usize::MAX).max(1);
+        let max_h = item.max_h.unwrap_or(usize::MAX).max(1);
+        item.w = item.w.clamp(item.min_w.min(max_w), max_w).clamp(1, columns);
+        item.h = item.h.clamp(item.min_h.min(max_h), max_h).max(1);
+        if item.col_end() > columns {
+            item.x = columns - item.w;
+        }
+    }
+    let pinned: Vec<usize> = grid_sorted_indices(items, compact)
+        .into_iter()
+        .filter(|&ix| items[ix].pinned)
+        .collect();
+    for (n, &ix) in pinned.iter().enumerate() {
+        while let Some(other) = grid_first_collision(items, &pinned[..n], items[ix].rect(), ix) {
+            items[ix].y = items[other].row_end();
+        }
+    }
+    grid_settle(items, columns, compact, None);
+}
+
+fn grid_settle(
+    items: &mut [GridItem],
+    columns: usize,
+    compact: GridCompact,
+    priority: Option<usize>,
+) {
+    if compact != GridCompact::Free {
+        grid_compact(items, columns, compact);
+        return;
+    }
+    let mut placed: Vec<usize> = (0..items.len()).filter(|&ix| items[ix].pinned).collect();
+    if let Some(priority) = priority.filter(|&ix| !items[ix].pinned) {
+        placed.push(priority);
+    }
+    for ix in grid_sorted_indices(items, GridCompact::Free) {
+        if placed.contains(&ix) {
+            continue;
+        }
+        while let Some(other) = grid_first_collision(items, &placed, items[ix].rect(), ix) {
+            items[ix].y = items[other].row_end();
+        }
+        placed.push(ix);
+    }
+}
+
+fn grid_compact(items: &mut [GridItem], columns: usize, compact: GridCompact) {
+    if compact == GridCompact::Free {
+        return;
+    }
+    let columns = columns.max(1);
+    let mut placed: Vec<usize> = (0..items.len()).filter(|&ix| items[ix].pinned).collect();
+    for ix in grid_sorted_indices(items, compact) {
+        if items[ix].pinned {
+            continue;
+        }
+        grid_compact_item(items, &placed, ix, compact, columns);
+        placed.push(ix);
+    }
+}
+
+fn grid_compact_item(
+    items: &mut [GridItem],
+    placed: &[usize],
+    ix: usize,
+    compact: GridCompact,
+    columns: usize,
+) {
+    match compact {
+        GridCompact::Vertical => {
+            let floor = placed
+                .iter()
+                .map(|&p| items[p].row_end())
+                .max()
+                .unwrap_or(0);
+            items[ix].y = items[ix].y.min(floor);
+            loop {
+                while items[ix].y > 0 {
+                    let mut probe = items[ix].rect();
+                    probe.y -= 1;
+                    if grid_first_collision(items, placed, probe, ix).is_some() {
+                        break;
+                    }
+                    items[ix].y -= 1;
+                }
+                match grid_first_collision(items, placed, items[ix].rect(), ix) {
+                    Some(other) => items[ix].y = items[other].row_end(),
+                    None => break,
+                }
+            }
+        }
+        GridCompact::Horizontal => loop {
+            while items[ix].x > 0 {
+                let mut probe = items[ix].rect();
+                probe.x -= 1;
+                if grid_first_collision(items, placed, probe, ix).is_some() {
+                    break;
+                }
+                items[ix].x -= 1;
+            }
+            if items[ix].col_end() > columns {
+                items[ix].x = 0;
+                items[ix].y += 1;
+                continue;
+            }
+            match grid_first_collision(items, placed, items[ix].rect(), ix) {
+                Some(other) => {
+                    items[ix].x = items[other].col_end();
+                    if items[ix].col_end() > columns {
+                        items[ix].x = 0;
+                        items[ix].y += 1;
+                    }
+                }
+                None => break,
+            }
+        },
+        GridCompact::Free => {}
+    }
+}
+
+struct GridPush {
+    compact: GridCompact,
+    moved: Vec<bool>,
+}
+
+impl GridPush {
+    fn new(compact: GridCompact, len: usize) -> Self {
+        Self {
+            compact,
+            moved: vec![false; len],
+        }
+    }
+
+    fn move_element(
+        &mut self,
+        items: &mut [GridItem],
+        ix: usize,
+        x: Option<usize>,
+        y: Option<usize>,
+        user_action: bool,
+    ) {
+        if items[ix].pinned {
+            return;
+        }
+        let (old_x, old_y) = (items[ix].x, items[ix].y);
+        let x = x.unwrap_or(old_x);
+        let y = y.unwrap_or(old_y);
+        if (x, y) == (old_x, old_y) {
+            return;
+        }
+        items[ix].x = x;
+        items[ix].y = y;
+        self.moved[ix] = true;
+
+        let mut order = grid_sorted_indices(items, self.compact);
+        let moving_back = match self.compact {
+            GridCompact::Horizontal => old_x >= x,
+            GridCompact::Vertical | GridCompact::Free => old_y >= y,
+        };
+        if moving_back {
+            order.reverse();
+        }
+
+        for other in grid_collisions(items, order, ix) {
+            if self.moved[other] {
+                continue;
+            }
+            if items[other].pinned {
+                self.away(items, other, ix, user_action);
+            } else {
+                self.away(items, ix, other, user_action);
+            }
+        }
+    }
+
+    fn away(&mut self, items: &mut [GridItem], obstacle: usize, mover: usize, user_action: bool) {
+        let horizontal = self.compact == GridCompact::Horizontal;
+        if user_action {
+            let (o, m) = (&items[obstacle], &items[mover]);
+            let probe = GridRect {
+                x: if horizontal {
+                    o.x.saturating_sub(m.w)
+                } else {
+                    m.x
+                },
+                y: if horizontal {
+                    m.y
+                } else {
+                    o.y.saturating_sub(m.h)
+                },
+                w: m.w,
+                h: m.h,
+            };
+            let blocker = (0..items.len()).find(|&other| {
+                other != mover && other != obstacle && probe.overlaps(&items[other].rect())
+            });
+            let obstacle_rect = items[obstacle].rect();
+            if blocker.is_none() && !probe.overlaps(&obstacle_rect) {
+                let (x, y) = if horizontal {
+                    (Some(probe.x), None)
+                } else {
+                    (None, Some(probe.y))
+                };
+                self.move_element(items, mover, x, y, false);
+                return;
+            }
+        }
+
+        let (x, y) = if horizontal {
+            (Some(items[obstacle].col_end()), None)
+        } else {
+            (None, Some(items[obstacle].row_end()))
+        };
+        self.move_element(items, mover, x, y, false);
+    }
+}
+
+fn grid_sorted_indices(items: &[GridItem], compact: GridCompact) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    match compact {
+        GridCompact::Horizontal => order.sort_by_key(|&ix| (items[ix].x, items[ix].y)),
+        GridCompact::Vertical | GridCompact::Free => {
+            order.sort_by_key(|&ix| (items[ix].y, items[ix].x));
+        }
+    }
+    order
+}
+
+fn grid_first_collision(
+    items: &[GridItem],
+    among: &[usize],
+    rect: GridRect,
+    skip: usize,
+) -> Option<usize> {
+    among
+        .iter()
+        .copied()
+        .find(|&other| other != skip && rect.overlaps(&items[other].rect()))
+}
+
+fn grid_any_collision(items: &[GridItem], rect: GridRect, skip: usize) -> bool {
+    items
+        .iter()
+        .enumerate()
+        .any(|(other, item)| other != skip && rect.overlaps(&item.rect()))
+}
+
+fn grid_collisions(items: &[GridItem], order: Vec<usize>, ix: usize) -> Vec<usize> {
+    let rect = items[ix].rect();
+    order
+        .into_iter()
+        .filter(|&other| other != ix && rect.overlaps(&items[other].rect()))
+        .collect()
+}
+
 /// Axis of a multi-pane `ResizableGroup`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ResizableAxis {
@@ -2360,12 +2574,7 @@ pub struct ResizablePanel {
 impl ResizablePanel {
     /// Create a bounded sized pane.
     #[must_use]
-    pub fn bounded(
-        id: impl Into<Cow<'static, str>>,
-        min: u32,
-        max: u32,
-        size: u32,
-    ) -> Self {
+    pub fn bounded(id: impl Into<Cow<'static, str>>, min: u32, max: u32, size: u32) -> Self {
         let low = min.min(max);
         let high = min.max(max);
         Self {
@@ -2512,15 +2721,19 @@ impl ResizableGroup {
 
             if index + 1 < count {
                 if let Some(spec) = div_iter.next() {
-                    if let Some(range) = SliderRange::including_fixed(spec.min, spec.max, NonZeroU32::MIN) {
+                    if let Some(range) =
+                        SliderRange::including_fixed(spec.min, spec.max, NonZeroU32::MIN)
+                    {
                         let _ = spec.attach_state;
                         let slider = Slider::new(spec.id, spec.label, range, spec.action);
-                        let mut control = slider.render(spec.value.clamp(spec.min, spec.max), spec.min != spec.max);
+                        let mut control = slider
+                            .render(spec.value.clamp(spec.min, spec.max), spec.min != spec.max);
                         let axis_class = match self.axis {
                             ResizableAxis::Horizontal => SPLITTER_HORIZONTAL_CLASS,
                             ResizableAxis::Vertical => SPLITTER_VERTICAL_CLASS,
                         };
-                        let mut div_classes = format!("{axis_class} {SPLITTER_TARGET_PREFIX}{}", spec.target_pane);
+                        let mut div_classes =
+                            format!("{axis_class} {SPLITTER_TARGET_PREFIX}{}", spec.target_pane);
                         if spec.reverse {
                             div_classes.push(' ');
                             div_classes.push_str(SPLITTER_REVERSE_CLASS);
@@ -2529,7 +2742,9 @@ impl ResizableGroup {
                             div_classes.push(' ');
                             div_classes.push_str(SPLITTER_HIDDEN_CLASS);
                         }
-                        control.attributes.push(("class".into(), div_classes.into()));
+                        control
+                            .attributes
+                            .push(("class".into(), div_classes.into()));
                         view.children.push(control);
                     }
                 }
@@ -2675,7 +2890,11 @@ impl NavigationTab {
             .render_enabled(self.key.clone(), self.key == selected, self.enabled)
     }
 
-    fn render_compact(&self, selected: &str) -> Html {
+    fn render_compact_with_tooltip(
+        &self,
+        selected: &str,
+        tooltip_placement: Option<TooltipPlacement>,
+    ) -> Html {
         let icon = self.icon.clone().unwrap_or_else(|| {
             let initial = self
                 .control
@@ -2685,12 +2904,23 @@ impl NavigationTab {
                 .map_or_else(|| "▪".into(), |c| c.to_uppercase().collect::<String>());
             sidebar_symbol(initial.into())
         });
-        self.control.render_compact(
+        let button = self.control.render_compact(
             self.key.clone().into(),
             self.key == selected,
             self.enabled,
             icon,
-        )
+        );
+        if let Some(placement) = tooltip_placement {
+            Tooltip::new(
+                format!("sidebar-tooltip-{}", self.key),
+                self.control.title().to_owned(),
+            )
+            .with_desktop_trigger()
+            .with_placement(placement)
+            .render(Some(button))
+        } else {
+            button
+        }
     }
 }
 
@@ -2765,12 +2995,8 @@ impl Tabs {
         let mut view =
             self.render_responsive(tabs, narrow_limit.min(tabs.len().saturating_sub(1)), more);
         if !tabs.is_empty() {
-            let mut menu = Html::view_element(
-                "Stack",
-                vec![("class".into(), "menu-entries".into())],
-                false,
-            );
-            menu.children.extend(tabs.iter().map(|tab| {
+            let mut body = Html::view_element("Stack", Vec::new(), false);
+            body.children.extend(tabs.iter().map(|tab| {
                 tab.control.menu_choice(
                     alloc::format!("{prefix}{}", tab.key),
                     tab.key.clone(),
@@ -2778,7 +3004,15 @@ impl Tabs {
                     tab.enabled,
                 )
             }));
-            view.children.push(menu);
+            let mut popover = Popover::new(alloc::format!("{}-menu", self.name), "Tabs")
+                .with_utility_classes("menu-entries");
+            popover.open();
+            if let Some(mut menu) = popover.render(body) {
+                if let Some(inner) = menu.children.pop() {
+                    menu.children = inner.children;
+                }
+                view.children.push(menu);
+            }
         }
         view
     }
@@ -2862,6 +3096,31 @@ impl Shell {
     }
 }
 
+/// Which horizontal edge of the workspace a sidebar sits on.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum SidebarSide {
+    /// Place the sidebar on the start edge.
+    #[default]
+    Left,
+    /// Place the sidebar on the end edge.
+    Right,
+}
+
+impl SidebarSide {
+    /// Return true when the sidebar sits on the end edge.
+    #[must_use]
+    pub const fn is_right(self) -> bool {
+        matches!(self, Self::Right)
+    }
+
+    const fn tooltip_placement(self) -> TooltipPlacement {
+        match self {
+            Self::Left => TooltipPlacement::RightCenter,
+            Self::Right => TooltipPlacement::LeftCenter,
+        }
+    }
+}
+
 /// How a sidebar presents a collapsed group.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SidebarMode {
@@ -2890,6 +3149,8 @@ pub struct SidebarGroup {
     entries: Vec<SidebarEntry>,
     header: Option<Html>,
     footer: Option<Html>,
+    entries_classes: Option<Cow<'static, str>>,
+    entries_leading: Option<Html>,
 }
 
 impl SidebarGroup {
@@ -2906,6 +3167,8 @@ impl SidebarGroup {
             entries,
             header: None,
             footer: None,
+            entries_classes: None,
+            entries_leading: None,
         }
     }
 
@@ -2923,7 +3186,26 @@ impl SidebarGroup {
         self
     }
 
-    fn render(&self, selected: &str, compact: bool) -> Html {
+    /// Wrap expanded entries in a styled container, such as a bordered submenu list.
+    #[must_use]
+    pub fn with_entries_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.entries_classes = Some(classes.into());
+        self
+    }
+
+    /// Insert a leading control inside the expanded entries container.
+    #[must_use]
+    pub fn with_entries_leading(mut self, leading: Html) -> Self {
+        self.entries_leading = Some(leading);
+        self
+    }
+
+    fn render(
+        &self,
+        selected: &str,
+        compact: bool,
+        tooltip_placement: Option<TooltipPlacement>,
+    ) -> Html {
         let classes = if compact {
             "sidebar-group"
         } else {
@@ -2944,11 +3226,28 @@ impl SidebarGroup {
             });
             group.children.push(heading);
         }
-        group.children.extend(
-            self.entries
-                .iter()
-                .map(|entry| entry.render(selected, compact)),
-        );
+        let rendered_entries: Vec<Html> = self
+            .entries
+            .iter()
+            .map(|entry| entry.render(selected, compact, tooltip_placement))
+            .collect();
+        if let (false, Some(entries_classes)) = (compact, self.entries_classes.as_ref()) {
+            if self.entries_leading.is_some() || !rendered_entries.is_empty() {
+                let mut container = Html::view_element(
+                    "Stack",
+                    vec![("class".into(), entries_classes.clone().into())],
+                    false,
+                );
+                container.children.extend(self.entries_leading.clone());
+                container.children.extend(rendered_entries);
+                group.children.push(container);
+            }
+        } else {
+            if !compact {
+                group.children.extend(self.entries_leading.clone());
+            }
+            group.children.extend(rendered_entries);
+        }
         if !compact {
             group.children.extend(self.footer.clone());
         }
@@ -2957,11 +3256,18 @@ impl SidebarGroup {
 }
 
 impl SidebarEntry {
-    fn render(&self, selected: &str, compact: bool) -> Html {
+    fn render(
+        &self,
+        selected: &str,
+        compact: bool,
+        tooltip_placement: Option<TooltipPlacement>,
+    ) -> Html {
         match self {
-            Self::Route(route) if compact => route.render_compact(selected),
+            Self::Route(route) if compact => {
+                route.render_compact_with_tooltip(selected, tooltip_placement)
+            }
             Self::Route(route) => route.render(selected),
-            Self::Group(group) => group.render(selected, compact),
+            Self::Group(group) => group.render(selected, compact, tooltip_placement),
         }
     }
 }
@@ -2972,6 +3278,12 @@ pub struct Sidebar {
     name: Cow<'static, str>,
     toggle: Button,
     mode: SidebarMode,
+    side: SidebarSide,
+    external_toggle: bool,
+    compact_header: Option<Html>,
+    compact_footer: Option<Html>,
+    body_classes: Option<Cow<'static, str>>,
+    compact_tooltips: bool,
 }
 
 impl Sidebar {
@@ -2982,16 +3294,70 @@ impl Sidebar {
             name: name.into(),
             toggle,
             mode,
+            side: SidebarSide::Left,
+            external_toggle: false,
+            compact_header: None,
+            compact_footer: None,
+            body_classes: None,
+            compact_tooltips: false,
         }
+    }
+
+    /// Set which edge of the workspace the sidebar sits on.
+    #[must_use]
+    pub const fn with_side(mut self, side: SidebarSide) -> Self {
+        self.side = side;
+        self
+    }
+
+    /// Omit the embedded toggle button when the caller renders the toggle in an external bar.
+    #[must_use]
+    pub const fn with_external_toggle(mut self) -> Self {
+        self.external_toggle = true;
+        self
+    }
+
+    /// Set an icon-only header shown while the sidebar is collapsed in compact mode.
+    #[must_use]
+    pub fn with_compact_header(mut self, header: Html) -> Self {
+        self.compact_header = Some(header);
+        self
+    }
+
+    /// Set an icon-only footer shown while the sidebar is collapsed in compact mode.
+    #[must_use]
+    pub fn with_compact_footer(mut self, footer: Html) -> Self {
+        self.compact_footer = Some(footer);
+        self
+    }
+
+    /// Wrap the rendered entries inside a growing body container with the given classes.
+    #[must_use]
+    pub fn with_body_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.body_classes = Some(classes.into());
+        self
+    }
+
+    /// Show desktop hover tooltips beside compact icon-only routes.
+    #[must_use]
+    pub const fn with_compact_tooltips(mut self) -> Self {
+        self.compact_tooltips = true;
+        self
     }
 
     /// Render the routes that remain available in the current mode.
     #[must_use]
     pub fn render(&self, collapsed: bool, selected: &str, routes: &[NavigationTab]) -> Html {
         let mut view = self.frame(collapsed);
+        let tooltip_placement = self
+            .compact_tooltips
+            .then_some(self.side.tooltip_placement());
         if collapsed && self.mode == SidebarMode::Compact {
-            view.children
-                .extend(routes.iter().map(|route| route.render_compact(selected)));
+            view.children.extend(
+                routes
+                    .iter()
+                    .map(|route| route.render_compact_with_tooltip(selected, tooltip_placement)),
+            );
         } else if !collapsed || self.mode != SidebarMode::Offcanvas {
             view.children
                 .extend(routes.iter().map(|route| route.render(selected)));
@@ -3014,25 +3380,58 @@ impl Sidebar {
             return view;
         }
         let compact = collapsed && self.mode == SidebarMode::Compact;
-        if !compact {
+        let tooltip_placement =
+            (compact && self.compact_tooltips).then_some(self.side.tooltip_placement());
+        if compact {
+            view.children.extend(self.compact_header.clone());
+        } else {
             view.children.extend(header);
         }
-        view.children
-            .extend(entries.iter().map(|entry| entry.render(selected, compact)));
-        if !compact {
+        let rendered_entries: Vec<Html> = entries
+            .iter()
+            .map(|entry| entry.render(selected, compact, tooltip_placement))
+            .collect();
+        if let Some(body_classes) = self.body_classes.as_ref() {
+            let mut body = Html::view_element(
+                "Stack",
+                vec![(
+                    "class".into(),
+                    format!("sidebar-body {body_classes}").into(),
+                )],
+                false,
+            );
+            body.children = rendered_entries;
+            view.children.push(body);
+        } else {
+            view.children.extend(rendered_entries);
+        }
+        if compact {
+            view.children.extend(self.compact_footer.clone());
+        } else {
             view.children.extend(footer);
         }
         view
     }
 
     fn frame(&self, collapsed: bool) -> Html {
-        let classes = match (collapsed, self.mode) {
-            (true, SidebarMode::Compact) => "sidebar sidebar-compact",
-            (true, SidebarMode::Offcanvas) => "sidebar sidebar-offcanvas",
-            _ => "sidebar",
+        let classes = match (collapsed, self.mode, self.side) {
+            (true, SidebarMode::Compact, SidebarSide::Left) => {
+                "sidebar sidebar-compact sidebar-left"
+            }
+            (true, SidebarMode::Compact, SidebarSide::Right) => {
+                "sidebar sidebar-compact sidebar-right"
+            }
+            (true, SidebarMode::Offcanvas, SidebarSide::Left) => {
+                "sidebar sidebar-offcanvas sidebar-left"
+            }
+            (true, SidebarMode::Offcanvas, SidebarSide::Right) => {
+                "sidebar sidebar-offcanvas sidebar-right"
+            }
+            (_, _, SidebarSide::Left) => "sidebar sidebar-left",
+            (_, _, SidebarSide::Right) => "sidebar sidebar-right",
         };
         let mut view = node("Stack", self.name.clone(), classes);
-        if self.mode != SidebarMode::Fixed {
+        if self.mode != SidebarMode::Fixed && !self.external_toggle {
             let toggle = self.toggle.clone().with_selected(!collapsed);
             view.children.push(if collapsed {
                 toggle.render_with_content(sidebar_symbol("☰".into()), true)
@@ -3118,6 +3517,51 @@ impl RememberedView {
         let mut view = node("Stack", self.0.clone(), REMEMBERED_VIEW_CLASS);
         view.children.push(content);
         view
+    }
+}
+
+/// A named title bar heading rendered as a `NavigationTitle` wire element.
+#[derive(Clone, Debug)]
+pub struct NavigationTitle {
+    name: Cow<'static, str>,
+    title: HtmlText,
+    utility_classes: Option<Cow<'static, str>>,
+}
+
+impl NavigationTitle {
+    /// Set the heading identifier and visible title text.
+    #[must_use]
+    pub fn new(name: impl Into<Cow<'static, str>>, title: impl Into<HtmlText>) -> Self {
+        Self {
+            name: name.into(),
+            title: title.into(),
+            utility_classes: None,
+        }
+    }
+
+    /// Add caller-owned utility classes to the heading.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Render the `NavigationTitle` element with its title text.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let mut attributes = vec![("id".into(), self.name.clone().into())];
+        if let Some(classes) = self
+            .utility_classes
+            .as_ref()
+            .filter(|classes| !classes.is_empty())
+        {
+            attributes.push(("class".into(), classes.clone().into()));
+        }
+        let mut node = Html::view_element("NavigationTitle", attributes, false);
+        let mut text = Html::new();
+        text.text = Some(self.title.clone());
+        node.children.push(text);
+        node
     }
 }
 

@@ -5,7 +5,11 @@ use std::num::NonZeroU32;
 
 use foundation_context::Ctx;
 use crate::{
-    components::{messages::Clipboard, RangeSlider, Slider},
+    components::{
+        menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+        messages::Clipboard,
+        RangeSlider, Slider,
+    },
     shared::slider::{SliderRange, SliderScale, SliderSelection},
 };
 use foundation_ui_runtime::view::template_types::Html;
@@ -39,7 +43,8 @@ impl Track {
         let control = Slider::new(self.id, label, self.range, change_action::<SERVER>())
             .with_scale(scale)
             .expect("The playback scale has positive bounds")
-            .with_value_text(display);
+            .with_value_text(display)
+            .with_utility_classes("kit-slider-neutral");
         let control = if vertical {
             control.vertical()
         } else {
@@ -219,7 +224,15 @@ impl Examples {
             let value=if track.id=="slider-hue"{((track.value*360+50)/100).to_string()}else{track.value.to_string()};
             let control=track.render::<SERVER>(label,linear,value.clone(),enabled,true);
             let id=format!("{}-value",track.id);
-            foundation_ui_runtime::html!{<Stack align="center">{control}<Text>{label}</Text><Text id={id}>{value}</Text></Stack>}
+            foundation_ui_runtime::html!{
+                <Stack class="kit-slider-channel-col" align="center" spacing="12">
+                    {control}
+                    <Stack align="center" spacing="2">
+                        <Text class="kit-slider-channel-label">{label}</Text>
+                        <Text id={id} class="kit-slider-channel-value">{value}</Text>
+                    </Stack>
+                </Stack>
+            }
         }).collect::<Vec<_>>();
         let color = self.hex();
         let copy = Clipboard::new("slider-copy", "Copy color", change_action::<SERVER>())
@@ -230,11 +243,23 @@ impl Examples {
             "".into()
         };
 
-        foundation_ui_runtime::html! {                <Stack><Text>Color Picker</Text><Text id="slider-hex">{color}</Text>{copy}<Text id="slider-copied">{confirmation}</Text>
-                            <Stack axis="horizontal" spacing="8">{channels}</Stack>
-                        </Stack>
+        foundation_ui_runtime::html! {
+            <Stack class="kit-combo-section" spacing="0">
+                <Stack class="kit-slider-header-row" axis="horizontal" align="center">
+                    <Text id="slider-picker-heading" class="kit-combo-heading">Color Picker</Text>
+                    <Stack axis="horizontal" align="center" spacing="8">
+                        <Text id="slider-hex" class="kit-slider-hex">{color}</Text>
+                        {copy}
+                    </Stack>
+                </Stack>
+                <Text id="slider-copied" class="input-gallery-status">{confirmation}</Text>
+                <Stack id="slider-picker-frame" class="kit-combo-frame" align="center">
+                    <Stack class="kit-slider-hsl-row" axis="horizontal" spacing="16">{channels}</Stack>
+                </Stack>
+            </Stack>
         }
     }
+
     fn speed_group<const SERVER: bool>(&self) -> Html {
         let speed_value = format!("{:.2}×", f64::from(self.speed.value) / 100.);
         let speed = self.speed.render::<SERVER>(
@@ -245,10 +270,17 @@ impl Examples {
             false,
         );
         foundation_ui_runtime::html! {
-            <Stack><Text>Playback speed</Text><Text id="slider-speed-value">{speed_value}</Text>{speed}</Stack>
+            <Stack class="kit-slider-box" spacing="18">
+                <Stack class="kit-slider-header-row" axis="horizontal" align="center">
+                    <Text class="kit-slider-label">Speed</Text>
+                    <Text id="slider-speed-value" class="kit-slider-value">{speed_value}</Text>
+                </Stack>
+                {speed}
+            </Stack>
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     pub(super) fn render<const SERVER: bool>(&self, site: Site, ctx: &Ctx) -> Html {
         let enabled = !self.disabled;
         let raw = self.speed.value.to_string();
@@ -256,19 +288,24 @@ impl Examples {
         if matches!(site, Site::Preview) {
             return speed_group;
         }
-        let command = |id, label| sample_actions::button::<SERVER, Commands>("Slider", id, label);
-        let options = command("options", "Options")
-            .with_selected(self.options)
-            .render(true);
-        let lock = self
-            .options
-            .then(|| {
-                command("disabled", "Disabled")
-                    .with_selected(self.disabled)
-                    .render(true)
-            })
-            .into_iter()
-            .collect::<Vec<_>>();
+        let trigger = sample_actions::button::<SERVER, Commands>("Slider", "options", "Options")
+            .with_utility_classes("kit-alert-trigger");
+        let disabled_item = MenuEntry::Command(
+            MenuCommand::checkbox(
+                sample_actions::name("Slider", "disabled"),
+                "Disabled",
+                sample_actions::action::<SERVER, Commands>(),
+                sample_actions::value("Slider", "disabled"),
+                self.disabled,
+            )
+            .with_utility_classes("kit-alert-choice"),
+        );
+        let options_menu = Menu::new("slider-options-menu", "Options", trigger, vec![disabled_item])
+            .with_popup_id("slider-options-choices")
+            .with_popup_anchor("slider-options")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+            .render(self.options);
         let linear = SliderScale::Linear;
         let volume_value = (i64::from(self.volume.value) - 255).to_string();
         let volume = self.volume.render::<SERVER>(
@@ -278,7 +315,7 @@ impl Examples {
             enabled,
             false,
         );
-        let price_value = format!("${} – ${}", self.prices.lower(), self.prices.upper());
+        let price_value = format!("${}..{}", self.prices.lower(), self.prices.upper());
         let prices = RangeSlider::new(
             "slider-price",
             "Price range",
@@ -286,6 +323,7 @@ impl Examples {
             ("Minimum price".into(), change_action::<SERVER>().into()),
             ("Maximum price".into(), change_action::<SERVER>().into()),
         )
+        .with_utility_classes("kit-slider-neutral")
         .render(self.prices, enabled);
         let capacity_value = format!("{} GB", 10 - self.capacity.value);
         let capacity = self.capacity.render::<SERVER>(
@@ -306,12 +344,22 @@ impl Examples {
         let ticks = (0..=12)
             .map(|month| {
                 let id = format!("slider-month-{month}");
-                let label = if month % 2 == 0 {
-                    month.to_string()
+                let major = month % 2 == 0;
+                let tick_class = if major {
+                    "kit-slider-tick-major"
                 } else {
-                    "·".to_string()
+                    "kit-slider-tick-minor"
                 };
-                foundation_ui_runtime::html! {<Text id={id}>{label}</Text>}
+                let label = major.then(|| {
+                    let num = month.to_string();
+                    foundation_ui_runtime::html! {<Text class="kit-slider-tick-label">{num}</Text>}
+                });
+                foundation_ui_runtime::html! {
+                    <Stack id={id} class="kit-slider-tick-col" align="center" spacing="4">
+                        <Stack class={tick_class}/>
+                        {label}
+                    </Stack>
+                }
             })
             .collect::<Vec<_>>();
         let kelvin = format!("{} K", self.temperature.value);
@@ -327,20 +375,137 @@ impl Examples {
         let level = self
             .level
             .render::<SERVER>("Level", linear, db.clone(), enabled, false);
-        foundation_ui_runtime::html! {
-                    <Stack spacing="12">
-                        <Stack axis="horizontal">{options}{lock}</Stack>
-                        <Stack><Text>Default</Text><Text>Output volume</Text><Text id="slider-volume-value">{volume_value}</Text>{volume}</Stack>
-                        <Stack><Text>Range</Text><Text>Price range</Text><Text id="slider-price-value">{price_value}</Text>{prices}</Stack>
-                        <Stack><Text>Reverse</Text><Text>Storage remaining</Text><Text id="slider-capacity-value">{capacity_value}</Text>{capacity}</Stack>
-                        <Stack><Text>Duration</Text><Text>Duration (months)</Text><Text id="slider-duration-value">{months}</Text>{duration}
-                        <Stack axis="horizontal" spacing="8">{ticks}</Stack></Stack>
-                        <Stack><Text>Color temperature</Text><Text id="slider-temperature-value">{kelvin}</Text>{temperature}</Stack>
-        {picker}
-                        {speed_group}
-                        <Stack axis="horizontal"><Text>Speed percentage</Text><Text id="slider-current">{raw}</Text></Stack>
-                        <Stack><Text>Output level</Text><Text id="slider-level-value">{db}</Text>{level}</Stack>
+
+        let default_sec = slider_section(
+            "slider-default",
+            "Default",
+            "Adjust a single value within a defined range.",
+            foundation_ui_runtime::html! {
+                <Stack class="kit-slider-card-bordered" spacing="20">
+                    <Stack class="kit-slider-header-row" axis="horizontal" align="center">
+                        <Text class="kit-slider-label">Output volume</Text>
+                        <Text id="slider-volume-value" class="kit-slider-value">{volume_value}</Text>
                     </Stack>
-                }
+                    {volume}
+                </Stack>
+            },
+        );
+        let range_sec = slider_section(
+            "slider-range",
+            "Range",
+            "Choose minimum and maximum values together.",
+            foundation_ui_runtime::html! {
+                <Stack class="kit-slider-card-muted" spacing="20">
+                    <Stack class="kit-slider-header-row" axis="horizontal" align="center">
+                        <Text class="kit-slider-label">Price range</Text>
+                        <Text id="slider-price-value" class="kit-slider-value">{price_value}</Text>
+                    </Stack>
+                    {prices}
+                </Stack>
+            },
+        );
+        let reverse_sec = slider_section(
+            "slider-reverse",
+            "Reverse",
+            "Reverse the fill direction for remaining capacity.",
+            foundation_ui_runtime::html! {
+                <Stack class="kit-slider-box" spacing="20">
+                    <Stack class="kit-slider-header-row" axis="horizontal" align="center">
+                        <Text class="kit-slider-label">Storage remaining</Text>
+                        <Text id="slider-capacity-value" class="kit-slider-value">{capacity_value}</Text>
+                    </Stack>
+                    {capacity}
+                </Stack>
+            },
+        );
+        let duration_sec = slider_section(
+            "slider-duration-sec",
+            "Duration",
+            "Compose a slider with a labeled tick scale.",
+            foundation_ui_runtime::html! {
+                <Stack class="kit-slider-box" spacing="8">
+                    <Stack class="kit-slider-header-row" axis="horizontal" align="center">
+                        <Text class="kit-slider-label">Duration (months)</Text>
+                        <Text id="slider-duration-value" class="kit-slider-value">{months}</Text>
+                    </Stack>
+                    <Stack class="kit-slider-duration-pad" spacing="4">
+                        {duration}
+                        <Stack class="kit-slider-ticks" axis="horizontal" align="start">{ticks}</Stack>
+                    </Stack>
+                </Stack>
+            },
+        );
+        let temp_sec = slider_section(
+            "slider-temp-sec",
+            "Color temperature",
+            "Place a color scale beside a regular slider.",
+            foundation_ui_runtime::html! {
+                <Stack class="kit-slider-box" spacing="12">
+                    <Stack class="kit-slider-header-row" axis="horizontal" align="center">
+                        <Text class="kit-slider-label">Color temperature</Text>
+                        <Text id="slider-temperature-value" class="kit-slider-value">{kelvin}</Text>
+                    </Stack>
+                    <Stack class="kit-slider-temp-bar" axis="horizontal" spacing="0">
+                        <Stack class="kit-slider-temp-warm"/>
+                        <Stack class="kit-slider-temp-cool"/>
+                    </Stack>
+                    {temperature}
+                </Stack>
+            },
+        );
+        let speed_sec = slider_section(
+            "slider-speed-sec",
+            "Playback speed",
+            "Logarithmic mappings provide finer control near common values.",
+            speed_group,
+        );
+        let level_sec = slider_section(
+            "slider-level-sec",
+            "Output level",
+            "A dB fader from silence to +6 dB, with finer travel around 0 dB.",
+            foundation_ui_runtime::html! {
+                <Stack class="kit-slider-box" spacing="12">
+                    <Stack class="kit-slider-header-row" axis="horizontal" align="center">
+                        <Text class="kit-slider-label">Level</Text>
+                        <Text id="slider-level-value" class="kit-slider-value">{db}</Text>
+                    </Stack>
+                    {level}
+                </Stack>
+            },
+        );
+
+        foundation_ui_runtime::html! {
+            <Stack class="kit-slider-page" spacing="12">
+                <Stack class="example-toolbar" axis="horizontal">{options_menu}</Stack>
+                <Stack class="kit-slider-page" spacing="36">
+                    {default_sec}
+                    {range_sec}
+                    {reverse_sec}
+                    {duration_sec}
+                    {temp_sec}
+                    {picker}
+                    {speed_sec}
+                    <Text id="slider-current" class="input-gallery-status">{raw}</Text>
+                    {level_sec}
+                </Stack>
+            </Stack>
+        }
+    }
+}
+
+fn slider_section(id: &str, title: &str, description: &str, body: Html) -> Html {
+    let heading = format!("{id}-heading");
+    let caption = format!("{id}-description");
+    let frame = format!("{id}-frame");
+    let title = title.to_owned();
+    let description = description.to_owned();
+    foundation_ui_runtime::html! {
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading} class="kit-combo-heading">{title}</Text>
+            <Text id={caption} class="kit-combo-description">{description}</Text>
+            <Stack id={frame} class="kit-combo-frame" align="center">
+                {body}
+            </Stack>
+        </Stack>
     }
 }

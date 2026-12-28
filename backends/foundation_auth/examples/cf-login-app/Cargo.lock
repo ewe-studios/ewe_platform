@@ -894,7 +894,7 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
- "toml_datetime 0.7.5+spec-1.1.0",
+ "toml_datetime 1.1.2+spec-1.1.0",
  "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -1011,7 +1011,7 @@ dependencies = [
  "sha1",
  "socket2",
  "toml",
- "toml_datetime 0.7.5+spec-1.1.0",
+ "toml_datetime 1.1.2+spec-1.1.0",
  "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -1040,6 +1040,9 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+dependencies = [
+ "phf",
+]
 
 [[package]]
 name = "foundation_ui_template"

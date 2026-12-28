@@ -109,23 +109,42 @@ impl Label {
         self
     }
 
-    /// Compute UTF-8 byte ranges matching `query` inside `text`.
+    /// Compute UTF-8 byte ranges matching `query` inside `text` without case sensitivity.
     /// When `prefix_match` is true, only a match starting at byte 0 qualifies.
     #[must_use]
     pub fn match_ranges(text: &str, query: &str, prefix_match: bool) -> Vec<Range<usize>> {
-        if query.is_empty() {
+        let query_lower = query.to_lowercase();
+        if query_lower.is_empty() {
             return Vec::new();
         }
+        let (lower, offsets) = lowercase_with_offsets(text);
         if prefix_match {
-            return if text.starts_with(query) {
-                core::iter::once(0..query.len()).collect()
-            } else {
-                Vec::new()
-            };
+            if lower.starts_with(&query_lower) {
+                if let Some(last) = offsets.get(query_lower.len() - 1) {
+                    return core::iter::once(0..last.end).collect();
+                }
+            }
+            return Vec::new();
         }
-        text.match_indices(query)
-            .map(|(index, found)| index..index + found.len())
-            .collect()
+        let mut ranges = Vec::new();
+        let mut search_start = 0;
+        while search_start < lower.len() {
+            let Some(pos) = lower[search_start..].find(&query_lower) else {
+                break;
+            };
+            let start = search_start + pos;
+            let end = start + query_lower.len();
+            if let (Some(first), Some(last)) = (offsets.get(start), offsets.get(end - 1)) {
+                ranges.push(first.start..last.end);
+            }
+            search_start = end.max(start + 1);
+            while search_start < lower.len()
+                && offsets.get(search_start) == offsets.get(search_start - 1)
+            {
+                search_start += 1;
+            }
+        }
+        ranges
     }
 
     fn merged_classes(&self, base: &str) -> String {
@@ -219,12 +238,30 @@ impl Label {
         );
         let mut group = Html::view_element(
             "Stack",
-            vec![("axis".into(), "horizontal".into()), ("spacing".into(), "6".into())],
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("spacing".into(), "4".into()),
+            ],
             false,
         );
         group.children.extend([primary, secondary_node]);
         group
     }
+}
+
+fn lowercase_with_offsets(text: &str) -> (String, Vec<Range<usize>>) {
+    let lower = text.to_lowercase();
+    let mut offsets = Vec::with_capacity(lower.len());
+    for (start, ch) in text.char_indices() {
+        let range = start..start + ch.len_utf8();
+        for lower_ch in ch.to_lowercase() {
+            for _ in 0..lower_ch.len_utf8() {
+                offsets.push(range.clone());
+            }
+        }
+    }
+    (lower, offsets)
 }
 
 fn text(name: Option<&Cow<'static, str>>, value: HtmlText, class: &str) -> Html {
@@ -353,6 +390,11 @@ impl LiveRegion {
     pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
         self.utility_classes = classes.into();
         self
+    }
+
+    /// Replace caller-owned utility classes after creation.
+    pub fn set_utility_classes(&mut self, classes: impl Into<Cow<'static, str>>) {
+        self.utility_classes = classes.into();
     }
 
     /// Return the current displayed message.

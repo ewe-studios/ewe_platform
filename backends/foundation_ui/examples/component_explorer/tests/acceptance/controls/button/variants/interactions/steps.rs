@@ -1,8 +1,8 @@
 //! Exercise the public Button examples through the simulated desktop driver.
 use super::super::measurements::same_position;
 use super::super::protocol::{
-    ButtonVariantsPanel, Control, Example, GalleryOption, GroupChoice, InputResult, Key, Variant,
-    SIZES, VARIANTS,
+    ButtonVariantsPanel, Control, Example, GalleryOption, GroupChoice, InputResult, Key, SIZES,
+    VARIANTS, Variant,
 };
 use crate::simulated_button::{Rect, Section};
 use crate::simulated_button_variants::DesktopButtonVariants as Desktop;
@@ -690,11 +690,7 @@ fn then_unavailable_face(
     let alpha = match option {
         GalleryOption::Disabled => {
             assert_ne!(fills[0], normal, "{name:?} must dim");
-            if index == 0 {
-                0.15
-            } else {
-                0.1
-            }
+            if index == 0 { 0.15 } else { 0.1 }
         }
         GalleryOption::Loading => {
             assert_magenta(dark, normal, 0.2, name, "idle");
@@ -848,16 +844,16 @@ fn then_heights_match(d: &Desktop, height: f32) {
 fn then_outlines_use_the_kit_palette(d: &mut Desktop) {
     let dark = d.dark();
     for (name, light_color, dark_color) in [
-        (Control::Variant(Variant::Default), "#0a0a0a", "#fafafa"),
+        (Control::Variant(Variant::Default), "#0a0a0a", "#ffffff"),
         (Control::Variant(Variant::Primary), "#fafafa", "#171717"),
-        (Control::Variant(Variant::Secondary), "#171717", "#fafafa"),
-        (Control::Variant(Variant::Danger), "#ef4444", "#f87171"),
-        (Control::Variant(Variant::Warning), "#eab308", "#facc15"),
-        (Control::Variant(Variant::Success), "#22c55e", "#4ade80"),
-        (Control::Variant(Variant::Info), "#06b6d4", "#22d3ee"),
-        (Control::Variant(Variant::Ghost), "#171717", "#fafafa"),
-        (Control::Variant(Variant::Link), "#0a0a0a", "#fafafa"),
-        (Control::Variant(Variant::Text), "#0a0a0a", "#fafafa"),
+        (Control::Variant(Variant::Secondary), "#0a0a0a", "#ffffff"),
+        (Control::Variant(Variant::Danger), "#b85955", "#da787a"),
+        (Control::Variant(Variant::Warning), "#cfaf4a", "#e4c783"),
+        (Control::Variant(Variant::Success), "#63ab73", "#88bf98"),
+        (Control::Variant(Variant::Info), "#5ea5b8", "#75bbc9"),
+        (Control::Variant(Variant::Ghost), "#171717", "#ffffff"),
+        (Control::Variant(Variant::Link), "#0a0a0a", "#ffffff"),
+        (Control::Variant(Variant::Text), "#0a0a0a", "#e0e0e0"),
         (
             Control::Variant(Variant::OutlinePrimary),
             "#171717",
@@ -878,17 +874,13 @@ fn then_outlines_use_the_kit_palette(d: &mut Desktop) {
             "#22c55e",
             "#4ade80",
         ),
-        (
-            Control::Variant(Variant::OutlineInfo),
-            "#06b6d4",
-            "#22d3ee",
-        ),
+        (Control::Variant(Variant::OutlineInfo), "#06b6d4", "#22d3ee"),
         (
             Control::Variant(Variant::OutlineGhost),
             "#171717",
-            "#fafafa",
+            "#ffffff",
         ),
-        (Control::Variant(Variant::OutlineLink), "#0a0a0a", "#fafafa"),
+        (Control::Variant(Variant::OutlineLink), "#0a0a0a", "#ffffff"),
     ] {
         let expected = if dark { dark_color } else { light_color };
         assert_eq!(
@@ -904,28 +896,28 @@ fn then_variant_fills_use_the_kit_palette(d: &mut Desktop, dark: bool) {
     for (variant, light_fill, dark_fill) in [
         (
             Variant::Secondary,
-            [229., 229., 229., 255.],
-            [38., 38., 38., 255.],
+            [225., 225., 225., 255.],
+            [34., 34., 34., 255.],
         ),
         (
             Variant::Danger,
-            [239., 68., 68., 51.],
-            [248., 113., 113., 51.],
+            [249., 214., 214., 255.],
+            [51., 28., 28., 255.],
         ),
         (
             Variant::Warning,
-            [234., 179., 8., 51.],
-            [250., 204., 21., 51.],
+            [250., 239., 202., 255.],
+            [51., 44., 15., 255.],
         ),
         (
             Variant::Success,
-            [34., 197., 94., 51.],
-            [74., 222., 128., 51.],
+            [209., 241., 219., 255.],
+            [23., 45., 31., 255.],
         ),
         (
             Variant::Info,
-            [6., 182., 212., 51.],
-            [34., 211., 238., 51.],
+            [204., 236., 246., 255.],
+            [17., 43., 49., 255.],
         ),
     ] {
         let paint = d.paint(Control::Variant(variant));

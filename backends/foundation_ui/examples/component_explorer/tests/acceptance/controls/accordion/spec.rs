@@ -1,7 +1,7 @@
 //! Follow the gallery cases in story 52.
 
 use super::{
-    dsl::{Steps, INITIAL, OPTIONS},
+    dsl::{INITIAL, OPTIONS, Steps},
     protocol::Panel,
 };
 
@@ -10,7 +10,7 @@ impl<D: Panel> Steps<D> {
         self.reads("accordion-new", "New");
         assert_eq!(
             self.0.outline_color("accordion-new"),
-            Some([34, 197, 94, 255])
+            Some([116, 197, 141, 255])
         );
         assert!(
             self.0.fills("accordion-new").is_empty(),
@@ -109,7 +109,10 @@ impl<D: Panel> Steps<D> {
             rotation > 0. && rotation < std::f32::consts::PI,
             "The arrow turns as the answer opens. Angle {rotation}"
         );
-        assert!(closed < opening && opening < open, "The next header follows the opening answer. Closed {closed}, moving {opening}, open {open}");
+        assert!(
+            closed < opening && opening < open,
+            "The next header follows the opening answer. Closed {closed}, moving {opening}, open {open}"
+        );
         self.click("accessible");
         let reversed = next_header(self);
         assert!(
@@ -122,7 +125,10 @@ impl<D: Panel> Steps<D> {
             angle(self) < rotation,
             "The arrow turns back as the answer closes"
         );
-        assert!(closed <= closing && closing < opening, "The answer moves toward its closed position. Closed {closed}, closing {closing}, opening {opening}");
+        assert!(
+            closed <= closing && closing < opening,
+            "The answer moves toward its closed position. Closed {closed}, closing {closing}, opening {opening}"
+        );
         self.0.advance(Duration::from_secs(1));
         assert_eq!(next_header(self), closed);
         assert!(angle(self).abs() < 0.01, "The closed arrow points down");

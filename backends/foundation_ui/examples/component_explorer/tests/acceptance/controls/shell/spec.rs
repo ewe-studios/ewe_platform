@@ -1,7 +1,7 @@
 //! Verify all 15 `Shell` acceptance scenarios against the Kit specification.
 
 use super::{dsl::ShellSteps, protocol::ShellPanel};
-use foundation_ui::components::navigation::SHELL_OPENING_QUOTES;
+use foundation_ui::stories::explorer::panels::shell_gallery::SHELL_OPENING_QUOTES;
 
 pub(super) struct ShellSpec<'a, P> {
     steps: ShellSteps<'a, P>,
@@ -65,25 +65,46 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         self.steps.advance_ms(55).await;
         self.steps.expect_text("shell-rust-tick", "tick 1").await;
         self.steps.expect_text("shell-js-tick", "tick 1").await;
-        self.steps.expect_text("shell-rust-row-0-last", "214.46").await;
-        self.steps.expect_text("shell-rust-row-0-change", "+0.08%").await;
-        self.steps.expect_text("shell-rust-row-0-volume", "1,408").await;
-        self.steps.expect_text("shell-rust-row-3-last", "249.55").await;
-        self.steps.expect_text("shell-rust-row-3-change", "-0.11%").await;
-        self.steps.expect_text("shell-rust-row-3-volume", "77").await;
+        self.steps
+            .expect_text("shell-rust-row-0-last", "214.46")
+            .await;
+        self.steps
+            .expect_text("shell-rust-row-0-change", "+0.08%")
+            .await;
+        self.steps
+            .expect_text("shell-rust-row-0-volume", "1,408")
+            .await;
+        self.steps
+            .expect_text("shell-rust-row-3-last", "249.55")
+            .await;
+        self.steps
+            .expect_text("shell-rust-row-3-change", "-0.11%")
+            .await;
+        self.steps
+            .expect_text("shell-rust-row-3-volume", "77")
+            .await;
         assert!(!self.steps.has_node("shell-rust-col-amount").await);
 
         let aapl_color = self.steps.text_color("shell-rust-row-0-change").await;
         let meta_color = self.steps.text_color("shell-rust-row-6-change").await;
         assert!(aapl_color.is_some());
-        assert_eq!(meta_color, aapl_color, "META.US +0.00% stays green on tick 1");
+        assert_eq!(
+            meta_color, aapl_color,
+            "META.US +0.00% stays green on tick 1"
+        );
 
         for idx in 0..SHELL_OPENING_QUOTES.len() {
             let r_last = self.steps.text(&format!("shell-rust-row-{idx}-last")).await;
             let j_last = self.steps.text(&format!("shell-js-row-{idx}-last")).await;
-            let r_chg = self.steps.text(&format!("shell-rust-row-{idx}-change")).await;
+            let r_chg = self
+                .steps
+                .text(&format!("shell-rust-row-{idx}-change"))
+                .await;
             let j_chg = self.steps.text(&format!("shell-js-row-{idx}-change")).await;
-            let r_vol = self.steps.text(&format!("shell-rust-row-{idx}-volume")).await;
+            let r_vol = self
+                .steps
+                .text(&format!("shell-rust-row-{idx}-volume"))
+                .await;
             let j_vol = self.steps.text(&format!("shell-js-row-{idx}-volume")).await;
             assert_eq!(r_last, j_last);
             assert_eq!(r_chg, j_chg);
@@ -117,7 +138,9 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         self.steps
             .expect_text("shell-js-watched-count", "10 / 10 watched")
             .await;
-        self.steps.expect_enabled("shell-rust-watch-all", false).await;
+        self.steps
+            .expect_enabled("shell-rust-watch-all", false)
+            .await;
         self.steps.expect_enabled("shell-js-watch-all", false).await;
         self.steps.expect_enabled("shell-rust-clear", true).await;
     }
@@ -149,7 +172,9 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         self.steps.expect_text("shell-js-pause", "Pause").await;
         self.steps.advance_steps(2, 55).await;
         self.steps.expect_text("shell-rust-tick", "tick 0").await;
-        self.steps.expect_text("shell-rust-row-0-last", "214.29").await;
+        self.steps
+            .expect_text("shell-rust-row-0-last", "214.29")
+            .await;
         let js_tick = self.steps.text("shell-js-tick").await;
         assert_ne!(js_tick, "tick 0");
     }
@@ -175,7 +200,9 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         let frozen_tick = self.steps.text("shell-rust-tick").await;
         let frozen_price = self.steps.text("shell-rust-row-0-last").await;
         self.steps.advance_steps(3, 60).await;
-        self.steps.expect_text("shell-rust-tick", &frozen_tick).await;
+        self.steps
+            .expect_text("shell-rust-tick", &frozen_tick)
+            .await;
         self.steps
             .expect_text("shell-rust-row-0-last", &frozen_price)
             .await;
@@ -198,7 +225,9 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         self.steps.click("shell-feed-repaint-16").await;
         self.steps.advance_steps(68, 17).await;
         self.steps.expect_text("shell-rust-tick", &tick).await;
-        self.steps.expect_text("shell-rust-row-0-last", &price).await;
+        self.steps
+            .expect_text("shell-rust-row-0-last", &price)
+            .await;
         let frames = self.steps.text("shell-metric-frames-rate").await;
         assert_ne!(frames, "0/s");
     }
@@ -208,7 +237,9 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         self.steps.click("shell-feed-repaint-16").await;
         let tick_before = self.steps.text("shell-rust-tick").await;
         self.steps.click("shell-feed-quotes-16").await;
-        self.steps.expect_selected("shell-feed-quotes-16", true).await;
+        self.steps
+            .expect_selected("shell-feed-quotes-16", true)
+            .await;
         self.steps
             .expect_selected("shell-feed-repaint-16", false)
             .await;
@@ -259,8 +290,12 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         self.steps
             .expect_text("shell-motion-transition", "Transition ✓")
             .await;
-        self.steps.expect_text("shell-motion-spring", "Spring").await;
-        self.steps.expect_text("shell-motion-run", "Run motion").await;
+        self.steps
+            .expect_text("shell-motion-spring", "Spring")
+            .await;
+        self.steps
+            .expect_text("shell-motion-run", "Run motion")
+            .await;
         let reset = self.steps.bounds("shell-motion-card").await;
         assert!((reset.left - (stage.left + 20.0)).abs() <= 4.0);
         assert!((reset.width - 132.0).abs() <= 4.0);
@@ -278,7 +313,9 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         self.steps
             .expect_text("shell-motion-transition", "Transition")
             .await;
-        self.steps.expect_text("shell-motion-run", "Run motion").await;
+        self.steps
+            .expect_text("shell-motion-run", "Run motion")
+            .await;
         self.steps
             .expect_selected("shell-feed-quotes-50", true)
             .await;
@@ -288,7 +325,9 @@ impl<'a, P: ShellPanel> ShellSpec<'a, P> {
         self.steps.open().await;
         self.steps.click("shell-feed-repaint-16").await;
         self.steps.advance_steps(68, 17).await;
-        self.steps.expect_text("shell-metric-script-rate", "0/s").await;
+        self.steps
+            .expect_text("shell-metric-script-rate", "0/s")
+            .await;
         let frames = self.steps.text("shell-metric-frames-rate").await;
         assert_ne!(frames, "0/s");
         self.steps

@@ -26,5 +26,9 @@ path = "src/lib.rs"
 bitflags = "2.0.0"
 crc = "3.0.0"
 
-[lints]
-workspace = true
+# Upstream ext4-view 1.0.0 triggers workspace pedantic and test lints.
+# Keep upstream code isolated from those lints while retaining crate lints.
+[lints.clippy]
+pedantic = "allow"
+useless_format = "allow"
+ignore_without_reason = "allow"

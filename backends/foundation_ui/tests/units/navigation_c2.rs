@@ -1,7 +1,10 @@
-use foundation_ui::components::navigation::{
-    RevealTabFocus, RevealTabFocusField, Separator, SeparatorAxis, Shell, ShellDirection,
-    ShellFeed, ShellMarket, ShellMotionMode, ShellSummaryState, StatusBar, Welcome,
-    WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_ROWS, WELCOME_LINKS,
+use foundation_ui::components::{
+    Tab,
+    navigation::{
+        NavigationTab, RevealTabFocus, RevealTabFocusField, Separator, SeparatorAxis, Shell,
+        StatusBar, Tabs, WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_ROWS,
+        WELCOME_LINKS, Welcome,
+    },
 };
 use foundation_ui_traits::Html;
 
@@ -71,9 +74,11 @@ fn separator_renders_axis_dash_and_label_attributes_without_actions() {
         .with_label_classes("kit-separator-label")
         .render(Some("Dashed With Label".into()));
     assert_eq!(attr(&sep, "axis"), Some("horizontal"));
-    assert!(attr(&sep, "class")
-        .unwrap()
-        .contains("separator-horizontal separator-dashed"));
+    assert!(
+        attr(&sep, "class")
+            .unwrap()
+            .contains("separator-horizontal separator-dashed")
+    );
     assert!(attr(&sep, "ewe:on:tap").is_none());
     let label = find_id(&sep, "sep-1-label").unwrap();
     let mut text = String::new();
@@ -116,7 +121,11 @@ fn status_bar_renders_regions_passive_metrics_commands_and_ring() {
     let bar = StatusBar::new("sb")
         .with_utility_classes("kit-status-bar")
         .render(Some(metric), Some(ring), Some(cmd));
-    assert!(attr(&bar, "class").unwrap().contains("status-bar-both-ends"));
+    assert!(
+        attr(&bar, "class")
+            .unwrap()
+            .contains("status-bar-both-ends")
+    );
     let ok = find_id(&bar, "sb-ok-count").unwrap();
     assert!(attr(ok, "ewe:on:tap").is_none());
     let ring_node = find_id(&bar, "sb-ring").unwrap();
@@ -146,7 +155,42 @@ fn welcome_renders_canonical_links_features_and_tables() {
 }
 
 #[test]
+fn shell_headless_layout_primitives_render_selected_panel_and_containers() {
+    let tabs = Tabs::new("shell-tabs", "rust");
+    let choices = [
+        NavigationTab::new("rust", Tab::new("shell-tab-rust", "Rust", "host:tab")),
+        NavigationTab::new("js", Tab::new("shell-tab-js", "JS", "host:tab")),
+    ];
+    let rust_panel =
+        Html::view_element("Text", vec![("id".into(), "shell-rust-card".into())], false);
+    let js_panel = Html::view_element("Text", vec![("id".into(), "shell-js-card".into())], false);
+    let html =
+        Shell::new("shell").render(&tabs, &choices, &[("rust", rust_panel), ("js", js_panel)]);
+    assert!(find_id(&html, "shell-rust-card").is_some());
+    assert!(find_id(&html, "shell-js-card").is_none());
+
+    let pane = Shell::pane(
+        "shell-pane",
+        "pane-class",
+        Html::view_element("Text", vec![("id".into(), "pane-hdr".into())], false),
+        Html::view_element("Text", vec![("id".into(), "pane-body".into())], false),
+    );
+    let row = Shell::row("shell-row", "row-class", vec![pane]);
+    let workspace = Shell::new("shell-root").workspace("page-class", vec![row]);
+    assert_eq!(attr(&workspace, "class"), Some("shell page-class"));
+    let row_node = find_id(&workspace, "shell-row").expect("row present");
+    assert_eq!(attr(row_node, "axis"), Some("horizontal"));
+    assert!(find_id(&workspace, "pane-hdr").is_some());
+    assert!(find_id(&workspace, "pane-body").is_some());
+}
+
+#[cfg(feature = "stories")]
+#[test]
 fn shell_market_tick_pause_watch_summary_feed_and_motion_follow_kit_rules() {
+    use foundation_ui::stories::explorer::panels::shell_gallery::{
+        ShellDirection, ShellFeed, ShellMarket, ShellMotionMode, ShellSummary, ShellSummaryState,
+    };
+
     let mut market = ShellMarket::new();
     assert_eq!(market.feed, ShellFeed::Quotes50ms);
     assert_eq!(market.live.tick, 0);
@@ -169,7 +213,10 @@ fn shell_market_tick_pause_watch_summary_feed_and_motion_follow_kit_rules() {
     assert_eq!(market.js_board().quotes[3].formatted_volume(), "77");
     // Meta shows +0.00% in green at tick 1.
     assert_eq!(market.js_board().quotes[6].formatted_change(), "+0.00%");
-    assert_eq!(market.js_board().quotes[6].direction(), ShellDirection::Gain);
+    assert_eq!(
+        market.js_board().quotes[6].direction(),
+        ShellDirection::Gain
+    );
 
     // Resume Rust syncs to live tick 1.
     market.toggle_rust_pause();
@@ -193,7 +240,7 @@ fn shell_market_tick_pause_watch_summary_feed_and_motion_follow_kit_rules() {
     assert!(market.finish_summary());
     assert_eq!(
         market.summary,
-        ShellSummaryState::Ready(foundation_ui::components::navigation::ShellSummary {
+        ShellSummaryState::Ready(ShellSummary {
             leader_symbol: "MSFT.US",
             leader_pct: "+0.08%".into(),
             laggard_symbol: "TSLA.US",
@@ -202,7 +249,10 @@ fn shell_market_tick_pause_watch_summary_feed_and_motion_follow_kit_rules() {
         })
     );
     if let ShellSummaryState::Ready(summary) = &market.summary {
-        assert_eq!(summary.formatted(), "MSFT.US +0.08% · TSLA.US -0.11% · avg +0.02%");
+        assert_eq!(
+            summary.formatted(),
+            "MSFT.US +0.08% · TSLA.US -0.11% · avg +0.02%"
+        );
     }
     market.reload_script();
     assert_eq!(market.summary, ShellSummaryState::Idle);
@@ -224,11 +274,4 @@ fn shell_market_tick_pause_watch_summary_feed_and_motion_follow_kit_rules() {
     market.reload_motion();
     assert!(!market.motion.active);
     assert_eq!(market.motion.mode, ShellMotionMode::Transition);
-
-    let html = Shell::new("shell").render_market_gallery(&market, "host:shell", false);
-    assert!(find_id(&html, "shell-rust-card").is_some());
-    assert!(find_id(&html, "shell-js-card").is_some());
-    assert!(find_id(&html, "shell-freq-card").is_some());
-    assert!(find_id(&html, "shell-motion-stage").is_some());
-    assert!(find_id(&html, "shell-boundary-card").is_some());
 }

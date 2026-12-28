@@ -2,9 +2,8 @@
 
 use std::num::NonZeroUsize;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::{
+    Carousel, CarouselAxis, Picture, Tab,
     charts::{
         BarFill, BarOrigin, Candle, CandlestickChart, CartesianChart, ChartCategory, ChartSeries,
         LineShape, PieChart, PieSlice, RadarStyle, SankeyChart, SankeyLink, SankeyNode,
@@ -17,26 +16,27 @@ use crate::components::{
         MarkerAlignment, MarkerVariant, RadarAxis, RadarChart, RadarSeries, Tag, TagShape,
         TagStyle, TagVariant,
     },
-    Carousel, CarouselAxis, Picture, Tab,
 };
 use crate::shared::carousel::{CarouselDirection, CarouselState};
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{ActionError, ActionRegistry, RegistrationError},
     view::template_types::Html,
 };
 use foundation_ui_wire::MountSurface;
 
-use crate::stories::explorer::document::{input_error, Document};
+use crate::stories::explorer::document::{Document, input_error};
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 mod carousel_gallery;
-mod description_gallery;
 mod chart_card;
 mod chart_replay;
+mod description_gallery;
 mod icon_gallery;
 mod marker_gallery;
 mod monthly_charts;
@@ -46,6 +46,10 @@ mod round_charts;
 mod solid_bars;
 pub(crate) use chart_replay::chart_toolbar;
 
+#[expect(
+    dead_code,
+    reason = "Legacy image helpers remain in image.rs outside this change"
+)]
 #[path = "image.rs"]
 mod image;
 #[path = "tag_examples.rs"]
@@ -54,7 +58,6 @@ mod tag_examples;
 const VISITS: &str = "/explorer-media/visits.png";
 const TREND: &str = "/explorer-media/trend.png";
 const SHARES: &str = "/explorer-media/shares.png";
-const UNAVAILABLE: &str = "/explorer-media/unavailable.png";
 const INVALID_PORTRAIT: &str = "/explorer-media/invalid-portrait.png";
 // The gallery shows at most five portraits. Keep the remaining Kit identities in source order.
 const PORTRAITS: [(&str, Option<&str>); 11] = [
@@ -85,8 +88,6 @@ enum Loading {
     reason = "The controls store independent sample choices"
 )]
 pub(super) struct State {
-    image_failed: Option<usize>,
-    image_position: CarouselState,
     portrait: Portrait,
     avatar_size: AvatarSize,
     avatar_menu_open: bool,
@@ -126,18 +127,6 @@ impl Family for Visuals {
         }
         let state = &mut doc.panel_state.visuals;
         match (key, command) {
-            ("Image", "fail") => state.image_failed = state.image_position.current(3),
-            ("Image", "retry") => state.image_failed = None,
-            ("Image", "next") => {
-                state.image_position.next(3);
-            }
-            ("Image", "previous") => {
-                state.image_position.previous();
-            }
-            ("Image", "reset") => {
-                state.image_failed = None;
-                state.image_position = CarouselState::default();
-            }
             ("Avatar", "fail") => state.portrait = state.portrait.toggle(Portrait::Failed),
             ("Avatar", "remove") => state.portrait = state.portrait.toggle(Portrait::Removed),
             ("Avatar", "current-size") => state.avatar_menu_open = !state.avatar_menu_open,
@@ -250,95 +239,49 @@ fn render<const SERVER: bool>(
         "DescriptionList" => descriptions::<SERVER>(state, ctx),
         "Icon" if detail => return state.icon_gallery.render::<SERVER>(),
         "Icon" => icon::<SERVER>(state, ctx, detail),
-        "Image" => picture::<SERVER>(state, ctx, detail),
+        "Image" => return picture(ctx, detail),
         "Marker" if detail => return marker_gallery::render::<SERVER>(),
         "Marker" => marker::<SERVER>(state, ctx, detail),
         "Tag" => tag_examples::render::<SERVER>(state.tag_size, state.tag_menu),
         _ => unreachable!("An active visual panel has a registered renderer"),
     };
-    let reset = (detail && !matches!(key, "Avatar" | "Badge" | "Chart"))
+    let reset = (detail && !matches!(key, "Avatar" | "Badge" | "Chart" | "Tag"))
         .then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
     let id = sample_actions::name(key, "demo");
     foundation_ui_runtime::html! { <Stack id={id} align="start" spacing="8">{sample}{reset}</Stack> }
 }
 
-fn picture<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let samples = [
-        (
-            VISITS,
-            foundation_i18n::text!(ctx, "Visits by day. Monday 4, Tuesday 7, Wednesday 5."),
-        ),
-        (
-            TREND,
-            foundation_i18n::text!(ctx, "An upward trend across five days."),
-        ),
-        (
-            SHARES,
-            foundation_i18n::text!(ctx, "Three stacked bars compare the two traffic sources."),
-        ),
-    ];
-    let current = state
-        .image_position
-        .current(samples.len())
-        .unwrap_or_default();
-    let size = if detail {
-        "explorer-case-picture"
-    } else {
-        "explorer-carousel-preview-image"
-    };
-    let sample = |index: usize| {
-        let (source, description) = &samples[index];
-        if state.image_failed == Some(index) {
-            let description = foundation_i18n::text!(
-                ctx,
-                "Image unavailable. {description}",
-                description = description
-            );
-            image::picture_with_source(description, UNAVAILABLE, size)
-        } else {
-            image::picture_with_source(description.clone(), source, size)
-        }
-    };
-    let picture = if detail {
-        let items = (0..samples.len()).map(sample).collect::<Vec<_>>();
-        let displayed = current + 1;
-        let total = samples.len();
-        let position = foundation_i18n::text!(
-            ctx,
-            "Image {displayed} of {total}",
-            displayed = displayed,
-            total = total
-        );
-        Carousel::new(
-            "image-carousel",
-            foundation_i18n::text!(ctx, "Three chart images"),
-            sample_actions::button::<SERVER, Visuals>(
-                "Image",
-                "previous",
-                foundation_i18n::text!(ctx, "Previous"),
-            ),
-            sample_actions::button::<SERVER, Visuals>(
-                "Image",
-                "next",
-                foundation_i18n::text!(ctx, "Next"),
-            ),
-        )
-        .render(
-            state.image_position,
-            &items,
-            foundation_ui_runtime::html! { <Text id="image-position">{position}</Text> },
-        )
-    } else {
-        sample(current)
-    };
-    let fail = b::<SERVER>("Image", "fail", foundation_i18n::text!(ctx, "Fail image"));
-    let retry = b::<SERVER>("Image", "retry", foundation_i18n::text!(ctx, "Retry"));
-    let vector = detail.then(|| image::vector_example(ctx));
+fn picture(ctx: &Ctx, detail: bool) -> Html {
+    let artwork = Picture::new(
+        if detail { "image-svg" } else { "image-sample" },
+        foundation_i18n::text!(ctx, "Python and Rust artwork"),
+    );
+    if !detail {
+        let preview = artwork
+            .with_utility_classes("kit-image-preview")
+            .render("/explorer-media/sdk.svg");
+        return foundation_ui_runtime::html! {
+            <Stack id="image-preview-frame" class="kit-image-preview-frame" align="center">
+                {preview}
+            </Stack>
+        };
+    }
+    let heading = foundation_i18n::text!(ctx, "Remote SVG");
+    let help = foundation_i18n::text!(ctx, "Loads and renders an SVG from a remote URL.");
+    let picture = artwork
+        .with_utility_classes("kit-image-svg")
+        .render("/explorer-media/sdk.svg");
     foundation_ui_runtime::html! {
-        <Stack spacing="8">
-            {vector}
-            {picture}
-            <Stack axis="horizontal" spacing="8">{fail}{retry}</Stack>
+        <Stack id="image-gallery" class="kit-image-page" align="center" spacing="24">
+            <Stack id="image-svg-section" class="example-block" spacing="0">
+                <Text id="image-svg-title" class="kit-image-section-title">{heading}</Text>
+                <Text id="image-svg-help" class="kit-image-section-description">{help}</Text>
+                <Stack id="image-svg-outer" class="kit-image-outer-frame" align="center">
+                    <Stack id="image-svg-frame" class="kit-image-frame" align="center">
+                        {picture}
+                    </Stack>
+                </Stack>
+            </Stack>
         </Stack>
     }
 }
@@ -353,11 +296,7 @@ enum Portrait {
 
 impl Portrait {
     fn toggle(self, next: Self) -> Self {
-        if self == next {
-            Self::Loaded
-        } else {
-            next
-        }
+        if self == next { Self::Loaded } else { next }
     }
 }
 
@@ -410,7 +349,10 @@ fn size_toolbar<const SERVER: bool>(
     .render(open);
     if let Some(entries) = menu.children.get_mut(1) {
         for choice in &mut entries.children {
-            crate::stories::explorer::catalog::sample_class(choice, "accordion-option avatar-choice");
+            crate::stories::explorer::catalog::sample_class(
+                choice,
+                "accordion-option avatar-choice",
+            );
         }
         crate::stories::explorer::catalog::sample_class(
             entries,
@@ -1359,7 +1301,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "Represent a person or organization with an image or fallback."
             )
         },
-        "visual-description",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1372,7 +1314,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A red dot that indicates the number of unread messages."
             )
         },
-        "visual-next-image",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1385,7 +1327,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A carousel for browsing a set of related items with keyboard and pointer navigation."
             )
         },
-        "visual-next-image",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1393,7 +1335,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Chart",
         |ctx| foundation_i18n::text!(ctx, "Chart"),
         |ctx| foundation_i18n::text!(ctx, "Update a series and read the new chart summary."),
-        "visual-next-image",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1401,7 +1343,7 @@ pub(super) const PANELS: &[Panel] = &[
         "DescriptionList",
         |ctx| foundation_i18n::text!(ctx, "DescriptionList"),
         |ctx| foundation_i18n::text!(ctx, "Present labels and values in a structured summary."),
-        "visual-description",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1409,20 +1351,15 @@ pub(super) const PANELS: &[Panel] = &[
         "Icon",
         |ctx| foundation_i18n::text!(ctx, "Icon"),
         |ctx| foundation_i18n::text!(ctx, "SVG Icons based on Lucide.dev"),
-        "visual-next-image",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
     Panel::new(
         "Image",
         image::title,
-        |ctx| {
-            foundation_i18n::text!(
-                ctx,
-                "Read a chart description and retry an unavailable image."
-            )
-        },
-        "visual-recovery",
+        |ctx| foundation_i18n::text!(ctx, "Image and SVG image supported."),
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1435,7 +1372,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A compact row for conversation status, notifications, and separators."
             )
         },
-        "visual-recovery",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),
@@ -1448,7 +1385,7 @@ pub(super) const PANELS: &[Panel] = &[
                 "A short item that can be used to categorize or label content."
             )
         },
-        "visual-description",
+        "",
         Category::Visuals,
         [render::<false>, render::<true>],
     ),

@@ -13,29 +13,29 @@ mod toolbar;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
 
-use foundation_context::Ctx;
 use crate::{
     components::{
-        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, NativeMenu},
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
         Switch, Toggle, ToggleSize, ToggleVariant,
+        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, MenuPopupPlacement, NativeMenu},
     },
     shared::ui_base::SwitchState,
 };
+use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{template_types::Html, typed_action_reference, RenderPlatform},
+    view::{RenderPlatform, template_types::Html, typed_action_reference},
 };
 use foundation_ui_wire::MountSurface;
 
 use crate::stories::explorer::{
     catalog::replace_sample_target,
-    document::{input_error, with_state, Document},
+    document::{Document, input_error, with_state},
 };
 
 use super::{
-    sample_actions::{self, Family, Update},
     Category, Panel, Site,
+    sample_actions::{self, Family, Update},
 };
 
 #[derive(Debug, Default)]
@@ -133,12 +133,14 @@ impl Family for Commands {
                 state.picker.remove(key);
             }
             ("Radio", "reset") => state.radio = RadioSample::default(),
+            ("Radio", "size") => state.radio.menu = !state.radio.menu,
             ("Radio", command) => {
                 let (_, _, size) = RADIO_SIZES
                     .iter()
                     .find(|(id, _, _)| *id == command)
                     .ok_or_else(|| input_error("Choose a radio size"))?;
                 state.radio.size = *size;
+                state.radio.menu = false;
             }
             ("Slider", "reset") => *state.slider = sliders::Examples::default(),
             ("Slider", "options") => state.slider.options = !state.slider.options,
@@ -147,12 +149,14 @@ impl Family for Commands {
                 state.slider.options = false;
             }
             ("Toggle", "reset") => state.toggle = ToggleSample::default(),
+            ("Toggle", "size") => state.toggle.menu = !state.toggle.menu,
             ("Toggle", command) => {
                 let (_, _, class) = TOGGLE_SIZES
                     .iter()
                     .find(|(id, _, _)| *id == command)
                     .ok_or_else(|| input_error("Choose a toggle size"))?;
                 state.toggle.size = class;
+                state.toggle.menu = false;
             }
             ("Toolbar", "reset") => {
                 *state.toolbar = toolbar::Gallery::default();
@@ -163,7 +167,7 @@ impl Family for Commands {
                     "open" | "more" | "search" | "report" | "reset" | "locked"
                 ) =>
             {
-                return state.gallery_menu.change(command)
+                return state.gallery_menu.change(command);
             }
             ("Menu" | "NativeMenu" | "DropdownButton", action) => {
                 let menu = state.menu.entry(menu_key(key)?).or_default();
@@ -268,6 +272,7 @@ struct RadioSample {
     delivery: &'static str,
     billing: &'static str,
     size: RadioSize,
+    menu: bool,
 }
 
 impl Default for RadioSample {
@@ -276,6 +281,7 @@ impl Default for RadioSample {
             delivery: "standard",
             billing: "yearly",
             size: RadioSize::Medium,
+            menu: false,
         }
     }
 }
@@ -287,11 +293,30 @@ const RADIO_SIZES: [(&str, &str, RadioSize); 4] = [
     ("size-large", "Large", RadioSize::Large),
 ];
 
+fn settings_section(id: &str, title: &str, description: &str, body: Html) -> Html {
+    let heading = format!("{id}-heading");
+    let caption = format!("{id}-description");
+    let frame = format!("{id}-frame");
+    let title = title.to_owned();
+    let description = description.to_owned();
+    foundation_ui_runtime::html! {
+        <Stack class="kit-combo-section" spacing="0">
+            <Text id={heading} class="kit-combo-heading">{title}</Text>
+            <Text id={caption} class="kit-combo-description">{description}</Text>
+            <Stack id={frame} class="kit-combo-frame" align="center">
+                {body}
+            </Stack>
+        </Stack>
+    }
+}
+
+#[allow(clippy::too_many_lines)]
 fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
     let option = |name: &'static str, label: &'static str, value: &'static str| {
         let radio = Radio::new(name, label, value, change_action::<SERVER>())
             .with_size(state.size)
-            .with_property_updates();
+            .with_property_updates()
+            .with_utility_classes("kit-radio-option");
         if SERVER {
             radio.with_action_state()
         } else {
@@ -326,30 +351,88 @@ fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
         }
         delivery = delivery.with_option(radio, value != "pickup");
     }
-    let delivery = delivery.render(state.delivery, true);
+    let mut delivery = delivery.render(state.delivery, true);
     if preview {
         return delivery;
     }
-    let billing = RadioGroup::new("radio-billing", "Billing cycle")
+    if let Some((_, classes)) = delivery
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        *classes = format!("{classes} kit-radio-delivery-col").into();
+    } else {
+        delivery
+            .attributes
+            .push(("class".into(), "kit-radio-delivery-col".into()));
+    }
+    let mut billing = RadioGroup::new("radio-billing", "Billing cycle")
         .with_option(option("radio-monthly", "Monthly", "monthly"), true)
         .with_option(option("radio-yearly", "Yearly", "yearly"), true)
         .with_option(option("radio-lifetime", "Lifetime", "lifetime"), true)
         .render(state.billing, false);
-    let sizes = RADIO_SIZES
+    billing
+        .attributes
+        .push(("class".into(), "kit-radio-billing-row".into()));
+
+    let current_size = RADIO_SIZES
+        .iter()
+        .find(|(_, _, sz)| *sz == state.size)
+        .map_or("Medium", |(_, label, _)| *label);
+    let size_trigger = sample_actions::button::<SERVER, Commands>(
+        "Radio",
+        "size",
+        format!("Size: {current_size}"),
+    )
+    .with_utility_classes("kit-alert-trigger");
+    let size_entries = RADIO_SIZES
         .into_iter()
         .map(|(command, label, size)| {
-            sample_actions::button::<SERVER, Commands>("Radio", command, label)
-                .with_selected(state.size == size)
-                .render(true)
+            let mut item = MenuCommand::new(
+                sample_actions::name("Radio", command),
+                label,
+                sample_actions::action::<SERVER, Commands>(),
+                sample_actions::value("Radio", command),
+            )
+            .with_checked(state.size == size)
+            .with_utility_classes("kit-alert-choice");
+            if SERVER {
+                item = item.with_action_state();
+            }
+            MenuEntry::Command(item)
         })
-        .collect::<Vec<_>>();
+        .collect();
+    let size_menu = Menu::new("radio-size-menu", "Size", size_trigger, size_entries)
+        .with_popup_id("radio-size-choices")
+        .with_popup_anchor("radio-size")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(state.menu);
+
+    let delivery_sec = settings_section(
+        "radio-delivery-sec",
+        "Delivery",
+        "Choose one option from a clearly described set.",
+        foundation_ui_runtime::html! {
+            <Stack class="kit-radio-card" spacing="12">{delivery}</Stack>
+        },
+    );
+    let billing_sec = settings_section(
+        "radio-billing-sec",
+        "Billing cycle",
+        "Horizontal groups work for short, related choices.",
+        foundation_ui_runtime::html! {
+            <Stack class="kit-radio-card kit-radio-row-between">{billing}</Stack>
+        },
+    );
+
     foundation_ui_runtime::html! {
-        <Stack align="start" spacing="8">
-            <Stack axis="horizontal" align="center" spacing="6">{sizes}</Stack>
-            <Text>{"Delivery"}</Text>
-            {delivery}
-            <Text>{"Billing cycle"}</Text>
-            {billing}
+        <Stack class="kit-radio-page" spacing="12">
+            <Stack class="example-toolbar" axis="horizontal">{size_menu}</Stack>
+            <Stack class="kit-radio-page" spacing="36">
+                {delivery_sec}
+                {billing_sec}
+            </Stack>
         </Stack>
     }
 }
@@ -381,6 +464,7 @@ const FORMATS: [(&str, &str); 3] = [
 struct ToggleSample {
     pressed: std::collections::BTreeSet<&'static str>,
     size: &'static str,
+    menu: bool,
 }
 
 impl Default for ToggleSample {
@@ -388,6 +472,7 @@ impl Default for ToggleSample {
         Self {
             pressed: ["toggle-preview", "toggle-week"].into(),
             size: "button-demo-medium",
+            menu: false,
         }
     }
 }
@@ -430,95 +515,206 @@ fn toggle_size(class: &str) -> ToggleSize {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
     let scale = toggle_size(state.size);
-    let row = |options: &[(&'static str, &'static str)],
-               variant: ToggleVariant,
-               style: &'static str| {
-        let classes = format!("{style} {}", state.size);
-        options
-            .iter()
-            .map(|&(name, label)| {
-                Toggle::new(name, label, change_action::<SERVER>())
-                    .with_size(scale)
-                    .with_variant(variant)
-                    .with_utility_classes(classes.clone())
-                    .render(state.pressed.contains(name), true)
-            })
-            .collect::<Vec<_>>()
+    let size_token = match scale {
+        ToggleSize::XSmall => "kit-toggle-xs",
+        ToggleSize::Small => "kit-toggle-sm",
+        ToggleSize::Medium => "kit-toggle-md",
+        ToggleSize::Large => "kit-toggle-lg",
     };
-    let defaults = row(
-        &[
-            ("toggle-preview", "Preview"),
-            ("toggle-favorite", "★ Favorite"),
-        ],
-        ToggleVariant::Ghost,
-        "button-demo-ghost",
-    );
+    let make_toggle = |name: &'static str,
+                       label: &'static str,
+                       icon: Option<&'static str>,
+                       variant: ToggleVariant,
+                       extra: &str| {
+        let pressed = state.pressed.contains(name);
+        let variant_class = match variant {
+            ToggleVariant::Default | ToggleVariant::Ghost => "kit-toggle-ghost",
+            ToggleVariant::Outline => "kit-toggle-outline",
+        };
+        let pressed_class = if pressed { " kit-toggle-pressed" } else { "" };
+        let classes = format!("kit-toggle {size_token} {variant_class}{pressed_class} {extra}");
+        let mut toggle = Toggle::new(name, label, change_action::<SERVER>())
+            .with_size(scale)
+            .with_variant(variant)
+            .with_utility_classes(classes);
+        if let Some(asset) = icon {
+            toggle = toggle
+                .with_icon(asset)
+                .with_icon_classes("kit-icon-primary");
+        }
+        toggle.render(pressed, true)
+    };
+    let favorite_icon = if state.pressed.contains("toggle-favorite") {
+        "/explorer-media/star-fill.svg"
+    } else {
+        "/explorer-media/star.svg"
+    };
+    let defaults = vec![
+        make_toggle("toggle-preview", "Preview", None, ToggleVariant::Ghost, ""),
+        make_toggle(
+            "toggle-favorite",
+            "Favorite",
+            Some(favorite_icon),
+            ToggleVariant::Ghost,
+            "kit-toggle-icon",
+        ),
+    ];
     let default_row = foundation_ui_runtime::html! {
-        <Stack axis="horizontal" a11y_label="Default">{defaults}</Stack>
+        <Stack axis="horizontal" spacing="8" a11y_label="Default">{defaults}</Stack>
     };
     if matches!(site, Site::Preview) {
         return default_row;
     }
-    let sizes = TOGGLE_SIZES
+
+    let current_size = TOGGLE_SIZES
+        .iter()
+        .find(|(_, _, class)| *class == state.size)
+        .map_or("Medium", |(_, label, _)| *label);
+    let size_trigger = sample_actions::button::<SERVER, Commands>(
+        "Toggle",
+        "size",
+        format!("Size: {current_size}"),
+    )
+    .with_utility_classes("kit-alert-trigger");
+    let size_entries = TOGGLE_SIZES
         .into_iter()
         .map(|(command, label, class)| {
-            sample_actions::button::<SERVER, Commands>("Toggle", command, label)
-                .with_selected(state.size == class)
-                .render(true)
+            let mut item = MenuCommand::new(
+                sample_actions::name("Toggle", command),
+                label,
+                sample_actions::action::<SERVER, Commands>(),
+                sample_actions::value("Toggle", command),
+            )
+            .with_checked(state.size == class)
+            .with_utility_classes("kit-alert-choice");
+            if SERVER {
+                item = item.with_action_state();
+            }
+            MenuEntry::Command(item)
         })
+        .collect();
+    let size_menu = Menu::new("toggle-size-menu", "Size", size_trigger, size_entries)
+        .with_popup_id("toggle-size-choices")
+        .with_popup_anchor("toggle-size")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(state.menu);
+
+    let icon_toggles = |prefix: &'static str, variant: ToggleVariant| {
+        [
+            ("bell", "Bell", "/explorer-media/bell.svg"),
+            ("inbox", "Inbox", "/explorer-media/inbox.svg"),
+            ("check", "Check", "/explorer-media/check.svg"),
+        ]
+        .into_iter()
+        .map(|(suffix, label, asset)| {
+            let id: &'static str = match (prefix, suffix) {
+                ("ghost", "bell") => "toggle-ghost-bell",
+                ("ghost", "inbox") => "toggle-ghost-inbox",
+                ("ghost", "check") => "toggle-ghost-check",
+                (_, "bell") => "toggle-outline-bell",
+                (_, "inbox") => "toggle-outline-inbox",
+                _ => "toggle-outline-check",
+            };
+            make_toggle(id, label, Some(asset), variant, "kit-toggle-icon")
+        })
+        .collect::<Vec<_>>()
+    };
+    let ghost = icon_toggles("ghost", ToggleVariant::Ghost);
+    let outline = icon_toggles("outline", ToggleVariant::Outline);
+
+    let segmented_row = |options: &[(&'static str, &'static str)]| {
+        let len = options.len();
+        options
+            .iter()
+            .enumerate()
+            .map(|(index, &(name, label))| {
+                let edge = if len == 1 {
+                    ""
+                } else if index == 0 {
+                    "kit-toggle-seg-start"
+                } else if index + 1 == len {
+                    "kit-toggle-seg-end"
+                } else {
+                    "kit-toggle-seg-mid"
+                };
+                make_toggle(name, label, None, ToggleVariant::Outline, edge)
+            })
+            .collect::<Vec<_>>()
+    };
+    let formats = segmented_row(&FORMATS);
+    let periods = segmented_row(&PERIODS);
+    let densities = DENSITIES
+        .iter()
+        .map(|&(name, label)| make_toggle(name, label, None, ToggleVariant::Ghost, ""))
         .collect::<Vec<_>>();
-    let ghost = row(
-        &[
-            ("toggle-ghost-bell", "🔔 Bell"),
-            ("toggle-ghost-inbox", "📥 Inbox"),
-            ("toggle-ghost-check", "✓ Check"),
-        ],
-        ToggleVariant::Ghost,
-        "button-demo-ghost",
-    );
-    let outline = row(
-        &[
-            ("toggle-outline-bell", "🔔 Bell"),
-            ("toggle-outline-inbox", "📥 Inbox"),
-            ("toggle-outline-check", "✓ Check"),
-        ],
-        ToggleVariant::Outline,
-        "button-demo-default",
-    );
-    let segment = "button-demo-default button-demo-segment";
-    let formats = row(&FORMATS, ToggleVariant::Outline, segment);
-    let periods = row(&PERIODS, ToggleVariant::Outline, segment);
-    let densities = row(&DENSITIES, ToggleVariant::Ghost, "button-demo-ghost");
     let period = state.summary(&PERIODS);
     let formatting = state.summary(&FORMATS);
+
+    let default_sec = settings_section(
+        "toggle-default-sec",
+        "Default",
+        "Text and icon toggles with clear selected states.",
+        default_row,
+    );
+    let variants_sec = settings_section(
+        "toggle-variants-sec",
+        "Variants",
+        "Ghost and outline treatments for different surfaces.",
+        foundation_ui_runtime::html! {
+            <Stack align="center" spacing="18">
+                <Stack align="center" spacing="10">
+                    <Text class="kit-toggle-subheading">{"Ghost"}</Text>
+                    <Stack axis="horizontal" spacing="4" a11y_label="Ghost">{ghost}</Stack>
+                </Stack>
+                <Stack align="center" spacing="10">
+                    <Text class="kit-toggle-subheading">{"Outline"}</Text>
+                    <Stack axis="horizontal" spacing="5" a11y_label="Outline">{outline}</Stack>
+                </Stack>
+            </Stack>
+        },
+    );
+    let group_sec = settings_section(
+        "toggle-group-sec",
+        "Group",
+        "Connected toggles keep related choices together.",
+        foundation_ui_runtime::html! {
+            <Stack align="center" spacing="4">
+                <Stack axis="horizontal" spacing="0" a11y_label="Formatting">{formats}</Stack>
+                <Text id="toggle-current-formatting" class="input-gallery-status">{formatting}</Text>
+            </Stack>
+        },
+    );
+    let single_sec = settings_section(
+        "toggle-single-sec",
+        "Single selection",
+        "One item at a time. Selecting the chosen item again clears it.",
+        foundation_ui_runtime::html! {
+            <Stack align="center" spacing="12">
+                <Stack axis="horizontal" spacing="0" a11y_label="Period">{periods}</Stack>
+                <Text id="toggle-current-period" class="input-gallery-status">{period}</Text>
+                <Stack axis="horizontal" spacing="4" a11y_label="Density">{densities}</Stack>
+            </Stack>
+        },
+    );
+
     foundation_ui_runtime::html! {
-        <Stack align="start">
-            <Stack axis="horizontal" a11y_label="Size">{sizes}</Stack>
-            <Text>{"Default"}</Text>
-            {default_row}
-            <Text>{"Variants"}</Text>
-            <Text>{"Ghost"}</Text>
-            <Stack axis="horizontal" a11y_label="Ghost">{ghost}</Stack>
-            <Text>{"Outline"}</Text>
-            <Stack axis="horizontal" a11y_label="Outline">{outline}</Stack>
-            <Text>{"Group"}</Text>
-            <Stack axis="horizontal" class="button-demo-joined" a11y_label="Formatting">{formats}</Stack>
-            <Text id="toggle-current-formatting">{formatting}</Text>
-            <Text>{"Single selection"}</Text>
-            <Stack axis="horizontal" class="button-demo-joined" a11y_label="Period">{periods}</Stack>
-            <Text id="toggle-current-period">{period}</Text>
-            <Stack axis="horizontal" a11y_label="Density">{densities}</Stack>
+        <Stack class="kit-toggle-page" spacing="12">
+            <Stack class="example-toolbar" axis="horizontal">{size_menu}</Stack>
+            <Stack class="kit-toggle-page" spacing="36">
+                {default_sec}
+                {variants_sec}
+                {group_sec}
+                {single_sec}
+            </Stack>
         </Stack>
     }
 }
 
-fn render_legacy_settings<const SERVER: bool>(
-    state: &State,
-    action: String,
-    reset: Html,
-) -> Html {
+fn render_legacy_settings<const SERVER: bool>(state: &State, action: String, reset: Html) -> Html {
     let switch = Switch::new("settings-auto-update", "Auto Update", action).render(SwitchState {
         checked: state.auto_update,
         enabled: true,
@@ -618,7 +814,16 @@ fn render<const SERVER: bool>(
     if matches!(site, Site::Preview)
         || matches!(
             key,
-            "Settings" | "Menu" | "NativeMenu" | "DropdownButton" | "Kbd" | "Select" | "Toolbar"
+            "Settings"
+                | "Menu"
+                | "NativeMenu"
+                | "DropdownButton"
+                | "Kbd"
+                | "Radio"
+                | "Select"
+                | "Slider"
+                | "Toggle"
+                | "Toolbar"
         )
     {
         return content;
@@ -997,7 +1202,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Combobox",
         title_settings,
         description_settings,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1005,7 +1210,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Command",
         title_command,
         description_command,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1013,7 +1218,7 @@ pub(super) const PANELS: &[Panel] = &[
         "DropdownButton",
         title_dropdown,
         description_dropdown,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1021,7 +1226,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Kbd",
         title_kbd,
         description_kbd,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1029,7 +1234,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Menu",
         title_menu,
         description_menu,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1037,7 +1242,7 @@ pub(super) const PANELS: &[Panel] = &[
         "NativeMenu",
         title_native_menu,
         description_native_menu,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),
@@ -1045,7 +1250,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Radio",
         title_radio,
         description_radio,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1053,7 +1258,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Select",
         title_select,
         description_select,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1069,7 +1274,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Slider",
         title_slider,
         description_slider,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1077,7 +1282,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Toggle",
         title_toggle,
         description_toggle,
-        "product-updates",
+        "",
         Category::Settings,
         [render::<false>, render::<true>],
     ),
@@ -1085,7 +1290,7 @@ pub(super) const PANELS: &[Panel] = &[
         "Toolbar",
         title_toolbar,
         description_toolbar,
-        "product-updates",
+        "",
         Category::Actions,
         [render::<false>, render::<true>],
     ),

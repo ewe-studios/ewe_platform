@@ -82,11 +82,11 @@ impl<D: Gallery> Steps<D> {
             near(example.width, 854.);
         }
         let basic = &page.examples[0];
-        near(basic.top, 243.);
+        near(basic.top, 275.);
         near(basic.height, 466.);
         near(basic.slides_start.0, 506.);
-        near(basic.slides_start.1, 260.);
-        near(page.examples[1].top, 800.);
+        near(basic.slides_start.1, 292.);
+        near(page.examples[1].top, 832.);
         near(page.examples[1].height, 418.);
     }
     fn check_cards(section: Section, first: u8, cards: &[Card]) {

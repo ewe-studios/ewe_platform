@@ -11,13 +11,13 @@ use alloc::{
 use core::f64::consts::{FRAC_PI_2, TAU};
 
 use foundation_ui_traits::{
-    drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark},
     Html, HtmlText,
+    drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark},
 };
 
 use super::{
-    visuals::{datum_mark, drawing_surface, polygon, set_text},
     Button,
+    visuals::{datum_mark, drawing_surface, polygon, set_text},
 };
 use crate::shared::plot::LinearScale;
 
@@ -1037,7 +1037,7 @@ impl ChartCard {
     ) -> Self {
         Self {
             card_id: card_id.into(),
-            card_classes: Cow::Borrowed("explorer-chart-case"),
+            card_classes: Cow::Borrowed("chart-card"),
             body_classes: None,
             heading_id: heading_id.into(),
             title: title.into(),
@@ -1068,10 +1068,9 @@ impl ChartCard {
     /// Remove the `DrawingSurface` child from a rendered chart and set its height attribute.
     #[must_use]
     pub fn extract_plot(sample: &mut Html, height_pixels: &str) -> Option<Html> {
-        let index = sample
-            .children
-            .iter()
-            .position(|child| child.tag.as_ref().and_then(|t| t.name()) == Some("DrawingSurface"))?;
+        let index = sample.children.iter().position(|child| {
+            child.tag.as_ref().and_then(|t| t.name()) == Some("DrawingSurface")
+        })?;
         let mut drawing = sample.children.remove(index);
         if let Some((_, value)) = drawing
             .attributes
@@ -1280,17 +1279,17 @@ impl ChartCard {
         set_text(&mut note, self.note);
         children.push(note);
 
-        let mut readings_stack =
-            Html::view_element("Stack", vec![("class".into(), "chart-readings".into())], false);
+        let mut readings_stack = Html::view_element(
+            "Stack",
+            vec![("class".into(), "chart-readings".into())],
+            false,
+        );
         readings_stack.children = readings;
         children.push(readings_stack);
 
         if let Some(spacer_class) = self.edge_spacer_class {
-            let edge = Html::view_element(
-                "Stack",
-                vec![("class".into(), spacer_class.into())],
-                false,
-            );
+            let edge =
+                Html::view_element("Stack", vec![("class".into(), spacer_class.into())], false);
             children.insert(0, edge.clone());
             children.push(edge);
         }
@@ -1326,7 +1325,10 @@ impl ChartCard {
             "Text",
             vec![
                 ("id".into(), core::mem::take(&mut self.period_id).into()),
-                ("class".into(), core::mem::take(&mut self.period_classes).into()),
+                (
+                    "class".into(),
+                    core::mem::take(&mut self.period_classes).into(),
+                ),
             ],
             false,
         );
@@ -1452,20 +1454,13 @@ impl ChartReplayState {
         label_id: impl Into<Cow<'static, str>>,
         label: HtmlText,
     ) -> Html {
-        let icon = Html::view_element(
-            "Image",
-            vec![
-                ("id".into(), icon_id.into().into()),
-                (
-                    "class".into(),
-                    "decorative-icon icon-tint chart-action-ink".into(),
-                ),
-                ("source".into(), icon_source.into()),
-                ("width".into(), "14".into()),
-                ("height".into(), "14".into()),
-            ],
-            false,
-        );
+        let mut icon = crate::components::visuals::Icon::new(icon_id, "")
+            .with_utility_classes("decorative-icon icon-tint chart-action-ink")
+            .render(icon_source);
+        icon.attributes.extend([
+            ("width".into(), "14".into()),
+            ("height".into(), "14".into()),
+        ]);
         let mut label_node = Html::view_element(
             "Text",
             vec![

@@ -13,16 +13,16 @@ mod valtron {
 
 use std::{
     collections::BTreeSet,
-    future::{ready, Future},
+    future::{Future, ready},
 };
 
 use ewe_specs::AsyncFixture;
-use foundation_ui_native::desktop::{px, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px};
 use num_traits::ToPrimitive;
 use protocol::{Gallery, Item, TagReader};
-use spec::{cases, TagSpec};
+use spec::{TagSpec, cases};
 
-use super::{click_named, HeadlessSession};
+use super::{HeadlessSession, click_named};
 
 const SIZE: &str = "tag-size";
 
@@ -139,7 +139,7 @@ fn read_gallery(app: &mut HeadlessDesktop) -> Gallery {
     let mut icons = Vec::new();
     let mut actions = Vec::new();
     for (id, _) in &descendants {
-        if !id.starts_with("tag-") || id.ends_with("-frame") {
+        if !id.starts_with("tag-") || id.ends_with("-frame") || id == "tag-size-menu" {
             continue;
         }
         if app.image_source(id).is_some() {

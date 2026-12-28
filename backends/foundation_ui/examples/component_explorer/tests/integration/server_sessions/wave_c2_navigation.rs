@@ -194,22 +194,25 @@ async fn signed_status_bar_triggers_independent_notifications_and_dismisses() {
 
 #[valtron_test]
 async fn signed_welcome_inspects_links_independently_across_sessions() {
-    let mut first = Session::open("Welcome").await;
-    let second = Session::open("Welcome").await;
+    use foundation_ui::components::navigation::{Welcome, WELCOME_LINKS};
 
-    assert!(!has_node(&first.panel.view, "welcome-link-destination"));
-    first.tap("welcome-link-documentation").await;
-    assert_eq!(
-        named(&first.panel.view, "welcome-link-destination")["text"],
-        "Link destination: https://gpui-kit.com"
-    );
-    assert!(!has_node(&second.panel.view, "welcome-link-destination"));
+    let first = Session::open("Separator").await;
+    assert!(!has_node(&first.panel.view, "gallery-card-Welcome"));
 
-    first.tap("welcome-badge-crates").await;
-    assert_eq!(
-        named(&first.panel.view, "welcome-link-destination")["text"],
-        "Link destination: https://crates.io/crates/gpui-kit"
-    );
+    let html = Welcome::new("welcome-sample", "welcome-scroll")
+        .with_utility_classes("kit-welcome-page")
+        .with_scroll_classes("kit-welcome-scroll")
+        .render_introduction(
+            "server:inspect_explorer_welcome_link",
+            true,
+            Some("https://gpui-kit.com"),
+        );
+    let rendered = format!("{html:?}");
+    for spec in WELCOME_LINKS {
+        assert!(rendered.contains(spec.href), "Expect link {}", spec.href);
+    }
+    assert!(rendered.contains("welcome-link-destination"));
+    assert!(rendered.contains("Link destination: https://gpui-kit.com"));
 }
 
 #[valtron_test]

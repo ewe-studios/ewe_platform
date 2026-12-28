@@ -34,17 +34,9 @@ mod breadcrumb;
 mod breadcrumb_integration;
 #[path = "../acceptance/controls/bubble/mod.rs"]
 mod bubble;
-mod bucket_b;
-#[path = "../acceptance/controls/diff/mod.rs"]
-mod diff;
-#[path = "../acceptance/controls/native_menu/mod.rs"]
-mod native_menu;
-#[path = "../acceptance/controls/settings/mod.rs"]
-mod settings;
-#[path = "../acceptance/controls/table/mod.rs"]
-mod table;
 #[path = "../integration/panels/bubble_simulated_desktop.rs"]
 mod bubble_integration;
+mod bucket_b;
 #[path = "../acceptance/controls/button/mod.rs"]
 mod button;
 #[path = "../integration/panels/button_simulated_desktop.rs"]
@@ -90,6 +82,8 @@ mod detail_sidebar;
 mod dialog;
 #[path = "../integration/panels/dialog_simulated_desktop.rs"]
 mod dialog_integration;
+#[path = "../acceptance/controls/diff/mod.rs"]
+mod diff;
 mod dropdown_button;
 #[path = "../acceptance/controls/editor/mod.rs"]
 mod editor;
@@ -122,6 +116,8 @@ mod message;
 mod message_samples_integration;
 #[path = "../acceptance/controls/message_scroller/mod.rs"]
 mod message_scroller;
+#[path = "../acceptance/controls/native_menu/mod.rs"]
+mod native_menu;
 #[path = "../acceptance/controls/number_input/mod.rs"]
 mod number_input;
 #[path = "../integration/panels/number_input_simulated_desktop.rs"]
@@ -154,6 +150,8 @@ mod rating_navigation;
 mod sample_routes_integration;
 #[path = "../acceptance/workflows/sample_routes/mod.rs"]
 mod sample_workflows;
+#[path = "../acceptance/controls/settings/mod.rs"]
+mod settings;
 #[path = "../integration/panels/settings_forms_simulated_desktop.rs"]
 mod settings_forms_integration;
 #[path = "../acceptance/workflows/settings_forms/mod.rs"]
@@ -240,6 +238,8 @@ mod stepper_integration;
 mod switch;
 #[path = "../integration/panels/switch_simulated_desktop.rs"]
 mod switch_integration;
+#[path = "../acceptance/controls/table/mod.rs"]
+mod table;
 #[path = "../integration/table_export.rs"]
 mod table_export;
 #[path = "../acceptance/controls/tabs/mod.rs"]
@@ -269,8 +269,8 @@ use std::sync::Arc;
 
 use component_explorer::desktop_assets::{launch_assets, native_theme};
 use foundation_ui_native::{
-    desktop::{px, size, DesktopView, HeadlessDesktop},
     NativeCore, NativePlatform,
+    desktop::{DesktopView, HeadlessDesktop, px, size},
 };
 use foundation_ui_runtime::action::ActionRegistry;
 
@@ -321,12 +321,6 @@ async fn explorer(server: bool) -> HeadlessDesktop {
 
 fn type_into(explorer: &mut HeadlessDesktop, name: &str, keys: &str) {
     assert!(explorer.focus_named(name), "Focus {name}");
-    for key in keys.chars() {
-        if key == ' ' {
-            explorer.press_key("space");
-        } else {
-            explorer.press_key(&key.to_string());
-        }
-    }
+    explorer.type_text(keys);
     explorer.press_key("enter");
 }

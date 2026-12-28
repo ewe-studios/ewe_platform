@@ -5,7 +5,7 @@ use foundation_tasks::{
     Cancellation, OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput,
     TaskResult, TaskSet,
 };
-use futures_util::{future::BoxFuture, FutureExt};
+use futures_util::{FutureExt, future::BoxFuture};
 use std::{
     io,
     sync::{Arc, Mutex},
@@ -29,7 +29,7 @@ mod vm_host;
 
 #[derive(Args)]
 struct Options {
-    #[arg(long,value_parser=["fmt","build","clippy","test","desktop-test","wasm"])]
+    #[arg(long,value_parser=["fmt","build","clippy","test","desktop-test","desktop-headless-test","wasm"])]
     step: Vec<String>,
     #[arg(long)]
     profile: Option<String>,
@@ -498,7 +498,10 @@ impl PackageRun<'_> {
                     ));
                 }
                 if prepare_browser
-                    && matches!(step.as_str(), "build" | "clippy" | "test" | "desktop-test")
+                    && matches!(
+                        step.as_str(),
+                        "build" | "clippy" | "test" | "desktop-test" | "desktop-headless-test"
+                    )
                 {
                     preparation.push(recipes::prepare_browser(
                         self.profile,
@@ -584,7 +587,7 @@ impl PackageRun<'_> {
     /// the caller's `RUSTDOC`, unless it points at this binary. Otherwise ask
     /// the pinned toolchain.
     fn real_rustdoc(&self) -> std::ffi::OsString {
-        use crate::rustdoc_lock::{resolve_real_rustdoc, REAL_RUSTDOC};
+        use crate::rustdoc_lock::{REAL_RUSTDOC, resolve_real_rustdoc};
         if let Some(value) = resolve_real_rustdoc(
             self.env.get(REAL_RUSTDOC),
             self.env.get("RUSTDOC"),
