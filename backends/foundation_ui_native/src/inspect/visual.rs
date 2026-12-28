@@ -1,6 +1,7 @@
 //! Compare rendered screenshots against golden reference images across platforms.
 
 mod acceptance;
+mod mobile;
 
 pub use acceptance::{
     assert_motion_matches, assert_still_matches, crop_png, should_keep_scans,
@@ -8,6 +9,7 @@ pub use acceptance::{
     VisualPlatform, VisualRenderMode, VisualThemeVariant, VisualThresholds, KEEP_SCANS_ENV,
     KEEP_STILLS_FLAG, UPDATE_REFERENCES_ENV,
 };
+pub use mobile::{AndroidVisualDriver, IosVisualDriver};
 
 use std::{fs, path::Path};
 
