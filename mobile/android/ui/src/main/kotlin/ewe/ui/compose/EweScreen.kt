@@ -131,6 +131,7 @@ private val ABSOLUTE_POSITIONS = setOf(
 
 private val LocalSuppressNegativeStartOffset = compositionLocalOf { false }
 private val LocalInsidePickerDialog = compositionLocalOf { false }
+private val LocalInsideMenuPopup = compositionLocalOf { false }
 
 data class ScreenStyle(
     val colors: (UInt) -> Color?,
@@ -397,16 +398,21 @@ private fun RenderContent(
         record.kind == NodeKind.DESTRUCTIVE_BUTTON ||
         record.kind == NodeKind.TOGGLE_BUTTON
     val isButtonWithContentStack = record.kind == NodeKind.STACK && "button-with-content" in classes
-    val isFloatingPopup = record.kind == NodeKind.STACK && (
-        "popover" in classes ||
+    val insideMenuPopup = LocalInsideMenuPopup.current
+    val isMenuPopup = record.kind == NodeKind.STACK && !insideMenuPopup && (
+        "menu-entries" in classes ||
+            "accordion-menu" in classes ||
+            "button-demo-menu" in classes ||
+            "kit-menu-popup" in classes
+        )
+    val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && (
+        isMenuPopup ||
+            "popover" in classes ||
             "picker-popover" in classes ||
             "kit-dp-popup" in classes ||
             classes.any { it.startsWith("popup-anchor-") }
         )
-    val isPopupSurface = record.kind == NodeKind.STACK && !isFloatingPopup && (
-        "menu-entries" in classes ||
-            "accordion-menu" in classes
-        )
+    val isPopupSurface = false
     val isModal = record.kind == NodeKind.MODAL
     val insideHorizontalScroll = LocalInsideHorizontalScroll.current
     val keepPalette = appearance.keepButtonPalette ||
@@ -462,7 +468,16 @@ private fun RenderContent(
         m = m
             .limitSize(effectiveMaxWidth, appearance.maxHeight)
             .let { if (ignoreFixedPickerStackWidth) it.fillMaxWidth() else it.sizeProp(record.props[PropId.WIDTH], true) }
-            .sizeProp(record.props[PropId.HEIGHT], false)
+            .let { mod ->
+                val heightProp = record.props[PropId.HEIGHT]
+                val isListRow = "kit-sheet-list-row" in classes || "kit-sheet-food-row" in classes
+                if (heightProp != null && (isListRow || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack)))) {
+                    val hDp = lengthToDp(heightProp as? Property.Length)
+                    if (hDp != null) mod.heightIn(min = if (isListRow) maxOf(hDp, 36.dp) else hDp) else mod.sizeProp(heightProp, false)
+                } else {
+                    mod.sizeProp(heightProp, false)
+                }
+            }
         if (record.props[PropId.WIDTH] == null && !("picker-tile" in classes)) {
             when {
                 appearance.fillWidth -> m = m.fillMaxWidth()
@@ -488,7 +503,10 @@ private fun RenderContent(
                 appearance.fillHeight -> if (!LocalInsideVerticalScroll.current) m = m.fillMaxHeight()
                 appearance.height != null -> {
                     EweTheme.length(appearance.height)?.let { h ->
-                        m = if (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack)) {
+                        val isListRow = "kit-sheet-list-row" in classes || "kit-sheet-food-row" in classes
+                        m = if (isListRow) {
+                            m.heightIn(min = maxOf(h.dp, 36.dp))
+                        } else if (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack)) {
                             m.heightIn(min = h.dp)
                         } else {
                             m.height(h.dp)
@@ -552,8 +570,10 @@ private fun RenderContent(
         (appearance.background != null || appearance.border != null || isDismissButton || appearance.menuCheckedSymbol != null)
     val hasVisibleSurface = (appearance.background != null && appearance.background.alpha > 0f) ||
         (BorderSpec.fromAppearance(appearance)?.hasVisibleEdge == true)
-    val isSecondaryStyledButton = isButtonKind &&
-        classes.any { it.contains("secondary", ignoreCase = true) && !it.contains("outline", ignoreCase = true) }
+    val isSecondaryStyledButton = isButtonKind && (
+        classes.any { it.contains("secondary", ignoreCase = true) && !it.contains("outline", ignoreCase = true) } ||
+            ("button-demo-default" in classes && ("joined-left" in classes || "joined-right" in classes))
+        )
     val isCompactPaletteControl = "picker-tile" in classes ||
         "calendar-month-day" in classes ||
         "badge-icon" in classes ||
@@ -586,8 +606,9 @@ private fun RenderContent(
         "kit-empty-outline-panel" in classes ||
         "kit-empty-constrained-panel" in classes ||
         "form-name-group" in classes
-    val joinedShape = joinedButtonShape(classes, appearance.radius ?: 6f)
+    val joinedShape = joinedButtonShape(classes, appearance.radius ?: 6f, isMaterial)
     val shape = when {
+        insideMenuPopup && styledButton -> RoundedCornerShape(if (isMaterial) 12.dp else 6.dp)
         joinedShape != null -> joinedShape
         !isMaterial || preserveExplicitRadius -> appearance.shape
         isInputWrapperStack -> RoundedCornerShape(4.dp)
@@ -599,6 +620,12 @@ private fun RenderContent(
         else -> appearance.shape
     }
     val resolvedBackground: Color? = when {
+        insideMenuPopup && styledButton -> when {
+            record.flag(PropId.CHECKED) && isMaterial -> MaterialTheme.colorScheme.secondaryContainer
+            record.flag(PropId.CHECKED) -> MaterialTheme.colorScheme.surfaceContainerHighest
+            else -> Color.Transparent
+        }
+        insideMenuPopup && record.kind == NodeKind.STACK && !isButtonWithContentStack -> Color.Transparent
         !isMaterial -> appearance.background
         styledButton && isPrimaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.primary
         styledButton && isSecondaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.secondaryContainer
@@ -617,13 +644,20 @@ private fun RenderContent(
         else -> appearance.background
     }
     val resolvedBorderSpec: BorderSpec? = BorderSpec.fromAppearance(appearance)?.let { spec ->
-        if (!isMaterial) spec
+        if (insideMenuPopup && (styledButton || (record.kind == NodeKind.STACK && "menu-separator" !in classes))) null
+        else if (!isMaterial) spec
         else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
         else if (keepPalette) spec
         else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
         else spec
     }
     val resolvedButtonForeground: Color? = when {
+        insideMenuPopup && styledButton -> when {
+            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            isDangerStyledButton -> MaterialTheme.colorScheme.error
+            record.flag(PropId.CHECKED) && isMaterial -> MaterialTheme.colorScheme.onSecondaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
+        }
         !isMaterial -> appearance.foreground
         styledButton && isPrimaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.onPrimary
         styledButton && isSecondaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.onSecondaryContainer
@@ -860,8 +894,12 @@ private fun RenderContent(
                             val faceNodes = nodes.filter { it !== buttonTrigger }
                             val triggerClasses = buttonTrigger.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
                             val triggerAppearance = NodeAppearance(buttonTrigger, style, dark, narrow)
-                            val triggerJoinedShape = joinedButtonShape(triggerClasses, triggerAppearance.radius ?: 6f)
-                            val triggerShape = triggerJoinedShape ?: triggerAppearance.shape
+                            val triggerJoinedShape = joinedButtonShape(triggerClasses, triggerAppearance.radius ?: 6f, isMaterial)
+                            val triggerShape = if (insideMenuPopup) {
+                                RoundedCornerShape(if (isMaterial) 12.dp else 6.dp)
+                            } else {
+                                triggerJoinedShape ?: triggerAppearance.shape
+                            }
                             val triggerEnabled = buttonTrigger.flag(PropId.ENABLED, true) && enabled
                             val triggerLabel = buttonTrigger.props[PropId.A11Y_LABEL]?.label
                                 ?: buttonTrigger.text.orEmpty()
@@ -873,14 +911,22 @@ private fun RenderContent(
                                     buttonTrigger.props[PropId.VALUE]?.label.orEmpty(),
                                 )
                             }
-                            var boxModifier = m
-                                .sizeProp(buttonTrigger.props[PropId.WIDTH], true)
-                                .sizeProp(buttonTrigger.props[PropId.HEIGHT], false)
                             val triggerHasFaceText = faceNodes.any { face ->
                                 face.kind == NodeKind.TEXT || face.children.any { cid ->
                                     store.record(cid)?.kind == NodeKind.TEXT
                                 }
                             }
+                            var boxModifier = m
+                                .sizeProp(buttonTrigger.props[PropId.WIDTH], true)
+                                .let { mod ->
+                                    val heightProp = buttonTrigger.props[PropId.HEIGHT]
+                                    if (heightProp != null && triggerHasFaceText) {
+                                        val hDp = lengthToDp(heightProp as? Property.Length)
+                                        if (hDp != null) mod.heightIn(min = hDp) else mod.sizeProp(heightProp, false)
+                                    } else {
+                                        mod.sizeProp(heightProp, false)
+                                    }
+                                }
                             if (buttonTrigger.props[PropId.WIDTH] == null) {
                                 if (triggerAppearance.fillWidth) boxModifier = boxModifier.fillMaxWidth()
                                 triggerAppearance.width?.let { wStr ->
@@ -898,8 +944,13 @@ private fun RenderContent(
                             }
                             if (buttonTrigger.props[PropId.HEIGHT] == null) {
                                 triggerAppearance.height?.let { hStr ->
-                                    EweTheme.length(hStr)?.let { boxModifier = boxModifier.height(it.dp) }
-                                        ?: EweTheme.fraction(hStr)?.let { boxModifier = boxModifier.fillMaxHeight(it) }
+                                    EweTheme.length(hStr)?.let { h ->
+                                        boxModifier = if (triggerHasFaceText) {
+                                            boxModifier.heightIn(min = h.dp)
+                                        } else {
+                                            boxModifier.height(h.dp)
+                                        }
+                                    } ?: EweTheme.fraction(hStr)?.let { boxModifier = boxModifier.fillMaxHeight(it) }
                                 }
                             }
                             triggerAppearance.minWidth?.let {
@@ -909,9 +960,49 @@ private fun RenderContent(
                             }
                             triggerAppearance.minHeight?.let { if (it > 0f) boxModifier = boxModifier.heightIn(min = it.dp) }
                             triggerAppearance.opacity?.let { boxModifier = boxModifier.alpha(it) }
+                            val combinedTriggerClasses = triggerClasses + classes
+                            val isSplitTrigger = "split-trigger" in combinedTriggerClasses
+                            val isTriggerPrimary = combinedTriggerClasses.any {
+                                it.contains("primary", ignoreCase = true) && !it.contains("outline", ignoreCase = true)
+                            }
+                            val isTriggerSecondary = combinedTriggerClasses.any {
+                                it.contains("secondary", ignoreCase = true) && !it.contains("outline", ignoreCase = true)
+                            } || ("button-demo-default" in combinedTriggerClasses && isSplitTrigger)
+                            val isTriggerDanger = combinedTriggerClasses.any { it.contains("danger", ignoreCase = true) }
+                            val keepTriggerPalette = triggerAppearance.keepButtonPalette ||
+                                "keep-button-palette" in combinedTriggerClasses ||
+                                combinedTriggerClasses.any { it.startsWith("color-fill-") }
+                            if (isSplitTrigger && isMaterial) {
+                                boxModifier = boxModifier.defaultMinSize(minWidth = 40.dp, minHeight = 38.dp)
+                            }
+                            if (insideMenuPopup) {
+                                boxModifier = boxModifier.fillMaxWidth().defaultMinSize(minHeight = if (isMaterial) 46.dp else 34.dp)
+                            }
+                            val resolvedTriggerBg: Color? = when {
+                                insideMenuPopup -> if (buttonTrigger.flag(PropId.CHECKED)) {
+                                    if (isMaterial) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHighest
+                                } else Color.Transparent
+                                !isMaterial -> triggerAppearance.background
+                                isTriggerPrimary -> MaterialTheme.colorScheme.primary
+                                isTriggerSecondary -> MaterialTheme.colorScheme.secondaryContainer
+                                keepTriggerPalette -> triggerAppearance.background
+                                isTriggerDanger && triggerAppearance.border == null -> MaterialTheme.colorScheme.errorContainer
+                                triggerAppearance.background != null && triggerAppearance.background.alpha > 0f &&
+                                    triggerAppearance.background.isNeutral() -> MaterialTheme.colorScheme.surfaceContainerLow
+                                else -> triggerAppearance.background
+                            }
+                            val resolvedTriggerBorder = BorderSpec.fromAppearance(triggerAppearance)?.let { spec ->
+                                if (insideMenuPopup) null
+                                else if (!isMaterial) spec
+                                else if (isTriggerPrimary || isTriggerSecondary) null
+                                else if (keepTriggerPalette) spec
+                                else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
+                                else spec
+                            }
                             if (triggerAppearance.pressShadow) boxModifier = boxModifier.shadow(2.dp, triggerShape)
-                            triggerAppearance.background?.let { bg -> boxModifier = boxModifier.background(bg, triggerShape) }
-                            BorderSpec.fromAppearance(triggerAppearance)?.let { spec ->
+                            resolvedTriggerBg?.let { bg -> boxModifier = boxModifier.background(bg, triggerShape) }
+                            resolvedTriggerBorder?.let { spec ->
                                 boxModifier = boxModifier.eweBorder(spec, triggerShape)
                             }
                             if (triggerName != null) {
@@ -930,9 +1021,7 @@ private fun RenderContent(
                                 }
                                 .clickable(enabled = triggerEnabled, role = Role.Button, onClick = onTriggerTap)
                             if (triggerAppearance.paddingInsets.isNonZero) {
-                                val triggerWidthLen = EweTheme.length(triggerAppearance.width.orEmpty())
-                                val compactIconPad = triggerWidthLen != null && triggerWidthLen <= 32f && !triggerHasFaceText
-                                val padValues = if (compactIconPad) {
+                                val padValues = if (!triggerHasFaceText) {
                                     PaddingValues(4.dp)
                                 } else {
                                     triggerAppearance.paddingInsets.toPaddingValues()
@@ -952,17 +1041,28 @@ private fun RenderContent(
                                 }
                             val centerFace = "center-face" in classes ||
                                 "center-face" in triggerClasses ||
+                                !triggerHasFaceText ||
                                 triggerAppearance.centered ||
                                 triggerAppearance.alignItems == "center" ||
                                 (triggerAppearance.width != null && triggerAppearance.height != null) ||
                                 isFixedIconTrigger
-                            val triggerContentColor = triggerAppearance.foreground ?: LocalContentColor.current
+                            val triggerContentColor = when {
+                                !isMaterial -> triggerAppearance.foreground ?: LocalContentColor.current
+                                isTriggerPrimary -> MaterialTheme.colorScheme.onPrimary
+                                isTriggerSecondary -> MaterialTheme.colorScheme.onSecondaryContainer
+                                keepTriggerPalette -> triggerAppearance.foreground ?: LocalContentColor.current
+                                isTriggerDanger && triggerAppearance.border == null -> MaterialTheme.colorScheme.onErrorContainer
+                                else -> triggerAppearance.foreground ?: LocalContentColor.current
+                            }
                             Box(
                                 boxModifier,
-                                contentAlignment = if (centerFace) Alignment.Center else Alignment.TopStart,
+                                contentAlignment = if (centerFace && !insideMenuPopup) Alignment.Center else Alignment.CenterStart,
                             ) {
                                 CompositionLocalProvider(LocalContentColor provides triggerContentColor) {
-                                    if (faceNodes.size == 1) {
+                                    if (isSplitTrigger) {
+                                        val caretIcon = if ("split-expanded" in combinedTriggerClasses) "chevron-up" else "chevron-down"
+                                        DefaultEweIcon(caretIcon, Modifier.size(14.dp))
+                                    } else if (faceNodes.size == 1) {
                                         val face = faceNodes[0]
                                         key(face.renderIdentity) {
                                             RenderNode(store, bridge, face.id, style)
@@ -970,7 +1070,7 @@ private fun RenderContent(
                                     } else {
                                         Column(
                                             verticalArrangement = verticalArrangement,
-                                            horizontalAlignment = if (centerFace) Alignment.CenterHorizontally else Alignment.Start,
+                                            horizontalAlignment = if (centerFace && !insideMenuPopup) Alignment.CenterHorizontally else Alignment.Start,
                                         ) {
                                             faceNodes.forEach { face ->
                                                 key(face.renderIdentity) {
@@ -1046,11 +1146,22 @@ private fun RenderContent(
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Surface(
-                                        modifier = Modifier
+                                    val isCompactMenuPopup = isMenuPopup ||
+                                        "button-demo-menu" in classes ||
+                                        "kit-menu-popup" in classes ||
+                                        "menu-root" in classes
+                                    val popupSurfaceModifier = if (isCompactMenuPopup) {
+                                        Modifier
+                                            .padding(horizontal = 24.dp)
+                                            .widthIn(min = 216.dp, max = 280.dp)
+                                    } else {
+                                        Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 20.dp)
                                             .widthIn(max = 380.dp)
+                                    }
+                                    Surface(
+                                        modifier = popupSurfaceModifier
                                             .clickable(
                                                 interactionSource = cardInteraction,
                                                 indication = null,
@@ -1059,16 +1170,25 @@ private fun RenderContent(
                                         shape = when {
                                             !isMaterial -> RoundedCornerShape(8.dp)
                                             centerContent -> RoundedCornerShape(28.dp)
+                                            isCompactMenuPopup -> RoundedCornerShape(16.dp)
                                             else -> RoundedCornerShape(12.dp)
                                         },
-                                        color = if (isMaterial) {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh
-                                        } else {
-                                            appearance.background?.takeIf { it.alpha > 0f }
+                                        color = when {
+                                            isMaterial && isCompactMenuPopup -> MaterialTheme.colorScheme.surfaceContainer
+                                            isMaterial -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                            else -> appearance.background?.takeIf { it.alpha > 0f }
                                                 ?: MaterialTheme.colorScheme.surface
                                         },
-                                        tonalElevation = if (isMaterial) 6.dp else 0.dp,
-                                        shadowElevation = if (isMaterial) 8.dp else 0.dp,
+                                        tonalElevation = when {
+                                            !isMaterial -> 0.dp
+                                            isCompactMenuPopup -> 3.dp
+                                            else -> 6.dp
+                                        },
+                                        shadowElevation = when {
+                                            !isMaterial -> 0.dp
+                                            isCompactMenuPopup -> 6.dp
+                                            else -> 8.dp
+                                        },
                                         border = if (isMaterial) null else BorderStroke(
                                             1.dp,
                                             appearance.border ?: MaterialTheme.colorScheme.outlineVariant,
@@ -1077,12 +1197,16 @@ private fun RenderContent(
                                         CompositionLocalProvider(
                                             LocalInsideVerticalScroll provides true,
                                             LocalInsidePickerDialog provides ("picker-popover" in classes),
+                                            LocalInsideMenuPopup provides (isCompactMenuPopup || insideMenuPopup),
                                         ) {
                                             Column(
                                                 Modifier
                                                     .fillMaxWidth()
                                                     .verticalScroll(rememberScrollState())
-                                                    .padding(if (centerContent) 16.dp else 8.dp),
+                                                    .padding(
+                                                        horizontal = if (isCompactMenuPopup) 6.dp else if (centerContent) 16.dp else 8.dp,
+                                                        vertical = if (isCompactMenuPopup) 8.dp else if (centerContent) 16.dp else 8.dp,
+                                                    ),
                                                 verticalArrangement = verticalArrangement,
                                                 horizontalAlignment = popupHorizontalAlignment,
                                             ) {
@@ -1323,7 +1447,9 @@ private fun RenderContent(
                                         val effectiveRowArrangement = when {
                                             isSwatchRow -> Arrangement.spacedBy(2.dp)
                                             negativeOverlap != null -> Arrangement.spacedBy(negativeOverlap.dp)
-                                            isJoinedGroup -> Arrangement.spacedBy((-1).dp)
+                                            isJoinedGroup -> Arrangement.spacedBy(
+                                                if (isMaterial && "dropdown-button" in classes) 2.dp else (-1).dp,
+                                            )
                                             isCarouselControlsX -> Arrangement.spacedBy((appearance.carouselArrowOffset ?: 8f).dp, Alignment.CenterHorizontally)
                                             else -> horizontalArrangement
                                         }
@@ -1486,7 +1612,25 @@ private fun RenderContent(
                         else -> ContentScale.Crop
                     }
                     if (drawing != null) {
-                        DrawingCanvas(drawing.spec, label, m, appearance.drawingColor)
+                        val hasExplicitDrawingSize = record.props[PropId.WIDTH] != null ||
+                            record.props[PropId.HEIGHT] != null ||
+                            appearance.width != null ||
+                            appearance.height != null
+                        val drawingMod = if (hasExplicitDrawingSize) {
+                            m.requiredSizeIn(minWidth = 14.dp, minHeight = 14.dp)
+                        } else {
+                            m.size(16.dp)
+                        }
+                        val drawingTint = appearance.drawingColor ?: if (
+                            "icon-tint" in classes ||
+                            "kit-icon" in classes ||
+                            source.endsWith(".svg", ignoreCase = true)
+                        ) {
+                            tint
+                        } else {
+                            null
+                        }
+                        DrawingCanvas(drawing.spec, label, drawingMod, drawingTint)
                     } else if ("spinner-ring" in classes) {
                         SpinnerRingView(m, tint)
                     } else {
@@ -1507,14 +1651,20 @@ private fun RenderContent(
                         }
                     }
                     val label: @Composable () -> Unit = {
-                        StyledLabel(
-                            record,
-                            appearance,
-                            enabled,
-                            singleLine = true,
-                            overrideColor = resolvedButtonForeground,
-                        )
-                        children()
+                        if (!record.text.isNullOrEmpty() || !appearance.buttonSymbol.isNullOrEmpty()) {
+                            StyledLabel(
+                                record,
+                                appearance,
+                                enabled,
+                                singleLine = true,
+                                overrideColor = resolvedButtonForeground,
+                            )
+                        }
+                        CompositionLocalProvider(
+                            LocalContentColor provides (resolvedButtonForeground ?: LocalContentColor.current),
+                        ) {
+                            children()
+                        }
                     }
                     val isTextLinkButton = "breadcrumb-route" in classes || "external-link" in classes
                     if (parent?.kind == NodeKind.SEGMENTED_CONTROL) {
@@ -1540,7 +1690,8 @@ private fun RenderContent(
                     } else if (styledButton) {
                         val isCalendarDay = "calendar-month-day" in classes
                         val isBubblePill = "bubble-pill" in classes
-                        val isMenuItemButton = "menu-item" in classes ||
+                        val isMenuItemButton = insideMenuPopup ||
+                            "menu-item" in classes ||
                             "select-option" in classes ||
                             "kit-menu-checkable" in classes ||
                             "picker-option" in classes
@@ -1557,6 +1708,8 @@ private fun RenderContent(
                                         end = appearance.paddingInsets.end.coerceAtLeast(14f).dp,
                                         bottom = appearance.paddingInsets.bottom.coerceAtLeast(8f).dp,
                                     )
+                                } else if (!hasVisibleButtonText) {
+                                    PaddingValues(4.dp)
                                 } else {
                                     appearance.paddingInsets.toPaddingValues()
                                 }
@@ -2140,11 +2293,18 @@ internal fun resolvePopupDismissTarget(
         store.nodes.firstOrNull { it.props[PropId.ID]?.label == targetId }
     }
     val anchorTap = resolveTapNode(anchorNode)
+    val siblingMenuTrigger = popup.parent?.let(store::record)?.children
+        ?.asSequence()
+        ?.mapNotNull(store::record)
+        ?.filter { it !== popup }
+        ?.mapNotNull(::resolveTapNode)
+        ?.firstOrNull()
     return when {
         "dismiss-on-trigger" in classes && anchorTap != null -> anchorTap
         else -> resolveTapNode(findCancelAction(popup, store::record))
             ?: resolveTapNode(findDismissButton(popup, store::record))
             ?: anchorTap
+            ?: siblingMenuTrigger
     }
 }
 
@@ -2178,7 +2338,22 @@ private fun reorderCarouselControls(nodes: List<NodeRecord>): List<NodeRecord> {
     return prev + middle + next
 }
 
-private fun joinedButtonShape(classes: List<String>, radius: Float): Shape? {
+private fun joinedButtonShape(classes: List<String>, radius: Float, isMaterial: Boolean = false): Shape? {
+    val isExpressiveSplit = isMaterial && (
+        "split-trigger" in classes ||
+            "button-demo-primary" in classes ||
+            "button-demo-default" in classes ||
+            "button-demo-ghost" in classes ||
+            "button-demo-secondary" in classes
+        )
+    if (isExpressiveSplit) {
+        return when {
+            "joined-left" in classes -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp)
+            "joined-right" in classes && "split-expanded" in classes -> CircleShape
+            "joined-right" in classes -> RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+            else -> null
+        }
+    }
     val r = radius.dp
     return when {
         "joined-left" in classes -> RoundedCornerShape(topStart = r, bottomStart = r, topEnd = 0.dp, bottomEnd = 0.dp)
@@ -2751,87 +2926,82 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         SpinnerRingView(modifier, tint)
         return
     }
-    Canvas(modifier.requiredSizeIn(minWidth = 14.dp, minHeight = 14.dp).defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)) {
+    Box(
+        modifier = modifier.defaultMinSize(minWidth = 16.dp, minHeight = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(14.dp)) {
         val w = size.width
         val h = size.height
+        val lineWidth = (minOf(w, h) * 0.13f).coerceIn(2f, 4.5f)
         val stroke = Stroke(
             width = (minOf(w, h) * 0.11f).coerceIn(1.5f, 3.5f),
             cap = StrokeCap.Round,
             join = StrokeJoin.Round,
         )
+        fun seg(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(
+                color = tint,
+                start = Offset(w * x1, h * y1),
+                end = Offset(w * x2, h * y2),
+                strokeWidth = lineWidth,
+                cap = StrokeCap.Round,
+            )
+        }
         fun path(block: Path.() -> Unit) {
             drawPath(Path().apply(block), color = tint, style = stroke)
         }
         when (name) {
-            "chevron-down" -> path {
-                moveTo(w * 0.25f, h * 0.38f)
-                lineTo(w * 0.50f, h * 0.63f)
-                lineTo(w * 0.75f, h * 0.38f)
+            "chevron-down" -> {
+                seg(0.25f, 0.38f, 0.50f, 0.63f)
+                seg(0.50f, 0.63f, 0.75f, 0.38f)
             }
-            "chevron-up" -> path {
-                moveTo(w * 0.25f, h * 0.62f)
-                lineTo(w * 0.50f, h * 0.37f)
-                lineTo(w * 0.75f, h * 0.62f)
+            "chevron-up" -> {
+                seg(0.25f, 0.62f, 0.50f, 0.37f)
+                seg(0.50f, 0.37f, 0.75f, 0.62f)
             }
-            "chevron-right" -> path {
-                moveTo(w * 0.38f, h * 0.25f)
-                lineTo(w * 0.63f, h * 0.50f)
-                lineTo(w * 0.38f, h * 0.75f)
+            "chevron-right" -> {
+                seg(0.38f, 0.25f, 0.63f, 0.50f)
+                seg(0.63f, 0.50f, 0.38f, 0.75f)
             }
-            "chevron-left" -> path {
-                moveTo(w * 0.62f, h * 0.25f)
-                lineTo(w * 0.37f, h * 0.50f)
-                lineTo(w * 0.62f, h * 0.75f)
+            "chevron-left" -> {
+                seg(0.62f, 0.25f, 0.37f, 0.50f)
+                seg(0.37f, 0.50f, 0.62f, 0.75f)
             }
-            "chevrons-up-down" -> path {
-                moveTo(w * 0.30f, h * 0.38f)
-                lineTo(w * 0.50f, h * 0.18f)
-                lineTo(w * 0.70f, h * 0.38f)
-                moveTo(w * 0.30f, h * 0.62f)
-                lineTo(w * 0.50f, h * 0.82f)
-                lineTo(w * 0.70f, h * 0.62f)
+            "chevrons-up-down" -> {
+                seg(0.30f, 0.38f, 0.50f, 0.18f)
+                seg(0.50f, 0.18f, 0.70f, 0.38f)
+                seg(0.30f, 0.62f, 0.50f, 0.82f)
+                seg(0.50f, 0.82f, 0.70f, 0.62f)
             }
-            "arrow-right" -> path {
-                moveTo(w * 0.22f, h * 0.50f)
-                lineTo(w * 0.78f, h * 0.50f)
-                moveTo(w * 0.52f, h * 0.25f)
-                lineTo(w * 0.78f, h * 0.50f)
-                lineTo(w * 0.52f, h * 0.75f)
+            "arrow-right" -> {
+                seg(0.22f, 0.50f, 0.78f, 0.50f)
+                seg(0.52f, 0.25f, 0.78f, 0.50f)
+                seg(0.78f, 0.50f, 0.52f, 0.75f)
             }
-            "arrow-left" -> path {
-                moveTo(w * 0.78f, h * 0.50f)
-                lineTo(w * 0.22f, h * 0.50f)
-                moveTo(w * 0.48f, h * 0.25f)
-                lineTo(w * 0.22f, h * 0.50f)
-                lineTo(w * 0.48f, h * 0.75f)
+            "arrow-left" -> {
+                seg(0.78f, 0.50f, 0.22f, 0.50f)
+                seg(0.48f, 0.25f, 0.22f, 0.50f)
+                seg(0.22f, 0.50f, 0.48f, 0.75f)
             }
-            "check" -> path {
-                moveTo(w * 0.22f, h * 0.52f)
-                lineTo(w * 0.42f, h * 0.72f)
-                lineTo(w * 0.78f, h * 0.30f)
+            "check" -> {
+                seg(0.22f, 0.52f, 0.42f, 0.72f)
+                seg(0.42f, 0.72f, 0.78f, 0.30f)
             }
-            "x", "close" -> path {
-                moveTo(w * 0.28f, h * 0.28f)
-                lineTo(w * 0.72f, h * 0.72f)
-                moveTo(w * 0.72f, h * 0.28f)
-                lineTo(w * 0.28f, h * 0.72f)
+            "x", "close" -> {
+                seg(0.28f, 0.28f, 0.72f, 0.72f)
+                seg(0.72f, 0.28f, 0.28f, 0.72f)
             }
-            "plus" -> path {
-                moveTo(w * 0.50f, h * 0.22f)
-                lineTo(w * 0.50f, h * 0.78f)
-                moveTo(w * 0.22f, h * 0.50f)
-                lineTo(w * 0.78f, h * 0.50f)
+            "plus" -> {
+                seg(0.50f, 0.22f, 0.50f, 0.78f)
+                seg(0.22f, 0.50f, 0.78f, 0.50f)
             }
-            "minus" -> path {
-                moveTo(w * 0.22f, h * 0.50f)
-                lineTo(w * 0.78f, h * 0.50f)
+            "minus" -> {
+                seg(0.22f, 0.50f, 0.78f, 0.50f)
             }
             "search", "button-search" -> {
                 drawCircle(tint, radius = minOf(w, h) * 0.28f, center = Offset(w * 0.44f, h * 0.44f), style = stroke)
-                path {
-                    moveTo(w * 0.65f, h * 0.65f)
-                    lineTo(w * 0.82f, h * 0.82f)
-                }
+                seg(0.65f, 0.65f, 0.82f, 0.82f)
             }
             "user" -> {
                 drawCircle(tint, radius = minOf(w, h) * 0.17f, center = Offset(w * 0.50f, h * 0.34f), style = stroke)
@@ -3284,6 +3454,7 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
                     lineTo(w * 0.50f, h * 0.68f)
                 }
             }
+        }
         }
     }
 }
