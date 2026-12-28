@@ -8,6 +8,10 @@ use core::time::Duration;
 use foundation_compact::crypto::{
     ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
 };
+use foundation_connectrpc::testing::{MemNetwork, MemTransport};
+#[cfg(feature = "h3")]
+use foundation_connectrpc::H3Transport;
+use foundation_connectrpc::{H1Transport, H2Transport, Transport};
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
@@ -16,14 +20,28 @@ use foundation_core::durable::promises::shared::{
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
 };
 use foundation_core::valtron::SimulatedClock;
+use foundation_netio::http::NativeHttpClient;
+#[cfg(feature = "h3")]
+use foundation_netio::quic::client_config_trusting_pem;
 use foundation_promise::{
     promise_router, HttpJsonResponse, NativeProtocolMode, PromiseJsonRouter, PromiseNativeServer,
     PromiseNativeServerConfig, PromiseNativeServerHandle, PromiseServer, PromiseServerConfig,
-    PromiseServerError, RegisterWorkerPayload, RemotePromiseTransport, WorkerRegistration,
+    PromiseServerError, RegisterWorkerPayload, RemotePromiseTransport,
+    RemotePromiseTransportConfig, WorkerRegistration,
 };
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
+
+#[cfg(feature = "h3")]
+const TEST_QUIC_CERT_PEM: &[u8] =
+    include_bytes!("../../../../foundation_netio/tests/fixtures/quic_cert.pem");
+#[cfg(feature = "h3")]
+const TEST_QUIC_KEY_PEM: &[u8] =
+    include_bytes!("../../../../foundation_netio/tests/fixtures/quic_key.pem");
+#[cfg(feature = "h3")]
+const TEST_QUIC_CA_PEM: &[u8] =
+    include_bytes!("../../../../foundation_netio/tests/fixtures/quic_ca.pem");
 
 /// Boxed future returned by [`PromiseTransportDriver`] operations.
 pub type DriverFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -234,7 +252,9 @@ impl ServerTestHarness {
 
     /// Advances the simulated clock by `delta_ms` milliseconds.
     pub fn advance_ms(&self, delta_ms: u64) {
-        self.clock.advance(Duration::from_millis(delta_ms));
+        let delta = Duration::from_millis(delta_ms);
+        self.clock.advance(delta);
+        self.clock.advance_wall(delta);
     }
 
     /// Returns the signer for `role`.
@@ -503,8 +523,10 @@ impl PromiseTransportDriver for InProcessDriver {
     }
 
     fn remote_transport(&self) -> Arc<RemotePromiseTransport> {
-        let _router = promise_router(self.harness.server.clone());
-        todo!("Story 7 Step 2: wire in-process ConnectRpcHandler transport")
+        let router = promise_router(self.harness.server.clone());
+        let network = Arc::new(MemNetwork::new(router, self.harness.ctx.fork()));
+        let transport: Arc<dyn Transport> = Arc::new(MemTransport::new(network));
+        Arc::new(RemotePromiseTransport::with_default_config(transport))
     }
 }
 
@@ -512,7 +534,7 @@ impl PromiseTransportDriver for InProcessDriver {
 pub struct NativeServerDriver {
     kind: TransportKind,
     harness: ServerTestHarness,
-    handle: Option<PromiseNativeServerHandle>,
+    handle: OnceLock<PromiseNativeServerHandle>,
 }
 
 impl NativeServerDriver {
@@ -522,7 +544,7 @@ impl NativeServerDriver {
         Self {
             kind: TransportKind::Http1,
             harness: ServerTestHarness::new(),
-            handle: None,
+            handle: OnceLock::new(),
         }
     }
 
@@ -532,7 +554,7 @@ impl NativeServerDriver {
         Self {
             kind: TransportKind::Http2,
             harness: ServerTestHarness::new(),
-            handle: None,
+            handle: OnceLock::new(),
         }
     }
 
@@ -543,12 +565,12 @@ impl NativeServerDriver {
         Self {
             kind: TransportKind::Http3,
             harness: ServerTestHarness::new(),
-            handle: None,
+            handle: OnceLock::new(),
         }
     }
 
-    fn start_handle(&mut self) -> &PromiseNativeServerHandle {
-        if self.handle.is_none() {
+    fn ensure_handle(&self) -> &PromiseNativeServerHandle {
+        self.handle.get_or_init(|| {
             let mode = match self.kind {
                 TransportKind::Http1 => NativeProtocolMode::Http1,
                 TransportKind::Http2 => NativeProtocolMode::Http2,
@@ -559,12 +581,18 @@ impl NativeServerDriver {
                 }
             };
             let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
+            #[cfg(feature = "h3")]
+            let config = if matches!(self.kind, TransportKind::Http3) {
+                PromiseNativeServerConfig::new(addr, mode)
+                    .with_tls_pem(TEST_QUIC_CERT_PEM.to_vec(), TEST_QUIC_KEY_PEM.to_vec())
+            } else {
+                PromiseNativeServerConfig::new(addr, mode)
+            };
+            #[cfg(not(feature = "h3"))]
             let config = PromiseNativeServerConfig::new(addr, mode);
-            let handle = PromiseNativeServer::start(self.harness.server.clone(), config)
-                .expect("start native promise server");
-            self.handle = Some(handle);
-        }
-        self.handle.as_ref().expect("native server handle")
+            PromiseNativeServer::start(self.harness.server.clone(), config)
+                .expect("start native promise server")
+        })
     }
 }
 
@@ -585,8 +613,42 @@ impl PromiseTransportDriver for NativeServerDriver {
     }
 
     fn remote_transport(&self) -> Arc<RemotePromiseTransport> {
-        let _ = self.handle.as_ref();
-        todo!("Story 7 Step 2: wire H1/H2/H3 RemotePromiseTransport")
+        let handle = self.ensure_handle();
+        match self.kind {
+            TransportKind::Http1
+            | TransportKind::InProcessConnectRpc
+            | TransportKind::PlainHttpJson => {
+                let transport: Arc<dyn Transport> =
+                    Arc::new(H1Transport::new(Arc::new(NativeHttpClient::from_system())));
+                let config = RemotePromiseTransportConfig::default()
+                    .with_base_url(format!("http://{}", handle.tcp_addr()));
+                Arc::new(RemotePromiseTransport::new(transport, config))
+            }
+            TransportKind::Http2 => {
+                let transport: Arc<dyn Transport> = Arc::new(H2Transport::new());
+                let config = RemotePromiseTransportConfig::default()
+                    .with_base_url(format!("http://{}", handle.tcp_addr()));
+                Arc::new(RemotePromiseTransport::new(transport, config))
+            }
+            #[cfg(feature = "h3")]
+            TransportKind::Http3 => {
+                let udp_addr = handle.udp_addr().expect("h3 udp addr");
+                let tls_cfg =
+                    client_config_trusting_pem(TEST_QUIC_CA_PEM).expect("h3 client tls config");
+                let transport: Arc<dyn Transport> = Arc::new(
+                    H3Transport::new(
+                        tls_cfg,
+                        foundation_context::Ctx::fixed(Arc::new(
+                            foundation_context::MonotonicClock::new(),
+                        )),
+                    )
+                    .with_server_name("localhost"),
+                );
+                let config = RemotePromiseTransportConfig::default()
+                    .with_base_url(format!("https://{udp_addr}"));
+                Arc::new(RemotePromiseTransport::new(transport, config))
+            }
+        }
     }
 }
 

@@ -7872,6 +7872,7 @@ dependencies = [
  "foundation_db",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_netio",
  "foundation_nostd",
  "futures",
  "futures-lite",

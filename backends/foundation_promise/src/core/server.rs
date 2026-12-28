@@ -7,18 +7,22 @@ use foundation_compact::crypto::SignatureVerifier;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, PromiseStore, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, PromiseStore, PromiseStoreError,
+    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
     UpdateDocumentRequest,
 };
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+type WorkerKey = (String, Vec<u8>);
 
 /// Authoritative, WebAssembly-safe durable promise server core.
 pub struct PromiseServer<S: PromiseStore> {
     store: Arc<S>,
-    _ctx: Ctx,
-    _verifier: Arc<dyn SignatureVerifier>,
+    ctx: Ctx,
+    verifier: Arc<dyn SignatureVerifier>,
     config: PromiseServerConfig,
+    workers: Mutex<BTreeMap<WorkerKey, WorkerRegistration>>,
 }
 
 impl<S: PromiseStore> PromiseServer<S> {
@@ -32,9 +36,10 @@ impl<S: PromiseStore> PromiseServer<S> {
     ) -> Self {
         Self {
             store,
-            _ctx: ctx,
-            _verifier: verifier,
+            ctx,
+            verifier,
             config,
+            workers: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -44,10 +49,26 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self.store
     }
 
+    /// Returns a shared reference to the injected [`Ctx`].
+    #[must_use]
+    pub const fn ctx(&self) -> &Ctx {
+        &self.ctx
+    }
+
     /// Returns the active [`PromiseServerConfig`].
     #[must_use]
     pub const fn config(&self) -> &PromiseServerConfig {
         &self.config
+    }
+
+    fn now_ms(&self) -> Result<u64, PromiseServerError> {
+        let millis = foundation_compact::time::unix_millis(self.ctx.clock().wall_now());
+        u64::try_from(millis)
+            .map_err(|_| PromiseServerError::Store(PromiseStoreError::MissingContext))
+    }
+
+    fn prune_expired_locked(workers: &mut BTreeMap<WorkerKey, WorkerRegistration>, now_ms: u64) {
+        workers.retain(|_, reg| reg.expires_at_ms > now_ms);
     }
 
     /// Creates a taskless promise idempotently from a signed request.
@@ -55,12 +76,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn create_promise(
         &self,
-        _req: SignedRequest<CreatePromiseRequest>,
+        req: SignedRequest<CreatePromiseRequest>,
     ) -> Result<CreateOutcome, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .create_promise(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Atomically creates a task-backed promise idempotently from a signed request.
@@ -68,12 +91,33 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification, capability gating, or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn create_task(
         &self,
-        _req: SignedRequest<CreateTaskRequest>,
+        req: SignedRequest<CreateTaskRequest>,
     ) -> Result<CreateOutcome, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        if self.config.require_registered_action {
+            req.verify(self.verifier.as_ref())?;
+            let now_ms = self.now_ms()?;
+            let has_worker = {
+                let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+                Self::prune_expired_locked(&mut workers, now_ms);
+                workers.values().any(|reg| {
+                    reg.capabilities.iter().any(|(action, version)| {
+                        action == &req.payload.action_name && version == &req.payload.version
+                    })
+                })
+            };
+            if !has_worker {
+                return Err(PromiseServerError::UnregisteredAction {
+                    action_name: req.payload.action_name,
+                    version: req.payload.version,
+                });
+            }
+        }
+        self.store
+            .create_task(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Reads one promise by deterministic [`PromiseId`].
@@ -81,9 +125,11 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when storage fails.
-    #[allow(clippy::unused_async)]
-    pub async fn get_by_id(&self, _id: PromiseId) -> Result<Option<Promise>, PromiseServerError> {
-        todo!("Story 7 Step 2")
+    pub async fn get_by_id(&self, id: PromiseId) -> Result<Option<Promise>, PromiseServerError> {
+        self.store
+            .get_by_id(id)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Reads one promise by `unique_name`.
@@ -91,12 +137,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn get_by_name(
         &self,
-        _unique_name: &str,
+        unique_name: &str,
     ) -> Result<Option<Promise>, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .get_by_name(unique_name)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Claims a `Pending` or `Unlocked` task exclusively for the signed worker.
@@ -104,12 +152,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn lock_task(
         &self,
-        _req: SignedRequest<LockTaskRequest>,
+        req: SignedRequest<LockTaskRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .lock_task(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Renews the active lease of a locked task for the owning worker.
@@ -117,12 +167,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn renew_lease(
         &self,
-        _req: SignedRequest<RenewLeaseRequest>,
+        req: SignedRequest<RenewLeaseRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .renew_lease(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Voluntarily releases the active lock held by the owning worker.
@@ -130,12 +182,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn release_lock(
         &self,
-        _req: SignedRequest<ReleaseLockRequest>,
+        req: SignedRequest<ReleaseLockRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .release_lock(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Runs server-clock lease expiry for one promise identifier.
@@ -143,9 +197,11 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when storage fails.
-    #[allow(clippy::unused_async)]
-    pub async fn expire_lease(&self, _id: PromiseId) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+    pub async fn expire_lease(&self, id: PromiseId) -> Result<Promise, PromiseServerError> {
+        self.store
+            .expire_lease(id)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Settles a taskless promise into `Resolved` or `RejectedFailed`.
@@ -153,12 +209,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn settle_promise(
         &self,
-        _req: SignedRequest<SettlePromiseRequest>,
+        req: SignedRequest<SettlePromiseRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .settle_promise(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Atomically settles a locked task and its linked promise.
@@ -166,12 +224,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn settle_task(
         &self,
-        _req: SignedRequest<SettleTaskRequest>,
+        req: SignedRequest<SettleTaskRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .settle_task(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Cancels a promise and cascades to pending descendants.
@@ -179,12 +239,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn cancel(
         &self,
-        _req: SignedRequest<CancelPromiseRequest>,
+        req: SignedRequest<CancelPromiseRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .cancel(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Runs server-clock deadline expiry for one promise identifier.
@@ -192,9 +254,11 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when storage fails.
-    #[allow(clippy::unused_async)]
-    pub async fn expire_deadline(&self, _id: PromiseId) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+    pub async fn expire_deadline(&self, id: PromiseId) -> Result<Promise, PromiseServerError> {
+        self.store
+            .expire_deadline(id)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Updates or clears the attached document on a pending promise.
@@ -202,12 +266,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn update_document(
         &self,
-        _req: SignedRequest<UpdateDocumentRequest>,
+        req: SignedRequest<UpdateDocumentRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .update_document(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Lists append-only audit events matching `query` in strict ascending `seq` order.
@@ -215,12 +281,14 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn list_audit_events(
         &self,
-        _query: AuditEventQuery,
+        query: AuditEventQuery,
     ) -> Result<AuditEventPage, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        self.store
+            .list_audit_events(query)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Registers a signed worker and its `(action_name, version)` capabilities with a TTL lease.
@@ -228,24 +296,64 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when verification or capacity checks fail.
-    #[allow(clippy::unused_async)]
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn register_worker(
         &self,
-        _req: SignedRequest<RegisterWorkerPayload>,
+        req: SignedRequest<RegisterWorkerPayload>,
     ) -> Result<WorkerRegistration, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        req.verify(self.verifier.as_ref())?;
+        if req.payload.worker_id.trim().is_empty() {
+            return Err(PromiseServerError::InvalidRequest(String::from(
+                "worker_id must not be empty",
+            )));
+        }
+        if req.payload.capabilities.len() > self.config.max_capabilities_per_worker {
+            return Err(PromiseServerError::WorkerLimitExceeded);
+        }
+        let requested_ttl = req
+            .payload
+            .ttl_ms
+            .unwrap_or(self.config.worker_capability_ttl_ms);
+        if requested_ttl == 0 {
+            return Err(PromiseServerError::InvalidRequest(String::from(
+                "worker registration ttl_ms must be greater than zero",
+            )));
+        }
+        let effective_ttl = requested_ttl.min(self.config.worker_capability_ttl_ms);
+        let now_ms = self.now_ms()?;
+        let registration = WorkerRegistration {
+            worker_id: req.payload.worker_id,
+            actor_public_key: req.actor,
+            capabilities: req.payload.capabilities,
+            registered_at_ms: now_ms,
+            expires_at_ms: now_ms.saturating_add(effective_ttl),
+        };
+        let key = (
+            registration.worker_id.clone(),
+            registration.actor_public_key.as_bytes().to_vec(),
+        );
+        let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+        Self::prune_expired_locked(&mut workers, now_ms);
+        if !workers.contains_key(&key) && workers.len() >= self.config.max_workers {
+            return Err(PromiseServerError::WorkerLimitExceeded);
+        }
+        workers.insert(key, registration.clone());
+        Ok(registration)
     }
 
     /// Lists active non-expired worker registrations.
     ///
     /// # Errors
     ///
-    /// Returns [`PromiseServerError`] when the registry lock fails.
-    #[allow(clippy::unused_async)]
+    /// Returns [`PromiseServerError`] when the clock context is unavailable.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn list_worker_capabilities(
         &self,
     ) -> Result<Vec<WorkerRegistration>, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        let now_ms = self.now_ms()?;
+        let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+        Self::prune_expired_locked(&mut workers, now_ms);
+        Ok(workers.values().cloned().collect())
     }
 
     /// Returns one claimable pending or unlocked task matching one of `capabilities`.
@@ -253,12 +361,18 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when storage fails.
-    #[allow(clippy::unused_async)]
     pub async fn poll_pending_task(
         &self,
-        _capabilities: &[(String, String)],
+        capabilities: &[(String, String)],
     ) -> Result<Option<Promise>, PromiseServerError> {
-        todo!("Story 7 Step 2")
+        if let Ok(now_ms) = self.now_ms() {
+            let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+            Self::prune_expired_locked(&mut workers, now_ms);
+        }
+        self.store
+            .poll_pending_task(capabilities)
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     /// Waits for `id` to reach a terminal state and returns the settled [`Promise`].
@@ -266,8 +380,10 @@ impl<S: PromiseStore> PromiseServer<S> {
     /// # Errors
     ///
     /// Returns [`PromiseServerError`] when storage fails.
-    #[allow(clippy::unused_async)]
-    pub async fn watch_promise(&self, _id: PromiseId) -> Result<Promise, PromiseServerError> {
-        todo!("Story 7 Step 2")
+    pub async fn watch_promise(&self, id: PromiseId) -> Result<Promise, PromiseServerError> {
+        self.store
+            .wait_settled(id)
+            .await
+            .map_err(PromiseServerError::from)
     }
 }

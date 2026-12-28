@@ -1,22 +1,1513 @@
 //! Wire conversion helpers between `foundation_core` domain types and generated Protobuf types.
 
-use crate::core::config::PromiseServerError;
+use crate::core::config::{PromiseServerError, RegisterWorkerPayload, WorkerRegistration};
 use crate::proto::v1;
-use foundation_connectrpc::ConnectError;
+use buffa::{EnumValue, Message, MessageField};
+use foundation_compact::crypto::{ActorPublicKey, RequestSignature};
+use foundation_compact::uuid::UuidV8;
+use foundation_connectrpc::{Code, ConnectError, ErrorDetail};
+use foundation_core::durable::promises::shared::{
+    AuditEventPage, AuditEventQuery, AuditEventType, CancelPromiseRequest, CreateOutcome,
+    CreatePromiseRequest, CreateTaskRequest, DocumentMetadata, LockTaskRequest, Promise,
+    PromiseAuditEvent, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
+    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
+};
+use std::collections::BTreeMap;
+use std::hash::BuildHasher;
+use std::str::FromStr;
+
+/// Fully qualified Protobuf `Any` type URL for [`v1::PromiseErrorDetail`].
+pub const PROMISE_ERROR_DETAIL_TYPE_URL: &str =
+    "type.googleapis.com/ewe.promise.v1.PromiseErrorDetail";
+
+const PROMISE_ERROR_DETAIL_TYPE_NAME: &str = "ewe.promise.v1.PromiseErrorDetail";
+
+// ── Identifier helpers ──────────────────────────────────────────────────────
+
+/// Parses a [`PromiseId`] from its canonical UUID string.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `raw` is not a valid `UUIDv8`.
+pub fn parse_promise_id(raw: &str) -> Result<PromiseId, PromiseServerError> {
+    UuidV8::from_str(raw)
+        .map(PromiseId::from_uuid)
+        .map_err(|err| PromiseServerError::InvalidRequest(format!("invalid promise_id: {err}")))
+}
+
+fn parse_task_id(raw: &str) -> Result<TaskId, PromiseServerError> {
+    UuidV8::from_str(raw)
+        .map(TaskId::from_uuid)
+        .map_err(|err| PromiseServerError::InvalidRequest(format!("invalid task_id: {err}")))
+}
+
+fn parse_uuid_v8(raw: &str, field: &str) -> Result<UuidV8, PromiseServerError> {
+    UuidV8::from_str(raw)
+        .map_err(|err| PromiseServerError::InvalidRequest(format!("invalid {field}: {err}")))
+}
+
+fn decode_hash32(bytes: &[u8], field: &str) -> Result<[u8; 32], PromiseServerError> {
+    bytes.try_into().map_err(|_| {
+        PromiseServerError::InvalidRequest(format!(
+            "expected 32 bytes for {field}, got {}",
+            bytes.len()
+        ))
+    })
+}
+
+fn btree_to_hash<S: BuildHasher + Default>(
+    map: &BTreeMap<String, String>,
+) -> std::collections::HashMap<String, String, S> {
+    map.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+}
+
+fn hash_to_btree<S: BuildHasher>(
+    map: std::collections::HashMap<String, String, S>,
+) -> BTreeMap<String, String> {
+    map.into_iter().collect()
+}
+
+// ── Enum conversions ────────────────────────────────────────────────────────
+
+/// Converts a domain [`PromiseStatus`] to its wire enum value.
+#[must_use]
+pub fn encode_promise_status(status: PromiseStatus) -> EnumValue<v1::PromiseStatus> {
+    EnumValue::from(match status {
+        PromiseStatus::Pending => v1::PromiseStatus::Pending,
+        PromiseStatus::Resolved => v1::PromiseStatus::Resolved,
+        PromiseStatus::RejectedFailed => v1::PromiseStatus::RejectedFailed,
+        PromiseStatus::RejectedTimeout => v1::PromiseStatus::RejectedTimeout,
+        PromiseStatus::RejectedCancelled => v1::PromiseStatus::RejectedCancelled,
+    })
+}
+
+/// Converts a wire [`v1::PromiseStatus`] to a domain [`PromiseStatus`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the status is unspecified or unknown.
+pub fn decode_promise_status(
+    value: EnumValue<v1::PromiseStatus>,
+) -> Result<PromiseStatus, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::PromiseStatus::Pending) => Ok(PromiseStatus::Pending),
+        Some(v1::PromiseStatus::Resolved) => Ok(PromiseStatus::Resolved),
+        Some(v1::PromiseStatus::RejectedFailed) => Ok(PromiseStatus::RejectedFailed),
+        Some(v1::PromiseStatus::RejectedTimeout) => Ok(PromiseStatus::RejectedTimeout),
+        Some(v1::PromiseStatus::RejectedCancelled) => Ok(PromiseStatus::RejectedCancelled),
+        Some(v1::PromiseStatus::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown promise status"),
+        )),
+    }
+}
+
+/// Converts a domain [`TaskStatus`] to its wire enum value.
+#[must_use]
+pub fn encode_task_status(status: TaskStatus) -> EnumValue<v1::TaskStatus> {
+    EnumValue::from(match status {
+        TaskStatus::Pending => v1::TaskStatus::Pending,
+        TaskStatus::Locked => v1::TaskStatus::Locked,
+        TaskStatus::Unlocked => v1::TaskStatus::Unlocked,
+        TaskStatus::Blocked => v1::TaskStatus::Blocked,
+        TaskStatus::Fulfilled => v1::TaskStatus::Fulfilled,
+        TaskStatus::Failed => v1::TaskStatus::Failed,
+        TaskStatus::Expired => v1::TaskStatus::Expired,
+        TaskStatus::Cancelled => v1::TaskStatus::Cancelled,
+    })
+}
+
+/// Converts a wire [`v1::TaskStatus`] to a domain [`TaskStatus`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the status is unspecified or unknown.
+pub fn decode_task_status(
+    value: EnumValue<v1::TaskStatus>,
+) -> Result<TaskStatus, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::TaskStatus::Pending) => Ok(TaskStatus::Pending),
+        Some(v1::TaskStatus::Locked) => Ok(TaskStatus::Locked),
+        Some(v1::TaskStatus::Unlocked) => Ok(TaskStatus::Unlocked),
+        Some(v1::TaskStatus::Blocked) => Ok(TaskStatus::Blocked),
+        Some(v1::TaskStatus::Fulfilled) => Ok(TaskStatus::Fulfilled),
+        Some(v1::TaskStatus::Failed) => Ok(TaskStatus::Failed),
+        Some(v1::TaskStatus::Expired) => Ok(TaskStatus::Expired),
+        Some(v1::TaskStatus::Cancelled) => Ok(TaskStatus::Cancelled),
+        Some(v1::TaskStatus::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown task status"),
+        )),
+    }
+}
+
+/// Converts a domain [`AuditEventType`] to its wire enum value.
+#[must_use]
+pub fn encode_audit_event_type(event_type: AuditEventType) -> EnumValue<v1::AuditEventType> {
+    EnumValue::from(match event_type {
+        AuditEventType::Created => v1::AuditEventType::Created,
+        AuditEventType::Locked => v1::AuditEventType::Locked,
+        AuditEventType::Heartbeated => v1::AuditEventType::Heartbeated,
+        AuditEventType::Unlocked => v1::AuditEventType::Unlocked,
+        AuditEventType::LeaseExpired => v1::AuditEventType::LeaseExpired,
+        AuditEventType::DocumentUpdated => v1::AuditEventType::DocumentUpdated,
+        AuditEventType::DeadlineExpanded => v1::AuditEventType::DeadlineExpanded,
+        AuditEventType::Settled => v1::AuditEventType::Settled,
+        AuditEventType::Cancelled => v1::AuditEventType::Cancelled,
+        AuditEventType::Expired => v1::AuditEventType::Expired,
+    })
+}
+
+/// Converts a wire [`v1::AuditEventType`] to a domain [`AuditEventType`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the event type is unspecified or unknown.
+pub fn decode_audit_event_type(
+    value: EnumValue<v1::AuditEventType>,
+) -> Result<AuditEventType, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::AuditEventType::Created) => Ok(AuditEventType::Created),
+        Some(v1::AuditEventType::Locked) => Ok(AuditEventType::Locked),
+        Some(v1::AuditEventType::Heartbeated) => Ok(AuditEventType::Heartbeated),
+        Some(v1::AuditEventType::Unlocked) => Ok(AuditEventType::Unlocked),
+        Some(v1::AuditEventType::LeaseExpired) => Ok(AuditEventType::LeaseExpired),
+        Some(v1::AuditEventType::DocumentUpdated) => Ok(AuditEventType::DocumentUpdated),
+        Some(v1::AuditEventType::DeadlineExpanded) => Ok(AuditEventType::DeadlineExpanded),
+        Some(v1::AuditEventType::Settled) => Ok(AuditEventType::Settled),
+        Some(v1::AuditEventType::Cancelled) => Ok(AuditEventType::Cancelled),
+        Some(v1::AuditEventType::Expired) => Ok(AuditEventType::Expired),
+        Some(v1::AuditEventType::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown audit event type"),
+        )),
+    }
+}
+
+// ── Payload and document conversions ────────────────────────────────────────
+
+/// Encodes a domain [`PromisePayload`] into a wire [`v1::PromisePayload`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if JSON serialization fails.
+pub fn encode_payload(payload: &PromisePayload) -> Result<v1::PromisePayload, PromiseServerError> {
+    let kind = match payload {
+        PromisePayload::Json { value, metadata } => {
+            let raw_json = serde_json::to_string(value).map_err(|err| {
+                PromiseServerError::InvalidRequest(format!("json payload encode failed: {err}"))
+            })?;
+            v1::promise_payload::Kind::from(v1::JsonPayload {
+                raw_json,
+                metadata: btree_to_hash(metadata),
+                ..Default::default()
+            })
+        }
+        PromisePayload::Text {
+            value,
+            content_type,
+            metadata,
+        } => v1::promise_payload::Kind::from(v1::TextPayload {
+            value: value.clone(),
+            content_type: content_type.clone(),
+            metadata: btree_to_hash(metadata),
+            ..Default::default()
+        }),
+        PromisePayload::Binary {
+            data,
+            content_type,
+            metadata,
+        } => v1::promise_payload::Kind::from(v1::BinaryPayload {
+            data: data.clone(),
+            content_type: content_type.clone(),
+            metadata: btree_to_hash(metadata),
+            ..Default::default()
+        }),
+        PromisePayload::Protobuf {
+            schema,
+            data,
+            metadata,
+        } => v1::promise_payload::Kind::from(v1::ProtobufPayload {
+            schema: schema.clone(),
+            data: data.clone(),
+            metadata: btree_to_hash(metadata),
+            ..Default::default()
+        }),
+        PromisePayload::Flatbuffers {
+            schema,
+            data,
+            metadata,
+        } => v1::promise_payload::Kind::from(v1::FlatbuffersPayload {
+            schema: schema.clone(),
+            data: data.clone(),
+            metadata: btree_to_hash(metadata),
+            ..Default::default()
+        }),
+        PromisePayload::Arrow {
+            schema,
+            data,
+            metadata,
+        } => v1::promise_payload::Kind::from(v1::ArrowPayload {
+            schema: schema.clone(),
+            data: data.clone(),
+            metadata: btree_to_hash(metadata),
+            ..Default::default()
+        }),
+    };
+    Ok(v1::PromisePayload {
+        kind: Some(kind),
+        ..Default::default()
+    })
+}
+
+/// Decodes a wire [`v1::PromisePayload`] into a domain [`PromisePayload`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the payload kind is missing or invalid JSON.
+pub fn decode_payload(wire: v1::PromisePayload) -> Result<PromisePayload, PromiseServerError> {
+    match wire.kind {
+        Some(v1::promise_payload::Kind::Json(inner)) => {
+            let value = serde_json::from_str(&inner.raw_json).map_err(|err| {
+                PromiseServerError::InvalidRequest(format!("json payload decode failed: {err}"))
+            })?;
+            Ok(PromisePayload::Json {
+                value,
+                metadata: hash_to_btree(inner.metadata),
+            })
+        }
+        Some(v1::promise_payload::Kind::Text(inner)) => Ok(PromisePayload::Text {
+            value: inner.value,
+            content_type: inner.content_type,
+            metadata: hash_to_btree(inner.metadata),
+        }),
+        Some(v1::promise_payload::Kind::Binary(inner)) => Ok(PromisePayload::Binary {
+            data: inner.data,
+            content_type: inner.content_type,
+            metadata: hash_to_btree(inner.metadata),
+        }),
+        Some(v1::promise_payload::Kind::Protobuf(inner)) => Ok(PromisePayload::Protobuf {
+            schema: inner.schema,
+            data: inner.data,
+            metadata: hash_to_btree(inner.metadata),
+        }),
+        Some(v1::promise_payload::Kind::Flatbuffers(inner)) => Ok(PromisePayload::Flatbuffers {
+            schema: inner.schema,
+            data: inner.data,
+            metadata: hash_to_btree(inner.metadata),
+        }),
+        Some(v1::promise_payload::Kind::Arrow(inner)) => Ok(PromisePayload::Arrow {
+            schema: inner.schema,
+            data: inner.data,
+            metadata: hash_to_btree(inner.metadata),
+        }),
+        None => Err(PromiseServerError::InvalidRequest(String::from(
+            "missing promise payload kind",
+        ))),
+    }
+}
+
+/// Encodes [`DocumentMetadata`] into [`v1::DocumentMetadata`].
+#[must_use]
+pub fn encode_document_metadata(meta: &DocumentMetadata) -> v1::DocumentMetadata {
+    v1::DocumentMetadata {
+        content_type: meta.content_type.clone(),
+        byte_length: meta.byte_length,
+        content_hash: meta.content_hash.map(|h| h.to_vec()),
+        storage_uri: meta.storage_uri.clone(),
+        attributes: btree_to_hash(&meta.attributes),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::DocumentMetadata`] into [`DocumentMetadata`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `content_hash` is not 32 bytes.
+pub fn decode_document_metadata(
+    wire: v1::DocumentMetadata,
+) -> Result<DocumentMetadata, PromiseServerError> {
+    let content_hash = wire
+        .content_hash
+        .as_deref()
+        .map(|bytes| decode_hash32(bytes, "content_hash"))
+        .transpose()?;
+    Ok(DocumentMetadata {
+        content_type: wire.content_type,
+        byte_length: wire.byte_length,
+        content_hash,
+        storage_uri: wire.storage_uri,
+        attributes: hash_to_btree(wire.attributes),
+    })
+}
+
+/// Encodes [`PromiseDocument`] into [`v1::PromiseDocument`].
+#[must_use]
+pub fn encode_document(doc: &PromiseDocument) -> v1::PromiseDocument {
+    let kind = match doc {
+        PromiseDocument::None => v1::promise_document::Kind::from(v1::EmptyDocument::default()),
+        PromiseDocument::External(meta) => {
+            v1::promise_document::Kind::from(encode_document_metadata(meta))
+        }
+        PromiseDocument::Inline { blob, metadata } => {
+            v1::promise_document::Kind::from(v1::InlineDocument {
+                blob: blob.clone(),
+                metadata: MessageField::some(encode_document_metadata(metadata)),
+                ..Default::default()
+            })
+        }
+    };
+    v1::PromiseDocument {
+        kind: Some(kind),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::PromiseDocument`] into [`PromiseDocument`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when inline metadata is missing or invalid.
+pub fn decode_document(wire: v1::PromiseDocument) -> Result<PromiseDocument, PromiseServerError> {
+    match wire.kind {
+        None | Some(v1::promise_document::Kind::None(_)) => Ok(PromiseDocument::None),
+        Some(v1::promise_document::Kind::External(meta)) => {
+            Ok(PromiseDocument::External(decode_document_metadata(*meta)?))
+        }
+        Some(v1::promise_document::Kind::Inline(inline)) => {
+            let meta_wire = inline.metadata.into_option().ok_or_else(|| {
+                PromiseServerError::InvalidRequest(String::from("inline document missing metadata"))
+            })?;
+            Ok(PromiseDocument::Inline {
+                blob: inline.blob,
+                metadata: decode_document_metadata(meta_wire)?,
+            })
+        }
+    }
+}
+
+// ── Task, Promise, Audit, Worker conversions ────────────────────────────────
+
+/// Encodes [`Task`] into [`v1::Task`].
+#[must_use]
+pub fn encode_task(task: &Task) -> v1::Task {
+    v1::Task {
+        id: task.id.to_string(),
+        task_name: task.task_name.clone(),
+        status: encode_task_status(task.status),
+        fence: task.fence,
+        locked_by: task.locked_by.as_ref().map(|k| k.as_bytes().to_vec()),
+        lock_expires_at: task.lock_expires_at,
+        settled_by: task.settled_by.as_ref().map(|k| k.as_bytes().to_vec()),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::Task`] into [`Task`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `id` or `status` is invalid.
+pub fn decode_task(wire: v1::Task) -> Result<Task, PromiseServerError> {
+    Ok(Task {
+        id: parse_task_id(&wire.id)?,
+        task_name: wire.task_name,
+        status: decode_task_status(wire.status)?,
+        fence: wire.fence,
+        locked_by: wire.locked_by.map(ActorPublicKey::new),
+        lock_expires_at: wire.lock_expires_at,
+        settled_by: wire.settled_by.map(ActorPublicKey::new),
+    })
+}
+
+/// Encodes [`Promise`] into [`v1::Promise`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if payload encoding fails.
+pub fn encode_promise(promise: &Promise) -> Result<v1::Promise, PromiseServerError> {
+    let data = encode_payload(&promise.data)?;
+    let result = promise
+        .result
+        .as_ref()
+        .map(encode_payload)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    let task = promise
+        .task
+        .as_ref()
+        .map(encode_task)
+        .map_or_else(MessageField::none, MessageField::some);
+    Ok(v1::Promise {
+        id: promise.id.to_string(),
+        unique_name: promise.unique_name.clone(),
+        root_scope: promise.root_scope.clone(),
+        root: promise.root.map(|id| id.to_string()),
+        parent: promise.parent.map(|id| id.to_string()),
+        detached: promise.detached,
+        action_name: promise.action_name.clone(),
+        version: promise.version.clone(),
+        data: MessageField::some(data),
+        data_hash: promise.data_hash.to_vec(),
+        metadata: btree_to_hash(&promise.metadata),
+        requester_identity: promise.requester_identity.as_bytes().to_vec(),
+        settled_by: promise.settled_by.as_ref().map(|k| k.as_bytes().to_vec()),
+        result,
+        deadline: promise.deadline,
+        status: encode_promise_status(promise.status),
+        task,
+        document: MessageField::some(encode_document(&promise.document)),
+        document_version: promise.document_version,
+        ..Default::default()
+    })
+}
+
+/// Decodes [`v1::Promise`] into [`Promise`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when required fields are missing or malformed.
+pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> {
+    let data_wire = wire.data.into_option().ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("promise missing data payload"))
+    })?;
+    let document = wire
+        .document
+        .into_option()
+        .map(decode_document)
+        .transpose()?
+        .unwrap_or(PromiseDocument::None);
+    Ok(Promise {
+        id: parse_promise_id(&wire.id)?,
+        unique_name: wire.unique_name,
+        root_scope: wire.root_scope,
+        root: wire.root.as_deref().map(parse_promise_id).transpose()?,
+        parent: wire.parent.as_deref().map(parse_promise_id).transpose()?,
+        detached: wire.detached,
+        action_name: wire.action_name,
+        version: wire.version,
+        data: decode_payload(data_wire)?,
+        data_hash: decode_hash32(&wire.data_hash, "data_hash")?,
+        metadata: hash_to_btree(wire.metadata),
+        requester_identity: ActorPublicKey::new(wire.requester_identity),
+        settled_by: wire.settled_by.map(ActorPublicKey::new),
+        result: wire.result.into_option().map(decode_payload).transpose()?,
+        deadline: wire.deadline,
+        status: decode_promise_status(wire.status)?,
+        task: wire.task.into_option().map(decode_task).transpose()?,
+        document,
+        document_version: wire.document_version,
+    })
+}
+
+/// Encodes [`CreateOutcome`] into `(created, v1::Promise)`.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if promise encoding fails.
+pub fn encode_create_outcome(
+    outcome: &CreateOutcome,
+) -> Result<(bool, v1::Promise), PromiseServerError> {
+    Ok((outcome.is_created(), encode_promise(outcome.promise())?))
+}
+
+/// Decodes `(created, Option<v1::Promise>)` into [`CreateOutcome`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the promise is missing or malformed.
+pub fn decode_create_outcome(
+    created: bool,
+    promise: Option<v1::Promise>,
+) -> Result<CreateOutcome, PromiseServerError> {
+    let wire = promise.ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("create response missing promise"))
+    })?;
+    let domain = decode_promise(wire)?;
+    Ok(if created {
+        CreateOutcome::Created(domain)
+    } else {
+        CreateOutcome::Existing(domain)
+    })
+}
+
+/// Encodes [`PromiseAuditEvent`] into [`v1::AuditEvent`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if `details` serialization fails.
+pub fn encode_audit_event(event: &PromiseAuditEvent) -> Result<v1::AuditEvent, PromiseServerError> {
+    let details_json = serde_json::to_string(&event.details).map_err(|err| {
+        PromiseServerError::InvalidRequest(format!("audit details encode failed: {err}"))
+    })?;
+    Ok(v1::AuditEvent {
+        seq: event.seq,
+        event_id: event.event_id.to_string(),
+        promise_id: event.promise_id.to_string(),
+        root_scope: event.root_scope.clone(),
+        task_id: event.task_id.map(|id| id.to_string()),
+        event_type: encode_audit_event_type(event.event_type),
+        actor_identity: event.actor_identity.as_ref().map(|k| k.as_bytes().to_vec()),
+        fence: event.fence,
+        from_status: event.from_status.clone(),
+        to_status: event.to_status.clone(),
+        occurred_at: event.occurred_at,
+        details_json,
+        ..Default::default()
+    })
+}
+
+/// Decodes [`v1::AuditEvent`] into [`PromiseAuditEvent`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when identifiers or JSON are invalid.
+pub fn decode_audit_event(wire: v1::AuditEvent) -> Result<PromiseAuditEvent, PromiseServerError> {
+    let details = serde_json::from_str(&wire.details_json).map_err(|err| {
+        PromiseServerError::InvalidRequest(format!("audit details decode failed: {err}"))
+    })?;
+    Ok(PromiseAuditEvent {
+        seq: wire.seq,
+        event_id: parse_uuid_v8(&wire.event_id, "event_id")?,
+        promise_id: parse_promise_id(&wire.promise_id)?,
+        root_scope: wire.root_scope,
+        task_id: wire.task_id.as_deref().map(parse_task_id).transpose()?,
+        event_type: decode_audit_event_type(wire.event_type)?,
+        actor_identity: wire.actor_identity.map(ActorPublicKey::new),
+        fence: wire.fence,
+        from_status: wire.from_status,
+        to_status: wire.to_status,
+        occurred_at: wire.occurred_at,
+        details,
+    })
+}
+
+/// Encodes [`AuditEventQuery`] into [`v1::ListAuditEventsRequest`].
+#[must_use]
+pub fn encode_audit_query(query: &AuditEventQuery) -> v1::ListAuditEventsRequest {
+    v1::ListAuditEventsRequest {
+        promise_id: query.promise_id.map(|id| id.to_string()),
+        root_scope: query.root_scope.clone(),
+        after_seq: query.after_seq,
+        limit: query.limit.map(|n| u64::try_from(n).unwrap_or(u64::MAX)),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::ListAuditEventsRequest`] into [`AuditEventQuery`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `promise_id` or `limit` is invalid.
+pub fn decode_audit_query(
+    wire: v1::ListAuditEventsRequest,
+) -> Result<AuditEventQuery, PromiseServerError> {
+    let promise_id = wire
+        .promise_id
+        .as_deref()
+        .map(parse_promise_id)
+        .transpose()?;
+    let limit = wire
+        .limit
+        .map(|n| {
+            usize::try_from(n)
+                .map_err(|_| PromiseServerError::InvalidRequest(String::from("limit out of range")))
+        })
+        .transpose()?;
+    Ok(AuditEventQuery {
+        promise_id,
+        root_scope: wire.root_scope,
+        after_seq: wire.after_seq,
+        limit,
+    })
+}
+
+/// Encodes [`AuditEventPage`] into [`v1::ListAuditEventsResponse`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if any event fails to encode.
+pub fn encode_audit_page(
+    page: &AuditEventPage,
+) -> Result<v1::ListAuditEventsResponse, PromiseServerError> {
+    let events = page
+        .events
+        .iter()
+        .map(encode_audit_event)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(v1::ListAuditEventsResponse {
+        events,
+        next_after_seq: page.next_after_seq,
+        ..Default::default()
+    })
+}
+
+/// Decodes [`v1::ListAuditEventsResponse`] into [`AuditEventPage`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if any event fails to decode.
+pub fn decode_audit_page(
+    wire: v1::ListAuditEventsResponse,
+) -> Result<AuditEventPage, PromiseServerError> {
+    let events = wire
+        .events
+        .into_iter()
+        .map(decode_audit_event)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(AuditEventPage {
+        events,
+        next_after_seq: wire.next_after_seq,
+    })
+}
+
+/// Encodes [`WorkerRegistration`] into [`v1::WorkerRegistration`].
+#[must_use]
+pub fn encode_worker_registration(reg: &WorkerRegistration) -> v1::WorkerRegistration {
+    v1::WorkerRegistration {
+        worker_id: reg.worker_id.clone(),
+        actor_public_key: reg.actor_public_key.as_bytes().to_vec(),
+        capabilities: reg
+            .capabilities
+            .iter()
+            .map(|(action_name, version)| v1::WorkerCapability {
+                action_name: action_name.clone(),
+                version: version.clone(),
+                ..Default::default()
+            })
+            .collect(),
+        registered_at_ms: reg.registered_at_ms,
+        expires_at_ms: reg.expires_at_ms,
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::WorkerRegistration`] into [`WorkerRegistration`].
+#[must_use]
+pub fn decode_worker_registration(wire: v1::WorkerRegistration) -> WorkerRegistration {
+    WorkerRegistration {
+        worker_id: wire.worker_id,
+        actor_public_key: ActorPublicKey::new(wire.actor_public_key),
+        capabilities: wire
+            .capabilities
+            .into_iter()
+            .map(|cap| (cap.action_name, cap.version))
+            .collect(),
+        registered_at_ms: wire.registered_at_ms,
+        expires_at_ms: wire.expires_at_ms,
+    }
+}
+
+// ── Signed envelope and request conversions ─────────────────────────────────
+
+fn encode_envelope<T>(
+    req: &SignedRequest<T>,
+) -> MessageField<v1::SignedEnvelope, buffa::Inline<v1::SignedEnvelope>> {
+    MessageField::some(v1::SignedEnvelope {
+        actor_public_key: req.actor.as_bytes().to_vec(),
+        signature: req.signature.as_bytes().to_vec(),
+        ..Default::default()
+    })
+}
+
+fn decode_envelope(
+    envelope: MessageField<v1::SignedEnvelope, buffa::Inline<v1::SignedEnvelope>>,
+) -> Result<(ActorPublicKey, RequestSignature), PromiseServerError> {
+    let env = envelope.into_option().ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("missing signed envelope"))
+    })?;
+    Ok((
+        ActorPublicKey::new(env.actor_public_key),
+        RequestSignature::new(env.signature),
+    ))
+}
+
+/// Encodes a signed [`CreatePromiseRequest`] into [`v1::CreatePromiseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if payload encoding fails.
+pub fn encode_create_promise_req(
+    req: &SignedRequest<CreatePromiseRequest>,
+) -> Result<v1::CreatePromiseRequest, PromiseServerError> {
+    Ok(v1::CreatePromiseRequest {
+        envelope: encode_envelope(req),
+        unique_name: req.payload.unique_name.clone(),
+        root_scope: req.payload.root_scope.clone(),
+        parent: req.payload.parent.map(|id| id.to_string()),
+        parent_fence: req.payload.parent_fence,
+        detached: req.payload.detached,
+        action_name: req.payload.action_name.clone(),
+        version: req.payload.version.clone(),
+        data: MessageField::some(encode_payload(&req.payload.data)?),
+        metadata: btree_to_hash(&req.payload.metadata),
+        deadline: req.payload.deadline,
+        document: MessageField::some(encode_document(&req.payload.document)),
+        ..Default::default()
+    })
+}
+
+/// Decodes a [`v1::CreatePromiseRequest`] into a signed [`CreatePromiseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when required fields are missing or malformed.
+pub fn decode_create_promise_req(
+    wire: v1::CreatePromiseRequest,
+) -> Result<SignedRequest<CreatePromiseRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    let data = wire
+        .data
+        .into_option()
+        .map(decode_payload)
+        .transpose()?
+        .unwrap_or_else(PromisePayload::empty);
+    let document = wire
+        .document
+        .into_option()
+        .map(decode_document)
+        .transpose()?
+        .unwrap_or(PromiseDocument::None);
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: CreatePromiseRequest {
+            unique_name: wire.unique_name,
+            root_scope: wire.root_scope,
+            parent: wire.parent.as_deref().map(parse_promise_id).transpose()?,
+            parent_fence: wire.parent_fence,
+            detached: wire.detached,
+            action_name: wire.action_name,
+            version: wire.version,
+            data,
+            metadata: hash_to_btree(wire.metadata),
+            deadline: wire.deadline,
+            document,
+        },
+    })
+}
+
+/// Encodes a signed [`CreateTaskRequest`] into [`v1::CreateTaskRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if payload encoding fails.
+pub fn encode_create_task_req(
+    req: &SignedRequest<CreateTaskRequest>,
+) -> Result<v1::CreateTaskRequest, PromiseServerError> {
+    Ok(v1::CreateTaskRequest {
+        envelope: encode_envelope(req),
+        unique_name: req.payload.unique_name.clone(),
+        root_scope: req.payload.root_scope.clone(),
+        parent: req.payload.parent.map(|id| id.to_string()),
+        parent_fence: req.payload.parent_fence,
+        detached: req.payload.detached,
+        action_name: req.payload.action_name.clone(),
+        version: req.payload.version.clone(),
+        data: MessageField::some(encode_payload(&req.payload.data)?),
+        metadata: btree_to_hash(&req.payload.metadata),
+        deadline: req.payload.deadline,
+        document: MessageField::some(encode_document(&req.payload.document)),
+        ..Default::default()
+    })
+}
+
+/// Decodes a [`v1::CreateTaskRequest`] into a signed [`CreateTaskRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when required fields are missing or malformed.
+pub fn decode_create_task_req(
+    wire: v1::CreateTaskRequest,
+) -> Result<SignedRequest<CreateTaskRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    let data = wire
+        .data
+        .into_option()
+        .map(decode_payload)
+        .transpose()?
+        .unwrap_or_else(PromisePayload::empty);
+    let document = wire
+        .document
+        .into_option()
+        .map(decode_document)
+        .transpose()?
+        .unwrap_or(PromiseDocument::None);
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: CreateTaskRequest {
+            unique_name: wire.unique_name,
+            root_scope: wire.root_scope,
+            parent: wire.parent.as_deref().map(parse_promise_id).transpose()?,
+            parent_fence: wire.parent_fence,
+            detached: wire.detached,
+            action_name: wire.action_name,
+            version: wire.version,
+            data,
+            metadata: hash_to_btree(wire.metadata),
+            deadline: wire.deadline,
+            document,
+        },
+    })
+}
+
+/// Encodes a signed [`LockTaskRequest`] into [`v1::LockTaskRequest`].
+#[must_use]
+pub fn encode_lock_task_req(req: &SignedRequest<LockTaskRequest>) -> v1::LockTaskRequest {
+    v1::LockTaskRequest {
+        envelope: encode_envelope(req),
+        promise_id: req.payload.promise_id.to_string(),
+        lease_duration_ms: req.payload.lease_duration_ms,
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::LockTaskRequest`] into a signed [`LockTaskRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_lock_task_req(
+    wire: v1::LockTaskRequest,
+) -> Result<SignedRequest<LockTaskRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: LockTaskRequest {
+            promise_id: parse_promise_id(&wire.promise_id)?,
+            lease_duration_ms: wire.lease_duration_ms,
+        },
+    })
+}
+
+/// Encodes a signed [`RenewLeaseRequest`] into [`v1::HeartbeatTaskRequest`].
+#[must_use]
+pub fn encode_heartbeat_task_req(
+    req: &SignedRequest<RenewLeaseRequest>,
+) -> v1::HeartbeatTaskRequest {
+    v1::HeartbeatTaskRequest {
+        envelope: encode_envelope(req),
+        promise_id: req.payload.promise_id.to_string(),
+        fence: req.payload.fence,
+        lease_duration_ms: req.payload.lease_duration_ms,
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::HeartbeatTaskRequest`] into a signed [`RenewLeaseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_heartbeat_task_req(
+    wire: v1::HeartbeatTaskRequest,
+) -> Result<SignedRequest<RenewLeaseRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: RenewLeaseRequest {
+            promise_id: parse_promise_id(&wire.promise_id)?,
+            fence: wire.fence,
+            lease_duration_ms: wire.lease_duration_ms,
+        },
+    })
+}
+
+/// Encodes a signed [`ReleaseLockRequest`] into [`v1::UnlockTaskRequest`].
+#[must_use]
+pub fn encode_unlock_task_req(req: &SignedRequest<ReleaseLockRequest>) -> v1::UnlockTaskRequest {
+    v1::UnlockTaskRequest {
+        envelope: encode_envelope(req),
+        promise_id: req.payload.promise_id.to_string(),
+        fence: req.payload.fence,
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::UnlockTaskRequest`] into a signed [`ReleaseLockRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_unlock_task_req(
+    wire: v1::UnlockTaskRequest,
+) -> Result<SignedRequest<ReleaseLockRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: ReleaseLockRequest {
+            promise_id: parse_promise_id(&wire.promise_id)?,
+            fence: wire.fence,
+        },
+    })
+}
+
+/// Encodes a signed [`SettlePromiseRequest`] into [`v1::SettlePromiseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if payload encoding fails.
+pub fn encode_settle_promise_req(
+    req: &SignedRequest<SettlePromiseRequest>,
+) -> Result<v1::SettlePromiseRequest, PromiseServerError> {
+    let result = req
+        .payload
+        .result
+        .as_ref()
+        .map(encode_payload)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    Ok(v1::SettlePromiseRequest {
+        envelope: encode_envelope(req),
+        promise_id: req.payload.promise_id.to_string(),
+        version: req.payload.version.clone(),
+        status: encode_promise_status(req.payload.status),
+        result,
+        ..Default::default()
+    })
+}
+
+/// Decodes a [`v1::SettlePromiseRequest`] into a signed [`SettlePromiseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_settle_promise_req(
+    wire: v1::SettlePromiseRequest,
+) -> Result<SignedRequest<SettlePromiseRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: SettlePromiseRequest {
+            promise_id: parse_promise_id(&wire.promise_id)?,
+            version: wire.version,
+            status: decode_promise_status(wire.status)?,
+            result: wire.result.into_option().map(decode_payload).transpose()?,
+        },
+    })
+}
+
+/// Encodes a signed [`SettleTaskRequest`] into [`v1::SettleTaskRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if payload encoding fails.
+pub fn encode_settle_task_req(
+    req: &SignedRequest<SettleTaskRequest>,
+) -> Result<v1::SettleTaskRequest, PromiseServerError> {
+    let result = req
+        .payload
+        .result
+        .as_ref()
+        .map(encode_payload)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    Ok(v1::SettleTaskRequest {
+        envelope: encode_envelope(req),
+        promise_id: req.payload.promise_id.to_string(),
+        fence: req.payload.fence,
+        version: req.payload.version.clone(),
+        status: encode_task_status(req.payload.status),
+        result,
+        ..Default::default()
+    })
+}
+
+/// Decodes a [`v1::SettleTaskRequest`] into a signed [`SettleTaskRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_settle_task_req(
+    wire: v1::SettleTaskRequest,
+) -> Result<SignedRequest<SettleTaskRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: SettleTaskRequest {
+            promise_id: parse_promise_id(&wire.promise_id)?,
+            fence: wire.fence,
+            version: wire.version,
+            status: decode_task_status(wire.status)?,
+            result: wire.result.into_option().map(decode_payload).transpose()?,
+        },
+    })
+}
+
+/// Encodes a signed [`CancelPromiseRequest`] into [`v1::CancelPromiseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if payload encoding fails.
+pub fn encode_cancel_promise_req(
+    req: &SignedRequest<CancelPromiseRequest>,
+) -> Result<v1::CancelPromiseRequest, PromiseServerError> {
+    let result = req
+        .payload
+        .result
+        .as_ref()
+        .map(encode_payload)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    Ok(v1::CancelPromiseRequest {
+        envelope: encode_envelope(req),
+        promise_id: req.payload.promise_id.to_string(),
+        fence: req.payload.fence,
+        result,
+        ..Default::default()
+    })
+}
+
+/// Decodes a [`v1::CancelPromiseRequest`] into a signed [`CancelPromiseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_cancel_promise_req(
+    wire: v1::CancelPromiseRequest,
+) -> Result<SignedRequest<CancelPromiseRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: CancelPromiseRequest {
+            promise_id: parse_promise_id(&wire.promise_id)?,
+            fence: wire.fence,
+            result: wire.result.into_option().map(decode_payload).transpose()?,
+        },
+    })
+}
+
+/// Encodes a signed [`UpdateDocumentRequest`] into [`v1::UpdateDocumentRequest`].
+#[must_use]
+pub fn encode_update_document_req(
+    req: &SignedRequest<UpdateDocumentRequest>,
+) -> v1::UpdateDocumentRequest {
+    v1::UpdateDocumentRequest {
+        envelope: encode_envelope(req),
+        promise_id: req.payload.promise_id.to_string(),
+        expected_fence: req.payload.expected_fence,
+        expected_document_version: req.payload.expected_document_version,
+        document: MessageField::some(encode_document(&req.payload.document)),
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::UpdateDocumentRequest`] into a signed [`UpdateDocumentRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_update_document_req(
+    wire: v1::UpdateDocumentRequest,
+) -> Result<SignedRequest<UpdateDocumentRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    let document = wire
+        .document
+        .into_option()
+        .map(decode_document)
+        .transpose()?
+        .unwrap_or(PromiseDocument::None);
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: UpdateDocumentRequest {
+            promise_id: parse_promise_id(&wire.promise_id)?,
+            expected_fence: wire.expected_fence,
+            expected_document_version: wire.expected_document_version,
+            document,
+        },
+    })
+}
+
+/// Encodes a signed [`RegisterWorkerPayload`] into [`v1::RegisterWorkerRequest`].
+#[must_use]
+pub fn encode_register_worker_req(
+    req: &SignedRequest<RegisterWorkerPayload>,
+) -> v1::RegisterWorkerRequest {
+    v1::RegisterWorkerRequest {
+        envelope: encode_envelope(req),
+        worker_id: req.payload.worker_id.clone(),
+        capabilities: req
+            .payload
+            .capabilities
+            .iter()
+            .map(|(action_name, version)| v1::WorkerCapability {
+                action_name: action_name.clone(),
+                version: version.clone(),
+                ..Default::default()
+            })
+            .collect(),
+        ttl_ms: req.payload.ttl_ms,
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::RegisterWorkerRequest`] into a signed [`RegisterWorkerPayload`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the signed envelope is missing.
+pub fn decode_register_worker_req(
+    wire: v1::RegisterWorkerRequest,
+) -> Result<SignedRequest<RegisterWorkerPayload>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: RegisterWorkerPayload {
+            worker_id: wire.worker_id,
+            capabilities: wire
+                .capabilities
+                .into_iter()
+                .map(|cap| (cap.action_name, cap.version))
+                .collect(),
+            ttl_ms: wire.ttl_ms,
+        },
+    })
+}
+
+// ── Lossless error mapping ──────────────────────────────────────────────────
+
+#[allow(clippy::too_many_lines)]
+fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail) {
+    let mut detail = v1::PromiseErrorDetail {
+        message: err.to_string(),
+        ..Default::default()
+    };
+    let (code, kind) = match err {
+        PromiseServerError::Store(store_err) => match store_err {
+            PromiseStoreError::ParameterConflict => {
+                (Code::AlreadyExists, v1::PromiseErrorKind::ParameterConflict)
+            }
+            PromiseStoreError::PastDeadline => {
+                (Code::InvalidArgument, v1::PromiseErrorKind::PastDeadline)
+            }
+            PromiseStoreError::InvalidDeadline => {
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidDeadline)
+            }
+            PromiseStoreError::InvalidLeaseDuration => (
+                Code::InvalidArgument,
+                v1::PromiseErrorKind::InvalidLeaseDuration,
+            ),
+            PromiseStoreError::NotFound => (Code::NotFound, v1::PromiseErrorKind::NotFound),
+            PromiseStoreError::NotLocked => {
+                (Code::FailedPrecondition, v1::PromiseErrorKind::NotLocked)
+            }
+            PromiseStoreError::NotOwner => (Code::PermissionDenied, v1::PromiseErrorKind::NotOwner),
+            PromiseStoreError::FenceMismatch => (
+                Code::FailedPrecondition,
+                v1::PromiseErrorKind::FenceMismatch,
+            ),
+            PromiseStoreError::LeaseExpired => {
+                (Code::FailedPrecondition, v1::PromiseErrorKind::LeaseExpired)
+            }
+            PromiseStoreError::DeadlineExpired => (
+                Code::FailedPrecondition,
+                v1::PromiseErrorKind::DeadlineExpired,
+            ),
+            PromiseStoreError::BlockedByPendingChildren => (
+                Code::FailedPrecondition,
+                v1::PromiseErrorKind::BlockedByPendingChildren,
+            ),
+            PromiseStoreError::VersionMismatch => (
+                Code::FailedPrecondition,
+                v1::PromiseErrorKind::VersionMismatch,
+            ),
+            PromiseStoreError::DirectTasklessSettleForbidden => (
+                Code::FailedPrecondition,
+                v1::PromiseErrorKind::DirectTasklessSettleForbidden,
+            ),
+            PromiseStoreError::AlreadySettled(promise) => {
+                if let Ok(encoded) = encode_promise(promise) {
+                    detail.settled_promise = MessageField::some(encoded);
+                }
+                (
+                    Code::FailedPrecondition,
+                    v1::PromiseErrorKind::AlreadySettled,
+                )
+            }
+            PromiseStoreError::UnauthorizedCancel => (
+                Code::PermissionDenied,
+                v1::PromiseErrorKind::UnauthorizedCancel,
+            ),
+            PromiseStoreError::InvalidSignature => (
+                Code::Unauthenticated,
+                v1::PromiseErrorKind::InvalidSignature,
+            ),
+            PromiseStoreError::InvalidLineage => {
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidLineage)
+            }
+            PromiseStoreError::InvalidNameLimits => (
+                Code::InvalidArgument,
+                v1::PromiseErrorKind::InvalidNameLimits,
+            ),
+            PromiseStoreError::ReservedTaskPrefix => (
+                Code::InvalidArgument,
+                v1::PromiseErrorKind::ReservedTaskPrefix,
+            ),
+            PromiseStoreError::InvalidPromiseName => (
+                Code::InvalidArgument,
+                v1::PromiseErrorKind::InvalidPromiseName,
+            ),
+            PromiseStoreError::InvalidSegment => {
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidSegment)
+            }
+            PromiseStoreError::SegmentTooLong => {
+                (Code::InvalidArgument, v1::PromiseErrorKind::SegmentTooLong)
+            }
+            PromiseStoreError::NameTooLong => {
+                (Code::InvalidArgument, v1::PromiseErrorKind::NameTooLong)
+            }
+            PromiseStoreError::NestingDepthExceeded => (
+                Code::InvalidArgument,
+                v1::PromiseErrorKind::NestingDepthExceeded,
+            ),
+            PromiseStoreError::InvalidCompactIdLength => (
+                Code::InvalidArgument,
+                v1::PromiseErrorKind::InvalidCompactIdLength,
+            ),
+            PromiseStoreError::InvalidSettlementStatus => (
+                Code::InvalidArgument,
+                v1::PromiseErrorKind::InvalidSettlementStatus,
+            ),
+            PromiseStoreError::LimitExceeded => {
+                (Code::ResourceExhausted, v1::PromiseErrorKind::LimitExceeded)
+            }
+            PromiseStoreError::InvalidPayload(msg) => {
+                detail.message.clone_from(msg);
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidPayload)
+            }
+            PromiseStoreError::InvalidDocument { reason } => {
+                detail.message.clone_from(reason);
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidDocument)
+            }
+            PromiseStoreError::DocumentVersionConflict { expected, actual } => {
+                detail.expected_document_version = Some(*expected);
+                detail.actual_document_version = Some(*actual);
+                (
+                    Code::FailedPrecondition,
+                    v1::PromiseErrorKind::DocumentVersionConflict,
+                )
+            }
+            PromiseStoreError::MissingContext => {
+                (Code::Internal, v1::PromiseErrorKind::MissingContext)
+            }
+            PromiseStoreError::Storage(msg) => {
+                detail.message.clone_from(msg);
+                (Code::Internal, v1::PromiseErrorKind::Storage)
+            }
+        },
+        PromiseServerError::UnregisteredAction {
+            action_name,
+            version,
+        } => {
+            detail.message = format!("{action_name}\0{version}");
+            (
+                Code::FailedPrecondition,
+                v1::PromiseErrorKind::UnregisteredAction,
+            )
+        }
+        PromiseServerError::WorkerLimitExceeded => (
+            Code::ResourceExhausted,
+            v1::PromiseErrorKind::WorkerLimitExceeded,
+        ),
+        PromiseServerError::InvalidRequest(msg) => {
+            detail.message.clone_from(msg);
+            (Code::InvalidArgument, v1::PromiseErrorKind::Unspecified)
+        }
+    };
+    detail.kind = EnumValue::from(kind);
+    (code, detail)
+}
 
 /// Encodes a [`PromiseServerError`] into a `ConnectRPC` error with a lossless [`v1::PromiseErrorDetail`].
 #[must_use]
-pub fn server_error_to_rpc(_err: PromiseServerError) -> ConnectError {
-    todo!("Story 7 Step 2")
+#[allow(clippy::needless_pass_by_value)]
+pub fn server_error_to_rpc(err: PromiseServerError) -> ConnectError {
+    let message = err.to_string();
+    let (code, detail) = encode_error_parts(&err);
+    let mut rpc_err = ConnectError::new(code, message);
+    rpc_err.add_detail(ErrorDetail::from_raw(
+        PROMISE_ERROR_DETAIL_TYPE_URL,
+        detail.encode_to_vec(),
+    ));
+    rpc_err
+}
+
+#[allow(clippy::too_many_lines)]
+fn decode_error_detail(detail: v1::PromiseErrorDetail) -> PromiseServerError {
+    match detail.kind.as_known() {
+        Some(v1::PromiseErrorKind::ParameterConflict) => {
+            PromiseServerError::Store(PromiseStoreError::ParameterConflict)
+        }
+        Some(v1::PromiseErrorKind::PastDeadline) => {
+            PromiseServerError::Store(PromiseStoreError::PastDeadline)
+        }
+        Some(v1::PromiseErrorKind::InvalidDeadline) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidDeadline)
+        }
+        Some(v1::PromiseErrorKind::InvalidLeaseDuration) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidLeaseDuration)
+        }
+        Some(v1::PromiseErrorKind::NotFound) => {
+            PromiseServerError::Store(PromiseStoreError::NotFound)
+        }
+        Some(v1::PromiseErrorKind::NotLocked) => {
+            PromiseServerError::Store(PromiseStoreError::NotLocked)
+        }
+        Some(v1::PromiseErrorKind::NotOwner) => {
+            PromiseServerError::Store(PromiseStoreError::NotOwner)
+        }
+        Some(v1::PromiseErrorKind::FenceMismatch) => {
+            PromiseServerError::Store(PromiseStoreError::FenceMismatch)
+        }
+        Some(v1::PromiseErrorKind::LeaseExpired) => {
+            PromiseServerError::Store(PromiseStoreError::LeaseExpired)
+        }
+        Some(v1::PromiseErrorKind::DeadlineExpired) => {
+            PromiseServerError::Store(PromiseStoreError::DeadlineExpired)
+        }
+        Some(v1::PromiseErrorKind::BlockedByPendingChildren) => {
+            PromiseServerError::Store(PromiseStoreError::BlockedByPendingChildren)
+        }
+        Some(v1::PromiseErrorKind::VersionMismatch) => {
+            PromiseServerError::Store(PromiseStoreError::VersionMismatch)
+        }
+        Some(v1::PromiseErrorKind::DirectTasklessSettleForbidden) => {
+            PromiseServerError::Store(PromiseStoreError::DirectTasklessSettleForbidden)
+        }
+        Some(v1::PromiseErrorKind::AlreadySettled) => {
+            match detail
+                .settled_promise
+                .into_option()
+                .map(decode_promise)
+                .transpose()
+            {
+                Ok(Some(promise)) => {
+                    PromiseServerError::Store(PromiseStoreError::AlreadySettled(Box::new(promise)))
+                }
+                Ok(None) => PromiseServerError::Store(PromiseStoreError::Storage(String::from(
+                    "AlreadySettled error detail missing settled_promise",
+                ))),
+                Err(err) => PromiseServerError::Store(PromiseStoreError::Storage(format!(
+                    "AlreadySettled error detail decode failed: {err}"
+                ))),
+            }
+        }
+        Some(v1::PromiseErrorKind::UnauthorizedCancel) => {
+            PromiseServerError::Store(PromiseStoreError::UnauthorizedCancel)
+        }
+        Some(v1::PromiseErrorKind::InvalidSignature) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidSignature)
+        }
+        Some(v1::PromiseErrorKind::InvalidLineage) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidLineage)
+        }
+        Some(v1::PromiseErrorKind::InvalidNameLimits) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidNameLimits)
+        }
+        Some(v1::PromiseErrorKind::ReservedTaskPrefix) => {
+            PromiseServerError::Store(PromiseStoreError::ReservedTaskPrefix)
+        }
+        Some(v1::PromiseErrorKind::InvalidPromiseName) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidPromiseName)
+        }
+        Some(v1::PromiseErrorKind::InvalidSegment) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidSegment)
+        }
+        Some(v1::PromiseErrorKind::SegmentTooLong) => {
+            PromiseServerError::Store(PromiseStoreError::SegmentTooLong)
+        }
+        Some(v1::PromiseErrorKind::NameTooLong) => {
+            PromiseServerError::Store(PromiseStoreError::NameTooLong)
+        }
+        Some(v1::PromiseErrorKind::NestingDepthExceeded) => {
+            PromiseServerError::Store(PromiseStoreError::NestingDepthExceeded)
+        }
+        Some(v1::PromiseErrorKind::InvalidCompactIdLength) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidCompactIdLength)
+        }
+        Some(v1::PromiseErrorKind::InvalidSettlementStatus) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidSettlementStatus)
+        }
+        Some(v1::PromiseErrorKind::LimitExceeded) => {
+            PromiseServerError::Store(PromiseStoreError::LimitExceeded)
+        }
+        Some(v1::PromiseErrorKind::InvalidPayload) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidPayload(detail.message))
+        }
+        Some(v1::PromiseErrorKind::InvalidDocument) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidDocument {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::DocumentVersionConflict) => {
+            PromiseServerError::Store(PromiseStoreError::DocumentVersionConflict {
+                expected: detail.expected_document_version.unwrap_or(0),
+                actual: detail.actual_document_version.unwrap_or(0),
+            })
+        }
+        Some(v1::PromiseErrorKind::MissingContext) => {
+            PromiseServerError::Store(PromiseStoreError::MissingContext)
+        }
+        Some(v1::PromiseErrorKind::Storage) => {
+            PromiseServerError::Store(PromiseStoreError::Storage(detail.message))
+        }
+        Some(v1::PromiseErrorKind::UnregisteredAction) => {
+            let (action_name, version) = detail
+                .message
+                .split_once('\0')
+                .map_or((detail.message.as_str(), ""), |(a, v)| (a, v));
+            PromiseServerError::UnregisteredAction {
+                action_name: action_name.to_owned(),
+                version: version.to_owned(),
+            }
+        }
+        Some(v1::PromiseErrorKind::WorkerLimitExceeded) => PromiseServerError::WorkerLimitExceeded,
+        Some(v1::PromiseErrorKind::Unspecified) | None => {
+            PromiseServerError::InvalidRequest(detail.message)
+        }
+    }
 }
 
 /// Decodes a `ConnectRPC` error back into a [`PromiseServerError`].
 #[must_use]
-pub fn rpc_error_to_server(_err: &ConnectError) -> PromiseServerError {
-    todo!("Story 7 Step 2")
+pub fn rpc_error_to_server(err: &ConnectError) -> PromiseServerError {
+    for detail in err.details() {
+        if detail.type_url() == PROMISE_ERROR_DETAIL_TYPE_URL
+            || detail.type_name() == PROMISE_ERROR_DETAIL_TYPE_NAME
+        {
+            if let Ok(decoded) = v1::PromiseErrorDetail::decode_from_slice(detail.value()) {
+                return decode_error_detail(decoded);
+            }
+        }
+    }
+    PromiseServerError::Store(PromiseStoreError::Storage(err.to_string()))
 }
 
-/// Placeholder helper asserting generated `PromiseErrorDetail` linkage.
+/// Converts a [`PromiseServerError`] into a [`PromiseStoreError`] for [`PromiseTransport`] callers.
+#[must_use]
+pub fn server_error_to_store(err: PromiseServerError) -> PromiseStoreError {
+    match err {
+        PromiseServerError::Store(store_err) => store_err,
+        PromiseServerError::UnregisteredAction {
+            action_name,
+            version,
+        } => PromiseStoreError::InvalidPayload(format!(
+            "no active worker registered for action {action_name} version {version}"
+        )),
+        PromiseServerError::WorkerLimitExceeded => PromiseStoreError::LimitExceeded,
+        PromiseServerError::InvalidRequest(msg) => PromiseStoreError::InvalidPayload(msg),
+    }
+}
+
+/// Returns a default [`v1::PromiseErrorDetail`] value.
 #[must_use]
 pub fn empty_error_detail() -> v1::PromiseErrorDetail {
     v1::PromiseErrorDetail::default()

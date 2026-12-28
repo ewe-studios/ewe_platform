@@ -27,6 +27,9 @@ derive_more = { workspace = true }
 tracing = { workspace = true }
 async-trait = { workspace = true }
 
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_netio = { workspace = true }
+
 [target.'cfg(target_family = "wasm")'.dependencies]
 worker = { version = "0.8.3", optional = true, default-features = false }
 wasm-bindgen = { workspace = true, optional = true }

@@ -1,8 +1,40 @@
 //! Plain Hypertext Transfer Protocol (HTTP) and JavaScript Object Notation (JSON) router.
 
+use crate::core::codec::parse_promise_id;
+use crate::core::config::{PromiseServerError, RegisterWorkerPayload};
 use crate::core::server::PromiseServer;
-use foundation_core::durable::promises::shared::PromiseStore;
+use foundation_core::durable::promises::shared::{
+    AuditEventQuery, CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest,
+    LockTaskRequest, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::sync::Arc;
+
+const CONTENT_TYPE_JSON: &str = "application/json";
+
+/// All plain HTTP/JSON route templates using `foundation_http`'s `:param` syntax.
+pub const HTTP_JSON_ROUTES: &[&str] = &[
+    "/healthz",
+    "/v1/promises",
+    "/v1/promises/by-name/:unique_name",
+    "/v1/promises/:id",
+    "/v1/promises/:id/settle",
+    "/v1/promises/:id/cancel",
+    "/v1/promises/:id/expire-deadline",
+    "/v1/promises/:id/document",
+    "/v1/tasks",
+    "/v1/tasks/poll",
+    "/v1/tasks/:id/lock",
+    "/v1/tasks/:id/heartbeat",
+    "/v1/tasks/:id/unlock",
+    "/v1/tasks/:id/expire-lease",
+    "/v1/tasks/:id/settle",
+    "/v1/workers/register",
+    "/v1/workers",
+    "/v1/audit",
+];
 
 /// Structured response returned by [`PromiseJsonRouter::handle_request`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -13,6 +45,154 @@ pub struct HttpJsonResponse {
     pub content_type: String,
     /// Encoded JSON response body bytes.
     pub body: Vec<u8>,
+}
+
+impl HttpJsonResponse {
+    fn ok_json<T: Serialize>(value: &T) -> Self {
+        match serde_json::to_vec(value) {
+            Ok(body) => Self {
+                status: 200,
+                content_type: String::from(CONTENT_TYPE_JSON),
+                body,
+            },
+            Err(err) => Self::error_json(
+                500,
+                "internal",
+                &format!("response serialization failed: {err}"),
+                &serde_json::Value::Null,
+            ),
+        }
+    }
+
+    fn error_json(status: u16, code: &str, message: &str, detail: &serde_json::Value) -> Self {
+        let payload = json!({
+            "code": code,
+            "message": message,
+            "detail": detail,
+        });
+        let body = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
+        Self {
+            status,
+            content_type: String::from(CONTENT_TYPE_JSON),
+            body,
+        }
+    }
+
+    fn from_server_error(err: &PromiseServerError) -> Self {
+        let (status, code, detail) = match err {
+            PromiseServerError::Store(store_err) => match store_err {
+                PromiseStoreError::NotFound => (404, "not_found", serde_json::Value::Null),
+                PromiseStoreError::InvalidSignature => {
+                    (403, "unauthenticated", serde_json::Value::Null)
+                }
+                PromiseStoreError::NotOwner | PromiseStoreError::UnauthorizedCancel => {
+                    (403, "permission_denied", serde_json::Value::Null)
+                }
+                PromiseStoreError::ParameterConflict => {
+                    (409, "parameter_conflict", serde_json::Value::Null)
+                }
+                PromiseStoreError::AlreadySettled(promise) => (
+                    409,
+                    "already_settled",
+                    serde_json::to_value(promise).unwrap_or(serde_json::Value::Null),
+                ),
+                PromiseStoreError::DocumentVersionConflict { expected, actual } => (
+                    409,
+                    "document_version_conflict",
+                    json!({ "expected": expected, "actual": actual }),
+                ),
+                PromiseStoreError::NotLocked
+                | PromiseStoreError::FenceMismatch
+                | PromiseStoreError::LeaseExpired
+                | PromiseStoreError::DeadlineExpired
+                | PromiseStoreError::BlockedByPendingChildren
+                | PromiseStoreError::VersionMismatch
+                | PromiseStoreError::DirectTasklessSettleForbidden => {
+                    (412, "failed_precondition", serde_json::Value::Null)
+                }
+                PromiseStoreError::LimitExceeded => {
+                    (413, "limit_exceeded", serde_json::Value::Null)
+                }
+                PromiseStoreError::MissingContext | PromiseStoreError::Storage(_) => {
+                    (500, "internal", serde_json::Value::Null)
+                }
+                PromiseStoreError::PastDeadline
+                | PromiseStoreError::InvalidDeadline
+                | PromiseStoreError::InvalidLeaseDuration
+                | PromiseStoreError::InvalidLineage
+                | PromiseStoreError::InvalidNameLimits
+                | PromiseStoreError::ReservedTaskPrefix
+                | PromiseStoreError::InvalidPromiseName
+                | PromiseStoreError::InvalidSegment
+                | PromiseStoreError::SegmentTooLong
+                | PromiseStoreError::NameTooLong
+                | PromiseStoreError::NestingDepthExceeded
+                | PromiseStoreError::InvalidCompactIdLength
+                | PromiseStoreError::InvalidSettlementStatus
+                | PromiseStoreError::InvalidPayload(_)
+                | PromiseStoreError::InvalidDocument { .. } => {
+                    (400, "invalid_argument", serde_json::Value::Null)
+                }
+            },
+            PromiseServerError::UnregisteredAction {
+                action_name,
+                version,
+            } => (
+                412,
+                "unregistered_action",
+                json!({ "action_name": action_name, "version": version }),
+            ),
+            PromiseServerError::WorkerLimitExceeded => {
+                (413, "worker_limit_exceeded", serde_json::Value::Null)
+            }
+            PromiseServerError::InvalidRequest(_) => {
+                (400, "invalid_request", serde_json::Value::Null)
+            }
+        };
+        Self::error_json(status, code, &err.to_string(), &detail)
+    }
+}
+
+#[derive(Deserialize)]
+struct PollTaskJsonRequest {
+    capabilities: Vec<(String, String)>,
+}
+
+fn decode_json_body<T: for<'de> Deserialize<'de>>(body: &[u8]) -> Result<T, PromiseServerError> {
+    serde_json::from_slice(body)
+        .map_err(|err| PromiseServerError::InvalidRequest(format!("invalid JSON body: {err}")))
+}
+
+fn parse_audit_query(query: Option<&str>) -> Result<AuditEventQuery, PromiseServerError> {
+    let mut parsed = AuditEventQuery::default();
+    let Some(raw_query) = query else {
+        return Ok(parsed);
+    };
+    for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        match key {
+            "promise_id" if !value.is_empty() => {
+                parsed.promise_id = Some(parse_promise_id(value)?);
+            }
+            "root_scope" if !value.is_empty() => {
+                parsed.root_scope = Some(value.to_owned());
+            }
+            "after_seq" if !value.is_empty() => {
+                let seq = value.parse::<u64>().map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid after_seq: {err}"))
+                })?;
+                parsed.after_seq = Some(seq);
+            }
+            "limit" if !value.is_empty() => {
+                let limit = value.parse::<usize>().map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid limit: {err}"))
+                })?;
+                parsed.limit = Some(limit);
+            }
+            _ => {}
+        }
+    }
+    Ok(parsed)
 }
 
 /// Representational State Transfer (REST) JSON router backed by [`PromiseServer`].
@@ -34,14 +214,308 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
     }
 
     /// Dispatches one HTTP/JSON request to the authoritative [`PromiseServer`].
-    #[allow(clippy::unused_async)]
+    #[allow(clippy::too_many_lines)]
     pub async fn handle_request(
         &self,
-        _method: &str,
-        _path: &str,
-        _query: Option<&str>,
-        _body: &[u8],
+        method: &str,
+        path: &str,
+        query: Option<&str>,
+        body: &[u8],
     ) -> HttpJsonResponse {
-        todo!("Story 7 Step 2")
+        let max_bytes = self.server.config().max_json_body_bytes;
+        if body.len() > max_bytes {
+            return HttpJsonResponse::error_json(
+                413,
+                "payload_too_large",
+                &format!("request body exceeds limit of {max_bytes} bytes"),
+                &json!({ "max_json_body_bytes": max_bytes }),
+            );
+        }
+
+        let clean_path = path.trim_end_matches('/');
+        let segments: Vec<&str> = clean_path
+            .trim_start_matches('/')
+            .split('/')
+            .filter(|s| !s.is_empty())
+            .collect();
+
+        match (method, segments.as_slice()) {
+            ("GET", ["healthz"]) => HttpJsonResponse::ok_json(&json!({ "status": "ok" })),
+
+            ("POST", ["v1", "promises"]) => {
+                let req: SignedRequest<CreatePromiseRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.create_promise(req).await {
+                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
+                        "created": outcome.is_created(),
+                        "promise": outcome.into_promise(),
+                    })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "promises", "by-name", unique_name]) => {
+                match self.server.get_by_name(unique_name).await {
+                    Ok(Some(promise)) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
+                        PromiseStoreError::NotFound,
+                    )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "promises", id_raw]) => {
+                let id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.get_by_id(id).await {
+                    Ok(Some(promise)) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
+                        PromiseStoreError::NotFound,
+                    )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "promises", id_raw, "settle"]) => {
+                let path_id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<SettlePromiseRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.promise_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path promise_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.settle_promise(req).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "promises", id_raw, "cancel"]) => {
+                let path_id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<CancelPromiseRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.promise_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path promise_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.cancel(req).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "promises", id_raw, "expire-deadline"]) => {
+                let id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.expire_deadline(id).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("PUT", ["v1", "promises", id_raw, "document"]) => {
+                let path_id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<UpdateDocumentRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.promise_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path promise_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.update_document(req).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "tasks"]) => {
+                let req: SignedRequest<CreateTaskRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.create_task(req).await {
+                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
+                        "created": outcome.is_created(),
+                        "promise": outcome.into_promise(),
+                    })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "tasks", "poll"]) => {
+                let req: PollTaskJsonRequest = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.poll_pending_task(&req.capabilities).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "tasks", id_raw, "lock"]) => {
+                let path_id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<LockTaskRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.promise_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path promise_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.lock_task(req).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "tasks", id_raw, "heartbeat"]) => {
+                let path_id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<RenewLeaseRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.promise_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path promise_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.renew_lease(req).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "tasks", id_raw, "unlock"]) => {
+                let path_id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<ReleaseLockRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.promise_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path promise_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.release_lock(req).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "tasks", id_raw, "expire-lease"]) => {
+                let id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.expire_lease(id).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "tasks", id_raw, "settle"]) => {
+                let path_id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<SettleTaskRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.promise_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path promise_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.settle_task(req).await {
+                    Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "workers", "register"]) => {
+                let req: SignedRequest<RegisterWorkerPayload> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.register_worker(req).await {
+                    Ok(registration) => {
+                        HttpJsonResponse::ok_json(&json!({ "registration": registration }))
+                    }
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "workers"]) => match self.server.list_worker_capabilities().await {
+                Ok(workers) => HttpJsonResponse::ok_json(&json!({ "workers": workers })),
+                Err(err) => HttpJsonResponse::from_server_error(&err),
+            },
+
+            ("GET", ["v1", "audit"]) => {
+                let parsed_query = match parse_audit_query(query) {
+                    Ok(q) => q,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.list_audit_events(parsed_query).await {
+                    Ok(page) => HttpJsonResponse::ok_json(&page),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            _ => HttpJsonResponse::error_json(
+                404,
+                "not_found",
+                &format!("no route for {method} {path}"),
+                &serde_json::Value::Null,
+            ),
+        }
     }
 }
