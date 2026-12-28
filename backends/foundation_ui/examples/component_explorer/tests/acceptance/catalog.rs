@@ -58,21 +58,19 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
     .expect("The preview becomes mixed without opening the detail");
     click(page, "Checkbox");
     read(page, "panel-title", "Checkbox");
-    read(page, "checkbox-selected-count", "Selected 1 of 2");
     assert_eq!(
         page.eval("document.getElementById('checkbox-all').type")
             .unwrap(),
         "checkbox"
     );
     assert_eq!(
-        page.eval("document.getElementById('checkbox-locked').disabled")
+        page.eval("document.getElementById('checkbox-disabled-on').disabled")
             .unwrap(),
         true
     );
-    click(page, "checkbox-locked");
-    read(page, "checkbox-activation-count", "Checkbox activations: 1");
+    click(page, "checkbox-disabled-on");
     assert_eq!(
-        page.eval("document.getElementById('checkbox-locked').checked")
+        page.eval("document.getElementById('checkbox-disabled-on').checked")
             .unwrap(),
         true
     );
@@ -83,15 +81,37 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
         true
     );
     assert_eq!(
+        page.eval("document.getElementById('checkbox-readme').checked")
+            .unwrap(),
+        true
+    );
+    assert_eq!(
+        page.eval("document.getElementById('checkbox-cargo').checked")
+            .unwrap(),
+        false
+    );
+    assert_eq!(
         page.eval("document.getElementById('related-product-updates')")
             .unwrap(),
         serde_json::Value::Null
     );
     capture(page, mode, "checkbox-mixed");
-    read(page, "checkbox-selected-count", "Selected 1 of 2");
     click(page, "checkbox-all");
-    read(page, "checkbox-selected-count", "Selected 2 of 2");
-    read(page, "checkbox-activation-count", "Checkbox activations: 2");
+    block_on_future_scoped(page.wait_for_observation(
+        "all project files checked",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval(
+                "document.getElementById('checkbox-all')?.checked === true \
+                 && document.getElementById('checkbox-all')?.indeterminate === false \
+                 && document.getElementById('checkbox-cargo')?.checked === true \
+                 && document.getElementById('checkbox-main')?.checked === true",
+            )
+            .map(|checked| (checked.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Checking All files selects every file in the group");
     assert_focused(page, "checkbox-all");
     click(page, "panel-back");
     block_on_future_scoped(page.wait_for_observation(
@@ -122,9 +142,7 @@ fn check_checkbox_workflow(page: &Page<'_>, mode: &str) {
 fn check_switch_related_workflow(page: &Page<'_>) {
     click(page, "Switch");
     read(page, "panel-title", "Switch");
-    page.locator("#related-product-updates")
-        .press(" ")
-        .unwrap();
+    page.locator("#related-product-updates").press(" ").unwrap();
     read(page, "accepted-setting-changes", "Accepted changes: 0");
     click(page, "product-updates-switch");
     read(page, "accepted-setting-changes", "Accepted changes: 1");
