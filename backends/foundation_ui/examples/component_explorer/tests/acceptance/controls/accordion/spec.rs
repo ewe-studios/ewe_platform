@@ -1,7 +1,7 @@
 //! Follow the gallery cases in story 52.
 
 use super::{
-    dsl::{INITIAL, OPTIONS, Steps},
+    dsl::{Steps, INITIAL, OPTIONS},
     protocol::Panel,
 };
 

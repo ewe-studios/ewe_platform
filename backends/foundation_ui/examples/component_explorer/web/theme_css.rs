@@ -14,10 +14,7 @@ pub type ThemeManifest = BTreeMap<String, BTreeMap<String, [String; 2]>>;
 ///
 /// # Errors
 /// Returns an error string when `native_theme_json` is not valid theme JSON.
-pub fn generate_explorer_css(
-    native_theme_json: &str,
-    shell_css: &str,
-) -> Result<String, String> {
+pub fn generate_explorer_css(native_theme_json: &str, shell_css: &str) -> Result<String, String> {
     let manifest = parse_theme_manifest(native_theme_json)?;
     let mut out = String::with_capacity(native_theme_json.len() / 2 + shell_css.len() + 256);
     out.push_str(
@@ -321,11 +318,7 @@ fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
 }
 
 fn write_rule_set(out: &mut String, prefix: &str, class_name: &str, buckets: &RuleBuckets) {
-    let scope = if prefix.is_empty() {
-        "body "
-    } else {
-        prefix
-    };
+    let scope = if prefix.is_empty() { "body " } else { prefix };
     if !buckets.base.is_empty() {
         let _ = writeln!(out, "{scope}.{class_name}{{{}}}", buckets.base.join(";"));
     }
@@ -569,18 +562,49 @@ fn translate_box_and_border(
             buckets.base.push(format!("{name}:{value}"));
             buckets.content_wrapper.push(format!("{name}:{value}"));
         }
-        "background" | "border-color" | "accent-color" | "caret-color"
-        | "border-style" | "overflow" | "text-align" | "object-fit" | "font-variant-numeric"
-        | "font-weight" | "flex-shrink" | "flex-wrap"
-        | "flex-direction" | "align-items" | "align-self" | "justify-content" => {
+        "background"
+        | "border-color"
+        | "accent-color"
+        | "caret-color"
+        | "border-style"
+        | "overflow"
+        | "text-align"
+        | "object-fit"
+        | "font-variant-numeric"
+        | "font-weight"
+        | "flex-shrink"
+        | "flex-wrap"
+        | "flex-direction"
+        | "align-items"
+        | "align-self"
+        | "justify-content" => {
             buckets.base.push(format!("{name}:{value}"));
         }
         "top-rule-color" => buckets.base.push(format!("border-top-color:{value}")),
-        "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" | "top"
-        | "right" | "bottom" | "left" | "margin-top" | "margin-right" | "margin-bottom"
-        | "margin-left" | "margin-inline-start" | "padding-top" | "padding-right"
-        | "padding-bottom" | "padding-left" | "gap" | "font-size" | "line-height"
-        | "letter-spacing" | "flex-basis" => {
+        "width"
+        | "height"
+        | "min-width"
+        | "min-height"
+        | "max-width"
+        | "max-height"
+        | "top"
+        | "right"
+        | "bottom"
+        | "left"
+        | "margin-top"
+        | "margin-right"
+        | "margin-bottom"
+        | "margin-left"
+        | "margin-inline-start"
+        | "padding-top"
+        | "padding-right"
+        | "padding-bottom"
+        | "padding-left"
+        | "gap"
+        | "font-size"
+        | "line-height"
+        | "letter-spacing"
+        | "flex-basis" => {
             let formatted = format_length(value);
             buckets.base.push(format!("{name}:{formatted}"));
             if matches!(
@@ -658,12 +682,7 @@ fn translate_box_and_border(
     true
 }
 
-fn push_border_width(
-    buckets: &mut RuleBuckets,
-    prefix: &str,
-    value: &str,
-    has_border_style: bool,
-) {
+fn push_border_width(buckets: &mut RuleBuckets, prefix: &str, value: &str, has_border_style: bool) {
     buckets
         .base
         .push(format!("{prefix}-width:{}", format_length(value)));
@@ -912,6 +931,24 @@ fn translate_pseudo_and_tokens(name: &str, value: &str, buckets: &mut RuleBucket
         | "drawing-grid-color"
         | "plot-grid-color"
         | "plot-grid-axis-color"
+        | "plot-grid-intervals"
+        | "plot-grid-dashed"
+        | "plot-grid-top"
+        | "plot-grid-bottom"
+        | "plot-grid-direction"
+        | "plot-grid-axis"
+        | "plot-stroke-width"
+        | "plot-dot-radius"
+        | "plot-inset-left"
+        | "plot-inset-top"
+        | "plot-inset-bottom"
+        | "bar-corners"
+        | "bar-radius"
+        | "bar-gradient"
+        | "bar-end-color"
+        | "ribbon-alpha"
+        | "ribbon-faded-alpha"
+        | "stack-band-limit"
         | "modal-overlay"
         | "scroll-fade-color"
         | "dot-color"

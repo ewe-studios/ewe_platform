@@ -1,9 +1,9 @@
 //! Browse component demonstrations and workflow cases in one document.
 
+use crate::components::{fields::FOCUS_ON_UPDATE_CLASS, Button, Tab, TextInput};
 use foundation_context::Ctx;
 #[cfg(not(target_family = "wasm"))]
 use foundation_errstacks::ErrorTrace;
-use crate::components::{fields::FOCUS_ON_UPDATE_CLASS, Button, Tab, TextInput};
 #[cfg(not(target_family = "wasm"))]
 use foundation_ui_runtime::action::ActionError;
 use foundation_ui_runtime::{
@@ -62,7 +62,9 @@ pub(super) fn gallery_matches<const SERVER: bool>(
         .filter_map(|panel| {
             let title = (panel.title)(render);
             let description = panel.description(render);
-            if state.category.is_some_and(|category| category != panel.category)
+            if state
+                .category
+                .is_some_and(|category| category != panel.category)
                 || !(panel.key.to_lowercase().contains(&query)
                     || title.to_lowercase().contains(&query)
                     || description.to_lowercase().contains(&query))
@@ -610,8 +612,10 @@ fn render_component_card<const SERVER: bool>(
             </Button>
         });
     }
-    let arrow = (supported && web).then(|| foundation_ui_runtime::html! {
-        <Stack class="explorer-card-arrow"/>
+    let arrow = (supported && web).then(|| {
+        foundation_ui_runtime::html! {
+            <Stack class="explorer-card-arrow"/>
+        }
     });
     let control_text = if web { title.clone() } else { "→".into() };
     let control = supported.then(|| foundation_ui_runtime::html! {
@@ -1213,14 +1217,8 @@ fn desktop_panel_detail<const SERVER: bool>(
     let chart_toolbar =
         (panel.key == "Chart").then(|| panels::chart_toolbar::<SERVER>(render.inner()));
     let status_title = title.clone();
-    let heading = desktop_panel_heading::<SERVER>(
-        panel,
-        state,
-        render,
-        focus_back,
-        title,
-        description,
-    );
+    let heading =
+        desktop_panel_heading::<SERVER>(panel, state, render, focus_back, title, description);
     foundation_ui_runtime::html! {
         <Stack id="panel-detail-main" class="explorer-detail-main">
             {heading}
@@ -1921,6 +1919,31 @@ impl<const SERVER: bool> RenderPlatform for Catalog<SERVER> {
     }
 }
 
+/// Convert a component panel key into a lowercase hyphenated URL slug.
+#[must_use]
+pub fn panel_slug(key: &str) -> String {
+    let mut slug = String::with_capacity(key.len() + 4);
+    for (index, ch) in key.chars().enumerate() {
+        if ch.is_ascii_uppercase() {
+            if index > 0 {
+                slug.push('-');
+            }
+            slug.push(ch.to_ascii_lowercase());
+        } else {
+            slug.push(ch.to_ascii_lowercase());
+        }
+    }
+    slug
+}
+
+/// Return `(key, slug)` pairs for every component panel in the explorer catalog.
+#[must_use]
+pub fn component_routes() -> Vec<(&'static str, String)> {
+    explorer_panels()
+        .map(|panel| (panel.key, panel_slug(panel.key)))
+        .collect()
+}
+
 /// Render the initial server HTML view for the component catalog.
 ///
 /// # Errors
@@ -1939,4 +1962,23 @@ pub fn initial_catalog(ctx: &Context) -> Result<Html, ErrorTrace<ActionError>> {
 #[cfg(not(target_family = "wasm"))]
 pub fn initial_catalog_frame(ctx: &Context) -> ActionResult {
     with_new_document(ctx, |state| show_catalog::<true>(ctx, state))?
+}
+
+/// Render the initial server frame with a specific component panel open.
+///
+/// # Errors
+/// Return an error when the component key is unknown, unsupported, or cannot render.
+#[cfg(not(target_family = "wasm"))]
+pub fn initial_panel_frame(ctx: &Context, key: &str) -> ActionResult {
+    let panel = explorer_panel_by_key(key)
+        .ok_or_else(|| input_error("Choose a registered demonstration"))?;
+    with_new_document(ctx, |state| {
+        if !panel_supported::<true>(panel, state, ctx, client_vocabulary(ctx)) {
+            return Err(input_error("Update this client to open the component"));
+        }
+        state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
+        state.selected_panel = Some(panel.key);
+        state.panel_open = true;
+        show_catalog::<true>(ctx, state)
+    })?
 }

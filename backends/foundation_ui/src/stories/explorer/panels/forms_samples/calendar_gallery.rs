@@ -7,7 +7,12 @@ use super::{
 use chrono::Datelike;
 use foundation_ui_runtime::action::ActionResult;
 
-fn resolve_today(ctx: &Ctx) -> Result<CalendarDate, foundation_errstacks::ErrorTrace<foundation_ui_runtime::action::ActionError>> {
+fn resolve_today(
+    ctx: &Ctx,
+) -> Result<
+    CalendarDate,
+    foundation_errstacks::ErrorTrace<foundation_ui_runtime::action::ActionError>,
+> {
     if let Some(day) = ctx.get::<crate::stories::explorer::CalendarToday>() {
         return Ok(day.0);
     }
@@ -106,11 +111,7 @@ fn calendar_navigation_bar<const SERVER: bool>(
             };
             let first = navigation.first();
             let month = selector("month", month_label(first, ctx), CalendarView::Months);
-            let year = selector(
-                "year",
-                first.year().to_string().into(),
-                CalendarView::Years,
-            );
+            let year = selector("year", first.year().to_string().into(), CalendarView::Years);
             let year_first = ctx
                 .get::<foundation_i18n::RenderLanguage>()
                 .is_some_and(|locale| locale.language() == "ja");
@@ -159,11 +160,8 @@ fn calendar_picker<const SERVER: bool>(
             CalendarView::Months => (
                 "month",
                 month_label(
-                    CalendarMonth::new(
-                        year,
-                        u8::try_from(value).expect("Use a month"),
-                    )
-                    .expect("Use a valid month"),
+                    CalendarMonth::new(year, u8::try_from(value).expect("Use a month"))
+                        .expect("Use a valid month"),
                     ctx,
                 ),
             ),
@@ -235,7 +233,7 @@ fn month_grid(
     }
 }
 
-fn days(
+fn days<const SERVER: bool>(
     state: &State,
     ctx: &Ctx,
     example: CalendarExample,
@@ -246,7 +244,8 @@ fn days(
         .calendar_today
         .unwrap_or_else(|| resolve_today(ctx).expect("Use the supplied date"));
     let mut control =
-        calendar(example, action.to_owned(), state.calendar[example as usize]).with_today(today);
+        calendar::<SERVER>(example, action.to_owned(), state.calendar[example as usize])
+            .with_today(today);
     if matches!(example, CalendarExample::Multiple) {
         control = control.with_scoped_adjacent();
     }
@@ -310,7 +309,7 @@ fn example_body<const SERVER: bool>(
     let wide = matches!(example, CalendarExample::Multiple);
     let bar = calendar_navigation_bar::<SERVER>(ctx, example, navigation, state.calendar_focus);
     let view = calendar_picker::<SERVER>(ctx, example, navigation)
-        .unwrap_or_else(|| days(state, ctx, example, navigation.first(), action));
+        .unwrap_or_else(|| days::<SERVER>(state, ctx, example, navigation.first(), action));
     let id = example.name();
     let class = if wide {
         "calendar-days calendar-paging kit-calendar kit-calendar-wide"

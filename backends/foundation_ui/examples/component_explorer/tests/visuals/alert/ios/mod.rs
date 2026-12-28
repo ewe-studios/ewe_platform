@@ -18,7 +18,10 @@ const ALERT_SECTIONS: [(&str, VisualCrop); 7] = [
     ("variants-light", VisualCrop::new(36, 660, 1107, 1020)),
     ("banner-light", VisualCrop::new(36, 260, 1107, 900)),
     ("custom-icon-light", VisualCrop::new(36, 1180, 1107, 440)),
-    ("banner-dismissed-light", VisualCrop::new(36, 260, 1107, 760)),
+    (
+        "banner-dismissed-light",
+        VisualCrop::new(36, 260, 1107, 760),
+    ),
     ("size-menu-light", VisualCrop::new(660, 200, 460, 380)),
     ("density-large-light", VisualCrop::new(36, 260, 1107, 460)),
 ];

@@ -2,9 +2,7 @@
 mod palette;
 mod view;
 
-use crate::components::fields::{
-    ColorPickerSize, ColorPickerTab, ColorSelect, RgbColor,
-};
+use crate::components::fields::{ColorPickerSize, ColorPickerTab, ColorSelect, RgbColor};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Open {
@@ -104,16 +102,24 @@ impl Gallery {
     }
 
     pub(super) fn command(&mut self, command: &str) -> Option<()> {
-        if command == "sheet-mode-prev" {
+        if matches!(
+            command,
+            "sheet-mode-prev" | "sheet-inline-mode-prev" | "sheet-popup-mode-prev"
+        ) {
             self.sheet_mode = self.sheet_mode.prev();
             return Some(());
         }
-        if command == "sheet-mode-next" {
+        if matches!(
+            command,
+            "sheet-mode-next" | "sheet-inline-mode-next" | "sheet-popup-mode-next"
+        ) {
             self.sheet_mode = self.sheet_mode.next();
             return Some(());
         }
         if let Some(index) = command
-            .strip_prefix("sheet-swatch-")
+            .strip_prefix("sheet-inline-swatch-")
+            .or_else(|| command.strip_prefix("sheet-popup-swatch-"))
+            .or_else(|| command.strip_prefix("sheet-swatch-"))
             .and_then(|raw| raw.parse::<usize>().ok())
         {
             let (_, rgb) = *RECENT_SHEET_COLORS.get(index)?;
@@ -154,9 +160,22 @@ impl Gallery {
             self.command(field.strip_prefix("color-picker-")?)?;
             return Some(true);
         }
-        if field == "color-picker-alpha" && !matches!(self.open, Some(Open::Picker(_))) {
+        if matches!(
+            field,
+            "color-sheet-inline-alpha" | "color-sheet-popup-alpha"
+        ) || (field == "color-picker-alpha" && !matches!(self.open, Some(Open::Picker(_))))
+        {
             let parsed = value.parse::<u32>().ok()?;
             self.sheet_alpha = parsed.min(100);
+            return Some(true);
+        }
+        if matches!(
+            field,
+            "color-sheet-inline-wheel" | "color-sheet-popup-wheel"
+        ) && matches!(event, "change" | "input" | "tap" | "click")
+        {
+            let color = parse_wheel_color(value)?;
+            self.sheet_color = color;
             return Some(true);
         }
         let Open::Picker(i) = self.open? else {
@@ -207,4 +226,16 @@ impl Gallery {
         }
         Some(true)
     }
+}
+
+/// Parse a wheel payload formatted as `"hue,saturation"` (degrees 0..360, percent 0..100) into RGB.
+fn parse_wheel_color(payload: &str) -> Option<RgbColor> {
+    let (raw_h, raw_s) = payload.split_once(',')?;
+    let hue = raw_h.trim().parse::<f32>().ok()?;
+    let sat = raw_s.trim().parse::<f32>().ok()?;
+    if !hue.is_finite() || !sat.is_finite() {
+        return None;
+    }
+    let rgba = view::hsv_to_rgba(hue.rem_euclid(360.0), (sat / 100.0).clamp(0.0, 1.0), 1.0);
+    Some(RgbColor::new(rgba >> 8))
 }

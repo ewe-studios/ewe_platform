@@ -1,6 +1,6 @@
 //! Keep a stacked band's bars and pointer highlight the same width.
 use super::{Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Surface};
-use gpui::{Div, IntoElement, ParentElement, Window, div, point, px, rgba, size};
+use gpui::{div, point, px, rgba, size, Div, IntoElement, ParentElement, Window};
 use std::borrow::Cow;
 
 #[derive(Clone, Copy)]
@@ -22,13 +22,8 @@ pub(super) fn limit(node: &DesktopNode, surface: &Surface, dark: bool) -> Option
 
 impl Band {
     pub(super) fn read(mark: &DrawingMark, limit: f32) -> Option<Self> {
-        let [
-            DrawingCommand::Move([x, _]),
-            DrawingCommand::Line([end, _]),
-            DrawingCommand::Line(_),
-            DrawingCommand::Line(_),
-            DrawingCommand::Close,
-        ] = mark.commands.as_slice()
+        let [DrawingCommand::Move([x, _]), DrawingCommand::Line([end, _]), DrawingCommand::Line(_), DrawingCommand::Line(_), DrawingCommand::Close] =
+            mark.commands.as_slice()
         else {
             return None;
         };

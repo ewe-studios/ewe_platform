@@ -1,6 +1,6 @@
 //! Paint optional plot rules and two-color fills inside the plot.
-use super::{Bounds, DesktopNode, Pixels, Surface, entrance::Frame};
-use gpui::{Background, Window, fill, linear_color_stop, linear_gradient, point, px, rgba, size};
+use super::{entrance::Frame, Bounds, DesktopNode, Pixels, Surface};
+use gpui::{fill, linear_color_stop, linear_gradient, point, px, rgba, size, Background, Window};
 
 #[derive(Clone, Copy)]
 pub(super) struct Brush {
@@ -173,21 +173,8 @@ pub(super) fn size_dot(
     if bounds.is_empty() || mark.stroke_width > 0. {
         return;
     }
-    let [
-        Move(right),
-        _,
-        _,
-        Line(bottom),
-        _,
-        _,
-        Line(left),
-        _,
-        _,
-        Line(top),
-        _,
-        _,
-        Close,
-    ] = mark.commands.as_slice()
+    let [Move(right), _, _, Line(bottom), _, _, Line(left), _, _, Line(top), _, _, Close] =
+        mark.commands.as_slice()
     else {
         return;
     };

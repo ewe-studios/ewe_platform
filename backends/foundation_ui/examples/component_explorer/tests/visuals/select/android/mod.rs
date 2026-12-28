@@ -16,17 +16,17 @@ use crate::harness::visuals_root;
 const ANDROID_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::Material, VisualThemeVariant::GpuiKit];
 
-/// Full menu surface crop inside the 576x640 Material 3 `menu.png` reference.
-const ANDROID_REFERENCE_MENU_SURFACE_CROP: VisualCrop = VisualCrop::new(40, 40, 496, 560);
+/// Full closed select field bounds inside `closed_outlined.png` and `closed_filled.png` (640x192).
+const ANDROID_REFERENCE_CLOSED_CROP: VisualCrop = VisualCrop::new(0, 0, 640, 192);
 
-/// Selected row crop inside the 576x640 Material 3 `menu.png` reference.
-const ANDROID_REFERENCE_MENU_SELECTED_ROW_CROP: VisualCrop = VisualCrop::new(56, 144, 464, 92);
+/// Full open select dropdown bounds inside `open_outlined.png` (640x672).
+const ANDROID_REFERENCE_OPEN_FULL_CROP: VisualCrop = VisualCrop::new(0, 0, 640, 672);
 
-/// Unselected row crop inside the 576x640 Material 3 `menu.png` reference.
-const ANDROID_REFERENCE_MENU_UNSELECTED_ROW_CROP: VisualCrop = VisualCrop::new(56, 240, 464, 92);
+/// Upper trigger crop inside `open_outlined.png` (640x672).
+const ANDROID_REFERENCE_OPEN_TRIGGER_CROP: VisualCrop = VisualCrop::new(24, 24, 592, 144);
 
-/// Selected item pill crop inside the 528x152 Material 3 `item_selected.png` reference.
-const ANDROID_REFERENCE_SELECTED_ITEM_CROP: VisualCrop = VisualCrop::new(28, 28, 472, 96);
+/// Lower menu list crop inside `open_outlined.png` (640x672).
+const ANDROID_REFERENCE_OPEN_MENU_CROP: VisualCrop = VisualCrop::new(24, 200, 592, 440);
 
 /// Section crop rectangles inside a 1080x2400 Android capture.
 const SELECT_SECTIONS: [(&str, VisualCrop); 13] = [
@@ -76,68 +76,93 @@ fn build_android_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
 
 #[test]
 fn select_android_references_and_crops_are_valid() {
-    let menu_spec = StillVisualSpec::new(visuals_root(), "select", "menu", VisualPlatform::Android)
-        .with_crop(ANDROID_REFERENCE_MENU_SURFACE_CROP);
-    let menu_bytes = fs::read(menu_spec.reference_path())
-        .expect("Read co-located Android Material menu reference");
-    let cropped_menu = crop_png(&menu_bytes, ANDROID_REFERENCE_MENU_SURFACE_CROP)
-        .expect("Crop Android Material menu surface");
-    assert!(
-        !cropped_menu.is_empty(),
-        "Cropped Android Material menu surface must contain PNG bytes"
-    );
-    let menu_report = assert_still_matches(&menu_spec, &menu_bytes);
-    assert_eq!(
-        menu_report.compared_width,
-        ANDROID_REFERENCE_MENU_SURFACE_CROP.width
-    );
-    assert_eq!(
-        menu_report.compared_height,
-        ANDROID_REFERENCE_MENU_SURFACE_CROP.height
-    );
-
-    let selected_row_spec =
-        StillVisualSpec::new(visuals_root(), "select", "menu", VisualPlatform::Android)
-            .with_crop(ANDROID_REFERENCE_MENU_SELECTED_ROW_CROP);
-    let cropped_selected_row = crop_png(&menu_bytes, ANDROID_REFERENCE_MENU_SELECTED_ROW_CROP)
-        .expect("Crop Android Material selected menu row");
-    assert_still_matches(&selected_row_spec, &menu_bytes);
-
-    let unselected_row_spec =
-        StillVisualSpec::new(visuals_root(), "select", "menu", VisualPlatform::Android)
-            .with_crop(ANDROID_REFERENCE_MENU_UNSELECTED_ROW_CROP);
-    let cropped_unselected_row = crop_png(&menu_bytes, ANDROID_REFERENCE_MENU_UNSELECTED_ROW_CROP)
-        .expect("Crop Android Material unselected menu row");
-    assert_still_matches(&unselected_row_spec, &menu_bytes);
-
-    assert_ne!(
-        cropped_selected_row, cropped_unselected_row,
-        "Android Material selected and unselected menu row crops must differ"
-    );
-
-    let item_spec = StillVisualSpec::new(
+    let outlined_spec = StillVisualSpec::new(
         visuals_root(),
         "select",
-        "item_selected",
+        "closed_outlined",
         VisualPlatform::Android,
     )
-    .with_crop(ANDROID_REFERENCE_SELECTED_ITEM_CROP);
-    let item_bytes = fs::read(item_spec.reference_path())
-        .expect("Read co-located Android Material item_selected reference");
-    let cropped_item = crop_png(&item_bytes, ANDROID_REFERENCE_SELECTED_ITEM_CROP)
-        .expect("Crop Android Material selected item pill");
+    .with_crop(ANDROID_REFERENCE_CLOSED_CROP);
+    let outlined_bytes = fs::read(outlined_spec.reference_path())
+        .expect("Read co-located Android Material closed_outlined reference");
+    let cropped_outlined = crop_png(&outlined_bytes, ANDROID_REFERENCE_CLOSED_CROP)
+        .expect("Crop Android Material closed_outlined reference");
     assert!(
-        !cropped_item.is_empty(),
-        "Cropped Android Material selected item pill must contain PNG bytes"
+        !cropped_outlined.is_empty(),
+        "Cropped Android Material closed_outlined must contain PNG bytes"
     );
-    let item_report = assert_still_matches(&item_spec, &item_bytes);
+    let outlined_report = assert_still_matches(&outlined_spec, &outlined_bytes);
     assert_eq!(
-        item_report.compared_width,
-        ANDROID_REFERENCE_SELECTED_ITEM_CROP.width
+        outlined_report.compared_width,
+        ANDROID_REFERENCE_CLOSED_CROP.width
     );
     assert_eq!(
-        item_report.compared_height,
-        ANDROID_REFERENCE_SELECTED_ITEM_CROP.height
+        outlined_report.compared_height,
+        ANDROID_REFERENCE_CLOSED_CROP.height
+    );
+
+    let filled_spec = StillVisualSpec::new(
+        visuals_root(),
+        "select",
+        "closed_filled",
+        VisualPlatform::Android,
+    )
+    .with_crop(ANDROID_REFERENCE_CLOSED_CROP);
+    let filled_bytes = fs::read(filled_spec.reference_path())
+        .expect("Read co-located Android Material closed_filled reference");
+    let cropped_filled = crop_png(&filled_bytes, ANDROID_REFERENCE_CLOSED_CROP)
+        .expect("Crop Android Material closed_filled reference");
+    assert!(
+        !cropped_filled.is_empty(),
+        "Cropped Android Material closed_filled must contain PNG bytes"
+    );
+    let filled_report = assert_still_matches(&filled_spec, &filled_bytes);
+    assert_eq!(
+        filled_report.compared_width,
+        ANDROID_REFERENCE_CLOSED_CROP.width
+    );
+    assert_eq!(
+        filled_report.compared_height,
+        ANDROID_REFERENCE_CLOSED_CROP.height
+    );
+    assert_ne!(
+        cropped_outlined, cropped_filled,
+        "Android Material closed_outlined and closed_filled references must differ"
+    );
+
+    let open_spec = StillVisualSpec::new(
+        visuals_root(),
+        "select",
+        "open_outlined",
+        VisualPlatform::Android,
+    )
+    .with_crop(ANDROID_REFERENCE_OPEN_FULL_CROP);
+    let open_bytes = fs::read(open_spec.reference_path())
+        .expect("Read co-located Android Material open_outlined reference");
+    let open_trigger = crop_png(&open_bytes, ANDROID_REFERENCE_OPEN_TRIGGER_CROP)
+        .expect("Crop Android Material open_outlined trigger");
+    let open_menu = crop_png(&open_bytes, ANDROID_REFERENCE_OPEN_MENU_CROP)
+        .expect("Crop Android Material open_outlined menu");
+    assert!(
+        !open_trigger.is_empty(),
+        "Cropped Android Material open_outlined trigger must contain PNG bytes"
+    );
+    assert!(
+        !open_menu.is_empty(),
+        "Cropped Android Material open_outlined menu must contain PNG bytes"
+    );
+    assert_ne!(
+        open_trigger, open_menu,
+        "Android Material open_outlined trigger and menu crops must differ"
+    );
+    let open_report = assert_still_matches(&open_spec, &open_bytes);
+    assert_eq!(
+        open_report.compared_width,
+        ANDROID_REFERENCE_OPEN_FULL_CROP.width
+    );
+    assert_eq!(
+        open_report.compared_height,
+        ANDROID_REFERENCE_OPEN_FULL_CROP.height
     );
 
     let specs = build_android_specs();

@@ -204,7 +204,7 @@ pub(super) fn apply<const SERVER: bool, T>(
 ) -> Option<ActionResult> {
     let owns = |id: &str| site.owns(doc, id, event);
     let current = &doc.panel_state.input.menus;
-    let tap = event.event_name == "tap";
+    let tap = matches!(event.event_name.as_str(), "tap" | "click");
     let target = if owns(MENU) && event.event_name == "change" {
         let open = current.open == Some(MENU);
         doc.panel_state
@@ -274,7 +274,7 @@ fn choose_option<const SERVER: bool, T>(
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
     let owns = |id: &str| site.owns(doc, id, event);
-    let tap = event.event_name == "tap";
+    let tap = matches!(event.event_name.as_str(), "tap" | "click");
     let current = &doc.panel_state.input.menus;
     let name = current
         .open

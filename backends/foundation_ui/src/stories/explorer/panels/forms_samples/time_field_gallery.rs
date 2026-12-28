@@ -34,9 +34,8 @@ impl Gallery {
                 .with_auto_advance(true);
         seconds.set_seconds(true);
 
-        let mut twelve =
-            TimeField::new("time-field-twelve", "12-hour clock", initial, act.clone())
-                .with_auto_advance(true);
+        let mut twelve = TimeField::new("time-field-twelve", "12-hour clock", initial, act.clone())
+            .with_auto_advance(true);
         twelve.set_hour_cycle(HourCycle::Twelve);
 
         let mut disabled = TimeField::new("time-field-disabled", "Disabled", initial, act.clone());
@@ -331,10 +330,7 @@ pub(super) fn interact<const SERVER: bool, T>(
             "time-field-twelve-minute",
             "time-field-twelve-period",
         ];
-        const INVALID_IDS: &[&str] = &[
-            "time-field-invalid-hour",
-            "time-field-invalid-minute",
-        ];
+        const INVALID_IDS: &[&str] = &["time-field-invalid-hour", "time-field-invalid-minute"];
         let refs = match prefix {
             "time-field-default" => DEFAULT_IDS,
             "time-field-seconds" => SECONDS_IDS,

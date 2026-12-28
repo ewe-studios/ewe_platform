@@ -5,18 +5,18 @@ use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use super::{Site, Update};
 use crate::{
     components::{
-        Button, FormField, InputGroup, Kbd, TextInput, TextInputSize, Textarea,
         fields::FOCUS_ON_UPDATE_CLASS,
         messages::CLIPBOARD_VALUE_CLASS,
         navigation::GroupBox,
         overlays::{Popover, Spinner, SpinnerSize, Tooltip, TooltipPlacement},
         visuals::Icon,
+        Button, FormField, InputGroup, Kbd, TextInput, TextInputSize, Textarea,
     },
     stories::explorer::document::{input_error, with_state},
 };
@@ -1739,7 +1739,11 @@ fn text_button<const SERVER: bool>(
     let btn = Button::new(id.to_owned(), label.to_owned(), action.to_owned())
         .with_value(value.to_owned())
         .with_utility_classes(classes.to_owned());
-    if SERVER { btn.with_action_state() } else { btn }
+    if SERVER {
+        btn.with_action_state()
+    } else {
+        btn
+    }
 }
 
 fn icon_button<const SERVER: bool>(
@@ -1871,7 +1875,7 @@ fn handle<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "InputGroup")?;
-        if event.event_name == "tap" {
+        if matches!(event.event_name.as_str(), "tap" | "click") {
             return handle_tap::<SERVER, _>(ctx, document, site, event);
         }
         document.panel_state.forms_samples.input_group.focus_target = None;

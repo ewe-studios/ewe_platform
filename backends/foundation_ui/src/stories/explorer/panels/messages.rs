@@ -249,7 +249,9 @@ fn field<const SERVER: bool, T>(
         if matches!(site, Site::Detail) {
             return clipboard_gallery::change::<SERVER, T>(ctx, document, event);
         }
-        if event.event_name == "tap" && site.owns(document, "clipboard-copy", event) {
+        if matches!(event.event_name.as_str(), "tap" | "click")
+            && site.owns(document, "clipboard-copy", event)
+        {
             let state = &mut document.panel_state.messages;
             let source = state.copy_source.as_deref().unwrap_or("Project brief.pdf");
             if event.input_value != source {

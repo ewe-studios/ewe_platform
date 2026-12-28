@@ -253,8 +253,11 @@ fn button_web_options_and_interactive_states() {
             .capture_element("#button-section-variants-frame")
             .expect("Capture Loading Variants frame");
         assert_still_matches(
-            &server_spec("state-loading-light")
-                .with_thresholds(VisualThresholds::default().with_min_ssim(0.96).with_max_diff_pct(2.0)),
+            &server_spec("state-loading-light").with_thresholds(
+                VisualThresholds::default()
+                    .with_min_ssim(0.96)
+                    .with_max_diff_pct(2.0),
+            ),
             &loading_variants,
         );
         assert_ne!(

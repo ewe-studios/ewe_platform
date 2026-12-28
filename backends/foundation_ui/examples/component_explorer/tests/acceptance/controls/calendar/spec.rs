@@ -121,6 +121,7 @@ macro_rules! calendar_scenarios {
             WIDE {
                 _ => Reveal(Multiple), [Accepted(true)],
                 advance_three_months_by_one => Activate(Next(Multiple)), [Accepted(true),Expect(Months(Multiple,&["January 2027","February 2027","March 2027"])),Expect(Months(Single,DECEMBER)),Expect(Months(Disabled,DECEMBER))],
+                select_multiple_month_day => Click(Day(Multiple, 2027, 1, 15)), [Expect(Selection(Multiple,2027,1,31,Some(15))),Expect(Selection(Single,2026,12,31,None)),Expect(Selection(Disabled,2026,12,31,None))],
             }
             SCROLL {
                 _ => NarrowWindow, [Accepted(true)],

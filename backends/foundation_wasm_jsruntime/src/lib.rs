@@ -46,6 +46,9 @@ pub const FOUNDATION_UI_VOCAB_JS: &str = include_str!("../runtimes/foundation-ui
 /// Reads message frames and applies their operations to the document.
 pub const FOUNDATION_UI_FRAMES_JS: &str = include_str!("../runtimes/foundation-ui-frames.js");
 
+/// Renders interactive chart surfaces, tooltips, grids, gradients, and entrance animations.
+pub const FOUNDATION_UI_CHARTS_JS: &str = include_str!("../runtimes/foundation-ui-charts.js");
+
 /// Dispatches browser actions to local and remote hosts.
 pub const FOUNDATION_UI_ACTIONS_JS: &str = include_str!("../runtimes/foundation-ui-actions.js");
 
@@ -141,6 +144,7 @@ pub const BROWSER_MODULES: &[(&str, &str)] = &[
     ("foundation-ui-actions.js", FOUNDATION_UI_ACTIONS_JS),
     ("foundation-ui-behaviours.js", FOUNDATION_UI_BEHAVIOURS_JS),
     ("foundation-ui-bootstrap.js", FOUNDATION_UI_BOOTSTRAP_JS),
+    ("foundation-ui-charts.js", FOUNDATION_UI_CHARTS_JS),
     ("foundation-ui-connections.js", FOUNDATION_UI_CONNECTIONS_JS),
     ("foundation-ui-frames.js", FOUNDATION_UI_FRAMES_JS),
     ("foundation-ui-live.js", FOUNDATION_UI_LIVE_JS),

@@ -2,11 +2,11 @@
 mod placement;
 
 use super::{
-    DesktopNode, DrawingCommand, DrawingMark, Surface, drawing_tint, flow::Node, guide::Guides,
-    project,
+    drawing_tint, flow::Node, guide::Guides, project, DesktopNode, DrawingCommand, DrawingMark,
+    Surface,
 };
+use gpui::{point, px, rgba, App, Bounds, Pixels, ShapedLine, TextAlign, TextRun, Window};
 use DrawingCommand::{Close, Cubic, Line, Move};
-use gpui::{App, Bounds, Pixels, ShapedLine, TextAlign, TextRun, Window, point, px, rgba};
 
 struct Caption {
     id: String,
@@ -327,13 +327,8 @@ impl Layout {
                 b[0] = self.x(b[0]);
                 c[0] = b[0];
             }
-            [
-                Move(source_top),
-                Cubic(first, second, target_top),
-                Line(target_bottom),
-                Cubic(third, fourth, source_bottom),
-                Close,
-            ] => {
+            [Move(source_top), Cubic(first, second, target_top), Line(target_bottom), Cubic(third, fourth, source_bottom), Close] =>
+            {
                 source_top[0] = self.x(source_top[0]);
                 source_bottom[0] = source_top[0];
                 target_top[0] = self.x(target_top[0]);

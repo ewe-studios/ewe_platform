@@ -1,7 +1,7 @@
 use super::protocol::{CalendarPanel, Check, Example, Input, Item};
 use crate::simulated_calendar::{center, click, narrow, open, reveal, scroll};
-use foundation_ui_native::desktop::{HeadlessDesktop, px};
-use std::future::{Future, ready};
+use foundation_ui_native::desktop::{px, HeadlessDesktop};
+use std::future::{ready, Future};
 
 pub(super) struct SimulatedCalendar(HeadlessDesktop);
 
@@ -179,10 +179,9 @@ impl CalendarPanel for SimulatedCalendar {
                         "{name}"
                     );
                 }
-                assert!(
-                    d.named_bounds(&Item::Day(example, year, month, count + 1).name())
-                        .is_none()
-                );
+                assert!(d
+                    .named_bounds(&Item::Day(example, year, month, count + 1).name())
+                    .is_none());
             }
             Check::Week(days) => {
                 let points = days.map(|item| {

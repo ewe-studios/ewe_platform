@@ -5,19 +5,19 @@ use core::num::NonZeroU32;
 use crate::stories::explorer::document::Appearance;
 use crate::{
     components::{
-        Button, Checkbox, NumberInput, SettingsGroup, SettingsItem, SettingsPage, SettingsSidebar,
-        Switch, SwitchColor, SwitchSize, TextInput,
         collections::Empty,
         navigation::{Separator, SeparatorAxis},
         pickers::{Select, SelectActions, SelectDismissButton, SelectOption, SelectState},
         visuals::Icon,
+        Button, Checkbox, NumberInput, SettingsGroup, SettingsItem, SettingsPage, SettingsSidebar,
+        Switch, SwitchColor, SwitchSize, TextInput,
     },
     shared::ui_base::{CheckState, SwitchState},
 };
 
 use super::{
-    ActionResult, Context, Document, Html, Interaction, Site, change_action, input_error,
-    replace_sample_target,
+    change_action, input_error, replace_sample_target, ActionResult, Context, Document, Html,
+    Interaction, Site,
 };
 
 const DEFAULT_FONT_SIZE: u64 = 14;
@@ -691,15 +691,13 @@ impl Gallery {
                 {about_chevron}
             </Stack>
         };
-        let mut items = vec![
-            cmd_button::<SERVER>(
-                "settings-nav-about",
-                "About",
-                Self::rail_classes(about_selected, false),
-            )
-            .with_selected(about_selected)
-            .render_with_content(about_face, true),
-        ];
+        let mut items = vec![cmd_button::<SERVER>(
+            "settings-nav-about",
+            "About",
+            Self::rail_classes(about_selected, false),
+        )
+        .with_selected(about_selected)
+        .render_with_content(about_face, true)];
         if self.has(FLAG_ABOUT_EXPANDED) || !needle.is_empty() {
             let links_selected = displayed == PageKind::About && self.active_group == Some("links");
             let links_item =
@@ -1349,7 +1347,7 @@ fn select_match<const SERVER: bool, T>(
     let input = event.input_value.as_str();
     let name = event.event_name.as_str();
 
-    if name == "tap" && site.owns(document, "settings-select-dismiss", event) {
+    if matches!(name, "tap" | "click") && site.owns(document, "settings-select-dismiss", event) {
         let gallery = &mut document.panel_state.settings_samples.settings_gallery;
         gallery.close_selects();
         gallery.clear_reveal();
@@ -1363,7 +1361,8 @@ fn select_match<const SERVER: bool, T>(
     ];
 
     for (base, rows, idx) in pairs {
-        if name == "tap" && site.owns(document, &format!("{base}-trigger"), event) {
+        if matches!(name, "tap" | "click") && site.owns(document, &format!("{base}-trigger"), event)
+        {
             let gallery = &mut document.panel_state.settings_samples.settings_gallery;
             if gallery.has(FLAG_LOCKED) {
                 return Some(Err(input_error("Unlock settings first")));
@@ -1384,7 +1383,7 @@ fn select_match<const SERVER: bool, T>(
             }
             return Some(site.replace::<SERVER>(ctx, document, "Settings"));
         }
-        if matches!(name, "tap" | "change")
+        if matches!(name, "tap" | "click" | "change")
             && site.owns(document, &format!("{base}-{input}"), event)
         {
             let gallery = &mut document.panel_state.settings_samples.settings_gallery;
@@ -1427,7 +1426,7 @@ fn number_match<const SERVER: bool, T>(
         let inc = format!("{id}-increase");
         let is_field = site.owns(document, id, event);
         let is_step = site.owns(document, &dec, event) || site.owns(document, &inc, event);
-        if (name == "change" && is_field) || (name == "tap" && is_step) {
+        if (name == "change" && is_field) || (matches!(name, "tap" | "click") && is_step) {
             let gallery = &mut document.panel_state.settings_samples.settings_gallery;
             if gallery.has(FLAG_LOCKED) {
                 return Some(Err(input_error("Unlock settings first")));

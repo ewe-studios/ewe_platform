@@ -327,15 +327,15 @@ mod popover_examples {
                         .parse()
                         .map_err(|_| input_error("Choose an arrow state"))?;
                 }
-                "tap" if value == "popover-right" && owns(value) => return Ok(()),
-                "tap"
+                "tap" | "click" if value == "popover-right" && owns(value) => return Ok(()),
+                "tap" | "click"
                     if value == "loaded:popover-submenu"
                         && owns("popover-submenu")
                         && state.menu == Menu::Loading =>
                 {
                     document.panel_state.overlays.popover.menu = Menu::Loaded;
                 }
-                "tap" => {
+                "tap" | "click" => {
                     let name = if value == "context:popover-right" {
                         "popover-right"
                     } else {

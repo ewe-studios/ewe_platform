@@ -254,16 +254,21 @@ impl Gallery {
                 )
             })
             .collect();
-        Menu::new(format!("dropdown-{key}-menu-wrap"), "More options", trigger, entries)
-            .with_container_classes("split-menu")
-            .with_container_spacing("0")
-            .with_trigger_content(arrow)
-            .with_trigger_selected(selected)
-            .with_popup_id(format!("dropdown-{key}-menu"))
-            .with_popup_classes("button-demo-menu")
-            .with_popup_anchor(id)
-            .with_popup_placement(MenuPopupPlacement::Dropdown)
-            .with_popup_spacing("0")
+        Menu::new(
+            format!("dropdown-{key}-menu-wrap"),
+            "More options",
+            trigger,
+            entries,
+        )
+        .with_container_classes("split-menu")
+        .with_container_spacing("0")
+        .with_trigger_content(arrow)
+        .with_trigger_selected(selected)
+        .with_popup_id(format!("dropdown-{key}-menu"))
+        .with_popup_classes("button-demo-menu")
+        .with_popup_anchor(id)
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_spacing("0")
     }
 }
 

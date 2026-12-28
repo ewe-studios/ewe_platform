@@ -12,8 +12,8 @@ use foundation_ui_native::inspect::visual::{
 
 use crate::harness::visuals_root;
 
-/// Official Apple HIG `Colors` popover rectangle inside `apple-hig-color-picker.png` (1478x1138).
-const APPLE_HIG_COLORS_POPOVER_CROP: VisualCrop = VisualCrop::new(840, 195, 375, 610);
+/// Official Apple HIG `Colors` popover rectangle inside `color-picker-popover.png` (369x597).
+const APPLE_HIG_COLORS_POPOVER_CROP: VisualCrop = VisualCrop::new(0, 0, 369, 597);
 
 /// Palette popover rectangle inside the 1206x2622 iOS Simulator capture.
 const IOS_PALETTE_POPOVER_CROP: VisualCrop = VisualCrop::new(64, 755, 1078, 1355);
@@ -41,14 +41,14 @@ fn color_picker_ios_references_and_crops_are_valid() {
     let hig_spec = StillVisualSpec::new(
         visuals_root(),
         "color_picker",
-        "apple-hig-color-picker",
+        "color-picker-popover",
         VisualPlatform::Ios,
     )
     .with_crop(APPLE_HIG_COLORS_POPOVER_CROP);
     let hig_bytes = fs::read(hig_spec.reference_path())
         .expect("Read co-located Apple HIG ColorPicker reference");
-    let cropped_hig = crop_png(&hig_bytes, APPLE_HIG_COLORS_POPOVER_CROP)
-        .expect("Crop Apple HIG Colors popover");
+    let cropped_hig =
+        crop_png(&hig_bytes, APPLE_HIG_COLORS_POPOVER_CROP).expect("Crop Apple HIG Colors popover");
     assert!(
         !cropped_hig.is_empty(),
         "Cropped Apple HIG Colors popover must contain PNG bytes"
@@ -114,7 +114,7 @@ fn color_picker_ios_apple_hig() {
     let hig_spec = StillVisualSpec::new(
         visuals_root(),
         "color_picker",
-        "apple-hig-color-picker",
+        "color-picker-popover",
         VisualPlatform::Ios,
     )
     .with_crop(APPLE_HIG_COLORS_POPOVER_CROP);

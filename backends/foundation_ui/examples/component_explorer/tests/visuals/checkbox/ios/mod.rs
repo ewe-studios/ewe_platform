@@ -17,11 +17,11 @@ use crate::harness::visuals_root;
 const IOS_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::AppleIos, VisualThemeVariant::GpuiKit];
 
-/// Grouped selection list region inside `inset-grouped-list.png` (704x432).
-const IOS_INSET_LIST_CROP: VisualCrop = VisualCrop::new(32, 32, 640, 368);
+/// Full bounds inside `checkbox-checked-ios.png` and `checkbox-unchecked-ios.png` (68x68).
+const IOS_CHECKBOX_SINGLE_CROP: VisualCrop = VisualCrop::new(0, 0, 68, 68);
 
-/// Toggle control region inside `toggle-switch.png` (670x326).
-const IOS_TOGGLE_CONTROL_CROP: VisualCrop = VisualCrop::new(32, 32, 606, 262);
+/// Full bounds inside `checkbox-states-ios.png` (152x68).
+const IOS_CHECKBOX_STATES_CROP: VisualCrop = VisualCrop::new(0, 0, 152, 68);
 
 const CHECKBOX_SECTIONS: [(&str, VisualCrop); 7] = [
     ("default-light", VisualCrop::new(36, 260, 1107, 280)),
@@ -54,40 +54,74 @@ fn build_ios_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
 fn checkbox_ios_references_crops_and_specs_are_valid() {
     let root = visuals_root();
 
-    let list_spec =
-        StillVisualSpec::new(&root, "checkbox", "inset-grouped-list", VisualPlatform::Ios)
-            .with_crop(IOS_INSET_LIST_CROP);
-    let list_bytes = fs::read(list_spec.reference_path())
-        .expect("Read co-located Apple HIG inset grouped list reference");
-    let list_crop =
-        crop_png(&list_bytes, IOS_INSET_LIST_CROP).expect("Crop Apple HIG inset grouped list");
+    let checked_spec = StillVisualSpec::new(
+        &root,
+        "checkbox",
+        "checkbox-checked-ios",
+        VisualPlatform::Ios,
+    )
+    .with_crop(IOS_CHECKBOX_SINGLE_CROP);
+    let checked_bytes = fs::read(checked_spec.reference_path())
+        .expect("Read co-located Apple HIG checked checkbox reference");
+    let checked_crop = crop_png(&checked_bytes, IOS_CHECKBOX_SINGLE_CROP)
+        .expect("Crop Apple HIG checked checkbox");
     assert!(
-        !list_crop.is_empty(),
-        "Cropped Apple HIG inset grouped list must contain Portable Network Graphics bytes"
+        !checked_crop.is_empty(),
+        "Cropped Apple HIG checked checkbox must contain Portable Network Graphics bytes"
     );
-    let list_report = assert_still_matches(&list_spec, &list_bytes);
-    assert_eq!(list_report.compared_width, IOS_INSET_LIST_CROP.width);
-    assert_eq!(list_report.compared_height, IOS_INSET_LIST_CROP.height);
-
-    let toggle_spec = StillVisualSpec::new(&root, "checkbox", "toggle-switch", VisualPlatform::Ios)
-        .with_crop(IOS_TOGGLE_CONTROL_CROP);
-    let toggle_bytes = fs::read(toggle_spec.reference_path())
-        .expect("Read co-located Apple HIG toggle switch reference");
-    let toggle_crop =
-        crop_png(&toggle_bytes, IOS_TOGGLE_CONTROL_CROP).expect("Crop Apple HIG toggle switch");
-    assert!(
-        !toggle_crop.is_empty(),
-        "Cropped Apple HIG toggle switch must contain Portable Network Graphics bytes"
-    );
-    let toggle_report = assert_still_matches(&toggle_spec, &toggle_bytes);
-    assert_eq!(toggle_report.compared_width, IOS_TOGGLE_CONTROL_CROP.width);
+    let checked_report = assert_still_matches(&checked_spec, &checked_bytes);
     assert_eq!(
-        toggle_report.compared_height,
-        IOS_TOGGLE_CONTROL_CROP.height
+        checked_report.compared_width,
+        IOS_CHECKBOX_SINGLE_CROP.width
+    );
+    assert_eq!(
+        checked_report.compared_height,
+        IOS_CHECKBOX_SINGLE_CROP.height
+    );
+
+    let unchecked_spec = StillVisualSpec::new(
+        &root,
+        "checkbox",
+        "checkbox-unchecked-ios",
+        VisualPlatform::Ios,
+    )
+    .with_crop(IOS_CHECKBOX_SINGLE_CROP);
+    let unchecked_bytes = fs::read(unchecked_spec.reference_path())
+        .expect("Read co-located Apple HIG unchecked checkbox reference");
+    let unchecked_crop = crop_png(&unchecked_bytes, IOS_CHECKBOX_SINGLE_CROP)
+        .expect("Crop Apple HIG unchecked checkbox");
+    assert!(
+        !unchecked_crop.is_empty(),
+        "Cropped Apple HIG unchecked checkbox must contain Portable Network Graphics bytes"
+    );
+    let unchecked_report = assert_still_matches(&unchecked_spec, &unchecked_bytes);
+    assert_eq!(
+        unchecked_report.compared_width,
+        IOS_CHECKBOX_SINGLE_CROP.width
+    );
+    assert_eq!(
+        unchecked_report.compared_height,
+        IOS_CHECKBOX_SINGLE_CROP.height
     );
     assert_ne!(
-        list_crop, toggle_crop,
-        "Apple HIG inset grouped list and toggle switch crops must differ"
+        checked_crop, unchecked_crop,
+        "Apple HIG checked and unchecked checkbox crops must differ"
+    );
+
+    let states_spec = StillVisualSpec::new(
+        &root,
+        "checkbox",
+        "checkbox-states-ios",
+        VisualPlatform::Ios,
+    )
+    .with_crop(IOS_CHECKBOX_STATES_CROP);
+    let states_bytes = fs::read(states_spec.reference_path())
+        .expect("Read co-located Apple HIG checkbox states reference");
+    let states_report = assert_still_matches(&states_spec, &states_bytes);
+    assert_eq!(states_report.compared_width, IOS_CHECKBOX_STATES_CROP.width);
+    assert_eq!(
+        states_report.compared_height,
+        IOS_CHECKBOX_STATES_CROP.height
     );
 
     let specs = build_ios_specs();

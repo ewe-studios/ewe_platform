@@ -248,9 +248,10 @@ impl Numbers {
             let mut info_icon = Icon::new("number-input-info-icon", info.clone())
                 .with_utility_classes("icon-tint kit-number-suffix-icon")
                 .render("/explorer-media/info.svg");
-            info_icon
-                .attributes
-                .extend([("width".into(), "14".into()), ("height".into(), "14".into())]);
+            info_icon.attributes.extend([
+                ("width".into(), "14".into()),
+                ("height".into(), "14".into()),
+            ]);
             let info_btn = Button::new("number-input-info", info, action.to_owned())
                 .with_value("info")
                 .with_utility_classes("kit-number-suffix-btn center-face")
@@ -348,7 +349,7 @@ pub(super) fn change<const SERVER: bool>(
     value: &str,
 ) -> ActionResult {
     let numbers = &mut document.panel_state.forms_samples.number;
-    if field == "number-input-info" && event == "tap" && value == "info" {
+    if field == "number-input-info" && matches!(event, "tap" | "click") && value == "info" {
         numbers.show_help = !numbers.show_help;
         return site.replace::<SERVER>(ctx, document, "NumberInput");
     }

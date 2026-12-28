@@ -150,7 +150,11 @@ impl WebVisualPage<'_> {
             expected,
             self.config.timeout,
             self.config.poll_interval,
-            || locator.text().map(|actual| (actual == expected).then_some(())),
+            || {
+                locator
+                    .text()
+                    .map(|actual| (actual == expected).then_some(()))
+            },
         ))
         .unwrap_or_else(|error| {
             panic!(

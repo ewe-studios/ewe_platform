@@ -878,7 +878,7 @@ fn handle<const SERVER: bool, S>(
             }
         }
 
-        if event.event_name == "tap" {
+        if matches!(event.event_name.as_str(), "tap" | "click") {
             let state = &mut document.panel_state.overlays.sheet;
             if let Some(date) = event.input_value.strip_prefix("date:") {
                 if let Ok(parsed) = date.parse::<CalendarDate>() {

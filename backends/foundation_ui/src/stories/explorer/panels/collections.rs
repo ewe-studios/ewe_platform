@@ -259,7 +259,7 @@ fn update_virtual_rows<const SERVER: bool>(
     event: &str,
     value: &str,
 ) -> Result<bool, foundation_errstacks::ErrorTrace<foundation_ui_runtime::action::ActionError>> {
-    if source == "virtual-list-reset" && event == "tap" {
+    if source == "virtual-list-reset" && matches!(event, "tap" | "click") {
         state.virtual_list = None;
     } else {
         let list = state
@@ -273,9 +273,9 @@ fn update_virtual_rows<const SERVER: bool>(
             if !list.update_viewport(&keys, request) {
                 return Ok(false);
             }
-        } else if event == "tap" && source == "virtual-list-top" {
+        } else if matches!(event, "tap" | "click") && source == "virtual-list-top" {
             list.reveal(&keys, "virtual-list-row-1");
-        } else if event == "tap" {
+        } else if matches!(event, "tap" | "click") {
             let row = if source == "virtual-list-restore" {
                 "virtual-list-row-50"
             } else if source == "virtual-list-next" {
@@ -323,7 +323,7 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
                 "DataTable",
             );
         }
-        if event.event_name == "tap" {
+        if matches!(event.event_name.as_str(), "tap" | "click") {
             let (operation, name) = match value.split_once(':') {
                 Some((prefix @ ("context" | "up" | "down"), name)) => (prefix, name),
                 Some(("stock-export", _)) => ("export", "stock-export"),
@@ -366,7 +366,7 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             .into_iter()
             .find(|name| owns(key, name))
             .unwrap_or(value);
-            if event.event_name == "tap" {
+            if matches!(event.event_name.as_str(), "tap" | "click") {
                 let state = &mut document.panel_state.collections;
                 match source {
                     "virtual-list-restore" => {

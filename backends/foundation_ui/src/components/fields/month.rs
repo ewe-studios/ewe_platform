@@ -4,8 +4,8 @@ use alloc::{borrow::Cow, format, string::ToString, vec, vec::Vec};
 use core::{num::NonZeroUsize, ops::RangeInclusive};
 
 use super::{
-    Button, CALENDAR_CLASS, CALENDAR_DAY_CLASS, CALENDAR_TODAY_CLASS, Calendar, CalendarDate, Html,
-    HtmlText, named, text,
+    named, text, Button, Calendar, CalendarDate, Html, HtmlText, CALENDAR_CLASS,
+    CALENDAR_DAY_CLASS, CALENDAR_TODAY_CLASS,
 };
 
 impl CalendarDate {

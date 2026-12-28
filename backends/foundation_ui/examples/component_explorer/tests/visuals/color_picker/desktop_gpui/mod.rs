@@ -22,9 +22,8 @@ const DESKTOP_SIZE_TOOLBAR_CROP: VisualCrop = VisualCrop::new(1015, 140, 115, 45
 
 fn desktop_spec(name: &str, crop: VisualCrop) -> StillVisualSpec {
     let root = visuals_root();
-    let mut spec =
-        StillVisualSpec::new(&root, "color_picker", name, VisualPlatform::DesktopGpui)
-            .with_crop(crop);
+    let mut spec = StillVisualSpec::new(&root, "color_picker", name, VisualPlatform::DesktopGpui)
+        .with_crop(crop);
     // Point to the Rust module directory `desktop_gpui/` where references are co-located.
     spec.platform_dir = root.join("color_picker").join("desktop_gpui");
     spec

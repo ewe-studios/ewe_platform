@@ -38,18 +38,107 @@ pub use live::LiveCatalog;
 
 const ASSETS: &str = "/assets/";
 const RUNTIME: &str = "foundation-ui-bootstrap.js";
-const CATALOG_BROWSER_ENTRY: &str = r"
-const mount = document.getElementById('application');
-await globalThis.FoundationUiBootstrap.createApp({
-    mount, view: 'explorer', initialRoute: '/catalog/frame'
-}).boot();
-mount.dataset.ready = 'true';
-";
 const BROWSER_ENTRY: &str = r"
 const mount = document.getElementById('application');
 await globalThis.FoundationUiBootstrap.createApp({ mount, view: 'explorer' }).boot();
 mount.dataset.ready = 'true';
 ";
+
+fn catalog_browser_entry(initial_route: &str) -> String {
+    format!(
+        r#"
+const mount = document.getElementById('application');
+const manager = await globalThis.FoundationUiBootstrap.createApp({{
+    mount, view: 'explorer', initialRoute: '{initial_route}'
+}}).boot();
+const toSlug = key => key
+    .replace(/([A-Z])/g, (_, ch, index) => (index > 0 ? '-' : '') + ch.toLowerCase())
+    .toLowerCase();
+const activeComponentKey = () => {{
+    if (!mount.querySelector('#component-catalog')) return undefined;
+    const section = mount.querySelector('#component-section');
+    if (!section || section.hidden) return null;
+    if (!mount.querySelector('#panel-detail-layout')) return null;
+    const item = mount.querySelector('#panel-side button[id^="panel-cat-item-"][aria-pressed="true"]');
+    if (item) return item.id.slice('panel-cat-item-'.length);
+    const row = mount.querySelector('#panel-side button[id^="panel-side-"][aria-pressed="true"]');
+    return row ? row.id.slice('panel-side-'.length) : undefined;
+}};
+let syncingHistory = false;
+const syncUrlFromDom = () => {{
+    if (syncingHistory) return;
+    const key = activeComponentKey();
+    if (key === undefined) return;
+    const target = key ? `/components/${{toSlug(key)}}` : '/';
+    if (window.location.pathname !== target) {{
+        window.history.pushState({{ component: key }}, '', target);
+    }}
+}};
+const triggerControl = async button => {{
+    const ref = button?.getAttribute('primal:onclick');
+    if (!ref) return false;
+    await manager.trigger(ref, button, {{ type: 'click' }}, 'click');
+    manager.deps.frames.flush();
+    return true;
+}};
+const findComponentButton = (slug, panelOpen) => {{
+    const prefixes = panelOpen
+        ? ['panel-side-', 'panel-cat-item-']
+        : ['', 'gallery-side-', 'gallery-cat-item-'];
+    for (const prefix of prefixes) {{
+        const selector = prefix
+            ? `button[id^="${{prefix}}"]`
+            : '#component-results-scroll button.gallery-link[id]';
+        for (const button of mount.querySelectorAll(selector)) {{
+            const key = prefix ? button.id.slice(prefix.length) : button.id;
+            if (toSlug(key) === slug) return button;
+        }}
+    }}
+    return null;
+}};
+const applyPathname = async pathname => {{
+    if (!mount.querySelector('#component-catalog')) return;
+    const match = pathname.match(/^\/components\/([^/]+)\/?$/);
+    const desiredSlug = match ? decodeURIComponent(match[1]).toLowerCase() : null;
+    const section = mount.querySelector('#component-section');
+    if (desiredSlug && section?.hidden) {{
+        await triggerControl(mount.querySelector('#catalog-components'));
+    }}
+    const currentKey = activeComponentKey();
+    const currentSlug = currentKey ? toSlug(currentKey) : null;
+    if (currentSlug === desiredSlug) return;
+    if (!desiredSlug) {{
+        const back = mount.querySelector('#panel-back');
+        if (back) await triggerControl(back);
+        return;
+    }}
+    const panelOpen = Boolean(mount.querySelector('#panel-detail-layout'));
+    const button = findComponentButton(desiredSlug, panelOpen);
+    if (button) await triggerControl(button);
+}};
+let historyQueue = Promise.resolve();
+window.addEventListener('popstate', () => {{
+    historyQueue = historyQueue.then(async () => {{
+        syncingHistory = true;
+        try {{
+            await applyPathname(window.location.pathname);
+        }} finally {{
+            await Promise.resolve();
+            syncingHistory = false;
+        }}
+    }}).catch(console.error);
+}});
+const observer = new MutationObserver(() => syncUrlFromDom());
+observer.observe(mount, {{
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['aria-pressed', 'hidden'],
+}});
+mount.dataset.ready = 'true';
+"#
+    )
+}
 
 type ServerError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -60,13 +149,13 @@ pub fn document(view: Html) -> Html {
 }
 
 fn catalog_document(view: Html) -> Html {
-    foundation_ui_http::document(
-        view,
-        "Component explorer",
-        ASSETS,
-        RUNTIME,
-        CATALOG_BROWSER_ENTRY,
-    )
+    let entry = catalog_browser_entry("/catalog/frame");
+    foundation_ui_http::document(view, "Component explorer", ASSETS, RUNTIME, &entry)
+}
+
+fn catalog_component_document(frame_path: &str) -> Html {
+    let entry = catalog_browser_entry(frame_path);
+    foundation_ui_http::document(Html::new(), "Component explorer", ASSETS, RUNTIME, &entry)
 }
 
 /// Render the case for the current web or native request.
@@ -180,6 +269,7 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
             })
         }),
     )?;
+    mount_component_routes(&mut app)?;
     app.router
         .mount(ActionRegistryRouteHandler::new(crate::registry::<true>()?))?;
     for case in language::CASES {
@@ -218,6 +308,34 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
         )),
     )?;
     Ok(app)
+}
+
+fn mount_component_routes(app: &mut HttpApp<Arc<dyn Serve>>) -> Result<(), ServerError> {
+    for (key, slug) in catalog::component_routes() {
+        let path = format!("/components/{slug}");
+        let frame = format!("{path}/frame");
+        app.router.at(
+            &frame,
+            get(move |ctx, request, connection| {
+                serve_view(ctx, request, connection, move |request| async move {
+                    let context = request.render_context();
+                    catalog::initial_panel_frame(&context, key)
+                        .map_err(|error| ViewError::Render(error.to_string()))?;
+                    Ok(Response::frame(context))
+                })
+            }),
+        )?;
+        app.router.at(
+            &path,
+            get(move |ctx, request, connection| {
+                let frame = frame.clone();
+                serve_view(ctx, request, connection, move |_| async move {
+                    Ok(Response::html(catalog_component_document(&frame)))
+                })
+            }),
+        )?;
+    }
+    Ok(())
 }
 
 fn mount_frame_cases(app: &mut HttpApp<Arc<dyn Serve>>) -> Result<(), ServerError> {

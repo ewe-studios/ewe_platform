@@ -7,14 +7,12 @@ use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
-use super::{Site, Update, month_label, sample_actions};
+use super::{month_label, sample_actions, Site, Update};
 use crate::{
     components::{
-        Button, Checkbox, CheckboxSize, Form, FormField, FormLabelPlacement, InputGroup, Switch,
-        SwitchSize, TextInput, TextInputSize, Textarea,
         fields::{
             CalendarDate, CalendarMonth, ColorPickerPanelConfig, ColorPickerSize, ColorPickerTab,
             ColorSelect, ColorSelectOptions, DatePicker, DatePickerDropdownLabels, DatePickerSize,
@@ -23,6 +21,8 @@ use crate::{
         navigation::{Separator, SeparatorAxis},
         overlays::Popover,
         pickers::{Select, SelectActions, SelectOption, SelectSize, SelectState},
+        Button, Checkbox, CheckboxSize, Form, FormField, FormLabelPlacement, InputGroup, Switch,
+        SwitchSize, TextInput, TextInputSize, Textarea,
     },
     shared::ui_base::{CheckState, SwitchState},
     stories::explorer::document::{input_error, with_state},
@@ -815,7 +815,11 @@ fn make_button<const SERVER: bool>(
     let btn = Button::new(id.to_owned(), label.to_owned(), action.to_owned())
         .with_value(value.to_owned())
         .with_utility_classes(classes.to_owned());
-    if SERVER { btn.with_action_state() } else { btn }
+    if SERVER {
+        btn.with_action_state()
+    } else {
+        btn
+    }
 }
 
 struct LocalForm;
@@ -875,7 +879,7 @@ fn handle<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Form")?;
-        if event.event_name == "tap" {
+        if matches!(event.event_name.as_str(), "tap" | "click") {
             handle_tap::<SERVER, _>(ctx, document, site, event)
         } else {
             handle_input::<SERVER, _>(ctx, document, site, event)

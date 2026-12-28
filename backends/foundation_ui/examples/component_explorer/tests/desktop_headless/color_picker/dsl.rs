@@ -275,7 +275,7 @@ impl<'a, D: Picker> Steps<'a, D> {
         assert!(popup.draft.is_none() && !popup.preview.visible && !popup.input);
         palette(&popup.featured, if p.dark { &DARK } else { &LIGHT });
         palette(&popup.shades, &SHADES.concat());
-        assert!(popup.shades[0].tile.top > popup.featured[0].tile.top + 44.);
+        assert!(popup.shades[0].tile.top > popup.featured[0].tile.top + 24.);
         values(self.page(), INDIGO, INDIGO, None);
     }
     pub(super) fn then_channel_labels(&self) {

@@ -27,10 +27,15 @@ fn android_spec(
     name: &str,
     crop: VisualCrop,
 ) -> StillVisualSpec {
-    StillVisualSpec::new(visuals_root(), "color_picker", name, VisualPlatform::Android)
-        .with_theme_variant(variant)
-        .with_render_mode(mode)
-        .with_crop(crop)
+    StillVisualSpec::new(
+        visuals_root(),
+        "color_picker",
+        name,
+        VisualPlatform::Android,
+    )
+    .with_theme_variant(variant)
+    .with_render_mode(mode)
+    .with_crop(crop)
 }
 
 #[test]

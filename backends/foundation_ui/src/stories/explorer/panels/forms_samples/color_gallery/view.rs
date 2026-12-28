@@ -30,11 +30,7 @@ fn text(key: &str, label: &str, class: &str) -> Html {
 }
 
 fn section(key: &str, title: &str, description: &str, content: Html) -> Html {
-    let heading = text(
-        &format!("{key}-heading"),
-        title,
-        "picker-section-title",
-    );
+    let heading = text(&format!("{key}-heading"), title, "picker-section-title");
     let note = text(
         &format!("{key}-description"),
         description,
@@ -158,14 +154,12 @@ impl Gallery {
                 let mut popup = Popover::new("color-picker-popup", "Choose a value")
                     .with_anchor("color-picker-size");
                 popup.open();
-                popup
-                    .render(body)
-                    .map(|view| {
-                        with_class(
-                            view,
-                            "popup-top-right popup-dropdown popup-gap-4 dismiss-on-trigger",
-                        )
-                    })
+                popup.render(body).map(|view| {
+                    with_class(
+                        view,
+                        "popup-top-right popup-dropdown popup-gap-4 dismiss-on-trigger",
+                    )
+                })
             }
             Open::Picker(index) => {
                 let config = ColorPickerPanelConfig::new(
@@ -213,18 +207,16 @@ impl Gallery {
             </Stack>
         };
 
+        let (hsv_hue, hsv_sat) = rgb_to_hsv(self.sheet_color);
         let wheel = render_color_wheel(
             format!("color-sheet-{scope}-wheel"),
             self.sheet_color,
-            hue,
-            saturation,
+            hsv_hue,
+            hsv_sat,
+            action::<SERVER>(),
         );
 
-        let slider_id = if scope == "inline" && !matches!(self.open, Some(Open::Picker(_))) {
-            String::from("color-picker-alpha")
-        } else {
-            format!("color-sheet-{scope}-alpha")
-        };
+        let slider_id = format!("color-sheet-{scope}-alpha");
         let slider_range =
             SliderRange::new(0, 100, NonZeroU32::MIN).expect("Opacity range is 0 to 100");
         let slider_classes = format!(
@@ -241,11 +233,12 @@ impl Gallery {
             </Stack>
         };
 
-        let prev_btn = button::<SERVER>("sheet-mode-prev", "Previous color format")
-            .with_face("<")
-            .with_utility_classes("color-sheet-step-btn center-face")
-            .render(true);
-        let next_btn = button::<SERVER>("sheet-mode-next", "Next color format")
+        let prev_btn =
+            button::<SERVER>(&format!("sheet-{scope}-mode-prev"), "Previous color format")
+                .with_face("<")
+                .with_utility_classes("color-sheet-step-btn center-face")
+                .render(true);
+        let next_btn = button::<SERVER>(&format!("sheet-{scope}-mode-next"), "Next color format")
             .with_face(">")
             .with_utility_classes("color-sheet-step-btn center-face")
             .render(true);
@@ -305,7 +298,7 @@ impl Gallery {
                 } else {
                     ""
                 };
-                let swatch = button::<SERVER>(&format!("sheet-swatch-{index}"), name)
+                let swatch = button::<SERVER>(&format!("sheet-{scope}-swatch-{index}"), name)
                     .with_face("")
                     .with_utility_classes(format!(
                         "color-sheet-swatch color-fill-{digits}ff{active_class}"
@@ -352,9 +345,8 @@ fn rgb_to_hsl(color: RgbColor) -> (u32, u32, u32) {
     let low = r.min(g).min(b);
     let range = high - low;
     let sum = high + low;
-    let round = |value: i32, divisor: i32| {
-        u32::try_from((value + divisor / 2) / divisor).unwrap_or(0)
-    };
+    let round =
+        |value: i32, divisor: i32| u32::try_from((value + divisor / 2) / divisor).unwrap_or(0);
     let (hue, saturation) = if range == 0 {
         (0, 0)
     } else {
@@ -373,13 +365,39 @@ fn rgb_to_hsl(color: RgbColor) -> (u32, u32, u32) {
     (hue, saturation, round(100 * sum, 510))
 }
 
+/// Convert an 8-bit RGB color to HSV hue (0.0..360.0) and saturation (0.0..=100.0).
+fn rgb_to_hsv(color: RgbColor) -> (f32, f32) {
+    let [_, r_b, g_b, b_b] = color.as_u32().to_be_bytes();
+    let r = f32::from(r_b) / 255.0;
+    let g = f32::from(g_b) / 255.0;
+    let b = f32::from(b_b) / 255.0;
+    let high = r.max(g).max(b);
+    let low = r.min(g).min(b);
+    let delta = high - low;
+    let sat = if high <= f32::EPSILON {
+        0.0
+    } else {
+        (delta / high) * 100.0
+    };
+    let hue = if delta <= f32::EPSILON {
+        0.0
+    } else if (high - r).abs() <= f32::EPSILON {
+        60.0 * (((g - b) / delta).rem_euclid(6.0))
+    } else if (high - g).abs() <= f32::EPSILON {
+        60.0 * (((b - r) / delta) + 2.0)
+    } else {
+        60.0 * (((r - g) / delta) + 4.0)
+    };
+    (hue.rem_euclid(360.0), sat.clamp(0.0, 100.0))
+}
+
 /// Convert HSV (hue in degrees, saturation and value in 0.0..=1.0) to packed 0xRRGGBBFF.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "Clamped 0.0..=255.0 channel values fit safely in u8"
 )]
-fn hsv_to_rgba(hue_deg: f32, sat: f32, val: f32) -> u32 {
+pub(super) fn hsv_to_rgba(hue_deg: f32, sat: f32, val: f32) -> u32 {
     let h = hue_deg.rem_euclid(360.0);
     let c = val * sat;
     let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
@@ -401,28 +419,34 @@ fn hsv_to_rgba(hue_deg: f32, sat: f32, val: f32) -> u32 {
     (to_byte(r1) << 24) | (to_byte(g1) << 16) | (to_byte(b1) << 8) | 0xFF
 }
 
-/// Render a portable circular color wheel with a white ring indicator at the selected color.
-fn render_color_wheel(id: String, selected: RgbColor, hue: u32, saturation: u32) -> Html {
-    const SECTORS: usize = 36;
-    const RINGS: [(f32, f32, f32); 3] = [
-        (0.00, 0.16, 0.25),
-        (0.15, 0.32, 0.68),
-        (0.31, 0.48, 1.00),
+/// Render a portable circular color wheel with a high-contrast ring indicator at the selected color.
+fn render_color_wheel(
+    id: String,
+    selected: RgbColor,
+    hue: f32,
+    saturation: f32,
+    action: String,
+) -> Html {
+    const SECTORS: usize = 72;
+    const RINGS: [(f32, f32, f32); 6] = [
+        (0.00, 0.09, 0.12),
+        (0.08, 0.17, 0.28),
+        (0.16, 0.25, 0.46),
+        (0.24, 0.33, 0.65),
+        (0.32, 0.41, 0.84),
+        (0.40, 0.48, 1.00),
     ];
-    let mut marks = Vec::with_capacity(SECTORS * RINGS.len() + 2);
-    let step = core::f32::consts::TAU / 36.0;
+    let mut marks = Vec::with_capacity(SECTORS * RINGS.len() + 3);
+    let step = core::f32::consts::TAU / 72.0;
     let half_pi = core::f32::consts::FRAC_PI_2;
 
     for (ring_idx, &(r_inner, r_outer, sat)) in RINGS.iter().enumerate() {
         for sector in 0..SECTORS {
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "Sector index is at most 36"
-            )]
+            #[expect(clippy::cast_precision_loss, reason = "Sector index is at most 72")]
             let idx_f = sector as f32;
             let a0 = idx_f * step - half_pi;
-            let a1 = (idx_f + 1.02) * step - half_pi;
-            let mid_hue = (idx_f + 0.5) * (360.0 / 36.0);
+            let a1 = (idx_f + 1.04) * step - half_pi;
+            let mid_hue = (idx_f + 0.5) * (360.0 / 72.0);
             let color = hsv_to_rgba(mid_hue, sat, 1.0);
             let p0 = [0.5 + r_inner * a0.cos(), 0.5 + r_inner * a0.sin()];
             let p1 = [0.5 + r_outer * a0.cos(), 0.5 + r_outer * a0.sin()];
@@ -443,32 +467,30 @@ fn render_color_wheel(id: String, selected: RgbColor, hue: u32, saturation: u32)
         }
     }
 
-    // Place the white ring indicator at the selected color's polar coordinates.
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "Hue and saturation integers fit cleanly in f32"
-    )]
-    let angle = (hue as f32).to_radians() - half_pi;
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "Saturation percentage fits cleanly in f32"
-    )]
-    let radius = (saturation as f32 / 100.0) * 0.38;
-    let cx = 0.5 + radius * angle.cos();
-    let cy = 0.5 + radius * angle.sin();
+    // Place the ring indicator at the selected color's exact HSV polar coordinates.
+    let angle = hue.to_radians() - half_pi;
+    let radius = (saturation / 100.0).clamp(0.0, 1.0) * 0.48;
+    let cx = (0.5 + radius * angle.cos()).clamp(0.06, 0.94);
+    let cy = (0.5 + radius * angle.sin()).clamp(0.06, 0.94);
     let selected_rgba = (selected.as_u32() << 8) | 0xFF;
 
+    marks.push(DrawingMark {
+        name: String::from("wheel-indicator-shadow"),
+        color: 0x0000_0055,
+        stroke_width: 0.024,
+        commands: circle_commands(cx, cy, 0.056, 20),
+    });
     marks.push(DrawingMark {
         name: String::from("wheel-indicator-fill"),
         color: selected_rgba,
         stroke_width: 0.0,
-        commands: circle_commands(cx, cy, 0.048, 16),
+        commands: circle_commands(cx, cy, 0.048, 20),
     });
     marks.push(DrawingMark {
         name: String::from("wheel-indicator-ring"),
         color: 0xFFFF_FFFF,
         stroke_width: 0.018,
-        commands: circle_commands(cx, cy, 0.052, 18),
+        commands: circle_commands(cx, cy, 0.052, 20),
     });
 
     let drawing = Drawing {
@@ -480,8 +502,11 @@ fn render_color_wheel(id: String, selected: RgbColor, hue: u32, saturation: u32)
         vec![
             ("id".into(), id.into()),
             ("class".into(), "color-sheet-wheel".into()),
+            ("a11y_label".into(), "Color wheel".into()),
             ("width".into(), "180".into()),
             ("height".into(), "180".into()),
+            ("value".into(), format!("{hue:.0},{saturation:.0}").into()),
+            ("ewe:on:change".into(), action.into()),
             ("drawing".into(), drawing.to_attribute().into()),
         ],
         false,
@@ -490,16 +515,10 @@ fn render_color_wheel(id: String, selected: RgbColor, hue: u32, saturation: u32)
 
 fn circle_commands(cx: f32, cy: f32, radius: f32, segments: usize) -> Vec<DrawingCommand> {
     let mut commands = Vec::with_capacity(segments + 1);
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "Segment count is at most 18"
-    )]
+    #[expect(clippy::cast_precision_loss, reason = "Segment count is at most 18")]
     let step = core::f32::consts::TAU / (segments as f32);
     for i in 0..segments {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "Segment index is at most 18"
-        )]
+        #[expect(clippy::cast_precision_loss, reason = "Segment index is at most 18")]
         let theta = (i as f32) * step;
         let pt = [cx + radius * theta.cos(), cy + radius * theta.sin()];
         if i == 0 {
